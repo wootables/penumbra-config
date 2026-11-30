@@ -182,6 +182,10 @@ keep = flag('--keep')
 if args: raise SystemExit('unknown arguments: %s' % ' '.join(args))
 GITDIR = r'\\oitras.oit.ncsu.edu\d$\Utilities\penumbra_git'
 sys.path.insert(0, HERE)
+# (2026-11-29, subfix6) the Admin tools list: the six tools, or the six and the Subscriptions page (penumbra_admin_tools()
+# gained 'subscriptions', last). Every pin of the list reads it from here.
+TOOLS6 = ['tool-metrics', 'tool-calendar', 'tool-health', 'tool-grants', 'tool-notice', 'tool-tags']
+def tools_ok(acts): return list(acts) in (TOOLS6, TOOLS6 + ['tool-subscriptions'])
 import mk_harness
 
 def read_b(p):
@@ -600,14 +604,23 @@ def scenario(name, out):
             con = 'Hide admin controls' if p.ev('document.body.classList.contains("admin-view")') else 'Show admin controls'
             A('S-adminConsole', lab[:6] == [con, 'SQL Editor', 'Custom Code', 'View Options', 'Scheduler', 'Auditor'] and s0['items'][0]['note'] == 'Esc', lab)
             tl = [i for i in s0['items'] if (i['act'] or '').startswith('tool-')]
-            A('S-adminTools', [i['act'] for i in tl] == ['tool-metrics', 'tool-calendar', 'tool-health', 'tool-grants', 'tool-notice', 'tool-tags']
+            A('S-adminTools', tools_ok([i['act'] for i in tl])
               and all(i['tag'] == 'A' and i['href'] for i in tl) and tl and tl[0]['label'].endswith('Metrics'), [(i['act'], i['label'], i['href']) for i in tl])
             sv = s0['items'][-1] if s0['items'] else {}
             p.ev('window.__clicks = []; 1')
             spt = p.ev('window.__ws.itemAt("save", 1)')
+            sdbg = p.ev('(function(){var pt=window.__ws.itemAt("save",1), s=document.querySelectorAll(".pnb-pm.pnb-hm-sub")[0], r=s?s.getBoundingClientRect():null, e=pt?document.elementFromPoint(pt.x,pt.y):null;'
+                        'return JSON.stringify({pt:pt, win:[window.innerWidth,window.innerHeight], sub:r?[Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom)]:null, scroll:s?[s.scrollHeight,s.clientHeight]:null, under:e?(e.id||e.className||e.tagName):null});})()')
+            # (2026-11-29, subfix6) The Admin submenu is one row taller (the Subscriptions tool), so its last row, Save, now
+            # reaches the toast dock (#action_overlay) at the window's lower left, where a toast from an earlier step of this
+            # scenario is still up: the click landed on the toast. The toasts are closed first, by their own close buttons;
+            # the check is still a real click on the Save row opening the save dialog.
+            p.ev('Array.prototype.forEach.call(document.querySelectorAll("#action_overlay .pnb-toast-x"), function (b) { b.click(); }); 1')
+            time.sleep(0.4)
+            spt = p.ev('window.__ws.itemAt("save", 1)')
             if spt: p.click(spt)
             time.sleep(0.3)
-            A('S-adminSave', sv.get('act') == 'save' and sv.get('label') == 'Save this report...' and sv.get('note') == 'Ctrl+S' and 'saveQuery' in (p.ev('window.__clicks') or []), '%s %s' % (sv, p.ev('window.__clicks')))
+            A('S-adminSave', sv.get('act') == 'save' and sv.get('label') == 'Save this report...' and sv.get('note') == 'Ctrl+S' and 'saveQuery' in (p.ev('window.__clicks') or []), '%s %s %s' % (sv, p.ev('window.__clicks'), sdbg))
             p.key('Escape'); time.sleep(0.2)
             p.ev('var lb = document.getElementById("saveStateLightbox"); if (lb) lb.style.display = "none"; 1')
             p.rclick(gap)
@@ -709,7 +722,7 @@ def scenario(name, out):
             time.sleep(0.5)
             mm = p.menu() or {'subs': []}
             s0 = mm['subs'][0] if mm['subs'] else {'items': [], 'heads': []}
-            A('H-adminTools', s0['heads'] == ['Admin tools'] and len(s0['items']) == 6 and all((i['act'] or '').startswith('tool-') for i in s0['items']), [s0['heads'], [i['act'] for i in s0['items']]])
+            A('H-adminTools', s0['heads'] == ['Admin tools'] and tools_ok([i['act'] for i in s0['items']]), [s0['heads'], [i['act'] for i in s0['items']]])
         elif name == 'rcoexist':
             p, ok = rpt('id=lrfix&scn=wsc')
             gap = p.ev('window.__ws.gap("#resultsHeader", "right")')
@@ -841,7 +854,7 @@ def scenario(name, out):
                 time.sleep(0.3)
                 mm = p.menu() or {'subs': []}
                 s1 = mm['subs'][0] if mm['subs'] else {'items': [], 'heads': []}
-                A('G-tools', s1['heads'] == ['Admin tools'] and [i['act'] for i in s1['items']] == ['tool-metrics', 'tool-calendar', 'tool-health', 'tool-grants', 'tool-notice', 'tool-tags']
+                A('G-tools', s1['heads'] == ['Admin tools'] and tools_ok([i['act'] for i in s1['items']])
                   and all(i['checked'] == 'false' for i in s1['items']), [s1['heads'], [(i['act'], i['checked']) for i in s1['items']]])
                 p.key('Escape')
                 p.rclick(gap)
@@ -952,7 +965,7 @@ def scenario(name, out):
                 mm = p.menu() or {'subs': []}
                 s1 = mm['subs'][0] if mm['subs'] else {'items': [], 'heads': []}
                 gr = [i for i in s1['items'] if i['act'] == 'tool-grants']
-                A('D-tools', s1['heads'] == ['Admin tools'] and len(s1['items']) == 6 and gr and gr[0]['checked'] == 'true' and gr[0]['tag'] == 'A'
+                A('D-tools', s1['heads'] == ['Admin tools'] and tools_ok([i['act'] for i in s1['items']]) and gr and gr[0]['checked'] == 'true' and gr[0]['tag'] == 'A'
                   and all(i['checked'] == 'false' for i in s1['items'] if i['act'] != 'tool-grants'), [s1['heads'], [(i['act'], i['checked'], i['tag']) for i in s1['items']]])
                 p.click(p.ev('window.__ws.itemAt("tabs", 0)'))
                 time.sleep(0.5)

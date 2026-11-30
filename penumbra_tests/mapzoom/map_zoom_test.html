@@ -101,6 +101,11 @@ function grabVar(name) {
     try { new Function(code); } catch (e) { why = e.name + ': ' + e.message; }
     ok('P0 penumbra_charts.js + main.js parse as a whole', why === '', why);
   })();
+  // (2026-11-29) negsign 44a4d15 (2026-11-28): mapShortNum (and the other money labels) format through
+  // window.penumbraSignedPrefix, which penumbra_charts.js / main.js define as a top-level window assignment that
+  // grab() never lifts. Install the real one from the files under test (the first match: penumbra_charts.js's).
+  if (code.indexOf('window.penumbraSignedPrefix = window.penumbraSignedPrefix || function') !== -1)
+    (new Function(grab('window.penumbraSignedPrefix = window.penumbraSignedPrefix || function')))();
   var ASSET = window.PenumbraGeoUS;
   var G = new Function('PENUMBRA_US_GRID', 'global',
     grabVar('GEO') + '\n' + grabVar('_geoStateByPostal') + '\n' + grabVar('_geoCountyByKey') + '\n' + grabVar('_geoById') + '\n' +

@@ -77,6 +77,8 @@
         ['penumbraOracleDateLiteral', 'penumbraOracleRRYear', '_pnbDpOracleYear'].forEach(function (n) { if (has(n)) names.push(n); });
         // (2026-11-20, promptfix4 Z3) processPrompts / _pnbPromptUrlParams clean reader values through these; lifted when present.
         ['_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment'].forEach(function (n) { if (has(n)) names.push(n); });
+        // (2026-11-28) tabsync d92ef51 (2026-11-27): prompt answers are saved through _pnbLsSet (a full store cannot throw); lifted when present.
+        if (has('_pnbLsSet')) names.push('_pnbLsSet');
         var viewLinkLines = ['_pnbViewPromptReset', '_pnbPromptStored', '_pnbPromptWrite', '_pnbPromptRemove'].map(function (n) {
             var m1 = new RegExp(BS + 'n    function ' + n + BS + '([^' + BS + 'n]*' + BS + '}' + BS + 'n').exec(code);
             return m1 ? m1[0] : '';
@@ -85,7 +87,7 @@
             'var _forceDefaultApplied = new Set(); var allResolvedPrompts = [];\n' +
             'var _pnbViewPrompts = Object.create(null); var _pnbViewLink = null; var _pnbVlPromptSaves = {};' +
             ' var _pnbPromptRanByName = Object.create(null);\n' +
-            'var _pnbPromptSqlPass = { n: 0, keys: new Set(), names: new Set() };\n' +   // what each prompt ran with (a const at the top of main.js's closure)
+            'var _pnbPromptSqlPass = { n: 0, keys: new Set(), names: new Set() };\n' + 'var _pnbLsFullTold = false;\n' +   // what each prompt ran with (a const at the top of main.js's closure)
             // (2026-11-19, promptfix2 E8-E10/C10) the reserved-name list (closure vars) and the URL / label / default-mark helpers
             ((/\n    var _PNB_URL_RESERVED = [^;]*;\n/.exec(code) || [''])[0]) + ((/\n    var _pnbReservedWarned = [^\n]+\n/.exec(code) || [''])[0]) +
             viewLinkLines +

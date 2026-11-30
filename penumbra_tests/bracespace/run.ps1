@@ -159,8 +159,9 @@ return preg_replace_callback('#("[^"]*"|\'[^\']*\')|\{\s*([A-Za-z_][A-Za-z0-9_]*
            From = "k = String(colName).replace($NEWJS, '').toUpperCase();"; To = "k = String(colName).replace($OLDJS, '').toUpperCase();" },
         @{ Name = 'browser canonicalizer is a no-op'; File = 'js\main.js'; Expect = 6;
            From = $CANON_JS; To = "return String(text == null ? '' : text);" },
+        # re-anchored 2026-11-28: 4de8855 (apibatch6, 2026-11-24) uppercases the column name through _search_ukey
         @{ Name = 'B parser keeps the spaces'; File = 'penumbra_search.php'; Expect = 12;
-           From = "`$colNameRaw = strtoupper(preg_replace($NEWB, '', `$firstToken));"; To = "`$colNameRaw = strtoupper(preg_replace($OLDB, '', `$firstToken));" },
+           From = "`$colNameRaw = _search_ukey(preg_replace($NEWB, '', `$firstToken));"; To = "`$colNameRaw = _search_ukey(preg_replace($OLDB, '', `$firstToken));" },
         @{ Name = 'B evaluator strip keeps the spaces'; File = 'penumbra_search.php'; Expect = 1;
            From = "`$colName = preg_replace($NEWB, '', `$part['column']);"; To = "`$colName = preg_replace($OLDB, '', `$part['column']);" },
         @{ Name = 'B value-side reference keeps the spaces'; File = 'penumbra_search.php'; Expect = 3;
@@ -179,6 +180,11 @@ return preg_replace_callback('#("[^"]*"|\'[^\']*\')|\{\s*([A-Za-z_][A-Za-z0-9_]*
            From = '$searchFilter = penumbraCanonicalBraceTokens($searchFilter);   // "{ DEPT }" = "{DEPT}" before substituting'; To = '' },
         @{ Name = 'the runner no longer normalizes the options it loads'; File = 'schedule_runner.php'; Expect = 1;
            From = '$options[$cbKey] = penumbraCanonicalBraceTokens($options[$cbKey]);'; To = '$options[$cbKey] = $options[$cbKey];' },
+        # (2026-11-28) the wiring check's "before anything reads them", said as code since (it was a byte distance)
+        @{ Name = 'the runner reads the filter before it normalizes it'; File = 'schedule_runner.php'; Expect = 1;
+           From = '$options = safe_json_decode($raw_options_str);'; To = '$options = safe_json_decode($raw_options_str); $_bsPeek = isset($options[''search_filter'']) ? $options[''search_filter''] : '''';' },
+        @{ Name = 'the runner hands the whole options on before it normalizes them'; File = 'schedule_runner.php'; Expect = 1;
+           From = '$options = safe_json_decode($raw_options_str);'; To = '$options = safe_json_decode($raw_options_str); $_bsCopy = $options;' },
         @{ Name = 'the scheduler form tests the RAW filter for recipient variables'; File = 'js\main.js'; Expect = 1;
            From = "if (re.test(_pnbCanonBraceTokens(`$('#schedSearchFilter').val() || ''))) return true;"; To = "if (re.test(String(`$('#schedSearchFilter').val() || ''))) return true;" },
         # --- the grammar alignment (2026-09-23 night) ---

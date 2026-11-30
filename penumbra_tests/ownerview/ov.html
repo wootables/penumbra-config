@@ -152,7 +152,10 @@ var isNoAdmView = false;
     } else if (c === 'gadmin' || c === 'editor' || c === 'grantonly' || c === 'noadm' || c === 'noadmeditor' || c === 'viewer') {
       // null = what index.php sends when it skips the preload (no peek, journal off).
       role(c, (c === 'noadm' || c === 'viewer') ? null : undefined);
-      plan.summary = function () { return { ok: true, data: { status: 'success', installed: true, total: 2, unseen: 1 } }; };
+      // (2026-11-29) gatewhen f69b51d (2026-11-18): the summary now says how many notes were written while the journal
+      // was off (off_since / since_off / never_on) and the gate offers the wipe only when every note was; without them it
+      // says "not known". The fake answers as today's server does for the case G1-G5 were written for: both notes off-time.
+      plan.summary = function () { return { ok: true, data: { status: 'success', installed: true, total: 2, unseen: 1, off_since: '2026-11-01 09:00:00', since_off: 2, never_on: false } }; };
       plan.wipe_notes = function () { return { ok: true, data: { status: 'success', deleted: 2 } }; };
       loadMarkers(); loadJournalIife();
       var b = btn(), peek = window.Penumbra.journalAdminPeek();

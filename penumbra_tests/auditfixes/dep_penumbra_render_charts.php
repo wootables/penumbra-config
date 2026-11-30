@@ -418,6 +418,18 @@ function penumbra_vis_email_bg($theme) {
 }
 }
 
+if (!function_exists('penumbra_vis_custom_sorts')) {
+function penumbra_vis_custom_sorts($reportMeta) {
+    $cs = (isset($reportMeta['customSortOrders']) && is_array($reportMeta['customSortOrders'])) ? $reportMeta['customSortOrders'] : array();
+    $go = (isset($GLOBALS['penumbra_calc_group_orders']) && is_array($GLOBALS['penumbra_calc_group_orders'])) ? $GLOBALS['penumbra_calc_group_orders'] : array();
+    if (!$go) return $cs;
+    $have = array();
+    foreach (array_keys($cs) as $k) $have[strtoupper((string)$k)] = true;
+    foreach ($go as $n => $o) { if (!isset($have[strtoupper((string)$n)])) $cs[$n] = $o; }
+    return $cs;
+}
+}
+
 if (!function_exists('penumbra_vis_report_formats')) {
 function penumbra_vis_report_formats($cols) {
     $raw = (isset($GLOBALS['penumbra_column_formats_raw']) && is_array($GLOBALS['penumbra_column_formats_raw'])) ? $GLOBALS['penumbra_column_formats_raw'] : array();
@@ -563,7 +575,7 @@ function penumbra_vis_theme_class($theme) {
 
 if (!function_exists('penumbra_vis_hook_line')) {
 function penumbra_vis_hook_line() {
-    return "\r\n    try { window.__RENDER = { render: renderReportSnippet, setRows: function (r) { masterRowData = r; }, getEditor: function () { return snippetEditor; }, setLoading: function (v) { isStateLoading = !!v; }, setCustomSorts: function (o) { customSortOrders = (o && typeof o === 'object') ? o : {}; _csInvalidateComparators(); }, applyTheme: function (t) { applyTheme(t); }, setColOpts: function (st) { _pnbReportColOptsFrom(st); }, vcolNames: function () { return buildVirtualColumnNames(); }, vcols: function (m) { return getVirtualColumnsForRow(m); } }; } catch (e) { window.__RENDER_ERR = String(e); }\r\n";
+    return "\r\n    try { window.__RENDER = { render: renderReportSnippet, setRows: function (r) { masterRowData = r; }, getEditor: function () { return snippetEditor; }, setLoading: function (v) { isStateLoading = !!v; }, setCustomSorts: function (o) { reportCustomSortOrders = (o && typeof o === 'object') ? o : {}; customSortOrders = reportCustomSortOrders; _csInvalidateComparators(); }, applyTheme: function (t) { applyTheme(t); }, setColOpts: function (st) { _pnbReportColOptsFrom(st); }, vcolNames: function () { return buildVirtualColumnNames(); }, vcols: function (m) { return getVirtualColumnsForRow(m); } }; } catch (e) { window.__RENDER_ERR = String(e); }\r\n";
 }
 }
 
@@ -1163,7 +1175,7 @@ function penumbra_vis_render_snippet($text, $data, $columns, $reportMeta = array
         // and its saved custom sort orders (a label-sorted axis follows them).
         $pageOpts = array(
             'theme'       => isset($reportMeta['theme']) ? $reportMeta['theme'] : '',
-            'customSorts' => (isset($reportMeta['customSortOrders']) && is_array($reportMeta['customSortOrders'])) ? $reportMeta['customSortOrders'] : array(),
+            'customSorts' => penumbra_vis_custom_sorts($reportMeta),
             // (EM-1) a dark theme's header block colour, the chart's background in the email
             'bg'          => penumbra_vis_email_bg(isset($reportMeta['emailTheme']) ? $reportMeta['emailTheme'] : (isset($reportMeta['theme']) ? $reportMeta['theme'] : '')),
             // (EM-2) the report's column formats for the columns the page carries

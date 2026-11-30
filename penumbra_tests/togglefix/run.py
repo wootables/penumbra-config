@@ -286,7 +286,7 @@ EXPECT = {
     'srvn': ['SN-sig', 'SN-first', 'SN-refile', 'SN-once', 'SN-reads', 'SN-read-files', 'SN-refuse', 'SN-plan', 'SN-move', 'SN-history', 'SN-writes',
              'SN-export', 'SN-wired', 'SN-sql'],
     'srvp': ['SP-saved-key', 'SP-enc', 'SP-one-record', 'SP-race', 'SP-long-key', 'SP-hold', 'SP-cleared', 'SP-rekey-page', 'SP-filed-form',
-             'SP-add-gate', 'SP-reply-filed', 'SP-mention-row', 'SP-summary', 'SP-bulk-atomic', 'SP-delete', 'SP-grant', 'SP-filename',
+             'SP-add-gate', 'SP-reply-filed', 'SP-mention-row', 'SP-summary', 'SP-bulk-atomic', 'SP-delete', 'SP-grant', 'SP-public', 'SP-filename',
              'SP-attach-fail', 'SP-hist-legacy', 'SP-hist-era', 'SP-hist-memory', 'SP-user-exact', 'SP-db', 'SP-wired', 'SP-safe-msg', 'SP-sql'],
     'srvq': ['SQ-keys', 'SQ-keymiss', 'SQ-bare', 'SQ-dual', 'SQ-groupsum', 'SQ-who-sig', 'SQ-sort', 'SQ-group'],
     'wireq': ['W-q-dbdump', 'W-q-api'],
@@ -669,11 +669,45 @@ def run_wireq(files):
     strip = "if (penumbra_is_toggle_column($_ddc) || strpos($_ddc, '__JOURNAL_') === 0) $_dd_journal_stripped[] = $_ddc;" in sr
     a = idx.find("$state['sortCriteria'] = journalExportMapSortCriteria($state['sortCriteria'], $journal_toggle_resolver);")
     b = idx.find('// --- APPLY SAVED SORT ORDER')
-    grp = "$state['groupBy'] = journalExportToggleGroupBy($state['groupBy'], $journal_toggle_resolver);" in idx
-    lbl = "if (isset($toggle_group_names[strtoupper((string)$actual_group_key)])) $val = ((string)$val === '1') ? 'Checked' : 'Unchecked';" in idx
+    grp_q = "$state['groupBy'] = journalExportToggleGroupBy($state['groupBy'], $journal_toggle_resolver);" in idx
+    lbl_q = "if (isset($toggle_group_names[strtoupper((string)$actual_group_key)])) $val = ((string)$val === '1') ? 'Checked' : 'Unchecked';" in idx
+    # (2026-11-28) Round Q's lines, or the API grouping as d88af6c rewrote it (read by meaning): either passes.
+    grp_n, gd, lbl_n, ld = wireq_api_grouping(idx)
+    grp, lbl = grp_q or grp_n, lbl_q or lbl_n
     return {'asserts': [{'id': 'W-q-dbdump', 'ok': pick and strip, 'detail': 'the picker skips every __JOURNAL_ column: %s | the runner strips them: %s' % (pick, strip)},
                         {'id': 'W-q-api', 'ok': a >= 0 and b > a and grp and lbl,
-                         'detail': 'the API maps a saved sort before sorting: %s | a grouping: %s | Checked / Unchecked bands: %s' % (a >= 0 and b > a, grp, lbl)}]}
+                         'detail': 'the API maps a saved sort before sorting: %s | a grouping: %s (%s) | Checked / Unchecked bands: %s (%s)'
+                                   % (a >= 0 and b > a, grp, 'Round Q line' if grp_q else gd, lbl, 'Round Q line' if lbl_q else ld)}]}
+
+def wireq_api_grouping(idx):
+    # (2026-11-28) d88af6c (apifix #9, 2026-11-23) rewrote the API's grouping and 1d2f167 (apibatch2) re-spelled it: each
+    # level of a saved "A,B" grouping is mapped on its own, and the Checked / Unchecked bands come from a label function
+    # handed to penumbraApiGroupRows (penumbra_api.php calls it on every value). Round Q's two lines are gone; the
+    # meaning is not. Read by meaning: a level goes through journalExportToggleGroupBy and the MAPPED name is the one
+    # looked up in the rows; the label function bands the toggle columns (a set filled from the resolver's colNames, in
+    # the function's scope) and is the one the grouping is given.
+    import re
+    grp, gd = False, "no penumbraApiGroupCols($state['groupBy'])"
+    t = idx.find("penumbraApiGroupCols($state['groupBy'])")
+    if t >= 0:
+        m = re.compile(r"(\$\w+) = journalExportToggleGroupBy\(\1, \$journal_toggle_resolver\);").search(idx, t, t + 4000)
+        gd = 'no level mapped by journalExportToggleGroupBy'
+        if m:
+            look = re.compile(r"strtoupper\(\(string\)\$\w+\) === strtoupper\([^;{]*?" + re.escape(m.group(1)) + r"(?!\w)").search(idx, m.end(), m.end() + 800)
+            grp, gd = bool(look), 'a level mapped into %s, the rows searched for %s' % (m.group(1), 'it' if look else 'something else')
+    lbl, ld = False, 'no label function giving Checked / Unchecked'
+    L = re.compile(r"(\$\w+) = function \(\$k, \$v\) use \(([^)]*)\) \{\s*if \(isset\((\$\w+)\[strtoupper\(\(string\)\$k\)\]\)\) "
+                   r"return \(\(string\)\$v === '1'\) \? 'Checked' : 'Unchecked';").search(idx)
+    if L:
+        fn, names = L.group(1), L.group(3)
+        used = names in [u.strip() for u in L.group(2).split(',')]
+        filled = re.compile(r"foreach \(\$journal_toggle_resolver\['colNames'\] as (\$\w+)\) " + re.escape(names)
+                            + r"\[strtoupper\(\(string\)\1\)\] = true;").search(idx, max(0, L.start() - 600), L.start())
+        given = re.compile(r"penumbraApiGroupRows\([^;]*?" + re.escape(fn) + r"(?!\w)").search(idx, L.end(), L.end() + 4000)
+        lbl = bool(used and filled and given)
+        ld = '%s: the toggle names %s, filled from colNames %s, handed to penumbraApiGroupRows %s' % (
+            fn, 'in its scope' if used else 'NOT in its scope', 'yes' if filled else 'no', 'yes' if given else 'no')
+    return grp, gd, lbl, ld
 
 def run_wirem(files):
     # Round M: the dashboard routing knows a renamed toggle's old names (the browser twin's list does); the

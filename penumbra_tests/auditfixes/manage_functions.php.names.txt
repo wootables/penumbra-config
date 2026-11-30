@@ -9,6 +9,10 @@ cron_never_comes_round
 check_cron_part_calc
 touch_report_updated_at
 penumbra_sched_prune_email_only
+penumbra_sched_decode_options
+penumbra_sched_no_recipient
+penumbra_sched_server_owned
+penumbra_sched_locked_write
 get_db_dump_default_schema
 validate_db_dump_identifier
 find_db_dump_collision

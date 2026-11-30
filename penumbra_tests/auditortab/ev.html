@@ -165,7 +165,8 @@
     var code = 'var show_text = H.show_text, handleSessionExpiredError = H.noop, penumbra_vars = H.vars;\n' +
                'function _pnbSingleKeyTip(el, t) { return t; }\n' +
                'function syncAuditLogHeight() { }\n' +
-               slice(js, 'function escapeHtml(text) {', '\n    }\n', 800) + '\n    }\n' +
+               // escapeHtml: 1500, not 800 (2026-11-28): a string function since e42ff7e (2026-11-19, jsonsweep2 B9), 911 chars (was 417)
+               slice(js, 'function escapeHtml(text) {', '\n    }\n', 1500) + '\n    }\n' +
                slice(js, '    var _auditLogLimit = 50;', '    // --- Audit Log Sorting Handler ---', 600000) +
                '\nreturn { load: loadAuditLog };';
     api = new Function('$', 'moment', 'H', code)($, moment, H);

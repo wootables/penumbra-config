@@ -68,6 +68,9 @@ if ($Mutant) {
   elseif ($cssMutants.ContainsKey($Mutant)) { $pair = $cssMutants[$Mutant]; $isJs = $false }
   else { throw "unknown mutant '$Mutant' (known: $((@($jsMutants.Keys) + @($cssMutants.Keys) | Sort-Object) -join ', '))" }
   $hay = if ($isJs) { $src } else { $cssText }
+  # (2026-11-29) main.css is LF since e65935d (main.js still CRLF): read a CRLF anchor as LF when
+  # the target file has no CRLF, or 'nocursor' matches nothing.
+  if (-not $hay.Contains("`r`n")) { $pair = @($pair[0].Replace("`r`n", "`n"), $pair[1].Replace("`r`n", "`n")) }
   $n = ([regex]::Matches($hay, [regex]::Escape($pair[0]))).Count
   if ($n -ne 1) { throw "mutant '$Mutant' anchor found $n times, expected 1: $($pair[0])" }
   if ($isJs) { $src = $src.Replace($pair[0], $pair[1]) } else { $cssText = $cssText.Replace($pair[0], $pair[1]) }

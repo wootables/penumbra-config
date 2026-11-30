@@ -102,17 +102,22 @@ $tagsJoinText = eval('return ' . $tagsJoinSrc . ';');
 
 // ---------------------------------------------------------------- SQLite standing in for Oracle
 $REGEX_ERR = null;
-$db = new PDO('sqlite::memory:');
+// (2026-11-29) PDO::sqliteCreateFunction() is deprecated since PHP 8.5 and fatal on this CLI (8.6): use Pdo\Sqlite (PHP 8.4+)
+// and its createFunction() where it exists, the old method on older PHP. Same functions, same argument counts.
+$db = class_exists('Pdo\\Sqlite') ? new \Pdo\Sqlite('sqlite::memory:') : new PDO('sqlite::memory:');
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$db->sqliteCreateFunction('PNB_INSTR4', function ($h, $n, $off = 1, $occ = 1) {
+$pnbSqlFn = function ($name, $fn, $n) use ($db) {
+    return method_exists($db, 'createFunction') ? $db->createFunction($name, $fn, $n) : $db->sqliteCreateFunction($name, $fn, $n);
+};
+$pnbSqlFn('PNB_INSTR4', function ($h, $n, $off = 1, $occ = 1) {
     if ($h === null || $n === null) return null;
     $p = strpos((string)$h, (string)$n);
     return $p === false ? 0 : $p + 1;
 }, 4);
-$db->sqliteCreateFunction('TO_CHAR', function ($x, $fmt = null) { return $x; }, 2);
-$db->sqliteCreateFunction('NVL', function ($a, $b) { return $a === null ? $b : $a; }, 2);
+$pnbSqlFn('TO_CHAR', function ($x, $fmt = null) { return $x; }, 2);
+$pnbSqlFn('NVL', function ($a, $b) { return $a === null ? $b : $a; }, 2);
 // (2026-11-15) any number of arguments: listforms (2026-11-14) calls REGEXP_LIKE(value, pattern, 'i') for the access list
-$db->sqliteCreateFunction('REGEXP_LIKE', function ($s, $p, $flags = '') {
+$pnbSqlFn('REGEXP_LIKE', function ($s, $p, $flags = '') {
     global $REGEX_ERR;
     if ($s === null || $p === null) return null;
     $r = @preg_match('~' . str_replace('~', '\\~', (string)$p) . '~' . (strpos((string)$flags, 'i') !== false ? 'i' : ''), (string)$s);

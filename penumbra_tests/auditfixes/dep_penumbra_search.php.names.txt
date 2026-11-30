@@ -1,4 +1,5 @@
 _sr_resolve_keyword_date
+_sr_oracle_date
 _sr_resolve_relative_date
 _sr_empl_id4
 php_parse_search_query
@@ -27,6 +28,12 @@ _search_is_empty_kw
 _search_nested_match
 _search_get_structured_virtual_data
 _search_get_cell_value
+_search_ukey
+_search_shown_fn
+_search_shown
+_search_no_keys
+_search_no_keys_walk
+_search_regex_utf8
 _search_nested_value
 _search_js_string
 _search_js_number
@@ -35,6 +42,9 @@ _search_decode_entity
 _search_join_surrogates
 _search_js_char_code
 _search_js_trim
+penumbra_fold
+penumbra_fold_upper
+penumbra_fold_like_sql
 php_test_search_condition
 _search_is_numeric_str
 _search_parse_num
@@ -56,6 +66,7 @@ penumbraRecipientListFilterMap
 penumbra_search_filter_set
 php_apply_search_filter
 penumbra_route_dash_search
+php_search_unmatched_columns
 penumbra_search_known_columns
 penumbra_search_columns_from_meta
 penumbra_nested_at

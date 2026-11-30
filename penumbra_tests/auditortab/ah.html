@@ -64,7 +64,8 @@
     document.getElementById('auditor-tab').className = 'ui-tabs-panel ui-corner-bottom ui-widget-content';
 
     var js = get(q.get('js') || '../orig/js/main.js').replace(/\r\n/g, '\n');   // main.js is CRLF
-    var code = slice(js, 'function escapeHtml(text) {', '\n    }\n', 800) + '\n    }\n' +
+    // escapeHtml: 1500, not 800 (2026-11-28): a string function since e42ff7e (2026-11-19, jsonsweep2 B9), 911 chars (was 417)
+    var code = slice(js, 'function escapeHtml(text) {', '\n    }\n', 1500) + '\n    }\n' +
                slice(js, 'function _auditTrunc(s, n) {', '\n    }\n', 400) + '\n    }\n' +
                slice(js, 'function _auditActionLabel(action) {', '\n    }\n', 400) + '\n    }\n' +
                slice(js, 'function _auditAttention(kpis) {', '\n    }\n', 600) + '\n    }\n' +

@@ -187,7 +187,8 @@ NEW_PF = {'L-pmfit-' + c for c in CHK['pmfit']}
 NEW = NEW | NEW_PF
 NEW = NEW - NEW_PF   # (pvfit is LIVE since ddc2e47, 2026-11-04: old checks now)
 MUTANTS.update({
-    'pf-nolist': ([('menu', "        if (wth) { items.push('-'); items.push({ act: 'pvWidth', label: 'Column widths', sub: true, items: function () { return pvWidthItems(wth); } }); }\n", "")],
+    # (2026-11-29) re-anchored: pvrowmenu 6b286f3 moved the separator out of the Column widths line
+    'pf-nolist': ([('menu', "            if (wth) { items.push({ act: 'pvWidth', label: 'Column widths', sub: true, items: function () { return pvWidthItems(wth); } }); }\n", "")],
                   ['L-pmfit-fitItems', 'L-pmfit-fitOne', 'L-pmfit-fitAll', 'L-pmfit-fitCell'], ['pmfit']),
     'pf-shown': ([('colw', "            if (!c || c.th !== ths[i] || c.view !== 'pivot') { continue; }", "            if (!c || c.th !== ths[i] || c.view !== 'pivot' || c.value) { continue; }")], ['L-pmfit-fitAll'], ['pmfit']),
     'pf-undo': ([('colw', "            Object.keys(before).forEach(function (k) { host.setUser(k, before[k]); });\n            apply();\n        });\n        return true;\n    }\n    function fitPivotOne(c) {",
@@ -300,6 +301,11 @@ MUTANTS.update({
     'f-rohov': ([('mcss', ".pnb-hm-item.pnb-hm-ro:hover:not(:focus-visible) { background: transparent; color: inherit; }\n", "")], ['L-pmbucket-bkRoLine'], ['pmbucket']),
     'f-actid': ([('menu', "var id = v.active ? 'active' + v.active : String(v.token).split(':').pop();", "var id = String(v.token).split(':').pop();")],
                 ['L-pmbucket-bkCopyActIds'], ['pmbucket']),
+})
+# (2026-11-29) pvpage 306f655: the Column widths list ends with Fit all column widths to page (fitItems expects it)
+MUTANTS.update({
+    'pf-nopage': ([('menu', "        if (typeof W.fitPivotPage === 'function') {\n            items.push({ act: 'pvFitPage',", "        if (false) {\n            items.push({ act: 'pvFitPage',")],
+                  ['L-pmfit-fitItems'], ['pmfit']),
 })
 
 args = sys.argv[1:]

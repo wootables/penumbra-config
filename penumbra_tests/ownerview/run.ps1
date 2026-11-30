@@ -78,7 +78,9 @@ if (-not $HelpPhp) { $src0['help'] = (@(Get-ChildItem -LiteralPath "$live\help\t
 # (2026-10-19) helpvo / helpjrn / helpbadges retired with the v1 help (S8's $isAdmin gating and the badges wording were v1's).
 # is CRLF; index.php, dashboard.php, query.php and the two modules are LF.
 $C = "`r`n"
-$mPeek = '            return !!penumbra_vars.isAdmin' + $C + '                && !!penumbra_vars.journalAccess' + $C + '                && !isNoAdmView' + $C + '                && !!window._penumbraJournalHidden'
+# (2026-11-29) jexplore (the code's own tag) put "return !window._penumbraJournalExploring" first in journalAdminPeek: anchor on the
+# && lines that follow it (the same terms; the peek mutants edit them as before).
+$mPeek = '                && !!penumbra_vars.isAdmin' + $C + '                && !!penumbra_vars.journalAccess' + $C + '                && !isNoAdmView' + $C + '                && !!window._penumbraJournalHidden'
 $mFb   = 'return !!pVars().isAdmin && !!pVars().journalAccess && !pVars().noadm && !!window._penumbraJournalHidden && !!reportId();'
 $mMail = ' Anyone else you @mention still gets the note by email, but cannot open the journal until it is switched on.'
 $mutantDefs = [ordered]@{
@@ -90,19 +92,22 @@ $mutantDefs = [ordered]@{
   'jrnadmin'     = @{ t = 'idx';  red = @('P5'); edits = @(,@('$pnbJrnWanted = ($canEditLoadedReport && $pnbJrnAccess) || $pnbJrnEnabled;', '$pnbJrnWanted = $isAdmin || $pnbJrnEnabled;')) }
   'jrnaccess'    = @{ t = 'idx';  red = @('P5'); edits = @(,@('$pnbJrnWanted = ($canEditLoadedReport && $pnbJrnAccess) || $pnbJrnEnabled;', '$pnbJrnWanted = $canEditLoadedReport || $pnbJrnEnabled;')) }
   'accessowner'  = @{ t = 'idx';  red = @('P5', 'P8'); edits = @(,@('$pnbJrnAccess = $isAdmin || penumbraIsReportOwner($owner_id, $currentUserKey)', '$pnbJrnAccess = $isAdmin')) }
-  'dashnoadm'    = @{ t = 'dash'; red = @('D1'); edits = @(,@('(!$noadm && $dash[''OWNER_ID''] === $currentUserKey)', '($dash[''OWNER_ID''] === $currentUserKey)')) }
+  # (2026-11-29) re-anchored: the 2026-10-09 tag-grant term made the owner test "(!$noadm && ($dash['OWNER_ID'] === ... || tag grant))"
+  'dashnoadm'    = @{ t = 'dash'; red = @('D1'); edits = @(,@('(!$noadm && ($dash[''OWNER_ID''] === $currentUserKey', '(true && ($dash[''OWNER_ID''] === $currentUserKey')) }
   'querynoadm'   = @{ t = 'qry';  red = @('Q1'); edits = @(,@('|| (!$noadm && (', '|| (true && (')) }
   'peekglobal'   = @{ t = 'js';   red = @('J2', 'J7', 'U1'); edits = @(,@($mPeek, $mPeek.Replace('penumbra_vars.isAdmin', 'penumbra_vars.isGlobalAdmin'))) }
   'peeknoadm'    = @{ t = 'js';   red = @('J4'); edits = @(,@($mPeek, $mPeek.Replace($C + '                && !isNoAdmView', ''))) }
   'peekaccess'   = @{ t = 'js';   red = @('J8', 'F3'); edits = @(,@($mPeek, $mPeek.Replace($C + '                && !!penumbra_vars.journalAccess', ''))) }
-  'wipeall'      = @{ t = 'js';   red = @('G1'); edits = @(,@('var canWipe = !!penumbra_vars.isGlobalAdmin;', 'var canWipe = true;')) }
+  # (2026-11-29) re-anchored: journal batch 5 (74e23e6) added "&& !noWipe"; the mutant still drops only the global-admin term
+  'wipeall'      = @{ t = 'js';   red = @('G1'); edits = @(,@('var canWipe = !!penumbra_vars.isGlobalAdmin && !noWipe;', 'var canWipe = !noWipe;')) }
   'gateerror'    = @{ t = 'js';   red = @('G6'); edits = @(,@("if (!resp || resp.status !== 'success') { askUnknown(); return; }", '')) }
   'oldnote'      = @{ t = 'js';   red = @('M1', 'S4'); edits = @(,@("var PNB_USER_HIDDEN_NOTE = 'EDITORS ONLY: View Options hide this from this report\'s viewers.';", "var PNB_USER_HIDDEN_NOTE = 'ADMIN ONLY: View Options hide this from non-admin viewers.';")) }
   'fallback'     = @{ t = 'jrn';  red = @('F1', 'U2'); edits = @(,@($mFb, 'return isGlobalAdmin() && !pVars().noadm && !!window._penumbraJournalHidden;')) }
   'fbnoadm'      = @{ t = 'jrn';  red = @('F2', 'F3'); edits = @(,@($mFb, 'return !!pVars().isAdmin && !!pVars().journalAccess && !!window._penumbraJournalHidden && !!reportId();')) }
   'fbaccess'     = @{ t = 'jrn';  red = @('F2', 'F3'); edits = @(,@($mFb, 'return !!pVars().isAdmin && !pVars().noadm && !!window._penumbraJournalHidden && !!reportId();')) }
   'mailcopy'     = @{ t = 'jrn';  red = @('U3'); edits = @(,@($mMail, '')) }
-  'presetclamp'  = @{ t = 'pre';  red = @('R1'); edits = @(,@('e.canWrite = !!json.can_write && !(typeof penumbra_vars !== ''undefined'' && penumbra_vars && penumbra_vars.noadm);', 'e.canWrite = !!json.can_write;')) }
+  # (2026-11-29) re-anchored: Preset Sharing (2026-10-22) clamps a reader to json.sharing under &noadm; the mutant drops the clamp
+  'presetclamp'  = @{ t = 'pre';  red = @('R1'); edits = @(,@('e.canWrite  = noadm ? !!json.sharing : !!json.can_write;', 'e.canWrite  = !!json.can_write;')) }
 }
 function Apply-Mutant([string]$text, [string]$name) {
   foreach ($e in $mutantDefs[$name].edits) {

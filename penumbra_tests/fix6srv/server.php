@@ -436,7 +436,8 @@ journalTaskChangeCols(null);
 $cc = fx_call($sr, function () use ($res9) { return penumbra_task_change_columns(array('DONE BY', 'T', '!DONE ON'), $res9); });
 A('I9-who', $cc === array('DONE', 'T', '!DONE'), 'an old task watching DONE BY watches DONE: ' . json_encode($cc));
 $srn = $norm($sr);
-A('I9-recipient', strpos($srn, 'generate_snapshot_signature($sigApi !== null ? penumbra_signature_rows($sigRows, $sigApi, $keys) : $sigRows, $keys)') !== false,
+// (2026-11-29) jsonsweep2 e42ff7e (B18) added a third argument (canonNested = true) after $keys: anchor up to $keys only.
+A('I9-recipient', strpos($srn, 'generate_snapshot_signature($sigApi !== null ? penumbra_signature_rows($sigRows, $sigApi, $keys) : $sigRows, $keys') !== false,
     'the per-recipient signature reads the same rows');
 
 // ===== item 10: a pivot's value filter on a journal column ================================================================

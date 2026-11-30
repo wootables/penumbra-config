@@ -11,6 +11,8 @@
  *   R5 retired 2026-10-19 with the v1 help (the two caches); --orig is accepted and ignored
  *   R6 ask mode: "how do i hide a column" lands on a column-management topic; R7 assist mode keeps its gate for it
  *   R8 ask mode: "is the IP address list enforced" lands on Security & Access with the IP Address List passage
+ *      (2026-11-29: or its successor, the API Addresses passage - apiremote f3fde15, 2026-11-23, removed the dead
+ *      IP Address List field and renamed help's sec-ip section; that passage is known by its Entries row)
  *      (two-letter tokens on PNB_HELP_SHORT reach the index and the question; E2E_2026-10-17 D1)
  *   R9 assist mode: data questions naming PI / ID / FY / DB still retrieve nothing (the Ask-only tier of the
  *      allow-list never reaches the assistant's question)
@@ -60,7 +62,7 @@ function build($php, $app, $orig, $out, $v2) {
         . "\$q3a = pnb_help_retrieve('how do i hide a column');\n"
         // R8-R10 (2026-10-17): the two-letter allow-list, the assistant's data-question battery, the VER mechanism.
         . "\$q4 = function_exists('pnb_help_retrieve_chunks') ? pnb_help_retrieve_chunks('is the IP address list enforced', 5, null, 'ask') : array();\n"
-        . "\$q4ids = array(); \$q4ip = false; foreach (\$q4 as \$ch) { \$q4ids[] = isset(\$ch['id']) ? \$ch['id'] : \$ch['t']; if (stripos(\$ch['x'], 'IP Address List') !== false) \$q4ip = true; }\n"
+        . "\$q4ids = array(); \$q4ip = false; foreach (\$q4 as \$ch) { \$q4ids[] = isset(\$ch['id']) ? \$ch['id'] : \$ch['t']; if (stripos(\$ch['x'], 'IP Address List') !== false || stripos(\$ch['x'], 'IP addresses or ranges') !== false) \$q4ip = true; }\n"   // (2026-11-29) f3fde15: API Addresses
         . "\$q5 = function_exists('pnb_help_retrieve_chunks') ? pnb_help_retrieve_chunks('can you unpivot this current dataset', 6, null, 'ask') : array();\n"
         . "\$q5first = (\$q5 && stripos(\$q5[0]['x'], 'Restore Transaction List') !== false) ? 1 : 0;\n"
         . "\$short = array(); foreach (array('ip', 's3', 'db', 'ui', 'ai', 'pi', 'id', 'fy') as \$t) \$short[\$t] = isset(\$c['df'][\$t]) ? \$c['df'][\$t] : 0;\n"
@@ -91,7 +93,7 @@ $R->check('R7', $v2 && isset($v2['q3alen']) && (int)$v2['q3alen'] === 0, 'assist
 // question; the assistant never queries on the Ask-only tier; a VER bump rebuilds a cache stamped with the old VER.
 $R->check('R8', $v2 && !empty($v2['q4ids']) && $v2['q4ids'][0] === 'saveSecurityHelpLightbox' && !empty($v2['q4ip']),
     'ask mode: "is the IP address list enforced" lands on ' . ($v2 ? json_encode(array_slice((array)$v2['q4ids'], 0, 3)) : '?')
-    . (($v2 && !empty($v2['q4ip'])) ? ' with the IP Address List passage' : ' WITHOUT the IP Address List passage') . '; short-token df ' . ($v2 ? json_encode($v2['short']) : '?'));
+    . (($v2 && !empty($v2['q4ip'])) ? ' with the IP Address List / API Addresses passage' : ' WITHOUT the IP Address List / API Addresses passage') . '; short-token df ' . ($v2 ? json_encode($v2['short']) : '?'));
 $R->check('R9', $v2 && isset($v2['leak']) && count($v2['leak']) === 0,
     'assist mode: ' . count($DATA_BATTERY) . ' data questions naming PI / ID / FY / DB retrieve nothing' . (($v2 && !empty($v2['leak'])) ? ' - LEAK ' . json_encode($v2['leak']) : ''));
 // R12 (2026-10-21): R9 must not hang on a near-tie between two chunks (see the header).

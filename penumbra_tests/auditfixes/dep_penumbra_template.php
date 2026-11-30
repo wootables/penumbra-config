@@ -740,9 +740,11 @@ function penumbra_tpl_html_table_grid($html) {
             $rowspan = ($rs === '') ? 1 : (int)$rs;
             $colspan = ($cs === '') ? 1 : (int)$cs;
             $text = penumbra_tpl_js_trim($cell->textContent);
-            // The browser tests the slot's TEXT for truthiness, so a slot held by
-            // an EMPTY spanned cell reads as free. Mirrored, quirk and all.
-            while (isset($mem[$ri][$ci]) && $mem[$ri][$ci] !== '') $ci++;
+            // (pvsweep4 #75) A slot is taken once a cell holds it, whatever its text - the
+            // browser's test is "!== undefined" since pvsweep2 #E6. The old test (a slot
+            // held by an EMPTY spanned cell read as free) let a blank heading with a
+            // rowspan shift the headers under it one column.
+            while (isset($mem[$ri][$ci])) $ci++;
             for ($r = 0; $r < $rowspan; $r++) {
                 for ($c = 0; $c < $colspan; $c++) $mem[$ri + $r][$ci + $c] = $text;
             }
@@ -756,6 +758,36 @@ function penumbra_tpl_html_table_grid($html) {
         $grid[] = $row;
     }
     return array('grid' => $grid, 'head' => count($sections['thead']), 'body' => count($sections['tbody']));
+}
+}
+
+if (!function_exists('pvsw4_tpl_dedupe_headers')) {
+function pvsw4_tpl_dedupe_headers($headers) {
+    $used = array();
+    $dup = false;
+    foreach ($headers as $h) {
+        $k = '$' . $h;
+        if (isset($used[$k])) $dup = true;
+        $used[$k] = 1;
+    }
+    if (!$dup) return $headers;
+    $count = array();
+    $out = array();
+    foreach ($headers as $h) {
+        $k = '$' . $h;
+        $name = $h;
+        if (isset($count[$k])) {
+            $dn = $count[$k] + 1;
+            $name = $h . ' (' . $dn . ')';
+            while (isset($used['$' . $name])) { $dn++; $name = $h . ' (' . $dn . ')'; }
+            $used['$' . $name] = 1;
+            $count[$k] = $dn;
+        } else {
+            $count[$k] = 1;
+        }
+        $out[] = $name;
+    }
+    return $out;
 }
 }
 
@@ -780,6 +812,7 @@ function penumbra_tpl_pivot_source($apiResult, $themeName) {
         }
         $headers[] = implode('-', $parts);
     }
+    $headers = pvsw4_tpl_dedupe_headers($headers);   // (pvsweep4 #75) repeats numbered, as the browser names them
     return array('mode' => 'pivot', 'columns' => $headers, 'rows' => array_slice($g['grid'], $g['head']),
                  'nested' => array(), 'count' => $g['body']);
 }

@@ -39,12 +39,14 @@ if (-not $src.Substring(0, 200).Contains($anchor)) { throw "main.js closure anch
 
 # One part of the fix reverted each. An anchor must occur exactly once, or the run throws.
 $mutants = @{
+  # (2026-11-29) nodefer / otherdefer re-anchored: a8e02f5 (chartsweep CD-13) put "chartType !== 'doughnut' && "
+  # into the guard's condition, so the old anchor matched nothing. Same single-point change as before.
   # the all-rows count runs again for grouped bar / line / area with Other off (ignores Limit)
-  'nodefer'    = @("!_gbRepurposed && !(_gbCountsTopOnly && !otherBucket)) {", "!_gbRepurposed) {")
+  'nodefer'    = @("!_gbRepurposed && chartType !== 'doughnut' && !(_gbCountsTopOnly && !otherBucket)) {", "!_gbRepurposed && chartType !== 'doughnut') {")
   # the deferred count of the drawn series never fires
   'nopost'     = @("if (_gbCountsTopOnly && !otherBucket && _gbDrawn > _maxGroupByValues) {", "if (false) {")
   # Other on also defers (and then nothing counts the Other bar's groups)
-  'otherdefer' = @("!_gbRepurposed && !(_gbCountsTopOnly && !otherBucket)) {", "!_gbRepurposed && !_gbCountsTopOnly) {")
+  'otherdefer' = @("!_gbRepurposed && chartType !== 'doughnut' && !(_gbCountsTopOnly && !otherBucket)) {", "!_gbRepurposed && chartType !== 'doughnut' && !_gbCountsTopOnly) {")
 }
 if ($Mutant) {
   if (-not $mutants.ContainsKey($Mutant)) { throw "unknown mutant '$Mutant' (known: $(($mutants.Keys | Sort-Object) -join ', '))" }
@@ -58,6 +60,14 @@ $hooks = 'try { window.__CA = { chartData: generateChartDataFromMaps, loadChartM
 $i = $src.IndexOf($anchor)
 $patched = $src.Substring(0, $i) + $anchor + "`r`n    $hooks`r`n" + $src.Substring($i + $anchor.Length)
 [IO.File]::WriteAllText("$here\main_patched.js", $patched, $u8)
+# (2026-11-29) main.js calls window.penumbraResolveTheme at boot since e65935d (index.php emits it from
+# themes_config.php before main.js): the page warned "penumbraResolveTheme is not a function". Load the
+# real registry + resolver from the live app, as ..\xlsx and ..\cfagg do (backslashes doubled for PHP quotes).
+$php = '\\oitras\d$\Utilities\PHP_penumbra\php.exe'
+$appEsc = $app -replace '\\', '\\'
+$themesJs = & $php -n -r "require '$appEsc\themes_config.php'; penumbra_emit_themes_js();"
+if ($LASTEXITCODE -ne 0 -or -not ($themesJs -join "`n").Contains('window.penumbraResolveTheme')) { throw 'themes_config.php emit failed - php?' }
+[IO.File]::WriteAllText("$here\themes.js", ($themesJs -join "`n"), $u8)
 
 Write-Host "[2/3] running the harness headless ..."
 $udd = Join-Path $here 'profile'

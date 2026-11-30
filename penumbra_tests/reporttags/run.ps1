@@ -68,6 +68,9 @@ $files = [ordered]@{
     mcs = Pick 'css\main.css'
     rcs = Pick 'css\penumbra_repository.css'
     lnd = Pick 'js\landing.js'
+    csi = Pick 'check_short_id.php'           # (tagfix T1) argv 22
+    gad = Pick 'get_audit_data.php'           # (tagfix T17) argv 23
+    rnm = Pick 'rename_report_short_id.php'   # (tagfix T1) argv 24
 }
 $ppl = Pick 'penumbra_people_tags.php'   # the pure half requires it from ITS OWN folder
 if (-not $Mutant) {
@@ -89,9 +92,12 @@ $mutants = @(
     @{ File = 'dbc'; Name = 'a plain tag grant leaks the scheduler verb';
        From = "if (!empty(`$tg['scheduler']) && isset(`$tg['tag']) && in_array(`$tg['tag'], `$have, true)) return true;";
        To   = "if (isset(`$tg['tag']) && in_array(`$tg['tag'], `$have, true)) return true;";   Expect = 2 },
-    @{ File = 'dbc'; Name = 'the lookup stops folding the short id (an upper-case id finds no tags)';
-       From = "`$sid = strtolower(trim((string)`$shortId));`n        if (`$sid === '') return array();";
-       To   = "`$sid = trim((string)`$shortId);`n        if (`$sid === '') return array();";   Expect = 2 },
+    @{ File = 'dbc'; Name = '(tagfix T1) the report lookup folds the short id again (a tag on "budget" counts for "BUDGET")';
+       From = "`$sid = trim((string)`$shortId);`n        if (`$sid === '') return array();`n        `$map = penumbraReportTagMap();";
+       To   = "`$sid = strtolower(trim((string)`$shortId));`n        if (`$sid === '') return array();`n        `$map = penumbraReportTagMap();";   Expect = 3 },
+    @{ File = 'dbc'; Name = '(tagfix T1) the dashboard lookup folds the short id again';
+       From = "`$sid = trim((string)`$shortId);`n        if (`$sid === '') return array();`n        `$map = penumbraDashboardTagMap();";
+       To   = "`$sid = strtolower(trim((string)`$shortId));`n        if (`$sid === '') return array();`n        `$map = penumbraDashboardTagMap();";   Expect = 1 },
     @{ File = 'dbc'; Name = 'the console audience forgets tag holders';
        From = "|| !empty(`$grants['reports']) || !empty(`$grants['tags'])))";   To = "|| !empty(`$grants['reports'])))";   Expect = 1 },
     @{ File = 'dbc'; Name = 'the change summary files a tag change under "other settings"';
@@ -124,6 +130,18 @@ $mutants = @(
        From = 'pnbTagsRead(penumbraReportTagsSqlUntagged($sysPh, 300), $sysBinds)';   To = 'pnbTagsRead(penumbraReportTagsSqlUntagged(array(), 300), array())';   Expect = 1 },
     @{ File = 'pt';  Name = 'a rename never re-points the grants that name the tag (its holders silently stranded)';
        From = "if (!empty(`$_POST['repoint'])) {";   To = 'if (false) {';   Expect = 2 },
+    # (2026-11-28, tagfix T12 / T15 / T18) the Tags tool's write paths
+    @{ File = 'pt'; Name = 'tagfix T12: the report adds write their audit rows before the commit again (each audit insert commits the adds before it)';
+       From = "            oci_commit(`$oci);`n            `$pnbCommitted = array('what' => implode(', ', `$tagsToApply) . ' on reports'";
+       To   = "            foreach (`$auditQ as `$auditRow) { `$auditRow(); }`n            oci_commit(`$oci);`n            `$pnbCommitted = array('what' => implode(', ', `$tagsToApply) . ' on reports'";   Expect = 1 },
+    @{ File = 'pt'; Name = 'tagfix T15: an error after the commit is reported as rolled back again';
+       From = 'if (is_array($pnbCommitted)) {';   To = 'if (false) {';   Expect = 1 },
+    @{ File = 'pt'; Name = 'tagfix T15: the clashing names are read after the commit again (a failed read costs the audit rows)';
+       From = "            `$clL = `$pPlan['conflicts'] ? pnbTagsLabels(`$pPlan['conflicts']) : array();";   To = '            $clL = array();';   Expect = 1 },
+    @{ File = 'pt'; Name = 'tagfix T15: the notice scopes are re-pointed by the scan again, after the look-alike list';
+       From = '            pnbTagsNoticeRetag($tag, $new, count($rRows), $rmoved);';   To = '';   Expect = 1 },
+    @{ File = 'pt'; Name = 'tagfix T18: a rename onto a name under a maintenance window says nothing again';
+       From = 'if ($under && (int)$moved > 0) {';   To = 'if (false) {';   Expect = 1 },
     @{ File = 'pt';  Name = 'the three-way sort loses its third state (a column can never be un-sorted)';
        From = 'else crit.splice(at, 1); }';   To = 'else crit[at] = { th: th, dir: ''asc'' }; }';   Expect = 1 },
     @{ File = 'lib'; Name = 'the dashboard summary says reports (the flash would lie about what was tagged)';
@@ -178,8 +196,8 @@ $mutants = @(
        From = '$refused = penumbraReportTagsRefused($isAdmin, $userGrants, $have, $want);';   To = '$refused = array();';   Expect = 1 },
     @{ File = 'mrt'; Name = 'the tags endpoint lets anyone edit (the editor gate is gone)';
        From = "if (!`$isAdmin && !penumbraIsReportOwner(`$rep['OWNER_ID'], `$currentUserKey) && !penumbraReportGrantMatches(`$userGrants, `$rep['SHORT_ID'])) {";   To = "if (false) {";   Expect = 1 },
-    @{ File = 'rep'; Name = 'the pane editor takes any word (the closed vocabulary leaks)';
-       From = "if (_repoTagVocab().indexOf(t) === -1) { `$hint.text('No tag called ' + t + ' exists yet. New tags start in the Tags tool.'); return false; }";   To = "if (false) { return; }";   Expect = 1 },
+    @{ File = 'rep'; Name = 'the pane editor re-seats on a 400 again (a mistyped name would cost every other pill edit; tagfix T13)';
+       From = "if (j && Array.isArray(j.tags) && xhr.status !== 400 && _srDetailReport === report) {";   To = "if (j && Array.isArray(j.tags) && _srDetailReport === report) {";   Expect = 1 },
     @{ File = 'rep'; Name = 'the pencil shows for everyone (a viewer would get an editor the server then refuses)';
        From = 'var _tagsPencil = _repoCanEditTags(report)';   To = 'var _tagsPencil = true';   Expect = 1 },
     @{ File = 'pt'; Name = 'a kind pill stops toggling (once on, People could never be switched off)';
@@ -239,9 +257,56 @@ $mutants = @(
     @{ File = 'rcs'; Name = 'the pencils rest at .55 opacity again';
        From = "    border-radius: 4px;`n}`n#serverReportDetailsPane .repo-owner-edit:hover";   To = "    border-radius: 4px;`n    opacity: 0.55;`n}`n#serverReportDetailsPane .repo-owner-edit:hover";   Expect = 1 },
     @{ File = 'chr'; Name = 'the chrome bar is one live region round the popover again';
-       From = '<div id="pnbStatusBar" role="region" aria-label="Status bar">';   To = '<div id="pnbStatusBar" role="status" aria-label="Status bar">';   Expect = 1 }
+       From = '<div id="pnbStatusBar" role="region" aria-label="Status bar">';   To = '<div id="pnbStatusBar" role="status" aria-label="Status bar">';   Expect = 1 },
+    # section 25, tagfix T1 / T3 / T4 / T9 / T17 (2026-11-28)
+    @{ File = 'ss'; Name = '(tagfix T1) a new report takes an ID that differs from an existing one only in letter case again';
+       From = "if (`$pnbCaseTwin !== '') {";   To = "if (false) {";   Expect = 1 },
+    @{ File = 'ss'; Name = '(tagfix T1) the existence read reports a case twin as the ID itself (a save under BUDGET overwrites budget)';
+       From = "if (`$have === `$sid) { `$exact = true; } elseif (`$twin === '') { `$twin = `$have; }";   To = "`$exact = true;";   Expect = 1 },
+    @{ File = 'mdb'; Name = '(tagfix T1) a new dashboard takes a case twin again';
+       From = "if (`$dashCaseTwin !== '') {";   To = "if (false) {";   Expect = 1 },
+    @{ File = 'mdb'; Name = '(tagfix T9) a viewer''s hop reads the dashboard''s tags again';
+       From = "`$dgTags = `$dgCanEdit ? dashTagsOf(`$oracleConn, (int)`$row['ID']) : array();";   To = "`$dgTags = dashTagsOf(`$oracleConn, (int)`$row['ID']);";   Expect = 1 },
+    @{ File = 'csi'; Name = '(tagfix T1) check_short_id answers a case twin''s rows as the typed ID''s (exists: true, the twin''s tags)';
+       From = "if (`$sid === `$shortId) { `$exact[] = `$r; } elseif (`$twin === '' && `$sid !== '') { `$twin = `$sid; }";   To = "`$exact[] = `$r;";   Expect = 2 },
+    @{ File = 'rnm'; Name = '(tagfix T1) a rename refuses the report''s own ID in other letter case';
+       From = "WHERE UPPER(TRIM(SHORT_ID)) = UPPER(:sid) AND ID <> :rid";   To = "WHERE UPPER(TRIM(SHORT_ID)) = UPPER(:sid)";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix T3) a renamed tag is no longer followed to its new name (a yes takes it off again)';
+       From = "if (`$e['action'] === 'PEOPLE_TAG_RENAME' && `$e['new'] !== '' && `$e['new'] !== `$cur) { `$cur = `$e['new']; `$pos = (int)`$e['id']; }";   To = "";   Expect = 2 },
+    @{ File = 'res'; Name = '(tagfix T4) a name that left with its last carrier stays off again';
+       From = "if (!isset(`$known[`$cur]) && !in_array(`$cur, `$back, true)) { `$back[] = `$cur; }";   To = "if (!isset(`$known[`$cur])) { `$gone[] = `$t; continue; }";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix T3 / T4) a name the Tags tool deleted since comes back';
+       From = "if (`$e['action'] === 'PEOPLE_TAG_DELETE') { `$dead = true; break; }";   To = "";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix T3 / T4) with the history unread, the report''s other tags are taken off again';
+       From = "if (`$unsure) {`n        `$target = array_values(`$now);";   To = "if (false) {`n        `$target = array_values(`$now);";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix T4) the undelete is silent about its tags again';
+       From = "if (isset(`$rtNote) && `$rtNote !== '') { `$message .= ' Its tags: ' . `$rtNote; }";   To = "";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix T1) an undelete beside a case twin re-creates the pair (the conflict check is exact again)';
+       From = "WHERE UPPER(TRIM(SHORT_ID)) = UPPER(:short_id)`"`n                  . `" ORDER BY CASE WHEN TRIM(SHORT_ID) = :short_id THEN 0 ELSE 1 END FETCH FIRST 1 ROWS ONLY`";";
+       To   = "WHERE TRIM(SHORT_ID) = :short_id`";";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix T4) a _restored_ copy looks its DELETE snapshot up under its new ID again (its tags come from the payload)';
+       From = "pnbRestoreDeleteSnapshot(`$oracleConn, isset(`$original_short_id) ? `$original_short_id : `$short_id,";   To = "pnbRestoreDeleteSnapshot(`$oracleConn, `$short_id,";   Expect = 1 },
+    @{ File = 'gad'; Name = '(tagfix T17) a deleted report''s audit row asks the live tag map again';
+       From = "if (`$shortId && `$pnbRowLive && penumbraReportGrantMatches(`$userGrants, `$shortId)) return true;";   To = "if (`$shortId && penumbraReportGrantMatches(`$userGrants, `$shortId)) return true;";   Expect = 1 },
+    @{ File = 'gad'; Name = '(tagfix T17) an orphaned row opens for any tag grant';
+       From = "if (is_array(`$tg) && isset(`$tg['tag']) && isset(`$have[strtoupper(trim((string)`$tg['tag']))])) return true;";   To = "if (is_array(`$tg) && isset(`$tg['tag'])) return true;";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix A1) the undelete gate asks the live tag map again';
+       From = "if (!`$priorOwner && !`$pnbPatternOk) {";   To = "if (!`$priorOwner && !penumbraReportGrantMatches(`$userGrants, `$short_id)) {";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix A4) an undelete advises trying again (a second copy)';
+       From = ": '. Put them on by hand in the repository: restoring the report again would make a second copy.');";   To = ": '. Try again in a moment, or set the tags by hand.');";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix A4) a version restore is silent about names it could not check';
+       From = "} elseif (is_array(`$tbPlan) && `$tbPlan['unsure']) {";   To = "} elseif (false) {";   Expect = 1 },
+    @{ File = 'res'; Name = '(tagfix A5) an undelete drops the tags its maker holds no grant on unsaid';
+       From = "`$rtSkipped = array_values(array_unique(array_merge(`$rtSkipped, `$rtRefused)));";   To = "";   Expect = 1 },
+    @{ File = 'ss'; Name = '(tagfix A2) a stale tab after a case-only rename is told to pick another ID again';
+       From = "'case_twin' => `$pnbCaseTwin,";   To = "";   Expect = 1 },
+    # (2026-11-28) "home: the hint says so", restated after f10b5e1 shortened the admin hint: one mutant per half
+    @{ File = 'idx'; Name = 'the home hint no longer says the search covers tags';
+       From = 'by title, ID and tag.';   To = 'by title and ID.';   Expect = 1 },
+    @{ File = 'idx'; Name = "the admin hint's list no longer names tags";
+       From = '(by title, ID, owner, access list, tags, email recipients';   To = '(by title, ID, owner, access list, email recipients';   Expect = 1 }
 )
-$leaves = @{ lib = 'penumbra_report_tags.php'; dbc = 'db_connection.php'; ga = 'grants_admin.php'; pt = 'tags_admin.php'; ss = 'save_server_state.php'; del = 'delete_server_report.php'; res = 'restore_server_report.php'; idx = 'index.php'; mjs = 'main.js'; gsr = 'get_server_reports.php'; rep = 'penumbra_repository.js'; aa = 'analytics_all.php'; pin = 'pinned_reports.js'; chr = 'penumbra_admin_chrome.php'; mdb = 'manage_dashboard.php'; dsh = 'dashboard.php'; djs = 'penumbra_dashboard.js'; mrt = 'manage_report_tags.php'; mcs = 'main.css'; rcs = 'penumbra_repository.css'; lnd = 'landing.js' }
+$leaves = @{ csi = 'check_short_id.php'; gad = 'get_audit_data.php'; rnm = 'rename_report_short_id.php'; lib = 'penumbra_report_tags.php'; dbc = 'db_connection.php'; ga = 'grants_admin.php'; pt = 'tags_admin.php'; ss = 'save_server_state.php'; del = 'delete_server_report.php'; res = 'restore_server_report.php'; idx = 'index.php'; mjs = 'main.js'; gsr = 'get_server_reports.php'; rep = 'penumbra_repository.js'; aa = 'analytics_all.php'; pin = 'pinned_reports.js'; chr = 'penumbra_admin_chrome.php'; mdb = 'manage_dashboard.php'; dsh = 'dashboard.php'; djs = 'penumbra_dashboard.js'; mrt = 'manage_report_tags.php'; mcs = 'main.css'; rcs = 'penumbra_repository.css'; lnd = 'landing.js' }
 $allGood = $true
 foreach ($m in $mutants) {
     $srcPath = $files[$m.File]

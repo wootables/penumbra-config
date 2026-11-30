@@ -84,14 +84,19 @@
                         "detail":  "expected [1,true] got [1,true]"
                     },
                     {
-                        "name":  "H5 ...and the cell keeps the row\u0027s normal hover highlight (same as a data cell in the row)",
+                        "name":  "H5 ...and the group label (a rowspan cell) keeps its resting background (pvgrphover: no row hover on it)",
                         "pass":  true,
-                        "detail":  "expected \"rgb(255, 250, 205)\" got \"rgb(255, 250, 205)\""
+                        "detail":  "expected \"rgb(245, 245, 245)\" got \"rgb(245, 245, 245)\""
                     },
                     {
-                        "name":  "H5b ...which differs from the resting background",
+                        "name":  "H5b ...and hovering the label does not light its first row (a data cell stays at rest)",
                         "pass":  true,
-                        "detail":  "rgb(245, 245, 245) -\u003e rgb(255, 250, 205)"
+                        "detail":  "expected \"rgba(0, 0, 0, 0)\" got \"rgba(0, 0, 0, 0)\""
+                    },
+                    {
+                        "name":  "H5c hovering a data cell still lights the row (differs from rest) but not the group label",
+                        "pass":  true,
+                        "detail":  "rgba(0, 0, 0, 0) -\u003e rgb(255, 250, 205); label rgb(245, 245, 245) -\u003e rgb(245, 245, 245)"
                     },
                     {
                         "name":  "H6 hovering the chevron itself strengthens the chip a notch",

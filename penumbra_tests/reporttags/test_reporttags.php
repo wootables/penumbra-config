@@ -162,14 +162,17 @@ eq(penumbraNormalizeGrants($cfg, 'mixed'), array('sql' => array(), 'reports' => 
 $tina = penumbraNormalizeGrants($cfg, 'tina');
 eq(penumbraReportGrantMatches($tina, 'some_report'), false, 'no database (no OCI8 helper): a tag grant matches nothing - fail closed');
 eq(penumbraReportTagMap(), array(), '...and the cached map is empty');
-// The seam: a map as the loader would build it (lower-cased short ids, upper tags).
+// The seam: a map as the loader builds it (short ids exactly as stored, upper tags).
 penumbraReportTagMap(array('osp_budget' => array('OSP'), 'cals_awards' => array('CALS_PREAWARD', 'NIH'), 'both' => array('OSP', 'DOD')));
-eq(penumbraReportTagsOf('OSP_Budget'), array('OSP'), 'the lookup folds the short id like penumbraWildcardMatch does');
+eq(penumbraReportTagsOf('OSP_Budget'), array(), '(tagfix T1) the lookup does not fold the short id: an id in other letter case is another report');
+eq(penumbraReportTagsOf('osp_budget'), array('OSP'), '(tagfix T1) ...the id as stored finds its tags');
 eq(penumbraReportTagsOf('  both  '), array('OSP', 'DOD'), 'and trims it (SHORT_ID is CHAR)');
 eq(penumbraReportTagsOf('untagged'), array(), 'an untagged report has none');
 eq(penumbraReportTagsOf(''), array(), 'an empty id has none');
 eq(penumbraReportGrantMatches($tina, 'osp_budget'), true, 'a tag grant matches a report carrying the tag');
-eq(penumbraReportGrantMatches($tina, 'CALS_AWARDS'), true, '...whatever the case of the id');
+eq(penumbraReportGrantMatches($tina, 'cals_awards'), true, '...and another, by its id as stored');
+eq(penumbraReportGrantMatches($tina, 'CALS_AWARDS'), false, '(tagfix T1) ...never a report whose id differs from it only in letter case');
+eq(penumbraReportGrantAllowsScheduler($tina, 'CALS_AWARDS'), false, '(tagfix T1) ...nor its scheduler verb');
 eq(penumbraReportGrantMatches($tina, 'untagged'), false, '...and not an untagged report');
 eq(penumbraReportGrantMatches(penumbraNormalizeGrants($cfg, 'pat'), 'ORIED_x'), true, 'a pattern grant still matches as before');
 eq(penumbraReportGrantMatches(penumbraNormalizeGrants($cfg, 'pat'), 'cals_awards'), true, 'pat holds NIH: the tag side matches a report carrying NIH');
@@ -326,7 +329,7 @@ if ($del !== '' && is_file($del)) {
 }
 if ($res !== '' && is_file($res)) {
     $p = php_strip_whitespace($res);
-    ok(strpos($p, "\$rtSnap = pnbRestoreDeleteSnapshot(\$oracleConn, \$short_id") !== false && strpos($p, 'penumbraReportTagsSqlAdd()') !== false, 'restore: the snapshot\'s tags go back on the re-inserted row');
+    ok(strpos($p, "\$rtSnap = pnbRestoreDeleteSnapshot(\$oracleConn, isset(\$original_short_id) ? \$original_short_id : \$short_id,") !== false && strpos($p, 'penumbraReportTagsSqlAdd()') !== false, 'restore: the snapshot\'s tags go back on the re-inserted row ((tagfix T4) the snapshot of the ID it was DELETED with, also when it comes back as a _restored_ copy)');
 }
 if ($idx !== '' && is_file($idx)) {
     $p = file_get_contents($idx);
@@ -340,7 +343,12 @@ if ($mjs !== '' && is_file($mjs)) {
     ok(strpos($p, 'tags: collectReportTags(),') !== false, 'main.js: the save payload carries the pills');
     ok(strpos($p, 'populateReportTags(penumbra_vars.reportTags || []);') !== false && strpos($p, 'initReportTagsAutocomplete();') !== false, 'main.js: the dialog opens with the report\'s tags as pills and the dropdown armed');
     ok(strpos($p, 'penumbra_vars.reportTags = collectReportTags();') !== false, 'main.js: a save updates what the next open shows');
-    ok(strpos($p, "_tagVocab().indexOf(t) === -1") !== false && strpos($p, 'New tags start in the Tags tool.') !== false, 'main.js: a typed name outside the vocabulary is refused with the way to a new tag');
+    // (2026-11-28, tagfix T13) the page's list is as old as the page: a held name it lacks becomes a pill with a note, and the save's own check refuses a name no tag carries
+    ok(strpos($p, "var tKnown = _tagVocab().indexOf(t) !== -1;") !== false && strpos($p, "is not in the tag list this page read when it opened.") !== false
+        && strpos($p, "if (!_tagHeld(t)) { _tagHint('You hold no grant on ' + t + ', so you cannot put it on a report.'); return; }") !== false
+        && strpos($p, "_tagHint('No tag called ' + t + ' exists yet. New tags start in the Tags tool.'); return; }") === false
+        && strpos($p, "if (/^No tag called /.test(String(errorMsg)))") !== false,
+        'main.js: a typed name the page\'s list lacks is a pill with a note (the grant test stays; the server\'s "No tag called" answer is shown by the pills)');
     ok(strpos($p, 'if (have.indexOf(v) !== -1 || !_tagHeld(v)) continue;') !== false && strpos($p, "if (!_tagHeld(t)) { _tagHint(") !== false, 'main.js: the narrow rule client-side - a non-admin is offered and may commit only held tags');
     ok(strpos($p, "var locked = !_tagHeld(t);") !== false && strpos($p, ".not('.locked')") !== false, 'main.js: an unheld tag already on the report renders locked and cannot be backspaced away');
     ok(strpos($p, 'function _ensureHeldTagPill(') !== false && substr_count($p, '_ensureHeldTagPill();') >= 1, 'main.js: a copy by a tag-only editor is seeded with a held tag');
@@ -386,7 +394,10 @@ if ($aa !== '' && is_file($aa)) {
 if ($idx !== '' && is_file($idx)) {
     $p = file_get_contents($idx);
     ok(strpos($p, 'data-tags="<?php echo htmlspecialchars($pnlTags); ?>"') !== false && strpos($p, 'as IS_NEW{$pnlTagsSel}') !== false, 'home: recent rows carry their tags in the search haystack');
-    ok(strpos($p, 'by title, ID and tag.') !== false && strpos($p, 'tag:NAME means exactly one tag') !== false, 'home: the hint says so');
+    // (2026-11-28) f10b5e1 (2026-11-24, "Landing: shorter admin hint") dropped the admin note "tag:NAME means exactly one
+    // tag" on purpose. The hint still says the search covers tags: for everyone ("by title, ID and tag.") and in the admin
+    // list ("access list, tags,"); both builds say both. The exact tag:NAME search is pinned on get_server_reports.php above.
+    ok(strpos($p, 'by title, ID and tag.') !== false && strpos($p, '(by title, ID, owner, access list, tags,') !== false, 'home: the hint says so');
 }
 if ($pin !== '' && is_file($pin)) {
     $p = file_get_contents($pin);
@@ -454,6 +465,20 @@ if ($pt !== '' && is_file($pt)) {
     ok(strpos($pg, "if (!empty(\$_POST['repoint'])) {") !== false && strpos($pg, 'penumbraTagGrantsRepoint($cur, $tag, $new, $repointed);') !== false && strpos($pg, "'GRANTS_UPDATED'") !== false && strpos($pg, "@rename(\$tmpf, \$gf)") !== false, 'rename re-points the grants that name the tag when asked: temp + rename like the Grants tool, audited');
     $i12 = strpos($pg, '$rs = penumbraReportTagsSqlRename();'); $j12 = ($i12 === false) ? false : strpos($pg, "if (!empty(\$_POST['repoint'])) {", $i12); $k12 = ($i12 === false) ? false : strpos($pg, 'oci_commit($oci);', $i12);
     ok($i12 !== false && $j12 !== false && $k12 !== false && $k12 < $j12, 'the re-point runs AFTER the commit (the rename stands even when the file is not writable)');
+    // (2026-11-28, tagfix T12 / T15 / T18)
+    $q12 = strpos($pg, '$msgs[] = penumbraReportTagsSummarize($tagX,'); $c12 = ($q12 === false) ? false : strpos($pg, 'oci_commit($oci);', $q12); $a12 = ($q12 === false) ? false : strpos($pg, 'foreach ($auditQ as $auditRow) { $auditRow(); }', $q12);
+    ok(substr_count($pg, '$auditQ[] = function () use (') === 2 && substr_count($pg, 'foreach ($auditQ as $auditRow) { $auditRow(); }') === 2 && $c12 !== false && $a12 !== false && $c12 < $a12, 'tagfix T12: report and dashboard adds queue their audit rows and write them after the one commit (an audit insert commits the session it shares)');
+    $l15 = strpos($pg, "\$clL = \$pPlan['conflicts'] ? pnbTagsLabels(\$pPlan['conflicts']) : array();"); $w15 = strpos($pg, '$sqls = penumbraTagsSqlRename();');
+    ok($l15 !== false && $w15 !== false && $l15 < $w15 && substr_count($pg, "pnbTagsLabels(\$pPlan['conflicts'])") === 1, 'tagfix T15: the clashing names are read before the first write, never between the commit and the audit rows');
+    $o15 = array(strpos($pg, "@logPenumbraAudit(null, 'PEOPLE_TAG_RENAME'"), strpos($pg, "\$repointed = 0; \$grantsNote = '';"), strpos($pg, 'pnbTagsNoticeRetag($tag, $new, count($rRows), $rmoved);'), strpos($pg, '$pk = pnbTagsPairsRead(); $pk2 = array();'), strpos($pg, '$refs = pnbTagsNamedElsewhere($tag, $new, count($rRows));'));
+    $s15 = $o15; sort($s15);
+    ok(!in_array(false, $o15, true) && $o15 === $s15, 'tagfix T15: after the commit - the audit rows, the grants, the notice scopes, the look-alike list, then the scan');
+    $d15 = array(strpos($pg, "@logPenumbraAudit(null, 'PEOPLE_TAG_DELETE'"), strpos($pg, '$pk = pnbTagsPairsRead(); $pk2 = array_values(array_filter('), strpos($pg, "\$refs = pnbTagsNamedElsewhere(\$tag, '');"));
+    $e15 = $d15; sort($e15);
+    ok(!in_array(false, $d15, true) && $d15 === $e15, 'tagfix T15: a delete has the same shape - the audit rows, the look-alike list, then the scan');
+    $c15 = strpos($pg, 'if (is_array($pnbCommitted)) {'); $r15 = strrpos($pg, 'The change failed and was rolled back');
+    ok($c15 !== false && $r15 !== false && $c15 < $r15 && strpos($pg, 'the change WAS saved, but a step after it failed') !== false && substr_count($pg, '$pnbCommitted = array(') === 5 && strpos($pg, '$pnbCommitted = null;') !== false, 'tagfix T15: an error after a commit is reported as saved, never as rolled back');
+    ok(strpos($pg, 'function pnbTagsNoticeRetag($tag, $new, $carried = null, $moved = null)') !== false && strpos($pg, "isset(\$nt['under_new'])") !== false && strpos($pg, 'if ($under && (int)$moved > 0) {') !== false && strpos($pg, '$ntc = pnbTagsNoticeRetag($tag, $new, $carried);') !== false, 'tagfix T18: a rename onto a name a notice or maintenance window is scoped to says how many reports now fall under it');
     ok(strpos($pg, 'still name $tag and no longer match anything') !== false, 'a rename without the re-point, and a delete, warn that the grants stopped matching');
     ok(strpos($pg, 'naming it will stop matching anything until changed in the Grants tool.') !== false, 'the delete confirm names the grants too');
     ok(strpos($pg, "'analytics_all.php?filter_submitted=1&range=30d&tag=' . rawurlencode(\$tagView)") !== false && strpos($pg, "'repository.php?search=' . rawurlencode('tag:' . \$tagView)") !== false, 'a tag page deep-links into Platform Metrics and the repository');
@@ -492,6 +517,13 @@ ok(strpos(penumbraDashboardTagsSqlCoverage(), 'EXISTS (SELECT 1 FROM PENUMBRA_DA
 eq(bindsOf(penumbraDashboardTagsSqlSearch()), array('q'), 'dash search: one bind, title or id');
 ok(strpos(penumbraTagsSqlVocabularyAll(), 'UNION SELECT TAG FROM PENUMBRA_DASHBOARD_TAGS') !== false && strpos(penumbraReportTagsSqlVocabulary(), 'DASHBOARD') === false, 'the vocabulary with dashboards is its own text; the two-table one is untouched');
 ok(strpos(penumbraTagsSqlRecentAll(400), "OR ACTION LIKE 'DASH_TAG%'") !== false && strpos(penumbraTagsSqlRecentAll(400), 'FETCH FIRST 400 ROWS ONLY') !== false, 'recent: all three kinds in one read');
+// (2026-11-28, tagfix R8 / R10) the Activity window without the per-report copies; a REFERENCES row is no Last change
+ok(strpos(penumbraTagsSqlRecentAll(400), "WHERE (ACTION LIKE 'PEOPLE_TAG%' OR ACTION LIKE 'REPORT_TAG%' OR ACTION LIKE 'DASH_TAG%')" . penumbraTagsSqlNotCopies() . ' ORDER BY ID DESC') !== false
+    && strpos(penumbraTagsSqlRecentBoth(400), "WHERE (ACTION LIKE 'PEOPLE_TAG%' OR ACTION LIKE 'REPORT_TAG%')" . penumbraTagsSqlNotCopies() . ' ORDER BY ID DESC') !== false, 'tagfix R8: both Activity reads bracket the kinds and leave out the per-report copies');
+ok(strpos(penumbraTagsSqlNotCopies(), "AND NOT (REPORT_ID IS NOT NULL AND (ACTION = 'REPORT_TAG_RENAME'") === 1 && strpos(penumbraTagsSqlNotCopies(), "NVL(DBMS_LOB.INSTR(\"BEFORE\", '\"via\":\"delete_tag\"'), 0) > 0") !== false,
+   'tagfix R8: a copy is a rename row with a report id, or a removal via delete_tag (a NULL BEFORE keeps the row)');
+$lcR = penumbraTagLastChanges(array(array('action' => 'PEOPLE_TAG_REFERENCES', 'message' => 'OLD renamed to NEW; still named elsewhere: x [Tags tool]'), array('action' => 'PEOPLE_TAG_RENAME', 'message' => 'OLD renamed to NEW: 3 moved [Tags tool]')));
+eq(array($lcR['OLD']['action'], $lcR['NEW']['action']), array('PEOPLE_TAG_RENAME', 'PEOPLE_TAG_RENAME'), 'tagfix R10: a REFERENCES row (what still names a word) is no Last change');
 eq(penumbraDashboardTagsSummarize('OSP', array('A (a)', 'B (b)'), 1, array('zz')), 'OSP: tagged 2 dashboards (A (a), B (b)). 1 already carried it. no dashboard has the id: zz.', 'dash summary: the report wording with the noun swapped');
 eq(penumbraTagAuditNames('SPARCS_IT: tagged dashboard Pre-award at a glance (dash-7q2a) [Dashboard settings]'), array('SPARCS_IT'), 'a dashboard-side audit row names its tag');
 // The grant side, lifted from db_connection.php: the map is injected (the test seam), so the matchers answer offline.
@@ -504,7 +536,8 @@ if ($i13 !== false && $j13 !== false) {
     eval('?>' . "<?php\n" . substr($dbcTxt13, $i13, $j13 - $i13));
     eq(penumbraDashboardTagMap(array('dash-1' => array('SPARCS_IT'), 'dash-2' => array('IACUC'))), array('dash-1' => array('SPARCS_IT'), 'dash-2' => array('IACUC')), 'dash map: the injected seam replaces the cache');
     $tagsOnly13 = array('sql' => array(), 'reports' => array(), 'tags' => array(array('tag' => 'SPARCS_IT', 'scheduler' => false)));
-    ok(penumbraDashboardTagGrantMatches($tagsOnly13, 'DASH-1') === true, 'a tag grant reaches a dashboard carrying the tag (case-folded id)');
+    ok(penumbraDashboardTagGrantMatches($tagsOnly13, 'dash-1') === true, 'a tag grant reaches a dashboard carrying the tag');
+    ok(penumbraDashboardTagGrantMatches($tagsOnly13, 'DASH-1') === false, '(tagfix T1) ...by its id exactly as stored: an id in other letter case is another dashboard');
     ok(penumbraDashboardTagGrantMatches($tagsOnly13, 'dash-2') === false && penumbraDashboardTagGrantMatches($tagsOnly13, 'nope') === false && penumbraDashboardTagGrantMatches(array('tags' => array()), 'dash-1') === false, '...and no other dashboard, no unknown id, nothing without a tag grant');
     ok(penumbraDashboardGrantMatches($tagsOnly13, 'dash-1') === true, 'the create rule: a held tag the dashboard carries...');
     $patOnly13 = array('sql' => array(), 'reports' => array(array('pattern' => 'dash*', 'scheduler' => false)), 'tags' => array());
@@ -530,8 +563,10 @@ if ($mdb13 !== '' && is_file($mdb13)) {
     ok(strpos($pm, '$tagCreateOk = !$isAdmin && $tagsPosted && !empty($tags) && !penumbraReportTagsRefused(false, $userGrants, array(), $tags);') !== false && strpos($pm, '!penumbraDashboardGrantMatches($userGrants, $sid) && !$tagCreateOk) {') !== false, 'manage_dashboard: a tag-only holder may create when every posted tag is held');
     ok(strpos($pm, '!penumbraDashboardTagGrantMatches($userGrants, $sid)) {') !== false, 'manage_dashboard: a tag-grant holder may update a dashboard carrying a held tag');
     ok(strpos($pm, 'if (!$tagsPosted) { $tags = $tagsBefore; }') !== false, 'manage_dashboard: a payload without tags leaves them alone (an older client)');
-    ok(strpos($pm, 'penumbraDashboardTagsSqlRemoveAll()') !== false && strpos($pm, "'tags' => dashTagsOf(\$oracleConn, (int)\$row['ID'])") !== false, 'manage_dashboard: delete clears the tags and snapshots them');
-    ok(strpos($pm, "'tags' => isset(\$listTags[(int)\$row['ID']])") !== false && strpos($pm, "'tags' => dashTagsOf(\$oracleConn, (int)\$row['ID']),") !== false, 'manage_dashboard: list and get carry the tags');
+    ok(strpos($pm, 'penumbraDashboardTagsSqlRemoveAll()') !== false && strpos($pm, "\$delTags = dashTagsOf(\$oracleConn, (int)\$row['ID']);") !== false && strpos($pm, "'state_raw' => (string)\$state, 'tags' => \$delTags]") !== false, 'manage_dashboard: delete clears the tags and snapshots them');
+    ok(strpos($pm, "'tags' => isset(\$listTags[(int)\$row['ID']])") !== false, 'manage_dashboard: the list carries the tags');
+    ok(strpos($pm, "\$dgTags = \$dgCanEdit ? dashTagsOf(\$oracleConn, (int)\$row['ID']) : array();") !== false && strpos($pm, "'tags' => \$dgTags,") !== false
+        && strpos($pm, "'tags_ready' => \$dgCanEdit ? dashTagsReady(\$oracleConn) : false,") !== false, '(tagfix T9) manage_dashboard: get carries the tags for an editor only (a viewer: none, and no tag query)');
 }
 $dsh13 = isset($argv[16]) ? $argv[16] : '';
 if ($dsh13 !== '' && is_file($dsh13)) {
@@ -542,7 +577,7 @@ if ($dsh13 !== '' && is_file($dsh13)) {
 $djs13 = isset($argv[17]) ? $argv[17] : '';
 if ($djs13 !== '' && is_file($djs13)) {
     $pj = file_get_contents($djs13);
-    ok(strpos($pj, 'function buildTagPillbox(') !== false && strpos($pj, 'id="dsTagBox"') !== false && strpos($pj, 'is not an existing tag. New tags start in Admin') !== false && strpos($pj, 'held.indexOf(t) !== -1') !== false, 'the module: a Tags pill box in the settings panel, the closed vocabulary, held tags only for a non-admin');
+    ok(strpos($pj, 'function buildTagPillbox(') !== false && strpos($pj, 'id="dsTagBox"') !== false && strpos($pj, "say((vocab.indexOf(t) !== -1 || !has(t)) ? '' : t + ' is not in the tag list this page read when it opened.") !== false && strpos($pj, 'is not an existing tag. New tags start in Admin') === false && strpos($pj, "if (!canTouch(t)) { say('You do not hold a grant on ' + t + '.'); continue; }") !== false && strpos($pj, 'held.indexOf(t) !== -1') !== false, 'the module: a Tags pill box in the settings panel, the closed vocabulary, held tags only for a non-admin');
     ok(substr_count($pj, 'tags: META.tags || [],') >= 1 && strpos($pj, 'var all = META.tags || []; if (V.isAdmin) { return all; }') !== false && strpos($pj, 'tags: createTags ? createTags.value() : [],') !== false, 'the module: every save, the duplicate and the create carry the tags');
     ok(strpos($pj, 'function applyHomeFilter()') !== false && strpos($pj, "m = /^tag:\\s*([a-z0-9_]+)\$/i.exec(q)") !== false && strpos($pj, 'dash-home-tag') !== false && strpos($pj, "get('search')") !== false, 'the home: a filter by title / id / owner or tag:NAME, pills per card, ?search= from the address');
 }
@@ -659,7 +694,7 @@ if ($rep !== '' && is_file($rep)) {
     $pr = file_get_contents($rep);
     ok(strpos($pr, 'function openRepoTagEditor($cell, report)') !== false && strpos($pr, "class=\"repo-tag-edit\" data-tag-short-id=") !== false && strpos($pr, "['Tags',                '<span class=\"repo-tag-value\">' + _tagsStr + _tagsPencil + '</span>', _tagsLink],") !== false, 'the Tags row carries a pencil that opens the editor in place');
     ok(strpos($pr, 'var _tagsPencil = _repoCanEditTags(report)') !== false && strpos($pr, 'function _repoCanEditTags(report)') !== false && strpos($pr, "(report.EDITORS || []).some(function (e) { return String(e.user || '').toLowerCase() === me; })") !== false, 'the pencil shows for whoever may edit the report: an admin, the owner, an editor');
-    ok(strpos($pr, "if (_repoTagVocab().indexOf(t) === -1) { \$hint.text('No tag called ' + t + ' exists yet. New tags start in the Tags tool.'); return false; }") !== false && strpos($pr, "if (!_repoTagHeld(t)) { \$hint.text('You hold no grant on ' + t + ', so you cannot put it on a report.'); return false; }") !== false && strpos($pr, "var locked = !_repoTagHeld(t);") !== false, 'a closed vocabulary; a non-admin adds or removes only the tags they hold, the others sit locked');
+    ok(strpos($pr, "var known = _repoTagVocab().indexOf(t) !== -1;") !== false && strpos($pr, "if (_repoTagVocab().indexOf(t) === -1) { \$hint.text('No tag called") === false && strpos($pr, "if (j && Array.isArray(j.tags) && xhr.status !== 400 && _srDetailReport === report) {") !== false && strpos($pr, "if (!_repoTagHeld(t)) { \$hint.text('You hold no grant on ' + t + ', so you cannot put it on a report.'); return false; }") !== false && strpos($pr, "var locked = !_repoTagHeld(t);") !== false, 'the page\'s list only suggests (tagfix T13); a non-admin adds or removes only the tags they hold, the others sit locked');
     ok(strpos($pr, "url: 'manage_report_tags.php', type: 'POST', contentType: 'application/json',") !== false && strpos($pr, "data: JSON.stringify({ short_id: report.SHORT_ID, tags: want, tags_base: have }), dataType: 'json'") !== false && strpos($pr, "report.TAGS = Array.isArray(resp.tags) ? resp.tags : want;") !== false && strpos($pr, "var \$td = \$r.find('td[data-col=\"TAGS\"]');") !== false, 'Save posts the whole list; the pane and the list\'s Tags cell follow the answer');
     ok(strpos($pr, "_srDetailReport = report;") !== false && strpos($pr, "else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); }") !== false, 'the renderer remembers the report it shows; Escape puts the row back');
 }
@@ -796,6 +831,97 @@ if ($rcs24 !== '') {
 if ($chr24 !== '') {
     ok(strpos($chr24, '<div id="pnbStatusBar" role="region" aria-label="Status bar">') !== false && strpos($chr24, 'role="status" aria-label="Status bar"') === false
        && strpos($chr24, "'<span class=\"sr-only\" id=\"sbUserFilterCount\" role=\"status\"></span>'") !== false, 'the chrome bar is a region, not one live region round the popover; the filter count has its own hidden status span (4.1.3)');
+}
+
+// ------------------------------------------------------------ 25. tagfix T1 / T3 / T4 / T9 / T17 (2026-11-28)
+echo "25. tagfix T1-T17: case twins, a version's tags in today's names, the orphaned-row gate\n";
+$ss25 = $rd23(isset($argv[5]) ? $argv[5] : ''); $res25 = $rd23(isset($argv[7]) ? $argv[7] : ''); $mdb25 = $rd23(isset($argv[15]) ? $argv[15] : '');
+$csi25 = $rd23(isset($argv[22]) ? $argv[22] : ''); $gad25 = $rd23(isset($argv[23]) ? $argv[23] : ''); $rnm25 = $rd23(isset($argv[24]) ? $argv[24] : '');
+$lift25 = function ($src, $name) { return preg_match('/^function ' . $name . '\(.*?^\}/ms', $src, $m25) ? $m25[0] : ''; };
+foreach (array(array($ss25, 'pnbSaveIdMatches'), array($mdb25, 'dashIdMatches'), array($csi25, 'pnbCheckIdSplit'), array($gad25, 'pnbAuditOrphanGrantOk'),
+               array($res25, 'pnbRestoreTagsPlan'), array($res25, 'pnbRestoreTagsNote')) as $f25) {
+    $c25 = $lift25($f25[0], $f25[1]);
+    ok($c25 !== '', $f25[1] . '() lifted');
+    if ($c25 !== '' && !function_exists($f25[1])) eval($c25);
+}
+if (function_exists('pnbSaveIdMatches')) {
+    eq(pnbSaveIdMatches(array(array('SID' => 'budget ')), 'BUDGET'), array(false, 'budget'), 'T1 save: an ID taken in other letter case is not "exists", and the twin is named');
+    eq(pnbSaveIdMatches(array(array('SID' => 'budget'), array('SID' => 'BUDGET')), 'BUDGET'), array(true, ''), 'T1 save: the exact ID exists (an old pair): an overwrite, no twin refusal');
+    eq(pnbSaveIdMatches(array(), 'budget'), array(false, ''), 'T1 save: a free ID');
+    ok(strpos($ss25, '$sql_check = "SELECT TRIM(SHORT_ID) AS SID FROM PENUMBRA_REPORTS WHERE UPPER(TRIM(SHORT_ID)) = UPPER(:short_id)";') !== false
+        && strpos($ss25, 'list($exists, $pnbCaseTwin) = pnbSaveIdMatches($stmt_check->fetchAll(PDO::FETCH_ASSOC), $short_id);') !== false
+        && strpos($ss25, 'SELECT COUNT(*) FROM PENUMBRA_REPORTS WHERE TRIM(SHORT_ID) = :short_id') === false, 'T1 save: ONE existence read answers both (no count beside it)');
+    // (2026-11-28, tagfix A2) the refusal's block now answers a stale page's save first (the renamed notice), then throws
+    $p25a = strpos($ss25, '$pnbReservedWhy = pnbSaveReservedId($short_id);'); $p25b = strpos($ss25, "if (\$pnbCaseTwin !== '') {\n            // (2026-11-28, tagfix A2)");
+    $p25b2 = strpos($ss25, "throw new Exception('An ID that differs from ' . \$pnbCaseTwin . ' only in letter case is taken. Pick another.');");
+    $p25c = strpos($ss25, 'execClobInsert(');
+    ok($p25a !== false && $p25b !== false && $p25b2 !== false && $p25c !== false && $p25a < $p25b && $p25b < $p25b2 && $p25b2 < $p25c, 'T1 save: a NEW report under a case twin is refused, in the create branch, before the insert');
+}
+if (function_exists('dashIdMatches')) {
+    $r25 = dashIdMatches(array(array('ID' => 3, 'SID' => 'sales', 'OWNER_ID' => 'o')), 'SALES');
+    ok($r25[0] === false && $r25[1] === 'sales', 'T1 dashboards: a case twin is no existing row, and is named');
+    $r25 = dashIdMatches(array(array('ID' => 3, 'SID' => 'sales', 'OWNER_ID' => 'o')), 'sales');
+    ok(is_array($r25[0]) && (int)$r25[0]['ID'] === 3 && $r25[1] === '', 'T1 dashboards: the exact ID is the row to update');
+    $p25a = strpos($mdb25, "'deleted' => true, 'short_id' => \$sid,"); $p25b = strpos($mdb25, "if (\$dashCaseTwin !== '') {"); $p25c = strpos($mdb25, '$tagCreateOk = !$isAdmin && $tagsPosted');
+    ok($p25a !== false && $p25b !== false && $p25c !== false && $p25a < $p25b && $p25b < $p25c
+        && strpos($mdb25, "'message' => 'An ID that differs from ' . \$dashCaseTwin . ' only in letter case is taken. Pick another.']") !== false, 'T1 dashboards: a create under a case twin answers 409 {case_twin}, after the deleted-409 and before the create gate');
+}
+if (function_exists('pnbCheckIdSplit')) {
+    $r25 = pnbCheckIdSplit(array(array('SID' => 'budget', 'OWNER_ID' => 'o', 'TAG' => 'FIN'), array('SID' => 'budget', 'OWNER_ID' => 'o', 'TAG' => 'OSP')), 'BUDGET');
+    eq($r25, array(array(), 'budget'), 'T1 check_short_id: the typed ID does not exist; its case twin is named (and none of the twin\'s tags are the typed ID\'s)');
+    $r25 = pnbCheckIdSplit(array(array('SID' => 'budget', 'OWNER_ID' => 'o', 'TAG' => 'FIN'), array('SID' => 'BUDGET', 'OWNER_ID' => 'u', 'TAG' => null)), 'budget');
+    ok(count($r25[0]) === 1 && $r25[0][0]['TAG'] === 'FIN', 'T1 check_short_id: with both in the table, only the exact ID\'s rows count');
+    ok(strpos($csi25, "if (!\$rows && \$caseTwin !== '') \$answer['case_twin'] = \$caseTwin;") !== false && strpos($csi25, "\$answer = ['exists' => count(\$rows) > 0];") !== false, 'T1 check_short_id: exists stays exact; case_twin only when the typed ID is free');
+}
+if ($rnm25 !== '') {
+    ok(strpos($rnm25, 'WHERE UPPER(TRIM(SHORT_ID)) = UPPER(:sid) AND ID <> :rid') !== false && strpos($rnm25, "'case_twin' => \$dupTwin") !== false, 'T1 rename: another report\'s ID in other letter case is refused; the report\'s own row is left out (a case-only rename of its own ID stays allowed)');
+}
+if (function_exists('pnbRestoreTagsPlan')) {
+    $ev25 = array(array('id' => 150, 'action' => 'PEOPLE_TAG_RENAME', 'old' => 'OSP', 'new' => 'SPONSORED'), array('id' => 170, 'action' => 'PEOPLE_TAG_RENAME', 'old' => 'SPONSORED', 'new' => 'SPO'));
+    $p25 = pnbRestoreTagsPlan(array('FIN', 'OSP'), array('FIN', 'SPO'), array('FIN', 'SPO'), true, $ev25);
+    eq(array($p25['target'], $p25['renamed'], $p25['gone'], $p25['back']), array(array('FIN', 'SPO'), array('OSP' => 'SPO'), array(), array()), 'T3 a renamed tag is its name today (a chain is followed): the version differs in nothing');
+    $p25 = pnbRestoreTagsPlan(array('FIN', 'PILOT'), array('FIN'), array('FIN'), true, array());
+    eq(array($p25['target'], $p25['back'], $p25['gone']), array(array('FIN', 'PILOT'), array('PILOT'), array()), 'T4 a name no Tags tool row retired left with its last carrier: it goes back');
+    $p25 = pnbRestoreTagsPlan(array('FIN', 'OLDTAG'), array('FIN'), array('FIN'), true, array(array('id' => 160, 'action' => 'PEOPLE_TAG_DELETE', 'old' => 'OLDTAG', 'new' => '')));
+    eq(array($p25['target'], $p25['gone'], $p25['back']), array(array('FIN'), array('OLDTAG'), array()), 'a name the Tags tool deleted since stays off');
+    $p25 = pnbRestoreTagsPlan(array('OSP'), array('SPONSORED'), array('SPONSORED'), true, array(array('id' => 150, 'action' => 'PEOPLE_TAG_RENAME', 'old' => 'OSP', 'new' => 'SPONSORED'), array('id' => 190, 'action' => 'PEOPLE_TAG_DELETE', 'old' => 'OSP', 'new' => '')));
+    eq(array($p25['target'], $p25['gone']), array(array('SPONSORED'), array()), '...a later delete of a NEW tag that took the old name does not retire the renamed one');
+    $p25 = pnbRestoreTagsPlan(array('OSP'), array('SPONSORED', 'EXTRA'), array('SPONSORED', 'EXTRA'), true, null);
+    eq(array($p25['target'], $p25['unsure']), array(array('SPONSORED', 'EXTRA'), array('OSP')), 'fail safe: the history unread, the name is left out and NOTHING is taken off');
+    $p25 = pnbRestoreTagsPlan(array('FIN', 'OSP'), array('FIN'), array(), false, null);
+    eq(array($p25['target'], $p25['unsure']), array(array('FIN'), array('OSP')), 'fail safe: the vocabulary unread, only what the report carries is known');
+    ok(strpos(pnbRestoreTagsNote(array('renamed' => array('OSP' => 'SPONSORED'), 'back' => array('PILOT'), 'gone' => array('OLDTAG'), 'unsure' => array('X'))), 'OSP is SPONSORED now') !== false
+        && strpos(pnbRestoreTagsNote(array('renamed' => array(), 'back' => array(), 'gone' => array('OLDTAG'), 'unsure' => array('X'))), 'OLDTAG was deleted in the Tags tool since and stays off.') !== false
+        && strpos(pnbRestoreTagsNote(array('renamed' => array(), 'back' => array(), 'gone' => array(), 'unsure' => array('X'))), 'X could not be checked') !== false
+        && pnbRestoreTagsNote(array('renamed' => array(), 'back' => array(), 'gone' => array(), 'unsure' => array())) === '', 'every name left out is named in the message, with why');
+    ok(substr_count($res25, 'pnbRestoreTagsResolve(') === 4 && substr_count($res25, "'PEOPLE_TAG_RENAME', 'PEOPLE_TAG_DELETE'") === 1 && strpos($res25, 'which no longer exist') === false
+        && strpos($res25, 'if ($missing) { $events = pnbRestoreTagEvents($conn, $sinceId);') !== false, 'the three restore paths go through the one resolver; the Tags tool\'s history is ONE read, made only for a name the vocabulary lacks');
+    ok(strpos($res25, "if (isset(\$rtNote) && \$rtNote !== '') { \$message .= ' Its tags: ' . \$rtNote; }") !== false && strpos($res25, "\$pnbRestoreOut['tags_skipped'] = \$rtSkipped;") !== false, 'T4 the undelete says what became of the tags (it was silent)');
+    ok(strpos($res25, "\$checkSql = \"SELECT TRIM(SHORT_ID) AS SHORT_ID FROM PENUMBRA_REPORTS WHERE UPPER(TRIM(SHORT_ID)) = UPPER(:short_id)\"\n                  . \" ORDER BY CASE WHEN TRIM(SHORT_ID) = :short_id THEN 0 ELSE 1 END FETCH FIRST 1 ROWS ONLY\";") !== false
+        && strpos($res25, 'if ($pnbTakenRow) {') !== false && strpos($res25, 'only in letter case, is in use).\'') !== false,
+        'T1 the undelete: an ID taken in other letter case is a conflict too (a _restored_ copy, never a case twin), from the one conflict read');
+    // (2026-11-28, tagfix A1 / A4 / A5) the fourth review
+    ok(strpos($res25, "if (!\$priorOwner && !\$pnbPatternOk) {") !== false && strpos($res25, "if (!\$priorOwner && !penumbraReportGrantMatches(\$userGrants, \$short_id)) {") === false
+        && strpos($res25, "penumbraWildcardMatch(\$pnbRg['pattern'], \$short_id)") !== false,
+        'A1 the undelete gate: a pattern grant on the ID, never the live tag map (a held tag counts only on the deleted report\'s own snapshot)');
+    ok(strpos(pnbRestoreTagsNote(array('renamed' => array(), 'back' => array(), 'gone' => array(), 'unsure' => array('X')), false), 'Try again') === false
+        && strpos(pnbRestoreTagsNote(array('renamed' => array(), 'back' => array(), 'gone' => array(), 'unsure' => array('X')), true), 'Try again') !== false,
+        'A4 an undelete never advises trying again (that is a second copy); a version restore still may');
+    ok(strpos($res25, "} elseif (is_array(\$tbPlan) && \$tbPlan['unsure']) {") !== false, 'A4 a version restore whose tags could not be checked says so, also when nothing changes');
+    ok(strpos($res25, "\$rtSkipped = array_values(array_unique(array_merge(\$rtSkipped, \$rtRefused)));") !== false, 'A5 an undelete names the payload\'s tags its maker holds no grant on');
+    ok(strpos($ss25, "'case_twin' => \$pnbCaseTwin,") !== false && strpos($ss25, "if (is_array(\$data) && array_key_exists('base_updated_at', \$data) && empty(\$data['force'])) {\n                http_response_code(409);") !== false,
+        'A2 a save over the page\'s own report that finds only a case twin is the renamed notice (409 gone), not "pick another"');
+}
+if (function_exists('pnbAuditOrphanGrantOk')) {
+    if (!function_exists('penumbraWildcardMatch')) { function penumbraWildcardMatch($pattern, $subject) { return (bool)preg_match('/^' . str_replace('\*', '.*', preg_quote((string)$pattern, '/')) . '$/i', (string)$subject); } }
+    $g25 = function ($tags, $pats = array()) { $o = array('sql' => array(), 'reports' => array(), 'tags' => array()); foreach ($tags as $t) $o['tags'][] = array('tag' => $t, 'scheduler' => false); foreach ($pats as $p) $o['reports'][] = array('pattern' => $p, 'scheduler' => false); return $o; };
+    eq(pnbAuditOrphanGrantOk($g25(array('OSP')), 'foo', array('FIN')), false, 'T17 a deleted report\'s row: a tag grant the snapshot does not list opens nothing (whatever today\'s report of that ID carries)');
+    eq(pnbAuditOrphanGrantOk($g25(array('FIN')), 'foo', array('FIN', 'X')), true, 'T17 ...a tag the snapshot itself lists does');
+    eq(pnbAuditOrphanGrantOk($g25(array(), array('FOO*')), 'foo', null), true, 'T17 ...and a pattern grant covers the ID, as for a live report');
+    eq(pnbAuditOrphanGrantOk($g25(array('FIN')), 'foo', null), false, 'T17 ...a snapshot with no tags list (a task\'s): no tag grant reaches it');
+    ok(strpos($gad25, 'if ($shortId && $pnbRowLive && penumbraReportGrantMatches($userGrants, $shortId)) return true;') !== false
+        && strpos($gad25, "if (\$shortId && !\$pnbRowLive && pnbAuditOrphanGrantOk(\$userGrants, \$shortId, (is_array(\$probe) && isset(\$probe['tags'])) ? \$probe['tags'] : null)) return true;") !== false,
+        'T17 get_audit_data: the live tag map answers only for a row whose report is still there');
 }
 
 

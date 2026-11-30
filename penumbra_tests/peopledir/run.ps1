@@ -103,7 +103,29 @@ if ($UiMutant) {
         @{ Name = 'the Search Filter renderer loses its parentheses (/^06|14/ = starts with 06 OR contains 14) and its match-nothing empty form'; File = 'penumbra_search.php';
            From = "return `$parts ? '(' . implode('|', `$parts) . ')' : '(?!)';";   To = "return `$parts ? implode('|', `$parts) : '';";   Expect = 5 },
         @{ Name = 'the campus-wide star renders as a literal star (a campus-wide group would get no rows)'; File = 'penumbra_search.php';
-           From = "if (`$p === '*') return '(.*)';";   To = "if (`$p === '**') return '(.*)';";   Expect = 2 }
+           From = "if (`$p === '*') return '(.*)';";   To = "if (`$p === '**') return '(.*)';";   Expect = 2 },
+        # (2026-11-28, tagfix R3 / R4 / R5) the per-recipient directory skip and the subscription hold's audit rows (section 9b)
+        @{ Name = 'tagfix R3: a directory record with an empty value passes a scoped send again'; File = 'schedule_runner.php';
+           From = "if (trim((string)`$v) === '') `$out[] = `$t;";   To = '';   Expect = 3 },   # 2 -> 3 (2026-11-28, tagfix T2: the {LNAME} check reads the same line)
+        @{ Name = 'tagfix R4: {USERNAME} needs a directory record again'; File = 'schedule_runner.php';
+           # re-anchored 2026-11-29 (subfix3 16: a merged subscriber's {USERNAME} is their stored Unity ID, so the line gained the username_is_unity term)
+           From = "if (trim(isset(`$r['username']) ? (string)`$r['username'] : '') === '' || (!preg_match('/@ncsu\.edu`$/', `$em) && empty(`$r['username_is_unity']))) `$out[] = `$t;";   To = "if (empty(`$r['dir_found'])) `$out[] = `$t;";   Expect = 3 },
+        @{ Name = 'tagfix R4: the run row stops naming the directory skips'; File = 'schedule_runner.php';
+           From = "`"Sent individually to `$sentRecipientSummary`" . (`$skippedRecipientN > 0 ? `" (`$skippedRecipientN skipped)`" : '') . `$prDirSkipNote";
+           To   = "`"Sent individually to `$sentRecipientSummary`" . (`$skippedRecipientN > 0 ? `" (`$skippedRecipientN skipped)`" : '')";   Expect = 1 },
+        @{ Name = 'tagfix R5: the same hold is audited again at every send'; File = 'schedule_runner.php';
+           From = "if (`$key !== '' && `$lastKey !== `$key) {";   To = "if (`$key !== '') {";   Expect = 1 },   # re-anchored 2026-11-28 (tagfix T14: no audit read)
+        # (2026-11-28, tagfix T2 / T6 / T14)
+        @{ Name = 'tagfix T2: {LNAME} is left out of the directory skip again'; File = 'schedule_runner.php';
+           From = "'{USERNAME}' => 'username',";   To = "'{USERNAME}' => 'username');   return array(";   Expect = 2 },
+        @{ Name = 'tagfix T6: an inactive row''s department authorizes again'; File = 'schedule_runner.php';
+           From = "if (`$ouc_row_active) return null;";   To = 'return null;';   Expect = 1 },
+        @{ Name = 'tagfix T6: the typed-recipient skip is gone from the security check'; File = 'schedule_runner.php';
+           From = "if (`$authWhy === 'inactive' && (!defined(";   To = "if (false && (!defined(";   Expect = 1 },
+        @{ Name = 'tagfix T14: an ended hold stays on the task'; File = 'schedule_runner.php';
+           From = "elseif (array_key_exists('subscriptions_hold', `$opts)) unset(`$opts['subscriptions_hold']);";   To = "elseif (false) unset(`$opts['subscriptions_hold']);";   Expect = 1 },
+        @{ Name = 'tagfix T14: a hold whose condition was removed is never released'; File = 'schedule_runner.php';
+           From = "} elseif (`$key === '' && `$lastKey !== '') {";   To = "} elseif (`$key === '' && `$lastKey !== '' && empty(`$res['hold_gone'])) {";   Expect = 1 }
     )
     $latin1 = [Text.Encoding]::GetEncoding(28591)
     $tmp = Join-Path $env:TEMP ('pnb_peopledir_uimut_' + $PID)

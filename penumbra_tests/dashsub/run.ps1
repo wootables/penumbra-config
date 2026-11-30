@@ -52,9 +52,18 @@ $main = [IO.File]::ReadAllText((Join-Path $App 'js\main.js'))
 $css  = [IO.File]::ReadAllText((Join-Path $App 'css\main.css'))
 $nl = "`r`n"
 $lift = @{}
-$lift.esc = Get-Lift $main '    function escapeHtml(text) {' `
-    ('        return div.innerHTML.replace(/"/g, ''&quot;'').replace(/''/g, ''&#39;'');' + $nl + '    }') 'escapeHtml'
+# (2026-11-28) escapeHtml has been a string function since e42ff7e (2026-11-19, jsonsweep2 B9), with the same output;
+# its old last line (return div.innerHTML.replace...) is gone. The lift ends on the function's own closing brace, the
+# first CRLF + 4-space '}' after the start (every line inside is indented deeper), capped so that a brace it misses
+# cannot swallow the file. It lifts the pre-B9 DOM version the same way.
+$lift.esc = Get-Lift $main '    function escapeHtml(text) {' ($nl + '    }') 'escapeHtml'
+if ($lift.esc.Length -gt 1500) { throw "lift: slice too long (escapeHtml, $($lift.esc.Length))" }
 $lift.subs = Get-Lift $main '    (function initReportSubscriptions() {' ('        renderChip();' + $nl + '    })();') 'subscription IIFE'
+# (2026-11-29, subfix6 tz) The subscription IIFE prints clock times through _pnbEt ("8:00 AM ET"), a helper of the same
+# ready closure declared OUTSIDE the IIFE: the lifted code died on "_pnbEt is not defined". Lifted too, by its own
+# opening line to its own closing brace (never a stub); a build without it has nothing to lift.
+$lift.et = if ($main.Contains('    function _pnbEt(text) {')) { Get-Lift $main '    function _pnbEt(text) {' ($nl + '    }' + $nl) '_pnbEt' } else { '' }
+if ($lift.et.Length -gt 1500) { throw "lift: _pnbEt ran past its own end ($($lift.et.Length) chars)" }
 $lift.css = $css
 
 function Invoke-Harness($L, [string]$query) {
@@ -69,7 +78,7 @@ function Invoke-Harness($L, [string]$query) {
         "  { id: 11, subject: 'Weekly hit ratio', cron: '0 8 * * 1', schedule: 'Weekly on Monday at 8:00 AM', recipient: false, suppressed: false, subscribed: false },`r`n" +
         "  { id: 12, subject: 'Monthly hit ratio', cron: '0 8 1 * *', schedule: 'Monthly on the 1st at 8:00 AM', recipient: false, suppressed: false, subscribed: false } ] } };`r`n"
     [IO.File]::WriteAllText((Join-Path $tmp 'fixture.js'), $fixture, $enc)
-    $lifted = "window.__toasts = [];`r`nwindow.__pnbLift = (function (`$) {`r`n" + $L.esc + "`r`n" +
+    $lifted = "window.__toasts = [];`r`nwindow.__pnbLift = (function (`$) {`r`n" + $L.esc + "`r`n" + $L.et + "`r`n" +
         "    function getSnippet() { return ''; }`r`n" +
         "    function _pnbSubToast(kind, msgHtml) { window.__toasts.push(kind + ': ' + msgHtml); }`r`n" +
         $L.subs + "`r`n    return {};`r`n})(jQuery);`r`n"
@@ -115,9 +124,13 @@ foreach ($m in $cases) {
     $applicable = $true
     foreach ($ed in $m.Edits) {
         $target = $L2[$m.Part]
-        $hits = ($target.Length - $target.Replace($ed[0], '').Length) / $ed[0].Length
+        # (2026-11-28) css\main.css has been LF since e65935d (deployed 2026-11-07..10) while js\main.js is still CRLF:
+        # an edit written with $nl matches only in its part's own line endings, so drop the CR when the part has none.
+        $from = $ed[0]; $to = $ed[1]
+        if (-not $target.Contains("`r`n")) { $from = $from.Replace("`r`n", "`n"); $to = $to.Replace("`r`n", "`n") }
+        $hits = ($target.Length - $target.Replace($from, '').Length) / $from.Length
         if ($hits -ne 1) { Write-Output ("MUTANT NOT APPLICABLE (anchor found {0}x): {1}" -f $hits, $m.Name); $applicable = $false; break }
-        $L2[$m.Part] = $L2[$m.Part].Replace($ed[0], $ed[1])
+        $L2[$m.Part] = $L2[$m.Part].Replace($from, $to)
     }
     if (-not $applicable) { $allGood = $false; continue }
     $rep = Invoke-Harness $L2 ''

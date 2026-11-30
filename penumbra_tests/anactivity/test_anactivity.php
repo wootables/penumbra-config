@@ -144,9 +144,12 @@ ok(substr_count($allL, 'class="an-row-link" href="\' . htmlspecialchars(') === 2
 section('C. analytics_all.php wiring');
 $all = file_get_contents($APP . '/analytics_all.php');
 ok(strpos($all, "\$anFeed = penumbra_an_report_feed(\$run, \$anRid, (\$anRepSeam === '' ? '' : ' ' . \$anRepSeam) . \" \$timeFilter \$whenFilter\", \$anRepBinds,") !== false, 'report scope: the cards\' seam (the toggles reach the feed - Hide my own views) + the date range and weekday/hour scope (2026-10-03)');
-ok(strpos($all, "\$anRepSeam  = trim(\$exclSql . ' ' . \$userFilter);") !== false, '... and that seam carries $exclSql, which carries the current user under Hide my own views');
+// (2026-11-29) metricsweep2 5014062 (2026-11-17) put $anMachOpenSql (machine accounts' OPEN rows are not views) first on the seam.
+ok(strpos($all, "\$anRepSeam  = trim(\$anMachOpenSql . ' ' . \$exclSql . ' ' . \$userFilter);") !== false, '... and that seam carries $exclSql, which carries the current user under Hide my own views');
 ok(strpos($all, "if (\$excludeMe && (string)\$currentUserKey !== '') { \$exclNames[] = \$currentUserKey; }") !== false, '... (the toggle puts the current user on the list)');
-ok(strpos($all, "penumbra_an_report_feed(\$run, null, \" \$sysSql \$exclSql \$userFilter \$reportFilter \$timeFilter \$whenFilter\",\n            array_merge(\$exclBinds, \$userBinds, \$oucBinds, \$reportBinds),") !== false, 'Platform: every report on its seam + the date range and weekday/hour scope, with exactly its binds (the range is bind-free)');
+// (2026-11-29) $sysSql left off the Platform feed by 3e281b1 (2026-11-14, the user's call: system placeholders under a Tools
+// chip, comment at the call); $anMachOpenSql added by metricsweep2 5014062 (2026-11-17).
+ok(strpos($all, "penumbra_an_report_feed(\$run, null, \" \$anMachOpenSql \$exclSql \$userFilter \$reportFilter \$timeFilter \$whenFilter\",\n            array_merge(\$exclBinds, \$userBinds, \$oucBinds, \$reportBinds),") !== false, 'Platform: every report on its seam + the date range and weekday/hour scope, with exactly its binds (the range is bind-free)');
 ok(strpos($all, "<span class=\"feed-range\"><?php echo htmlspecialchars(\$rangeLabelShort); ?></span>") !== false, 'the Activity heading prints the date range it answers to');
 ok(strpos($all, "'No activity on this report in this date range.' : 'No activity in this date range under these filters.'") !== false, 'and an empty list says it is the date range');
 ok(strpos($all, 'if (!$anCalMode && $anCanSeePeople) {') !== false, 'never in calendar mode, people tier only');

@@ -47,6 +47,9 @@ function Swap([string]$text, [string]$from, [string]$to, [string]$name) {
 }
 if ($Mutant) {
   # 01.anchor / 01.repl = main.js's click wrapper before / after (the 'contract' mutant swaps them back).
+  # (2026-11-29) both blocks now hold only the prevOnClick block + 'if (!picked) return;': the treemap line (bug sweep
+  # 2026-10-09) sits between the wrapper's head and that block, so the old head-to-pick anchor matched nothing.
+  # Same single-point change: the type's handler is still called, its answer ignored.
   $blk = Join-Path $Here 'blocks'
   switch ($Mutant) {
     'contract' {

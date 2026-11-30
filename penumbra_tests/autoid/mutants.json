@@ -1,0 +1,338 @@
+[
+ {
+  "name": "abbr-awards",
+  "file": "penumbra_short_id.php",
+  "find": "'award' => 'awd', 'awards' => 'awd', ",
+  "repl": "'award' => 'awd', "
+ },
+ {
+  "name": "join-12",
+  "file": "penumbra_short_id.php",
+  "find": "if (strlen($joined) <= 12) {",
+  "repl": "if (strlen($joined) <= 11) {"
+ },
+ {
+  "name": "dash-20",
+  "file": "penumbra_short_id.php",
+  "find": "if (strlen($out) > 20) {",
+  "repl": "if (strlen($out) > 30) {"
+ },
+ {
+  "name": "qual-dropped",
+  "file": "penumbra_short_id.php",
+  "find": "    if ($qual !== '') $out .= '-' . $qual;\r\n    return pnbIdSuggestClean($out);\r\n}\r\n\r\n/**",
+  "repl": "    return pnbIdSuggestClean($out);\r\n}\r\n\r\n/**"
+ },
+ {
+  "name": "head-not-pinned",
+  "file": "penumbra_short_id.php",
+  "find": "if ($p[2] && $p[1] > 0 && count($pinned) < 2) $pinned[] = $i;",
+  "repl": "if (false) $pinned[] = $i;"
+ },
+ {
+  "name": "idf-off",
+  "file": "penumbra_short_id.php",
+  "find": "return $base + $idf * 0.4 - $i * 0.05;",
+  "repl": "return $base + $idf * 0.0 - $i * 0.05;"
+ },
+ {
+  "name": "fytd-kept",
+  "file": "penumbra_short_id.php",
+  "find": "array('/\\b(over|in|for|during)?\\s*(the\\s+)?(past|last)\\s+\\d+\\s+fiscal\\s+years?[- ]to[- ]date\\b/', ' '),",
+  "repl": "array('/^$x/', ' '),"
+ },
+ {
+  "name": "acronym-3caps",
+  "file": "penumbra_short_id.php",
+  "find": "(strlen($letters) >= 2 && $upper >= 2)",
+  "repl": "(strlen($letters) >= 2 && $upper >= 3)"
+ },
+ {
+  "name": "grant-exact-pattern",
+  "file": "penumbra_short_id.php",
+  "find": "            if ($at === false) continue;\r\n",
+  "repl": "            if ($at === false) { $forms[] = $p . $s; continue; }\r\n"
+ },
+ {
+  "name": "pick-case",
+  "file": "penumbra_short_id.php",
+  "find": "$taken[strtolower(trim((string)$e))] = true;",
+  "repl": "$taken[trim((string)$e)] = true;"
+ },
+ {
+  "name": "digits-allowed",
+  "file": "penumbra_short_id.php",
+  "find": "|| is_numeric($f) ||",
+  "repl": "||"
+ },
+ {
+  "name": "no-initials",
+  "file": "penumbra_short_id.php",
+  "find": "if ($plain >= 4 && $plain <= 8 && !$strong) {",
+  "repl": "if ($plain >= 99 && !$strong) {"
+ },
+ {
+  "name": "no-name-initials",
+  "file": "penumbra_short_id.php",
+  "find": "$hp = array(array(strtolower($hw[0][0] . $hw[1][0]), 3));",
+  "repl": ";"
+ },
+ {
+  "name": "generic-list",
+  "file": "penumbra_short_id.php",
+  "find": "array('your report data', 'untitled',",
+  "repl": "array('untitled',"
+ },
+ {
+  "name": "subject-pin-off",
+  "file": "penumbra_short_id.php",
+  "find": "if ($p[1] === 1 || $p[1] === 2) { $pinned[] = $i; break; }",
+  "repl": "if (false) { break; }"
+ },
+ {
+  "name": "sw-invisible",
+  "file": "penumbra_short_id.php",
+  "find": "    $s = str_replace(array(\"\\xC2\\xAD\",",
+  "repl": "    $s = str_replace(array(\"\\xC2\\xAE\","
+ },
+ {
+  "name": "sw-combining",
+  "file": "penumbra_short_id.php",
+  "find": "if ($f === '') return '';",
+  "repl": "if ($f === '') return ' ';"
+ },
+ {
+  "name": "sw-generic-suffix",
+  "file": "penumbra_short_id.php",
+  "find": "    $t = preg_replace('/(\\s*\\([^()]*\\))+\\s*$/', '', $t);\r\n    $t = strtolower(",
+  "repl": "    $t = strtolower("
+ },
+ {
+  "name": "sw-entities",
+  "file": "penumbra_short_id.php",
+  "find": "$t = html_entity_decode((string)$title, ENT_QUOTES | ENT_HTML5, 'UTF-8');",
+  "repl": "$t = (string)$title;"
+ },
+ {
+  "name": "sw-realtags",
+  "file": "penumbra_short_id.php",
+  "find": "$t = preg_replace('/<\\/?[A-Za-z][^>]*>/', '', $t);",
+  "repl": "$t = preg_replace('/<[^>]*>/', '', $t);"
+ },
+ {
+  "name": "sw-copy-repeat",
+  "file": "penumbra_short_id.php",
+  "find": "$t = preg_replace('/(\\s*\\(copy\\))+\\s*$/i', '', $t);",
+  "repl": "$t = preg_replace('/\\s*\\(copy\\)\\s*$/i', '', $t);"
+ },
+ {
+  "name": "sw-qual-case",
+  "file": "penumbra_short_id.php",
+  "find": "preg_match('/\\(([A-Za-z][a-z0-9]{1,11})\\)\\s*$/', $t, $m, PREG_OFFSET_CAPTURE)",
+  "repl": "preg_match('/\\(([a-z][a-z0-9]{1,11})\\)\\s*$/', $t, $m, PREG_OFFSET_CAPTURE)"
+ },
+ {
+  "name": "sw-acr-stop",
+  "file": "penumbra_short_id.php",
+  "find": "            if (isset($stop[strtolower($words[$k])])) continue;\r\n",
+  "repl": ""
+ },
+ {
+  "name": "sw-acr-lead",
+  "file": "penumbra_short_id.php",
+  "find": "if ($ini === $a) return $lead . implode(",
+  "repl": "if ($ini === $a) return implode("
+ },
+ {
+  "name": "sw-name-common",
+  "file": "penumbra_short_id.php",
+  "find": " || isset($stop[$lw]) || isset($weak[$lw]) || isset($abbr[$lw])) $name = false;",
+  "repl": ") $name = false;"
+ },
+ {
+  "name": "sw-initials-cap",
+  "file": "penumbra_short_id.php",
+  "find": "if ($plain >= 4 && $plain <= 8 && !$strong) {",
+  "repl": "if ($plain >= 4 && !$strong) {"
+ },
+ {
+  "name": "sw-longword",
+  "file": "penumbra_short_id.php",
+  "find": "$out = substr($joined, 0, 20);",
+  "repl": "$out = substr($joined, 0, 3);"
+ },
+ {
+  "name": "sw-year-window",
+  "file": "penumbra_short_id.php",
+  "find": "preg_match('/\\b((?:19|20)\\d\\d)\\b/', pnbIdSuggestPhrased($t), $y)",
+  "repl": "preg_match('/\\b((?:19|20)\\d\\d)\\b/', $t, $y)"
+ },
+ {
+  "name": "sw-numeric-r",
+  "file": "penumbra_short_id.php",
+  "find": "(!preg_match('/[a-z]/', $out) || is_numeric($out))",
+  "repl": "!preg_match('/[a-z]/', $out)"
+ },
+ {
+  "name": "sw-stem-year",
+  "file": "penumbra_short_id.php",
+  "find": "'/^(.*[^-])-(\\d{1,2})$/'",
+  "repl": "'/^(.*[^-])-(\\d+)$/'"
+ },
+ {
+  "name": "sw-star-once",
+  "file": "penumbra_short_id.php",
+  "find": "$f = substr($p, 0, $at) . $s . str_replace('*', '', substr($p, $at + 1));",
+  "repl": "$f = str_replace('*', $s, $p);"
+ },
+ {
+  "name": "sw-allow-plain",
+  "file": "penumbra_short_id.php",
+  "find": "if (!$isAdmin && $allowPlain) foreach",
+  "repl": "if (false) foreach"
+ },
+ {
+  "name": "srv-reserved-log",
+  "file": "suggest_short_id.php",
+  "find": "array('penumbra_report_list', 'penumbra_log'),",
+  "repl": "array('penumbra_report_list'),"
+ },
+ {
+  "name": "srv-generic-gate",
+  "file": "suggest_short_id.php",
+  "find": "if (pnbIdSuggestIsGeneric($title)) {",
+  "repl": "if (false) {"
+ },
+ {
+  "name": "srv-admin-grants",
+  "file": "suggest_short_id.php",
+  "find": "if (!$isAdmin && is_array($userGrants)",
+  "repl": "if (is_array($userGrants)"
+ },
+ {
+  "name": "srv-sw-string",
+  "file": "suggest_short_id.php",
+  "find": " && is_string($_GET['title'])",
+  "repl": ""
+ },
+ {
+  "name": "srv-sw-orphans",
+  "file": "suggest_short_id.php",
+  "find": "if ($r['RID'] !== null && $r['RID'] !== '') $ids[] = (string)$r['RID'];",
+  "repl": "if (false) $ids[] = (string)$r['RID'];"
+ },
+ {
+  "name": "srv-sw-mayopen",
+  "file": "suggest_short_id.php",
+  "find": "        if (!pnbSuggestMayOpen($r, $isAdmin, $currentUserKey, $userGrants, $user_ouc)) continue;\r\n",
+  "repl": ""
+ },
+ {
+  "name": "srv-sw-list",
+  "file": "suggest_short_id.php",
+  "find": "return function_exists('checkAuthorization') && checkAuthorization(",
+  "repl": "return true || checkAuthorization("
+ },
+ {
+  "name": "srv-sw-tagholder",
+  "file": "suggest_short_id.php",
+  "find": "$tagHolder = !$isAdmin && is_array($userGrants) && !empty($userGrants['tags']);",
+  "repl": "$tagHolder = false;"
+ },
+ {
+  "name": "srv-sw-throwable",
+  "file": "suggest_short_id.php",
+  "find": "} catch (Throwable $e) {",
+  "repl": "} catch (Exception $e) {"
+ },
+ {
+  "name": "js-typed-keeps-following",
+  "file": "js/main.js",
+  "find": "if (e && e.originalEvent) _pnbIdFollowStop();   // (autoid)",
+  "repl": "// (autoid)"
+ },
+ {
+  "name": "js-stale-answer",
+  "file": "js/main.js",
+  "find": "if (seq !== _pnbIdSuggestSeq || !_pnbIdAuto || _serverSaveCopyMode) return true;",
+  "repl": "if (!_pnbIdAuto || _serverSaveCopyMode) return true;"
+ },
+ {
+  "name": "js-generate-random-again",
+  "file": "js/main.js",
+  "find": "let newId = _copyIdCandidate();   // (autoid) was generateRandomShortId()",
+  "repl": "let newId = generateRandomShortId();"
+ },
+ {
+  "name": "js-open-random-first",
+  "file": "js/main.js",
+  "find": "if (!(await _pnbSuggestIdFromTitle($('#serverSaveTitleInput').val())) && _pnbIdAuto) await generateAndCheckRandomId();",
+  "repl": "await generateAndCheckRandomId();"
+ },
+ {
+  "name": "js-sw-403",
+  "file": "js/main.js",
+  "find": "if (e && e.statusText !== 'timeout' && (e.status === 0 || e.status === 403)) {",
+  "repl": "if (e && e.status === 999) {"
+ },
+ {
+  "name": "js-sw-timeout",
+  "file": "js/main.js",
+  "find": "dataType: 'json', timeout: 4000, data: { title:",
+  "repl": "dataType: 'json', data: { title:"
+ },
+ {
+  "name": "js-sw-flush",
+  "file": "js/main.js",
+  "find": "        await _pnbIdFlush();   // (autoid sweep) a title typed just before Save gets its own ID first\r\n",
+  "repl": ""
+ },
+ {
+  "name": "js-sw-stop-at-send",
+  "file": "js/main.js",
+  "find": "        _pnbIdFollowStop();   // (autoid) the ID going out is the one read above: no late answer may change it now\r\n",
+  "repl": ""
+ },
+ {
+  "name": "js-sw-set-handler",
+  "file": "js/main.js",
+  "find": "if (typeof _pnbIdBoxInput === 'function') _pnbIdBoxInput.call(el, {}); else $(el).trigger('input');",
+  "repl": "$(el).trigger('input');"
+ },
+ {
+  "name": "js-sw-toggle",
+  "file": "js/main.js",
+  "find": "$('#suggestTitleIdBtn').toggle(!currentId);",
+  "repl": "$('#suggestTitleIdBtn').show();"
+ },
+ {
+  "name": "js-sw-btn-finally",
+  "file": "js/main.js",
+  "find": "try { made = await _pnbSuggestIdFromTitle($('#serverSaveTitleInput').val()); } finally { $b.prop('disabled', false); }",
+  "repl": "made = await _pnbSuggestIdFromTitle($('#serverSaveTitleInput').val()); $b.prop('disabled', false);"
+ },
+ {
+  "name": "js-sw-stale-box",
+  "file": "js/main.js",
+  "find": "            if (String($input.val() || '').trim() !== shortId) return;   // (autoid sweep) the box moved on: its own check answers\r\n",
+  "repl": ""
+ },
+ {
+  "name": "js-sw-gen-seq",
+  "file": "js/main.js",
+  "find": "} else if (_gSeq !== null && _gSeq !== _pnbIdSuggestSeq) {",
+  "repl": "} else if (false) {"
+ },
+ {
+  "name": "js-sw-flush-pending",
+  "file": "js/main.js",
+  "find": "if (!_pnbIdSuggestTimer && !_pnbIdInFlight) return;",
+  "repl": "return;"
+ },
+ {
+  "name": "js-sw-follow-catch",
+  "file": "js/main.js",
+  "find": "            }).catch(function () { });\r\n        }, 450);",
+  "repl": "            });\r\n        }, 450);"
+ }
+]

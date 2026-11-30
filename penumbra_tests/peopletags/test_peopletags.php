@@ -65,11 +65,35 @@ eq(penumbraTagParseIds('!! ?? ' . str_repeat('a', 65) . ' ok_id'), array('ok_id'
 eq(penumbraTagParseIds('a b c d e', 3), array('a', 'b', 'c'), 'the cap keeps the first N');
 eq(penumbraTagParseIds(''), array(), 'nothing -> nothing');
 eq(penumbraTagParseIds('john.doe@gmail.com JDoe@NCSU.edu foo@bar'), array('john.doe@gmail.com', 'jdoe'), 'only @ncsu.edu is cut to its Unity ID; any other address stays whole for the EMAIL lookup, a shapeless one is junk (tagfix 1, 2026-11-27: jdoe@unc.edu is not NCSU\'s jdoe)');
+// (2026-11-28, tagfix R1 / R9) a display name in front of an <address> is a name; a shapeless token is said, not dropped
+$pi = null;
+eq(penumbraTagParseIds('Doe, John <jdoe@ncsu.edu>; Smith, Jane <JSmith@NCSU.edu>', PENUMBRA_TAG_BULK_CAP, $pi), array('jdoe', 'jsmith'), 'tagfix R1: an Outlook list gives the addresses, never the words of the names');
+eq($pi['names'], array('Doe', 'John', 'Smith', 'Jane'), 'tagfix R1: ...the name words come back, to be listed');
+eq(penumbraTagParseIds('John Doe <jdoe@ncsu.edu>, Jane Smith <jsmith@ncsu.edu>', PENUMBRA_TAG_BULK_CAP, $pi), array('jdoe', 'jsmith'), 'tagfix R1: the Gmail form too (the comma after a > starts no ID)');
+eq(penumbraTagParseIds("\"Doe, John\" <jdoe@ncsu.edu>\nbsmith", PENUMBRA_TAG_BULK_CAP, $pi), array('jdoe', 'bsmith'), 'tagfix R1: a quoted name goes; an ID on its own line beside the addresses still counts');
+eq($pi['names'], array('Doe, John'), 'tagfix R1: ...the quoted name listed whole');
+eq(penumbraTagParseIds('x@ncsu.edu. y@NCSU.EDU jdoe+lists@ncsu.edu foo@bar', PENUMBRA_TAG_BULK_CAP, $pi), array('x', 'y', 'jdoe+lists@ncsu.edu'), 'tagfix R9: a sentence-ending dot is trimmed; a +address stays whole for the EMAIL lookup');
+eq($pi['bad'], array('foo@bar'), 'tagfix R9: a token that fits neither shape is handed back to be listed');
+penumbraTagParseIds('jdoe, ASmith', PENUMBRA_TAG_BULK_CAP, $pi);
+eq($pi, array('names' => array(), 'bad' => array()), 'tagfix R1 / R9: a plain list sets nothing aside');
+// (2026-11-28, tagfix T5) a segment (a line, or the text between two ';') that holds an address gives only its addresses
+eq(penumbraTagParseIds("John\tDoe\tjdoe@ncsu.edu\nKim\tLee\tklee@ncsu.edu", PENUMBRA_TAG_BULK_CAP, $pi), array('jdoe', 'klee'), 'tagfix T5: a spreadsheet row gives its address, never its name words');
+eq($pi['names'], array('John', 'Doe', 'Kim', 'Lee'), 'tagfix T5: ...and the name words are handed back, to be listed');
+eq(penumbraTagParseIds('Doe, John (jdoe@ncsu.edu); Lee,Kim,klee@ncsu.edu', PENUMBRA_TAG_BULK_CAP, $pi), array('jdoe', 'klee'), 'tagfix T5: "Name (address)" and a CSV line too');
+eq($pi['names'], array('Doe', 'John', 'Lee', 'Kim'), 'tagfix T5: ...their words set aside');
+eq(penumbraTagParseIds("John(jdoe@ncsu.edu)\nKim<klee@ncsu.edu>", PENUMBRA_TAG_BULK_CAP, $pi), array('jdoe', 'klee'), 'tagfix T5: an address glued to its wrapper is read out of it');
+eq($pi, array('names' => array('John', 'Kim'), 'bad' => array()), 'tagfix T5: ...nothing of it called shapeless');
+eq(penumbraTagParseIds('jdoe, asmith@ncsu.edu', PENUMBRA_TAG_BULK_CAP, $pi), array('asmith'), 'tagfix T5: the trade-off - an ID on the same line as an address is set aside...');
+eq($pi['names'], array('jdoe'), 'tagfix T5: ...and said');
+eq(penumbraTagParseIds("jdoe\nasmith@ncsu.edu; bwhite cjones", PENUMBRA_TAG_BULK_CAP, $pi), array('jdoe', 'asmith', 'bwhite', 'cjones'), 'tagfix T5: IDs on their own line, or past a semicolon, still count');
+eq($pi['names'], array(), 'tagfix T5: ...with nothing set aside');
+eq(penumbraTagParseIds("a b\nc d", 3), array('a', 'b', 'c'), 'tagfix T5: the cap counts across segments');
 
 // ------------------------------------------------------------- 3. usage
 echo "3. penumbraTagSqlUsage()\n";
 $u = penumbraTagSqlUsage('cals preaward');
-eq($u['like'], "SELECT * FROM PENUMBRA_PEOPLE_V WHERE TAGS LIKE '%|CALS_PREAWARD|%'", 'the LIKE on the view, normalized name, pipe-wrapped');
+eq($u['like'], "SELECT * FROM PENUMBRA_PEOPLE_V WHERE INSTR(TAGS, '|CALS_PREAWARD|') > 0", 'the membership test on the view, normalized name, pipe-wrapped: INSTR, never LIKE (tagfix T20, 2026-11-28: LIKE reads the name\'s _ as any one character)');
+ok(stripos($u['like'], ' LIKE ') === false, 'tagfix T20: ...no LIKE left in the snippet (TEAM_1 would also find TEAM11)');
 eq($u['value'], "JSON_VALUE(ATTRS, '$.CALS_PREAWARD')", 'the value through ATTRS');
 ok(strpos($u['exists'], "t.TAG = 'CALS_PREAWARD'") !== false && strpos($u['exists'], 'EXISTS (SELECT 1 FROM PENUMBRA_PEOPLE_TAGS t') !== false, 'the EXISTS form on the table');
 eq(penumbraTagSqlUsage('bad name!'), array('like' => '', 'exists' => '', 'value' => ''), 'an impossible name gives no SQL at all');
@@ -158,6 +182,8 @@ $many = array(); for ($i = 1; $i <= 10; $i++) $many[] = "P$i";
 ok(strpos(penumbraTagsSummarize('T1', $many, 0, array()), 'added 10 people (P1, P2, P3, P4, P5, P6, P7, P8, ...)') !== false, 'more than eight names are elided');
 $unk = array(); for ($i = 1; $i <= 15; $i++) $unk[] = "u$i";
 ok(strpos(penumbraTagsSummarize('T1', array(), 0, $unk), 'u12 and 3 more') !== false, 'more than twelve unknowns are counted');
+eq(penumbraTagsSummarize('T1', array(), 0, array('zzz'), array('foo@bar'), array('Doe', 'John')),
+   'T1: not in the directory: zzz. not a Unity ID or an email address: foo@bar. read as the names beside the addresses, not as IDs: Doe, John.', 'tagfix R1 / R9: the shapeless tokens and the name words are said, after the unknowns');
 
 // ------------------------------------------------------------ 6. the page
 if ($page !== '' && is_file($page)) {
@@ -182,6 +208,15 @@ if ($page !== '' && is_file($page)) {
     ok($i6 !== false && $j6 !== false && $k6 !== false && $j6 < $k6, 'tagfix 4: the fill runs between the move and the drop');
     ok(strpos($pg, 'if ($_SERVER[\'REQUEST_METHOD\'] !== \'POST\') session_write_close();') !== false && strpos($pg, 'if ($pnbAjax === \'counts\') $view = \'counts\';') !== false, 'tagfix 9: a GET lets go of the session; a badge count skips the coverage and the view reads');
     ok(strpos($pg, 'function pnbTagsNamedElsewhere(') !== false && substr_count($pg, '$refs = pnbTagsNamedElsewhere($tag, ') === 2 && strpos($pg, 'penumbra_notice_retag($tag, $new)') !== false, 'tagfix 3: rename and delete list the conditions and report SQL naming the word and move a notice scope');
+    // (2026-11-28, tagfix R1 / R9 / R10 / R12)
+    ok(strpos($pg, "penumbraTagParseIds(isset(\$_POST['ids']) ? \$_POST['ids'] : '', PENUMBRA_TAG_BULK_CAP, \$pasteInfo)") !== false && strpos($pg, 'penumbraTagsSummarize($tag, $addedLabels, $already, $unknown, $pasteBad, $pasteNames)') !== false, 'tagfix R1 / R9: a paste hands back its name words and shapeless tokens, and the flash says them');
+    $r10 = strpos($pg, "@logPenumbraAudit(null, 'PEOPLE_TAG_RENAME'"); $r10s = strpos($pg, '$refs = pnbTagsNamedElsewhere($tag, $new, count($rRows));');
+    $d10 = strpos($pg, "@logPenumbraAudit(null, 'PEOPLE_TAG_DELETE'"); $d10s = strpos($pg, "\$refs = pnbTagsNamedElsewhere(\$tag, '');");
+    ok($r10 !== false && $r10s !== false && $r10 < $r10s && $d10 !== false && $d10s !== false && $d10 < $d10s, 'tagfix R10: rename and delete write their audit rows before the scan for what still names the word');
+    ok(substr_count($pg, "'PEOPLE_TAG_REFERENCES'") === 2 && strpos($pg, "'still_named_by' => \$refs['audit'])), \$msg") === false && strpos($pg, '$still = $refs') === false, 'tagfix R10: what the scan finds goes in a row of its own, not on the rename / delete row');
+    ok(strpos($pg, "SELECT COUNT(*) AS N FROM PENUMBRA_REPORT_TAGS WHERE TAG = :t") !== false && strpos($pg, "isset(\$nt['had_new'])") !== false, 'tagfix R12: a merge says the notice scope widened, and to how many reports');
+    // (2026-11-28, tagfix T20) the two tips on a tag page give the INSTR test the Copy snippet gives
+    ok(strpos($pg, "TAGS LIKE \\'%|' . \$h(\$tagView)") === false && strpos($pg, "<code>INSTR(TAGS, \\'|' . \$h(\$tagView) . '|\\') &gt; 0</code>, an exact test") !== false && strpos($pg, "<code>INSTR(PENUMBRA_PEOPLE_V.TAGS, \\'|' . \$h(\$tagView) . '|\\') &gt; 0</code>") !== false, 'tagfix T20: the tips say INSTR, and no longer call the LIKE exact');
     ok(strpos($pg, 'penumbraTagNormalizeExisting($_GET[\'tag\'])') !== false && strpos($pg, 'function reservedWhy(raw)') !== false && strpos($pg, 'TAG_RESERVED.indexOf(t) === -1 ? t :') !== false, 'tagfix 7: a reserved name still opens; the browser twin refuses it and says why');
     ok(preg_match('/\b(exec|shell_exec|system|passthru|popen|proc_open)\s*\(/', $pg) === 0, 'no process spawning');
     // Hand-registered accounts (2026-09-25): written on the writer, audited, offered on the index view.

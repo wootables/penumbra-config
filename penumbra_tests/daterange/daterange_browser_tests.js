@@ -82,7 +82,9 @@
          '_pnbReservedNameMsg', '_pnbWarnReservedName', '_pnbPromptUrlParams', '_pnbUrlAnswerLabeler', '_pnbDefaultMark', '_pnbPromptOptionFor',
          'penumbraPromptDateLimit', 'penumbraPromptDateLimitArg', '_pnbPgDateRead',
          'penumbraOracleDateLiteral', 'penumbraOracleRRYear', '_pnbDpOracleYear',   // the fourth line: promptfix4 Z1 2026-11-20 (RR-safe literals)
-         '_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment'].forEach(function (n) {   // the fifth: promptfix4 Z3 2026-11-20 (reader values cleaned; RR reads)   // the second line: promptfix2 2026-11-19; the third: promptfix3 B2 (min_date/max_date)
+         '_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment',
+         '_pnbLsSet'].forEach(function (n) {   // (2026-11-28) tabsync d92ef51 (2026-11-27): prompt answers are saved through _pnbLsSet (a full store cannot throw); lifted when present.
+              // the fifth: promptfix4 Z3 2026-11-20 (reader values cleaned; RR reads)   // the second line: promptfix2 2026-11-19; the third: promptfix3 B2 (min_date/max_date)
             if (new RegExp('\\n    function ' + n + '\\(').test(code)) names.push(n);
         });
         var src = "var PNB_DATE_RANGE_SEP = '..';\n"
@@ -101,6 +103,7 @@
             // the SQL pass record processPrompts keeps (a closure let in main.js).
             + 'function _pnbPromptWrite(k, s) { localStorage.setItem(k, s); }\nfunction _pnbPromptRemove(k) { localStorage.removeItem(k); }\n'
             + 'var _pnbPromptSqlPass = { n: 0, keys: new Set(), names: new Set() };\n'
+            + 'var _pnbLsFullTold = false;\n'   // _pnbLsSet's once-per-page flag (tabsync)
             // (2026-11-19, promptfix2 E8-E10/C10) the reserved-name list (closure vars) and the URL / label / default-mark helpers
             + ((/\n    var _PNB_URL_RESERVED = [^;]*;\n/.exec(code) || [''])[0]) + ((/\n    var _pnbReservedWarned = [^\n]+\n/.exec(code) || [''])[0])
             + names.map(grabFn).join('\n')

@@ -40,8 +40,9 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+# (2026-11-29) + penumbra_api.php: index.php's saved-sort block calls its helpers since apifix d88af6c (a mutant's copy needs it)
 UNDER_TEST = ['js/main.js', 'js/penumbra_colmenu.js', 'schedule_runner.php', 'penumbra_search.php', 'index.php',
-              'help/topics/userSettingsHelpLightbox.php', 'help/topics/powerFeaturesHelpLightbox.php']
+              'help/topics/userSettingsHelpLightbox.php', 'help/topics/powerFeaturesHelpLightbox.php', 'penumbra_api.php']
 SCN = [('unit', ''), ('click', ''), ('chain', ''), ('saved', ''), ('savedhidden', ''), ('url', '&sort=N_JSON%7Cdesc'),
        ('grouped', ''), ('menu', ''), ('breakdown', ''), ('custom', ''), ('plain', '')]
 # what this change brings (red on the pre-fix build); every other check is a GUARD
@@ -80,8 +81,9 @@ MUTANTS = {
     'js-deep': ('js', M, "        for (c = host.firstElementChild; c; c = c.nextElementSibling) {\n            if (c.classList.contains('raw-json-data') || c.classList.contains('json-error-fallback')) return _pnbJsonRows(c.textContent || '', 0);\n        }\n",
                 "        var _d = host.querySelector('.raw-json-data, .json-error-fallback'); if (_d) return _pnbJsonRows(_d.textContent || '', 0);\n", 1,
                 ['L-unit-cellCorpus', 'L-click-clickDesc']),
-    'js-cap200': ('js', M, "        for (var i = 0; i < masterRowData.length; i++) {\n            var v = masterRowData[i].get(name);\n            if (v != null && String(v).indexOf('@@JSON') !== -1) return true;\n",
-                  "        for (var i = 0; i < masterRowData.length && i < 200; i++) {\n            var v = masterRowData[i].get(name);\n            if (v != null && String(v).indexOf('@@JSON') !== -1) return true;\n", 1,
+    # (2026-11-29) re-anchored: jsonsweep2 B16 e42ff7e reads the marker with _pnbJsonAt (start of the value only)
+    'js-cap200': ('js', M, "        for (var i = 0; i < masterRowData.length; i++) {\n            var v = masterRowData[i].get(name);\n            if (v != null && _pnbJsonAt(String(v)) !== -1) return true;   // jsonsweep2 B16\n",
+                  "        for (var i = 0; i < masterRowData.length && i < 200; i++) {\n            var v = masterRowData[i].get(name);\n            if (v != null && _pnbJsonAt(String(v)) !== -1) return true;   // jsonsweep2 B16\n", 1,
                   ['L-menu-menuLate']),
     'js-bdval': ('js', M, "                    if (bdNested[col]) {\n                        sortVal = String(penumbraNestedRowCount(rowMap.get(col)));\n                    } else if (ds.numeric[col]) {\n",
                  "                    if (ds.numeric[col]) {\n", 2, ['L-breakdown-bdDesc', 'L-breakdown-bdAsc']),
@@ -98,6 +100,9 @@ MUTANTS = {
                         "    if ($o === 123) return 0;                                  // {\n", 1, ['P-corpus', 'P-walkSame']),
     'php-decode-only': ('php', PS, "    return _penumbra_json_rows($s, $p + 6);\n}\n", "    return 0;\n}\n", 1, ['P-corpus', 'P-fixture', 'R-desc']),
     'php-api': ('php', IX, "{ $_nsNested[$ci] = true; break; }", "{ $_nsNested[$ci] = false; break; }", 1, ['J-desc', 'J-chain', 'J-hidden']),
+    # (2026-11-29) jsonsweep2 B16 e42ff7e: @@JSON is a table only at the value's start - back to anywhere in it
+    'js-at-anywhere': ('js', M, "        return s.startsWith('@@JSON', i) ? i : -1;\n", "        return s.indexOf('@@JSON');\n", 1, ['L-unit-corpus']),
+    'php-at-anywhere': ('php', PS, "    return (substr($s, $p, 6) === '@@JSON') ? $p : -1;\n", "    $p = strpos($s, '@@JSON'); return $p === false ? -1 : $p;\n", 1, ['P-corpus']),
 }
 
 args = sys.argv[1:]

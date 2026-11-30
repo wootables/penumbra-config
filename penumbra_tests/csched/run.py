@@ -75,8 +75,10 @@ MUTANTS = {
     'm-chips': ([('inc', "$id = ($chips && isset($cfg['lists'][$n])) ? $cfg['lists'][$n] : '';", "$id = '';")], ['P-chips']),
     'm-htmlchips': ([('inc', "if ($id === '' || substr($raw, 0, 2) === '@@' || strpos($raw, '<') !== false ||", "if ($id === '' ||")], ['P-chipsHtmlKept']),
     'm-hidden': ([('inc', "    $pick = function ($n) use ($have) { return ($n !== '' && isset($have[$n])) ? $n : ''; };", "    $pick = function ($n) use ($have) { return $n; };")], ['P-noWarnings']),
-    'm-budget': ([('inc', "            if ($budget > 0 && $bytes + strlen($card) > $budget) { $cut = true; continue; }\n", "")], ['P-budget']),
-    'm-heads': ([('inc', "        if ($sc['name'] !== null) {\n", "        if (false) {\n")], ['P-groupHeads']),
+    # (2026-11-29) m-budget / m-heads / m-rowcss / ps-cut re-anchored: cardsweep c139e02 (2026-11-19) sizes a card by $add (its
+    # <tr></tr> counted) and skips a cut group's heading; cardsweep2 95f2fcf took the row's text styles through _pnb_cm_css.
+    'm-budget': ([('inc', "            if ($budget > 0 && $bytes + $add > $budget) { $cut = true; continue; }\n            $bytes += $add; $shown++; $cells[] = $card;\n", "            $bytes += $add; $shown++; $cells[] = $card;\n")], ['P-budget']),
+    'm-heads': ([('inc', "        if ($sc['name'] !== null && !$cut) {\n", "        if (false) {\n")], ['P-groupHeads']),
     'm-rank': ([('inc', "    return (($a + $lo - 1) / 2) / ($n - 1) * 100;", "    return $lo / $n * 100;")], ['P-bars', 'P-rankSame']),   # (cnest: re-anchored)
     # (cnest sweep) the cut's headings / the rank's scan back / change analysis as cards
     'cn-heads': ([('inc', "        if ($cut && !$cells) continue;   // (cnest sweep)", "        // (cnest sweep)")], ['P-cutNoHeads']),
@@ -93,7 +95,7 @@ MUTANTS = {
     'ed-pmail': ([('inc', "($eg !== '' ? 'border-left:4px solid ' . _pnb_cm_h($eg) . ';' : '')", "''")], ['P-edge']),
     'ed-pchroma': ([('inc', "        if ($ch >= 24) { if ($ch > $bc) { $bc = $ch; $best = $v; } }\n        elseif ($k > $gk) { $gk = $k; $grey = $v; }\n", "        if ($k > $gk) { $gk = $k; $grey = $v; }\n")], ['P-edgePick']),
     'ed-pown': ([('inc', "        if ($k < 1.05) continue;\n", "")], ['P-edgePick']),
-    'm-rowcss': ([('inc', "            $cs = (is_array($f['row']) && isset($f['row']['background-color']))", "            $cs = (false && isset($f['row']['background-color']))")], ['P-rowCss']),
+    'm-rowcss': ([('inc', "            $cs = $rw ? _pnb_cm_css($rw, array('background-color',", "            $cs = false ? _pnb_cm_css($rw, array('background-color',")], ['P-rowCss']),
     # schedule_runner.php
     'm-pdf': ([('run', "($isEmail && $viewMode !== 'pivot' && !empty($data)", "($viewMode !== 'pivot' && !empty($data)")], ['S-bodyOnly']),
     'm-guard': ([('run', "function_exists('penumbra_cards_email_cfg') ? penumbra_cards_email_cfg($state) : null;", "penumbra_cards_email_cfg($state);")], ['S-globalGuarded']),
@@ -130,7 +132,7 @@ MUTANTS = {
     # the email: the size saved / the budget's cut; the PDF's cap; the saved setup: open, the tiles the saver saw
     'ps-size': ([('inc', "    $sz = (is_array($cfg) && isset($GLOBALS['PENUMBRA_CARDS_MAIL_SIZE'][$cfg['size']])) ? $cfg['size'] : 'standard';", "    $sz = 'standard';")], ['P-pvEmailSize']),
     'ps-hid': ([('inc', "(_pnb_cm_hid(_pnb_pv_cssarr($fd['css'])) ? '&nbsp;' :", "(false ? '&nbsp;' :")], ['P-pvEmailHid']),   # (pvsched) mailhid's rule off on the tiles
-    'ps-cut': ([('inc', "        if ($budget > 0 && $bytes + strlen($one) > $budget) { $cut = true; continue; }\n", "")], ['P-pvEmailCut']),
+    'ps-cut': ([('inc', "        if ($budget > 0 && $bytes + $add > $budget) { $cut = true; continue; }\n        $bytes += $add; $shown++; $made[] = $one;\n", "        $bytes += $add; $shown++; $made[] = $one;\n")], ['P-pvEmailCut']),   # (2026-11-29) re-anchored, cardsweep c139e02
     'ps-pdfcap': ([('inc', "        if ($n === $lim) break;", "        if (false) break;")], ['P-pvPdfCap']),
     'ps-open': ([('inc', "    if (!$c || empty($c['open'])) return null;\n    $saw =", "    if (!$c) return null;\n    $saw =")], ['P-pvCfg']),
     'ps-saw': ([('inc', "    $src = $saw ? $saw :", "    $src = false ? $saw :")], ['P-pvCfg']),
@@ -178,6 +180,7 @@ cand = {'inc': pick('penumbra_cards_email.php'), 'run': pick('schedule_runner.ph
 cand['pdf'] = pick(os.path.join('plugins', 'pdf_generator.php'))   # (cpdf) the PDF plugin under test (its cards mode)
 TCPDF = os.path.join(APP, 'plugins', 'lib', 'tcpdf', 'tcpdf.php')   # (cpdf) live's TCPDF behind it
 THM = os.path.join(APP, 'themes_config.php'); SRCH = os.path.join(APP, 'penumbra_search.php')
+MAINCSS = pick(os.path.join('css', 'main.css'))   # (2026-11-29) for the mirror: see run_pvtiles
 
 def run_test(paths):
     # (cpdf) TCPDF on PHP 8 reads curl's constants: the extension loaded for the render (production's php82 has it)
@@ -198,6 +201,11 @@ def run_pvtiles(paths):
     d = tempfile.mkdtemp(prefix='pnb_pvt_')
     try:
         os.makedirs(os.path.join(d, 'log'), exist_ok=True)   # the mirror's log_scheduler writes beside itself
+        # (2026-11-29) themesync 64a9474 (2026-11-27): penumbra_main_css_theme_vars() reads dirname(__FILE__)/css/main.css, which
+        # the runner finds beside itself on the server. The mirror in %TEMP% had none: its @ hid the miss from PHP but not from
+        # test_pvtiles' handler (P-pvNoWarnings). The mirror gets the candidate's css/main.css, as the runner has it.
+        if os.path.exists(MAINCSS):
+            os.makedirs(os.path.join(d, 'css'), exist_ok=True); shutil.copyfile(MAINCSS, os.path.join(d, 'css', 'main.css'))
         mir = os.path.join(d, 'mirror.php')
         e = subprocess.run([PHP, '-n', EXTRACT, paths['run'], mir], capture_output=True, text=True, encoding='utf-8', errors='replace')
         if not os.path.exists(mir): return [('F-pvmirror', False, ((e.stdout or '') + (e.stderr or ''))[-400:])]

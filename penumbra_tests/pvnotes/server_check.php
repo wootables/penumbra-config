@@ -324,7 +324,10 @@ $cases = array(
     array('[["DEPT",2026]]', false),
     array('"DEPT"', false),
     array('not json', false),
-    array('[' . implode(',', array_fill(0, 9, '["F","v"]')) . ']', false),
+    // (2026-11-29) pvsweep4 727dec0 (#73) raised the limit from 8 to 10 pairs, the pivot builder's own limit
+    // (manage_journal.php comment): 10 pairs pass, 11 are refused (was: 9 refused)
+    array('[' . implode(',', array_fill(0, 10, '["F","v"]')) . ']', true),
+    array('[' . implode(',', array_fill(0, 11, '["F","v"]')) . ']', false),
     array('[["' . str_repeat('F', 201) . '","v"]]', false),
 );
 if ($fn === null) {
@@ -337,7 +340,7 @@ if ($fn === null) {
         $got = journalValidPivotKey($c[0]);
         if ($got !== $c[1]) { $wrong[] = substr($c[0], 0, 40) . ' -> ' . var_export($got, true); if ($c[1]) $goodOk = false; else $badOk = false; }
     }
-    rec($out, 'S-key-valid', $goodOk, $goodOk ? 'the 3 well-formed keys pass' : implode(' | ', $wrong));
+    rec($out, 'S-key-valid', $goodOk, $goodOk ? 'the 4 well-formed keys pass' : implode(' | ', $wrong));
     rec($out, 'S-key-shape', $badOk, $badOk ? 'the 11 malformed keys are refused' : implode(' | ', $wrong));
 }
 

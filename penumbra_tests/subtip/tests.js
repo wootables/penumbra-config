@@ -67,7 +67,10 @@
             'S2 then the card opens: role=tooltip, and the chip is described by it');
         ok(tip().find('.prt-header').text() === HIT_TITLE, 'S3 header = the email subject, {ROW_COUNT} named in words', tip().find('.prt-header').text());
         ok(secLabels().join('|') === 'When|Each email has|Data|Not sent when', 'S3 sections in order: When, Each email has, Data, Not sent when', secLabels().join('|'));
-        ok(secItems('When').join('|') === 'Monthly on the 1st at 8:40 AM|Next email: Sun, Nov 1 at 8:40 AM', 'S3 when: the plain-English schedule and the next send', secItems('When').join('|'));
+        // (2026-11-29, subfix6 tz) the card says the clock is Eastern: "ET" after the time on a build that has _pnbEt, the
+        // plain time on one that has not - on both lines or on neither, never mixed
+        ok(secItems('When').join('|') === 'Monthly on the 1st at 8:40 AM|Next email: Sun, Nov 1 at 8:40 AM'
+            || secItems('When').join('|') === 'Monthly on the 1st at 8:40 AM ET|Next email: Sun, Nov 1 at 8:40 AM ET', 'S3 when: the plain-English schedule and the next send', secItems('When').join('|'));
         ok(secItems('Each email has').join('|') === "The report's data table|Attached: CSV|A link to open the live report",
             'S3 each email: the table, the CSV, the live link (snippet off for this task: no line)', secItems('Each email has').join('|'));
         ok(secItems('Data').join('|') === 'Submitted: first day of 5 fiscal years ago to last day of last fiscal year',

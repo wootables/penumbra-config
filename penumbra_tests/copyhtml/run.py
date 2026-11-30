@@ -58,6 +58,8 @@ PAGED = ['p1', 'p2', 'rpp25', 'search', 'fmt', 'none']      # more than one page
 FLAT = PAGED + ['all']
 CAP_OLD = 'var PENUMBRA_COPY_HTML_MAX_BYTES = 50 * 1024 * 1024;'
 CAP_NEW = 'var PENUMBRA_COPY_HTML_MAX_BYTES = 40000;'
+# (2026-11-29) a build with grpasis (85bf638): Copy As-Is of a grouping copies the layout on screen (G-group)
+GRPASIS = '            const _wyGrand = function () {'
 EMAIL_SITE = "                tableHtml = getExportData('html').content;\r\n"
 CRLF = '\r\n'
 MAX_RECALCS = 10
@@ -104,6 +106,8 @@ MUTANTS = {
     # the email embed copies every page too
     'email-allpages': ([(EMAIL_SITE, "                tableHtml = getExportData('html', { allPages: true }).content;\r\n")],
                        ['S-email-site']),
+    # (2026-11-29) grpasis: the Stacked copy without its All groups band (G-group expects it after the cards)
+    'nograndband': ([("                if ($g) $wrapper.append($g);\r\n", "")], ['G-group']),
 }
 
 args = sys.argv[1:]
@@ -258,9 +262,19 @@ def evaluate(base, cand, cap, cand_text):
                 m_ok = m_ok and r.get('emailRowCount') == r.get('displayed')
             add('M-' + scn, m_ok, 'email path %s (%s rows) vs baseline %s; displayed %s' % (
                 r.get('emailHash'), r.get('emailRowCount'), b.get('emailHash'), r.get('displayed')))
-        if scn == 'group':
+        if scn == 'group' and GRPASIS in cand_text:
+            # (2026-11-29) grpasis 85bf638 (2026-11-25, "Stacked: each group under its own name, count and summary ... All
+            # groups last"): the copy is the no-opts copy (= the baseline's copy, byte for byte) followed by exactly one
+            # card, the All groups band the page draws (its name, count and summary value), and nothing else
+            t, g = r.get('tail') or {}, r.get('grand') or {}
+            g_ok = (r.get('copyStartsOracle') and r.get('oracleHash') == b.get('copyHash') and bool(g.get('name')) and t.get('cards') == 1
+                    and t.get('tables') == 1 and t.get('rows') == 1 and (t.get('text') or '').startswith(g['name']) and all(x in (t.get('text') or '') for x in (g.get('count'), g.get('value')) if x))
+            add('G-group', g_ok, 'grouped copy %s = no-opts copy %s (baseline %s) + %s; page band %s' % (
+                r.get('copyHash'), r.get('oracleHash'), b.get('copyHash'), json.dumps(t)[:200], json.dumps(g)))
+        elif scn == 'group':
             add('G-group', r.get('copyHash') == b.get('copyHash') and r.get('copyEqOracle'), 'grouped copy %s vs baseline %s, == no-opts copy %s' % (
                 r.get('copyHash'), b.get('copyHash'), r.get('copyEqOracle')))
+        if scn == 'group':   # (2026-11-29) both builds: the toast and the email path (unchanged by grpasis)
             add('T-group', r.get('toast') == 'SUCCESS: Copied table to clipboard.', 'toast %r' % r.get('toast'))
             add('M-group', r.get('emailHash') == b.get('emailHash'), 'email path %s vs baseline %s' % (r.get('emailHash'), b.get('emailHash')))
         add('E-' + scn, not r.get('errors') and not r.get('hookErr') and not r.get('clipErr'), 'errors %s %s %s' % (r.get('errors'), r.get('hookErr'), r.get('clipErr')))

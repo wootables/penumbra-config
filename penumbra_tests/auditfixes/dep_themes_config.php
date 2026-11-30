@@ -73,10 +73,10 @@ function penumbra_get_themes() {
             'text-main' => '#5b4636', 'text-muted' => '#7a5f47', 'border-color' => '#dcd5c9',
             'brand-primary' => '#a4886d', 'brand-secondary' => '#c0a68d', 'pivot-header-font' => '#f4f1ea',
         ),
-        'xlsx' => array('headerBg' => '#6A4E38', 'headerGradient' => 'linear-gradient(to top, #7a5e46, #6a4e38, #5b4636)', 'headerFont' => '#F4F1EA', 'oddBg' => '#F4F1EA', 'evenBg' => '#E9E2D7', 'dataFont' => '#5B4636', 'borderColor' => '#dcd5c9', 'groupHeaderBg' => '#e4dfd6', 'groupHeaderFont' => '#5B4636', 'fontName' => 'Verdana', 'fontSize' => 9),
-        'emailHeader' => array('blockBg' => '#fdfaf5', 'blockBorder' => '#e9e2d7', 'titleColor' => '#5b4636', 'titleExtra' => 'letter-spacing: 1.5px; font-style: italic; font-weight: 400;', 'tsColor' => '#a4886d', 'pillBg' => '#ffffff', 'pillBorder' => '#dcd5c9', 'pillLabel' => '#a4886d', 'pillValue' => '#8c6e54'),
-        'print' => array('headerBg' => '#6a4e38', 'footerBg' => '#e9e2d7'),
-        'emailGroup' => array('border' => '#dcd5c9', 'headerBg' => '#f0ebe3', 'nameColor' => '#5b4636', 'countBg' => '#7d6753', 'countColor' => '#f4f1ea', 'aggLabel' => '#70655a', 'aggValue' => '#5b4636'),
+        'xlsx' => array('headerBg' => '#DDD1BD', 'headerGradient' => 'linear-gradient(to top, #d9ccb6, #e4d9c7)', 'headerFont' => '#4A3424', 'headerFace' => 'Georgia, serif', 'btnBg' => '#6A4E38', 'btnGradient' => 'linear-gradient(to top, #7a5e46, #6a4e38, #5b4636)', 'btnFont' => '#F9F6F0', 'oddBg' => '#F4F1EA', 'evenBg' => '#E9E2D7', 'dataFont' => '#5B4636', 'borderColor' => '#dcd5c9', 'groupHeaderBg' => '#e4dfd6', 'groupHeaderFont' => '#5B4636', 'fontName' => 'Verdana', 'fontSize' => 9),
+        'emailHeader' => array('blockBg' => '#fdfaf5', 'blockBorder' => '#e9e2d7', 'titleColor' => '#5b4636', 'titleExtra' => 'letter-spacing: 1.5px; font-style: italic; font-weight: 400; font-family: Georgia, serif;', 'tsColor' => '#a4886d', 'pillBg' => '#ffffff', 'pillBorder' => '#dcd5c9', 'pillLabel' => '#a4886d', 'pillValue' => '#8c6e54'),
+        'print' => array('headerBg' => '#ddd1bd', 'footerBg' => '#e9e2d7'),
+        'emailGroup' => array('border' => '#dcd5c9', 'headerBg' => '#f0ebe3', 'nameColor' => '#5b4636', 'countBg' => '#7d6753', 'countColor' => '#f4f1ea', 'aggLabel' => '#70655a', 'aggValue' => '#5b4636', 'heading' => array('bg' => '#ddd1bd', 'gradient' => 'linear-gradient(180deg, #e4d9c7, #d9ccb6)', 'text' => '#4a3424', 'rule' => '2px solid #6a4e38', 'face' => 'Georgia, serif')),
         'nestedHeader' => array('bg' => '#e6dfd5', 'text' => '#5b4636', 'border' => '#d0c5b6', 'border_top' => '#a4886d', 'header_bg' => '#d8d0c5', 'header_text' => '#5b4636'),
     );
 
@@ -97,12 +97,14 @@ function penumbra_get_themes() {
     );
 
     // ---- Wolfpack Dark ------------------------------------------------------
+    // (2026-11-24) Warm night: the greys lean warm to match the brass tint ink
+    // in main.css (thtweak); exports keep their neutral greys.
     $themes['theme-wolfpack-dark'] = array(
         'id' => 'theme-wolfpack-dark', 'label' => 'Wolfpack Dark', 'isDark' => true,
         'aliases' => array(),
         'vars' => array(
-            'bg-body' => '#1a1a1a', 'bg-surface' => '#2c2c2c', 'bg-surface-alt' => '#222222',
-            'text-main' => '#e0e0e0', 'text-muted' => '#aaaaaa', 'border-color' => '#555555',
+            'bg-body' => '#1b1916', 'bg-surface' => '#2a2723', 'bg-surface-alt' => '#221f1b',
+            'text-main' => '#e0e0e0', 'text-muted' => '#aaaaaa', 'border-color' => '#57514a',
             'brand-primary' => '#cc0000', 'brand-secondary' => '#ff3333',
         ),
         'xlsx' => array('headerBg' => '#990000', 'headerGradient' => 'linear-gradient(to top, #ff3333, #cc0000, #990000)', 'headerFont' => '#FFFFFF', 'oddBg' => '#1A1A1A', 'evenBg' => '#2C2C2C', 'dataFont' => '#E0E0E0', 'borderColor' => '#444444', 'groupHeaderBg' => '#333333', 'groupHeaderFont' => '#E0E0E0', 'fontName' => 'Verdana', 'fontSize' => 9),
@@ -126,7 +128,7 @@ function penumbra_get_themes() {
             'text-main' => '#e9e9f5', 'text-muted' => '#9494b2', 'border-color' => '#2a2a4a',
             'brand-primary' => '#818cf8', 'brand-secondary' => '#a5b4fc',
         ),
-        'xlsx' => array('headerBg' => '#4F46E5', 'headerGradient' => 'linear-gradient(to top, #6366f1, #4f46e5, #3730a3)', 'headerFont' => '#FFFFFF', 'oddBg' => '#000000', 'evenBg' => '#0C0C16', 'dataFont' => '#E9E9F5', 'borderColor' => '#2a2a4a', 'groupHeaderBg' => '#14142a', 'groupHeaderFont' => '#E9E9F5', 'fontName' => 'Verdana', 'fontSize' => 9),
+        'xlsx' => array('headerBg' => '#4F46E5', 'headerGradient' => 'linear-gradient(to top, #5b5eee, #4f46e5, #3730a3)', 'headerFont' => '#FFFFFF', 'oddBg' => '#000000', 'evenBg' => '#0C0C18', 'dataFont' => '#E9E9F5', 'borderColor' => '#2a2a4a', 'groupHeaderBg' => '#14142a', 'groupHeaderFont' => '#E9E9F5', 'fontName' => 'Verdana', 'fontSize' => 9),
         'emailHeader' => array('blockBg' => '#0c0c16', 'blockBorder' => '#2a2a4a', 'titleColor' => '#a5b4fc', 'titleExtra' => '', 'tsColor' => '#9494b2', 'pillBg' => '#000000', 'pillBorder' => '#2a2a4a', 'pillLabel' => '#7a7a98', 'pillValue' => '#a5b4fc'),
         'print' => array('headerBg' => '#4f46e5', 'footerBg' => '#0c0c16'),
         'emailGroup' => array('border' => '#2a2a4a', 'headerBg' => '#0c0c16', 'nameColor' => '#e9e9f5', 'countBg' => '#4f46e5', 'countColor' => '#fff', 'aggLabel' => '#7a7a98', 'aggValue' => '#e9e9f5'),
@@ -197,20 +199,29 @@ function penumbra_get_themes() {
     // Whole Grove (2026-11-09): deeper page and table colours; the art is in main.css
     // HDRMIX "whole grove". The zebra rows stay opaque for the frozen columns. Muted text
     // is 4.5:1 on the darkest stalk, because some page text sits right on the grove.
+    // Export rows (xlsx, emailHeader, emailGroup, nestedHeader) follow the quieter grove
+    // since 2026-11-27 (exportsync): zebra, text, border, title and muted as on screen.
+    // Round 2 (2026-11-28, mockup R4): a lighter page #e3ecdc, and the heading band a soft
+    // gradient (#e4eedc to #cddfc1 - a shade deeper the same day, the user; #eef5e8 to #d9e7cf
+    // first - dark green type #1f4119, 9:1) instead of the dark green
+    // band; the sorted heading a pale lime gradient. xlsx and print follow. on-brand is set to
+    // white explicitly: brand fills (buttons, the layout switch) fell back to the heading text,
+    // which is dark now. Round 3 (same day): warmer paper - ivory rows #f7f7ef / #eff1e5, the page
+    // #e6e9da, the footer #dfe5d1, hover #e1e8d2 - and in main.css one typeface and a red maple leaf.
     $themes['theme-forest'] = array(
         'id' => 'theme-forest', 'label' => 'Zen Forest', 'isDark' => false,
         'aliases' => array('zen', 'zen-forest'),
         'vars' => array(
-            'bg-body' => '#dae6cf', 'bg-surface' => '#f3f8ef', 'bg-surface-alt' => '#d6e6cf',
+            'bg-body' => '#e6e9da', 'bg-surface' => '#f3f8ef', 'bg-surface-alt' => '#d6e6cf',
             'text-main' => '#14241a', 'text-muted' => '#2e4035', 'border-color' => '#9dba92',
             'brand-primary' => '#2f5a26', 'brand-secondary' => '#4a7a3a',
         ),
-        'xlsx' => array('headerBg' => '#2F5A26', 'headerGradient' => 'linear-gradient(to top, #4a7a3a, #2f5a26)', 'headerFont' => '#FFFFFF', 'oddBg' => '#F6FAF3', 'evenBg' => '#E6EFDF', 'dataFont' => '#17271C', 'borderColor' => '#b7cdaf', 'groupHeaderBg' => '#d6e6cf', 'groupHeaderFont' => '#2f5a26', 'fontName' => 'Verdana', 'fontSize' => 9),
-        'emailHeader' => array('blockBg' => '#eef5ea', 'blockBorder' => '#b7cdaf', 'titleColor' => '#2f5a26', 'titleExtra' => '', 'tsColor' => '#4a5c4e', 'pillBg' => '#f8fbf6', 'pillBorder' => '#b7cdaf', 'pillLabel' => '#4a5c4e', 'pillValue' => '#2f5a26'),
-        'print' => array('headerBg' => '#2f5a26', 'footerBg' => '#d6e6cf'),
-        'emailGroup' => array('border' => '#b7cdaf', 'headerBg' => '#e6f0df', 'nameColor' => '#17271c', 'countBg' => '#2f5a26', 'countColor' => '#ffffff', 'aggLabel' => '#5b6d61', 'aggValue' => '#2f5a26'),
-        'nestedHeader' => array('bg' => '#d6e6cf', 'text' => '#17271c', 'border' => '#b7cdaf', 'border_top' => '#2f5a26', 'header_bg' => '#cfe1c8', 'header_text' => '#17271c'),
-        'cssVars' => array('accent-danger' => '#a3473a', 'accent-success' => '#276f2b', 'table-header-bg' => 'linear-gradient(to top, #4a7a3a, #2f5a26)', 'table-header-text' => '#ffffff', 'table-header-sorted-bg' => '#cfe39a', 'table-header-sorted-text' => '#1d3016', 'table-footer-bg' => '#d6e6cf', 'table-footer-border' => '#2f5a26', 'table-footer-text' => '#17271c', 'zebra-light' => '#edf2e7', 'zebra-dark' => '#e1ecd9', 'table-link-color' => '#2f5a26', 'header-card-bg' => 'linear-gradient(145deg, #eef5e8, #d6e4cb)', 'header-card-border' => '#9dba92', 'header-card-accent' => '#4a7a3a', 'title-color' => '#1f4119', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#cfe4c7'),
+        'xlsx' => array('headerBg' => '#CDDFC1', 'headerGradient' => 'linear-gradient(180deg, #e4eedc, #cddfc1)', 'headerFont' => '#1F4119', 'oddBg' => '#F7F7EF', 'evenBg' => '#EFF1E5', 'dataFont' => '#14241A', 'borderColor' => '#9dba92', 'groupHeaderBg' => '#d6e6cf', 'groupHeaderFont' => '#2f5a26', 'fontName' => 'Verdana', 'fontSize' => 9),
+        'emailHeader' => array('blockBg' => '#eef5e8', 'blockBorder' => '#9dba92', 'titleColor' => '#1f4119', 'titleExtra' => '', 'tsColor' => '#2e4035', 'pillBg' => '#f3f8ef', 'pillBorder' => '#9dba92', 'pillLabel' => '#2e4035', 'pillValue' => '#2f5a26'),
+        'print' => array('headerBg' => '#cddfc1', 'footerBg' => '#d6e6cf'),
+        'emailGroup' => array('border' => '#9dba92', 'headerBg' => '#e1ecd9', 'nameColor' => '#14241a', 'countBg' => '#2f5a26', 'countColor' => '#ffffff', 'aggLabel' => '#2e4035', 'aggValue' => '#2f5a26', 'heading' => array('bg' => '#cddfc1', 'gradient' => 'linear-gradient(180deg, #e4eedc, #cddfc1)', 'text' => '#1f4119', 'rule' => '1px solid #4a7a3a')),
+        'nestedHeader' => array('bg' => '#d6e6cf', 'text' => '#14241a', 'border' => '#9dba92', 'border_top' => '#2f5a26', 'header_bg' => '#cfe1c8', 'header_text' => '#14241a'),
+        'cssVars' => array('accent-danger' => '#a3473a', 'accent-success' => '#276f2b', 'on-brand' => '#ffffff', 'table-header-bg' => 'linear-gradient(180deg, #e4eedc, #cddfc1)', 'table-header-text' => '#1f4119', 'table-header-sorted-bg' => 'linear-gradient(180deg, #e9f1cc, #cde0a2)', 'table-header-sorted-text' => '#1d3016', 'table-footer-bg' => '#dfe5d1', 'table-footer-border' => '#2f5a26', 'table-footer-text' => '#17271c', 'zebra-light' => '#f7f7ef', 'zebra-dark' => '#eff1e5', 'table-link-color' => '#2f5a26', 'header-card-bg' => 'linear-gradient(145deg, #eef5e8, #d6e4cb)', 'header-card-border' => '#9dba92', 'header-card-accent' => '#4a7a3a', 'title-color' => '#1f4119', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#e1e8d2'),
     );
 
     // (The High Contrast theme was REMOVED 2026-08-24 — it existed for
@@ -219,20 +230,30 @@ function penumbra_get_themes() {
     // OS forced-colors / browser tooling, which overrides page CSS wholesale.)
 
     // ---- Neon Pulse (cyberpunk, dark) ---------------------------------------
+    // DELIBERATE CONTRAST EXCEPTION (2026-11-27, the user): the fun theme, made wearable.
+    // Light text sits on the neon fills again (white on the magenta band, the teal sorted
+    // column and every brand fill, about 3-4:1, under the 4.5:1 rule above); the rest
+    // of the theme still meets it. A step less bright: the brand #ff2bd6 -> #e620c0, the
+    // header band deeper (its lightest stop about the buttons' #c000a0: white 5.2:1 up to
+    // 8.8:1), the sorted column deeper teal, the text a touch dimmer; the tube frame
+    // stays #ff2bd6. Suites that hold every registry theme to 4.5:1 on brand fills need
+    // this theme exempted. The export rows (xlsx, emailHeader, print, emailGroup,
+    // nestedHeader) follow it since 2026-11-27 (exportsync): the deeper band, the cyan
+    // title, the dimmer text and a white count on the buttons' deep fill #c000a0.
     $themes['theme-neon-pulse'] = array(
         'id' => 'theme-neon-pulse', 'label' => 'Neon Pulse', 'isDark' => true,
         'aliases' => array('neon'),
         'vars' => array(
             'bg-body' => '#0a0118', 'bg-surface' => '#150a2e', 'bg-surface-alt' => '#0d0420',
-            'text-main' => '#ece3ff', 'text-muted' => '#a08fce', 'border-color' => '#38215f',
-            'brand-primary' => '#ff2bd6', 'brand-secondary' => '#21f3ff',
+            'text-main' => '#e3daf6', 'text-muted' => '#a08fce', 'border-color' => '#38215f',
+            'brand-primary' => '#e620c0', 'brand-secondary' => '#21f3ff',
         ),
-        'xlsx' => array('headerBg' => '#FF2BD6', 'headerGradient' => 'linear-gradient(to top, #ff5ce0, #ff2bd6, #c000a0)', 'headerFont' => '#FFFFFF', 'oddBg' => '#0A0118', 'evenBg' => '#150A2E', 'dataFont' => '#ECE3FF', 'borderColor' => '#38215f', 'groupHeaderBg' => '#1b0d38', 'groupHeaderFont' => '#ECE3FF', 'fontName' => 'Verdana', 'fontSize' => 9),
-        'emailHeader' => array('blockBg' => '#150a2e', 'blockBorder' => '#38215f', 'titleColor' => '#ff2bd6', 'titleExtra' => '', 'tsColor' => '#a08fce', 'pillBg' => '#0a0118', 'pillBorder' => '#38215f', 'pillLabel' => '#8a78b8', 'pillValue' => '#21f3ff'),
-        'print' => array('headerBg' => '#ff2bd6', 'footerBg' => '#150a2e'),
-        'emailGroup' => array('border' => '#38215f', 'headerBg' => '#150a2e', 'nameColor' => '#ece3ff', 'countBg' => '#ff2bd6', 'countColor' => '#0a0118', 'aggLabel' => '#8a78b8', 'aggValue' => '#ece3ff'),
-        'nestedHeader' => array('bg' => '#150a2e', 'text' => '#ece3ff', 'border' => '#38215f', 'border_top' => '#ff2bd6', 'header_bg' => '#1b0d38', 'header_text' => '#ece3ff'),
-        'cssVars' => array('accent-danger' => '#ff5c5c', 'on-brand' => '#000000', 'table-header-bg' => 'linear-gradient(to top, #ff5ce0, #ff2bd6, #e600bf)','table-header-text' => '#000000', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #21f3ff, #10e0ee, #00c9d8)', 'table-header-sorted-text' => '#000000', 'table-footer-bg' => '#150a2e', 'table-footer-border' => '#ff2bd6', 'table-footer-text' => '#ece3ff', 'zebra-light' => '#0a0118', 'zebra-dark' => '#150a2e', 'table-link-color' => '#21f3ff', 'header-card-bg' => 'linear-gradient(135deg, #0a0118, #150a2e)', 'header-card-border' => '#38215f', 'header-card-accent' => '#ff2bd6', 'title-color' => '#21f3ff', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#3d0d40'),
+        'xlsx' => array('headerBg' => '#A8148E', 'headerGradient' => 'linear-gradient(to top, #c21fa5, #a8148e, #8a0a76)', 'headerFont' => '#FFFFFF', 'oddBg' => '#0A0118', 'evenBg' => '#150A2E', 'dataFont' => '#E3DAF6', 'borderColor' => '#38215f', 'groupHeaderBg' => '#1b0d38', 'groupHeaderFont' => '#E3DAF6', 'fontName' => 'Verdana', 'fontSize' => 9),
+        'emailHeader' => array('blockBg' => '#150a2e', 'blockBorder' => '#38215f', 'titleColor' => '#21f3ff', 'titleExtra' => '', 'tsColor' => '#a08fce', 'pillBg' => '#0a0118', 'pillBorder' => '#38215f', 'pillLabel' => '#8a78b8', 'pillValue' => '#21f3ff'),
+        'print' => array('headerBg' => '#a8148e', 'footerBg' => '#150a2e'),
+        'emailGroup' => array('border' => '#38215f', 'headerBg' => '#150a2e', 'nameColor' => '#e3daf6', 'countBg' => '#c000a0', 'countColor' => '#ffffff', 'aggLabel' => '#8a78b8', 'aggValue' => '#e3daf6'),
+        'nestedHeader' => array('bg' => '#150a2e', 'text' => '#e3daf6', 'border' => '#38215f', 'border_top' => '#ff2bd6', 'header_bg' => '#1b0d38', 'header_text' => '#e3daf6'),
+        'cssVars' => array('accent-danger' => '#ff5c5c', 'on-brand' => '#ffffff', 'table-header-bg' => 'linear-gradient(to top, #c21fa5, #a8148e, #8a0a76)','table-header-text' => '#ffffff', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #13b9c9, #0aa2b3, #058c9b)', 'table-header-sorted-text' => '#ffffff', 'table-footer-bg' => '#150a2e', 'table-footer-border' => '#ff2bd6', 'table-footer-text' => '#e3daf6', 'zebra-light' => '#0a0118', 'zebra-dark' => '#150a2e', 'table-link-color' => '#21f3ff', 'header-card-bg' => 'linear-gradient(135deg, #0a0118, #150a2e)', 'header-card-border' => '#38215f', 'header-card-accent' => '#ff2bd6', 'title-color' => '#21f3ff', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#3d0d40'),
     );
 
     // ---- Tangerine (orange, light) ------------------------------------------
@@ -255,20 +276,29 @@ function penumbra_get_themes() {
     );
 
     // ---- Amethyst (purple, dark) --------------------------------------------
+    // Quieter amethyst (2026-11-26, option 2F of the "Amethyst alternates" mockups):
+    // the ground is a violet charcoal instead of saturated purple, the text a warm
+    // pearl instead of lavender white, the header band one step deeper, and the title
+    // and links a softer lavender (#c59af6 / #c194f3; links on a hovered row read 5.8:1,
+    // 3.4:1 before). The brand purples (#a855f7 / #c084fc), --on-brand, the sorted
+    // column and the buttons' deep fill (main.css DEEPFILL) are unchanged. The table
+    // grid and group frames get softer lines in css/main.css (DARKGRID). The export
+    // rows below (xlsx, emailHeader, print, emailGroup, nestedHeader) follow 2F since
+    // 2026-11-27 (exportsync; they kept the earlier palette until then).
     $themes['theme-amethyst'] = array(
         'id' => 'theme-amethyst', 'label' => 'Amethyst', 'isDark' => true,
         'aliases' => array('purple'),
         'vars' => array(
-            'bg-body' => '#140a22', 'bg-surface' => '#1f1133', 'bg-surface-alt' => '#170c28',
-            'text-main' => '#ece3f7', 'text-muted' => '#a593c4', 'border-color' => '#3a2458',
+            'bg-body' => '#120f19', 'bg-surface' => '#1c1724', 'bg-surface-alt' => '#16121d',
+            'text-main' => '#e8e3dd', 'text-muted' => '#a29cb0', 'border-color' => '#362f43',
             'brand-primary' => '#a855f7', 'brand-secondary' => '#c084fc',
         ),
-        'xlsx' => array('headerBg' => '#7E22CE', 'headerGradient' => 'linear-gradient(to top, #a855f7, #7e22ce, #6b21a8)', 'headerFont' => '#FFFFFF', 'oddBg' => '#140A22', 'evenBg' => '#1F1133', 'dataFont' => '#ECE3F7', 'borderColor' => '#3a2458', 'groupHeaderBg' => '#261640', 'groupHeaderFont' => '#ECE3F7', 'fontName' => 'Verdana', 'fontSize' => 9),
-        'emailHeader' => array('blockBg' => '#1f1133', 'blockBorder' => '#3a2458', 'titleColor' => '#c084fc', 'titleExtra' => '', 'tsColor' => '#a593c4', 'pillBg' => '#140a22', 'pillBorder' => '#3a2458', 'pillLabel' => '#8c79ad', 'pillValue' => '#c084fc'),
-        'print' => array('headerBg' => '#7e22ce', 'footerBg' => '#1f1133'),
-        'emailGroup' => array('border' => '#3a2458', 'headerBg' => '#1f1133', 'nameColor' => '#ece3f7', 'countBg' => '#7e22ce', 'countColor' => '#ffffff', 'aggLabel' => '#8c79ad', 'aggValue' => '#ece3f7'),
-        'nestedHeader' => array('bg' => '#1f1133', 'text' => '#ece3f7', 'border' => '#3a2458', 'border_top' => '#a855f7', 'header_bg' => '#261640', 'header_text' => '#ece3f7'),
-        'cssVars' => array('accent-danger' => '#fb7185', 'on-brand' => '#000000', 'brand-text' => '#aa5af7', 'table-header-bg' => 'linear-gradient(to top, #9a3ff0, #7e22ce, #6b21a8)','table-header-text' => '#ffffff', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #d8b4fe, #c084fc)', 'table-header-sorted-text' => '#2e1065', 'table-footer-bg' => '#1f1133', 'table-footer-border' => '#a855f7', 'table-footer-text' => '#ece3f7', 'zebra-light' => '#140a22', 'zebra-dark' => '#1f1133', 'table-link-color' => '#c084fc', 'header-card-bg' => 'linear-gradient(135deg, #140a22, #1f1133)', 'header-card-border' => '#3a2458', 'header-card-accent' => '#a855f7', 'title-color' => '#c084fc', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#3a2466'),
+        'xlsx' => array('headerBg' => '#64309A', 'headerGradient' => 'linear-gradient(to top, #793eb8, #64309a, #50277d)', 'headerFont' => '#FBF6EE', 'oddBg' => '#120F19', 'evenBg' => '#1C1724', 'dataFont' => '#E8E3DD', 'borderColor' => '#362f43', 'groupHeaderBg' => '#241e2e', 'groupHeaderFont' => '#E8E3DD', 'fontName' => 'Verdana', 'fontSize' => 9),
+        'emailHeader' => array('blockBg' => '#1c1724', 'blockBorder' => '#362f43', 'titleColor' => '#c59af6', 'titleExtra' => '', 'tsColor' => '#a29cb0', 'pillBg' => '#120f19', 'pillBorder' => '#362f43', 'pillLabel' => '#a29cb0', 'pillValue' => '#c194f3'),
+        'print' => array('headerBg' => '#64309a', 'footerBg' => '#1c1724'),
+        'emailGroup' => array('border' => '#362f43', 'headerBg' => '#1c1724', 'nameColor' => '#e8e3dd', 'countBg' => '#64309a', 'countColor' => '#ffffff', 'aggLabel' => '#a29cb0', 'aggValue' => '#e8e3dd'),
+        'nestedHeader' => array('bg' => '#1c1724', 'text' => '#e8e3dd', 'border' => '#362f43', 'border_top' => '#a855f7', 'header_bg' => '#241e2e', 'header_text' => '#e8e3dd'),
+        'cssVars' => array('accent-danger' => '#fb7185', 'on-brand' => '#000000', 'brand-text' => '#c194f3', 'table-header-bg' => 'linear-gradient(to top, #793eb8, #64309a, #50277d)','table-header-text' => '#fbf6ee', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #d8b4fe, #c084fc)', 'table-header-sorted-text' => '#2e1065', 'table-footer-bg' => '#1c1724', 'table-footer-border' => '#a855f7', 'table-footer-text' => '#e8e3dd', 'zebra-light' => '#120f19', 'zebra-dark' => '#1c1724', 'table-link-color' => '#c194f3', 'header-card-bg' => 'linear-gradient(135deg, #120f19, #1c1724)', 'header-card-border' => '#362f43', 'header-card-accent' => '#a855f7', 'title-color' => '#c59af6', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#342549'),
     );
 
     // ---- Gruvbox (dark, warm retro) -----------------------------------------
@@ -356,26 +386,37 @@ function penumbra_get_themes() {
         'cssVars' => array('accent-danger' => '#c62828', 'on-brand' => '#000000', 'brand-text' => '#cf0057', 'table-header-bg' => 'linear-gradient(to top, #c2185b, #ad1457, #880e4f)','table-header-text' => '#ffffff', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #ff8fbf, #ff5fa2)', 'table-header-sorted-text' => '#4a0a2a', 'table-footer-bg' => '#ffd6e6', 'table-footer-border' => '#ff5fa2', 'table-footer-text' => '#6b3a4b', 'zebra-light' => '#fff5f8', 'zebra-dark' => '#ffe6ef', 'table-link-color' => '#1e6fa8', 'header-card-bg' => 'linear-gradient(145deg, #ffffff, #ffe6ef)', 'header-card-border' => '#ffc9dd', 'header-card-accent' => '#ff5fa2', 'title-color' => '#e63e87', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#ffe2ee'),
     );
 
-    // ---- Blueprint (cyanotype drafting sheet, dark-ish mid tone) -------------
-    // Prussian-blue paper with white ink: the only mid-tone page in the set.
-    // The brand is chalk yellow, so --on-brand is DARK (buttons read dark on
-    // chalk); css/main.css re-pairs .sp-btn-primary and the status-bar avatar
-    // for it at the end of the file (the two listed exceptions for a light
-    // brand on a dark theme). Added 2026-11-06.
+    // ---- Chalkboard (id stays theme-blueprint; dark) --------------------------------
+    // Chalkboard (2026-11-27, mockup C2a of the "Blueprint as Chalkboard" round; it replaces the
+    // Blueprint drafting sheet, whose earlier rounds - Chalk & ink, Vellum - are in git). A
+    // slate with chalk dust, written in pastel chalks: pink column headings, a mint sorted
+    // column, buttons, links and totals rule. (2026-11-28, the user: a grey board only repeated
+    // Graphite & Brass, so the board went from charcoal #25292c to a blue slate #1e2734 - mockup
+    // C2c's board with its mint, the pink headings kept; sky-blue links and the butter totals
+    // rule went mint.) Mockup B, the same day (the user: make it stand on its own): a box of
+    // chalks - yellow chalk for the sorted column, the totals and selected cells - with the
+    // (later that day, mockups S1 + F1: the Midnight slate - #141b27 lit from above, the header
+    // #263449 to #172030 in main.css - and the data in the chalk hand)
+    // oak frame, hand-drawn rules and the ghosts of old lessons in main.css. The title keeps
+    // the hand lettering (Architects Daughter). The id stays theme-blueprint so stored picks,
+    // saved reports and ?theme=blueprint links keep working. The brand is a light mint, so
+    // --on-brand is DARK and the theme stays in main.css's dark-on-brand lists. Header card,
+    // dust, underline and the half-erased doodles: main.css "Chalkboard". Every text pair
+    // 5.8:1 or better.
     $themes['theme-blueprint'] = array(
-        'id' => 'theme-blueprint', 'label' => 'Blueprint', 'isDark' => true,
-        'aliases' => array('drafting'),
+        'id' => 'theme-blueprint', 'label' => 'Chalkboard', 'isDark' => true,
+        'aliases' => array('chalkboard', 'chalk', 'slate', 'drafting'),
         'vars' => array(
-            'bg-body' => '#0f3058', 'bg-surface' => '#12365f', 'bg-surface-alt' => '#0d2a4d',
-            'text-main' => '#f3f7fb', 'text-muted' => '#b9cbe0', 'border-color' => '#3f5f86',
-            'brand-primary' => '#f5e6a3', 'brand-secondary' => '#fff3c4',
+            'bg-body' => '#141b27', 'bg-surface' => '#1c2738', 'bg-surface-alt' => '#10161f',
+            'text-main' => '#e9ecf1', 'text-muted' => '#b2bac5', 'border-color' => '#3e4b60',
+            'brand-primary' => '#a8e6cf', 'brand-secondary' => '#c4f0de',
         ),
-        'xlsx' => array('headerBg' => '#163F6E', 'headerGradient' => 'linear-gradient(to top, #1a4a7e, #163f6e, #12365f)', 'headerFont' => '#F3F7FB', 'oddBg' => '#12365F', 'evenBg' => '#10325A', 'dataFont' => '#F3F7FB', 'borderColor' => '#3f5f86', 'groupHeaderBg' => '#0d2a4d', 'groupHeaderFont' => '#F5E6A3', 'fontName' => 'Verdana', 'fontSize' => 9),
-        'emailHeader' => array('blockBg' => '#12365f', 'blockBorder' => '#3f5f86', 'titleColor' => '#f3f7fb', 'titleExtra' => '', 'tsColor' => '#b9cbe0', 'pillBg' => '#0f3058', 'pillBorder' => '#3f5f86', 'pillLabel' => '#b9cbe0', 'pillValue' => '#f5e6a3'),
-        'print' => array('headerBg' => '#163f6e', 'footerBg' => '#12365f'),
-        'emailGroup' => array('border' => '#3f5f86', 'headerBg' => '#12365f', 'nameColor' => '#f3f7fb', 'countBg' => '#f5e6a3', 'countColor' => '#12365f', 'aggLabel' => '#b9cbe0', 'aggValue' => '#f3f7fb'),
-        'nestedHeader' => array('bg' => '#12365f', 'text' => '#f3f7fb', 'border' => '#3f5f86', 'border_top' => '#f5e6a3', 'header_bg' => '#0d2a4d', 'header_text' => '#f3f7fb'),
-        'cssVars' => array('accent-danger' => '#f4b4a6', 'accent-success' => '#a8e6c3', 'on-brand' => '#12365f', 'brand-text' => '#bfe3ff', 'table-header-bg' => 'linear-gradient(to top, #1a4a7e, #163f6e, #12365f)','table-header-text' => '#f3f7fb', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #fff3c4, #f5e6a3)', 'table-header-sorted-text' => '#0f2a47', 'table-footer-bg' => '#0d2a4d', 'table-footer-border' => '#f5e6a3', 'table-footer-text' => '#f3f7fb', 'zebra-light' => '#12365f', 'zebra-dark' => '#10325a', 'table-link-color' => '#bfe3ff', 'header-card-bg' => 'linear-gradient(135deg, #12365f, #0f3058)', 'header-card-border' => '#6f8db0', 'header-card-accent' => '#f5e6a3', 'title-color' => '#f3f7fb', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#1a4a7e'),
+        'xlsx' => array('headerBg' => '#141B27', 'headerGradient' => 'linear-gradient(to top, #1c2738, #141b27)', 'headerFont' => '#F7B6C9', 'oddBg' => '#141B27', 'evenBg' => '#19212F', 'dataFont' => '#E9ECF1', 'borderColor' => '#3e4b60', 'groupHeaderBg' => '#1c2738', 'groupHeaderFont' => '#A8E6CF', 'fontName' => 'Verdana', 'fontSize' => 9),
+        'emailHeader' => array('blockBg' => '#1c2738', 'blockBorder' => '#6b7788', 'titleColor' => '#f6f6f1', 'titleExtra' => '', 'tsColor' => '#b2bac5', 'pillBg' => '#141b27', 'pillBorder' => '#3e4b60', 'pillLabel' => '#b2bac5', 'pillValue' => '#a8e6cf'),
+        'print' => array('headerBg' => '#141b27', 'footerBg' => '#1c2738'),
+        'emailGroup' => array('border' => '#3e4b60', 'headerBg' => '#1c2738', 'nameColor' => '#e9ecf1', 'countBg' => '#a8e6cf', 'countColor' => '#1e2a25', 'aggLabel' => '#b2bac5', 'aggValue' => '#a8e6cf', 'heading' => array('bg' => '#141b27', 'text' => '#f7b6c9', 'rule' => '1px solid #f7b6c9')),
+        'nestedHeader' => array('bg' => '#1c2738', 'text' => '#e9ecf1', 'border' => '#3e4b60', 'border_top' => '#f7b6c9', 'header_bg' => '#141b27', 'header_text' => '#f7b6c9'),
+        'cssVars' => array('accent-danger' => '#f4a7a7', 'accent-success' => '#a8e6cf', 'on-brand' => '#1e2a25', 'brand-text' => '#a8e6cf', 'table-header-bg' => '#141b27','table-header-text' => '#f7b6c9', 'table-header-sorted-bg' => '#24292f', 'table-header-sorted-text' => '#f7e29a', 'table-footer-bg' => '#141b27', 'table-footer-border' => '#f7e29a', 'table-footer-text' => '#f7e29a', 'zebra-light' => '#141b27', 'zebra-dark' => '#19212f', 'table-link-color' => '#a8e6cf', 'header-card-bg' => '#1c2738', 'header-card-border' => '#7c8899', 'header-card-accent' => '#f7b6c9', 'title-color' => '#f6f6f1', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#253246'),
     );
 
     // ---- Harbor (coastal, light) --------------------------------------------
@@ -418,6 +459,29 @@ function penumbra_get_themes() {
         'cssVars' => array('accent-danger' => '#f08c6e', 'accent-success' => '#9fcf8a', 'on-brand' => '#ffffff', 'brand-text' => '#f0c38e', 'table-header-bg' => 'linear-gradient(to top, #4a2e1d, #3b2518, #2d1b11)','table-header-text' => '#f3d9b1', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #c2410c, #a8360a)', 'table-header-sorted-text' => '#ffffff', 'table-footer-bg' => '#2a1f18', 'table-footer-border' => '#c2410c', 'table-footer-text' => '#e7d4bf', 'zebra-light' => '#221a15', 'zebra-dark' => '#1d1612', 'table-link-color' => '#f0c38e', 'header-card-bg' => 'linear-gradient(180deg, #221a15, #1b1511)', 'header-card-border' => '#4a3426', 'header-card-accent' => '#c2410c', 'title-color' => '#f3d9b1', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#33261c'),
     );
 
+    // ---- Bordeaux (wine, dark) ----------------------------------------------
+    // Deep wine with rose-gold (2026-11-27, option K of the "Blueprint alternates" round-3
+    // mockups): the set's warm dark themes were brown or orange, none red-violet. The brand
+    // is a light rose-gold, so --on-brand is DARK (#2a0f16): the theme joins main.css's
+    // dark-on-brand lists (.sp-btn-primary, the status-bar avatar, the Ask controls) and
+    // the sorted-heading veil opt-out. Header card and italic Newsreader title: main.css
+    // "Bordeaux". Every text pair meets 4.5:1.
+    $themes['theme-bordeaux'] = array(
+        'id' => 'theme-bordeaux', 'label' => 'Bordeaux', 'isDark' => true,
+        'aliases' => array('wine', 'burgundy', 'claret'),
+        'vars' => array(
+            'bg-body' => '#1a0d12', 'bg-surface' => '#25121a', 'bg-surface-alt' => '#1f0f15',
+            'text-main' => '#ecdcd0', 'text-muted' => '#b9a39a', 'border-color' => '#4a2630',
+            'brand-primary' => '#d9a07a', 'brand-secondary' => '#e8b894',
+        ),
+        'xlsx' => array('headerBg' => '#4A1825', 'headerGradient' => 'linear-gradient(to top, #5a1f2d, #4a1825, #3c121d)', 'headerFont' => '#F3DFCC', 'oddBg' => '#25121A', 'evenBg' => '#1C0E14', 'dataFont' => '#ECDCD0', 'borderColor' => '#4a2630', 'groupHeaderBg' => '#2e131b', 'groupHeaderFont' => '#E8B894', 'fontName' => 'Verdana', 'fontSize' => 9),
+        'emailHeader' => array('blockBg' => '#25121a', 'blockBorder' => '#4a2630', 'titleColor' => '#f0d9c4', 'titleExtra' => 'font-style: italic;', 'tsColor' => '#b9a39a', 'pillBg' => '#1a0d12', 'pillBorder' => '#4a2630', 'pillLabel' => '#b9a39a', 'pillValue' => '#e8b894'),
+        'print' => array('headerBg' => '#4a1825', 'footerBg' => '#25121a'),
+        'emailGroup' => array('border' => '#4a2630', 'headerBg' => '#25121a', 'nameColor' => '#ecdcd0', 'countBg' => '#d9a07a', 'countColor' => '#2a0f16', 'aggLabel' => '#b9a39a', 'aggValue' => '#e8b894'),
+        'nestedHeader' => array('bg' => '#25121a', 'text' => '#ecdcd0', 'border' => '#4a2630', 'border_top' => '#d9a07a', 'header_bg' => '#2e131b', 'header_text' => '#f3dfcc'),
+        'cssVars' => array('accent-danger' => '#f2a5a5', 'accent-success' => '#9fd4a8', 'on-brand' => '#2a0f16', 'brand-text' => '#e8b894', 'table-header-bg' => 'linear-gradient(to top, #5a1f2d, #4a1825, #3c121d)','table-header-text' => '#f3dfcc', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #e9bb96, #d9a07a)', 'table-header-sorted-text' => '#2a0f16', 'table-footer-bg' => '#2e131b', 'table-footer-border' => '#d9a07a', 'table-footer-text' => '#f3dfcc', 'zebra-light' => '#25121a', 'zebra-dark' => '#1c0e14', 'table-link-color' => '#e8b894', 'header-card-bg' => 'linear-gradient(135deg, #2c151d, #1f0f15)', 'header-card-border' => '#4a2630', 'header-card-accent' => '#d9a07a', 'title-color' => '#f0d9c4', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#3d1b27'),
+    );
+
     // ---- Easy Read (RETIRED -> density setting) -----------------------------
     // Kept as a legacy data row ONLY so server-side lookups for old saved
     // reports whose state still carries theme=theme-easy-read render exactly as
@@ -456,6 +520,10 @@ function penumbra_build_theme_styles() {
     foreach (penumbra_get_themes() as $id => $t) {
         if (isset($t['xlsx'])) {
             $out[$id] = $t['xlsx'];
+            // (grphead) the group heading band, for the scheduled email's group headings
+            if (isset($t['emailGroup']['heading']) && is_array($t['emailGroup']['heading'])) {
+                $out[$id]['groupHeading'] = $t['emailGroup']['heading'];
+            }
         }
     }
     return $out;
@@ -538,6 +606,11 @@ function penumbra_build_js_payload() {
                 'dataFont'        => penumbra_hex_to_argb($x['dataFont']),
                 'groupHeaderBg'   => penumbra_hex_to_argb($x['groupHeaderBg']),
                 'groupHeaderFont' => penumbra_hex_to_argb($x['groupHeaderFont']),
+                // (2026-11-27, themesync) the grid colour and font the scheduled workbook already
+                // draws: the page's Excel used a light #ccc grid and Verdana on every theme
+                'borderColor'     => penumbra_hex_to_argb(isset($x['borderColor']) ? $x['borderColor'] : '#cccccc'),
+                'fontName'        => isset($x['fontName']) ? (string)$x['fontName'] : 'Verdana',
+                'fontSize'        => isset($x['fontSize']) ? (int)$x['fontSize'] : 9,
             );
         }
 

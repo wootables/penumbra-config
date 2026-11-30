@@ -1,6 +1,6 @@
 {
     "pageErrors":  [
-                       "Uncaught TypeError: window.penumbraResolveTheme is not a function @jquery-3.7.1.min.js:2"
+
                    ],
     "results":  [
                     {
@@ -34,9 +34,14 @@
                         "detail":  "got [true,\"Too many groups (57+)\"] | want [true,\"Too many groups (57+)\"]"
                     },
                     {
-                        "name":  "T7 control: doughnut keeps the all-rows count (warns at Limit 3)",
-                        "pass":  false,
-                        "detail":  "got false | want true"
+                        "name":  "T7 control: radar keeps the all-rows count (warns at Limit 3)",
+                        "pass":  true,
+                        "detail":  "got true | want true"
+                    },
+                    {
+                        "name":  "T7b a grouped doughnut (a sunburst, folds to 8 + Other) is not \"too many groups\" (CD-13)",
+                        "pass":  true,
+                        "detail":  "got \"\" | want \"\""
                     },
                     {
                         "name":  "T8 control: bar with no Group By draws normally",

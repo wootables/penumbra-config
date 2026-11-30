@@ -41,6 +41,9 @@
     tables: { oracle: [], pins: [], infoed: [], hr: [], fin: [] },
     imports: [], reports: [], themes: {}, prompts: {}, grants: []
   };
+  // (2026-11-28) themes_config.php's inline script defines this on the real page; main.js's boot theme lookup
+  // calls it, and without it the closure threw "window.penumbraResolveTheme is not a function" (RED page errors).
+  window.penumbraResolveTheme = window.penumbraResolveTheme || function (t) { return t; };
   jQuery.ajax = function () { var d = jQuery.Deferred(); d.resolve({}); return d.promise(); };
   jQuery.getJSON = jQuery.ajax; jQuery.post = jQuery.ajax; jQuery.get = jQuery.ajax;
   window.ResizeObserver = function () {

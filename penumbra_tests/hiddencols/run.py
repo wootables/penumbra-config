@@ -71,7 +71,12 @@ MUTANTS = {
     'nodialogfill':   ([("                        penumbraFillLazyColumns([colIdSingleCol]);   // a hidden column's cells may be EMPTY", "")], ['D-copydialog']),
     'nodialognested': ([("                        penumbraFillLazyColumns([nestedColId]);   // a hidden parent's cells may be EMPTY", "")], ['D-copydialog']),
     'notplfill':      ([("        penumbraFillLazyColumnsByName(templatePlaceholdersUpper);", "")], ['D-template']),
-    'noplanfill':     ([("            if (_npFill.length) penumbraFillLazyColumns(_npFill);", "")], ['D-nestedplan', 'D-template']),
+    # (2026-11-29) 765e5ae (2026-11-15 download sweep) added a second fill past the sample ("a lazy column the sample
+    # never filled"): with 300 rows it filled H_JSON alone and the one-line mutant went green. Both fills go.
+    # The plan's NAMES no longer need the fill (765e5ae reads them past the sample from the raw values: D-nestedplan
+    # stays green by design); the extraction does: D-template, and the census of the fill, L-nestedplan.
+    'noplanfill':     ([("            if (_npFill.length) penumbraFillLazyColumns(_npFill);", ""),
+                        ("                if (subNamesSet.size > _before && _pnbLazyCols.has(String(colId))) penumbraFillLazyColumns([String(colId)]);", "")], ['L-nestedplan', 'D-template']),
     'nowidthprobe':   ([("var _cProbe = $sCell[0].hasAttribute('data-pnb-lazy') ? _pnbLazyCellProbe($sCell[0], _cwNameById) : null;", "var _cProbe = null;")], ['D-group']),
     'nolazyskip':     ([("                    if (cell.hasAttribute('data-pnb-lazy')) {", "                    if (false) {")], ['L-fmt']),
     # B1 (2026-09-30): the show-a-column nets are applyPagination's fill of the rows on
@@ -82,7 +87,8 @@ MUTANTS = {
     'nodefault7fill': ([("        _pnbFillDisplayedRows(_pnbPageRows);\r\n\r\n        // AFTER the page loop", "\r\n        // AFTER the page loop"),
                         ("        if ($('#groupedResultsContainer').is(':visible')) return penumbraFillVisibleLazyColumns();\r\n        var shownHidden = [];\r\n",
                          "        if ($('#groupedResultsContainer').is(':visible')) return penumbraFillVisibleLazyColumns();\r\n        return 0;\r\n        var shownHidden = [];\r\n")], ['D-default7']),
-    'nocount':        ([("        // columns included, ~0.4 s); after it, one page.\r\n        updateFilteredResultCount(allRows);\r\n", "        // columns included, ~0.4 s); after it, one page.\r\n")], ['D-search']),
+    # (2026-11-29) re-anchored: Hide Empty Columns (naCols) put _pnbNaColsFlat(filteredRows) between the comment and the count
+    'nocount':        ([("        _pnbNaColsFlat(filteredRows);\r\n        updateFilteredResultCount(allRows);\r\n", "        _pnbNaColsFlat(filteredRows);\r\n")], ['D-search']),
     'noswitch':       ([("        if (/[?&]lazycells=off(?:&|$)/i.test(window.location.search)) return false;", "")], ['L-killswitch']),
     'noflag':         ([("        try { if (penumbra_vars && penumbra_vars.lazyCellsOff) return false; } catch (e) { }", "")], ['L-killswitch2']),
     'oldtip':         ([("or hide columns nobody needs.')", "Hiding columns does not help.')")], ['N-notice']),
@@ -327,12 +333,18 @@ _TN_CALL_OLD = ("                    // .text() rendered both dual views glued i
 _TN_CALL_NEW = ("                    // .text() rendered both dual views glued into the template.\r\n"
                 "                    // Its line breaks as the cell shows them (2026-10-10; they were glued together).\r\n"
                 "                    plainSubs[upperName] = _readTemplateCellText($row.find(`td[data-column='${h.id}']`)[0]);\r\n")
+# (2026-11-29) copyfix #18 (2026-11-19) rewrote the candidate's call site as `const _td = ...;
+# plainSubs[upperName] = _readTemplateCellText(_td);`, so _TN_CALL_NEW was no longer in the candidate, the call
+# fix stopped reaching the baseline, and D-template compared glued 'DeltaLima' with 'Delta\nLima'. A fix may
+# name a MARKER (4th item): the candidate has the later change when the marker is in it.
+_TN_CALL_MARK = "                    plainSubs[upperName] = _readTemplateCellText("
 BASELINE_FIXES = [('sortpage', _SP_OLD, _SP_NEW), ('grplist-footer', _GL_OLD, _GL_NEW),
-                  ('tn1-template-newlines', _TN_FN_OLD, _TN_FN_NEW), ('tn1-template-newlines-call', _TN_CALL_OLD, _TN_CALL_NEW)]
+                  ('tn1-template-newlines', _TN_FN_OLD, _TN_FN_NEW), ('tn1-template-newlines-call', _TN_CALL_OLD, _TN_CALL_NEW, _TN_CALL_MARK)]
 def fix_baseline(base_text, cand_text):
-    for name, old, new in BASELINE_FIXES:
+    for fx in BASELINE_FIXES:
+        name, old, new = fx[:3]; mark = fx[3] if len(fx) > 3 else new
         # ...and not when the baseline has it already (a later build as the baseline).
-        if new in cand_text and new not in base_text and base_text.count(old) == 1:
+        if mark in cand_text and new not in base_text and base_text.count(old) == 1:
             base_text = base_text.replace(old, new)
             print('  baseline carries the later fix: %s' % name)
     return base_text
@@ -345,12 +357,15 @@ def fix_baseline(base_text, cand_text):
 # flat fingerprint differed from row 201 on - 10 D-* red with the same main.js on both
 # sides. A build that has lazy rows but not this switch line stops the run.
 _LR_ON = "                        const _lazyRowsOn = _lazyBuild && _rppAtBuild !== 'all';\r\n"
+# (2026-11-29) chartjump 5f5759a made the switch also lazy under Rows = All when the run opens
+# into a pivot: either form of the line is the switch (older builds, e.g. a baseline, keep the first)
+_LR_ON2 = "                        const _lazyRowsOn = _lazyBuild && (_rppAtBuild !== 'all' || !!pendingPivotSettings);\r\n"
 _LR_OFF = "                        const _lazyRowsOn = false;   // hiddencols suite: lazy rows off\r\n"
 def lazy_rows_off(src, who):
-    n = src.count(_LR_ON)
+    n = src.count(_LR_ON) + src.count(_LR_ON2)
     if n == 1:
         print('  %s: lazy rows off (the lazyrows suite covers them)' % who)
-        return src.replace(_LR_ON, _LR_OFF)
+        return src.replace(_LR_ON, _LR_OFF).replace(_LR_ON2, _LR_OFF)
     if 'const _lazyRowsOn' in src:
         raise SystemExit('%s: this build has lazy rows, but its switch line was found %d times - update _LR_ON' % (who, n))
     return src   # from before lazy rows: every row is built in full

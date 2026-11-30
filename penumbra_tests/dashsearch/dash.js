@@ -3425,9 +3425,14 @@
             for (i = 0; i < parts.length; i++) {
                 t = normalize(parts[i]);
                 if (!t) { continue; }
-                if (vocab.indexOf(t) === -1) { say(t + ' is not an existing tag. New tags start in Admin › Tags.'); continue; }
-                if (!canTouch(t)) { say('You do not hold a grant on ' + t + '.'); continue; }
-                addPill(t); say('');
+                if (!canTouch(t)) { say('You do not hold a grant on ' + t + '.'); continue; }   // first (2026-11-27, tagfix 2): a page whose user may add no tag carries no vocabulary
+                // (2026-11-28, tagfix T13) A name the page's list does not have is no longer refused here: the list is the one
+                // dashboard.php read when the page opened, so a tag made since read "not an existing tag" until a reload
+                // (which drops an unsaved layout). An admin, or a holder for a name they hold (the test above), gets the
+                // pill and a note; manage_dashboard.php checks every added name on save and answers "No tag called X
+                // exists yet" when none carries it. The datalist still offers the page's list.
+                addPill(t);
+                say((vocab.indexOf(t) !== -1 || !has(t)) ? '' : t + ' is not in the tag list this page read when it opened. If the tag was made since, Save takes it; if no tag has that name, Save says so.');
             }
             $input.val('');
         }
@@ -4508,13 +4513,41 @@
     // Copies the CURRENT in-memory layout (including unsaved tweaks) into a
     // new dashboard owned by this user, then navigates there. The original's
     // unsaved edits stay unsaved - the copy is where they land.
-    function openDuplicate() {
+    // (2026-11-27, tagfix 12) The copy's tags are a Tags row now, pre-filled with the source tags its maker may
+    // apply (an admin: all; anyone else: the held ones - the create gate refuses the rest), and the ones left out
+    // are named. A held tag joins only when none was picked and no report-grant pattern covers the new ID (the
+    // create gate then needs one); it used to be added unseen, sharing the copy's editing with that tag's holders.
+    // asNew (tagfix X3): the same dialog, as "Save as a new dashboard", once the dashboard was deleted under the page.
+    function dupCarryTags() { var all = META.tags || []; if (V.isAdmin) { return all; } var held = (V.tagGrants || []).map(function (t) { return String(t).toUpperCase(); }); return all.filter(function (t) { return held.indexOf(String(t).toUpperCase()) !== -1; }); }
+    // A held tag the vocabulary still has, or '' (a grant can outlive its name: renamed or deleted in the Tags tool).
+    function heldTagInVocab() {
+        var vocab = (V.tagVocabulary || []).map(function (t) { return String(t).toUpperCase(); });
+        var held = (V.tagGrants || []).map(function (t) { return String(t).toUpperCase(); });
+        for (var i = 0; i < held.length; i++) { if (vocab.indexOf(held[i]) !== -1) { return held[i]; } }
+        return '';
+    }
+    // Does one of this user's report-grant patterns cover the ID? penumbraWildcardMatch's rule: '*' is any run, case-blind.
+    function dashIdMatchesGrantPattern(sid) {
+        return (V.reportGrantPatterns || []).some(function (p) {
+            var re = '^' + String(p).split('*').map(function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('.*') + '$';
+            try { return new RegExp(re, 'i').test(String(sid)); } catch (eRe) { return false; }
+        });
+    }
+    function openDuplicate(asNew) {
+        var carry = dupCarryTags(), held = V.tagGrants || [];
+        var dropped = (META.tags || []).filter(function (t) { return carry.indexOf(t) === -1; });
         var body =
-            fieldRow('Title', '<input type="text" id="dpTitle" maxlength="500" value="' + escapeHtml(((META.title || V.shortId) + ' (copy)').slice(0, 500)) + '">') +
-            fieldRow('Dashboard ID', '<input type="text" id="dpId" maxlength="100" value="' + escapeHtml(seedDashId()) + '">',
+            fieldRow('Title', '<input type="text" id="dpTitle" maxlength="500" value="' + escapeHtml(((META.title || V.shortId) + (asNew ? '' : ' (copy)')).slice(0, 500)) + '">') +
+            fieldRow('Dashboard ID', '<input type="text" id="dpId" maxlength="100" value="' + escapeHtml(asNew ? String(META.short_id || V.shortId) : seedDashId()) + '">',
+                (asNew ? 'Its old ID is free since the delete: keep it so its links still work, or pick another. ' : '') +
                 'Letters, numbers, hyphens, underscores. Becomes the permanent URL (<code>dashboard.php?id=&hellip;</code>).') +
-            '<div class="dash-panel-actions"><button type="button" class="dash-btn dash-btn-primary" id="dpGo">Create copy</button></div>';
-        openPanel('Duplicate dashboard', body, function ($ov) {
+            ((V.tagsReady && (V.isAdmin || held.length)) ? fieldRow('Tags', '<div class="dash-access-box" id="dpTagBox"><input type="text" id="dpTagInput" list="dpTagList" placeholder="Add an existing tag&hellip;" autocomplete="off"></div>' + tagListHtml('dpTagList'),
+                V.isAdmin ? 'The new dashboard carries these. A tag grant makes its holders editors of it.'
+                          : 'Each tag makes its grant holders editors of the new dashboard. Leave none and, when the ID matches none of your report-grant patterns, it takes one of your tags: a dashboard you create must carry one.') : '') +
+            (dropped.length ? '<div class="dash-field-hint">Not carried over (you hold no grant on them): ' + escapeHtml(dropped.join(', ')) + '.</div>' : '') +
+            '<div class="dash-panel-actions"><button type="button" class="dash-btn dash-btn-primary" id="dpGo">' + (asNew ? 'Create' : 'Create copy') + '</button></div>';
+        openPanel(asNew ? 'Save as a new dashboard' : 'Duplicate dashboard', body, function ($ov) {
+            var dupTags = $('#dpTagBox').length ? buildTagPillbox($('#dpTagBox'), carry) : null;
             $ov.on('click', '#dpGo', function () {
                 var title = $.trim($('#dpTitle').val());
                 var sid = $.trim($('#dpId').val());
@@ -4525,8 +4558,9 @@
                     title: title,
                     authorized: META.authorized || V.currentUserKey,
                     // a copy carries only the tags its maker may apply (2026-10-09): the CREATE gate refused the others, so the
-                    // owner of a dashboard an admin had tagged could not copy it; a tag-only maker's copy needs one of theirs
-                    tags: (function () { var all = META.tags || []; if (V.isAdmin) { return all; } var held = V.tagGrants || []; var mine = all.filter(function (t) { return held.indexOf(String(t).toUpperCase()) !== -1; }); return (mine.length || !held.length) ? mine : [held[0]]; })(),
+                    // owner of a dashboard an admin had tagged could not copy it. Since 2026-11-27 (tagfix 12) they are what the
+                    // Tags row holds; a held tag is added only when none was picked and no pattern of theirs covers the ID
+                    tags: (function () { var picked = dupTags ? dupTags.value() : carry; if (!V.isAdmin && !picked.length && held.length && !dashIdMatchesGrantPattern(sid)) { var h0 = heldTagInVocab(); if (h0) { return [h0]; } } return picked; })(),
                     state_data: JSON.stringify(DASH)
                 };
                 $.ajax({
@@ -4560,6 +4594,9 @@
     }
 
     function openCreate() {
+        // (2026-11-27, tagfix 12) Pre-filled only for a tag-only holder (no report-grant pattern), with ONE held tag the
+        // vocabulary still has: every tag shares the editing with its holders, and a grant's stale name was refused.
+        var createSeed = (V.isAdmin || (V.reportGrantPatterns || []).length) ? '' : heldTagInVocab();
         var body =
             fieldRow('Title', '<input type="text" id="dcTitle" maxlength="500" placeholder="e.g. Pre-award at a glance">') +
             fieldRow('Dashboard ID', '<input type="text" id="dcId" maxlength="100" value="' + escapeHtml(seedDashId()) + '">',
@@ -4568,10 +4605,12 @@
                                                           : 'Letters, numbers, hyphens, underscores. The dashboard must carry one of your tags (below).')) +
             (V.tagsReady && (V.isAdmin || (V.tagGrants || []).length) ? fieldRow('Tags', '<div class="dash-access-box" id="dcTagBox"><input type="text" id="dcTagInput" list="dcTagList" placeholder="Add an existing tag&hellip;" autocomplete="off"></div>' + tagListHtml('dcTagList'),
                 V.isAdmin ? 'Optional. How the dashboard home finds it (<code>tag:NAME</code>); a tag grant makes its holders editors of it.'
-                          : 'Pre-filled with the tags you hold a grant on; keep at least one unless the ID matches a pattern of yours.') : '') +
+                          : ((V.reportGrantPatterns || []).length ? 'Optional: each tag makes its grant holders editors of the new dashboard. Needed only when the ID matches none of your report-grant patterns.'
+                             : (createSeed ? 'Pre-filled with one of your tags: a dashboard you create must carry at least one of them.'
+                                           : 'A dashboard you create must carry one of your tags, and none of them exists yet (a tag starts in Admin &rsaquo; Tags): ask an administrator.'))) : '') +   // (2026-11-27, tagfix 12)
             '<div class="dash-panel-actions"><button type="button" class="dash-btn dash-btn-primary" id="dcGo">Create</button></div>';
         openPanel('New dashboard', body, function ($ov) {
-            var createTags = $('#dcTagBox').length ? buildTagPillbox($('#dcTagBox'), V.isAdmin ? [] : (V.tagGrants || [])) : null;
+            var createTags = $('#dcTagBox').length ? buildTagPillbox($('#dcTagBox'), createSeed ? [createSeed] : []) : null;   // one held tag, a tag-only holder only (tagfix 12)
             $ov.on('click', '#dcGo', function () {
                 var title = $.trim($('#dcTitle').val());
                 var sid = $.trim($('#dcId').val());
@@ -4708,7 +4747,7 @@
     var _dashSaveForce = false;
     function _dashCloseConflictNotes() {
         _dashToastCards.slice().forEach(function (t) {
-            if (t.el && t.el.querySelector('.dash-save-conflict-acts')) { _dashToastClose(t); }
+            if (t.el && (t.el.querySelector('.dash-save-conflict-acts') || t.el.querySelector('.dash-save-deleted-acts'))) { _dashToastClose(t); }   // the deleted note too (2026-11-27, tagfix X3)
         });
     }
     function _dashShowSaveConflict(c) {
@@ -4742,6 +4781,29 @@
     $(document).on('click', '.dash-save-conflict-open', function (e) {
         e.preventDefault();
         window.open('dashboard.php?id=' + encodeURIComponent(META.short_id || V.shortId), '_blank', 'noopener');
+    });
+
+    // (2026-11-27, tagfix X3) The dashboard was deleted after this page opened it: the save answers 409 {deleted}
+    // where it used to re-create it with the saver as its owner. The changes stay on the page; "Save as a new
+    // dashboard" opens the Duplicate dialog with the old ID filled in - a create the user picks, under the create gate.
+    function _dashShowSaveDeleted() {
+        _dashCloseConflictNotes();
+        dashShowText("<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>NOT SAVED:</span> This dashboard was deleted after you opened it. Your changes are still on this page" +
+            (V.canCreate ? ': save them as a new dashboard (it will be yours), or leave the page to drop them.</p>'
+                         : '. You may not create dashboards: an administrator can put it back from its delete record.</p>') +
+            (V.canCreate ? '<span class="dash-save-deleted-acts" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">' +
+                           '<button type="button" class="dash-btn dash-save-deleted-new">Save as a new dashboard&hellip;</button></span>' : ''), 600000);
+        // the toast holds the way on: focus still on Save (or nowhere) moves to its message, as the conflict note does
+        var ae2 = document.activeElement, dm = $('#action_overlay #undo_text').last()[0];
+        if (dm && (!ae2 || ae2 === document.body || ae2.id === 'dashSaveBtn')) {
+            dm.setAttribute('tabindex', '-1');
+            try { dm.focus({ preventScroll: true }); } catch (eDf) { dm.focus(); }
+        }
+    }
+    $(document).on('click', '.dash-save-deleted-new', function (e) {
+        e.preventDefault();
+        _dashCloseConflictNotes();
+        openDuplicate(true);
     });
 
     function saveDashboard() {
@@ -4779,8 +4841,23 @@
             }
         }).fail(function (x) {
             $btn.prop('disabled', false).text('Save');
+            // (2026-11-28, tagfix T1) 409 {case_twin}: the create was refused because the ID differs from an existing dashboard's
+            // only in letter case (manage_dashboard.php). Tested FIRST and on its own: it is not a newer save (conflict)
+            // and not a dashboard deleted under the page (deleted, whose note offers to re-create it under this very ID).
+            // The message says which ID is in the way; New, Duplicate and "Save as a new dashboard" show it in their
+            // own dialog, where another ID can be typed.
+            if (x && x.status === 409 && x.responseJSON && x.responseJSON.case_twin) {
+                dashShowText("<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>NOT SAVED:</span> " + escapeHtml(String(x.responseJSON.message || ('An ID that differs from ' + x.responseJSON.case_twin + ' only in letter case is taken. Pick another.'))) +
+                    " Your changes are still on this page.</p>", 30000);
+                return;
+            }
             if (x && x.status === 409 && x.responseJSON && x.responseJSON.conflict) { _dashShowSaveConflict(x.responseJSON); return; }
-            dashShowText("<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>ERROR:</span> Save failed: " + escapeHtml((x.responseJSON && x.responseJSON.message) || 'network or server error') + " - your changes are NOT stored yet.</p>", 15000);
+            if (x && x.status === 409 && x.responseJSON && x.responseJSON.deleted) { _dashShowSaveDeleted(); return; }   // (2026-11-27, tagfix X3) deleted since this page opened it
+            // (2026-11-28, tagfix T13) a tag the page's list did not have and none carries: the pill sits in Settings, not on
+            // this page, so the note says where to take it off (every later save would fail on it the same way)
+            var _svWhy = String((x.responseJSON && x.responseJSON.message) || 'network or server error');
+            var _svTagWay = /^No tag called /.test(_svWhy) ? ' Take that tag off in Settings (the Tags row), or make it in the Tags tool first, then save again.' : '';
+            dashShowText("<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>ERROR:</span> Save failed: " + escapeHtml(_svWhy) + " - your changes are NOT stored yet." + escapeHtml(_svTagWay) + "</p>", _svTagWay ? 30000 : 15000);
         });
     }
 
@@ -5087,7 +5164,11 @@
         // takes `id` and returns top-level short_id/title/authorized plus the
         // PARSED layout in `state`.
         var ep = _cycleEpoch;
-        $.getJSON('manage_dashboard.php', { action: 'get', id: sid, cycle: 1 })   // cycle: a kiosk hop is logged as an open (2026-11-17)
+        // (2026-11-28, tagfix R14) ...and, when this page has no tag list (it opened on a dashboard its viewer cannot edit),
+        // the list rides on the same answer, for an admin or a tag-grant holder (the page's own rule, dashboard.php)
+        var _hopQ = { action: 'get', id: sid, cycle: 1 };
+        if (!(V.tagVocabulary || []).length && !penumbra_dash_vars.noadm && (V.isAdmin || (V.tagGrants || []).length)) { _hopQ.vocab = 1; }
+        $.getJSON('manage_dashboard.php', _hopQ)   // cycle: a kiosk hop is logged as an open (2026-11-17)
             .done(function (r) {
                 // A response landing after the user left kiosk (or after a
                 // newer hop) must not swap the page under them.
@@ -5119,6 +5200,10 @@
                 // the fetched dashboard's can_edit (an admin's, an owner's) is clamped
                 // here - the page's own rule (dashboard.php's $canEdit). (2026-10-02)
                 V.canEdit = !!r.can_edit && !penumbra_dash_vars.noadm;   // Edit/Save entry points after exit reflect THIS dashboard
+                // (2026-11-28, tagfix R14) ...and whether its tags can be shown: a page opened on a dashboard its viewer cannot
+                // edit read no tags (tagfix 2), so after a hop onto one they edit, Settings and Duplicate had no Tags row
+                if (V.canEdit && r.tags_ready === true) { V.tagsReady = true; }
+                if (Array.isArray(r.tag_vocab)) { V.tagVocabulary = r.tag_vocab.map(String); }
                 // Same kiosk default rule as entry - and the same STASH: exit
                 // must restore the fetched dashboard's own value, or the 300s
                 // default leaks into a later Save (it silently overwrote the

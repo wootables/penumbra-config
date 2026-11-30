@@ -279,7 +279,9 @@ $fo = penumbra_an_report_feed($feedRun, 42, '', array(), 50, 'test', false);
 ok(isset($fo[0]['meta']) && $fo[0]['meta'] === 'ORA-00942 · Notice emailed to 2 recipients' && strpos($fo[0]['meta'], '@') === false, 'owner/editor: a count, never who', $fo[0]['meta'] ?? null);
 $fd = penumbra_an_report_feed($feedRun, 42, '', array(), 50, 'test');
 ok(isset($fd[0]['meta']) && strpos($fd[0]['meta'], '@') === false, 'the parameter defaults to no addresses', $fd[0]['meta'] ?? null);
-ok(strpos($all, '$anFeedFetch, $anRepLog, $errNoticeAddrs);') !== false, 'analytics_all.php hands the feed the same admin gate as the Errors tab');
+// (2026-11-29, subfix5 2) the feed call gained an 8th argument after the gate (whose scheduler rows are scrubbed for a
+// reader who does not manage schedules): the gate is still the 7th, closing the call or followed by that argument
+ok(preg_match('/penumbra_an_report_feed\(\$run, \$anRid,[^\n]*\$anFeedFetch, \$anRepLog, \$errNoticeAddrs(?:\);|,\s*\$anSchedPeople \? null : \(string\)\$currentUserKey\);)/', $all) === 1, 'analytics_all.php hands the feed the same admin gate as the Errors tab');
 ok(strpos($all, "require_once 'penumbra_health.php';") < strpos($all, 'penumbra_an_report_feed($run'), 'and loads the reader BEFORE the feed runs (else the feed silently skips it)');
 
 // ---------------------------------------------------------------------------

@@ -447,11 +447,26 @@
    "jpanel"
   ]
  },
+ "keylimit8": {
+  "file": "manage",
+  "edits": [
+   [
+    "    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 10) return false;",
+    "    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 8) return false;"
+   ]
+  ],
+  "must": [
+   "S-key-valid"
+  ],
+  "scn": [
+   "server"
+  ]
+ },
  "nokeyshape": {
   "file": "manage",
   "edits": [
    [
-    "    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 8) return false;",
+    "    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 10) return false;",
     "    if (!is_array($pairs)) return false;"
    ]
   ],

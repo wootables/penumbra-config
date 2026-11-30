@@ -1279,7 +1279,16 @@
       var selO = q('#pnbCardsSwitch .pnb-cseg-opt.is-selected'), unsel = q('#pnbCardsSwitch .pnb-cseg-opt:not(.is-selected)'), thumb = q('#pnbCardsSwitch .pnb-cseg-thumb'), track = q('#pnbCardsSwitch .pnb-cseg-track');
       var thumbBg = blend(rgba(getComputedStyle(thumb).backgroundColor) || [0, 0, 0, 0], bgOf(track)), trackBg = bgOf(track);
       var rSel = ratio(blend(rgba(getComputedStyle(selO).color), thumbBg), thumbBg), rUn = ratio(blend(rgba(getComputedStyle(unsel).color), trackBg), trackBg);
-      if (rSel < 4.5) swFails.push([themes[i].id, 'selected', +rSel.toFixed(2)]);
+      // (2026-11-29) Neon Pulse: white on its brand fill by the user's choice (15ff825 neonwear; the DELIBERATE CONTRAST
+      // EXCEPTION comment in themes_config.php). Exempt for exactly this pair - the selected option in the theme's own
+      // --on-brand on a thumb of its own --brand-primary; any other ink or fill is still held to 4.5:1.
+      var swExempt = false;
+      if (rSel < 4.5 && themes[i].id === 'theme-neon-pulse') {
+        var pp = document.createElement('span'); pp.style.color = 'var(--on-brand)'; pp.style.backgroundColor = 'var(--brand-primary)'; document.body.appendChild(pp);
+        var ppc = getComputedStyle(pp); swExempt = ppc.color === getComputedStyle(selO).color && ppc.backgroundColor === getComputedStyle(thumb).backgroundColor; pp.remove();
+        if (swExempt) measured.push([themes[i].id, 'switch selected exempt (on-brand on brand)', +rSel.toFixed(2)]);
+      }
+      if (rSel < 4.5 && !swExempt) swFails.push([themes[i].id, 'selected', +rSel.toFixed(2)]);
       if (rUn < 4.5) swFails.push([themes[i].id, 'unselected', +rUn.toFixed(2)]);
     }
     applyTheme({ id: 'theme-default', isDark: false, modern: false });
@@ -4851,9 +4860,10 @@
     q('#copyActionsBtn').click();
     await until(function () { var d = q('#copyActionsLightbox'); return !!d && d.style.display !== 'none' && vis(q('#confirmCopyBtn')); }, 4000); await sleep(200);
     var o = ccWords(), r = q('input[name="copyFormat"][value="html"]');
+    o.htmlGreyed = !!r && r.disabled && vis(q('#confirmCopyBtn'));   // (2026-11-29) apibatch5 #36: greyed in an open dialog on an empty result
     if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
     q('#confirmCopyBtn').click();
-    await until(function () { return window.__ccClip.length > n0 || ccSaid(/no visible (cards|rows) to copy/); }, 8000); await sleep(300);
+    await until(function () { return window.__ccClip.length > n0 || ccSaid(/no visible (cards|rows) to copy|There is no data to copy/); }, 8000); await sleep(300);
     o.html = window.__ccClip.length > n0 ? (window.__ccClip[window.__ccClip.length - 1].html || null) : null;
     o.types = window.__ccClip.length > n0 ? window.__ccTypes[window.__ccTypes.length - 1] : null;
     await until(function () { var d = q('#copyActionsLightbox'); return !d || d.style.display === 'none'; }, 3000); await sleep(100);
@@ -4899,8 +4909,11 @@
     // nothing kept: said so, nothing written
     await runSearch('zzqx-no-such-row'); await sleep(300);
     var o3 = await ccCopy();
-    R.info.c3 = [ccKept().length, on(), !!o3.html];
-    R.chk.emptyNotice = ccKept().length === 0 && !o3.html && ccSaid(/NOTICE: There are no visible cards to copy\./);
+    R.info.c3 = [ccKept().length, on(), !!o3.html, o3.htmlGreyed, ccSaid(/NOTICE: There are no visible cards to copy\./), ccSaid(/ERROR: There is no data to copy\./)];
+    // (2026-11-29) apibatch5 ebdd942 (#36, 2026-11-24): a saved report's Copy dialog now OPENS on an empty result, its row
+    // formats greyed ("There is no data to copy.") and the API option picked; a greyed format confirmed anyway says
+    // "ERROR: There is no data to copy." (main.js _pnbConfirmCopy). Either way: said so, nothing written.
+    R.chk.emptyNotice = ccKept().length === 0 && !o3.html && (o3.htmlGreyed ? ccSaid(/ERROR: There is no data to copy\./) : ccSaid(/NOTICE: There are no visible cards to copy\./));
     await runSearch(''); await until(function () { return on() && cards().length === 25; }, 4000); await sleep(300);
     // the table showing: its own words and its own copy (guards: as on live)
     await pickView('table');

@@ -16,8 +16,8 @@
 #   powershell -File run.ps1 -Mutant <name>  (ONE single-point change; must turn
 #   powershell -File run.ps1 -Mutants         exactly its own assertions red)
 #       grantterm   the gate's grant term gone (manage_journal.php)      -> G3
-#       openviewer  journal ON no longer opens for a viewer (the flag is
-#                   never read then)                                     -> G7 G7b G13
+#       openviewer  journal ON no longer opens for a viewer              -> G7 G7b
+#       flagcache   the journal flag is read on every call (no cache)    -> G13
 #       mailoff     the @mention guard gone                               -> M1
 #       replyoff    the reply fan-out guard gone                          -> M2
 #       idxgrant    index.php's copy loses the grant term                 -> I1
@@ -27,6 +27,7 @@
 #       helpbelow   the help says "below the table" again                 -> H1
 #       helpglyph   the help lists the old glyphs again                   -> H2
 #       toastoff    the toast never says why                              -> T1
+#       toastwarn   the toast is a success again when people were skipped -> T1
 #       scopeoff    the metrics person-level tier ignores &noadm again    -> A1
 # Writes summary.txt. ONE run at a time. From a UNC path run it as a scriptblock
 # with `$here = $PSScriptRoot` replaced.
@@ -41,8 +42,10 @@ $names = @{ dash = 'dashboard.php'; journal = 'manage_journal.php'; index = 'ind
 
 $mutantDefs = @{
   'grantterm'  = @('journal', '    if (journalCallerHoldsGrant($report, $currentUserKey)) return true;', '    if (false) return true;', @('G3'))
-  'openviewer' = @('journal', '    if (journalReportJournalEnabled($report)) return true;', '    if (false) return true;', @('G7', 'G7b', 'G13'))   # G13: the flag is never read then
-  'mailoff'    = @('journal', '                if (!journalTargetCanOpenJournal($report, $uid)) {', '                if (false) {', @('M1'))
+  # (2026-11-28) the target's copy, with the two lines above it: journalCallerCanReadJournal has the same guard since 6e0b19f (2026-10-07)
+  'openviewer' = @('journal', "    global `$allowedUsers, `$config;`n    if (!`$report) return false;`n    if (journalReportJournalEnabled(`$report)) return true;", "    global `$allowedUsers, `$config;`n    if (!`$report) return false;`n    if (false) return true;", @('G7', 'G7b'))   # not G13 since 82bf961 (2026-11-18, encmention): journalReportStateFlags reads the state anyway, once
+  # (2026-11-28) the post's copy of the guard, named by the comment above it: the edit path has its own since b79147e (2026-10-14)
+  'mailoff'    = @('journal', "                // so instead of mailing a dead link. (2026-10-02)`n                if (!journalTargetCanOpenJournal(`$report, `$uid)) {", "                // so instead of mailing a dead link. (2026-10-02)`n                if (false) {", @('M1'))
   'replyoff'   = @('journal', '                    if (!journalTargetCanOpenJournal($report, $u)) {', '                    if (false) {', @('M2'))
   'idxgrant'   = @('index',   '                        || ($loadedShortId !== '''' && is_array($userGrants) && penumbraReportGrantMatches($userGrants, $loadedShortId))', '', @('I1'))
   'dashnoadm'  = @('dash',    '    noadm: <?php echo json_encode((bool)$noadm); ?>,', '', @('D1'))
@@ -50,8 +53,10 @@ $mutantDefs = @{
   'badgeclamp' = @('dashjs',  '((d.can_edit && !penumbra_dash_vars.noadm) ?', '(d.can_edit ?', @('J2'))
   'helpbelow'  = @('help',    'appear in the bar above the table, beside the', 'appear below the table.', @('H1'))   # "...the search box." or (filterword) "...the filter box."
   'helpglyph'  = @('help',    '<strong>First</strong> (&lt;&lt;)', '<strong>First</strong> (&laquo;)', @('H2'))
-  'toastoff'   = @('jrnjs',   '            if (offj) msg +=', '            if (false) msg +=', @('T1'))
+  'toastoff'   = @('jrnjs',   "            if (offj) msg += ' <strong>' + offj + '</strong> ' + (offj", "            if (false) msg += ' <strong>' + offj + '</strong> ' + (offj", @('T1'))   # the composer's (editoff: the panel's edit has its own)
+  'toastwarn'  = @('jrnjs',   "status(msg, (unauth || offj || gotPrivate !== sentPrivate) ? 'warn'", "status(msg, (unauth || gotPrivate !== sentPrivate) ? 'warn'", @('T1'))   # (2026-11-28) T1's warn term
   'scopeoff'   = @('an',      '$editorRolesOn && ($out[''is_owner''] || $out[''is_editor''])', '($out[''is_owner''] || $out[''is_editor''])', @('A1'))
+  'flagcache'  = @('journal', '    if (isset($cache[$id])) return $cache[$id];', '    if (false) return $cache[$id];', @('G13'))   # (2026-11-28) G13's own mutant
 }
 
 function Run-Once([string]$mut) {
@@ -61,6 +66,8 @@ function Run-Once([string]$mut) {
   if ($mut) {
     if (-not $mutantDefs.ContainsKey($mut)) { throw "unknown mutant '$mut' (known: $(($mutantDefs.Keys | Sort-Object) -join ', '))" }
     $d = $mutantDefs[$mut]; $mk = $d[0]; $mOld = $d[1]; $mNew = $d[2]; $expect = @($d[3])
+    # a two-line anchor is written with LF: give it the file's CRLF only when the file has them
+    if ($txt[$mk].Contains("`r`n")) { $mOld = $mOld.Replace("`n", "`r`n"); $mNew = $mNew.Replace("`n", "`r`n") }
     $mN = ([regex]::Matches($txt[$mk], [regex]::Escape($mOld))).Count
     if ($mN -ne 1) { throw "mutant '$mut' anchor found $mN times in $mk, expected 1: $mOld" }
     $txt[$mk] = $txt[$mk].Replace($mOld, $mNew)

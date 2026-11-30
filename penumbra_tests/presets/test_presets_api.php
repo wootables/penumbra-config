@@ -26,7 +26,7 @@
  * right clause. A harness that has never been seen to fail has not been seen
  * to work.
  *
- * EXPECTED TAIL: "PASS 222   FAIL 0" (151 before Preset Sharing, 2026-10-22, which added the
+ * EXPECTED TAIL: "PASS 224   FAIL 0" (2026-11-29: 224 with the pubany lift; 151 before Preset Sharing, 2026-10-22, which added the
  * reader scenarios and a second mutant: a reader overwriting someone else's preset). A smaller
  * pass count is a failure too.
  */
@@ -87,7 +87,8 @@ function lift_function($src, $name) {
     }
     return null;
 }
-foreach (array('penumbraIsReportOwner', 'penumbraWildcardMatch', 'penumbraReportGrantMatches', 'userCanAccessReport') as $fn) {
+// (2026-11-29) penumbraAuthListIsPublic() lifted too: pubany 9ccdc94 made checkAuthorization() call it ('public' anywhere in the list).
+foreach (array('penumbraIsReportOwner', 'penumbraWildcardMatch', 'penumbraReportGrantMatches', 'userCanAccessReport', 'penumbraAuthListIsPublic') as $fn) {
     $b = lift_function($SRC_DB, $fn);
     if ($b === null) { fwrite(STDERR, "FATAL: could not lift $fn() from db_connection.php\n"); exit(2); }
     eval($b);
@@ -774,9 +775,11 @@ FakeDb::reset(); FakeDb::setState(101, FakeDb::SHARING_ON);
 list($c, $r) = run('save', 'reader1', false, array(), array(), array('report_id' => 'awdspon', 'ns' => 'search', 'name' => 'Mine', 'data' => array('q' => 'x')));
 eq($c, 200, 'reader namespaces: a reader shares a SEARCH preset (the search builder shows a Shared section)');
 list($c, $r) = run('save', 'reader1', false, array(), array(), array('report_id' => 'awdspon', 'ns' => 'tplcopy', 'name' => 'Tpl', 'data' => array('template' => 'x')));
-eq($c, 403, 'reader namespaces: a reader cannot write a copy template (no shared consumer)');
+// (2026-11-29) d2b7efb (2026-11-13, tplshare) added tplcopy/tpldownload to penumbraPresetsReaderNamespaces(): the Copy,
+// Download and File Drop pickers show a Shared section now, so a reader's template save is meant to succeed.
+eq($c, 200, 'reader namespaces: a reader may share a copy template (tplshare d2b7efb: the picker shows a Shared section)');
 list($c, $r) = run('save', 'reader1', false, array(), array(), array('report_id' => 'awdspon', 'ns' => 'tpldownload', 'name' => 'Tpl', 'data' => array('template' => 'x')));
-eq($c, 403, 'reader namespaces: ...nor a download template');
+eq($c, 200, 'reader namespaces: ...and a download template (d2b7efb)');
 list($c, $r) = run('save', 'owner1', false, array(), array(), array('report_id' => 'awdspon', 'ns' => 'tplcopy', 'name' => 'Tpl', 'data' => array('template' => 'x')));
 eq($c, 200, 'reader namespaces: an author still may');
 FakeDb::seedPreset(101, 'tplcopy', 'Old', array('template' => 'x'), 'reader1');

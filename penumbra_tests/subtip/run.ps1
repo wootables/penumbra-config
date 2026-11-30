@@ -20,7 +20,8 @@
 #     is the real stylesheet; the card's facts are the real PHP extractor's output
 #     (gen_about.php). A missing anchor throws: the code moved, re-anchor.
 #
-# EXPECTED TAIL: "PHP  PASS: 83   FAIL: 0" and "JS   PASS: 85   FAIL: 0" (2026-10-07);
+# EXPECTED TAIL: "PHP  PASS: 83   FAIL: 0" and "JS   PASS: 88   FAIL: 0" (2026-11-28; JS was 85 on 2026-10-07);
+# 2026-11-30 (subfix8 11): the fact-set check in test_subtip.php is re-pinned for the new 'sig' key - the counts are unchanged;
 # -Control: FAIL 1 on each half; -Mutants: "MUTANTS: ALL BITE". The pre-feature app (live
 # before 2026-10-07) scores PHP FAIL 48 and throws on the first browser anchor.
 #
@@ -65,12 +66,20 @@ $main  = [IO.File]::ReadAllText((Join-Path $App 'js\main.js'))
 $index = [IO.File]::ReadAllText((Join-Path $App 'index.php'))
 $nl = "`r`n"
 $lift = @{}
-$lift.esc = Get-Lift $main '    function escapeHtml(text) {' `
-    ('        return div.innerHTML.replace(/"/g, ''&quot;'').replace(/''/g, ''&#39;'');' + $nl + '    }') 'escapeHtml'
+# escapeHtml ends at its own closing brace (2026-11-28). The end anchor was the DOM-node body's last line, which
+# e42ff7e (2026-11-19, jsonsweep2 B9) replaced with a string function of the same output; both bodies close on a
+# 4-space "}" line, so this lifts either build. The cap catches a lift that ran on into the next functions.
+$lift.esc = Get-Lift $main '    function escapeHtml(text) {' ($nl + '    }' + $nl) 'escapeHtml'
+if ($lift.esc.Length -gt 1500) { throw "lift: escapeHtml ran past its own end ($($lift.esc.Length) chars)" }
 $lift.ser = Get-Lift $main '    function serializeSchedulerForm() {' ("        return parts.join('|');" + $nl + '    }') 'serializeSchedulerForm'
 $lift.link = Get-Lift $main '    // --- Link texts: a pencil after each option that puts a link in the email (2026-10-07) ---' `
     "    `$('.scheduler-config-panel').on('scroll', function () { if (`$_schedLinkPop) _schedLinkTextPlace(); });" 'live link text block'
 $lift.subs = Get-Lift $main '    (function initReportSubscriptions() {' ('        renderChip();' + $nl + '    })();') 'subscription IIFE'
+# (2026-11-29, subfix6 tz) The subscription IIFE prints clock times through _pnbEt ("8:00 AM ET"), a helper of the same
+# ready closure declared OUTSIDE the IIFE: the lifted code died on "_pnbEt is not defined". Lifted too, by its own
+# opening line to its own closing brace (never a stub); a build without it has nothing to lift.
+$lift.et = if ($main.Contains('    function _pnbEt(text) {')) { Get-Lift $main '    function _pnbEt(text) {' ($nl + '    }' + $nl) '_pnbEt' } else { '' }
+if ($lift.et.Length -gt 1500) { throw "lift: _pnbEt ran past its own end ($($lift.et.Length) chars)" }
 $lift.rung = Get-Lift $main '            // A0.745. The live link text popup' `
     ('                window._schedLinkTextEscape();' + $nl + '                _lastEscTime = 0;' + $nl + '                return;' + $nl + '            }') 'Escape rung A0.745'
 $markup = Get-Lift $index '    <!-- Delivery Options section -->' '    <!-- Snapshot-specific options (hidden by default, shown when SNAPSHOT type selected) -->' 'Delivery Options row'
@@ -99,7 +108,7 @@ function Invoke-Harness($L, [string]$markupText, [string]$query) {
         "    recipient: false, suppressed: false, subscribed: false, about: window.__about.hit } ] } };`r`n" +
         "document.getElementById('deliveryHost').innerHTML = " + ($markupText | ConvertTo-Json) + ";`r`n"
     [IO.File]::WriteAllText((Join-Path $tmp 'fixture.js'), $fixture, $enc)
-    $lifted = "window.__toasts = [];`r`nwindow.__pnbLift = (function (`$) {`r`n" + $L.esc + "`r`n" +
+    $lifted = "window.__toasts = [];`r`nwindow.__pnbLift = (function (`$) {`r`n" + $L.esc + "`r`n" + $L.et + "`r`n" +
         "    function getSnippet() { return document.getElementById('reportSnippet').value; }`r`n" +
         "    function _pnbSubToast(kind, msgHtml) { window.__toasts.push(kind + ': ' + msgHtml); }`r`n" +
         $L.ser + "`r`n" + $L.link + "`r`n" + $L.subs + "`r`n" +

@@ -52,8 +52,10 @@ try {
         foreach ($corpus as $c) $vals[] = $c['raw'];
         foreach ($rows as $r) { $vals[] = $r['N_JSON']; $vals[] = $r['H_JSON']; $vals[] = $r['L_JSON']; }
         foreach ($vals as $v) {
-            $s = (string)$v; $p = strpos($s, '@@JSON');
-            if ($p === false) continue;
+            // (2026-11-29) jsonsweep2 B16 e42ff7e: a value is a nested table only when @@JSON starts it (after
+            // spaces): the walk starts where the count rule finds the prefix (penumbra_nested_at), not anywhere
+            $s = (string)$v; $p = function_exists('penumbra_nested_at') ? penumbra_nested_at($s) : strpos($s, '@@JSON');
+            if ($p === false || $p < 0) continue;
             $wn++;
             $w = _penumbra_json_rows($s, $p + 6); $d = penumbra_nested_row_count($s);
             if ($w !== $d) $wbad[] = substr($s, 0, 40) . ': walk ' . $w . ', count ' . $d;
@@ -128,6 +130,9 @@ try {
     if ($close === false) throw new Exception('index.php: the saved-sort block was not found');
     $block = substr($ix, $a, $close + 1 - $a);
     $block = str_replace("__DIR__ . '/penumbra_search.php'", var_export($app . '/penumbra_search.php', true), $block);
+    // (2026-11-29) apifix d88af6c: the block calls penumbraApi* helpers (penumbraApiCustomOrderCmp, ...) that index.php
+    // loads at its top (require_once 'penumbra_api.php'); load the build's own copy the same way (functions only, no DB)
+    if (is_file($app . '/penumbra_api.php')) require_once $app . '/penumbra_api.php';
     $api = function ($criteria) use ($rows, $block) {
         $response = array('data' => $rows);
         $state = array('sortCriteria' => $criteria);

@@ -71,6 +71,26 @@ function patch_once($hay, $from, $to, $label) { $c = substr_count($hay, $from); 
 $GATE = array('penumbraExtractSqlTables', 'penumbraExtractSqlTablesUncached', 'penumbraExtractReportTables');
 list($gateSrc) = lift(file_get_contents($APP . '/db_connection.php'), $GATE);
 eval("?><?php\n" . $gateSrc);
+// (2026-11-29) The gate's helpers: penumbraExtractSqlTablesUncached() calls penumbraSqlScrub(), "the one scanner",
+// defined beside it in db_connection.php since the scanner was shared - the suite died on the first table read with
+// "Call to undefined function penumbraSqlScrub()". Lifted too, and anything else the lifted gate calls that
+// db_connection.php declares (found by name, never copied); NOT part of $GATE, so section E still compares exactly
+// the three gate functions with --orig. A build before the shared scanner has none to lift (non-strict).
+$gateDbSrc = file_get_contents($APP . '/db_connection.php');
+$gateDeps = array('penumbraSqlScrub');
+for ($gatePass = 0; $gatePass < 4; $gatePass++) {
+    list($gateDepSrc, $gateDepFound) = lift($gateDbSrc, $gateDeps, false);
+    $gateMore = array();
+    if (preg_match_all('/\b(penumbra[A-Za-z0-9_]+)\s*\(/', $gateSrc . $gateDepSrc, $gateM)) {
+        foreach (array_unique($gateM[1]) as $gateFn) {
+            if (in_array($gateFn, $GATE, true) || in_array($gateFn, $gateDeps, true) || function_exists($gateFn)) continue;
+            if (preg_match('/\bfunction\s+&?\s*' . preg_quote($gateFn, '/') . '\s*\(/', $gateDbSrc)) $gateMore[] = $gateFn;
+        }
+    }
+    if (!$gateMore) break;
+    $gateDeps = array_merge($gateDeps, $gateMore);
+}
+eval("?><?php\n" . $gateDepSrc);
 
 $HELPERS = array('penumbra_an_table_refs', 'penumbra_an_tables_cache_file', 'penumbra_an_table_map', 'penumbra_an_tables_rollup', 'penumbra_an_conn_label');
 $shSrc = file_get_contents(($opt['control'] ? $opt['orig'] : $APP) . '/analytics_shared.php');
@@ -198,7 +218,12 @@ preg_match('/<div class="panel" id="panel-tables".*?<\/thead>/s', $page, $tpm);
 ok(isset($tpm[0]) && preg_match('/<th[^>]*data-sortable[^>]*title=/', $tpm[0]) === 0, 'no title on a sortable Tables header (the sorter would overwrite it)');
 ok(isset($tpm[0]) && strpos($tpm[0], 'Opened = how many of those were opened in this date range') !== false, 'the note explains Reports / Opened / Users');
 ok(strpos($page, "<?php if (!\$anReportScope && !\$anCalMode): /* Tables (2026-10-14)") !== false, 'calendar mode renders no Tables panel');
-ok(preg_match('/a\.ACTION=\'OPEN\' \$sysSqlA \$timeFilterA \$whenFilterA \$exclSqlA \$userFilterA \$reportFilterA\s+GROUP BY a\.REPORT_ID, a\.USER_ID/', $page) === 1, 'opens: the Most-Opened predicates, per report and user');
+// (2026-11-29) The opens predicate gained $anNoDashSqlA (2026-11-17: an open that came through a dashboard is not a report
+// view) while this suite could not run. The check's meaning is "the SAME predicates as Most-Opened", so it is now
+// measured rather than spelled: the Tables query's WHERE list (with or without the dashboard rule) must also be the
+// WHERE list of another opens query on the page - Most-Opened's.
+$tOpensPred = preg_match('/WHERE (a\.ACTION=\'OPEN\' \$sysSqlA (?:\$anNoDashSqlA )?\$timeFilterA \$whenFilterA \$exclSqlA \$userFilterA \$reportFilterA)\s+GROUP BY a\.REPORT_ID, a\.USER_ID/', $page, $tOpensM) === 1 ? $tOpensM[1] : null;
+ok($tOpensPred !== null && substr_count($page, 'WHERE ' . $tOpensPred) >= 2, 'opens: the Most-Opened predicates, per report and user', $tOpensPred);
 ok(preg_match('/WHERE \$errorCondSqlA \$timeFilterA \$whenFilterA \$userFilterA \$reportFilterA\s+GROUP BY a\.REPORT_ID/', $page) === 1, 'errors: the Errors tab predicates, per report');
 ok(strpos($page, 'NOT IN ($sysShortIdSql) $deadExistedSql $reportFilterA",' . "\n" . '            $reportBinds') !== false, 'catalogue: system rows out, past-window rule, report/tag filter with its own binds');
 ok(strpos($page, 'penumbra_an_tables_cache_file()') !== false, 'map cached via the temp-folder path');

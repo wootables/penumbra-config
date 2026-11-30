@@ -28,7 +28,8 @@
   {"why": "a JSON number", "raw": "@@JSON42", "expect": 0},
   {"why": "true", "raw": "@@JSONtrue", "expect": 0},
   {"why": "whitespace everywhere", "raw": "@@JSON\n[\r\n{\"A\":1}\t,\n{\"A\":2}\n]\n", "expect": 2},
-  {"why": "text before the prefix (the page draws it as a table)", "raw": "lead @@JSON[1,2]", "expect": 2},
+  {"why": "text before the prefix: not a table (2026-11-29: jsonsweep2 B16 e42ff7e, @@JSON only at the value's start; it was 2)", "raw": "lead @@JSON[1,2]", "expect": 0},
+  {"why": "spaces and line breaks before the prefix: still a table (2026-11-29, jsonsweep2 B16)", "raw": " \t\r\n @@JSON[1,2]", "expect": 2},
   {"why": "non-ASCII text", "raw": "@@JSON[\"été\",\"日本\",\"Ω\"]", "expect": 3},
   {"why": "trailing text after the array", "raw": "@@JSON[1,2] tail", "expect": 2},
   {"why": "a second prefix later on is data", "raw": "@@JSON[\"@@JSON[1,2,3]\"]", "expect": 1}

@@ -1,0 +1,14 @@
+﻿subfix - subscription bug sweep, 2026-11-29 (commit 2f8789c). Four lanes, each with its own runner; <app> = the app tree.
+  lane_r (schedule_runner.php, penumbra_directory.php):  php -n lane_r\run.php <app>            mutants: py -3 lane_r\mutants.py
+  lane_s (manage_schedule.php, get_audit_data.php):      php -n lane_s\run.php lane|base|mutants [name]   (reads the folder its header names; about 12 min for all mutants)
+  lane_c (index.php, js\main.js, js\penumbra_palette.js): py -3 lane_c\run_tests.py --root <app> [--mutants] [-v]
+  lane_m (manage_subscription.php):                      php -n lane_m\run.php <app> [--mutants]
+The lane_r / lane_s / lane_c runners were written against scratchpad lane folders: read each header for the paths it expects before a run.
+
+round2\ - the same four lanes after subfix2 (commit 017cb55): each runner holds round one's checks plus round two's. lane_m\test_mail.php <app>\penumbra_subscription_mail.php [--mutants] tests the notice card. Use round2\ for new runs; the top-level lane folders are round one as built.
+
+round3\ and round4\ - the same lanes after subfix3 (4738ec1) and subfix4 (508d4d7). round4\ is the newest: use it.
+
+round5\ - after subfix5 (dfe9e08). Newest: use it. lane_m\test_keys.php <app>\report_auth.php tests the shared recipient-key helper.
+
+round6\ - after subfix6 (2887146). Newest: use it. lane_m\test_queue.php <app dir> tests the notice queue and ?asperson.

@@ -139,6 +139,19 @@
       R.copyEqOracle = (copyHtml === oracleHtml);
       if (!R.copyEqOracle) R.diff = firstDiff(copyHtml, oracleHtml);
       R.prefixOk = copyRows.length > 0 && copyRows.every(function (h, k) { return h === oracleRows[k]; });
+      // (2026-11-29) grpasis 85bf638 (2026-11-25): Copy As-Is of a Stacked grouping copies the screen's layout - for one
+      // level, the email's cards (the no-opts copy) and then the All groups band, which the screen draws with a summary.
+      // What follows the no-opts copy, read as cards, and the band the page draws, for run.py's G-group.
+      if (S === 'group') {
+        R.copyStartsOracle = !!copyHtml && copyHtml.indexOf(oracleHtml) === 0;
+        var tail = R.copyStartsOracle ? copyHtml.slice(oracleHtml.length) : '', tb2 = new DOMParser().parseFromString(tail, 'text/html').body;
+        var tcards = Array.prototype.slice.call(tb2.children);
+        R.tail = { len: tail.length, cards: tcards.length, rows: tb2.querySelectorAll('tr').length, tables: tb2.querySelectorAll('table').length,
+                   text: (tb2.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim() };
+        var gh = $('#groupedResultsContainer > .group-grand-total:visible > .group-header');
+        R.grand = gh.length ? { name: gh.find('.group-name').first().text().trim(), count: gh.find('.group-count').first().text().trim(),
+                                value: gh.find('.group-agg-value').first().text().trim() } : null;
+      }
     } catch (e) {
       R.fatal = String((e && e.stack) || e);
     }

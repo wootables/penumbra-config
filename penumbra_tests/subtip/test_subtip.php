@@ -204,7 +204,14 @@ foreach (array('boss@', 'pat@', 'Pat', 'sub1', 'Sub One', 'opt@', 'OUC2D', 'hunt
     if (strpos($enc, $needle) !== false) $leaks[] = $needle;
 }
 ok($leaks === array(), 'nothing private comes out: recipients, subscribers, opt-outs, the audience condition, passwords, keys, notify lists', $leaks);
-ok(array_keys($about(array())) === array('next', 'body', 'changes', 'snippet', 'attach', 'link', 'inputs', 'only', 'except', 'filter', 'personal', 'skipEmpty', 'skipSame', 'skipIf', 'confirm'),
+// (2026-11-30, subfix8 11) 'sig' is the one new key: a fingerprint of the prompt answers and the me() mapping, so the
+// chip card can tell that the page load's "sends" are stale. Reviewed as a disclosure: it is sixteen hex characters of a
+// keyed hash, never a value (the leak check above reads the same payload with a me() mapping and answers in it).
+$sigOf = function ($o) use ($about) { $a = $about($o); return isset($a['sig']) ? $a['sig'] : null; };
+ok(array_keys($about(array())) === array('next', 'body', 'changes', 'snippet', 'attach', 'link', 'inputs', 'only', 'except', 'filter', 'personal', 'skipEmpty', 'skipSame', 'skipIf', 'confirm', 'sig')
+    && is_string($sigOf(array())) && preg_match('/^[0-9a-f]{16}$/', $sigOf(array())) === 1
+    && preg_match('/^[0-9a-f]{16}$/', (string)$sigOf(array('me_map' => array('ouc' => '{OUC}'), 'prompt_answers' => array('Year' => '2026')))) === 1
+    && $sigOf(array('me_map' => array('ouc' => '{OUC}'))) !== $sigOf(array()),
     'the fact set is exactly the documented keys (a new key is a new disclosure - review it)');
 ok($about('not an array')['body'] === 'table', 'garbage options degrade to the defaults');
 
@@ -330,7 +337,9 @@ ok(strpos($M, "&& !empty(\$opts['subscriptions_enabled']) && function_exists('pe
 // ======================================================================= F
 echo "F. index.php\n";
 $I = str_replace("\r\n", "\n", $SRC['index.php']);
-ok(strpos($I, "\"SELECT ID, SUBJECT, CRON_EXPRESSION, RECIPIENTS, OPTIONS,\n                                    TO_CHAR(NEXT_RUN, 'YYYY-MM-DD HH24:MI:SS') AS NEXT_RUN") !== false,
+// (2026-11-29, subfix 14) the payload query also reads IS_ACTIVE (paused events are listed for the people on them,
+// penumbraSubChipPaused decides): either column list, NEXT_RUN in the same format
+ok(preg_match("/\"SELECT ID, SUBJECT, CRON_EXPRESSION, RECIPIENTS, OPTIONS,(?: IS_ACTIVE,)?\\n {36}TO_CHAR\\(NEXT_RUN, 'YYYY-MM-DD HH24:MI:SS'\\) AS NEXT_RUN/", $I) === 1,
     'payload query reads NEXT_RUN in the format the extractor parses');
 ok(strpos($I, "'about'      => function_exists('penumbra_sub_task_about')\n                                    ? penumbra_sub_task_about(\$pnbSubOpts, isset(\$pnbSubRow['NEXT_RUN']) ? \$pnbSubRow['NEXT_RUN'] : '')\n                                    : null") !== false,
     "payload: 'about' is guarded (an undefined function is an Error the surrounding catch (Exception) would not stop)");

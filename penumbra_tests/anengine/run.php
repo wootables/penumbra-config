@@ -148,9 +148,14 @@ foreach ($argv as $a) {
 $LIVE = '\\\\oitras.oit.ncsu.edu\\c$\\inetpub\\wwwroot\\sponsor_migration\\penumbra';
 if ($APP === null) $APP = $LIVE;
 if ($DB === null)  $DB  = $LIVE . '\\db_connection.php';
-if (count(array_filter($BEFORE)) + count(array_filter($BAK)) === 0) {
-    fwrite(STDERR, "give the BEFORE pages of at least one increment: --orig1=/--bak1=, --orig2=/--bak2=, --orig3=/--bak3=, --orig4=/--bak4=, --orig5=/--bak5=, --orig6=/--bak6=, --orig7=/--bak7=, --orig8=/--bak8=\n"); exit(2);
-}
+// (2026-11-29) SINGLE-TREE MODE. With no BEFORE pages at all the suite used to stop here, so it could not be run
+// against a build on its own (a stage, or live once the .bak copies of 2026-10-01/02 were out of reach). The
+// sections that compare an OLD inline block with the page after an increment (1, 2, 3, 4, 5 "old blocks", 7 and 11)
+// need those historical pages and are skipped - nothing stands in for them. Every other section reads only the
+// build under test (the shared builders themselves, 6, 8, 9, 10, 12, 13, 14, 15) and runs as it always has.
+// Giving any --origN= / --bakN= is the historical mode, unchanged.
+$SINGLE = (count(array_filter($BEFORE)) + count(array_filter($BAK)) === 0);
+if ($SINGLE) echo "single-tree mode: no BEFORE pages given - the before/after sections (1, 2, 3, 4, 5 old blocks, 7, 11) are skipped; give --origN= / --bakN= to run them\n";
 echo "app:  $APP\ndb:   $DB\n";
 echo 'timezone: ' . date_default_timezone_get() . "\n";
 if (date_default_timezone_get() !== 'America/New_York') { fwrite(STDERR, "run with -d date.timezone=America/New_York\n"); exit(2); }
@@ -184,11 +189,16 @@ foreach (array(1, 2, 3, 4, 5, 6, 7, 8) as $n) {
 $src['wrapper_an'] = null;
 if (strpos($src['s_an'], "define('PENUMBRA_AN_REPORT_SCOPE', true);") !== false && strlen($src['s_an']) < 4000) {
     $src['wrapper_an'] = $src['s_an'];
+    if ($SINGLE) {
+        // no increment section runs, so nothing reads the report page's old call lines: the wrapper stays as it is
+        echo "report page: the engine's wrapper since the switch (single-tree mode: its last page is not needed)\n";
+    } else {
     if (!isset($src['b8_an']) || strlen($src['b8_an']) < 4000) {
         fwrite(STDERR, "analytics.php is the engine's wrapper (the switch): give the pages before it, --orig8=<dir> or --bak8=20261002-eng14\n"); exit(2);
     }
     $src['s_an'] = $src['b8_an'];
     echo "report page: the engine's wrapper since the switch - the increments read its last page (before increment 8)\n";
+    }
 }
 // FOLLOW-UP 2 (2026-10-02): penumbra_an_report_top_viewers() left analytics_shared.php with the old
 // report page, its only caller. The frozen copy beside this file stands in wherever the suite still
@@ -230,7 +240,7 @@ $mutants = array(
     'e5people'   => array('s_sh',  "\$lastUpdSub = \$can_see_people", "\$lastUpdSub = true"),
     'e5monthly'  => array('s_sh',  "AND TIMESTAMP >= ADD_MONTHS(TRUNC(SYSDATE,'MM'), -23) \$exclSql", "AND TIMESTAMP >= ADD_MONTHS(TRUNC(SYSDATE,'MM'), -23)"),
     'e2bkeep'    => array('s_sh',  "            unset(\$kpis[\$i]['go'], \$kpis[\$i]['goLabel'], \$kpis[\$i]['goTitle']);", "            continue;"),
-    'e2bseam'    => array('s_all', "\$anRepSeam  = trim(\$exclSql . ' ' . \$userFilter);", "\$anRepSeam  = trim(\$exclSql);"),
+    'e2bseam'    => array('s_all', "\$anRepSeam  = trim(\$anMachOpenSql . ' ' . \$exclSql . ' ' . \$userFilter);", "\$anRepSeam  = trim(\$anMachOpenSql . ' ' . \$exclSql);"),   // re-anchored 2026-11-29 (the seam leaves machine opens out since 2026-11-17)
     'e2bpeople'  => array('s_all', '$anWin, $anCanSeePeople, $anRepSched)', '$anWin, true, $anRepSched)'),
     'e6famack'   => array('s_sh',  "    if (in_array(\$a, \$bad, true) || \$a === 'AUDIT_ACK') return 'bad';", "    if (in_array(\$a, \$bad, true)) return 'bad';"),
     'e6clip'     => array('s_sh',  "            return (mb_strlen(\$s) > \$max) ? mb_substr(\$s, 0, \$max) . '\u{2026}' : \$s;", "            return (strlen(\$s) > \$max) ? substr(\$s, 0, \$max) . '\u{2026}' : \$s;"),
@@ -242,9 +252,9 @@ $mutants = array(
     'e3bspark'   => array('s_sh',  "                if (isset(\$byUser[\$u][\$kk])) \$out[\$u][\$idx] = \$byUser[\$u][\$kk];", "                if (isset(\$byUser[strtolower(\$u)][\$kk])) \$out[\$u][\$idx] = \$byUser[strtolower(\$u)][\$kk];"),
     'e3bchunk'   => array('s_sh',  "array_chunk(array_keys(\$out), 900)", "array_chunk(array_keys(\$out), 2000)"),
     'e3bgate'    => array('s_all', "if (\$anReportScope && \$anCanSeePeople) {\n    \$anUserIds", "if (\$anReportScope) {\n    \$anUserIds"),
-    'e3bseam'    => array('s_all', "penumbra_an_report_top_ips(\$run, \$anRid, \$anWin, \$anRepSeam, \$anRepBinds,", "penumbra_an_report_top_ips(\$run, \$anRid, \$anWin, '', array(),"),
-    'e3b2gate'   => array('s_all', "if (\$anReportScope && \$anCanSeePeople) {\n    \$anFeed     =", "if (\$anReportScope) {\n    \$anFeed     ="),
-    'e3b2scope'  => array('s_all', "penumbra_an_report_feed(\$run, \$anRid, (\$userFilter === '' ? '' : ' ' . \$userFilter), array_merge(\$userBinds, \$oucBinds", "penumbra_an_report_feed(\$run, \$anRid, '', array(\$oucBinds"),
+    'e3bseam'    => array('s_all', "penumbra_an_report_top_ips(\$run, \$anRid, \$anWin, \$anRepSeamCount, \$anRepBinds,", "penumbra_an_report_top_ips(\$run, \$anRid, \$anWin, '', array(),"),   // re-anchored 2026-11-29 (the counting seam)
+    'e3b2gate'   => array('s_all', "if (!\$anCalMode && \$anCanSeePeople) {\n    if (\$anReportScope) {\n        \$anFeed = penumbra_an_report_feed(", "if (!\$anCalMode) {\n    if (\$anReportScope) {\n        \$anFeed = penumbra_an_report_feed("),   // re-anchored 2026-11-29 (the feed at both scopes since 2026-10-03)
+    'e3b2scope'  => array('s_all', "penumbra_an_report_feed(\$run, \$anRid, (\$anRepSeam === '' ? '' : ' ' . \$anRepSeam) . \" \$timeFilter \$whenFilter\", \$anRepBinds,", "penumbra_an_report_feed(\$run, \$anRid, \" \$timeFilter \$whenFilter\", array(),"),   // re-anchored 2026-11-29 (the feed runs on the cards' seam since 2026-10-03)
     'e3b2target' => array('s_all', "'feed:view'      => array('feed:view',", "'feed:view'      => array('#card-feed',"),
     'e4ipgate'   => array('s_all', "\$ipSearch = (\$anReportScope && \$anCanSeePeople && isset(\$_GET['ip']))", "\$ipSearch = (\$anReportScope && isset(\$_GET['ip']))"),
     'e4ipvalid'  => array('s_all', "if (\$ipSearch !== '' && filter_var(\$ipSearch, FILTER_VALIDATE_IP) === false) \$ipSearch = '';", "if (false) \$ipSearch = '';"),
@@ -258,7 +268,7 @@ $mutants = array(
     'e4ccell'    => array('s_all', "                            <?php if (!\$anReportScope): ?>\n                            <td><?php echo \$e['short'] !== '-'", "                            <?php if (true): ?>\n                            <td><?php echo \$e['short'] !== '-'"),
     'swwrapper'  => array('wrapper_an', "define('PENUMBRA_AN_REPORT_SCOPE', true);\n", "define('PENUMBRA_AN_REPORT_SCOPE', true);\n\$anWrapperExtra = 1;\n"),
     'swbeacon'   => array('s_all', "if (\$anReportScope) penumbra_tool_visit_beacon('report_metrics', trim((string)\$anScope['row']['SHORT_ID']));", "if (\$anReportScope) penumbra_tool_visit_beacon('metrics');"),
-    'swexclme'   => array('s_all', "\$excludeMe         = \$formSubmitted ? isset(\$_GET['excl_me'])         : (bool)\$prefOr('excl_me',         false);", "\$excludeMe         = \$formSubmitted ? isset(\$_GET['excl_me'])         : false;"),
+    'swexclme'   => array('s_all', "    return (bool)\$prefOr(\$key, false);\n};\n\$excludeAdmins     = \$anTick('excl_admins');", "    return false;\n};\n\$excludeAdmins     = \$anTick('excl_admins');"),   // re-anchored 2026-11-29 (the toggles read through \$anTick since 2026-11-17)
     'swcookie'   => array('s_all', "    'excl_me'         => \$excludeMe         ? 1 : 0,\n", ''),
     'nascope'    => array('s_sh',  "\$out['can_see_people'] = \$isAdmin || (\$editorRolesOn && (\$out['is_owner'] || \$out['is_editor']));", "\$out['can_see_people'] = \$isAdmin || \$out['is_owner'] || \$out['is_editor'];"),
     'nacall'     => array('s_all', "\$isAdmin, \$currentUserKey, \$user_ouc, \$config, empty(\$noadm));", "\$isAdmin, \$currentUserKey, \$user_ouc, \$config, true);"),
@@ -353,6 +363,9 @@ if (isset($src['b3_an'])) {
 }
 
 // ---- cutting blocks ----------------------------------------------------------------
+// (2026-11-29) pin_count: a wiring pin is literal text, or - when it begins with "~" - a regex, for the pins whose line
+// has two accepted spellings (the one this suite was written against and the one a later, dated change left).
+function pin_count($hay, $pin) { return (strlen($pin) && $pin[0] === '~') ? (int)preg_match_all($pin, $hay) : substr_count($hay, $pin); }
 function cut($text, $start, $end, $label) {
     if (substr_count($text, $start) !== 1) { fwrite(STDERR, "block $label: start found " . substr_count($text, $start) . " times\n"); exit(2); }
     $a = strpos($text, $start); $b = strpos($text, $end, $a);
@@ -1079,14 +1092,24 @@ if (strpos($src['s_sh'], 'function penumbra_an_kpis_retarget(') !== false) {
     t_eq(array($got6[2], $got6[3]), array($cards6[2], $cards6[3]), 'cards without a target are untouched');
     t_eq(array_keys($got6), array(0, 1, 2, 3), 'every card kept, in order');
     $e6 = $src['s_all'];
-    t_eq(substr_count($e6, "\$anRepSeam  = trim(\$exclSql . ' ' . \$userFilter);"), 1, "the engine hands the builders its exclusion list plus its user / department filter (the report page's one \$exclSql)");
+    // (2026-11-29) the seam also leaves machine OPENs out since 2026-11-17 ("machine OPENs are not views"): either spelling
+    t_eq(pin_count($e6, '~\$anRepSeam  = trim\((?:\$anMachOpenSql \. \x27 \x27 \. )?\$exclSql \. \x27 \x27 \. \$userFilter\);~'), 1, "the engine hands the builders its exclusion list plus its user / department filter (the report page's one \$exclSql)");
     // (since E4a also the IP filter's bind - the IP predicate rides in $userFilter)
     t_eq(preg_match('/\$anRepBinds = array_merge\(\$exclBinds, \$userBinds, \$oucBinds(, \$ipBinds)?\);/', $e6), 1, '... with exactly those binds');
-    foreach (array('penumbra_an_report_counters($run, $anRid, $anWin, $anRepSeam, $anRepBinds, $anRepLog)',
-                   'penumbra_an_report_system($run, $anRid, $anWin, $anRepLog)',
-                   'penumbra_an_report_sparks($run, $anRid, $anWin, $hourAxis, $anRepSeam, $anRepBinds, $anRepLog)',
-                   'penumbra_an_report_kpis($anRepK, $anRepSys, $anRepSp, $anWin, $anCanSeePeople, $anRepSched)') as $call6)
-        t_eq(substr_count($e6, $call6), 1, "the engine calls $call6");
+    // (2026-11-29) Since the metrics sweeps of 2026-11-17 the COUNTING builders get the seam plus the repeat rule
+    // ($anRepSeamCount = the cards' seam with re-runs left out; the feed keeps $anRepSeam), and the system counters and
+    // the sparks also take the page's user / department / IP filter with its binds. Either spelling of each call.
+    foreach (array('penumbra_an_report_counters($run, $anRid, $anWin, $anRepSeam, $anRepBinds, $anRepLog)'
+                       => '~penumbra_an_report_counters\(\$run, \$anRid, \$anWin, \$anRepSeam(?:Count)?, \$anRepBinds, \$anRepLog\)~',
+                   'penumbra_an_report_system($run, $anRid, $anWin, $anRepLog)'
+                       => '~penumbra_an_report_system\(\$run, \$anRid, \$anWin, \$anRepLog(?:, \$userFilter, array_merge\(\$userBinds, \$oucBinds, \$ipBinds\))?\)~',
+                   'penumbra_an_report_sparks($run, $anRid, $anWin, $hourAxis, $anRepSeam, $anRepBinds, $anRepLog)'
+                       => '~penumbra_an_report_sparks\(\$run, \$anRid, \$anWin, \$hourAxis, \$anRepSeam(?:Count)?, \$anRepBinds, \$anRepLog(?:, \$userFilter, array_merge\(\$userBinds, \$oucBinds, \$ipBinds\))?\)~',
+                   'penumbra_an_report_kpis($anRepK, $anRepSys, $anRepSp, $anWin, $anCanSeePeople, $anRepSched)'
+                       => 'penumbra_an_report_kpis($anRepK, $anRepSys, $anRepSp, $anWin, $anCanSeePeople, $anRepSched)') as $call6 => $pin6)
+        t_eq(pin_count($e6, $pin6), 1, "the engine calls $call6");
+    t_ok(strpos($e6, '$anRepSeamCount') === false || substr_count($e6, "\$anRepSeamCount = trim(\$anRepeatSql . ' ' . \$anRepSeam);") === 1,
+         'a counting seam, where the engine has one, is the cards\' seam plus the repeat rule and nothing else');
     t_ok(preg_match_all("/'(#panel-[a-z]+|feed:[a-z]+)'\s*=>\s*array\('#(card-[a-z]+)'/", $e6, $m6) >= 4, 'the engine maps the report targets it can honour');
     foreach ($m6[2] as $id6) t_eq(substr_count($e6, 'id="' . $id6 . '"') >= 1, true, "the mapped target #$id6 exists on the engine page");
     t_eq(substr_count($e6, "<?php if (\$anReportScope): /* the report's own cards (E2b)"), 1, "at report scope the card row is the report's (Platform's cards render only at Platform scope)");
@@ -1227,13 +1250,16 @@ if (strpos($src['s_sh'], 'function penumbra_an_user_sparks(') !== false) {
     // the engine's wiring (text pins - the live people check proves the numbers)
     $e8 = $src['s_all'];
     foreach (array("if (\$anReportScope && \$anCanSeePeople) {\n    \$anUserIds = array();"            => 'the people panels are queried at report scope for the people tier only',
-                   '$anUserSparks = penumbra_an_user_sparks($run, $anRid, $anUserIds, $anRepSp, $anRepLog);' => 'the users list gets its sparks on the cards\' axis',
-                   '$anTopIps    = penumbra_an_report_top_ips($run, $anRid, $anWin, $anRepSeam, $anRepBinds, $anRepBpIps, $anIpFetch, $anRepLog);' => 'Top IPs: the report page\'s builder on the cards\' seam, with its BADPASS addresses',
+                   // (2026-11-29) the sparks carry the three view rules of the Views column beside them (metricsweep5), and
+                   // Top IPs counts on the counting seam (2026-11-17): either spelling
+                   '~\$anUserSparks = penumbra_an_user_sparks\(\$run, \$anRid, \$anUserIds, \$anRepSp, \$anRepLog(?:, trim\("\$anMachOpenSql \$anRepeatSql \$anNoDashSql"\))?\);~' => 'the users list gets its sparks on the cards\' axis',
+                   '~\$anTopIps    = penumbra_an_report_top_ips\(\$run, \$anRid, \$anWin, \$anRepSeam(?:Count)?, \$anRepBinds, \$anRepBpIps, \$anIpFetch, \$anRepLog\);~' => 'Top IPs: the report page\'s builder on the cards\' seam, with its BADPASS addresses',
                    "<?php if (!\$anReportScope): /* one report: always 1 */ ?>\n                        <th scope=\"col\" class=\"num\" data-sortable>Reports Touched" => 'Reports Touched only at Platform scope',
-                   "<td><canvas class=\"row-spark\" aria-hidden=\"true\""                              => 'a Trend cell per user at report scope',
+                   // (2026-11-29) the cell also carries its numbers for the CSV (data-csv): with or without
+                   '~<td(?: data-csv="<\?php echo [^\n"]* \?>")?><canvas class="row-spark" aria-hidden="true"~' => 'a Trend cell per user at report scope',
                    "<?php if (\$anReportScope): /* the report's Top IPs (E3b), under its people */ ?>"   => 'the Top IPs card at report scope only',
                    "document.querySelectorAll('canvas.row-spark').forEach(canvas => {"                 => 'the row sparks are drawn in rebuild()') as $pin8 => $what8)
-        t_eq(substr_count($e8, $pin8), 1, "engine: $what8");
+        t_eq(pin_count($e8, $pin8), 1, "engine: $what8");
 }
 
 // =========================================================================================
@@ -1249,19 +1275,23 @@ if (strpos($src['s_all'], 'id="panel-activity"') !== false) {
     // 2026-10-03: the feed rides the report cards' seam ($anRepSeam = the toggles + user /
     // department / IP, with $anRepBinds) - "Hide my own views" was silently ignored by the
     // old user-filter-only call - and Platform has its own feed over every report.
-    t_eq(preg_match('/if \(!\$anCalMode && \$anCanSeePeople\) \{\n    if \(\$anReportScope\) \{\n        \$anFeed = penumbra_an_report_feed\(\$run, \$anRid, \(\$anRepSeam === \'\' \? \'\' : \' \' \. \$anRepSeam\) \. " \$timeFilter \$whenFilter", \$anRepBinds, \$anFeedFetch, \$anRepLog, \$errNoticeAddrs\);/', $e9), 1,
+    t_eq(preg_match('/if \(!\$anCalMode && \$anCanSeePeople\) \{\n    if \(\$anReportScope\) \{\n        \$anFeed = penumbra_an_report_feed\(\$run, \$anRid, \(\$anRepSeam === \'\' \? \'\' : \' \' \. \$anRepSeam\) \. " \$timeFilter \$whenFilter", \$anRepBinds, \$anFeedFetch, \$anRepLog, \$errNoticeAddrs(?:\);|,\n\s+\$anSchedPeople \? null : \(string\)\$currentUserKey\);)/', $e9), 1,
          'engine: the feed: the people tier only, the report page\'s builder on the report cards\' seam (toggles + user / department / IP) + the date range and weekday/hour scope, with exactly its binds');
-    t_eq(preg_match('/    \} else \{\n        \$anFeed = penumbra_an_report_feed\(\$run, null, " \$sysSql \$exclSql \$userFilter \$reportFilter \$timeFilter \$whenFilter",\n            array_merge\(\$exclBinds, \$userBinds, \$oucBinds, \$reportBinds\), \$anFeedFetch, \'analytics_all.php \(platform\)\', \$errNoticeAddrs\);/', $e9), 1,
-         'engine: Platform\'s feed: every report (null id) on Platform\'s seam - system placeholders out, the toggles, user / department, the Report search - with exactly those binds');
+    // (2026-11-29) Platform's feed lists the system placeholders since 2026-11-14 (the page's own comment: "the user's
+    // call" - $sysSql is left off, their opens go under a Tools chip) and leaves machine OPENs out since 2026-11-17.
+    // The pin accepts the seam as written then or now; the binds are exactly the same four lists either way.
+    t_eq(preg_match('/    \} else \{\n(?:\s+\/\/[^\n]*\n)*        \$anFeed = penumbra_an_report_feed\(\$run, null, " (?:\$sysSql|\$anMachOpenSql) \$exclSql \$userFilter \$reportFilter \$timeFilter \$whenFilter",\n            array_merge\(\$exclBinds, \$userBinds, \$oucBinds, \$reportBinds\), \$anFeedFetch, \'analytics_all.php \(platform\)\', \$errNoticeAddrs\);/', $e9), 1,
+         'engine: Platform\'s feed: every report (null id) on Platform\'s seam - the toggles, user / department, the Report search (system placeholders out until 2026-11-14, machine opens out since 2026-11-17) - with exactly those binds');
     foreach (array('list($anFeedFetch, $anFeedMax) = penumbra_an_feed_fetch_size($_GET);' => 'the feed depth: the page\'s ?feed= rule',
                    "\$anFeedMore = (count(\$anFeed) === \$anFeedFetch && \$anFeedFetch < \$anFeedMax);" => 'Load older reloads only when the fetch came back full',
-                   "\$anReportScope ? \"['overview','users','errors','activity']\" : \"['overview','users','reports','errors','activity','calendar']\"" => 'the Activity tab at both scopes (Platform since 2026-10-03)',
+                   // (2026-11-29) Platform gained the Tables tab (2026-10-14): with or without it
+                   '~\$anReportScope \? "\[\x27overview\x27,\x27users\x27,\x27errors\x27,\x27activity\x27\]" : "\[\x27overview\x27,\x27users\x27,\x27reports\x27,(?:\x27tables\x27,)?\x27errors\x27,\x27activity\x27,\x27calendar\x27\]"~' => 'the Activity tab at both scopes (Platform since 2026-10-03)',
                    'data-tab="activity" role="tab" id="tab-activity"' => 'its tab button',
                    '<div class="panel" id="panel-activity" role="tabpanel"' => 'its panel',
                    "u.hash = 'activity';" => 'Fetch older lands back on the Activity tab',
                    "if (window.applyFeedView && table.id === 'feedTable') window.applyFeedView();" => 'a sort of the feed re-applies its chip and reveal (the standard sorter, 2026-10-03)',
                    "if (go.indexOf('feed:') === 0) {" => 'a card\'s feed: target is honoured (chip, else All, then the feed)') as $pin9 => $what9)
-        t_eq(substr_count($e9, $pin9), 1, "engine: $what9");
+        t_eq(pin_count($e9, $pin9), 1, "engine: $what9");
     foreach (array('view', 'share', 'change', 'sched') as $fam9)
         t_eq(preg_match("/'feed:$fam9'\s*=>\s*array\('feed:$fam9',/", $e9), 1, "the $fam9 card keeps its chip target (the feed is here now)");
     // every feed: target the engine keeps is a chip family the feed can show
@@ -1301,13 +1331,14 @@ if (strpos($src['s_all'], '$ipSearch = (') !== false) {
                    "\$ipBinds[':ipflt'] = '%\"ip_address\":\"' . \$ipSearch . '\"%';" => 'the bind is the exact JSON key/value pair',
                    "\$commonBinds  = array_merge(\$commonBinds, \$ipBinds);"       => 'it binds wherever the user / department filter binds',
                    "\$anRepBinds = array_merge(\$exclBinds, \$userBinds, \$oucBinds, \$ipBinds);" => 'the report cards and Top IPs bind it',
-                   "\$anRepBinds, \$anFeedFetch, \$anRepLog, \$errNoticeAddrs);" => 'the feed binds it (through the report cards\' binds, 2026-10-03)',
+                   // (2026-11-29, subfix5 2) the feed call has an 8th argument after the gate: the binds are still the 4th
+                   '~\$anRepBinds, \$anFeedFetch, \$anRepLog, \$errNoticeAddrs(?:\);|,\n)~' => 'the feed binds it (through the report cards\' binds, 2026-10-03)',
                    "<input type=\"text\" id=\"fIp\" name=\"ip\""                  => 'the sidebar box submits it',
                    "ip: 'fIp' })[btn.dataset.filter]"                            => 'a Top IPs address fills the box',
                    "data-filter=\"ip\" data-value=\"<?php echo htmlspecialchars(\$ip['ip']); ?>\"" => 'Top IPs addresses are filter buttons',
                    "\$chips[] = array('k' => 'ip', 'label' => 'IP', 'value' => \$ipSearch, 'on' => true);" => 'an active filter shows a chip',
                    "ip: \\'\\'' : ''; ?> };"                                     => 'Clear all clears it') as $pin10 => $what10)
-        t_eq(substr_count($e10, $pin10), 1, "engine: $what10");
+        t_eq(pin_count($e10, $pin10), 1, "engine: $what10");
     t_eq(substr_count($e10, '$ftIp'), 4, 'the IP is named in the Users, Errors and Activity tags (and defined once)');
 }
 
@@ -1479,7 +1510,12 @@ if (strpos($src['s_all'], "defined('PENUMBRA_AN_REPORT_SCOPE')") !== false) {
     t_eq(substr_count($src['s_all'], "else penumbra_tool_visit_beacon(\$anCalMode ? 'calendar' : 'metrics');"), 1, 'Platform and the calendar keep theirs');
     t_eq(substr_count($src['s_all'], 'penumbra_tool_visit_beacon('), 2, 'and nothing else logs a view');
     // the visibility toggles, run as written: scope x submitted x address x cookie
-    $tog14 = cut($src['s_all'], "\$excludeAdmins     = \$formSubmitted ? ", "    \$excludeMe         = isset(\$_GET['excl_me'])         && (string)\$_GET['excl_me'] === '1';\n}\n", 'visibility toggles');
+    // (2026-11-29) Since 2026-11-17 (metricsweep2) the three toggles are read through one closure, $anTick, so that an
+    // explicit ?excl_...=1 wins without the form's marker: the block run here starts at that closure when the page has
+    // it, at the first toggle line when it does not. Same end, same cases; one case more for the new rule.
+    $tog14New = (strpos($src['s_all'], "\$anTick = function (\$key) use (\$formSubmitted, \$prefOr) {") !== false);
+    $tog14 = cut($src['s_all'], $tog14New ? "\$anTick = function (\$key) use (\$formSubmitted, \$prefOr) {" : "\$excludeAdmins     = \$formSubmitted ? ",
+                 "    \$excludeMe         = isset(\$_GET['excl_me'])         && (string)\$_GET['excl_me'] === '1';\n}\n", 'visibility toggles');
     $me14 = function ($reportScope, $submitted, $get, $cookie) use ($tog14) {
         $_GET = $get; $anReportScope = $reportScope; $formSubmitted = $submitted;
         $prefs = $reportScope ? array() : $cookie;
@@ -1499,8 +1535,15 @@ if (strpos($src['s_all'], "defined('PENUMBRA_AN_REPORT_SCOPE')") !== false) {
         $got14 = $me14($c14[0], $c14[1], $c14[2], $c14[3]);
         t_eq($got14[2], $c14[4], "Hide my own views: {$c14[5]}");
     }
+    if ($tog14New) {
+        $got14 = $me14(false, false, array('excl_me' => '1'), array('excl_me' => 0));
+        t_eq($got14[2], true, 'Hide my own views: Platform: an explicit ?excl_me=1 wins over the saved setting without the form\'s marker (2026-11-17)');
+    }
     $_GET = $getSave14;
-    t_eq(substr_count($src['s_all'], "    'excl_me'         => \$excludeMe         ? 1 : 0,\n)), array("), 1, 'Platform remembers it in its cookie with the other two');
+    // (2026-11-29) the saved-preferences array no longer ENDS at excl_me (saved_on and the quick range's name follow it
+    // since 2026-11-17): the pin is the three toggles saved together, in the array as it ended then or as it goes on now
+    t_eq(substr_count($src['s_all'], "    'excl_me'         => \$excludeMe         ? 1 : 0,\n)), array(")
+         + substr_count($src['s_all'], "    'excl_admins'     => \$excludeAdmins     ? 1 : 0,\n    'excl_automation' => \$excludeAutomation ? 1 : 0,\n    'excl_me'         => \$excludeMe         ? 1 : 0,\n    //"), 1, 'Platform remembers it in its cookie with the other two');
     t_eq(substr_count($src['s_all'], 'name="excl_me"'), 1, 'one Hide my own views box');
     t_eq(substr_count($src['s_all'], "<?php if (\$anReportScope): ?>\n                <label title=\"Leave out your own visits"), 0, '... shown at both scopes (no report-scope gate)');
     t_eq(substr_count($src['s_all'], "excl_automation: false, excl_me: false<?php echo \$anReportScope ? ', ip: \\'\\'' : ''; ?> };"), 1, 'Clear all clears it at both scopes');

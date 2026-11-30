@@ -19,6 +19,11 @@ function eq(n,g,w){ ok(n, JSON.stringify(g)===JSON.stringify(w), 'got='+JSON.str
 
 try {
   var code = String(window.__src).replace(/\r\n/g,'\n');
+  // (2026-11-28, negsign) money labels call window.penumbraSignedPrefix, which penumbra_charts.js and main.js define
+  // when they load; this page only lifts functions out of SRC.js, so it runs that definition too (the first copy in
+  // SRC.js, penumbra_charts.js's, as the real page would).
+  (function () { var m = /window\.penumbraSignedPrefix = window\.penumbraSignedPrefix \|\| function \(p, t\) \{[\s\S]*?\n\s*\};/.exec(code);
+    if (!m) throw new Error('anchor not found: window.penumbraSignedPrefix'); (0, eval)(m[0]); })();
   function grab(decl){
     var start=code.indexOf(decl);
     if(start===-1) throw new Error('anchor not found: '+decl);

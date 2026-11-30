@@ -10,9 +10,12 @@
 # (one message at a time) became an icon after the "Recipients:" label that summarizes EVERY
 # alert, with a card listing them. The logic lives in js/main.js (_schedRecipientAlerts,
 # checkSchedulerExternalWarning, the card controller); this suite LIFTS those functions - plus
-# the two save-side helpers they call and escapeHtml - out of the real file by exact anchors
-# (never a pasted copy), lifts the real Recipients label from index.php, and drives them in
-# headless Edge with real jQuery. A missing anchor throws: the code moved, re-anchor.
+# the two save-side helpers they call and escapeHtml - out of the real file (never a pasted copy),
+# lifts the real Recipients label from index.php, and drives them in headless Edge with real jQuery.
+# (2026-11-29) The single functions (the address rule, escapeHtml) are lifted BY NAME through the
+# shared ..\_lib\pnblift.ps1: any indent, CRLF or LF, ending on the function's own closing brace, so
+# a re-indent or a rewritten last line no longer turns this suite red. The alerts block (several
+# functions up to a statement) and the index.php label still use exact anchors. A failed lift throws.
 #
 # EXPECTED TAIL: "PASS: 19   FAIL: 0"  (count as of 2026-09-23 night)
 #
@@ -42,13 +45,22 @@ function Get-Lift([string]$src, [string]$start, [string]$end, [string]$what) {
     return $src.Substring($s, $e + $end.Length - $s)
 }
 
+# Shared by-name lifter (penumbra_tests\_lib, 2026-11-29). Loaded as a scriptblock: GPO refuses unsigned .ps1 from the share.
+$pnbLib = Join-Path $here '..\_lib'
+if (-not $PnbLiftPy) { $PnbLiftPy = Join-Path $pnbLib 'pnblift.py' }
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $pnbLib 'pnblift.ps1'))))
+
 $main  = [IO.File]::ReadAllText((Join-Path $App 'js\main.js'))
 $index = [IO.File]::ReadAllText((Join-Path $App 'index.php'))
 $nl = "`r`n"
-$liftOk = Get-Lift $main '    function penumbraSchedulerRecipientOk(addr) {' `
-    ('        return /^[^\s@<>,;]+@[^\s@<>,;.]+(\.[^\s@<>,;.]+)+$/.test(String(addr == null ? '''' : addr).trim());' + $nl + '    }') 'save-side address rule'
-$liftEsc = Get-Lift $main '    function escapeHtml(text) {' `
-    ('        return div.innerHTML.replace(/"/g, ''&quot;'').replace(/''/g, ''&#39;'');' + $nl + '    }') 'escapeHtml'
+# (2026-11-29) By name: escapeHtml became a string function in e42ff7e (2026-11-19) and its old last line went,
+# which broke the exact end anchor this suite used (repaired 2026-11-28, now by name). -Max keeps a wrong
+# lift from passing quietly (live 929 chars, the pre-e42ff7e DOM version 428).
+# The address rule calls penumbraLooksLikeEmail (Unity IDs pass bare). The old exact end anchor (the e-mail
+# regex line) sat in THAT function, so the old lift took both by overshooting; by name, both are asked for.
+$byName = Get-PnbLift -File (Join-Path $App 'js\main.js') -Name penumbraSchedulerRecipientOk, penumbraLooksLikeEmail, escapeHtml -Max 1500
+$liftOk  = $byName['penumbraSchedulerRecipientOk'] + "`r`n" + $byName['penumbraLooksLikeEmail']
+$liftEsc = $byName['escapeHtml']
 $liftAlerts = Get-Lift $main '    function _schedRecipListHtml(items) {' `
     '    $(''.scheduler-config-panel'').on(''scroll'', function () { if ($_schedRecipCard) _schedRecipCardClose(); });' 'recipient alerts block'
 $label = Get-Lift $index '<label>Recipients: <span id="schedRecipAlert"' '</span></label>' 'Recipients label'

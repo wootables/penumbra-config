@@ -50,6 +50,21 @@ function pnb_fake_answer($sql, $b) {
         $t = pnb_task($b[':id']);
         return $t ? array(array('OPTIONS' => $t['OPTIONS'])) : array();
     }
+    // (2026-11-29, subfix 3) the save / run_now / toggle / restore write is a locked read-modify-write
+    // (penumbra_sched_locked_write): the row is read FOR UPDATE inside a transaction, immediately before the UPDATE.
+    // The fake answers that read with the scenario's row as it stands and records it, so the parent can see it ran.
+    // (2026-11-29, subfix3) the lock read also carries CRON_EXPRESSION and RECIPIENTS (toggle_status decides from the
+    // locked row; the save re-checks the empty-recipient rule under the lock): either column list is the lock read,
+    // answered with the scenario's row as it stands, the columns the statement names and no others.
+    if (preg_match('/^SELECT TASK_TYPE, IS_ACTIVE,( CRON_EXPRESSION, RECIPIENTS,)? OPTIONS FROM NC_REPORTING\.PENUMBRA_SCHEDULED_TASKS WHERE ID = :id FOR UPDATE/', $sql, $lockM)) {
+        $rec('LOCK_TASK');
+        $t = pnb_task($b[':id']);
+        if (!$t) return array();
+        $lockRow = array('TASK_TYPE' => $t['TASK_TYPE'], 'IS_ACTIVE' => $t['IS_ACTIVE']);
+        if (!empty($lockM[1])) { $lockRow['CRON_EXPRESSION'] = $t['CRON_EXPRESSION']; $lockRow['RECIPIENTS'] = $t['RECIPIENTS']; }
+        $lockRow['OPTIONS'] = $t['OPTIONS'];
+        return array($lockRow);
+    }
     if (strpos($sql, 'SELECT ID, REPORT_ID, TASK_TYPE, RECIPIENTS, SUBJECT, CRON_EXPRESSION, OPTIONS, OWNER_ID, IS_ACTIVE') === 0) {
         $t = pnb_task($b[':id']);
         return $t ? array($t) : array();
@@ -89,10 +104,19 @@ class FakeStmt {
     public function fetchColumn($c = 0) { $r = $this->fetch(); if (!$r) return false; $v = array_values($r); return $v[$c]; }
     public function fetchAll($mode = null) { $o = array_slice($this->rows, $this->i); $this->i = count($this->rows); return $o; }
     public function rowCount() { return 1; }
+    public function closeCursor() { return true; }   // (2026-11-29, subfix 3) the locked write closes its cursor before the commit
 }
 class FakeConn {
+    // (2026-11-29, subfix 3) the transaction the locked write runs in; every call is recorded (kind TX) so an
+    // UPDATE_TASK outside a begin ... commit pair can be told from one inside it
+    private $tx = false;
+    private function tx($what) { $GLOBALS['__pnb_rec']['stmts'][] = array('kind' => 'TX', 'sql' => $what, 'binds' => array()); }
     public function prepare($sql) { return new FakeStmt($sql); }
     public function query($sql) { $s = new FakeStmt($sql); $s->execute(); return $s; }
+    public function beginTransaction() { $this->tx = true; $this->tx('begin'); return true; }
+    public function commit() { $this->tx = false; $this->tx('commit'); return true; }
+    public function rollBack() { $this->tx = false; $this->tx('rollback'); return true; }
+    public function inTransaction() { return $this->tx; }
 }
 
 // ------------------------------------------- stubs for db_connection.php & co.

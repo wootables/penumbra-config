@@ -375,8 +375,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "    $f = journalReportStateFlags($report);\n    if ($f['enc']) return true;\n",
-    "    $f = journalReportStateFlags($report);\n"
+    "    $f = journalReportStateFlags($report);\n    // (2026-11-19, encflag) ...unless its envelope says the journal is OFF: then the off rule below, as for a plain state.\n    if ($f['enc'] && ($f['encOn'] ?? null) !== false) return true;\n",
+    "    $f = journalReportStateFlags($report);\n    // (2026-11-19, encflag) ...unless its envelope says the journal is OFF: then the off rule below, as for a plain state.\n"
    ]
   ],
   "must": [
@@ -1797,7 +1797,7 @@
   "edits": [
    [
     "manage_journal.php",
-    "    $f = journalReportStateFlags($report);\n    if ($f['enc']) return null;\n",
+    "    $f = journalReportStateFlags($report);\n    if ($f['enc'] && ($f['encOn'] ?? null) !== false) return null;   // (2026-11-19, encflag) said off: refused below, as a plain state\n",
     "    $f = journalReportStateFlags($report);\n"
    ]
   ],
@@ -2229,8 +2229,8 @@
   "edits": [
    [
     "js/main.js",
-    "            // them as old names, 2026-10-08).\n            if (window.Penumbra && window.Penumbra.journalMarkLoadedKey) window.Penumbra.journalMarkLoadedKey((stateObject.viewOptions && stateObject.viewOptions.journalToggles) || []);\n",
-    "            // them as old names, 2026-10-08).\n"
+    "            if (window.Penumbra && window.Penumbra.journalMarkLoadedKey) window.Penumbra.journalMarkLoadedKey((stateObject.viewOptions && stateObject.viewOptions.journalToggles) || []);\n",
+    ""
    ]
   ],
   "must": [
@@ -2968,8 +2968,8 @@
   "edits": [
    [
     "js/main.js",
-    "            return n.indexOf(WHO_BY_PREFIX) === 0 || n.indexOf(WHO_ON_PREFIX) === 0;\n",
-    "            return false;\n"
+    "            return n.indexOf(WHO_BY_PREFIX) === 0 || n.indexOf(WHO_ON_PREFIX) === 0\n                || n.toUpperCase().indexOf('__JOURNAL_FIELD__') === 0;\n",
+    "            return false\n                || n.toUpperCase().indexOf('__JOURNAL_FIELD__') === 0;\n"
    ]
   ],
   "must": [
@@ -3896,8 +3896,8 @@
   "edits": [
    [
     "schedule_runner.php",
-    "        return $data;\n    }\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt, $jAlias);\n",
-    "        return $data;\n    }\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt);\n"
+    "    $_pSeen = array();\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt, $jAlias);\n",
+    "    $_pSeen = array();\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt);\n"
    ]
   ],
   "must": [
@@ -4699,8 +4699,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "        // The journal must be on (2026-10-08), as the page only offers bulk notes then.\n        $refusal = journalToggleWriteRefusal($report, null, $currentUserKey, $isAdmin);\n        if ($refusal === null) $refusal = journalWriteKeyRefusal($report, $data);   // the page's key columns (2026-10-08)\n        if ($refusal !== null) {\n            echo json_encode(array('status' => 'error', 'message' => $refusal));\n            exit;\n        }\n        if (journalEnsureFiledFor($report) === 'error') {\n",
-    "        // The journal must be on (2026-10-08), as the page only offers bulk notes then.\n        $refusal = journalToggleWriteRefusal($report, null, $currentUserKey, $isAdmin);\n        if ($refusal === null) $refusal = journalWriteKeyRefusal($report, $data);   // the page's key columns (2026-10-08)\n        if ($refusal !== null) {\n            echo json_encode(array('status' => 'error', 'message' => $refusal));\n            exit;\n        }\n        if (false) {\n"
+    "        // The journal must be on (2026-10-08), as the page only offers bulk notes then.\n        $refusal = journalToggleWriteRefusal($report, null, $currentUserKey, $isAdmin);\n        if ($refusal === null) $refusal = journalWriteKeyRefusal($report, $data);   // the page's key columns (2026-10-08)\n        // (2026-11-17, bulkshared) A Shared-note report keeps one note per row - its newest root: a bulk note became every\n        // shown row's note at once, replacing what each row held (in cells, copies, exports and emails). Refused there.\n        if ($refusal === null && !empty(journalReportStateFlags($report)['shared'])) {\n            $refusal = 'This report\\'s Notes column is a Shared note (one note per row), so a bulk note would replace every row\\'s note. Edit the rows\\' notes in their cells instead.';\n        }\n        if ($refusal !== null) {\n            echo json_encode(array('status' => 'error', 'message' => $refusal));\n            exit;\n        }\n        if (journalEnsureFiledFor($report) === 'error') {\n",
+    "        // The journal must be on (2026-10-08), as the page only offers bulk notes then.\n        $refusal = journalToggleWriteRefusal($report, null, $currentUserKey, $isAdmin);\n        if ($refusal === null) $refusal = journalWriteKeyRefusal($report, $data);   // the page's key columns (2026-10-08)\n        // (2026-11-17, bulkshared) A Shared-note report keeps one note per row - its newest root: a bulk note became every\n        // shown row's note at once, replacing what each row held (in cells, copies, exports and emails). Refused there.\n        if ($refusal === null && !empty(journalReportStateFlags($report)['shared'])) {\n            $refusal = 'This report\\'s Notes column is a Shared note (one note per row), so a bulk note would replace every row\\'s note. Edit the rows\\' notes in their cells instead.';\n        }\n        if ($refusal !== null) {\n            echo json_encode(array('status' => 'error', 'message' => $refusal));\n            exit;\n        }\n        if (false) {\n"
    ]
   ],
   "must": [
@@ -5232,6 +5232,29 @@
   ],
   "must": [
    "SO-alias",
+   "SO-snippet",
+   "SO-format",
+   "SO-groupby"
+  ],
+  "scn": [
+   "srvo"
+  ]
+ },
+ "o-ps-ukey-current": {
+  "edits": [
+   [
+    "penumbra_search.php",
+    "    $u = (!preg_match('/[\\x80-\\xff]/', $s) || !function_exists('mb_strtoupper') || !preg_match('//u', $s)) ? strtoupper($s) : mb_strtoupper($s, 'UTF-8');\n",
+    "    $u = strtoupper($s);   // (mutant) ASCII-only, as before 4de8855\n"
+   ],
+   [
+    "journal_export.php",
+    "            foreach ($asciiForms($lbl) as $a) {\n",
+    "            foreach (array() as $a) {\n"
+   ]
+  ],
+  "must": [
+   "SO-alias",
    "SO-filter",
    "SO-snippet",
    "SO-format",
@@ -5251,6 +5274,29 @@
   ],
   "must": [
    "SO-alias",
+   "SO-snippet",
+   "SO-format",
+   "SO-groupby"
+  ],
+  "scn": [
+   "srvo"
+  ]
+ },
+ "o-ps-ukey-lower": {
+  "edits": [
+   [
+    "penumbra_search.php",
+    "    $u = (!preg_match('/[\\x80-\\xff]/', $s) || !function_exists('mb_strtoupper') || !preg_match('//u', $s)) ? strtoupper($s) : mb_strtoupper($s, 'UTF-8');\n",
+    "    $u = strtoupper($s);   // (mutant) ASCII-only, as before 4de8855\n"
+   ],
+   [
+    "journal_export.php",
+    "            if (function_exists('mb_strtolower')) $f[] = strtoupper(mb_strtolower($s, 'UTF-8'));\n",
+    ""
+   ]
+  ],
+  "must": [
+   "SO-alias",
    "SO-filter",
    "SO-snippet",
    "SO-format",
@@ -5262,6 +5308,27 @@
  },
  "o-je-alias-who": {
   "edits": [
+   [
+    "journal_export.php",
+    "                if (isset($outByKey[$tk]['by']) && $outByKey[$tk]['by'] === $u . ' BY') $pairs[$a . ' BY'] = $u . ' BY';\n",
+    ""
+   ]
+  ],
+  "must": [
+   "SO-alias",
+   "SO-groupby"
+  ],
+  "scn": [
+   "srvo"
+  ]
+ },
+ "o-ps-ukey-who": {
+  "edits": [
+   [
+    "penumbra_search.php",
+    "    $u = (!preg_match('/[\\x80-\\xff]/', $s) || !function_exists('mb_strtoupper') || !preg_match('//u', $s)) ? strtoupper($s) : mb_strtoupper($s, 'UTF-8');\n",
+    "    $u = strtoupper($s);   // (mutant) ASCII-only, as before 4de8855\n"
+   ],
    [
     "journal_export.php",
     "                if (isset($outByKey[$tk]['by']) && $outByKey[$tk]['by'] === $u . ' BY') $pairs[$a . ' BY'] = $u . ' BY';\n",
@@ -5777,6 +5844,51 @@
    "srvp"
   ]
  },
+ "p-mj-tcv-public": {
+  "edits": [
+   [
+    "manage_journal.php",
+    "    $authorized_list = trim(isset($report['AUTHORIZED']) ? $report['AUTHORIZED'] : '');\n    if (penumbraAuthListIsPublic($authorized_list)) return true;\n",
+    "    $authorized_list = trim(isset($report['AUTHORIZED']) ? $report['AUTHORIZED'] : '');\n"
+   ]
+  ],
+  "must": [
+   "SP-public"
+  ],
+  "scn": [
+   "srvp"
+  ]
+ },
+ "p-db-pub-whole": {
+  "edits": [
+   [
+    "db_connection.php",
+    "        foreach (explode(',', (string)$authorized_list) as $pnbAuthItem) {\n            if (strtolower(trim($pnbAuthItem)) === 'public') return true;\n        }\n        return false;\n",
+    "        return strtolower(trim((string)$authorized_list)) === 'public';   // (mutant) the whole list only, as before pubany\n"
+   ]
+  ],
+  "must": [
+   "SP-public"
+  ],
+  "scn": [
+   "srvp"
+  ]
+ },
+ "p-db-pub-substr": {
+  "edits": [
+   [
+    "db_connection.php",
+    "            if (strtolower(trim($pnbAuthItem)) === 'public') return true;\n",
+    "            if (strpos(strtolower($pnbAuthItem), 'public') !== false) return true;   // (mutant) a word that contains it\n"
+   ]
+  ],
+  "must": [
+   "SP-public"
+  ],
+  "scn": [
+   "srvp"
+  ]
+ },
  "p-mj-filename": {
   "edits": [
    [
@@ -6127,8 +6239,8 @@
   "edits": [
    [
     "penumbra_search.php",
-    "                    if ($jSkip && isset($jSkip[strtoupper((string)$colName)])) continue;   // the journal's columns (2026-10-09)\n                    $cellText = _search_get_cell_value($colName, $rowUpper);\n                    if (php_test_search_condition($part['op']",
-    "                    $cellText = _search_get_cell_value($colName, $rowUpper);\n                    if (php_test_search_condition($part['op']"
+    "                    if ($jSkip && isset($jSkip[strtoupper((string)$colName)])) continue;   // the journal's columns (2026-10-09)\n                    // (apibatch5 #3) a bare comparison (> 5000) is not about the row's number, as on the page (main.js,\n",
+    "                    // (apibatch5 #3) a bare comparison (> 5000) is not about the row's number, as on the page (main.js,\n"
    ]
   ],
   "must": [
@@ -6277,8 +6389,23 @@
   "edits": [
    [
     "index.php",
-    "                    $state['groupBy'] = journalExportToggleGroupBy($state['groupBy'], $journal_toggle_resolver);\n",
+    "                    $pnbGName = journalExportToggleGroupBy($pnbGName, $journal_toggle_resolver);\n",
     ""
+   ]
+  ],
+  "must": [
+   "W-q-api"
+  ],
+  "scn": [
+   "wireq"
+  ]
+ },
+ "q-ix-group-raw": {
+  "edits": [
+   [
+    "index.php",
+    "                    if (strtoupper((string)$pnbK) === strtoupper((string)$pnbGName)) { $pnbHit = $pnbK; break; }\n",
+    "                    if (strtoupper((string)$pnbK) === strtoupper((string)$pnbGc)) { $pnbHit = $pnbK; break; }\n"
    ]
   ],
   "must": [
@@ -6292,8 +6419,38 @@
   "edits": [
    [
     "index.php",
-    "                        if (isset($toggle_group_names[strtoupper((string)$actual_group_key)])) $val = ((string)$val === '1') ? 'Checked' : 'Unchecked';\n",
+    "                        if (isset($pnbToggleNames[strtoupper((string)$k)])) return ((string)$v === '1') ? 'Checked' : 'Unchecked';\n",
     ""
+   ]
+  ],
+  "must": [
+   "W-q-api"
+  ],
+  "scn": [
+   "wireq"
+  ]
+ },
+ "q-ix-label-names": {
+  "edits": [
+   [
+    "index.php",
+    "                        foreach ($journal_toggle_resolver['colNames'] as $tgn) $pnbToggleNames[strtoupper((string)$tgn)] = true;\n",
+    ""
+   ]
+  ],
+  "must": [
+   "W-q-api"
+  ],
+  "scn": [
+   "wireq"
+  ]
+ },
+ "q-ix-label-given": {
+  "edits": [
+   [
+    "index.php",
+    "$pnbGSort, $pnbLabelFn,\n",
+    "$pnbGSort, null,\n"
    ]
   ],
   "must": [
@@ -6801,6 +6958,21 @@
    "srvt"
   ]
  },
+ "t-sr-memo-reset": {
+  "edits": [
+   [
+    "schedule_runner.php",
+    "                    $jtResolverMemo = array();   // one marks read for every recipient's re-run (2026-10-09, C8)\n",
+    ""
+   ]
+  ],
+  "must": [
+   "ST-c8-memo-wire"
+  ],
+  "scn": [
+   "srvt"
+  ]
+ },
  "t-je-upper-cache": {
   "edits": [
    [
@@ -6821,8 +6993,8 @@
   "edits": [
    [
     "js/penumbra_journal.js",
-    "        }).fail(function (xhr) {\n            status('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not save the note. Please try again.')), 'error');\n",
-    "        }).fail(function (xhr) {\n            status('<strong>Error:</strong> Could not save the note. Please try again.', 'error');\n"
+    "            status('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not save the note. Please try again.')), 'error');\n        }).always(function () {\n            _postInFlight = false;\n            $btn.prop('disabled', false).text('Post Note');\n",
+    "            status('<strong>Error:</strong>  Could not save the note. Please try again.', 'error');\n        }).always(function () {\n            _postInFlight = false;\n            $btn.prop('disabled', false).text('Post Note');\n"
    ]
   ],
   "must": [
@@ -6836,8 +7008,8 @@
   "edits": [
    [
     "js/penumbra_journal.js",
-    "        if (file && file.size > 5 * 1024 * 1024) { status('The file is too large (max 5 MB).', 'error'); return; }\n        if (noteChars(text) > NOTE_MAX_CHARS) {\n",
-    "        if (file && file.size > 5 * 1024 * 1024) { status('The file is too large (max 5 MB).', 'error'); return; }\n        if (false) {\n"
+    "        if (tooManyMentions(text)) return;   // (2026-11-18, mentioncap) refused before it is sent: the text stays\n        if (noteChars(text) > NOTE_MAX_CHARS) {\n",
+    "        if (tooManyMentions(text)) return;   // (2026-11-18, mentioncap) refused before it is sent: the text stays\n        if (false) {\n"
    ]
   ],
   "must": [
@@ -6851,8 +7023,8 @@
   "edits": [
    [
     "js/penumbra_journal.js",
-    "            if (xhr && xhr.status === 404) { loadNotes(false); if (rowish) rowNotesChanged(); }\n",
-    ""
+    "            if (xhr && (xhr.status === 404 || xhr.status === 409)) { loadNotes(false); if (rowish) rowNotesChanged(); }\n",
+    "            if (xhr && (xhr.status === 409)) { loadNotes(false); if (rowish) rowNotesChanged(); }\n"
    ]
   ],
   "must": [
@@ -6881,8 +7053,8 @@
   "edits": [
    [
     "js/main.js",
-    "                $status.attr('data-kind', 'error').text(journalFailText(xhr, 'Could not save the note. Please try again.'));\n            }).always(function () {\n                $panel.removeData('postInFlight');\n",
-    "                $status.attr('data-kind', 'error').text('Could not save the note. Please try again.');\n            }).always(function () {\n                $panel.removeData('postInFlight');\n"
+    "                $status.attr('data-kind', 'error').text(journalFailText(xhr, 'Could not save the note. Please try again.'));\n                _pgLost(journalFailText(xhr, 'Could not save the note.'));   // (postgone)\n",
+    "                $status.attr('data-kind', 'error').text('Could not save the note. Please try again.');\n                _pgLost(journalFailText(xhr, 'Could not save the note.'));   // (postgone)\n"
    ]
   ],
   "must": [
@@ -6911,8 +7083,8 @@
   "edits": [
    [
     "js/main.js",
-    "                if (xhr && xhr.status === 404 && window.Penumbra.loadJournalRowNotes) reload();   // gone already: catch up\n",
-    ""
+    "                if (xhr && (xhr.status === 404 || xhr.status === 409) && window.Penumbra.loadJournalRowNotes) reload();   // gone already, or replied to since (delnew): catch up\n",
+    "                if (xhr && (xhr.status === 409) && window.Penumbra.loadJournalRowNotes) reload();   // gone already, or replied to since (delnew): catch up\n"
    ]
   ],
   "must": [
@@ -7017,8 +7189,8 @@
   "edits": [
    [
     "js/main.js",
-    "                $status.attr('data-kind', (un || off) ? 'warn' : 'success').text(said.join(' '));\n",
-    ""
+    "                $status.attr('data-kind', (un || off) ? 'warn' : 'success').text(said.join(' '));\n                if (_pgPrivOff) $status.attr('data-kind', 'warn');   // (replypriv)\n",
+    "                if (_pgPrivOff) $status.attr('data-kind', 'warn');   // (replypriv)\n"
    ]
   ],
   "must": [

@@ -6,9 +6,21 @@ function _sr_resolve_keyword_date($raw) {
     if ($trimVal === '') return null;
     if (preg_match('/^(?:SYSDATE|NOW|TODAY)(?:\(\))?\s*([+-]\s*\d+)?$/i', $trimVal, $dateMatch)) {
         $dateOffset = isset($dateMatch[1]) ? (int)str_replace(' ', '', $dateMatch[1]) : 0;
-        return strtoupper(date('d-M-y', strtotime("{$dateOffset} days")));
+        return _sr_oracle_date(strtotime("{$dateOffset} days"));
     }
     return null;
+}
+}
+
+if (!function_exists('_sr_oracle_date')) {
+function _sr_oracle_date($ts, $typed = null) {
+    if (function_exists('penumbraOracleDateLiteral')) return penumbraOracleDateLiteral($ts, $typed);
+    $y = (int)date('Y', $ts);
+    if ($y >= 1950 && $y <= 2049) return strtoupper(date('d-M-y', $ts));
+    if ($typed !== null && preg_match('/[^0-9]\d{2}\s*$/', (string)$typed) && !preg_match('/\d{3}/', (string)$typed)) {
+        return strtoupper(date('d-M-y', $ts));
+    }
+    return strtoupper(date('d-M-Y', $ts));
 }
 }
 
@@ -46,9 +58,9 @@ function _sr_resolve_relative_date($raw, $type = null) {
         $fyStartYear = $curFYStartYear + $fyRel;
         $fyMode = isset($fy[1]) ? strtolower($fy[1]) : '';
         if ($fyMode === 'first') {
-            return strtoupper(date('d-M-y', mktime(0, 0, 0, $FY_START_MONTH, 1, $fyStartYear)));
+            return _sr_oracle_date(mktime(0, 0, 0, $FY_START_MONTH, 1, $fyStartYear));
         } elseif ($fyMode === 'last') {
-            return strtoupper(date('d-M-y', mktime(0, 0, 0, $FY_START_MONTH, 0, $fyStartYear + 1)));
+            return _sr_oracle_date(mktime(0, 0, 0, $FY_START_MONTH, 0, $fyStartYear + 1));
         }
         return (string)($fyStartYear + 1);
     }
@@ -95,7 +107,7 @@ function _sr_resolve_relative_date($raw, $type = null) {
                     if ($flQ > 12) { $flQ -= 12; $flY += 1; }
                     $flTs = ($flEdge === 'first') ? mktime(0, 0, 0, $flQ, 1, $flY) : mktime(0, 0, 0, $flQ + 3, 0, $flY);
                 }
-                return strtoupper(date('d-M-y', $flTs));
+                return _sr_oracle_date($flTs);
             }
             // (2026-11-19, promptfix2 A3/C7) "N days|weeks|months|years ago|ahead|from now|from today" counted here as
             // moment counts it in the browser: a month or year step keeps the day number, CLAMPED to the target
@@ -112,7 +124,7 @@ function _sr_resolve_relative_date($raw, $type = null) {
                     $nuY = intdiv($nuK, 12); $nuM = $nuK % 12 + 1;
                     $nuTs = mktime(0, 0, 0, $nuM, min($nuD, (int)date('t', mktime(0, 0, 0, $nuM, 1, $nuY))), $nuY);
                 }
-                return strtoupper(date('d-M-y', $nuTs));
+                return _sr_oracle_date($nuTs);
             }
             // Normalize: strip a trailing "from today"/"from now"
             // (e.g. "3 years ago from today" -> "3 years ago")
@@ -125,7 +137,7 @@ function _sr_resolve_relative_date($raw, $type = null) {
                 // back as today's date, so an ID answer filtered on a date in the email.
                 $dp = date_parse($strtotimeVal);
                 if ($dp['year'] !== false || $dp['month'] !== false || $dp['day'] !== false || !empty($dp['relative'])) {
-                    return strtoupper(date('d-M-y', $ts));
+                    return _sr_oracle_date($ts, $strtotimeVal);   // (apibatch N1) as typed: a two-digit year stays two
                 }
             }
         }
@@ -190,7 +202,7 @@ function php_parse_search_query($query, $columns) {
     $pqUnread = function_exists('journalUnreadCols') ? journalUnreadCols() : array();
     if ($pqUnread) {
         $pqHave = array();
-        foreach ($columns as $c) $pqHave[strtoupper((string)$c)] = true;
+        foreach ($columns as $c) $pqHave[_search_ukey((string)$c)] = true;
         foreach (array_keys($pqUnread) as $u) {
             if (isset($pqHave[(string)$u])) unset($pqUnread[$u]); else $columns[] = (string)$u;
         }
@@ -199,22 +211,25 @@ function php_parse_search_query($query, $columns) {
     // --- Build column map (uppercase key → original name), sorted longest-first ---
     $columnMap = array();
     foreach ($columns as $c) {
-        $columnMap[strtoupper($c)] = $c;
+        $columnMap[_search_ukey($c)] = $c;
     }
     $columnKeys = array_keys($columnMap);
     usort($columnKeys, '_search_sort_by_length_desc');
 
     // --- Space operators only OUTSIDE protected delimiters ---
     // Regex matches: //exact//, !/regex/flags, /regex/flags, "quoted", 'quoted', or bare operators
+    // (apibatch5 #12) //...// ends at the // with a space, a ")" or the end after it, as on the page (main.js,
+    // slashval): a value holding // itself (URL = //http://a.b/x//) was cut at its own slashes and matched no row.
+    // The same in the tokenizer below.
     $processedQuery = preg_replace_callback(
-        '#(//.*?//|!?/(?:\\\\/|[^/])+/[iI]?|"[^"]*"|\'[^\']*\')|(>=|<=|<>|!=|==|>|<|=)#',
+        '#(//.*?//(?=[\\s)]|$)|!?/(?:\\\\/|[^/])+/[iI]?|"[^"]*"|\'[^\']*\')|(>=|<=|<>|!=|==|>|<|=)#',
         '_search_space_operators_callback',
         $query
     );
 
     // --- Tokenize ---
     // Match: {COLUMN}, //exact//, !/regex/, /regex/, "quoted", 'quoted', or non-whitespace
-    preg_match_all('#\\{[^}]+\\}|//.*?//|!?/.*?/[iI]?|"[^"]+"|\'[^\']+\'|\\S+#', $processedQuery, $matches);
+    preg_match_all('#\\{[^}]+\\}|//.*?//(?=[\\s)]|$)|!?/.*?/[iI]?|"[^"]+"|\'[^\']+\'|\\S+#', $processedQuery, $matches);
     $tokens = isset($matches[0]) ? $matches[0] : array();
 
     // The word operator in any case (`TITLE Contains grant`), like the browser.
@@ -306,7 +321,7 @@ function php_parse_search_query($query, $columns) {
 
         // --- 1. Check for {COLUMN} syntax ---
         if (substr($firstToken, 0, 1) === '{' && substr($firstToken, -1) === '}') {
-            $colNameRaw = strtoupper(preg_replace('/^\\{\\s*[\'"]?|[\'"]?\\s*\\}$/', '', $firstToken));
+            $colNameRaw = _search_ukey(preg_replace('/^\\{\\s*[\'"]?|[\'"]?\\s*\\}$/', '', $firstToken));
 
             $operatorToken = ($ctLen > 1) ? $currentTokens[1] : null;
             $valueToken = ($ctLen > 2) ? $currentTokens[2] : null;
@@ -358,7 +373,7 @@ function php_parse_search_query($query, $columns) {
             $fFirst = substr($firstToken, 0, 1);
             $fLast  = substr($firstToken, -1);
             if (($fFirst === "'" && $fLast === "'") || ($fFirst === '"' && $fLast === '"')) {
-                $unquotedCol = strtoupper(substr($firstToken, 1, -1));
+                $unquotedCol = _search_ukey(substr($firstToken, 1, -1));
                 if (isset($columnMap[$unquotedCol])) {
                     $operatorToken = ($ctLen > 1) ? $currentTokens[1] : null;
                     $valueToken = ($ctLen > 2) ? $currentTokens[2] : null;
@@ -387,7 +402,21 @@ function php_parse_search_query($query, $columns) {
 
         // --- 1c. Special handling for # (row number) column ---
         // Must be checked before standard column detection (mirrors JS parseAdvancedQuery)
+        // (apibatch5 #12) ...unless the words after it name a column that starts with "# " (# of Awards), as on the
+        // page (main.js, hashcol): "# OF AWARDS = 5" was read as row number "OF" and found no row. Step 2 reads the name.
+        $hashCol = false;
         if ($condition === null && $firstToken === '#') {
+            foreach ($columnKeys as $hcKey) {
+                $hcWords = explode(' ', $hcKey);
+                if (count($hcWords) < 2 || $hcWords[0] !== '#' || count($hcWords) > $ctLen) continue;
+                $hashCol = true;
+                foreach ($hcWords as $hcJ => $hcWord) {
+                    if (_search_ukey(preg_replace('/^[\'"]|[\'"]$/', '', $currentTokens[$hcJ])) !== $hcWord) { $hashCol = false; break; }
+                }
+                if ($hashCol) break;
+            }
+        }
+        if ($condition === null && $firstToken === '#' && !$hashCol) {
             $operatorToken = ($ctLen > 1) ? $currentTokens[1] : null;
             $valueToken = ($ctLen > 2) ? $currentTokens[2] : null;
             $opKey = ($operatorToken !== null) ? _search_find_op_key($operatorToken, $operatorKeys) : null;
@@ -415,7 +444,7 @@ function php_parse_search_query($query, $columns) {
                 } else {
                     for ($j = 0; $j < $colWordCount; $j++) {
                         $cleaned = preg_replace('/^[\'"]|[\'"]$/', '', $currentTokens[$j]);
-                        if (strtoupper($cleaned) !== $colKeyWords[$j]) {
+                        if (_search_ukey($cleaned) !== $colKeyWords[$j]) {
                             $match = false;
                             break;
                         }
@@ -475,6 +504,18 @@ function php_parse_search_query($query, $columns) {
                 );
                 $pos += 3;
             }
+            // 3b-0. (apibatch5 #3) AMOUNT >= 1000 and <= 2000: a < or > comparison with no column, joined by AND to a < or >
+            // comparison on a column, is that column's second bound, as on the page (main.js, rangeshort). It was a
+            // global term, tested against every column - the row number among them - so the bound kept nearly every row.
+            elseif ($isPart1Op !== null && $part2 !== null && preg_match('/^[<>]=?$/D', $operators[$isPart1Op])
+                    && ($rsN = count($queryTree)) >= 2
+                    && $queryTree[$rsN - 1]['type'] === 'logical' && $queryTree[$rsN - 1]['op'] === 'and'
+                    && $queryTree[$rsN - 2]['type'] === 'condition' && isset($queryTree[$rsN - 2]['column'])
+                    && (string)$queryTree[$rsN - 2]['column'] !== '' && preg_match('/^[<>]=?$/D', (string)$queryTree[$rsN - 2]['op'])) {
+                $condition = array('type' => 'condition', 'column' => $queryTree[$rsN - 2]['column'], 'op' => $operators[$isPart1Op], 'value' => $part2);
+                if (isset($queryTree[$rsN - 2]['bucket'])) $condition['bucket'] = $queryTree[$rsN - 2]['bucket'];
+                $pos += 2;
+            }
             // 3b. Operator-first global (e.g., "= value", "!= value")
             elseif ($isPart1Op !== null && $part2 !== null) {
                 $condition = array(
@@ -495,6 +536,13 @@ function php_parse_search_query($query, $columns) {
             }
         }
 
+        // (apibatch5 #12) STATUS empty, with no operator, read as "contains", and the word empty on that side of the
+        // test means NOT empty: the filter kept exactly the rows it was typed to leave out. A column followed by the
+        // bare word is the column's blank cells, as STATUS = empty - the page's rule (main.js, emptyword).
+        if ($condition !== null && $condition['type'] === 'condition' && $condition['op'] === 'contains'
+                && preg_match('/^empty$/iD', (string)$condition['value'])) {
+            $condition['op'] = '=';
+        }
         // Only add conditions with non-empty values
         if ($condition !== null && isset($condition['value']) && trim($condition['value']) !== '') {
             $queryTree[] = $condition;
@@ -733,9 +781,13 @@ function php_evaluate_search_row($row, $parsedQuery, $columns, $requireRowMatch 
 if (!function_exists('_php_evaluate_search_row_with_virtual')) {
 function _php_evaluate_search_row_with_virtual($row, $parsedQuery, $columns, $virtualCols) {
     // Build a case-insensitive lookup map of the row
+    // (apibatch6 #34c) keyed as JavaScript upper-cases a name (_search_ukey: "A\u{f1}o" is "A\u{d1}O"); one answer
+    // per distinct name, kept across rows
+    static $ukeys = array();
+    if (count($ukeys) > 5000) $ukeys = array();
     $rowUpper = array();
     foreach ($row as $k => $v) {
-        $rowUpper[strtoupper($k)] = $v;
+        $rowUpper[isset($ukeys[$k]) ? $ukeys[$k] : ($ukeys[$k] = _search_ukey($k))] = $v;
     }
 
     $results = array();
@@ -764,14 +816,23 @@ function _php_evaluate_search_row_with_virtual($row, $parsedQuery, $columns, $vi
             $isNegation = ($part['op'] === '!=' || $part['op'] === '<>' || $part['op'] === '!/');
             $jSkip = _search_journal_skip();
 
+            $shownFn = _search_shown_fn();   // (apibatch6 #8b) the caller's display formats, or null
             if ($isNegation) {
                 // Negation: row matches only if NO column matches the positive version
                 $positiveOp = ($part['op'] === '!/') ? 'contains' : '=';
                 $anyMatched = false;
                 foreach ($columns as $colName) {
                     if ($jSkip && isset($jSkip[strtoupper((string)$colName)])) continue;   // the journal's columns (2026-10-09)
-                    $cellText = _search_get_cell_value($colName, $rowUpper);
-                    if (php_test_search_condition($positiveOp, $part['value'], $cellText, $row, $columns)) {
+                    // (apibatch5 #12) a nested table's cell without its sub-column names (_search_no_keys);
+                    // (apibatch5 #2) the last argument: a bare term is text, never a number range
+                    $cellText = _search_no_keys(_search_get_cell_value($colName, $rowUpper));
+                    if (php_test_search_condition($positiveOp, $part['value'], $cellText, $row, $columns, true)) {
+                        $anyMatched = true;
+                        break;
+                    }
+                    // (apibatch6 #8b) ...nor what a formatted column shows for it (main.js _epqShown, fmtsearch)
+                    if ($shownFn !== null && ($_sh = _search_shown($shownFn, $colName, $cellText)) !== null
+                            && php_test_search_condition($positiveOp, $part['value'], $_sh, $row, $columns, true)) {
                         $anyMatched = true;
                         break;
                     }
@@ -780,7 +841,7 @@ function _php_evaluate_search_row_with_virtual($row, $parsedQuery, $columns, $vi
                 if (!$anyMatched && !empty($virtualCols)) {
                     foreach ($virtualCols as $vColValues) {
                         foreach ($vColValues as $vVal) {
-                            if (php_test_search_condition($positiveOp, $part['value'], $vVal, $row, $columns)) {
+                            if (php_test_search_condition($positiveOp, $part['value'], $vVal, $row, $columns, true)) {
                                 $anyMatched = true;
                                 break 2;
                             }
@@ -790,7 +851,7 @@ function _php_evaluate_search_row_with_virtual($row, $parsedQuery, $columns, $vi
                 // ...nor the row's notes (2026-10-14).
                 $_sn = _search_notes_col();
                 if (!$anyMatched && $_sn && isset($rowUpper[$_sn['name']]) && (string)$rowUpper[$_sn['name']] !== ''
-                        && php_test_search_condition($positiveOp === '=' ? 'contains' : $positiveOp, $part['value'], (string)$rowUpper[$_sn['name']], $row, $columns)) {
+                        && php_test_search_condition($positiveOp === '=' ? 'contains' : $positiveOp, $part['value'], (string)$rowUpper[$_sn['name']], $row, $columns, true)) {
                     $anyMatched = true;
                 }
                 $matched = !$anyMatched;
@@ -798,8 +859,21 @@ function _php_evaluate_search_row_with_virtual($row, $parsedQuery, $columns, $vi
                 // Positive: row matches if ANY column matches
                 foreach ($columns as $colName) {
                     if ($jSkip && isset($jSkip[strtoupper((string)$colName)])) continue;   // the journal's columns (2026-10-09)
-                    $cellText = _search_get_cell_value($colName, $rowUpper);
-                    if (php_test_search_condition($part['op'], $part['value'], $cellText, $row, $columns)) {
+                    // (apibatch5 #3) a bare comparison (> 5000) is not about the row's number, as on the page (main.js,
+                    // rangeshort): it kept rows by their place in the list. "# > 3" still reads the row number.
+                    if ($colName === '#' && ($part['op'] === '>' || $part['op'] === '<' || $part['op'] === '>=' || $part['op'] === '<=')) continue;
+                    // (apibatch5 #12) a nested table's cell without its sub-column names: the cell's text is the table's
+                    // JSON, so a word that is part of a name (amount, state, "tate") kept every row holding a nested table.
+                    // (apibatch5 #2) the last argument: a bare term is text, never a number range
+                    $cellText = _search_no_keys(_search_get_cell_value($colName, $rowUpper));
+                    if (php_test_search_condition($part['op'], $part['value'], $cellText, $row, $columns, true)) {
+                        $matched = true;
+                        break;
+                    }
+                    // (apibatch6 #8b) ...or what a formatted column shows for it (main.js _epqShown, fmtsearch): a
+                    // date stored 01-JUL-26 and shown 2026-07-01, a currency shown $1,234.50
+                    if ($shownFn !== null && ($_sh = _search_shown($shownFn, $colName, $cellText)) !== null
+                            && php_test_search_condition($part['op'], $part['value'], $_sh, $row, $columns, true)) {
                         $matched = true;
                         break;
                     }
@@ -808,7 +882,7 @@ function _php_evaluate_search_row_with_virtual($row, $parsedQuery, $columns, $vi
                 if (!$matched && !empty($virtualCols)) {
                     foreach ($virtualCols as $vColValues) {
                         foreach ($vColValues as $vVal) {
-                            if (php_test_search_condition($part['op'], $part['value'], $vVal, $row, $columns)) {
+                            if (php_test_search_condition($part['op'], $part['value'], $vVal, $row, $columns, true)) {
                                 $matched = true;
                                 break 2;
                             }
@@ -818,7 +892,7 @@ function _php_evaluate_search_row_with_virtual($row, $parsedQuery, $columns, $vi
                 // ...and the row's notes (2026-10-14): a word anywhere in them ("=" is "contains" there).
                 $_sn = _search_notes_col();
                 if (!$matched && $_sn && isset($rowUpper[$_sn['name']]) && (string)$rowUpper[$_sn['name']] !== ''
-                        && php_test_search_condition($part['op'] === '=' ? 'contains' : $part['op'], $part['value'], (string)$rowUpper[$_sn['name']], $row, $columns)) {
+                        && php_test_search_condition($part['op'] === '=' ? 'contains' : $part['op'], $part['value'], (string)$rowUpper[$_sn['name']], $row, $columns, true)) {
                     $matched = true;
                 }
             }
@@ -830,13 +904,15 @@ function _php_evaluate_search_row_with_virtual($row, $parsedQuery, $columns, $vi
                 continue;
             }
             $colName = preg_replace('/^\\{\\s*[\'"]?|[\'"]?\\s*\\}$/', '', $part['column']);
-            $upperCol = strtoupper($colName);
+            $upperCol = _search_ukey($colName);   // (apibatch6 #34c) the row's key, as JavaScript upper-cases it
+            // ...a nested sub-column's: strtoupper, as _search_get_virtual_columns keys them (schedule_runner reads them so)
+            $upperVCol = strtoupper($colName);
 
             // Virtual columns take priority over main columns (matches JS behavior)
-            if (!empty($virtualCols) && isset($virtualCols[$upperCol])) {
+            if (!empty($virtualCols) && isset($virtualCols[$upperVCol])) {
                 // ANY nested value satisfies a positive condition; != <> !/ hold only when NO value satisfies the
                 // positive form (jsonsweep N3, _search_nested_match)
-                $matched = _search_nested_match($part['op'], $part['value'], $virtualCols[$upperCol], $row, $columns);
+                $matched = _search_nested_match($part['op'], $part['value'], $virtualCols[$upperVCol], $row, $columns);
             } elseif (($_snc = _search_notes_col()) && $upperCol === $_snc['name']) {
                 // The journal's Notes (2026-10-14): the count or the text, as on the page.
                 $matched = _search_notes_condition($part, $rowUpper, $row, $columns);
@@ -1329,7 +1405,10 @@ function _search_get_structured_virtual_data($row) {
 
 if (!function_exists('_search_get_cell_value')) {
 function _search_get_cell_value($colName, $rowUpper) {
+    // (apibatch6 #34c) ...or, for a name past ASCII, as JavaScript upper-cases it (_search_ukey: the search's own rows);
+    // a map keyed by strtoupper (the runner's _cf_get_cell_value) still finds it by that key
     $key = strtoupper($colName);
+    if (!isset($rowUpper[$key]) && preg_match('/[\x80-\xff]/', (string)$colName)) $key = _search_ukey($colName);
     $raw = _search_decode_entities(isset($rowUpper[$key]) ? (string)$rowUpper[$key] : '');
 
     // Strip @@HTML prefix
@@ -1342,6 +1421,84 @@ function _search_get_cell_value($colName, $rowUpper) {
         $raw = preg_replace('/<[^>]*>/', '', $raw);
     }
     return _search_js_trim($raw);
+}
+}
+
+if (!function_exists('_search_ukey')) {
+function _search_ukey($s) {
+    static $memo = array();
+    $s = (string)$s;
+    if (isset($memo[$s])) return $memo[$s];   // a row's keys, once per row: the hot path
+    $u = (!preg_match('/[\x80-\xff]/', $s) || !function_exists('mb_strtoupper') || !preg_match('//u', $s)) ? strtoupper($s) : mb_strtoupper($s, 'UTF-8');
+    if (count($memo) >= 5000) $memo = array();
+    $memo[$s] = $u;
+    return $u;
+}
+}
+
+if (!function_exists('_search_shown_fn')) {
+function _search_shown_fn() {
+    return (isset($GLOBALS['pnbSearchShownFn']) && is_callable($GLOBALS['pnbSearchShownFn'])) ? $GLOBALS['pnbSearchShownFn'] : null;
+}
+}
+
+if (!function_exists('_search_shown')) {
+function _search_shown($fn, $colName, $cellText) {
+    $raw = (string)$cellText;
+    if ($raw === '') return null;
+    try {
+        $shown = call_user_func($fn, (string)$colName, $raw);
+    } catch (\Throwable $e) {
+        return null;
+    }
+    if ($shown === null || !is_scalar($shown) || is_bool($shown)) return null;
+    $shown = (string)$shown;
+    return ($shown !== $raw) ? $shown : null;
+}
+}
+
+if (!function_exists('_search_no_keys')) {
+function _search_no_keys($raw) {
+    static $memo = array();
+    $raw = (string)$raw;
+    $p = strpos($raw, '@@JSON');
+    if ($p === false) return $raw;
+    if (isset($memo[$raw])) return $memo[$raw];
+    $d = json_decode(substr($raw, $p + 6), true);
+    if ($d !== null || json_last_error() === JSON_ERROR_NONE) {
+        $vals = array();
+        _search_no_keys_walk($d, $vals);
+        $out = substr($raw, 0, $p) . implode(" \n ", $vals);
+    } else {
+        $out = preg_replace('/"(?:[^"\\\\]|\\\\.)*+"\s*:/', '', $raw);
+        if ($out === null) $out = $raw;
+    }
+    if (count($memo) >= 200) $memo = array();   // a row's cells for the search's next term; nested cells are long
+    $memo[$raw] = $out;
+    return $out;
+}
+}
+
+if (!function_exists('_search_no_keys_walk')) {
+function _search_no_keys_walk($v, &$vals) {
+    if ($v === null) return;
+    if (is_array($v)) {
+        foreach ($v as $item) _search_no_keys_walk($item, $vals);
+        return;
+    }
+    $sv = _search_js_string($v);
+    $vals[] = (strpos($sv, '@@JSON') !== false) ? _search_no_keys($sv) : $sv;
+}
+}
+
+if (!function_exists('_search_regex_utf8')) {
+function _search_regex_utf8($rx) {
+    static $memo = array();
+    if (!isset($memo[$rx])) {
+        if (count($memo) >= 500) $memo = array();
+        $memo[$rx] = (@preg_match($rx . 'u', '') === false) ? 0 : (preg_match('/[\x80-\xff]/', $rx) ? 2 : 1);
+    }
+    return $memo[$rx];
 }
 }
 
@@ -1507,17 +1664,66 @@ function _search_js_trim($s) {
 }
 }
 
+if (!function_exists('penumbra_fold')) {
+function penumbra_fold($s) {
+    static $map = null;
+    $s = strtolower((string)$s);
+    if (!preg_match('/[\x80-\xff]/', $s)) return $s;
+    if ($map === null) {
+        $map = array();
+        $ch = preg_split('//u', "\u{c0}a\u{c1}a\u{c2}a\u{c3}a\u{c4}a\u{c5}a\u{c6}\u{e6}\u{c7}c\u{c8}e\u{c9}e\u{ca}e\u{cb}e\u{cc}i\u{cd}i\u{ce}i\u{cf}i\u{d0}d\u{d1}n\u{d2}o\u{d3}o\u{d4}o\u{d5}o\u{d6}o\u{d8}o\u{d9}u\u{da}u\u{db}u\u{dc}u\u{dd}y\u{de}\u{fe}\u{e0}a\u{e1}a\u{e2}a\u{e3}a\u{e4}a\u{e5}a\u{e7}c\u{e8}e\u{e9}e\u{ea}e\u{eb}e\u{ec}i\u{ed}i\u{ee}i\u{ef}i\u{f0}d\u{f1}n\u{f2}o\u{f3}o\u{f4}o\u{f5}o\u{f6}o\u{f8}o\u{f9}u\u{fa}u\u{fb}u\u{fc}u\u{fd}y\u{ff}y\u{100}a\u{101}a\u{102}a\u{103}a\u{104}a\u{105}a\u{106}c\u{107}c\u{108}c\u{109}c\u{10a}c\u{10b}c\u{10c}c\u{10d}c\u{10e}d\u{10f}d\u{110}d\u{111}d\u{112}e\u{113}e\u{114}e\u{115}e\u{116}e\u{117}e\u{118}e\u{119}e\u{11a}e\u{11b}e\u{11c}g\u{11d}g\u{11e}g\u{11f}g\u{120}g\u{121}g\u{122}g\u{123}g\u{124}h\u{125}h\u{126}h\u{127}h\u{128}i\u{129}i\u{12a}i\u{12b}i\u{12c}i\u{12d}i\u{12e}i\u{12f}i\u{131}i\u{132}\u{133}\u{134}j\u{135}j\u{136}k\u{137}k\u{139}l\u{13a}l\u{13b}l\u{13c}l\u{13d}l\u{13e}l\u{13f}\u{140}\u{141}l\u{142}l\u{143}n\u{144}n\u{145}n\u{146}n\u{147}n\u{148}n\u{14a}\u{14b}\u{14c}o\u{14d}o\u{14e}o\u{14f}o\u{150}o\u{151}o\u{152}\u{153}\u{154}r\u{155}r\u{156}r\u{157}r\u{158}r\u{159}r\u{15a}s\u{15b}s\u{15c}s\u{15d}s\u{15e}s\u{15f}s\u{160}s\u{161}s\u{162}t\u{163}t\u{164}t\u{165}t\u{166}t\u{167}t\u{168}u\u{169}u\u{16a}u\u{16b}u\u{16c}u\u{16d}u\u{16e}u\u{16f}u\u{170}u\u{171}u\u{172}u\u{173}u\u{174}w\u{175}w\u{176}y\u{177}y\u{178}y\u{179}z\u{17a}z\u{17b}z\u{17c}z\u{17d}z\u{17e}z\u{181}\u{253}\u{182}\u{183}\u{184}\u{185}\u{186}\u{254}\u{187}\u{188}\u{189}\u{256}\u{18a}\u{257}\u{18b}\u{18c}\u{18e}\u{1dd}\u{18f}\u{259}\u{190}\u{25b}\u{191}\u{192}\u{193}\u{260}\u{194}\u{263}\u{196}\u{269}\u{197}\u{268}\u{198}\u{199}\u{19c}\u{26f}\u{19d}\u{272}\u{19f}\u{275}\u{1a0}o\u{1a1}o\u{1a2}\u{1a3}\u{1a4}\u{1a5}\u{1a6}\u{280}\u{1a7}\u{1a8}\u{1a9}\u{283}\u{1ac}\u{1ad}\u{1ae}\u{288}\u{1af}u\u{1b0}u\u{1b1}\u{28a}\u{1b2}\u{28b}\u{1b3}\u{1b4}\u{1b5}\u{1b6}\u{1b7}\u{292}\u{1b8}\u{1b9}\u{1bc}\u{1bd}\u{1c4}\u{1c6}\u{1c5}\u{1c6}\u{1c7}\u{1c9}\u{1c8}\u{1c9}\u{1ca}\u{1cc}\u{1cb}\u{1cc}\u{1cd}a\u{1ce}a\u{1cf}i\u{1d0}i\u{1d1}o\u{1d2}o\u{1d3}u\u{1d4}u\u{1d5}u\u{1d6}u\u{1d7}u\u{1d8}u\u{1d9}u\u{1da}u\u{1db}u\u{1dc}u\u{1de}a\u{1df}a\u{1e0}a\u{1e1}a\u{1e2}\u{e6}\u{1e3}\u{e6}\u{1e4}\u{1e5}\u{1e6}g\u{1e7}g\u{1e8}k\u{1e9}k\u{1ea}o\u{1eb}o\u{1ec}o\u{1ed}o\u{1ee}\u{292}\u{1ef}\u{292}\u{1f0}j\u{1f1}\u{1f3}\u{1f2}\u{1f3}\u{1f4}g\u{1f5}g\u{1f6}\u{195}\u{1f7}\u{1bf}\u{1f8}n\u{1f9}n\u{1fa}a\u{1fb}a\u{1fc}\u{e6}\u{1fd}\u{e6}\u{1fe}o\u{1ff}o\u{200}a\u{201}a\u{202}a\u{203}a\u{204}e\u{205}e\u{206}e\u{207}e\u{208}i\u{209}i\u{20a}i\u{20b}i\u{20c}o\u{20d}o\u{20e}o\u{20f}o\u{210}r\u{211}r\u{212}r\u{213}r\u{214}u\u{215}u\u{216}u\u{217}u\u{218}s\u{219}s\u{21a}t\u{21b}t\u{21c}\u{21d}\u{21e}h\u{21f}h\u{220}\u{19e}\u{222}\u{223}\u{224}\u{225}\u{226}a\u{227}a\u{228}e\u{229}e\u{22a}o\u{22b}o\u{22c}o\u{22d}o\u{22e}o\u{22f}o\u{230}o\u{231}o\u{232}y\u{233}y\u{23a}\u{2c65}\u{23b}\u{23c}\u{23d}\u{19a}\u{23e}\u{2c66}\u{241}\u{242}\u{243}\u{180}\u{244}\u{289}\u{245}\u{28c}\u{246}\u{247}\u{248}\u{249}\u{24a}\u{24b}\u{24c}\u{24d}\u{24e}\u{24f}\u{1e00}a\u{1e01}a\u{1e02}b\u{1e03}b\u{1e04}b\u{1e05}b\u{1e06}b\u{1e07}b\u{1e08}c\u{1e09}c\u{1e0a}d\u{1e0b}d\u{1e0c}d\u{1e0d}d\u{1e0e}d\u{1e0f}d\u{1e10}d\u{1e11}d\u{1e12}d\u{1e13}d\u{1e14}e\u{1e15}e\u{1e16}e\u{1e17}e\u{1e18}e\u{1e19}e\u{1e1a}e\u{1e1b}e\u{1e1c}e\u{1e1d}e\u{1e1e}f\u{1e1f}f\u{1e20}g\u{1e21}g\u{1e22}h\u{1e23}h\u{1e24}h\u{1e25}h\u{1e26}h\u{1e27}h\u{1e28}h\u{1e29}h\u{1e2a}h\u{1e2b}h\u{1e2c}i\u{1e2d}i\u{1e2e}i\u{1e2f}i\u{1e30}k\u{1e31}k\u{1e32}k\u{1e33}k\u{1e34}k\u{1e35}k\u{1e36}l\u{1e37}l\u{1e38}l\u{1e39}l\u{1e3a}l\u{1e3b}l\u{1e3c}l\u{1e3d}l\u{1e3e}m\u{1e3f}m\u{1e40}m\u{1e41}m\u{1e42}m\u{1e43}m\u{1e44}n\u{1e45}n\u{1e46}n\u{1e47}n\u{1e48}n\u{1e49}n\u{1e4a}n\u{1e4b}n\u{1e4c}o\u{1e4d}o\u{1e4e}o\u{1e4f}o\u{1e50}o\u{1e51}o\u{1e52}o\u{1e53}o\u{1e54}p\u{1e55}p\u{1e56}p\u{1e57}p\u{1e58}r\u{1e59}r\u{1e5a}r\u{1e5b}r\u{1e5c}r\u{1e5d}r\u{1e5e}r\u{1e5f}r\u{1e60}s\u{1e61}s\u{1e62}s\u{1e63}s\u{1e64}s\u{1e65}s\u{1e66}s\u{1e67}s\u{1e68}s\u{1e69}s\u{1e6a}t\u{1e6b}t\u{1e6c}t\u{1e6d}t\u{1e6e}t\u{1e6f}t\u{1e70}t\u{1e71}t\u{1e72}u\u{1e73}u\u{1e74}u\u{1e75}u\u{1e76}u\u{1e77}u\u{1e78}u\u{1e79}u\u{1e7a}u\u{1e7b}u\u{1e7c}v\u{1e7d}v\u{1e7e}v\u{1e7f}v\u{1e80}w\u{1e81}w\u{1e82}w\u{1e83}w\u{1e84}w\u{1e85}w\u{1e86}w\u{1e87}w\u{1e88}w\u{1e89}w\u{1e8a}x\u{1e8b}x\u{1e8c}x\u{1e8d}x\u{1e8e}y\u{1e8f}y\u{1e90}z\u{1e91}z\u{1e92}z\u{1e93}z\u{1e94}z\u{1e95}z\u{1e96}h\u{1e97}t\u{1e98}w\u{1e99}y\u{1e9b}\u{17f}\u{1e9e}\u{df}\u{1ea0}a\u{1ea1}a\u{1ea2}a\u{1ea3}a\u{1ea4}a\u{1ea5}a\u{1ea6}a\u{1ea7}a\u{1ea8}a\u{1ea9}a\u{1eaa}a\u{1eab}a\u{1eac}a\u{1ead}a\u{1eae}a\u{1eaf}a\u{1eb0}a\u{1eb1}a\u{1eb2}a\u{1eb3}a\u{1eb4}a\u{1eb5}a\u{1eb6}a\u{1eb7}a\u{1eb8}e\u{1eb9}e\u{1eba}e\u{1ebb}e\u{1ebc}e\u{1ebd}e\u{1ebe}e\u{1ebf}e\u{1ec0}e\u{1ec1}e\u{1ec2}e\u{1ec3}e\u{1ec4}e\u{1ec5}e\u{1ec6}e\u{1ec7}e\u{1ec8}i\u{1ec9}i\u{1eca}i\u{1ecb}i\u{1ecc}o\u{1ecd}o\u{1ece}o\u{1ecf}o\u{1ed0}o\u{1ed1}o\u{1ed2}o\u{1ed3}o\u{1ed4}o\u{1ed5}o\u{1ed6}o\u{1ed7}o\u{1ed8}o\u{1ed9}o\u{1eda}o\u{1edb}o\u{1edc}o\u{1edd}o\u{1ede}o\u{1edf}o\u{1ee0}o\u{1ee1}o\u{1ee2}o\u{1ee3}o\u{1ee4}u\u{1ee5}u\u{1ee6}u\u{1ee7}u\u{1ee8}u\u{1ee9}u\u{1eea}u\u{1eeb}u\u{1eec}u\u{1eed}u\u{1eee}u\u{1eef}u\u{1ef0}u\u{1ef1}u\u{1ef2}y\u{1ef3}y\u{1ef4}y\u{1ef5}y\u{1ef6}y\u{1ef7}y\u{1ef8}y\u{1ef9}y\u{1efa}\u{1efb}\u{1efc}\u{1efd}\u{1efe}\u{1eff}\u{374}\u{2b9}\u{386}\u{3b1}\u{388}\u{3b5}\u{389}\u{3b7}\u{38a}\u{3b9}\u{38c}\u{3bf}\u{38e}\u{3c5}\u{38f}\u{3c9}\u{390}\u{3b9}\u{3aa}\u{3b9}\u{3ab}\u{3c5}\u{3ac}\u{3b1}\u{3ad}\u{3b5}\u{3ae}\u{3b7}\u{3af}\u{3b9}\u{3b0}\u{3c5}\u{3ca}\u{3b9}\u{3cb}\u{3c5}\u{3cc}\u{3bf}\u{3cd}\u{3c5}\u{3ce}\u{3c9}\u{3d3}\u{3d2}\u{3d4}\u{3d2}\u{1f00}\u{3b1}\u{1f01}\u{3b1}\u{1f02}\u{3b1}\u{1f03}\u{3b1}\u{1f04}\u{3b1}\u{1f05}\u{3b1}\u{1f06}\u{3b1}\u{1f07}\u{3b1}\u{1f08}\u{3b1}\u{1f09}\u{3b1}\u{1f0a}\u{3b1}\u{1f0b}\u{3b1}\u{1f0c}\u{3b1}\u{1f0d}\u{3b1}\u{1f0e}\u{3b1}\u{1f0f}\u{3b1}\u{1f10}\u{3b5}\u{1f11}\u{3b5}\u{1f12}\u{3b5}\u{1f13}\u{3b5}\u{1f14}\u{3b5}\u{1f15}\u{3b5}\u{1f18}\u{3b5}\u{1f19}\u{3b5}\u{1f1a}\u{3b5}\u{1f1b}\u{3b5}\u{1f1c}\u{3b5}\u{1f1d}\u{3b5}\u{1f20}\u{3b7}\u{1f21}\u{3b7}\u{1f22}\u{3b7}\u{1f23}\u{3b7}\u{1f24}\u{3b7}\u{1f25}\u{3b7}\u{1f26}\u{3b7}\u{1f27}\u{3b7}\u{1f28}\u{3b7}\u{1f29}\u{3b7}\u{1f2a}\u{3b7}\u{1f2b}\u{3b7}\u{1f2c}\u{3b7}\u{1f2d}\u{3b7}\u{1f2e}\u{3b7}\u{1f2f}\u{3b7}\u{1f30}\u{3b9}\u{1f31}\u{3b9}\u{1f32}\u{3b9}\u{1f33}\u{3b9}\u{1f34}\u{3b9}\u{1f35}\u{3b9}\u{1f36}\u{3b9}\u{1f37}\u{3b9}\u{1f38}\u{3b9}\u{1f39}\u{3b9}\u{1f3a}\u{3b9}\u{1f3b}\u{3b9}\u{1f3c}\u{3b9}\u{1f3d}\u{3b9}\u{1f3e}\u{3b9}\u{1f3f}\u{3b9}\u{1f40}\u{3bf}\u{1f41}\u{3bf}\u{1f42}\u{3bf}\u{1f43}\u{3bf}\u{1f44}\u{3bf}\u{1f45}\u{3bf}\u{1f48}\u{3bf}\u{1f49}\u{3bf}\u{1f4a}\u{3bf}\u{1f4b}\u{3bf}\u{1f4c}\u{3bf}\u{1f4d}\u{3bf}\u{1f50}\u{3c5}\u{1f51}\u{3c5}\u{1f52}\u{3c5}\u{1f53}\u{3c5}\u{1f54}\u{3c5}\u{1f55}\u{3c5}\u{1f56}\u{3c5}\u{1f57}\u{3c5}\u{1f59}\u{3c5}\u{1f5b}\u{3c5}\u{1f5d}\u{3c5}\u{1f5f}\u{3c5}\u{1f60}\u{3c9}\u{1f61}\u{3c9}\u{1f62}\u{3c9}\u{1f63}\u{3c9}\u{1f64}\u{3c9}\u{1f65}\u{3c9}\u{1f66}\u{3c9}\u{1f67}\u{3c9}\u{1f68}\u{3c9}\u{1f69}\u{3c9}\u{1f6a}\u{3c9}\u{1f6b}\u{3c9}\u{1f6c}\u{3c9}\u{1f6d}\u{3c9}\u{1f6e}\u{3c9}\u{1f6f}\u{3c9}\u{1f70}\u{3b1}\u{1f71}\u{3b1}\u{1f72}\u{3b5}\u{1f73}\u{3b5}\u{1f74}\u{3b7}\u{1f75}\u{3b7}\u{1f76}\u{3b9}\u{1f77}\u{3b9}\u{1f78}\u{3bf}\u{1f79}\u{3bf}\u{1f7a}\u{3c5}\u{1f7b}\u{3c5}\u{1f7c}\u{3c9}\u{1f7d}\u{3c9}\u{1f80}\u{3b1}\u{1f81}\u{3b1}\u{1f82}\u{3b1}\u{1f83}\u{3b1}\u{1f84}\u{3b1}\u{1f85}\u{3b1}\u{1f86}\u{3b1}\u{1f87}\u{3b1}\u{1f88}\u{3b1}\u{1f89}\u{3b1}\u{1f8a}\u{3b1}\u{1f8b}\u{3b1}\u{1f8c}\u{3b1}\u{1f8d}\u{3b1}\u{1f8e}\u{3b1}\u{1f8f}\u{3b1}\u{1f90}\u{3b7}\u{1f91}\u{3b7}\u{1f92}\u{3b7}\u{1f93}\u{3b7}\u{1f94}\u{3b7}\u{1f95}\u{3b7}\u{1f96}\u{3b7}\u{1f97}\u{3b7}\u{1f98}\u{3b7}\u{1f99}\u{3b7}\u{1f9a}\u{3b7}\u{1f9b}\u{3b7}\u{1f9c}\u{3b7}\u{1f9d}\u{3b7}\u{1f9e}\u{3b7}\u{1f9f}\u{3b7}\u{1fa0}\u{3c9}\u{1fa1}\u{3c9}\u{1fa2}\u{3c9}\u{1fa3}\u{3c9}\u{1fa4}\u{3c9}\u{1fa5}\u{3c9}\u{1fa6}\u{3c9}\u{1fa7}\u{3c9}\u{1fa8}\u{3c9}\u{1fa9}\u{3c9}\u{1faa}\u{3c9}\u{1fab}\u{3c9}\u{1fac}\u{3c9}\u{1fad}\u{3c9}\u{1fae}\u{3c9}\u{1faf}\u{3c9}\u{1fb0}\u{3b1}\u{1fb1}\u{3b1}\u{1fb2}\u{3b1}\u{1fb3}\u{3b1}\u{1fb4}\u{3b1}\u{1fb6}\u{3b1}\u{1fb7}\u{3b1}\u{1fb8}\u{3b1}\u{1fb9}\u{3b1}\u{1fba}\u{3b1}\u{1fbb}\u{3b1}\u{1fbc}\u{3b1}\u{1fbe}\u{3b9}\u{1fc2}\u{3b7}\u{1fc3}\u{3b7}\u{1fc4}\u{3b7}\u{1fc6}\u{3b7}\u{1fc7}\u{3b7}\u{1fc8}\u{3b5}\u{1fc9}\u{3b5}\u{1fca}\u{3b7}\u{1fcb}\u{3b7}\u{1fcc}\u{3b7}\u{1fd0}\u{3b9}\u{1fd1}\u{3b9}\u{1fd2}\u{3b9}\u{1fd3}\u{3b9}\u{1fd6}\u{3b9}\u{1fd7}\u{3b9}\u{1fd8}\u{3b9}\u{1fd9}\u{3b9}\u{1fda}\u{3b9}\u{1fdb}\u{3b9}\u{1fe0}\u{3c5}\u{1fe1}\u{3c5}\u{1fe2}\u{3c5}\u{1fe3}\u{3c5}\u{1fe4}\u{3c1}\u{1fe5}\u{3c1}\u{1fe6}\u{3c5}\u{1fe7}\u{3c5}\u{1fe8}\u{3c5}\u{1fe9}\u{3c5}\u{1fea}\u{3c5}\u{1feb}\u{3c5}\u{1fec}\u{3c1}\u{1ff2}\u{3c9}\u{1ff3}\u{3c9}\u{1ff4}\u{3c9}\u{1ff6}\u{3c9}\u{1ff7}\u{3c9}\u{1ff8}\u{3bf}\u{1ff9}\u{3bf}\u{1ffa}\u{3c9}\u{1ffb}\u{3c9}\u{1ffc}\u{3c9}\u{400}\u{435}\u{401}\u{435}\u{403}\u{433}\u{407}\u{456}\u{40c}\u{43a}\u{40d}\u{438}\u{40e}\u{443}\u{419}\u{438}\u{439}\u{438}\u{450}\u{435}\u{451}\u{435}\u{453}\u{433}\u{457}\u{456}\u{45c}\u{43a}\u{45d}\u{438}\u{45e}\u{443}\u{476}\u{475}\u{477}\u{475}\u{4c1}\u{436}\u{4c2}\u{436}\u{4d0}\u{430}\u{4d1}\u{430}\u{4d2}\u{430}\u{4d3}\u{430}\u{4d6}\u{435}\u{4d7}\u{435}\u{4da}\u{4d9}\u{4db}\u{4d9}\u{4dc}\u{436}\u{4dd}\u{436}\u{4de}\u{437}\u{4df}\u{437}\u{4e2}\u{438}\u{4e3}\u{438}\u{4e4}\u{438}\u{4e5}\u{438}\u{4e6}\u{43e}\u{4e7}\u{43e}\u{4ea}\u{4e9}\u{4eb}\u{4e9}\u{4ec}\u{44d}\u{4ed}\u{44d}\u{4ee}\u{443}\u{4ef}\u{443}\u{4f0}\u{443}\u{4f1}\u{443}\u{4f2}\u{443}\u{4f3}\u{443}\u{4f4}\u{447}\u{4f5}\u{447}\u{4f8}\u{44b}\u{4f9}\u{44b}", -1, PREG_SPLIT_NO_EMPTY);
+        for ($i = 0; $i + 1 < count($ch); $i += 2) $map[$ch[$i]] = $ch[$i + 1];
+        for ($c = 0x300; $c <= 0x36f; $c++) $map[chr(0xC0 | ($c >> 6)) . chr(0x80 | ($c & 0x3F))] = '';
+    }
+    if (function_exists('mb_strtolower') && preg_match('//u', $s)) $s = mb_strtolower($s, 'UTF-8');
+    return preg_replace_callback('/[\xc0-\xff][\x80-\xbf]*/', function ($m) use ($map) {
+        return isset($map[$m[0]]) ? $map[$m[0]] : $m[0];
+    }, $s);
+}
+}
+
+if (!function_exists('penumbra_fold_upper')) {
+function penumbra_fold_upper($w) {
+    $f = penumbra_fold($w);
+    if (!preg_match('/[\x80-\xff]/', $f) || !function_exists('mb_strtoupper') || !preg_match('//u', $f)) return strtoupper($f);
+    return implode("\u{df}", array_map(function ($p) { return mb_strtoupper($p, 'UTF-8'); }, explode("\u{df}", $f)));
+}
+}
+
+if (!function_exists('penumbra_fold_like_sql')) {
+function penumbra_fold_like_sql($expr, $ph, $isMssql = false) {
+    if ($isMssql) return 'CAST(' . $expr . ' AS NVARCHAR(4000)) COLLATE Latin1_General_CI_AI LIKE ' . $ph;
+    return 'UPPER(' . $expr . ') LIKE ' . $ph;
+}
+}
+
 if (!function_exists('php_test_search_condition')) {
-function php_test_search_condition($op, $searchValue, $cellText, $row = null, $columns = null) {
+function php_test_search_condition($op, $searchValue, $cellText, $row = null, $columns = null, $globalTerm = false) {
     // 1. Strip quotes from searchValue
-    $compareValue = trim(preg_replace('/^[\'"]|[\'"]$/', '', (string)$searchValue));
+    // (apibatch6 #34a) ONE matched pair wrapping the trimmed value, as the page's _epqPrep (main.js,
+    // stripWrappingQuotePair): a lone quote is part of the value - `contains 12"` is 12 inches, not "12", which
+    // also kept "12 inch". The value is not trimmed again inside the pair (the page's is not): " 6" is no number.
+    // Worked out once per distinct value (as the page's _epqPrep), not once per cell.
+    static $_cvMemo = array();
+    $searchValue = (string)$searchValue;
+    if (isset($_cvMemo[$searchValue])) {
+        $compareValue = $_cvMemo[$searchValue];
+    } else {
+        $compareValue = _search_js_trim($searchValue);
+        $_cvl = strlen($compareValue);
+        if ($_cvl >= 2 && ($compareValue[0] === '"' || $compareValue[0] === "'") && $compareValue[$_cvl - 1] === $compareValue[0]) {
+            $compareValue = substr($compareValue, 1, -1);
+        }
+        if (count($_cvMemo) >= 500) $_cvMemo = array();
+        $_cvMemo[$searchValue] = $compareValue;
+    }
 
     // 2. Resolve {COLUMN} placeholders
     if (preg_match('/^\\{([^}]+)\\}$/', $compareValue, $phMatch)) {
         if ($row !== null) {
             $rowUpper = array();
             foreach ($row as $k => $v) {
-                $rowUpper[strtoupper($k)] = $v;
+                $rowUpper[_search_ukey($k)] = $v;
             }
             // Same brace strip as a column name: spaces / quotes inside the braces are dropped.
             $compareValue = _search_get_cell_value(preg_replace('/^\\{\\s*[\'"]?|[\'"]?\\s*\\}$/', '', $phMatch[0]), $rowUpper);
@@ -1531,16 +1737,32 @@ function php_test_search_condition($op, $searchValue, $cellText, $row = null, $c
 
     // 4. Exact match: //pattern// (literal, not regex - escape metacharacters)
     if (substr($compareValue, 0, 2) === '//' && substr($compareValue, -2) === '//') {
-        $pattern = preg_quote(substr($compareValue, 2, -2), '/');
+        // (accentfold) the value folded; the cell as it is, then folded when it has a character past ASCII
+        // (apibatch6 #13) a space in the value is any run of white space in the cell, as on the page (main.js, mlfilter:
+        // a line break cannot be typed into the search box): NAME = //john smith// kept "John  Smith" and a name on two
+        // lines there and dropped them here. JavaScript's \s, as bytes: ASCII white space, NBSP and the Unicode spaces.
+        // D: "$" is the end only, as JavaScript's (PCRE's "$" also took a last line break).
+        static $_exMemo = array();   // once per distinct value
+        if (isset($_exMemo[$compareValue])) {
+            $pattern = $_exMemo[$compareValue];
+        } else {
+            $pattern = implode('(?:\s|\xC2\xA0|\xE1\x9A\x80|\xE2\x80[\x80-\x8A\xA8\xA9\xAF]|\xE2\x81\x9F|\xE3\x80\x80|\xEF\xBB\xBF)+',
+                preg_split('/ +/', preg_quote(penumbra_fold(substr($compareValue, 2, -2)), '/')));
+            if (count($_exMemo) >= 500) $_exMemo = array();
+            $_exMemo[$compareValue] = $pattern;
+        }
         // Anchored match, case-insensitive
-        $result = @preg_match('/^' . $pattern . '$/i', $cellText);
+        $result = @preg_match('/^' . $pattern . '$/iD', $cellText);
+        if ($result === 0 && preg_match('/[\x80-\xff]/', $cellText)) $result = @preg_match('/^' . $pattern . '$/iD', penumbra_fold($cellText));
         if ($result === false) return false; // safety fallback
         $matched = ($result === 1);
         return ($op === '!=' || $op === '<>') ? !$matched : $matched;
     }
 
     // 5. Free regex: /pattern/ or !/ operator
-    if ($op === '!/' || (substr($compareValue, 0, 1) === '/' && strlen($compareValue) > 1)) {
+    // (apibatch6 #34d) /pattern/ only when a closing slash follows: an unclosed "/home" is text (a path), on the page
+    // too (main.js _epqPrepOf isSlash) - here it was the pattern "home", there an empty one that every row passed.
+    if ($op === '!/' || (substr($compareValue, 0, 1) === '/' && strrpos($compareValue, '/') > 0)) {
         if ($op === '!/') {
             $pattern = $compareValue;
             $flags = 'i';
@@ -1560,8 +1782,28 @@ function php_test_search_condition($op, $searchValue, $cellText, $row = null, $c
 
         // A "/" inside the pattern is fine to the browser's RegExp; escape it for the
         // PHP delimiter (as _cf_test_condition does) or `COL !/ a/b` never compiles.
-        $result = @preg_match('/' . str_replace('/', '\\/', $pattern) . '/' . $flags, $cellText);
-        if ($result === false) return false; // invalid regex
+        // (apibatch4 #7) a pattern that cannot be used is NAMED for the caller ($GLOBALS['pnbSearchBadRegex']; index.php's
+        // ?json=1 answers 400 with it): it matched nothing, silently. Over 500 characters is not tried at all.
+        // (apibatch5 #8) ...where the caller asks for the cap ($GLOBALS['pnbSearchRegexCap'], set by index.php around the
+        // API's searches). It applied to every caller: a scheduled filter or a subscription rule with a long alternation
+        // (a recipient's unit list, {OUCS6D}) silently kept no row.
+        if (!empty($GLOBALS['pnbSearchRegexCap']) && strlen($pattern) > 500) {
+            $GLOBALS['pnbSearchBadRegex'] = 'longer than 500 characters';
+            return false;
+        }
+        // (apibatch5 #12) The pattern runs on characters, as the page's does: on bytes "." was half of an accented
+        // letter (/^jos. alvarez$/ missed "José Alvarez") and /josé/ did not ignore the case of the é. The "u" modifier
+        // when the pattern or the cell has a letter past ASCII and the pattern compiles so; the byte run, as before,
+        // whenever that run cannot be made (a cell or a pattern that is not UTF-8): encoding never fails a search.
+        $rx = '/' . str_replace('/', '\\/', $pattern) . '/' . $flags;
+        $rxU = _search_regex_utf8($rx);
+        $result = ($rxU === 2 || ($rxU === 1 && preg_match('/[\x80-\xff]/', $cellText))) ? @preg_match($rx . 'u', $cellText) : false;
+        if ($result === false) $result = @preg_match($rx, $cellText);
+        if ($result === false) {
+            $GLOBALS['pnbSearchBadRegex'] = (preg_last_error() === PREG_BACKTRACK_LIMIT_ERROR || preg_last_error() === PREG_RECURSION_LIMIT_ERROR || preg_last_error() === PREG_JIT_STACKLIMIT_ERROR)
+                ? 'too costly to run: ' . substr($pattern, 0, 60) : 'not a valid pattern: ' . substr($pattern, 0, 60);
+            return false; // invalid regex
+        }
         $matched = ($result === 1);
         return ($op === '!=' || $op === '<>' || $op === '!/') ? !$matched : $matched;
     }
@@ -1575,7 +1817,10 @@ function php_test_search_condition($op, $searchValue, $cellText, $row = null, $c
     $isRangeCandidate = !_search_is_numeric_str($compareValue)
         && (strpos($compareValue, ',') !== false || strpos($compareValue, '-') !== false);
 
-    if (_search_is_numeric_str($cellText) && $isRangeCandidate) {
+    // (apibatch5 #2) Not for a bare term ($globalTerm): "5-31234" or "2019-2021" typed alone is text, as on the page
+    // (main.js, barerange) - it kept every row whose row number or any numeric cell fell between the two numbers.
+    // A range still reads on a column that is named (FY = 2019-2021, # 1-200).
+    if (!$globalTerm && _search_is_numeric_str($cellText) && $isRangeCandidate) {
         // Ensure compareValue contains only valid range chars
         if (preg_match('/^[\\d,\\-\\.\\$%\\s]+$/', $compareValue)) {
             $cellNum = (float)preg_replace('/[\\$,%]/', '', $cellText);
@@ -1656,8 +1901,9 @@ function php_test_search_condition($op, $searchValue, $cellText, $row = null, $c
     }
 
     // 8. Text comparison
-    $cleanCell = strtolower(trim($cellText));
-    $cleanSearch = strtolower(trim($compareValue));
+    // (accentfold) accents ignored, as the page does (penumbra_fold)
+    $cleanCell = penumbra_fold(trim($cellText));
+    $cleanSearch = penumbra_fold(trim($compareValue));
 
     if ($op === 'contains') {
         return ($cleanSearch === '') ? true : (strpos($cleanCell, $cleanSearch) !== false);
@@ -1679,7 +1925,9 @@ function php_test_search_condition($op, $searchValue, $cellText, $row = null, $c
 
 if (!function_exists('_search_is_numeric_str')) {
 function _search_is_numeric_str($str) {
-    return (bool)preg_match('/^[-+]?\\$?(\\d{1,3}(,\\d{3})*|\\d+)(\\.\\d+)?%?$/', (string)$str);
+    // (apibatch5 #4) ...or a decimal with no digit before its point (.5, -.25, +.5, $.50, .5%): Oracle writes 0.5 as
+    // ".5", so such a cell was text and FTE > 0 left out every row under 1. Same rule in main.js (_epqIsNumericStr).
+    return (bool)preg_match('/^[-+]?\\$?((\\d{1,3}(,\\d{3})*|\\d+)(\\.\\d+)?|\\.\\d+)%?$/', (string)$str);
 }
 }
 
@@ -1721,38 +1969,50 @@ function _search_parse_date($str) {
         $probe = $isoM[1] . ' ' . $isoM[2] . ':' . ((isset($isoM[3]) && $isoM[3] !== '') ? $isoM[3] : '00');
     }
 
-    static $formats = array(
-        array('Y-m-d H:i:s.u', 'second'),
-        array('Y-m-d H:i:s',   'second'),
-        array('m/d/Y', 'day'),
-        array('n/j/Y', 'day'),
-        array('m/d/y', 'day'),
-        array('n/j/y', 'day'),
-        array('Y-m-d', 'day'),
-        array('Y-n-j', 'day'),
-        array('d-M-y', 'day'),
-        array('j-M-y', 'day'),
-        array('d-M-Y', 'day'),
-        array('j M y', 'day'),
-        array('j M Y', 'day'),
-        array('m/Y', 'month'),
-        array('Y-m', 'month'),
-        array('F Y', 'month'),
-        array('M Y', 'month'),
-        array('Y F', 'month'),
-        array('Y M', 'month'),
-        array('Y', 'year'),
-    );
+    // (apibatch6 #14, #34b) Each format with the SHAPE moment's strict parse takes for main.js _parseDateFormats
+    // (moment 2.30.1 strict tokens: MM DD HH mm ss exactly two digits, M and D one or two with no leading zero, SSS
+    // exactly three, YYYY four, YY two, MMM a three-letter month name, MMMM a whole one, a separator exactly
+    // itself). PHP's own reading is looser - 'm' took the 5 of 5/2025 and 2025-5, 'H' the 9 of 9:30:00, 'u' six
+    // digits of .123456, 'M' "Sept" - so those were dates here only: D >= 2025-5 kept the May and June rows the
+    // page does not. The pattern decides the shape, PHP the calendar (02/30/2025 is still no date).
+    // (apibatch6 #34b) ...but a fraction of 1-9 digits after the seconds is cut or padded to three first, on the page
+    // too (main.js parseDate): MS-SQL datetime2 writes seven (.1230000), Oracle TIMESTAMP text six.
+    if (isset($probe[19]) && $probe[19] === '.'
+            && preg_match('/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\.(\d{1,9})$/D', $probe, $frM)) {
+        $probe = $frM[1] . '.' . substr($frM[2] . '00', 0, 3);
+    }
+    static $formats = null;
+    if ($formats === null) {
+        $ms = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)';
+        $ml = '(?:january|february|march|april|may|june|july|august|september|october|november|december)';
+        $d1 = '[1-9]\d?';    // moment's strict M / D
+        $dd = '(?:\d\d|[1-9]\d?)';    // DD or D
+        $formats = array(
+            array('Y-m-d H:i:s.u', 'second', '/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/D'),
+            array('Y-m-d H:i:s',   'second', '/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/D'),
+            array('m/d/Y', 'day', '#^\d\d/\d\d/\d{4}$#D'),
+            array('n/j/Y', 'day', '#^' . $d1 . '/' . $d1 . '/\d{4}$#D'),
+            array('m/d/y', 'day', '#^\d\d/\d\d/\d\d$#D'),
+            array('n/j/y', 'day', '#^' . $d1 . '/' . $d1 . '/\d\d$#D'),
+            array('Y-m-d', 'day', '/^\d{4}-\d\d-\d\d$/D'),
+            array('Y-n-j', 'day', '/^\d{4}-' . $d1 . '-' . $d1 . '$/D'),
+            array('d-M-y', 'day', '/^' . $dd . '-' . $ms . '-\d\d$/Di'),
+            array('d-M-Y', 'day', '/^' . $dd . '-' . $ms . '-\d{4}$/Di'),
+            array('j M y', 'day', '/^' . $dd . ' ' . $ms . ' \d\d$/Di'),
+            array('j M Y', 'day', '/^' . $dd . ' ' . $ms . ' \d{4}$/Di'),
+            array('m/Y', 'month', '#^\d\d/\d{4}$#D'),
+            array('Y-m', 'month', '/^\d{4}-\d\d$/D'),
+            array('F Y', 'month', '/^' . $ml . ' \d{4}$/Di'),
+            array('M Y', 'month', '/^' . $ms . ' \d{4}$/Di'),
+            array('Y F', 'month', '/^\d{4} ' . $ml . '$/Di'),
+            array('Y M', 'month', '/^\d{4} ' . $ms . '$/Di'),
+            array('Y', 'year', '/^\d{4}$/D'),
+        );
+    }
 
     $result = false;
     foreach ($formats as $f) {
-        if ($f[0] === 'Y' && !preg_match('/^\d{4}$/', $probe)) continue;
-        // Any 'Y' year takes 4 digits and 'y' 2, as moment's strict YYYY / YY:
-        // PHP's 'Y' alone reads 03/05/25 as the year 25. A day + month name takes
-        // a 3-letter month and one separator, as DD-MMM-YY / D MMM YYYY do
-        // (PHP's 'M' also reads "March", its space also matches none).
-        if (strpos($f[0], 'Y') !== false && !preg_match('/(?<!\d)\d{4}(?!\d)/', $probe)) continue;
-        if (preg_match('/^[dj][ -]M/', $f[0]) && !preg_match('/^\d{1,2}[ -][A-Za-z]{3}[ -]\d+$/', $probe)) continue;
+        if (!preg_match($f[2], $probe)) continue;
         $dt = DateTime::createFromFormat('!' . $f[0], $probe);
         if ($dt === false) continue;
         // Reject loose matches (trailing data / impossible dates); PHP 8.2 returns
@@ -2245,14 +2505,14 @@ function penumbra_route_dash_search($dsearch, $columns) {
     $out['ok'] = true;
     $have = array();
     foreach ((array)$columns as $c) {
-        $have[strtoupper(trim((string)$c))] = true;
+        $have[_search_ukey(trim((string)$c))] = true;
     }
     $keep = array();
     foreach ($spec['f'] as $fr) {
         if (!is_array($fr)) {
             continue;
         }
-        $col = strtoupper(trim(isset($fr[0]) && is_scalar($fr[0]) ? (string)$fr[0] : ''));
+        $col = _search_ukey(trim(isset($fr[0]) && is_scalar($fr[0]) ? (string)$fr[0] : ''));
         $txt = trim(isset($fr[1]) && is_scalar($fr[1]) ? (string)$fr[1] : '');
         if ($txt === '') {
             continue;
@@ -2267,7 +2527,7 @@ function penumbra_route_dash_search($dsearch, $columns) {
         $grpBare = preg_replace('/"[^"]*"|\'[^\']*\'|\/(?:\\\\.|[^\/\\\\])*\/[A-Za-z]*/', ' ', $txt);
         if ($col === '' && isset($txt[0]) && $txt[0] === '(' && is_string($grpBare) && preg_match_all('/([A-Za-z_][A-Za-z0-9_]*)\s*(?:!=|<>|>=|<=|=|>|<)/', $grpBare, $grpNames)) {
             $grpMissing = array();
-            foreach ($grpNames[1] as $gn) { $gu = strtoupper($gn); if (!isset($have[$gu])) $grpMissing[$gu] = true; }
+            foreach ($grpNames[1] as $gn) { $gu = _search_ukey($gn); if (!isset($have[$gu])) $grpMissing[$gu] = true; }
             if ($grpMissing) {
                 foreach (array_keys($grpMissing) as $gm) { if (!in_array($gm, $out['skipped'], true)) $out['skipped'][] = $gm; }
                 continue;
@@ -2289,6 +2549,50 @@ function penumbra_route_dash_search($dsearch, $columns) {
             $prefix = '';
         }
         $out['text'] = $prefix . implode(' and ', $keep);
+    }
+    return $out;
+}
+}
+
+if (!function_exists('php_search_unmatched_columns')) {
+function php_search_unmatched_columns($searchString, $columnNames) {
+    static $cmp = array('=' => 1, '!=' => 1, '>' => 1, '<' => 1, '>=' => 1, '<=' => 1);
+    static $words = array('AND' => 1, 'OR' => 1, 'NOT' => 1, 'EMPTY' => 1, 'CONTAINS' => 1, 'TRUE' => 1, 'FALSE' => 1, 'NULL' => 1);
+    $out = array();
+    if (!penumbra_search_filter_set($searchString)) return $out;
+    $cols = array();
+    $have = array('#' => true);
+    foreach ((array)$columnNames as $c) {
+        if (!is_scalar($c) || trim((string)$c) === '') continue;
+        $cols[] = (string)$c;
+        $have[_search_ukey(trim((string)$c))] = true;
+    }
+    if (!$cols) return $out;
+    if (!in_array('#', $cols, true)) $cols[] = '#';
+    // the journal columns a run could not read are known to the parser too (failclosed)
+    if (function_exists('journalUnreadCols')) {
+        foreach (array_keys(journalUnreadCols()) as $u) $have[_search_ukey((string)$u)] = true;
+    }
+    // the search as php_apply_search_filter reads it: "{ DEPT }" = "{DEPT}", the leading modifiers off
+    $text = penumbraStripSrcModifier(penumbraCanonicalBraceTokens((string)$searchString));
+    $text = preg_replace('/^__ROW\s+/i', '', $text);
+    foreach (_search_query_leaves(php_parse_search_query($text, $cols)) as $p) {
+        if (!isset($p['type']) || !isset($p['op']) || !isset($cmp[$p['op']])) continue;
+        $name = '';
+        if ($p['type'] === 'literal' && empty($p['journalUnread'])) {
+            $left = (string)$p['leftValue'];
+            if (!preg_match('/^([A-Za-z_][A-Za-z0-9_]*)(\.[A-Za-z_][A-Za-z0-9_]*)?$/D', $left, $lm)) continue;
+            if (isset($lm[2]) && $lm[2] !== '' && !isset($have[strtoupper($lm[1])])) continue;
+            $val = trim(preg_replace('/^[\'"]|[\'"]$/', '', (string)$p['value']));
+            if (isset($words[strtoupper($left)]) || strcasecmp($left, $val) === 0) continue;
+            if (_sr_resolve_keyword_date($left) !== null || _search_parse_date($left) !== false) continue;
+            $name = strtoupper($left);
+        } elseif ($p['type'] === 'condition' && !isset($p['bucket']) && isset($p['column'])) {
+            // a bare or quoted name is a condition only when the parser matched it; a {NAME} is one whatever it names
+            $name = _search_ukey(trim(preg_replace('/^\{\s*[\'"]?|[\'"]?\s*\}$/', '', (string)$p['column'])));
+        }
+        if ($name === '' || isset($have[$name]) || in_array($name, $out, true)) continue;
+        $out[] = $name;
     }
     return $out;
 }
@@ -2443,11 +2747,11 @@ function _search_bucket_of($tok, $columnMap) {
     if ($c0 === '{' && $cz === '}') $t = preg_replace('/^\\{\\s*[\'"]?|[\'"]?\\s*\\}$/', '', $t);
     elseif (strlen($t) > 1 && ($c0 === "'" || $c0 === '"') && $cz === $c0) $t = substr($t, 1, -1);
     elseif ($c0 === '/' || $c0 === '!' || $c0 === '{' || $c0 === "'" || $c0 === '"') return null;
-    if (isset($columnMap[strtoupper($t)])) return null;   // a column whose own name holds a colon
+    if (isset($columnMap[_search_ukey($t)])) return null;   // a column whose own name holds a colon
     $at = strrpos($t, ':');
     if ($at === false || $at < 1) return null;
     $base = _search_js_trim(substr($t, 0, $at));
-    $bu = strtoupper($base);
+    $bu = _search_ukey($base);
     if ($base === '' || !isset($columnMap[$bu])) return null;
     $b = _search_bucket_suffix(strtolower(_search_js_trim((string)substr($t, $at + 1))));
     if ($b === null) return null;
@@ -2696,7 +3000,8 @@ function _search_bucket_test($b, $op, $value, $text, $row, $columns) {
 if (!function_exists('_search_bucket_part')) {
 function _search_bucket_part($part, $rowUpper, $row, $columns, $virtualCols) {
     $b = $part['bucket'];
-    $up = strtoupper((string)$b['base']);
+    $up = strtoupper((string)$b['base']);   // a nested sub-column's key (_search_get_virtual_columns)
+    $upR = _search_ukey((string)$b['base']);   // (apibatch6 #34c) the row's key
     if (!empty($virtualCols) && isset($virtualCols[$up])) {
         // (jsonsweep N3) a negation holds only when it holds for EVERY nested value (no value's bucket is the one
         // excluded); `!= empty` stays "any value"
@@ -2713,8 +3018,8 @@ function _search_bucket_part($part, $rowUpper, $row, $columns, $virtualCols) {
     // condition reads them (jsonsweep N1). Positive operators: the text OR any value; != <> !/: the text AND no value
     // passing the positive form (= for != <>, the pattern for !/); `= empty` / `!= empty`: no value / one is filled.
     // Twin: main.js penumbraSearchBucketPart (_epqNestedAny, own).
-    if (isset($rowUpper[$up]) && is_string($rowUpper[$up]) && strpos($rowUpper[$up], '@@JSON') === 0
-            && ($_own = _search_own_nested_values($rowUpper[$up])) !== null) {
+    if (isset($rowUpper[$upR]) && is_string($rowUpper[$upR]) && strpos($rowUpper[$upR], '@@JSON') === 0
+            && ($_own = _search_own_nested_values($rowUpper[$upR])) !== null) {
         $_op = $part['op'];
         $_neg = ($_op === '!=' || $_op === '<>' || $_op === '!/');
         if (_search_is_empty_kw($part['value'])) {

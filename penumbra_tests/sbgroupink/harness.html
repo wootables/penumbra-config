@@ -37,8 +37,17 @@
     var on = document.createElement('button'); on.type = 'button'; on.className = 'sb-row-group sb-on'; on.textContent = '( )'; wrap.appendChild(on);
     var off = document.createElement('button'); off.type = 'button'; off.className = 'sb-row-group'; off.textContent = '( )'; wrap.appendChild(off);
     var cs = getComputedStyle(on), r1 = ratio(rgb(cs.color), rgb(cs.backgroundColor));
-    if (!(r1 >= 4.5)) ok1 = false;
-    info.c1.push(t.id + ' ' + r1.toFixed(2));
+    // (2026-11-29) Neon Pulse: white on its brand fill by the user's choice (15ff825 neonwear; the DELIBERATE CONTRAST
+    // EXCEPTION comment in themes_config.php). Exempt from 4.5:1 for exactly that pair: the ink must be the theme's
+    // own --on-brand on its own --brand-primary; any other ink or fill on Neon Pulse is still held to 4.5:1.
+    var exempt = false;
+    if (t.id === 'theme-neon-pulse' && !(r1 >= 4.5) && t.vars['on-brand'] && t.vars['brand-primary']) {
+      var pp = document.createElement('span'); pp.style.color = t.vars['on-brand']; pp.style.backgroundColor = t.vars['brand-primary']; wrap.appendChild(pp);
+      var pcs = getComputedStyle(pp);
+      exempt = String(rgb(pcs.color)) === String(rgb(cs.color)) && String(rgb(pcs.backgroundColor)) === String(rgb(cs.backgroundColor));
+    }
+    if (!(r1 >= 4.5) && !exempt) ok1 = false;
+    info.c1.push(t.id + ' ' + r1.toFixed(2) + (exempt ? ' (exempt: on-brand on brand, 15ff825)' : ''));
     if (hoverColor) {
       var probe = document.createElement('span'); probe.style.color = hoverColor; wrap.appendChild(probe);
       var r2 = ratio(rgb(getComputedStyle(probe).color), rgb(getComputedStyle(off).backgroundColor));

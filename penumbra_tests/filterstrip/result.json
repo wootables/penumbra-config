@@ -1581,7 +1581,7 @@
                     {
                         "name":  "list: a row is full width with its count at the far end (computed)",
                         "pass":  true,
-                        "detail":  "space-between 183/183"
+                        "detail":  "space-between 137/137"
                     },
                     {
                         "name":  "list: typing hides the rows it misses, in place, without regard to case (S1x)",
@@ -1691,72 +1691,72 @@
                     {
                         "name":  "vertical: one field - its chips stack in a column, one value per line (the keyword used to change nothing here)",
                         "pass":  true,
-                        "detail":  "[[464,12,224],[464,40,224],[464,68,224]]"
+                        "detail":  "[[510,12,183],[510,40,183],[510,68,183]]"
                     },
                     {
                         "name":  "vertical: ... every chip as wide as the widest",
                         "pass":  true,
-                        "detail":  "[[464,12,224],[464,40,224],[464,68,224]]"
+                        "detail":  "[[510,12,183],[510,40,183],[510,68,183]]"
                     },
                     {
                         "name":  "vertical: ... the counts line up at the far end, and the pressed value stays at the left after its check mark",
                         "pass":  true,
-                        "detail":  "[[464,474,679,689,false],[464,487,679,689,true],[464,474,679,689,false]]"
+                        "detail":  "[[510,520,682,692,false],[510,533,682,692,true],[510,520,682,692,false]]"
                     },
                     {
                         "name":  "vertical: without the keyword the chips still run in a row",
                         "pass":  true,
-                        "detail":  "[[366,12,224],[594,12,58],[656,12,60]]"
+                        "detail":  "[[419,12,183],[605,12,53],[662,12,54]]"
                     },
                     {
                         "name":  "vertical: several fields - one group per line, as before",
                         "pass":  true,
-                        "detail":  "[[492,12,92],[492,100,180],[492,188,240]]"
+                        "detail":  "[[533,12,92],[533,100,180],[533,188,240]]"
                     },
                     {
                         "name":  "vertical: ... and every group\u0027s chips stack too",
                         "pass":  true,
-                        "detail":  "[[492,100,57],[492,128,57],[492,156,57]] [[492,188,76],[492,216,76]]"
+                        "detail":  "[[533,100,51],[533,128,51],[533,156,51]] [[533,188,68],[533,216,68]]"
                     },
                     {
                         "name":  "vertical + labels=left: the label sits left of the column, on the first chip\u0027s line",
                         "pass":  true,
-                        "detail":  "{\"nm\":{\"l\":404.0625,\"t\":17,\"r\":456.34375,\"b\":30,\"w\":52.28125,\"h\":13},\"c0\":{\"l\":464.34375,\"t\":12,\"r\":688.625,\"b\":36,\"w\":224.28125,\"h\":24}}"
+                        "detail":  "{\"nm\":{\"l\":459.140625,\"t\":17,\"r\":501.75,\"b\":31,\"w\":42.609375,\"h\":14},\"c0\":{\"l\":509.75,\"t\":12,\"r\":692.265625,\"b\":36,\"w\":182.515625,\"h\":24}}"
                     },
                     {
                         "name":  "vertical: a group\u0027s clear button sits on the first chip\u0027s line, beside the column",
                         "pass":  true,
-                        "detail":  "{\"cl\":{\"l\":694.625,\"t\":15,\"r\":716,\"b\":32,\"w\":21.375,\"h\":17},\"c0\":{\"l\":464.34375,\"t\":12,\"r\":688.625,\"b\":36,\"w\":224.28125,\"h\":24}}"
+                        "detail":  "{\"cl\":{\"l\":698.265625,\"t\":16,\"r\":716,\"b\":33,\"w\":17.734375,\"h\":17},\"c0\":{\"l\":509.75,\"t\":12,\"r\":692.265625,\"b\":36,\"w\":182.515625,\"h\":24}}"
                     },
                     {
                         "name":  "vertical: Clear all sits at the strip\u0027s left edge, not centred under the groups",
                         "pass":  true,
-                        "detail":  "{\"ca\":[404,466],\"st\":[404,716]}"
+                        "detail":  "{\"ca\":[459,511],\"st\":[459,716]}"
                     },
                     {
                         "name":  "vertical + labels=top: the label above a column of chips that spans the group",
                         "pass":  true,
-                        "detail":  "{\"nm\":{\"l\":491.71875,\"t\":14,\"r\":544,\"b\":27,\"w\":52.28125,\"h\":13},\"g\":{\"l\":491.71875,\"t\":12,\"r\":716,\"b\":112,\"w\":224.28125,\"h\":100}} [[492,32,224],[492,60,224],[492,88,224]]"
+                        "detail":  "{\"nm\":{\"l\":533.484375,\"t\":13,\"r\":576.09375,\"b\":27,\"w\":42.609375,\"h\":14},\"g\":{\"l\":533.484375,\"t\":12,\"r\":716,\"b\":112,\"w\":182.515625,\"h\":100}} [[533,32,183],[533,60,183],[533,88,183]]"
                     },
                     {
                         "name":  "vertical + right: the stacked groups hug their chips at the strip\u0027s right edge (the alignment was lost)",
                         "pass":  true,
-                        "detail":  "{\"st\":[15,716],\"gs\":[[464,716],[624,716],[640,716]]}"
+                        "detail":  "{\"st\":[15,716],\"gs\":[[510,716],[632,716],[648,716]]}"
                     },
                     {
                         "name":  "vertical + right: Clear all sits at the right edge",
                         "pass":  true,
-                        "detail":  "{\"ca\":[654,716],\"st\":[15,716]}"
+                        "detail":  "{\"ca\":[664,716],\"st\":[15,716]}"
                     },
                     {
                         "name":  "vertical + center: the stacked groups are centred, each as wide as its chips",
                         "pass":  true,
-                        "detail":  "{\"st\":[15,716],\"gs\":[[253,478],[337,394],[327,404]]}"
+                        "detail":  "{\"st\":[15,716],\"gs\":[[274,457],[340,391],[331,400]]}"
                     },
                     {
                         "name":  "vertical + columns=2: the grid places the groups, two across, and the chips still stack",
                         "pass":  true,
-                        "detail":  "{\"g0\":[15,357],\"g1\":[375,716]} [[15,12,224],[15,40,224],[15,68,224]]"
+                        "detail":  "{\"g0\":[15,357],\"g1\":[375,716]} [[15,12,183],[15,40,183],[15,68,183]]"
                     },
                     {
                         "name":  "vertical + segmented: the segments part with a bottom rule, not a right one (computed)",
@@ -1766,11 +1766,11 @@
                     {
                         "name":  "vertical + top=N: \"+n more\" sits under the column at its left and hugs its text; the folded chip stays hidden",
                         "pass":  true,
-                        "detail":  "{\"mo\":[491,63,72],\"box\":226} [[491,13,224],[491,38,224]]"
+                        "detail":  "{\"mo\":[532,63,60],\"box\":185} [[532,13,183],[532,38,183]]"
                     },
                     {
                         "name":  "vertical: a list field keeps its own rules (computed: the group top-aligned, each row its own full border)",
-                        "pass":  false,
+                        "pass":  true,
                         "detail":  "flow-start 1px 1px"
                     },
                     {

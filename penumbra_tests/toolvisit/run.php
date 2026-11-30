@@ -203,7 +203,13 @@ $NOW = 1789560000;   // a fixed instant; every token call passes it explicitly
 section('1. registry');
 // ---------------------------------------------------------------------------
 $pages = penumbraToolPages();
-t_eq(array_keys($pages), array('repo', 'metrics', 'calendar', 'health', 'grants', 'notice', 'jobs', 'tags', 'report_metrics'), 'tool keys');
+// (2026-11-29, subfix6) 'subscriptions' (subscriptions_admin.php) joined the registry: a build with it has ten tools
+$tvSubs = isset($pages['subscriptions']);
+$tvTools = $tvSubs ? array('repo', 'metrics', 'calendar', 'health', 'grants', 'notice', 'jobs', 'tags', 'subscriptions', 'report_metrics')
+                   : array('repo', 'metrics', 'calendar', 'health', 'grants', 'notice', 'jobs', 'tags', 'report_metrics');
+$tvN = count($tvTools) + 1;   // + __HOME__
+t_eq(array_keys($pages), $tvTools, 'tool keys');
+if ($tvSubs) t_eq($pages['subscriptions']['short_id'], '__SUBSCRIPTIONS__', 'subscriptions placeholder id');
 $seen = array();
 foreach ($pages as $k => $p) {
     t_ok(isset($p['short_id']) && preg_match('/^__[A-Z_]+__$/D', $p['short_id']) === 1, "$k: short id has the __NAME__ shape");
@@ -219,9 +225,9 @@ foreach (array_keys(penumbra_admin_tools()) as $navKey) {
 t_eq(PENUMBRA_HOME_SHORT_ID, '__HOME__', 'home constant unchanged');
 $sys = penumbraSystemShortIds();
 t_eq($sys[0], '__HOME__', 'system ids start with __HOME__');
-t_eq(count($sys), 10, 'system ids = home + 9 tools');
+t_eq(count($sys), $tvN, 'system ids = home + ' . ($tvN - 1) . ' tools');
 t_ok(!in_array('__HOME__', penumbraToolShortIds(), true), 'tool ids exclude __HOME__');
-t_eq(count(array_unique($sys)), 10, 'system ids unique');
+t_eq(count(array_unique($sys)), $tvN, 'system ids unique');
 foreach ($sys as $sid) { t_ok(preg_match('/^__.*__$/', $sid) === 1, "$sid is refused by rename's __NAME__ rule"); }
 
 // ---------------------------------------------------------------------------
@@ -231,7 +237,7 @@ t_eq(penumbraShortIdSqlList(array('__HOME__', 'penumbra_log')), "'__HOME__','pen
 t_eq(penumbraShortIdSqlList(array("a'b", 'x) OR 1=1 --', '', str_repeat('a', 101), 42, null, 'ok_id', 'ok_id')), "'ok_id'", 'unsafe ids dropped, duplicates collapsed');
 t_eq(penumbraShortIdSqlList(array("a'b")), "'__NONE__'", 'never an empty list (NOT IN (NULL) hides everything)');
 t_eq(penumbraShortIdSqlList(array()), "'__NONE__'", 'empty input -> harmless literal');
-t_eq(substr_count(penumbraShortIdSqlList($sys), "'") / 2, 10, 'all 10 system ids survive the filter');
+t_eq(substr_count(penumbraShortIdSqlList($sys), "'") / 2, $tvN, 'all ' . $tvN . ' system ids survive the filter');
 t_eq(penumbraExcludeReportIdsSql(array()), '', 'no ids -> no fragment');
 t_eq(penumbraExcludeReportIdsSql(array(5, '6', 6, 0, -1, 'x')), ' AND (REPORT_ID IS NULL OR REPORT_ID NOT IN (5,6))', 'ids -> NULL-safe NOT IN of ints');
 t_eq(penumbraExcludeReportIdsSql(array(7), 'a.REPORT_ID'), ' AND (a.REPORT_ID IS NULL OR a.REPORT_ID NOT IN (7))', 'aliased column');
@@ -245,7 +251,7 @@ t_ok(strpos($afu['sql'], "'__HEALTH__'") !== false && strpos($afu['sql'], ':auth
 // ---------------------------------------------------------------------------
 section('3. tokens');
 // ---------------------------------------------------------------------------
-foreach (array('repo', 'metrics', 'calendar', 'health', 'grants', 'notice', 'jobs', 'tags') as $tool) {
+foreach (array_values(array_diff($tvTools, array('report_metrics'))) as $tool) {
     $tok = penumbraToolVisitToken($tool, '', 'BPLimon', $NOW);
     t_ok($tok !== '' && preg_match('/^[A-Za-z0-9_-]+\.[0-9a-f]{64}$/D', $tok) === 1, "$tool: token minted in base64url.hex form");
     t_eq(penumbraToolVisitVerify($tok, 'bplimon', $NOW + 2), array('tool' => $tool, 'short_id' => ''), "$tool: round trip");

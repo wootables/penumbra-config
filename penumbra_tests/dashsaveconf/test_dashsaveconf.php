@@ -50,7 +50,8 @@ $blk = $p_conf !== false ? substr($s, $p_conf, 1300) : '';
 ok(strpos($blk, 'http_response_code(409);') !== false && strpos($blk, "'conflict'        => true,") !== false && strpos($blk, 'exit;') !== false, 'O5 a conflict answers 409 {conflict: true} and stops');
 ok(strpos($blk, "'updated_by_name' =>") !== false && strpos($blk, "'updated_when'    =>") !== false && strpos($blk, "'updated_by_self' =>") !== false && strpos($blk, "'updated_by'      =>") !== false, 'O6 it names who, when, and whether it was the saver');
 ok(preg_match("/\\\$dashCurVer = isset\\(\\\$existing\\['VERSION_TXT'\\]\\)/", $s) === 1, 'O7 the row\'s current version comes from the SELECT the save already makes');
-ok(strpos($s, "SELECT ID, OWNER_ID, \" . DASH_VERSION_FMT . \" AS VERSION_TXT FROM PENUMBRA_DASHBOARDS WHERE TRIM(SHORT_ID) = :sid") !== false, 'O8 that SELECT reads VERSION_TXT in DASH_VERSION_FMT');
+ok(strpos($s, "SELECT ID, TRIM(SHORT_ID) AS SID, OWNER_ID, \" . DASH_VERSION_FMT . \" AS VERSION_TXT FROM PENUMBRA_DASHBOARDS WHERE UPPER(TRIM(SHORT_ID)) = UPPER(:sid)") !== false
+    && strpos($s, 'list($existing, $dashCaseTwin) = dashIdMatches($stmt->fetchAll(PDO::FETCH_ASSOC), $sid);') !== false, 'O8 that SELECT reads VERSION_TXT in DASH_VERSION_FMT (and, tagfix T1, the ID in any letter case: $existing is the exact row)');
 ok(strpos($s, "'version' => dashVersionOf(\$oracleConn, (int)\$existing['ID'])]);") !== false, 'O9 an update answers the row\'s new version');
 ok(strpos($s, "\"SELECT \" . DASH_VERSION_FMT . \" FROM PENUMBRA_DASHBOARDS WHERE ID = :id\"") !== false, 'O10 dashVersionOf reads the SAME format');
 ok(strpos($s, "'version' => '']);") !== false, 'O11 a create answers the never-updated version \'\'');

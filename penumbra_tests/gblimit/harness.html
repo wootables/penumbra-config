@@ -50,6 +50,8 @@
   window.__errors = [];
   window.onerror = function (m, src, line) { window.__errors.push(String(m) + ' @' + String(src).split('/').pop() + ':' + line); return true; };
 </script>
+<!-- (2026-11-29) the theme registry + penumbraResolveTheme as index.php emits them (written by run.ps1) -->
+<script src="themes.js"></script>
 <script src="main_patched.js"></script>
 <script>
 (function () {
@@ -106,8 +108,13 @@
       var e = err(cd(R1, 'bar', 10, false)); return [e !== '', e.indexOf('72 unique values within the top 10') !== -1]; }, [true, true]);
     check('T6 bar, Limit 3 over R2: the top 3 alone hold 57 groups -> still warns', function () {
       var d = cd(R2, 'bar', 3, false); return [err(d) !== '', d.labels[0]]; }, [true, 'Too many groups (57+)']);
-    check('T7 control: doughnut keeps the all-rows count (warns at Limit 3)', function () {
-      return err(cd(R1, 'doughnut', 3, false)).indexOf('more than 50 unique values') !== -1; }, true);
+    // (2026-11-29) a8e02f5 (chartsweep CD-13, 2026-11-18) exempted a grouped doughnut on purpose: it is a
+    // sunburst that folds its groups to 8 + Other itself. The all-rows control moves to radar (still counted);
+    // T7b pins the doughnut exemption.
+    check('T7 control: radar keeps the all-rows count (warns at Limit 3)', function () {
+      return err(cd(R1, 'radar', 3, false)).indexOf('more than 50 unique values') !== -1; }, true);
+    check('T7b a grouped doughnut (a sunburst, folds to 8 + Other) is not "too many groups" (CD-13)', function () {
+      return err(cd(R1, 'doughnut', 3, false)); }, '');
     check('T8 control: bar with no Group By draws normally', function () {
       var d = window.__CA.chartData(R1, 'CAT', 'NUM', '', 'count', 3, 'bar', 'value', 'desc', 'default', false, false, null, '', {});
       return [err(d), d.labels]; }, ['', ['C1', 'C2', 'C3']]);

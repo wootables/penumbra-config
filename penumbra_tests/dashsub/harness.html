@@ -36,14 +36,26 @@ window.__errs = []; window.addEventListener('error', function (e) { window.__err
         window.__ros.push(rec);
         return ro;
     };
+    // (2026-11-28) ...and as the browser does after a delivery: a target at or above the shallowest depth just
+    // delivered whose size changed AGAIN cannot be delivered this frame, and the page gets "ResizeObserver loop
+    // completed with undelivered notifications". The browser raises that only on a real frame, which headless
+    // renders once - so a check made inside the callback (the mutant 'check inside the observer callback') went red
+    // only when that first frame fell after the observers were set up: on the same build, once in three runs.
+    function depth(el) { var d = 0; while (el && el.parentNode) { d++; el = el.parentNode; } return d; }
     window.__roPump = function () {
         window.__ros.forEach(function (rec) {
-            var changed = [];
+            var changed = [], shallow = Infinity;
             rec.targets.forEach(function (t, i) {
                 var b = t.getBoundingClientRect(), s = b.width + 'x' + b.height;
-                if (s !== rec.sizes[i]) { rec.sizes[i] = s; changed.push({ target: t }); }
+                if (s !== rec.sizes[i]) { rec.sizes[i] = s; changed.push({ target: t }); shallow = Math.min(shallow, depth(t)); }
             });
-            if (changed.length) rec.cb(changed, rec.ro);
+            if (!changed.length) return;
+            rec.cb(changed, rec.ro);
+            var skipped = rec.targets.some(function (t, i) {
+                var b = t.getBoundingClientRect();
+                return depth(t) <= shallow && (b.width + 'x' + b.height) !== rec.sizes[i];
+            });
+            if (skipped) window.__errs.push('ResizeObserver loop completed with undelivered notifications (harness pump)');
         });
     };
 })();

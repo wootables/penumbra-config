@@ -38,9 +38,17 @@ class FakeStmt {
     public function bindValue($k, $v, $t = null) { $this->binds[$k] = $v; return true; }
     public function execute($p = null) { if ($this->conn->throwOnExecute) throw new Exception('ORA-00000 fake'); return true; }
     public function fetch($mode = null) { return isset($this->rows[$this->i]) ? $this->rows[$this->i++] : false; }
+    public function closeCursor() { return true; }   // (2026-11-29, subfix 6) the runner's locked OPTIONS write closes its cursor before the commit
+    public function rowCount() { return 1; }
 }
 class FakeConn {
     public $statements = array(); public $queue = array(); public $throwOnExecute = false;
+    // (2026-11-29, subfix 6) the runner's OPTIONS writers run in a transaction (_sr_task_options_locked): $tx records the calls
+    public $tx = array(); private $inTx = false;
+    public function beginTransaction() { $this->inTx = true; $this->tx[] = 'begin'; return true; }
+    public function commit() { $this->inTx = false; $this->tx[] = 'commit'; return true; }
+    public function rollBack() { $this->inTx = false; $this->tx[] = 'rollback'; return true; }
+    public function inTransaction() { return $this->inTx; }
     public function prepare($sql) { $rows = count($this->queue) ? array_shift($this->queue) : array(); $st = new FakeStmt($this, $sql, $rows); $this->statements[] = $st; return $st; }
     public function last() { return end($this->statements); }
 }
@@ -392,6 +400,130 @@ if ($missing) {
     eq(array(penumbraRecipientListRegex('*'), penumbraRecipientListRegex('11|*'), penumbraRecipientListRegex(' * ')), array('(.*)', '(.*)', '(.*)'), 'a star anywhere in the list renders as a group that matches everything');
     eq(_cf_resolve_filter_recipient_vars('LEAD_UNIT = /^{OUCS2D}/', array('oucs2d' => '*', 'oucs' => '*')), 'LEAD_UNIT = /^(.*)/', 'so a campus-wide group recipient gets every row of a unit-filtered task');
     ok(php_test_search_condition('=', '/^(.*)/', '061401') && php_test_search_condition('=', '/^(.*)/', ''), 'and the filter engine passes every row, blanks included');
+
+    // ------------------------------------------------------- 9b. the per-recipient directory skip, the subscription hold rows
+    // (2026-11-27 tagfix X6; 2026-11-28 tagfix R3 / R4 / R5) lifted like the engines above
+    echo "9b. per-recipient directory skip (per token; {USERNAME} only outside @ncsu.edu) and the hold's audit rows\n";
+    if (!function_exists('log_scheduler')) { function log_scheduler($m) { $GLOBALS['pdLog'][] = $m; } }
+    if (!function_exists('log_penumbra_scheduler_audit')) { function log_penumbra_scheduler_audit($c, $rid, $a, $m, $ctx = array()) { $GLOBALS['pdAudit'][] = array($a, $m, $ctx, $rid); } }
+    $lifted2 = liftFns($r, array('_sr_dir_token_fields', '_sr_dir_tokens_used', '_sr_recipient_missing_dir_values', '_sr_text_has_dir_token', '_sr_subcond_hold_audit',
+                                 '_sr_subcond_hold_store', '_sr_recipient_auth_failure', 'lookup_recipient_coi_details'));   // (2026-11-28, tagfix T14 / T6)
+    // (2026-11-29, subfix 6) the hold store writes through _sr_task_options_locked (SELECT ... FOR UPDATE in a transaction):
+    // lifted with it when the runner has it (a build before subfix has none, and its store reads and writes unlocked)
+    $t14locked = (strpos($r, 'function _sr_task_options_locked(') !== false);
+    if ($t14locked) $lifted2 .= liftFns($r, array('_sr_task_options_locked'));
+    $tmpf2 = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pnb_peopledir_lift2_' . getmypid() . '.php';
+    file_put_contents($tmpf2, "<?php\n" . $lifted2);
+    require $tmpf2; @unlink($tmpf2);
+    if (function_exists('_sr_recipient_missing_dir_values') && function_exists('_sr_subcond_hold_audit')) {
+        eq(_sr_dir_tokens_used("WHERE DEPT LIKE '%{ DEPT }%' AND U = '{USERNAME}' AND N = '{FNAME}' AND E = {EMPL_ID4}"), array('{DEPT}', '{EMPL_ID4}', '{USERNAME}'), 'the tokens a query uses, once each ("{ DEPT }" too); {FNAME} needs no directory');
+        eq(_sr_recipient_missing_dir_values($rv, array('{DEPT}', '{OUC2D}', '{USERNAME}', '{OUCS2D}')), array(), 'a recipient with every value: nothing missing');
+        eq(_sr_recipient_missing_dir_values(array_merge($rv, array('dept' => '')), array('{DEPT}', '{OUC2D}')), array('{DEPT}'), 'tagfix R3: a record with an EMPTY department is skipped on a {DEPT} send (it widened LIKE to every row)');
+        eq(_sr_recipient_missing_dir_values(array('email' => 'newhire@ncsu.edu', 'username' => 'newhire', 'dir_found' => false), array('{USERNAME}')), array(), 'tagfix R4: an @ncsu.edu address with no record still gets its {USERNAME} rows (the address IS the Unity ID)');
+        eq(_sr_recipient_missing_dir_values(array('email' => 'jdoe@unc.edu', 'username' => 'jdoe', 'dir_found' => true, 'dept' => 'X'), array('{USERNAME}', '{DEPT}')), array('{USERNAME}'), "tagfix R4: outside @ncsu.edu {USERNAME} is somebody else's Unity ID at best: missing, record or not");
+        eq(_sr_recipient_missing_dir_values($rv0, array('{DEPT}', '{EMPL_ID4}')), array('{DEPT}', '{EMPL_ID4}'), 'no record: every directory token is missing (the 2026-11-27 rule, kept)');
+        ok(_sr_text_has_dir_token('{ OUC2D } = 14') === true && _sr_text_has_dir_token('Hello {FNAME}') === false, '_sr_text_has_dir_token still says whether any is used');
+        // (2026-11-28, tagfix T2) {LNAME} is '' for a group / mailbox account, an outside bare address, a one-word name: LIKE '%{LNAME}%' sent them every row
+        eq(_sr_dir_tokens_used("WHERE PI_NAME LIKE '%{LNAME}%' AND D = '{DEPT}'"), array('{DEPT}', '{LNAME}'), 'tagfix T2: {LNAME} is a token the skip looks at');
+        eq(array(_sr_recipient_missing_dir_values(array('email' => 'grp@ncsu.edu', 'username' => 'grp', 'fname' => 'CALS Preaward', 'lname' => '', 'dir_found' => true), array('{LNAME}')),
+                 _sr_recipient_missing_dir_values(array('email' => 'x@unc.edu', 'fname' => 'x', 'lname' => ' '), array('{LNAME}')),
+                 _sr_recipient_missing_dir_values($rv, array('{LNAME}', '{DEPT}'))),
+           array(array('{LNAME}'), array('{LNAME}'), array()), 'tagfix T2: a recipient with no last name is skipped on a {LNAME} send; one with a name is not');
+        // (2026-11-28, tagfix T6) the department (OUC) entries of an access list cover an ACTIVE directory row only
+        $t6row = function ($active) { return array(person(array('UNITY_ID' => 'left14', 'EMAIL' => 'left14@ncsu.edu', 'OUC' => '140201', 'ACTIVE' => $active))); };
+        $c = new FakeConn(); $c->queue[] = $t6row('1'); $t6why = 'unset';
+        eq(array(_sr_recipient_auth_failure('left14@ncsu.edu', array('14'), 'OWNER', $c, $t6why), $t6why), array(null, ''), 'tagfix T6: an active person the access list covers through a department is authorized');
+        $c = new FakeConn(); $c->queue[] = $t6row('0');
+        eq(array(_sr_recipient_auth_failure('Left Person <left14@ncsu.edu>', array('14'), 'OWNER', $c, $t6why), $t6why, count($c->statements)), array('LEFT14', 'inactive', 1),
+           'tagfix T6: the same person once the row is inactive is not, the reason says so, and it is still ONE lookup');
+        $c = new FakeConn(); $c->queue[] = $t6row('0');
+        eq(array(_sr_recipient_auth_failure('left14@ncsu.edu', array('14', 'LEFT14'), 'OWNER', $c, $t6why), count($c->statements)), array(null, 0), 'tagfix T6: an explicit entry on the list still authorizes (no lookup)');
+        $c = new FakeConn(); $c->queue[] = $t6row('0');
+        eq(array(_sr_recipient_auth_failure('left14@ncsu.edu', array('06'), 'OWNER', $c, $t6why), $t6why), array('LEFT14', ''), 'tagfix T6: someone no department entry covers is a stranger, not "inactive"');
+        // the hold's audit rows (tagfix R5): started / unchanged / ended / not checked / changed
+        $hr = array('checked' => false, 'reason' => 'held because it would remove all 2 subscribers at once', 'hold' => 'all',
+                    'hold_reason' => 'held because it would remove all 2 subscribers at once', 'held' => array(array('email' => 'a@ncsu.edu'), array('email' => 'b@ncsu.edu')));
+        // (2026-11-28, tagfix T14) ...judged against the hold the TASK carries (hold_was, from OPTIONS.subscriptions_hold): nothing is read
+        $GLOBALS['pdAudit'] = array(); $c = new FakeConn();
+        $chg = _sr_subcond_hold_audit($c, 42, 7, 'Weekly', $hr + array('hold_was' => ''));
+        ok(count($GLOBALS['pdAudit']) === 1 && $GLOBALS['pdAudit'][0][0] === 'SCHEDULE_SUBS_HELD' && $GLOBALS['pdAudit'][0][2]['hold'] === 'all' && $GLOBALS['pdAudit'][0][2]['task_id'] === 7
+            && $GLOBALS['pdAudit'][0][2]['held'] === array('a@ncsu.edu', 'b@ncsu.edu') && $GLOBALS['pdAudit'][0][3] === 42, 'tagfix R5: a hold that starts writes SCHEDULE_SUBS_HELD on the report, with the task and who is kept');
+        ok(is_array($chg) && $chg['key'] === 'all' && preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $chg['since']) === 1 && count($c->statements) === 0,
+            'tagfix T14: ...answers the hold to keep on the task (key, since) and reads NOTHING (it was a read of PENUMBRA_AUDIT at every send)');
+        $GLOBALS['pdAudit'] = array();
+        eq(array(_sr_subcond_hold_audit($c, 42, 7, 'Weekly', $hr + array('hold_was' => 'all')), count($GLOBALS['pdAudit'])), array(null, 0), 'tagfix R5 / T14: the same hold at the next send writes nothing and changes nothing');
+        $GLOBALS['pdAudit'] = array();
+        $chg = _sr_subcond_hold_audit($c, 42, 7, 'Weekly', array('checked' => true, 'hold' => '', 'held' => array(), 'hold_was' => 'all', 'hold_since' => '2026-11-28 09:00:00'));
+        ok($chg === array() && count($GLOBALS['pdAudit']) === 1 && $GLOBALS['pdAudit'][0][0] === 'SCHEDULE_SUBS_RELEASED' && $GLOBALS['pdAudit'][0][2]['hold'] === 'all'
+            && strpos($GLOBALS['pdAudit'][0][1], 'in place since 2026-11-28 09:00:00 ended - the condition applies again') !== false, 'tagfix R5 / T14: a checked send with no hold after one writes SCHEDULE_SUBS_RELEASED and answers "ended"');
+        $GLOBALS['pdAudit'] = array();
+        $chg = _sr_subcond_hold_audit($c, 'rpt', 7, 'Weekly', array('checked' => true, 'hold' => '', 'held' => array(), 'hold_was' => 'all', 'hold_gone' => true));
+        ok($chg === array() && count($GLOBALS['pdAudit']) === 1 && strpos($GLOBALS['pdAudit'][0][1], 'this send had no condition to check') !== false,
+            'tagfix T14: a hold whose condition was removed (no check runs at all) is released too - it never was');
+        $GLOBALS['pdAudit'] = array();
+        eq(array(_sr_subcond_hold_audit($c, 42, 7, 'Weekly', array('checked' => false, 'hold' => '', 'reason' => 'the employee directory could not be read', 'hold_was' => 'all')), count($GLOBALS['pdAudit'])), array(null, 0),
+            'tagfix R5 / T14: a send that could not check for another reason writes nothing and keeps the stored hold');
+        $GLOBALS['pdAudit'] = array();
+        $chg = _sr_subcond_hold_audit($c, 'abc', 7, 'Weekly', array('checked' => true, 'hold' => 'renamed:CALS_PREAWARD', 'hold_reason' => 'kept because ...', 'held' => array(array('email' => 'a@ncsu.edu')), 'hold_was' => 'all'));
+        ok(count($GLOBALS['pdAudit']) === 1 && $GLOBALS['pdAudit'][0][0] === 'SCHEDULE_SUBS_HELD' && $GLOBALS['pdAudit'][0][2]['hold'] === 'renamed:CALS_PREAWARD' && $chg['key'] === 'renamed:CALS_PREAWARD'
+            && count($c->statements) === 0, 'tagfix R5 / T14: a hold that changes writes a new row and answers the new hold');
+        // the store: a FRESH read of the row, the one key changed, the rest written back as read; the in-memory copy kept in step
+        $c = new FakeConn(); $c->queue[] = array(array('OPTIONS' => '{"subscribers":[{"email":"a@ncsu.edu"}],"x":1}')); $t14o = array('x' => 1);
+        _sr_subcond_hold_store($c, 7, array('key' => 'all', 'since' => '2026-11-28 09:00:00'), $t14o);
+        $t14w = (count($c->statements) === 2) ? json_decode($c->statements[1]->binds[':opts'], true) : null;
+        ok(is_array($t14w) && strpos($c->statements[1]->sql, 'UPDATE PENUMBRA_SCHEDULED_TASKS SET OPTIONS = :opts WHERE ID = :tid') === 0 && $c->statements[1]->binds[':tid'] === 7
+            && $t14w === array('subscribers' => array(array('email' => 'a@ncsu.edu')), 'x' => 1, 'subscriptions_hold' => array('key' => 'all', 'since' => '2026-11-28 09:00:00'))
+            && $t14o['subscriptions_hold']['key'] === 'all'
+            // (2026-11-29, subfix 6) ...and on a build with the row lock: the read is FOR UPDATE, inside ONE begin ... commit
+            && (!$t14locked || (strpos($c->statements[0]->sql, 'SELECT OPTIONS FROM PENUMBRA_SCHEDULED_TASKS WHERE ID = :tid FOR UPDATE') === 0 && $c->tx === array('begin', 'commit'))),
+            'tagfix T14: a started hold is kept on the task (OPTIONS.subscriptions_hold), the subscriber list untouched');
+        $c = new FakeConn(); $c->queue[] = array(array('OPTIONS' => '{"subscriptions_hold":{"key":"all","since":"x"},"x":1}'));
+        _sr_subcond_hold_store($c, 7, array(), $t14o);
+        $t14w = (count($c->statements) === 2) ? json_decode($c->statements[1]->binds[':opts'], true) : null;
+        ok($t14w === array('x' => 1) && !isset($t14o['subscriptions_hold']), 'tagfix T14: an ended hold is taken off the task');
+        $c = new FakeConn(); $c->queue[] = array();   // the row is gone (a one-time draft test deletes its row first)
+        ok(_sr_subcond_hold_store($c, 7, array('key' => 'all'), $t14o) === false && count($c->statements) === 1, 'tagfix T14: no row, no write');
+        $c = new FakeConn(); $c->throwOnExecute = true;
+        ok(_sr_subcond_hold_store($c, 7, array('key' => 'all'), $t14o) === false, 'tagfix T14: a failed write is logged, never thrown into the send');
+        if (false) {   // (tagfix T14) the five checks below read the audit table: retired with the read
+        $GLOBALS['pdAudit'] = array(); $c = new FakeConn(); $c->queue[] = array();
+        ok(strpos(sqlOneLine($c->statements[0]->sql), "ACTION IN ('SCHEDULE_SUBS_HELD', 'SCHEDULE_SUBS_RELEASED') AND REPORT_ID = :rid AND JSON_VALUE(SOURCE_DATA, '\$.task_id') = :tid ORDER BY ID DESC FETCH FIRST 1 ROWS ONLY") !== false
+            && $c->statements[0]->binds[':tid'] === '7' && $c->statements[0]->binds[':rid'] === 42, "tagfix R5: one read of the task's newest hold row");
+        $GLOBALS['pdAudit'] = array(); $c = new FakeConn(); $c->queue[] = array(array('ACTION' => 'SCHEDULE_SUBS_HELD', 'SOURCE_DATA' => '{"message":"x","task_id":7,"hold":"all"}'));
+        _sr_subcond_hold_audit($c, 42, 7, 'Weekly', $hr);
+        eq(count($GLOBALS['pdAudit']), 0, 'tagfix R5: the same hold at the next send writes nothing');
+        $GLOBALS['pdAudit'] = array(); $c = new FakeConn(); $c->queue[] = array(array('ACTION' => 'SCHEDULE_SUBS_HELD', 'SOURCE_DATA' => '{"message":"x","task_id":7,"hold":"all"}'));
+        _sr_subcond_hold_audit($c, 42, 7, 'Weekly', array('checked' => true, 'hold' => '', 'held' => array()));
+        ok(count($GLOBALS['pdAudit']) === 1 && $GLOBALS['pdAudit'][0][0] === 'SCHEDULE_SUBS_RELEASED' && $GLOBALS['pdAudit'][0][2]['hold'] === 'all', 'tagfix R5: a checked send with no hold after one writes SCHEDULE_SUBS_RELEASED');
+        $GLOBALS['pdAudit'] = array(); $c = new FakeConn(); $c->queue[] = array(array('ACTION' => 'SCHEDULE_SUBS_HELD', 'SOURCE_DATA' => '{"hold":"all"}'));
+        _sr_subcond_hold_audit($c, 42, 7, 'Weekly', array('checked' => false, 'hold' => '', 'reason' => 'the employee directory could not be read'));
+        ok(count($GLOBALS['pdAudit']) === 0 && count($c->statements) === 0, 'tagfix R5: a send that could not check for another reason reads and writes nothing');
+        $GLOBALS['pdAudit'] = array(); $c = new FakeConn(); $c->queue[] = array(array('ACTION' => 'SCHEDULE_SUBS_HELD', 'SOURCE_DATA' => '{"hold":"all"}'));
+        _sr_subcond_hold_audit($c, 'abc', 7, 'Weekly', array('checked' => true, 'hold' => 'renamed:CALS_PREAWARD', 'hold_reason' => 'kept because ...', 'held' => array(array('email' => 'a@ncsu.edu'))));
+        ok(count($GLOBALS['pdAudit']) === 1 && $GLOBALS['pdAudit'][0][0] === 'SCHEDULE_SUBS_HELD' && $GLOBALS['pdAudit'][0][2]['hold'] === 'renamed:CALS_PREAWARD'
+            && strpos($c->statements[0]->sql, 'REPORT_ID = :rid') === false, 'tagfix R5: a hold that changes writes a new row (a short id: no REPORT_ID test in the read)');
+        }   // end of the retired R5 checks
+    }
+    ok(strpos($r, '$prDirMissing = $prDirTokens ? _sr_recipient_missing_dir_values($r, $prDirTokens) : array();') !== false && strpos($r, "\$prDirSkipped[(string)\$r['email']] = \$prDirMissing;") !== false, 'runner: the send skips per token and remembers who (tagfix R3 / R4)');
+    ok(substr_count($r, '. $prDirSkipNote') === 3 && strpos($r, "\$taskContext['dir_skipped'] = ") !== false, 'tagfix R4: the run row (sent, all skipped, failed) names who was skipped for a missing directory value');
+    // (2026-11-28, tagfix T6) a typed recipient who is no longer active: skipped by name, the run goes on (one constant chooses the hard stop)
+    ok(strpos($r, "define('PENUMBRA_SR_INACTIVE_TYPED_RECIPIENT_SKIPS', true);") !== false
+        && strpos($r, "if (\$authWhy === 'inactive' && (!defined('PENUMBRA_SR_INACTIVE_TYPED_RECIPIENT_SKIPS') || PENUMBRA_SR_INACTIVE_TYPED_RECIPIENT_SKIPS)) {") !== false
+        && strpos($r, "\$taskContext['inactive_skipped'] = ") !== false && strpos($r, '$prDirSkipNote .= $srInactiveNote;') !== false && (substr_count($r, '. $srInactiveNote, $taskContext);') === 2
+            // (2026-11-29, subfix 2) a send with merged subscribers goes one message per address and writes its own two run rows
+            // (sent / "n sent, n failed of ..."): EVERY batch run row carries the note, the old two and the new two
+            || (substr_count($r, '. $srInactiveNote, $taskContext);') === 3 && substr_count($r, 'failed of $batchRecipSummary" . $srInactiveNote . " | Last error: $mailErrMsg", $taskContext);') === 1
+                && preg_match_all('/^.*log_penumbra_scheduler_audit\(.*\$batchRecipSummary.*$/m', $r, $t6rows) === 4 && count(preg_grep('/\$srInactiveNote/', $t6rows[0])) === 4)
+            // (2026-11-29, subfix6) the sent / partial rows also end with the empty-report warning ($bcEmptyNote) after the
+            // note, so the note no longer closes those calls: still the same four batch run rows, each carrying it
+            || (preg_match_all('/^.*log_penumbra_scheduler_audit\(.*\$batchRecipSummary.*$/m', $r, $t6rows) === 4 && count(preg_grep('/\$batchRecipSummary(?:: \$mailErrMsg)?" \. \$srInactiveNote(?: \. \$bcEmptyNote)?(?:, \$taskContext\);| \. " \| Last error: \$mailErrMsg", \$taskContext\);)/', $t6rows[0])) === 4))
+        // (2026-11-29, subfix 1 / 15) the pass collects them in $inactive and hands the map over only when it does not hold everyone
+        && (strpos($r, "if (\$subWhy === 'inactive') \$out['inactive'][strtolower(\$email)] = true;") !== false
+            || (strpos($r, "if (\$subWhy === 'inactive') \$inactive[strtolower(\$email)] = true;") !== false && strpos($r, "\$out['inactive'] = \$inactive;") !== false)
+            // (2026-11-29, subfix3) ...and also in $left: someone who has left is removed even while the access hold keeps
+            // everyone else, so the map is handed over on the held path too
+            || (strpos($r, "if (\$subWhy === 'inactive') { \$left[] = \$e; \$inactive[strtolower(\$email)] = true; }") !== false && substr_count($r, "\$out['inactive'] = \$inactive;") >= 1)),
+        'tagfix T6: an inactive typed recipient is skipped, logged and named on every run row; an inactive subscriber is filtered and its row says why');
 
     // ------------------------------------------------------- 10. scheduler form
     echo "10. scheduler form: the Recipients alert icon and the Configure button (2026-09-23 evening)\n";

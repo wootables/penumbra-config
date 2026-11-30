@@ -1,6 +1,8 @@
 # Compare engine B (browser: infobox/subtitle) vs engine C (scheduler: email)
 # for every corpus case, and print a divergence report.
 $sp = $PSScriptRoot
+# (2026-11-29) empty when run_parity.ps1 loads this as a scriptblock: it passes its folder instead
+if (-not $sp) { $sp = if ($env:PNB_PARITY_HERE) { $env:PNB_PARITY_HERE } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\parity' } }
 $b = Get-Content "$sp\result_b.json" -Raw | ConvertFrom-Json
 $c = Get-Content "$sp\result_c.json" -Raw | ConvertFrom-Json
 # Engine A (the MAIN snippet area) joined 2026-08-29. It is optional so an old

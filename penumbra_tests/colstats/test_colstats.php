@@ -56,6 +56,11 @@ function lift_function($src, $name) {
 }
 
 $DB = src($APP, 'db_connection.php');
+// (2026-11-29) penumbraSqlReadsColumnStats() calls penumbraSqlScrub() since metricsweep5 296b5cc (2026-11-17, "the one
+// scanner"): lift the real scrubber from the same file too.
+$scrub = lift_function($DB, 'penumbraSqlScrub');
+if ($scrub === null) { fwrite(STDERR, "FATAL: could not lift penumbraSqlScrub()\n"); exit(2); }
+eval($scrub);
 $buf = lift_function($DB, 'penumbraSqlReadsColumnStats');
 if ($buf === null) { fwrite(STDERR, "FATAL: could not lift penumbraSqlReadsColumnStats()\n"); exit(2); }
 eval($buf);

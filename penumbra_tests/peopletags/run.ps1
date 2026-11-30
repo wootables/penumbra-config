@@ -24,7 +24,7 @@ param(
     [switch]$Mutant
 )
 $ErrorActionPreference = 'Stop'
-$here = 'C:\Users\bplimon\AppData\Local\Temp\claude\18ebbbea9b00e2ad\23d487a2-f271-4f49-ad90-597294ad0f45\scratchpad\tagfix\B\suite_drafts\peopletags'   # DRAFT copy in the lane B folder   # empty when run as a scriptblock: never fall back to the caller's cwd
+$here = $PSScriptRoot; if (-not $here) { $here = '\' + '\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\peopletags' }   # empty when run as a scriptblock: never fall back to the caller's cwd (2026-11-28: it pointed at the 2026-11-27 lane B draft copy, so the suite's own test file never ran)
 if (-not $here -and $MyInvocation.MyCommand.Path) { $here = Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $here) { $here = '\' + '\oitras\d$\Utilities\PHP_penumbra\penumbra_tests\peopletags' }
 $php  = '\' + '\oitras\d$\Utilities\PHP_penumbra\php.exe'
@@ -58,11 +58,23 @@ $mutants = @(
        From = 'P.ACTIVE, P.JOB_TITLE, P.KIND"';   To = 'P.ACTIVE, P.JOB_TITLE"';   Expect = 1 },
     # lane B draft (2026-11-27): one mutant per fix that lives in this library
     @{ Name = 'tagfix 1: a pasted address is cut to its local part again, whatever its domain (jdoe@unc.edu tags NCSU''s jdoe)';
-       From = "if (`$at !== false && substr(`$tok, `$at) === '@ncsu.edu') `$tok = substr(`$tok, 0, `$at);";   To = "if (`$at !== false) `$tok = substr(`$tok, 0, `$at);";   Expect = 1 },
+       From = "if (`$at !== false && substr(`$tok, `$at) === '@ncsu.edu' && preg_match('/^[a-z0-9._-]{1,64}`$/', substr(`$tok, 0, `$at))) `$tok = substr(`$tok, 0, `$at);";   To = "if (`$at !== false) `$tok = substr(`$tok, 0, `$at);";   Expect = 3 },   # re-anchored 2026-11-28 (tagfix R9 added the local-part test); 1 -> 3: the R9 paste checks read the same cut
     @{ Name = 'tagfix 7: the name rule takes the empty keyword again (EMPTY could be a tag no condition can ask for)';
        From = "return (`$t !== '' && !penumbraTagIsReserved(`$t)) ? `$t : '';";   To = 'return $t;';   Expect = 2 },
     @{ Name = 'tagfix 4: the merge fill overwrites the surviving value instead of filling an empty one';
-       From = '" VAL = COALESCE(VAL, (SELECT O.VAL';   To = '" VAL = ((SELECT O.VAL';   Expect = 1 }
+       From = '" VAL = COALESCE(VAL, (SELECT O.VAL';   To = '" VAL = ((SELECT O.VAL';   Expect = 1 },
+    # (2026-11-28, tagfix R1 / R9)
+    # (2026-11-28, tagfix T5 / T20) T5 rewrote the parser by segment: the R1 anchor is gone and this one takes its place
+    @{ Name = 'tagfix T5 (was R1): the words beside an address are read as Unity IDs again';
+       From = "`$addrSeg = (strpos(`$seg, '@') !== false);";   To = '$addrSeg = false;';   Expect = 13 },
+    @{ Name = 'tagfix T5: an address glued to its wrapper is no longer read out of it (John(jdoe@ncsu.edu) is shapeless again)';
+       From = "`$seg = preg_replace('/[<(\[]\s*((?:mailto:)?[^<>()\[\]\s@]+@[^<>()\[\]\s]+)\s*[>)\]]/i', ' `$1 ', `$seg);";   To = '$seg = $seg;';   Expect = 2 },
+    @{ Name = 'tagfix T20: the usage snippet is the LIKE again (TEAM_1 also finds TEAM11)';
+       From = "WHERE INSTR(TAGS, \'|' . `$t . '|\') > 0',";   To = "WHERE TAGS LIKE \'%|' . `$t . '|%\'',";   Expect = 2 },
+    @{ Name = 'tagfix R9: a token that fits neither shape is dropped unsaid again';
+       From = "if (count(`$info['bad']) < 50 && !in_array(`$tok, `$info['bad'], true)) `$info['bad'][] = `$tok;";   To = '';   Expect = 1 },
+    @{ Name = 'tagfix R9: a sentence-ending dot sinks the address again';
+       From = "rtrim(`$tok, '.')";   To = '$tok';   Expect = 2 }
 )
 $allGood = $true
 foreach ($m in $mutants) {

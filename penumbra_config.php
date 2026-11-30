@@ -97,7 +97,6 @@ return [
         'bplimon', 
         'trearl', 
         'mrgrady', 
-        'aclark4', 
         'acortiz',
 		'japorte6',
 		'dswillet'

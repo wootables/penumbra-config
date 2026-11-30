@@ -1062,7 +1062,7 @@ ENTRY_SKIP_RULES = [
     (r'^(aiClearChat|aiClosePanel|aiSendBtn)$', 'the AI panel\'s own controls (the panel is a row)'),
     (r'^audit|^refreshAuditLogBtn$', 'the Auditor tab\'s own controls (the tab is a row)'),
     (r'^(cs[A-Z]|csClear|csLoad|csSave|csCancel|csAdd)', 'the custom sort dialog\'s own steps (a View Options row opens it)'),
-    (r'^(confirm|delete(All|Selected)|export|import|saveJsonStateBtn|saveAsCopyBtn|lastStopToggle|autoTitleBtn|reportTagsContainer|generateRandomIdBtn|resetUserPrefsBtn|saveStateLightbox)', 'a step inside the Save / Manage local data dialogs (each dialog is a row)'),
+    (r'^(confirm|delete(All|Selected)|export|import|saveJsonStateBtn|saveAsCopyBtn|lastStopToggle|autoTitleBtn|reportTagsContainer|generateRandomIdBtn|suggestTitleIdBtn|resetUserPrefsBtn|saveStateLightbox)', 'a step inside the Save / Manage local data dialogs (each dialog is a row)'),   # (2026-11-29) suggestTitleIdBtn: the Save dialog's From title (autoid, a087cff)
     (r'^(generatePrompt|testPrompt|resetPromptForm|generateSubquery|formatSubquerySql|resetSubqueryForm|promptSwapBoolean|linkToPromptGenerator|retryPromptLink|resetAllPromptsLink|selectDefaultsFromAutofill|sidebarImportPrompt)', 'the Tag Generator / prompt form\'s own steps (the generator is a row)'),
     (r'^(viz|copyChartImage|downloadChart|injectVizInfoboxBtn|removeVizSnippetBtn|updateVizSnippetBtn|copyViz)', 'the chart builder\'s own tabs and steps (the builder is a row)'),
     (r'^(copy(Copy|Group|Pivot)SnippetBtn|updatePivotSnippetBtn|downloadCopySnippetBtn|confirmCopyBtn|createDownloadLinkBtn|dlLink|pnbDlManual|pnbDlRetry)', 'a step inside the Copy / Download dialogs (each is a row)'),

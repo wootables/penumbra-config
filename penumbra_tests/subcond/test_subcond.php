@@ -31,16 +31,18 @@ class FakeStmt {
     public $sql; public $binds = array(); private $rows; private $i = 0; private $conn;
     public function __construct($conn, $sql, $rows) { $this->conn = $conn; $this->sql = $sql; $this->rows = $rows; }
     public function bindValue($k, $v, $t = null) { $this->binds[$k] = $v; return true; }
-    public function execute($p = null) { if ($this->conn->throwOnExecute) throw new Exception('ORA-00000 fake'); return true; }
+    public function execute($p = null) { if ($this->conn->throwOnExecute || ($this->conn->failSql !== null && strpos($this->sql, $this->conn->failSql) !== false)) throw new Exception('ORA-00000 fake'); return true; }
     public function fetch($mode = null) { return isset($this->rows[$this->i]) ? $this->rows[$this->i++] : false; }
     public function fetchAll($mode = null, $arg = null) { $o = array(); foreach ($this->rows as $r) { $o[] = is_array($r) ? reset($r) : $r; } return $o; }
 }
 class FakeConn {
     public $statements = array(); public $queue = array(); public $throwOnExecute = false;
     public $vocab = null; public $vocabQueries = 0;   // (tagfix 3) the tag list; null = its query fails
+    public $vocabSql = array();   // (tagfix T10) what the tag-list read asked for
+    public $failSql = null;   // (tagfix R2) a statement whose SQL holds this text fails
     public function prepare($sql) { $rows = count($this->queue) ? array_shift($this->queue) : array(); $st = new FakeStmt($this, $sql, $rows); $this->statements[] = $st; return $st; }
     public function query($sql) {
-        $this->vocabQueries++;
+        $this->vocabQueries++; $this->vocabSql[] = $sql;
         if ($this->vocab === null) throw new Exception('ORA-00942 fake');
         $rows = array(); foreach ($this->vocab as $t) $rows[] = array('TAG' => $t);
         return new FakeStmt($this, $sql, $rows);
@@ -79,7 +81,7 @@ ok(strpos(penumbraSubCondValidate('{NOPE} = 1'), '{NOPE} is not one of the varia
 
 echo "1b. braces are the documented spelling (2026-09-23 night); bare names keep working\n";
 eq(penumbraSubCondVariableList(), '{FNAME}, {LNAME}, {USERNAME}, {EMAIL}, {OUC}, {OUC2D}, {OUC4D}, {OUC6D}, {DEPT}, {EMPL_ID}, {EMPL_ID4}, '
-    . '{JOBCODE}, {JOBCODE_PREFIX}, {EMPL_CLASS}, {EMPL_STATUS}, {PI_ELIGIBLE}, {TAGS}', 'errors list the variables the way the form writes them');
+    . '{JOBCODE}, {JOBCODE_PREFIX}, {EMPL_CLASS}, {EMPL_STATUS}, {ACTIVE}, {PI_ELIGIBLE}, {TAGS}', 'errors list the variables the way the form writes them');
 ok(strpos(penumbraSubCondValidate('FOO = 1'), ': {FNAME}, {LNAME},') !== false && strpos(penumbraSubCondValidate('FOO = 1'), '{PI_ELIGIBLE}, {TAGS}.') !== false,
     'an unknown-column error lists them in braces');
 $p = penumbraSubCondParse('{ ouc2d } = 14 AND {PI_ELIGIBLE} = 1');
@@ -119,6 +121,23 @@ eq(m('TAGS = CALS', $recA), false, 'TAGS = CALS does not match CALS_PREAWARD (me
 eq(array(m('TAGS != CALS_PREAWARD', $recA), m('TAGS != CALS_PREAWARD', $recB)), array(false, true), 'TAGS != X: does not have it (no tags at all counts)');
 eq(array(m('{TAGS} = empty', $recA), m('{TAGS} = empty', $recB)), array(false, true), 'TAGS = empty: has no tags (tagfix 7)');
 eq(array(m('{TAGS} != empty', $recA), m('{TAGS} != "empty"', $recB)), array(true, false), 'TAGS != empty: has any tag (tagfix 7)');
+// (2026-11-28, tagfix T11) a name is folded as the Tags tool folds one; a comma list is any of / none of; anything else is refused
+$recOne = penumbraSubCondPersonRow(vrow(array('TAGS' => '|OSP_LEADS|')));
+eq(array(m('{TAGS} = cals-preaward', $recA), m('{TAGS} = "cals preaward"', $recA), m('{TAGS} = cals.preaward', $recA), m('{TAGS} != cals-preaward', $recA), m('{TAGS} = cals-preaward', $recB)),
+   array(true, true, true, false, false), "tagfix T11: '-', '.' and spaces in a tag name are '_' (it matched only someone whose ONLY tag it was)");
+eq(array(m('{TAGS} = CALS_PREAWARD,NOPE', $recA), m('{TAGS} = "NOPE, osp-leads"', $recOne), m('{TAGS} = CALS_PREAWARD,NOPE', $recB)), array(true, true, false),
+   'tagfix T11: a comma list with = is ANY of them (it was "carries exactly these and no other")');
+eq(array(m('{TAGS} != CALS_PREAWARD,NOPE', $recA), m('{TAGS} != CALS_PREAWARD,NOPE', $recOne), m('{TAGS} != CALS_PREAWARD,NOPE', $recB)), array(false, true, true),
+   'tagfix T11: ...with != NONE of them (it was true for everyone)');
+$p = penumbraSubCondParse('{TAGS} = "a-b, C" OR {TAGS} != d.e,F');
+eq(array($p['error'], penumbraSubCondTagNames($p['parsed'], true), penumbraSubCondTagNames($p['parsed'])), array('', array('A_B', 'C'), array('A_B', 'C', 'D_E', 'F')),
+   'tagfix T11: every name of a list is read back (the rename hold, the Tags tool\'s "still named by")');
+foreach (array('{TAGS} = A|B' => 'is not a tag name', '{TAGS} = {DEPT}' => 'is not a tag name', '{TAGS} = 9LIVES' => 'is not a tag name',
+               '{TAGS} > A' => 'is compared with =', '{TAGS} = A, B' => 'without spaces, or in quotes') as $bad => $why) {
+    ok(strpos(penumbraSubCondValidate($bad), $why) !== false, "tagfix T11: refused, with the reason: $bad");
+}
+eq(array(penumbraSubCondValidate('{TAGS} = /A|B/'), penumbraSubCondValidate('{TAGS} !/ PRE'), penumbraSubCondValidate('{TAGS} != "empty"')), array('', '', ''),
+   'tagfix T11: a /pattern/, the !/ operator and the empty keyword keep the engine\'s own meaning');
 eq(array(m('JOBCODE_PREFIX != UP', $recA), m('JOBCODE_PREFIX != UP', $recB)), array(false, true), 'JOBCODE_PREFIX, derived like the recipient variable');
 eq(array(m('{PI_ELIGIBLE} = 0', $recA), m('{PI_ELIGIBLE} = 0', $recB)), array(false, true), 'braced spelling evaluates the same column');
 eq(array(m('{ OUC2D } = 14 AND {pi_eligible} = 1', $recA), m('{ OUC2D } = 14 AND {pi_eligible} = 1', $recB)), array(true, false), 'spaced / lower-case braces evaluate the same columns');
@@ -127,6 +146,10 @@ eq(array(m('{EMPL_STATUS} = A AND {JOBCODE_PREFIX} != UP', $recA), m('{EMPL_STAT
 eq(m('EMPL_ID4 = 3456', $recA), true, 'EMPL_ID4 is the last four of the employee id');
 eq(m('DEPT = "Chemical & Biomolecular Engr"', $recA), true, 'a quoted value with spaces');
 eq(m('USERNAME = jdoe', $recA), true, 'USERNAME is the Unity ID');
+// (2026-11-28, tagfix T6) {ACTIVE}: the directory row's own flag, a column conditions can test
+$recGone = penumbraSubCondPersonRow(vrow(array('ACTIVE' => '0')));
+eq(array(m('{ACTIVE} = 1', $recA), m('{ACTIVE} = 1', $recGone), m('{TAGS} = CALS_PREAWARD AND ACTIVE != 0', $recGone), m('{ACTIVE} = 0', $recGone)), array(true, false, false, true),
+   'tagfix T6: {ACTIVE} = 1 / 0 tells someone who left (the row keeps its tags, its OUC and often EMPL_STATUS A) from someone here');
 
 // ---------------------------------------------------------------- 4. the record
 echo "4. the person record (the recipient variables' shaping, plus TAGS)\n";
@@ -188,6 +211,10 @@ eq(array($f['checked'], count($f['allowed']), $f['dropped']), array(false, 1, ar
 $c = new FakeConn();
 $f = penumbraSubCondFilterEntries($c, 'FOO = 1', $subs);
 eq(array($f['checked'], count($f['dropped']), count($c->statements)), array(false, 0, 0), 'an unusable condition -> nobody dropped, no query');
+$c = new FakeConn(); $c->queue[] = array($A, $B);
+$f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD|OSP_LEADS', array_slice($subs, 0, 2));
+eq(array($f['checked'], count($f['dropped']), strpos($f['reason'], 'is not a tag name') !== false, count($c->statements)), array(false, 0, true, 0),
+   'tagfix T11: a STORED condition whose {TAGS} value is no longer accepted removes nobody at a send, and reads nothing');
 $c = new FakeConn(); $c->queue[] = array();
 $f = penumbraSubCondFilterEntries($c, 'PI_ELIGIBLE = 1', array_slice($subs, 0, 2));
 eq(array($f['checked'], count($f['dropped']), strpos($f['reason'], 'returned nobody') !== false), array(false, 0, true), 'the directory returned NOBODY for two subscribers -> treated as broken, nobody dropped (its own reason, not the hold\'s)');
@@ -202,23 +229,52 @@ $c = new FakeConn(); $c->queue[] = array($A, $B);
 $f = penumbraSubCondFilterEntries($c, 'EMPL_CLASS = EFX', $two);
 eq(array($f['checked'], count($f['dropped']), strpos($f['reason'], 'all 2 subscribers at once') !== false, $c->vocabQueries),
    array(false, 0, true, 0), 'EVERY subscriber at once (two) -> held; no tag list is read for a condition without {TAGS}');
+eq(array($f['hold'], count($f['held'])), array('all', 2), 'tagfix R5: the hold says what holds them and who it keeps (the runner audits it)');
 $Ar = vrow(array('TAGS' => '|CALS_PRE|OSP_LEADS|'));   // CALS_PREAWARD renamed to CALS_PRE in the Tags tool
-$c = new FakeConn(); $c->queue[] = array($Ar, $B); $c->vocab = array('CALS_PRE', 'OSP_LEADS');
+$em = function (array $l) { return array_map(function ($e) { return $e['email']; }, $l); };
+// (2026-11-28, tagfix R2) a missing name holds only when the Tags tool RENAMED it, and only the drops the rename explains
+$c = new FakeConn(); $c->queue[] = array($Ar, $B); $c->queue[] = array(array('OLD_TAG' => 'CALS_PREAWARD', 'NEW_TAG' => 'CALS_PRE')); $c->vocab = array('CALS_PRE', 'OSP_LEADS');
+$f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD', $two);
+eq(array($f['checked'], $em($f['allowed']), $em($f['dropped']), $em($f['held']), $f['hold']),
+   array(true, array('jdoe@ncsu.edu'), array('bsmith@ncsu.edu'), array('jdoe@ncsu.edu'), 'renamed:CALS_PREAWARD'),
+   'tagfix R2: a RENAMED name keeps whoever carries the new name (in place) and lets the rest go');
+ok(strpos($f['hold_reason'], 'CALS_PREAWARD (renamed to CALS_PRE in the Tags tool)') !== false, 'tagfix R2: ...and the reason names the new name');
+eq($c->vocabSql, array('SELECT DISTINCT TAG FROM PENUMBRA_PEOPLE_TAGS'),
+   'tagfix T10: "is this name gone" asks which names PEOPLE carry - not the vocabulary reports and dashboards share (a report given the old word ended the hold)');
+ok(isset($c->statements[1]) && strpos(preg_replace('/\s+/', ' ', $c->statements[1]->sql), "WHERE ACTION = 'PEOPLE_TAG_RENAME' ORDER BY ID DESC FETCH FIRST 500 ROWS ONLY") !== false, 'tagfix R2: the renames are one read of the Tags tool\'s PEOPLE_TAG_RENAME rows');
+$c = new FakeConn(); $c->queue[] = array($Ar, $B); $c->vocab = array('CALS_PRE', 'OSP_LEADS');   // no rename row: the last carrier was untagged, or the tag deleted
 $f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD OR PI_ELIGIBLE = 1', $two);
-eq(array($f['checked'], count($f['dropped']), strpos($f['reason'], 'names CALS_PREAWARD, which is no longer a tag') !== false),
-   array(false, 0, true), 'a {TAGS} name that is no longer a tag (renamed / deleted) -> held, even when only one of two would go');
+eq(array($f['checked'], $em($f['dropped']), $f['held']), array(true, array('bsmith@ncsu.edu'), array()),
+   'tagfix R2: a name that is simply gone (untagged, deleted) removes as the condition says - it used to hold everyone, for good');
+$c = new FakeConn(); $c->queue[] = array($Ar, $B); $c->queue[] = array(array('OLD_TAG' => 'CALS_PREAWARD', 'NEW_TAG' => 'CALS_PRE')); $c->vocab = array('CALS_PRE', 'OSP_LEADS');
+$f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD OR PI_ELIGIBLE = 1', $two);
+eq(array($f['checked'], $em($f['dropped']), $f['held']), array(true, array('bsmith@ncsu.edu'), array()),
+   'tagfix R2: ...and after a rename a drop it does not explain still goes (one name in an OR froze every removal)');
+$c = new FakeConn(); $c->queue[] = array($Ar, $B); $c->queue[] = array(array('OLD_TAG' => 'CALS_MID', 'NEW_TAG' => 'CALS_PRE'), array('OLD_TAG' => 'CALS_PREAWARD', 'NEW_TAG' => 'CALS_MID')); $c->vocab = array('CALS_PRE', 'OSP_LEADS');
+$f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD', $two);
+eq($em($f['held']), array('jdoe@ncsu.edu'), 'tagfix R2: a chain of renames is followed to the name in use');
 $c = new FakeConn(); $c->queue[] = array($A, $B); $c->vocab = array('CALS_PREAWARD', 'OSP_LEADS');
 $f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD', $two);
-eq(array($f['checked'], array_map(function ($e) { return $e['email']; }, $f['dropped']), $c->vocabQueries),
-   array(true, array('bsmith@ncsu.edu'), 1), 'the tag still exists -> a real non-match is dropped as before (one tag-list read)');
+eq(array($f['checked'], $em($f['dropped']), $c->vocabQueries, count($c->statements)),
+   array(true, array('bsmith@ncsu.edu'), 1, 1), 'the tag still exists -> a real non-match is dropped as before (one tag-list read, no rename read)');
 $c = new FakeConn(); $c->queue[] = array($A, $B);   // vocab null: the tag-list query fails
 $f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD', $two);
-eq(array($f['checked'], count($f['dropped']), strpos($f['reason'], 'tag list could not be read') !== false), array(false, 0, true), 'an unreadable tag list -> held');
+eq(array($f['checked'], count($f['dropped']), strpos($f['reason'], 'tag list could not be read') !== false, $f['hold']), array(false, 0, true, 'unread'), 'an unreadable tag list -> held');
+$c = new FakeConn(); $c->queue[] = array($Ar, $B); $c->vocab = array();   // the tag list read fine and is EMPTY
+$f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD OR PI_ELIGIBLE = 1', $two);
+eq(array($f['checked'], $em($f['dropped'])), array(true, array('bsmith@ncsu.edu')), 'tagfix R2: an EMPTY tag list is not an unreadable one');
+$c = new FakeConn(); $c->queue[] = array($Ar, $B); $c->vocab = array('CALS_PRE'); $c->failSql = 'PEOPLE_TAG_RENAME';
+$f = penumbraSubCondFilterEntries($c, 'TAGS = CALS_PREAWARD OR PI_ELIGIBLE = 1', $two);
+eq(array($f['checked'], count($f['dropped']), strpos($f['reason'], 'Tags tool history could not be read') !== false), array(false, 0, true), 'tagfix R2: renames that cannot be read -> held');
+$c = new FakeConn(); $c->queue[] = array($A, $B);
+$f = penumbraSubCondFilterEntries($c, 'TAGS != OSP_LEADS AND PI_ELIGIBLE = 0', $two);
+eq(array($f['checked'], $em($f['dropped']), $c->vocabQueries), array(true, array('jdoe@ncsu.edu'), 0), 'tagfix R2: a != test reads no tag list (everyone passes it once a name is gone)');
 $c = new FakeConn(); $c->queue[] = array($A, $B);
 $f = penumbraSubCondFilterEntries($c, 'TAGS = /PREAWARD/', $two);
 eq(array($f['checked'], count($f['dropped']), $c->vocabQueries), array(true, 1, 0), 'a pattern on TAGS names no tag: no tag-list read, the drop stands');
 $p = penumbraSubCondParse('(TAGS = cals_preaward OR TAGS != OSP_LEADS) AND TAGS = /X/ OR OUC2D = 14');
 eq(penumbraSubCondTagNames($p['parsed']), array('CALS_PREAWARD', 'OSP_LEADS'), 'the names a condition tests, inside parentheses too; a pattern names none');
+eq(penumbraSubCondTagNames($p['parsed'], true), array('CALS_PREAWARD'), 'tagfix R2: ...the = tests alone');
 
 // ---------------------------------------------------------------- 9. the scan
 echo "9. penumbraSubCondScanDirectory (the editor's preview)\n";
@@ -259,12 +315,33 @@ if ($missing) {
     $r = $src['schedule_runner.php'];
     $acc = strpos($r, "\$subAccess = _sr_filter_subscribers_by_access(");
     $cnd = strpos($r, "\$subCondRes = penumbraSubCondFilterEntries(\$conn, \$subCondExpr, \$subEntriesToMerge);");
+    // (2026-11-29, subfix5 4) the condition may already have been asked right after the access pass, so both "all at
+    // once" guards are judged together (_sr_subs_joint_hold): the prune then takes that answer, or asks as before.
+    // Either spelling; on the new one the early ask must itself come after the access pass and before the prune.
+    $cndPeekOk = true;
+    if ($cnd === false) {
+        $cnd = strpos($r, "\$subCondRes = (\$subCondPeek !== null) ? \$subCondPeek : penumbraSubCondFilterEntries(\$conn, \$subCondExpr, \$subEntriesToMerge);");
+        $peek = strpos($r, "\$subCondPeek = penumbraSubCondFilterEntries(\$conn, \$subCondExprPeek, \$subAccess['allowed']);");
+        $cndPeekOk = ($acc !== false && $cnd !== false && $peek !== false && $peek > $acc && $peek < $cnd);
+    }
     ok(strpos($r, "require_once dirname(__FILE__) . '/penumbra_subscribe_condition.php';") !== false, 'runner: requires the library');
-    ok($acc !== false && $cnd !== false && $cnd > $acc && $cnd < strpos($r, "\$subExisting = array();", $acc), 'runner: the condition prune runs after the access prune, before the merge');
+    ok($acc !== false && $cnd !== false && $cnd > $acc && $cnd < strpos($r, "\$subExisting = array();", $acc) && $cndPeekOk, 'runner: the condition prune runs after the access prune, before the merge');
     ok(strpos($r, "'via' => 'auto_condition_unmet'") !== false && strpos($r, "; nobody removed.\");") !== false, 'runner: audited as its own reason; an unchecked run removes nobody');
+    ok(strpos($r, "_sr_subcond_hold_audit(\$conn, (!empty(\$subAccess['numeric_id'])) ? \$subAccess['numeric_id'] : \$task['REPORT_ID'], \$taskId, (string)\$task['SUBJECT'], \$subCondRes);") !== false
+        && strpos($r, "'SCHEDULE_SUBS_HELD'") !== false && strpos($r, "'SCHEDULE_SUBS_RELEASED'") !== false, 'runner: a hold is audited on the report when it starts, changes or ends (tagfix R5)');
+    ok(strpos($r, "\$subHoldChange = _sr_subcond_hold_audit(") !== false
+        && substr_count($r, "if (\$subHoldChange !== null) _sr_subcond_hold_store(\$conn, \$taskId, \$subHoldChange, \$options);") === 2
+        && strpos($r, "if (\$subHoldWas !== '' && !\$subHoldSeen) {") !== false && strpos($r, "FROM PENUMBRA_AUDIT WHERE ACTION IN ('SCHEDULE_SUBS_HELD'") === false,
+        'tagfix T14: the hold is judged against the one the task carries (no audit read), stored on a change, and released when no condition is checked');
+    ok(strpos($sc, "unset(\$options['subscriptions_hold']);") !== false && strpos($sc, "\$options['subscriptions_hold'] = \$sold['subscriptions_hold'];") !== false,
+        'tagfix T14: a form save never takes the hold from the form and carries the task\'s own forward');
+    ok(strpos($sc, "\$sc_out['subscribers']['checked'] = (\$sc_f['checked'] || \$sc_hold);") !== false && strpos($sc, "if (\$sc_hold) {") !== false
+        && strpos($sc, "'removed' => [], 'held' => [], 'hold_reason' => '']") !== false,
+        'tagfix T16: the preview answers checked + held + hold_reason the same way for every kind of hold');
     $mj = $src['js/main.js'];
     ok(strpos($mj, "subscriptions_condition: \$('#schedSubsCondEnable').is(':checked') ? String(\$('#schedSubsCondExpr').val() || '').trim() : ''") !== false, 'main.js: the save payload carries the condition only when the option is on');
     ok(strpos($mj, "if (taskType === 'EMAIL' && !_schedSubsCondSaveGuard(showError)) return;") !== false && strpos($mj, "action: 'sub_condition_check'") !== false, 'main.js: the save guard and the live check');
+    ok(strpos($sc, "\$sc_out['subscribers']['held'][] = strtolower((string)\$sc_h['email']);") !== false && strpos($mj, "var _scHeld = Array.isArray(sub.held) ? sub.held : [];") !== false, 'the preview names who a renamed tag keeps on (tagfix R2)');
     // The card's ONE "?" sits after the Subscriptions label and opens the whole Subscriptions help
     // (2026-09-23 night: it used to sit after "Allow only on custom condition").
     // (2026-10-21) $hp is the Scheduler topic, the one that "?" (and the chart's link) opens, so a section that

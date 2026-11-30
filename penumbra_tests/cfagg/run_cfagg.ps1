@@ -98,6 +98,15 @@ $ai = $src.IndexOf($anchor)
 $patched = $src.Substring(0, $ai) + $inject + $src.Substring($ai + $anchor.Length)
 [IO.File]::WriteAllText((Join-Path $kit 'main_cfagg.js'), $patched, $utf8)
 [IO.File]::WriteAllText((Join-Path $kit 'corpus_inline.js'), 'window.__CORPUS = ' + [IO.File]::ReadAllText((Join-Path $kit 'corpus.json')) + ';', $utf8)
+# (2026-11-29) main.js calls window.penumbraResolveTheme at boot since e65935d (the 'random' theme
+# resolver; index.php emits it from themes_config.php before main.js), so the page threw
+# "penumbraResolveTheme is not a function". Load the real registry + resolver from the app under test,
+# as ..\xlsx does. The path lands inside PHP single quotes: double every backslash.
+$appEsc = $App -replace '\\', '\\'
+$themesJs = & $php -n -r "require '$appEsc\themes_config.php'; penumbra_emit_themes_js();"
+if ($LASTEXITCODE -ne 0) { throw "themes_config.php emit failed (exit $LASTEXITCODE)" }
+[IO.File]::WriteAllText((Join-Path $kit 'themes.js'), ($themesJs -join "`n"), $utf8)
+if ((Get-Item -LiteralPath (Join-Path $kit 'themes.js')).Length -lt 5000 -or -not ($themesJs -join "`n").Contains('window.penumbraResolveTheme')) { throw 'themes.js looks empty or has no penumbraResolveTheme - php failed?' }
 
 $dom = Join-Path $work 'a.dom.txt'
 $url = 'file:///' + $kit.Replace([char]92, [char]47) + '/cfagg_a.html'

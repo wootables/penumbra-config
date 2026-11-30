@@ -75,6 +75,19 @@ $sr = src('schedule_runner.php');
 foreach (array('_snippet_tree_reads_journal', '_snippet_tree_reads_names') as $tfn) {
     if (!function_exists($tfn) && strpos($sr, "\nfunction " . $tfn . '(') !== false) defineLifted($sr, $tfn);
 }
+// (2026-11-28, pubany 9ccdc94) The build's access tests ask db_connection.php's penumbraAuthListIsPublic whether a
+// list opens the report to everyone ('public' as ANY entry): journalTargetCanView (modes n, p and u lift it) and
+// the rest. Lifted from the build's own db_connection.php, not faked, so the checks follow the real rule. It sits
+// indented inside an if (!function_exists(...)) guard there, which liftFn (column 0) cannot find. A build from
+// before pubany has none and calls none.
+if (!function_exists('penumbraAuthListIsPublic')) {
+    $pubDb = src('db_connection.php');
+    if (preg_match('/\n([ \t]*)function penumbraAuthListIsPublic\(/', $pubDb, $pubM, PREG_OFFSET_CAPTURE)) {
+        $pubA = $pubM[0][1] + 1 + strlen($pubM[1][0]);   // the 'f' of 'function'
+        $pubBB = braceBlock($pubDb, $pubA);
+        if ($pubBB) { try { eval(substr($pubDb, $pubA, $pubBB[1] - $pubA + 1)); } catch (Throwable $e) { } }
+    }
+}
 $jePath = $dir . DIRECTORY_SEPARATOR . 'journal_export.php';
 
 // ---------------------------------------------------------------- fakes
@@ -1990,6 +2003,7 @@ if ($RUN_P || $RUN_U) {   // mode u (Round U) shares this setup; the SP asserts 
 //   SP-delete      the documented rule holds: a note's author or an app admin deletes it, the report's owner does
 //                  not (a guard: the sweep's S3 asked to change it - a decision for the user, not a fix)
 //   SP-grant       a mentioned report-grant holder may view the report (S4)
+//   SP-public      'public' as ANY entry of the access list opens it to a mentioned stranger; 'publicity' does not (pubany)
 //   SP-filename    an attachment's name fits 400 bytes and keeps its extension (S10)
 //   SP-attach-fail a failed attachment read is an error, not an empty file (S12)
 //   SP-hist-legacy a change from before toggle keys is the "done" column's only (S11)
@@ -2276,6 +2290,20 @@ $tg2 = $tv ? journalTargetCanView($GLOBALS['REPORTS'][8], 'stranger', '') : null
 $tg3 = $tv ? journalTargetCanView($GLOBALS['REPORTS'][8], 'viewer1', '') : null;
 $GLOBALS['config'] = null; $GLOBALS['GRANTS'] = array();
 rec('SP-grant', $tg1 === true && $tg2 === false && $tg3 === true, 'a grant holder ' . json_encode($tg1) . ', a stranger ' . json_encode($tg2) . ', on the access list ' . json_encode($tg3));
+
+// ---- pubany (9ccdc94, 2026-11-28): 'public' as ANY entry of the access list opens the report, to a mentioned
+// stranger too (journalTargetCanView asks penumbraAuthListIsPublic, lifted from db_connection.php up front); an
+// entry that only contains the word does not. A build whose manage_journal.php never asks (before pubany: every
+// --control-* build) is not held to it, so the frozen control red lists stand.
+$pubBuild = strpos($mj, 'penumbraAuthListIsPublic(') !== false;
+$pubRep = function ($auth) { return array_merge($GLOBALS['REPORTS'][8], array('AUTHORIZED' => $auth)); };
+$pb1 = ($tv && $pubBuild) ? journalTargetCanView($pubRep('viewer1, Public '), 'stranger', '') : null;
+$pb2 = ($tv && $pubBuild) ? journalTargetCanView($pubRep('public'), 'stranger', '') : null;
+$pb3 = ($tv && $pubBuild) ? journalTargetCanView($pubRep('viewer1, publicity'), 'stranger', '') : null;
+rec('SP-public', !$pubBuild || ($tv && function_exists('penumbraAuthListIsPublic') && $pb1 === true && $pb2 === true && $pb3 === false),
+    $pubBuild ? ("a stranger on 'viewer1, Public ' " . json_encode($pb1) . ", on 'public' " . json_encode($pb2) . ", on 'viewer1, publicity' " . json_encode($pb3)
+                 . ' | lifted ' . json_encode(function_exists('penumbraAuthListIsPublic')))
+              : 'build before pubany (its manage_journal.php never asks penumbraAuthListIsPublic): not held to it');
 
 // ---- S10: an attachment's name
 $sfn = function_exists('journalSafeFilename');
@@ -2908,10 +2936,15 @@ $pre = ($pa === false) ? '' : substr($sr, max(0, $pa - 200), 200);
 $post = ($pa === false) ? '' : substr($sr, $pa, 400);
 $fe = strpos($sr, "\$jtResolverMemo = array();   // one marks read for every recipient's re-run");
 $fl = strpos($sr, 'foreach ($parsed_recipients as $r) {', $fe === false ? 0 : $fe);
+// (2026-11-28, tagfix R3) "reset per task" by meaning, not by a 200-byte window: the reset is followed by the
+// recipient loop with no other loop and no other use of the memo in between. The per-recipient directory-token
+// setup (tagfix X6 2026-11-27, R3 2026-11-28) now sits between the two, and turned the window red.
+$gap = ($fe !== false && $fl !== false) ? substr($sr, $fe, $fl - $fe) : '';
+$resetPerTask = $fe !== false && $fl !== false && $fl - $fe < 3000 && strpos($gap, 'foreach (') === false && substr_count($gap, '$jtResolverMemo') === 1;
 rec('ST-c8-memo-wire', $pa !== false && strpos($pre, "\$GLOBALS['penumbra_jt_resolver_memo'] = \$jtResolverMemo;") !== false
-        && strpos($post, "unset(\$GLOBALS['penumbra_jt_resolver_memo']);") !== false && $fe !== false && $fl !== false && $fl - $fe < 200,
+        && strpos($post, "unset(\$GLOBALS['penumbra_jt_resolver_memo']);") !== false && $resetPerTask,
     'call ' . ($pa !== false ? 'found' : 'NOT found') . ', memo on before ' . (strpos($pre, "penumbra_jt_resolver_memo'] = \$jtResolverMemo") !== false ? 'yes' : 'no')
-    . ', off after ' . (strpos($post, "unset(\$GLOBALS['penumbra_jt_resolver_memo'])") !== false ? 'yes' : 'no') . ', reset per task ' . ($fe !== false && $fl !== false && $fl - $fe < 200 ? 'yes' : 'no'));
+    . ', off after ' . (strpos($post, "unset(\$GLOBALS['penumbra_jt_resolver_memo'])") !== false ? 'yes' : 'no') . ', reset per task ' . ($resetPerTask ? 'yes' : 'no'));
 }
 
 if ($RUN_Q) {

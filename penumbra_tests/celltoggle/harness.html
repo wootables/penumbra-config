@@ -208,8 +208,17 @@
     var cellLook = look();
     eq('H4 hovering the cell lifts the chevron to full opacity on a soft chip', [cellLook[0], cellLook[1] > 0.05 && cellLook[1] < 0.2], [1, true]);
     var hoverBg = getComputedStyle(cell).backgroundColor;
-    eq('H5 ...and the cell keeps the row\'s normal hover highlight (same as a data cell in the row)', hoverBg, getComputedStyle(dataCell).backgroundColor);
-    assert('H5b ...which differs from the resting background', hoverBg !== restBg, restBg + ' -> ' + hoverBg);
+    // (2026-11-29) pvgrphover e03b81b (2026-11-25, memory "Pivot group label hover") took a nested
+    // group label (a rowspan cell, as C2's is here) OUT of the row hover on purpose: its chevron chip
+    // is its hover cue, and hovering it no longer lights the first row of its group. H5/H5b used to
+    // want the label lit like a data cell; they now check both guards, and H5c that the row still lights.
+    var dataRest = (function () { hover([]); var v = getComputedStyle(dataCell).backgroundColor; hover([row, cell]); return v; })();
+    eq('H5 ...and the group label (a rowspan cell) keeps its resting background (pvgrphover: no row hover on it)', hoverBg, restBg);
+    eq('H5b ...and hovering the label does not light its first row (a data cell stays at rest)', getComputedStyle(dataCell).backgroundColor, dataRest);
+    hover([]); row.classList.add('pnbh'); dataCell.classList.add('pnbh');
+    var rowHoverData = getComputedStyle(dataCell).backgroundColor, rowHoverLabel = getComputedStyle(cell).backgroundColor;
+    assert('H5c hovering a data cell still lights the row (differs from rest) but not the group label', rowHoverData !== dataRest && rowHoverLabel === restBg, dataRest + ' -> ' + rowHoverData + '; label ' + restBg + ' -> ' + rowHoverLabel);
+    dataCell.classList.remove('pnbh'); hover([row, cell]);
     hover([row, cell, tg]);
     var tgLook = look();
     assert('H6 hovering the chevron itself strengthens the chip a notch', tgLook[0] === 1 && tgLook[1] > cellLook[1], JSON.stringify(cellLook) + ' -> ' + JSON.stringify(tgLook));

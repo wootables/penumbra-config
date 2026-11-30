@@ -62,7 +62,13 @@
     var js = get(q.get('js') || 'main.js').replace(/\r\n/g, '\n');
     var code = slice(js, '    var PNB_USER_HIDDEN_TARGETS = {', '    function applyUserViewRestrictions(viewOptions) {', 20000) +
                slice(js, '    function applyUserViewRestrictions(viewOptions) {', '    /**\n * Checks for visible columns', 20000) +
-               slice(js, '    function updateStickyHeaderOffset() {', "_groupSyncStickyOffsets();\n    }\n", 8000) + "_groupSyncStickyOffsets();\n    }\n" +
+               // (2026-11-29) stickycells 2c03018 + stickygroups (2026-11-25) added updateStickyRowText() and
+               // _pnbStickGrpQueue(null) after the _groupSyncStickyOffsets() call, so the old end anchor
+               // ("_groupSyncStickyOffsets();\n    }\n") found nothing: end on the function's own closing brace,
+               // and lift the two sticky sections those calls live in (self-contained, DOM only) when the build has them.
+               slice(js, '    function updateStickyHeaderOffset() {', '\n    }\n', 8000) + '\n    }\n' +
+               (js.indexOf('    // --- Sticky cell text (stickycells, 2026-11-25) ---') < 0 ? '' :
+                 slice(js, '    // --- Sticky cell text (stickycells, 2026-11-25) ---', '    if (!window.__pnbStickGrpBound) {', 20000)) +
                // the View Options live toggles (2026-09-25 night: &noadm takes effect at once)
                slice(js, '    // --- Live Toggling for View Options ---', '    // (Theme menu, floating theme button, and outside-click handlers removed', 12000);
     fns = new Function('$', 'penumbra_vars', 'isNoAdmView', 'rec',

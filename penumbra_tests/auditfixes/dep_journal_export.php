@@ -59,11 +59,32 @@ if (!function_exists('journalHasPrivateColumn')) {
 function journalHasPrivateColumn() {
         static $has = null;
         if ($has !== null) return $has;
+        // (apibatch5 #40) A check that errors is not a "no". It was remembered as "no such column", and every read
+        // then left the private filter off: private notes went out in exports, email and the API, for the rest of the
+        // request (of the whole run, in the scheduler). Only an answer is remembered now. With none, the column is
+        // taken to be there, so every reader keeps its filter (on a table that really has no such column that read
+        // fails, closed), journalPrivateColumnUnknown() says so to a reader that can leave the notes out, and the
+        // question is asked again after 10 seconds.
+        static $askAgainAt = 0;
+        if (!empty($GLOBALS['penumbra_jpriv_unknown']) && time() < $askAgainAt) return true;
         try {
             $r = queryViaOci8("SELECT COUNT(*) AS CNT FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'PENUMBRA_JOURNAL' AND COLUMN_NAME = 'IS_PRIVATE'");
             $has = isset($r[0]['CNT']) && (int)$r[0]['CNT'] > 0;
-        } catch (Exception $e) { $has = false; }
+            $GLOBALS['penumbra_jpriv_unknown'] = false;
+        } catch (Throwable $e) {
+            $GLOBALS['penumbra_jpriv_unknown'] = true;
+            $askAgainAt = time() + 10;
+            $m = 'journal private-note column check failed - private notes are treated as possible until it answers: ' . $e->getMessage();
+            if (function_exists('log_scheduler')) log_scheduler('  WARNING: ' . $m); else error_log('[penumbra] ' . $m);
+            return true;
+        }
         return $has;
+    }
+}
+
+if (!function_exists('journalPrivateColumnUnknown')) {
+function journalPrivateColumnUnknown() {
+        return !empty($GLOBALS['penumbra_jpriv_unknown']);
     }
 }
 
@@ -1048,7 +1069,15 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
             // note, and the rule itself runs over the rows read (journalVisibleNotes, as nobody: no private thread).
             $privThreadSql = "AND NOT EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL p WHERE p.REPORT_ID = j.REPORT_ID AND p.IS_PRIVATE <> 0"
                            . " AND (p.ID = NVL(NULLIF(j.PARENT_ID, 0), j.ID) OR p.PARENT_ID = NVL(NULLIF(j.PARENT_ID, 0), j.ID)))";
-            foreach (array(true, false) as $withParent) {   // a table from before threads or attachments has no PARENT_ID / ATTACH_NAME
+            // (apibatch5 #40) The check for IS_PRIVATE was not answered: nobody can say which notes are private, so none
+            // goes out. The Notes column is left out this run, as when the notes themselves cannot be read (failclosed).
+            $privUnknown = function_exists('journalPrivateColumnUnknown') && journalPrivateColumnUnknown();
+            if ($privUnknown) {
+                $m = 'journal private-note check not answered - the Notes column is left out this run.';
+                if (function_exists('log_scheduler')) log_scheduler('  WARNING: ' . $m); else error_log('[penumbra] ' . $m);
+                if (function_exists('journalUnreadCols')) journalUnreadCols(journalUnreadCols() + journalUnreadNames($vo, $existingCols, array('notes')));
+            }
+            foreach (($privUnknown ? array() : array(true, false)) as $withParent) {   // a table from before threads or attachments has no PARENT_ID / ATTACH_NAME
                 try {
                     $nr = queryViaOci8(
                         "SELECT ID, ROW_KEY, NOTE_TEXT, CREATED_BY, AUTHOR_NAME" . ($withParent ? ', PARENT_ID, ATTACH_NAME' : '') . ($privCol ? ', IS_PRIVATE' : '') . ",

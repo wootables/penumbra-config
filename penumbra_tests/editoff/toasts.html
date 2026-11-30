@@ -1,0 +1,77 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>editoff</title></head>
+<body><pre id="out">running</pre>
+<script>
+/*
+ * editoff (2026-11-28): the journal's EDIT toasts say who was not mailed because the journal is off for viewers.
+ * The four blocks are LIFTED by anchors from the main.js and penumbra_journal.js that run.ps1 stages beside this page
+ * (CRLF read as LF), and run with canned mention_results:
+ *   P  the panel's edit (penumbra_journal.js saveEdit)      K  the note card's edit (main.js)
+ *   S  the Shared note's save, no files (main.js sharedSave) U  ...and its files step (main.js sharedSaveFiles)
+ * Per site: -off1 / -off2 say "1 ... person was" / "2 ... people were" not notified and warn; -mix keeps the e-mail
+ * and access-list words, one space between sentences, and warns; -mailed / -unauth / -none never say "not notified"
+ * and keep their kind. A lift that fails is ONE red, Z-lift: the code moved, re-anchor.
+ */
+(function () {
+  var out = [], pass = 0, fail = 0;
+  function get(u) { var x = new XMLHttpRequest(); x.open('GET', u, false); x.send(null); return x.responseText.replace(/\r\n/g, '\n'); }
+  function lift(src, start, endRe, what) {
+    var i = src.indexOf(start); if (i < 0) throw new Error('start missing: ' + what);
+    if (src.indexOf(start, i + 1) >= 0) throw new Error('start not unique: ' + what);
+    endRe.lastIndex = i; var m = endRe.exec(src); if (!m) throw new Error('end missing: ' + what);
+    return src.slice(i, m.index + m[0].length);
+  }
+  function T(id, name, cond, detail) { if (cond) pass++; else fail++; out.push((cond ? 'ok   ' : 'FAIL ') + id + ' ' + name + (detail ? '  [' + detail + ']' : '')); }
+  var OFF = { user: 'zz1', authorized: true, emailed: false, skipped: 'journal_off' };
+  var OFF_UN = { user: 'zz2', authorized: false, emailed: false, skipped: 'journal_off' };
+  var MAILED = { user: 'zz3', authorized: true, emailed: true };
+  var UNAUTH = { user: 'zz4', authorized: false, emailed: true };
+  var cases = { off1: [OFF], off2: [OFF, OFF], mix: [MAILED, OFF_UN], mailed: [MAILED], unauth: [UNAUTH], none: [] };
+  var res = {};
+  try {
+    var jrn = get('penumbra_journal.js'), main = get('main.js');
+    var b1 = lift(jrn, '            endEdit(false);\n            var mr = resp.mention_results || [];', /status\(msg, [^;]*\);/g, 'panel edit');
+    var f1 = new Function('resp', 'status', b1.replace('endEdit(false);', ''));
+    var b2 = lift(main, '                endCardEdit($panel, false);\n                var mr = resp.mention_results || [];', /\.text\(said\.join\(' '\)\);/g, 'card edit');
+    var f2 = new Function('resp', '$status', b2.replace('endCardEdit($panel, false);', ''));
+    var b3 = lift(main, '                var mr = resp.mention_results || [], em = mr.filter(', /                    box\.appendChild\(st\);\n                \}/g, 'shared save');
+    var f3 = new Function('resp', 'box', 'files', 'sharedSaveFiles', 'sharedClose', '$', 'text', 'base', 'key', b3);
+    var b4 = lift(main, '                        if (said && (said.em || said.un', /box\.appendChild\(st\);\n                        \}/g, 'shared files step');
+    var f4 = new Function('said', 'box', b4);
+    var $s = function () { return { children: function () { return { remove: function () { } }; } }; };
+    Object.keys(cases).forEach(function (k) {
+      var resp = { status: 'success', mention_results: cases[k] }, r = {};
+      f1(resp, function (msg, kind) { r.P = { msg: String(msg).replace(/<[^>]+>/g, ''), kind: kind }; });
+      var st2 = { attr: function (a, v) { this.kind = v; return this; }, text: function (t) { this.msg = t; return this; } };
+      f2(resp, st2); r.K = { msg: st2.msg, kind: st2.kind };
+      var box = document.createElement('div');
+      f3(resp, box, [], function () { }, function () { }, $s, 'x', null, 'k');
+      var sp = box.querySelector('.journal-rownote-status');
+      r.S = { msg: sp ? sp.textContent : '', kind: sp ? sp.getAttribute('data-kind') : 'none' };
+      var said = null;
+      f3(resp, document.createElement('div'), [{ name: 'f' }], function (bx, kk, root, files, s) { said = s; }, function () { }, $s, 'x', null, 'k');
+      var box4 = document.createElement('div');
+      f4(said, box4);
+      var sp4 = box4.querySelector('.journal-rownote-status');
+      r.U = { msg: sp4 ? sp4.textContent : '', kind: sp4 ? sp4.getAttribute('data-kind') : 'none' };
+      res[k] = r;
+    });
+  } catch (e) { T('Z-lift', 'the four blocks lift and run', false, e.message); res = null; }
+  if (res) {
+    var names = { P: "the panel's edit", K: "the note card's edit", S: "the Shared note's save", U: "the Shared note's files step" };
+    ['P', 'K', 'S', 'U'].forEach(function (s) {
+      var n = names[s], o1 = res.off1[s], o2 = res.off2[s], mx = res.mix[s], ml = res.mailed[s], ua = res.unauth[s], no = res.none[s];
+      T(s + '-off1', n + ': one skipped person is said, a warning', /\b1 (newly mentioned )?person was not notified: this report's journal is off for viewers/.test(o1.msg) && o1.kind === 'warn', JSON.stringify(o1));
+      T(s + '-off2', n + ': two are counted', /\b2 (newly mentioned )?people were not notified: this report's journal is off for viewers/.test(o2.msg) && o2.kind === 'warn', JSON.stringify(o2));
+      T(s + '-mix', n + ': the e-mail and access-list words stay, one space between sentences', mx.msg.indexOf('notified by email.') >= 0 && mx.msg.indexOf('not on the access list') >= 0
+        && mx.msg.indexOf('not notified:') >= 0 && !/ {2}|\.\S/.test(mx.msg.replace(/e-mail's|report's/g, 'X')) && mx.kind === 'warn', JSON.stringify(mx));
+      T(s + '-mailed', n + ': a mailed mention is never "not notified", a success', ml.msg.indexOf('notified by email') >= 0 && ml.msg.indexOf('not notified') < 0 && ml.kind === 'success', JSON.stringify(ml));
+      T(s + '-unauth', n + ': the access-list warning as before', ua.msg.indexOf('not on the access list') >= 0 && ua.msg.indexOf('not notified') < 0 && ua.kind === 'warn', JSON.stringify(ua));
+      T(s + '-none', n + ': no mentions, nothing said of them', no.msg.indexOf('not notified') < 0 && no.msg.indexOf('notified by email') < 0 && (no.kind === 'success' || no.kind === 'none'), JSON.stringify(no));
+    });
+  }
+  out.push('PASS: ' + pass + '   FAIL: ' + fail);
+  document.getElementById('out').textContent = out.join('\n');
+})();
+</script>
+</body></html>

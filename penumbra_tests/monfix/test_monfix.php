@@ -95,7 +95,10 @@ $lifted  = lift($HOMEDIR . '\\penumbra_monitor.php', array('mon_flap_update', 'm
 $lifted .= lift($APP . '\\penumbra_health.php',     array('penumbra_outage_classify', 'penumbra_mute_lookup'));
 $lifted .= lift($APP . '\\db_connection.php',       array('penumbraNoteConnectFallback',
                                                           'penumbraConnectFallbackFor',
-                                                          'penumbraCsrfGuard'));
+                                                          'penumbraCsrfGuard',
+                                                          // (2026-11-29) apibatch5 ebdd942: the guard's blocked-request log line
+                                                          // reads its addresses through penumbraAuditSafeUrl() (-> penumbraAuditClip)
+                                                          'penumbraAuditSafeUrl', 'penumbraAuditClip'));
 $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pnb_monfix_' . getmypid() . '.php';
 file_put_contents($tmp, "<?php\n" . $lifted);
 require $tmp;

@@ -869,8 +869,11 @@
       return draw("filter_strip('vertical', 'segmented', 'Sponsor|SPONSOR|list', 'College|COLLEGE')");
     }).then(function () {
       var lg = G('SPONSOR'), lcs = getComputedStyle(lg.find('.pnb-fs-chips')[0]), row0 = getComputedStyle(lg.find('.pnb-fs-chip')[0]);
+      // (2026-11-29) Edge 158 serializes a computed 'align-items: flex-start' as 'flow-start' (a bare
+      // div with that inline style reads the same): compare with what THIS browser reports for flex-start.
+      var fsRef = (function () { var x = document.createElement('div'); x.style.cssText = 'display:flex;align-items:flex-start'; document.body.appendChild(x); var v = getComputedStyle(x).alignItems; x.remove(); return v; })();
       assert('vertical: a list field keeps its own rules (computed: the group top-aligned, each row its own full border)',
-        lg.hasClass('pnb-fs-list') && getComputedStyle(lg[0]).alignItems === 'flex-start' && row0.borderRightWidth === '1px' && row0.borderBottomWidth === '1px',
+        lg.hasClass('pnb-fs-list') && getComputedStyle(lg[0]).alignItems === fsRef && row0.borderRightWidth === '1px' && row0.borderBottomWidth === '1px',
         [getComputedStyle(lg[0]).alignItems, row0.borderRightWidth, row0.borderBottomWidth].join(' '));
       // Found by the line above on 2026-10-27, true of any segmented strip: the
       // track's overflow:hidden took the list's scroll away.

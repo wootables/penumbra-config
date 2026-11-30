@@ -58,7 +58,10 @@ M = {
     # the pivot tag does nothing when clicked
     'nopvjump': ('journal', [("        $(document).on('click', '.journal-note-rowref-btn[data-pv-key]', function (e) {", "        $(document).on('click', '.journal-note-rowref-btn[data-pv-key-off]', function (e) {")], None),
     # the server takes any JSON array as a pivot key
-    'nokeyshape': ('manage', [('    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 8) return false;', '    if (!is_array($pairs)) return false;')], None),
+    # (2026-11-29) pvsweep4 727dec0: the limit is 10 pairs now
+    'nokeyshape': ('manage', [('    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 10) return false;', '    if (!is_array($pairs)) return false;')], None),
+    # (2026-11-29) back to 8 pairs (before pvsweep4 #73): a 10-field pivot's key is refused
+    'keylimit8': ('manage', [('    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 10) return false;', '    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 8) return false;')], None),
     # round 2: the band's hover back at (0,3,0) - the Wolfpack Red blanket (0,3,1) paints it red
     # round 3: a re-render that drops the card's row leaves the card floating
     'nogone': ('main', [('                } else if (!b && !(_pvScheduled || _applyScheduled) && !findPivotNoteBtn(c.key, false, c.host)) {', '                } else if (false) {')], None),
@@ -402,7 +405,7 @@ SCN = {'nhesc': ['nested'], 'nhdraft': ['nested'], 'nhmoved': ['nested'], 'nhunm
        'delparent': ['server6'], 'nobandpaint': ['bands'], 'bandgate': ['bands'], 'bandblank': ['bands'], 'bandfold': ['bands'], 'bandhost': ['bands'],
        'bandreveal': ['bands'], 'nodelask': ['delthread'], 'noothers': ['delthread'], 'panelplain': ['delthread'], 'panelstatus': ['delthread'],
        'nocascade': ['server6'], 'noauditreplies': ['server4'], 'nogone': ['rerender'], 'nopending': ['rerender'], 'notipremove': ['tooltip'], 'notiptitle': ['tooltip'],
-       'norowline': ['server3'], 'norefsnap': ['server3'], 'refkeyonly': ['server3'], 'nostriphtml': ['exports'], 'eq-nostriparray': ['exports'], 'nokeyshape': ['server'], 'noreplyscope': ['server'],
+       'norowline': ['server3'], 'norefsnap': ['server3'], 'refkeyonly': ['server3'], 'nostriphtml': ['exports'], 'eq-nostriparray': ['exports'], 'nokeyshape': ['server'], 'keylimit8': ['server'], 'noreplyscope': ['server'],
        'nopvchip': ['jpanel'], 'nopvjump': ['jpanel'], 'nokeyunlock': ['off'], 'nosavenokey': ['off'], 'counttext': ['nested', 'exports'],
        'noaway': ['nested'], 'nofollow': ['nested'], 'noreanchor': ['nested', 'jpanel'], 'pvscope': ['nested'],
        'nosort': ['reorder', 'nested', 'single'], 'noother': ['rank'], 'flatall': ['flat'], 'nosummary': ['collapsed', 'nested', 'reveal']}

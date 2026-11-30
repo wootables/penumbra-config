@@ -223,4 +223,7 @@ Write-Host "[5/6] running engine A corpus in headless Edge ..."
 Invoke-EdgeHarness -Label 'A' -Page 'harness_a.html' -DomFile 'a.dom.txt' -ProfileDir 'edgeprofile_a' -OutFile 'result_a.json' -BudgetMs 20000
 
 Write-Host "[6/6] comparing ..."
-& "$here\compare.ps1"
+# (2026-11-29) a nested .ps1 on the share is GPO-blocked ("not digitally signed") when this runs as a
+# scriptblock: load compare.ps1 the same way, and tell it where it lives ($PSScriptRoot is empty then).
+$env:PNB_PARITY_HERE = $here
+& ([scriptblock]::Create([IO.File]::ReadAllText("$here\compare.ps1")))

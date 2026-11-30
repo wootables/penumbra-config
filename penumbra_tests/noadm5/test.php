@@ -140,9 +140,17 @@ T('H1', 'help: the navigator sits in the bar above the table', (strpos($help, 'a
 T('H2', 'help: the arrows read << < > >>', strpos($help, '<strong>First</strong> (&lt;&lt;), <strong>Previous</strong> (&lt;), <strong>Next</strong> (&gt;), <strong>Last</strong> (&gt;&gt;)') !== false
     && strpos($help, '(&laquo;)') === false && strpos($help, '(&rsaquo;)') === false);
 
-// T1: the composer toast
-T('T1', 'the composer toast counts the skipped notifications and says why', strpos($jrnjs, "r.skipped === 'journal_off'") !== false && strpos($jrnjs, 'if (offj) msg +=') !== false
-    && strpos($jrnjs, "(unauth || offj) ? 'warn' : 'success'") !== false);
+// T1: the composer toast. Its kind is read off the status() call right after the offj line: a warn test whose
+// || terms include offj (2026-11-28). It was the exact "(unauth || offj) ? 'warn'" text, which went red when
+// 5fa3239 (2026-11-18, journal batch 4, replypriv) added "|| gotPrivate !== sentPrivate" to the same test.
+// (editoff, 2026-11-28) the panel's edit toast has an offj of its own, earlier in the file: T1 starts at the
+// composer's count, which alone adds the reply fan-out's skips
+$t1From = preg_match('/var offj = mr\.filter\(function \(r\) \{ return r\.skipped === \'journal_off\'; \}\)\.length\s*\+ \(resp\.reply_results/', $jrnjs, $t1f, PREG_OFFSET_CAPTURE) ? $t1f[0][1] : false;
+$t1At = $t1From === false ? false : strpos($jrnjs, 'if (offj) msg +=', $t1From);
+$t1Warn = $t1At !== false && preg_match('/status\(msg, \(([^()]*)\) \? \'warn\' : \'success\'\);/', substr($jrnjs, $t1At, 1500), $t1m)
+    && in_array('offj', array_map('trim', explode('||', $t1m[1])), true);
+T('T1', 'the composer toast counts the skipped notifications and says why', strpos($jrnjs, "r.skipped === 'journal_off'") !== false && $t1At !== false
+    && $t1Warn);
 
 // A1: (a) stays closed by eng15
 T('A1', 'metrics scope: the person-level tier needs $editorRolesOn (eng15, 2026-10-02)', strpos($an, "\$editorRolesOn && (\$out['is_owner'] || \$out['is_editor'])") !== false);

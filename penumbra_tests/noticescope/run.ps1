@@ -13,6 +13,8 @@
 #   powershell -File run.ps1 -Mutant 3       empty scoped half matches all: 2 RED
 #   powershell -File run.ps1 -Mutant 4       case-sensitive tag/conn match: 5 RED
 #   powershell -File run.ps1 -Mutant 5       posted scope reads every list: 1 RED
+#   powershell -File run.ps1 -Mutant 6       query.php's re-check on the resolved connection gone: 1 RED (2026-11-28)
+#   powershell -File run.ps1 -Mutant 7       index.php's scoped gate before the state read: 1 RED (2026-11-28)
 #
 # EXPECTED: "SUMMARY  pass=85  fail=0" (2026-10-11).
 # No database, no mail; the state file is a temp file. Section G lifts

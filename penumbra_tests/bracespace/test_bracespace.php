@@ -162,9 +162,17 @@ eq($t[0]['value'], '1', 'C toggle normalizer: "{ DONE } = [checked box]" -> 1');
 // ---------------------------------------------------------------- wiring
 echo "W. the runner normalizes a task's filter + skip condition ONCE, as it loads the options\n";
 $r = file_get_contents($app . '/schedule_runner.php');
-$dec = strpos($r, '$options = safe_json_decode($raw_options_str);');
+$decText = '$options = safe_json_decode($raw_options_str);';
+$dec = strpos($r, $decText);
 $can = strpos($r, "foreach (array('search_filter', 'custom_condition_expr', 'custom_condition') as \$cbKey) {");
-ok($dec !== false && $can !== false && $can > $dec && $can - $dec < 1200
+// "Before anything reads them" as code (2026-11-28): between the decode and the normalize nothing names the three
+// keys or hands the whole $options on. It was a byte distance (< 1200) until f69b51d (2026-11-18, chgfields) and
+// 74e23e6 (failclosed) put the journal's change-column setup there (471 -> 1594 bytes); that setup reads only
+// change_mode / change_columns and their snap_ twins.
+$between = ($dec !== false && $can !== false && $can > $dec) ? substr($r, $dec + strlen($decText), $can - $dec - strlen($decText)) : null;
+$readsEarly = $between === null || preg_match("/'(?:search_filter|custom_condition_expr|custom_condition)'/", $between)
+    || strpos(preg_replace(array('/\$options\s*\[/', '/!\$options\b/', '/\$options = array\(\);/'), '', $between), '$options') !== false;
+ok(!$readsEarly
     && strpos($r, '$options[$cbKey] = penumbraCanonicalBraceTokens($options[$cbKey]);', $can) !== false,
     'runner: right after the options decode, before anything reads them');
 $mj = is_file($app . '/js/main.js') ? file_get_contents($app . '/js/main.js') : '';

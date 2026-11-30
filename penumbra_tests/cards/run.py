@@ -1129,7 +1129,8 @@ MUTANTS = {
     'm-flinkclose': ([('cards', "        if (e.target.closest('[data-col] a[data-search]')) { closeDetails(false); return; }\n", "")], ['L-cflink-detailsLink'], ['cflink']),
     'm-linktheme': ([('cardscss', ".theme-light-sepia #pnbCardsHost [data-col] a, .theme-light-sepia #pnbCardDetails [data-col] a { color: var(--brand-text, #8c6e54); }\n", "")], ['L-cflink-linkThemed'], ['cflink']),
     'm-linkdeco': ([('cardscss', "#pnbCardsHost [data-col] a, #pnbCardDetails [data-col] a { text-decoration: none; }\n", "")], ['L-cflink-linkThemed'], ['cflink']),
-    'm-hovertheme': ([('cardscss', "body.theme-light-sepia { --pnb-card-hover: #dcd5c9; }\n", "")], ['L-cflink-hoverThemed'], ['cflink']),
+    # (2026-11-29) re-anchored: hovervar 362429c moved Light Sepia's card hover into its main.css variable block (--row-hover)
+    'm-hovertheme': ([('maincss', "    --row-hover: #dcd5c9;\n", "")], ['L-cflink-hoverThemed'], ['cflink']),
     'm-editolder': ([('main', "            var mine = function (x) { return !!me && String(x.CREATED_BY || '').toLowerCase() === me; };", "            var mine = function (x) { return x === notes[notes.length - 1] && !!me && String(x.CREATED_BY || '').toLowerCase() === me; };")], ['L-cnote-editOlder'], ['cnote']),
     # (round I) the note line / its shape after a post / the double-click; the icons' frame; the cap / Show all / the focus
     # opening a cut card / Consistent Row Height read; the table's flyout / its row item / offered; the pager; "this card";
@@ -1379,7 +1380,10 @@ def static_checks(t):
                 and 'Round I (2026-10-29' in t['readme'] and 'window.Penumbra.cards.tableItems(cur)' in t['menu'] and 'function inlineItemHtml(' in main and 'tableItems: tableItems' in cards and '.pnb-card-more' in css,
                 'help + README name round I; the engine\'s table hook; the note line; the cap'))
     # (round J) README names the round; main.js's filter-link handler takes the card view's copies; the css themes them
-    out.append(('S-roundJ', 'Round J (2026-10-29' in t['readme'] and '#pnbCardsHost a[data-search], #pnbCardDetails a[data-search]' in main and '--pnb-card-hover' in css
+    # (2026-11-29) hovervar 362429c (2026-11-27) dropped --pnb-card-hover: the cards' lit field reads the theme's --row-hover
+    # directly ("nothing is copied here any more"); either form is the themed hover
+    out.append(('S-roundJ', 'Round J (2026-10-29' in t['readme'] and '#pnbCardsHost a[data-search], #pnbCardDetails a[data-search]' in main
+                and ('--pnb-card-hover' in css or 'background-color: var(--row-hover, #F0E68C);\n    color: var(--pnb-row-hover-text, inherit);' in css.replace('\r\n', '\n'))
                 and '.registry-theme #pnbCardsHost [data-col] a' in css and 'C.canShow && C.canShow()' in pal and 'canShow: function' in cards and 'Show as cards' in t['topic'],
                 'README names round J; the filter links in cards; the themed hover and links; Show as cards with the option off (menu, Quick actions, help)'))
     # (round K) help + README name the round; the mirror on both sides; the card words; the Bar list
@@ -1797,6 +1801,8 @@ MUTANTS.update({
     'cc-toast': ([('main', "Copied ${n.toLocaleString()} card${n === 1 ? '' : 's'} to the clipboard.", "Copied table to clipboard.")], ['L-ccopy-toastCards', 'L-gcopy-grpToast'], ['ccopy', 'gcopy']),
     'cc-heads': ([('cards', "                heads++;\n", "")], ['L-gcopy-allFolded'], ['gcopy']),
     'cc-empty': ([('main', "if (!m.total && !m.heads) {", "if (false) {")], ['L-ccopy-emptyNotice'], ['ccopy']),
+    # (2026-11-29) apibatch5 #36: a greyed row format confirmed in the open dialog is refused (emptyNotice's other path)
+    'cc-greyok': ([('main', "if (!_pnbQuick && $('#copyActionsLightbox').is(':visible') && $('input[name=\"copyFormat\"]:checked').prop('disabled')) {", "if (false) {")], ['L-ccopy-emptyNotice'], ['ccopy']),
     'cc-fill': ([('cards', "        try { H.fillRows(all); } catch (e) { }", "        void 0;")], ['L-ccopy-offPageFilled'], ['ccopy']),
 })
 
@@ -2010,6 +2016,10 @@ MUTANTS.update({
     'wm-mailtile': ([('cards', "if (mlab && !(mbig", "if (false && mlab && !(mbig")], ['L-pvwmail-tileWords'], ['pvwmail']),
     'wm-mailtilebig': ([('cards', "if (mlab && !(mbig && mlab.slice(-(mbig.length + 2)) === ': ' + mbig) && mlines", "if (mlab && mlines")], ['L-pvwmail2-tileSameSkip'], ['pvwmail2']),
 })
+# (2026-11-29) the Neon Pulse exemption in ca11y covers only the theme's own on-brand ink on its brand thumb: an ink a
+# shade off white is not that pair, so Neon Pulse's 3.6:1 is red again (the other themes still clear 4.5:1)
+MUTANTS['m-swink'] = ([('cardscss', ".pnb-cards-seg .pnb-cseg-track .pnb-cseg-opt.is-selected { color: var(--on-brand, var(--table-header-text, #fff)); }",
+                        ".pnb-cards-seg .pnb-cseg-track .pnb-cseg-opt.is-selected { color: #f4f4f4; }")], ['L-ca11y-switchContrast'], ['ca11y'])
 
 def mutate(texts, name):
     t = dict(texts)

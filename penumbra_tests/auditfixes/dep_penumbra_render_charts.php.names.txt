@@ -18,6 +18,7 @@ penumbra_vis_call_args
 penumbra_vis_names_unknown_column
 penumbra_vis_row_limit
 penumbra_vis_email_bg
+penumbra_vis_custom_sorts
 penumbra_vis_report_formats
 penumbra_vis_theme_assets
 penumbra_vis_colfmt_on

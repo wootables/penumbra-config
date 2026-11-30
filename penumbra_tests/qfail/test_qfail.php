@@ -215,9 +215,11 @@ foreach (array(array('Q3', 'CTE_SUBQUERY', $cteRun), array('Q4', 'SUBQUERY', $su
     if ($have && $sq[2] !== null) {
         $err = run_block($sq[2], $viewer + array('e' => new PDOException($OUTAGE), 'pnbSqIsCte' => ($sq[1] === 'CTE_SUBQUERY'),
             'tag' => array('db' => 'infoed', 'query' => 'SELECT 1', 'type' => $sq[1])));
+        // (2026-11-29) apibatch5 ebdd942 (#42, 2026-11-24, comment in the catch): the database's own text is the admins'
+        // ($isDebug); a plain viewer (run_block's $isDebug = false) gets the main query's line, and never the driver's words.
         $ok = !$err && count($AUD) === 1 && $AUD[0] === array(1234, 'QUERY_FAIL', null, null, 'Could not connect to InfoEd MS-SQL (SQLSTATE 08001).')
-              && strpos($GLOBALS['__out'], 'Cross-database ' . $sq[1] . ' failed on db=infoed') !== false;
-        T($sq[0], 'a failed [' . $sq[1] . ':infoed] tag, RUN: the QUERY_FAIL row names InfoEd, the 400 answer unchanged', $ok, $err ?: (json_encode($AUD) . ' | ' . $GLOBALS['__out']));
+              && strpos($GLOBALS['__out'], '{"error":"Query execution failed."}') !== false && strpos($GLOBALS['__out'], 'SQLSTATE') === false;
+        T($sq[0], 'a failed [' . $sq[1] . ':infoed] tag, RUN: the QUERY_FAIL row names InfoEd, a viewer\'s 400 answer is the main query\'s line (no driver text)', $ok, $err ?: (json_encode($AUD) . ' | ' . $GLOBALS['__out']));
     } else { T($sq[0], 'a failed [' . $sq[1] . '] tag', false, $have ? 'catch block not found in query.php' : $whyMissing); }
 }
 

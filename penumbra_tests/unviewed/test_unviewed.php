@@ -46,7 +46,10 @@ ok(strpos($all, "const repoLink = document.getElementById('deadRepoLink');") !==
 section('A2. when each WAS last viewed (2026-10-03): last viewed, views, viewers, size');
 $q = preg_replace('/\s+/', ' ', $all);
 ok(strpos($q, "SELECT r.ID AS RID, TRIM(r.SHORT_ID) AS SHORT_ID, r.TITLE, r.OWNER_ID,") !== false, 'the list query brings the numeric id to join on');
-ok(strpos($q, "SELECT REPORT_ID AS RID, TO_CHAR(MAX(TIMESTAMP), 'YYYY-MM-DD') AS LAST_VIEWED, COUNT(*) AS VIEWS, COUNT(DISTINCT USER_ID) AS VIEWERS, ROUND(MEDIAN(ROW_COUNT)) AS MED_ROWS, ROUND(MEDIAN(COL_COUNT)) AS MED_COLS FROM PENUMBRA_AUDIT WHERE ACTION='OPEN' AND (\" . implode(' OR ', \$ors) . \") \$exclSql GROUP BY REPORT_ID\", \$exclBinds") !== false,
+// (2026-11-29) metricsweep 48506de (2026-11-17): the pass reads $deadExclSql / $deadExclBinds - the Hide toggles' names
+// ($exclNames) plus the machine accounts, which never count as a view here (comment above $deadExclNames).
+ok(strpos($q, "SELECT REPORT_ID AS RID, TO_CHAR(MAX(TIMESTAMP), 'YYYY-MM-DD') AS LAST_VIEWED, COUNT(*) AS VIEWS, COUNT(DISTINCT USER_ID) AS VIEWERS, ROUND(MEDIAN(ROW_COUNT)) AS MED_ROWS, ROUND(MEDIAN(COL_COUNT)) AS MED_COLS FROM PENUMBRA_AUDIT WHERE ACTION='OPEN' AND (\" . implode(' OR ', \$ors) . \") \$deadExclSql GROUP BY REPORT_ID\", \$deadExclBinds") !== false
+   && strpos($all, '$deadExclNames = array_values(array_unique(array_merge($exclNames, $machineAccounts)));') !== false,
    'ONE grouped pass over the listed reports\' whole OPEN history, with the Hide toggles and exactly their binds');
 ok(strpos($q, "'REPORT_ID IN (' . implode(',', array_map('intval', \$chunk)) . ')'") !== false && strpos($q, "array_chunk(array_keys(\$deadIdx), 900)") !== false, 'ids cast to int and inlined, 900 per IN-list');
 ok(strpos($all, 'analytics_all unviewed last-viewed query failed') !== false, 'best-effort: a failure is logged, the list still renders');
@@ -65,7 +68,12 @@ ok(strpos($repo, '.slice(0, 500);') !== false, 'at most 500 ids');
 ok(strpos($repo, "if (!penumbra_vars || !penumbra_vars.isGlobalAdmin) { _srDeepManage = null; return; }") !== false, 'global admins only, like the toggle');
 ok(strpos($repo, "if (mode === 'initial' && _srDeepManage && !_srDeepManage.armed) { setTimeout(armDeepManage, 0); }") !== false, 'armed after the first load, on the next tick (after its overlay drops)');
 ok(strpos($repo, "if (!_srDeepManage || _srDeepManage.armed) { return; }") !== false && strpos($repo, '_srDeepManage.done = true;') !== false, 'armed once, ticked once');
-ok(strpos($repo, "        tickDeepManage();\n    }") !== false, 'the ticks wait for the arm\'s load to settle (srHideOverlay)');
+// (2026-11-29) tickwhole 0af93c4 (2026-11-14) wrapped the call: srHideOverlay() ticks only when no "Load all" batch is to come.
+// The check now slices srHideOverlay() itself and looks for the call in it.
+$shoAt = strpos($repo, "    function srHideOverlay() {\n");
+$shoEnd = ($shoAt === false) ? false : strpos($repo, "\n    }\n", $shoAt);
+$sho = ($shoEnd === false) ? '' : substr($repo, $shoAt, $shoEnd - $shoAt);
+ok(strpos($sho, "if (!_srMoreComing) { tickDeepManage(); }") !== false, 'the ticks wait for the arm\'s load to settle (srHideOverlay), and for the whole list (tickwhole)');
 ok(strpos($repo, ".not('.sr-row-deleted').filter(function () {\n                return \$(this).attr('data-report-id') === id;") !== false, 'live rows only, matched exactly (no selector built from the id)');
 ok(strpos($repo, "setManage(false);\n        _srDeletedShown = 0;") !== false, 'every open still starts with Manage Mode OFF');
 

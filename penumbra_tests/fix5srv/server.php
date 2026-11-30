@@ -376,11 +376,14 @@ $i0 = strpos($ixn, $A14); $i1 = ($i0 === false) ? false : strpos($ixn, $B14, $i0
 $blk = ($i0 === false || $i1 === false) ? '' : substr($ixn, $i0 + strlen($A14), $i1 - $i0 - strlen($A14));
 $blk = str_replace("__DIR__ . '/penumbra_layout.php'", var_export($dir . '/no_such_layout.php', true), $blk);
 $blk = str_replace("__DIR__ . '/penumbra_search.php'", var_export($dir . '/penumbra_search.php', true), $blk);
-$api = function ($rows, $dirn) use ($blk, $res14) {
+// (2026-11-29) apifix d88af6c moved the API's helpers into penumbra_api.php (index.php require_once's it): the sort block
+// calls penumbraApiSortText() & co. now, so they are lifted from the build's penumbra_api.php on demand (fx_call).
+$pa = is_file($dir . '/penumbra_api.php') ? file_get_contents($dir . '/penumbra_api.php') : '';
+$api = function ($rows, $dirn) use ($blk, $res14, $pa) {
     if ($blk === '') return 'not lifted';
     $f = function ($response, $state, $journal_toggle_resolver, $journal_toggle_cols, $_ssCalcAdded) use ($blk) { eval($blk); return $response; };
     try {
-        $out = $f(array('data' => $rows), array('sortCriteria' => array(array('colIndex' => 'STATUS', 'colIdentifier' => 'STATUS', 'direction' => $dirn))), $res14, array('STATUS'), array());
+        $out = fx_call($pa, function () use ($f, $rows, $dirn, $res14) { return $f(array('data' => $rows), array('sortCriteria' => array(array('colIndex' => 'STATUS', 'colIdentifier' => 'STATUS', 'direction' => $dirn))), $res14, array('STATUS'), array()); });
     } catch (Throwable $e) { return 'THROWS ' . $e->getMessage(); }
     $o = array(); foreach ($out['data'] as $r) $o[] = $r['STATUS']; return implode('|', $o);
 };
@@ -392,8 +395,15 @@ A('I14-sort-desc', $got === '|Done|In progress|Not started', $got);
 $gc = function_exists('journalExportFieldOrderCmp') ? journalExportFieldOrderCmp(array(), $res14, 'Status') : null;
 $groups = array('Done' => 1, '[Blank]' => 1, 'In progress' => 1, 'Not started' => 1);
 if ($gc) uksort($groups, $gc);
-A('I14-group', $gc !== null && implode('|', array_keys($groups)) === 'Not started|In progress|Done|[Blank]' && strpos($ixn, "if (\$_pkGroupCmp) uksort(\$response['data'], \$_pkGroupCmp);") !== false,
-    'its groups too: ' . implode('|', array_keys($groups)));
+// (2026-11-29) apifix d88af6c replaced index.php's one $_pkGroupCmp + uksort with a comparator PER LEVEL
+// (journalExportFieldOrderCmp per $pnbGlv into $pnbGCmps) handed to penumbraApiGroupRows() in penumbra_api.php. The check
+// now runs the build's penumbraApiGroupRows with that comparator and anchors on the hand-off, instead of the old uksort line.
+$grp = ($gc && $pa !== '') ? fx_call($pa, function () use ($gc) { return penumbraApiGroupRows(array(array('STATUS' => 'Done'), array('STATUS' => ''), array('STATUS' => 'In progress'), array('STATUS' => 'Not started')), array('STATUS'), array('key' => 'label', 'dir' => 'asc'), null, array($gc)); }) : null;
+$grpKeys = is_object($grp) ? implode('|', array_keys(get_object_vars($grp))) : 'none';
+A('I14-group', $gc !== null && implode('|', array_keys($groups)) === 'Not started|In progress|Done|[Blank]' && $grpKeys === 'Not started|In progress|Done|[Blank]'
+    && preg_match('/\$pnbGCmp = \(!empty\(\$journal_toggle_resolver\) && function_exists\(\'journalExportFieldOrderCmp\'\)\)\s*\?\s*journalExportFieldOrderCmp\([^;]*\$pnbGlv\)/', $ixn) === 1
+    && preg_match('/penumbraApiGroupRows\(\$response\[\'data\'\],[^;]*\$pnbGCmps/', $ixn) === 1,
+    'its groups too: ' . implode('|', array_keys($groups)) . ' / penumbraApiGroupRows: ' . $grpKeys);
 $gn = function_exists('journalExportFieldOrderCmp') ? journalExportFieldOrderCmp(array(), $res14, 'TITLE') : 'none';
 A('I14-other-same', $gn === null || $gn === 'none', 'a column that is not a pick list: no comparator');
 

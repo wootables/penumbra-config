@@ -33,6 +33,8 @@
  *     --mutant=3  a scoped half with no values matches everything
  *     --mutant=4  tags compared case-sensitively
  *     --mutant=5  posted scope reads every list, not just the chosen type's
+ *     --mutant=6  (2026-11-28) query.php's re-check on the RESOLVED connection no longer refuses
+ *     --mutant=7  (2026-11-28) index.php asks the scoped gate before the state read
  * No database, no mail; the state file is a temp file.
  */
 error_reporting(E_ALL);
@@ -272,26 +274,71 @@ foreach (array('All Reports', 'By connection(s)', 'By tag(s)', 'By report(s)') a
 // ---------------------------------------------------------------------------
 section('J. wiring');
 $ix = file_get_contents($APP . DIRECTORY_SEPARATOR . 'index.php');
+if ($M === 7) {   // (2026-11-28) the scoped gate asked BEFORE the state read
+    $g7 = "                    if (penumbra_maintenance_blocks_report(\$isAdmin, \$pnbScopeCtx)) {\n                        pnb_index_maintenance_exit(true);\n                    }\n";
+    $r7 = "                    \$preloaded_state_json = readClobViaOci8('PENUMBRA_REPORTS', 'STATE_DATA', 'TRIM(SHORT_ID)', \$report_id_lookup);\n";
+    $ix = patch_once(patch_once($ix, $g7, '', 'mutant7'), $r7, $g7 . $r7, 'mutant7');
+}
 $pRead = strpos($ix, "\$preloaded_state_json = readClobViaOci8('PENUMBRA_REPORTS', 'STATE_DATA', 'TRIM(SHORT_ID)', \$report_id_lookup);");
 $pGate = strpos($ix, 'if (penumbra_maintenance_blocks_report($isAdmin, $pnbScopeCtx)) {');
-$pAuth = strpos($ix, 'if ($canEditLoadedReport || $pnbViewByRole || checkAuthorization($authorized_list, $currentUserKey, $user_ouc)) {');
+// (2026-11-28) d88af6c (2026-11-23, apifix script tokens; tagfix 13 since) continues the branch's condition on the
+// next lines (a live script token for this report), so its ") {" moved: the anchor is the condition's start.
+$pAuth = strpos($ix, 'if ($canEditLoadedReport || $pnbViewByRole || checkAuthorization($authorized_list, $currentUserKey, $user_ouc)');
 ok($pRead !== false && $pGate !== false && $pAuth !== false && $pAuth < $pRead && $pRead < $pGate, 'index.php: the scoped gate runs inside the authorized branch, after the state read');
 ok(substr_count($ix, 'pnb_index_maintenance_exit(true);') === 1 && substr_count($ix, 'pnb_index_maintenance_exit(false);') === 1, 'index.php: one page, scoped and site-wide callers');
 ok(strpos($ix, "if (penumbra_maintenance_blocks(\$isAdmin)) {\n    pnb_index_maintenance_exit(false);") !== false, 'index.php: the early gate still runs before any report lookup');
 ok(strpos($ix, '$pnbNotice = penumbra_active_notice($pnbScopeCtx);') !== false, 'index.php: the banner reads the loaded report\'s context');
 ok(strpos($ix, "'tags'     => \$preloaded_report_tags,") !== false && strpos($ix, 'penumbra_notice_conns_for_tables(penumbraExtractReportTables($preloaded_state_json))') !== false, 'index.php: context = tags + connections of the report tables');
 $q = file_get_contents($APP . DIRECTORY_SEPARATOR . 'query.php');
+if ($M === 6) $q = patch_once($q, "        if (\$pnbConnKey !== '' && penumbra_maintenance_blocks_report(\$isAdmin, array('conns' => array(\$pnbConnKey)))) {\n            pnb_query_scoped_maintenance_exit();\n        }\n", '', 'mutant6');   // (2026-11-28) the re-check on the resolved connection no longer refuses
 $qRep = strpos($q, "'conns'    => penumbra_notice_conns_for_tables(\$reportTables)))) {");
 $qScope = strpos($q, 'penumbraApplySqlScope($userGrants, $reportTables);');
 ok($qRep !== false && $qScope !== false && $qRep < $qScope, 'query.php: the report check runs BEFORE the table lists are narrowed');
-ok(strpos($q, "if (!\$isAdmin && penumbra_maintenance_scope_type() === 'conn') {") !== false && substr_count($q, 'pnb_query_scoped_maintenance_exit();') === 2, 'query.php: a second check on the resolved connection');
+// (2026-11-28) 41364e4 (2026-11-19, subqsweep #19) added a third exit: a [SUBQUERY] / [CTE_SUBQUERY] tag's own
+// connection is checked too. The check on the RESOLVED connection is found by what it reads ($oraTarget / the
+// MS-SQL hint), not by counting exits: its own exit, after the report check's, before execution.
+$qRes = strpos($q, "if (!\$isAdmin && penumbra_maintenance_scope_type() === 'conn') {\n        \$pnbConnKey = '';");
+$qResKey = ($qRes === false) ? false : strpos($q, "\$pnbConnKey = (string)\$oraTarget;", $qRes);
+$qResExit = ($qRes === false) ? false : strpos($q, 'pnb_query_scoped_maintenance_exit();', $qRes);
+$qResEnd = ($qRes === false) ? false : strpos($q, '// --- END: NEW LAZY LOADING LOGIC ---', $qRes);
+ok($qRes !== false && $qResKey !== false && $qResExit !== false && $qResEnd !== false && $qResKey < $qResExit && $qResExit < $qResEnd
+   && strpos($q, 'pnb_query_scoped_maintenance_exit();') < $qRes, 'query.php: a second check on the resolved connection');
 ok(strpos($q, "'error_code' => 'maintenance',") !== false && substr_count($q, "'error_code' => 'maintenance'") === 2, 'query.php: the scoped refusal has the same error_code main.js already handles');
 $qEarly = strpos($q, "if (penumbra_maintenance_blocks(\$isAdmin)) {");
-$qConn = strpos($q, "if (!\$isAdmin && penumbra_maintenance_scope_type() === 'conn') {");
+$qConn = $qRes;   // (2026-11-28) the RESOLVED connection's block: 41364e4's tag-connection block comes first in the file
 $qExec = strpos($q, '// --- END: NEW LAZY LOADING LOGIC ---');
-ok($qEarly !== false && $qConn < $qExec, 'query.php: the connection check sits before execution');
+ok($qEarly !== false && $qConn !== false && $qConn < $qExec, 'query.php: the connection check sits before execution');
 $ch = file_get_contents($APP . DIRECTORY_SEPARATOR . 'penumbra_admin_chrome.php');
 ok(strpos($ch, "penumbra_notice_scope_label(\$maint['scope'])") !== false, 'admin pages: the maintenance bar names the scope');
+
+// ---------------------------------------------------------------------------
+section('K. penumbra_notice_retag(): a tag renamed or deleted in the Tags tool (tagfix 3, R12, T18)');
+if (function_exists('penumbra_notice_retag')) {
+    $un = function ($k) { return isset($k['under_new']) ? $k['under_new'] : null; };   // null on a copy from before tagfix T18
+    $mw = function ($tags) use ($future, $S) { return array('enabled' => true, 'message' => 'm', 'until' => $future, 'scope' => $S('tag', $tags)); };
+    put_state(null, $mw(array('FIN')));
+    $k = penumbra_notice_retag('OSP', 'FIN');
+    ok($k['halves'] === array() && $k['written'] === null && $un($k) === array('maintenance'), 'T18: a rename ONTO a name the window is scoped to is reported (under_new), and nothing is written', $k);
+    ok(penumbra_maintenance_blocks_report(false, array('short_id' => 'x', 'tags' => array('FIN'), 'conns' => array())) === true, 'T18: ...because a report moved onto that name is refused to non-admins now');
+    $r = raw_state();
+    ok($r['maintenance']['scope']['values'] === array('FIN'), 'T18: ...the scope itself untouched');
+    put_state(array('message' => 'n', 'level' => 'info', 'until' => 0, 'scope' => $S('tag', array('fin'))), $mw(array('OSP')));
+    $k = penumbra_notice_retag('OSP', 'FIN');
+    ok($k['halves'] === array('maintenance') && $k['written'] === true && $k['had_new'] === array() && $un($k) === array('notice'), 'a scope naming the old word is re-pointed; the other half, naming the new one already (any case), is under_new', $k);
+    $r = raw_state();
+    ok($r['maintenance']['scope']['values'] === array('FIN') && $r['notice']['scope']['values'] === array('fin'), '...only the half that named the old word is rewritten');
+    put_state(null, $mw(array('OSP', 'FIN')));
+    $k = penumbra_notice_retag('OSP', 'FIN');
+    ok($k['halves'] === array('maintenance') && $k['had_new'] === array('maintenance') && $un($k) === array(), 'R12 / T18: a half naming BOTH words is had_new, never under_new (it covered those reports already)', $k);
+    put_state(null, $mw(array('FIN')));
+    $k = penumbra_notice_retag('FIN', '');
+    ok($k['halves'] === array('maintenance') && $k['written'] === null && $un($k) === array(), 'a delete only reports; under_new is a rename\'s', $k);
+    put_state(null, array('enabled' => true, 'message' => 'm', 'until' => time() - 1, 'scope' => $S('tag', array('FIN'))));
+    $k = penumbra_notice_retag('OSP', 'FIN');
+    ok($un($k) === array(), 'T18: an EXPIRED window is under nobody', $k);
+} else {
+    ok(false, 'penumbra_notice_retag() is missing from the staged penumbra_notice.php');
+}
 
 if ($opt['control']) { section('control'); ok(false, 'control: a deliberately false assertion (must FAIL)'); }
 

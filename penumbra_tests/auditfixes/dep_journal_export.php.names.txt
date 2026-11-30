@@ -2,6 +2,7 @@ journalNotesFlatten
 journalSharedNoteText
 journalNoteCellSafe
 journalHasPrivateColumn
+journalPrivateColumnUnknown
 journalNoteThreadId
 journalNoteIsPrivate
 journalMentionUids

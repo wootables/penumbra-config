@@ -17,7 +17,8 @@
 #   A8     a busy Pulse (8 action-mix rows) has no scrollbar at 1708px
 #   B1-B8  the banner (title + icon tabs + solid metrics button; a band with a
 #          4px accent edge; >= 12px / 600 pills; one line at 1708 / 900 / 720;
-#          compact <= 30px; every text pair >= 4.5:1 on all 18 themes)
+#          compact <= 30px; every text pair >= 4.5:1 on all 18 themes; Neon
+#          Pulse's three brand-fill pairs >= 3:1, the user's call of 2026-11-27)
 #   H1     Report errors card: no query failures + int-col-mat's browser errors
 #          ("2 browser errors, latest Sep 13, not counted", newest row in the
 #          title), no alarm - also from an OLD get_audit_log.php (no errkinds)
@@ -79,8 +80,10 @@
 #                            else -auditbenign)              EXPECTED: RED
 #   run.ps1 -ControlBn       main.js + get_audit_log.php at 705b22d, the build
 #                            before the neutral badge   EXPECTED: RED on exactly N1 N2 N3 G2 G3
+#                            + H1 H7 H8 H9 R1 G1 (that build predates the qfail checks of 2026-10-30)
 #   run.ps1 -ControlMix      get_audit_log.php at 528f6d0, the build before the
 #                            action-mix change          EXPECTED: RED on exactly G3
+#                            + G1 (its QUERY_FAIL pins: qfail, 2026-10-30)   (both re-read 2026-11-28)
 #   run.ps1 -MainCss <p> -MainJs <p> -IndexPhp <p> -LogPhp <p> -AuditPhp <p> -DbPhp <p>
 #   run.ps1 -Mutant <name> / -Mutants   anchors checked first (-CheckAnchors)
 #   -Keep keeps the staging dir.  -Here <dir> runs a copy.
@@ -130,8 +133,13 @@ $src0 = @{
   css = [IO.File]::ReadAllText($cssPath, $utf8); js = [IO.File]::ReadAllText($jsPath, $utf8); idx = [IO.File]::ReadAllText($idxPath, $utf8)
   log = [IO.File]::ReadAllText($logPath, $utf8); aud = [IO.File]::ReadAllText($audPath, $utf8); db = [IO.File]::ReadAllText($dbPath, $utf8)
 }
+# (2026-11-28) the client-error installer's own file (since 2026-11-17) is a source too, so its mutants (t = 'cerr')
+# reach inst.html; $null when the app has none (an older build carries the installer inline in index.php)
+$cerPath = "$app\penumbra_client_errors.php"
+$src0.cerr = if (Test-Path -LiteralPath $cerPath) { [IO.File]::ReadAllText($cerPath, $utf8) } else { $null }
 
-# --- mutants. main.css + main.js are CRLF; the PHP files are LF. Strings built
+# --- mutants. main.js is CRLF; main.css (since e65935d, 2026-11-11) and the PHP files are LF, and Apply-Mutant
+# gives each anchor its target's endings (the CSS anchors below are written with $C). Strings built
 # first: in PowerShell `'a' + 'b', 'c'` is 'a' + ('b','c').
 $C = "`r`n"; $L = "`n"
 $mPulse  = '#admWrapper:not(.compact-admin-mode) #auditMainRow:has(#auditSegPulse.on)'
@@ -207,8 +215,11 @@ $mBnCol   = '                        {$benignCol}' + $L
 $mBnSql   = '$benignCol = "CASE WHEN " . penumbraBenignClientErrorSql() . " THEN 1 ELSE 0 END AS BENIGN,";'
 $mBnSql0  = "`$benignCol = `"CASE WHEN ACTION = 'CLIENT_ERROR' THEN 1 ELSE 0 END AS BENIGN,`";"
 $mBnCast  = "        `$row['BENIGN'] = (isset(`$row['BENIGN']) && (int)`$row['BENIGN'] === 1) ? 1 : 0;" + $L
-$mMix     = 'WHERE REPORT_ID = :report_id AND NOT " . penumbraBenignClientErrorSql() . "'
-$mMix0    = 'WHERE REPORT_ID = :report_id'
+$mMix     = 'WHERE REPORT_ID = :report_id{$jrnSql} AND NOT " . penumbraBenignClientErrorSql() . "'   # {$jrnSql} since 74e23e6 (2026-11-18)
+$mMix0    = 'WHERE REPORT_ID = :report_id{$jrnSql}'
+# (2026-11-28) the alarm set is a quoted list since 6d552f5 (metricsweep7): CLIENT_ERROR put back into it
+$mAlarmList  = '$alarmList = "''BADPASS'','
+$mAlarmList0 = '$alarmList = "''CLIENT_ERROR'',''BADPASS'','
 # --- runs that failed outright, QUERY_FAIL (2026-10-30) ---
 $mQfFilter  = "e.ACTION === 'QUERY_TOOBIG' || e.ACTION === 'QUERY_FAIL'; });"
 $mQfFilter0 = "e.ACTION === 'QUERY_TOOBIG'; });"
@@ -242,15 +253,16 @@ $mutantDefs = [ordered]@{
   'noclip'       = @{ t = 'css'; edits = @(,@($mClip, '')); red = @('H4') }
   'alwayscard'   = @{ t = 'js';  edits = @(,@($mAlways, $mAlways0)); red = @('H6') }
   'tilestyle'    = @{ t = 'css'; edits = @(,@($mTileBg, $mTileBg0)); red = @('P2') }
-  'benignoff'    = @{ t = 'idx'; edits = @(,@($mBenignJs, '')); red = @('C1') }
+  'benignoff'    = @{ t = 'cerr'; edits = @(,@($mBenignJs, '')); red = @('C1') }
   'viewsplain'   = @{ t = 'js';  edits = @(,@($mViews, $mViews0)); red = @('P3', 'P4') }
   'updatesevents' = @{ t = 'js'; edits = @(,@($mUpd, $mUpd0)); red = @('P3', 'P4') }
   'benignphp'    = @{ t = 'log'; edits = @(,@($mBenignPhp, $mBenignPhp0)); red = @('L1') }
-  'noticeoff'    = @{ t = 'idx'; edits = @(,@($mNotice, '')); red = @('C4', 'C6', 'C7') }
-  'noticeerrobj' = @{ t = 'idx'; edits = @(,@($mNoticeErr, $mNoticeErr0)); red = @('C5', 'C7') }
-  'noticeany'    = @{ t = 'idx'; edits = @(,@($mNoticeMsg, $mNoticeMsg0)); red = @('C5', 'C7') }
+  'noticeoff'    = @{ t = 'cerr'; edits = @(,@($mNotice, '')); red = @('C4', 'C6', 'C7') }
+  'noticeerrobj' = @{ t = 'cerr'; edits = @(,@($mNoticeErr, $mNoticeErr0)); red = @('C5', 'C7') }
+  'noticeany'    = @{ t = 'cerr'; edits = @(,@($mNoticeMsg, $mNoticeMsg0)); red = @('C5', 'C7') }
   'gaterej'      = @{ t = 'log'; edits = @(,@($mGate, $mGate0)); red = @('L1') }
   'alarmclient'  = @{ t = 'aud'; edits = @(,@($mAlarm, $mAlarm0)); red = @('G1') }
+  'alarmlistclient' = @{ t = 'aud'; edits = @(,@($mAlarmList, $mAlarmList0)); red = @('G1') }
   'bnoff'        = @{ t = 'js';  edits = @(,@($mBnFlag, $mBnFlag0)); red = @('N1', 'N2', 'N3') }
   'bnall'        = @{ t = 'js';  edits = @(,@($mBnFlag, $mBnAll0)); red = @('N1', 'N2', 'N3') }
   'bnmsg'        = @{ t = 'js';  edits = @(,@($mBnFlag, $mBnMsg0)); red = @('N3') }
@@ -269,10 +281,14 @@ $mutantDefs = [ordered]@{
   'qfcol'        = @{ t = 'aud'; edits = @(,@($mQfCol, '')); red = @('G1') }
 }
 function Apply-Mutant([string]$text, [string]$name) {
+  # (2026-11-28) an anchor takes its target's line endings: CRLF only where the target has CRLF
+  $lfOnly = -not $text.Contains("`r`n")
   foreach ($e in $mutantDefs[$name].edits) {
-    $n = ([regex]::Matches($text, [regex]::Escape($e[0]))).Count
-    if ($n -ne 1) { throw "mutant '$name' anchor found $n times, expected 1 (needs the FEATURE build): $($e[0])" }
-    $text = $text.Replace($e[0], $e[1])
+    $from = $e[0]; $to = $e[1]
+    if ($lfOnly) { $from = $from.Replace("`r`n", "`n"); $to = $to.Replace("`r`n", "`n") }
+    $n = ([regex]::Matches($text, [regex]::Escape($from))).Count
+    if ($n -ne 1) { throw "mutant '$name' anchor found $n times, expected 1 (needs the FEATURE build): $from" }
+    $text = $text.Replace($from, $to)
   }
   return $text
 }
@@ -286,7 +302,8 @@ function Invoke-Cases($s) {
   [IO.File]::WriteAllText("$run\main.js", $s.js, $utf8)
   [IO.File]::WriteAllText("$run\index.php", $s.idx, $utf8)
   # (2026-11-17) the client-error installer lives in its own file now; inst.html follows index.php's call to it
-  if (Test-Path "$app\penumbra_client_errors.php") { Copy-Item "$app\penumbra_client_errors.php" "$run\penumbra_client_errors.php" -Force }
+  # (2026-11-28) written from $s.cerr, not copied from the app: the installer's mutants now reach inst.html
+  if ($null -ne $s.cerr) { [IO.File]::WriteAllText("$run\penumbra_client_errors.php", $s.cerr, $utf8) }
   [IO.File]::WriteAllText("$run\log_client_error.php", $s.log, $utf8)
   [IO.File]::WriteAllText("$run\db_connection.php", $s.db, $utf8)
   foreach ($f in @('ah.html', 'inst.html', 'ev.html', 'cdp.py', 'gen.php', 'benign_test.php')) { Copy-Item "$here\$f" "$run\$f" -Force }
@@ -362,12 +379,18 @@ function Get-Asserts($m, $s) {
     foreach ($sg in @('health', 'events')) {
       $r = $m["k|$th|$sg"]
       if ($null -eq $r -or $null -eq $r.contrast) { $fails += "$th/$sg=missing"; continue }
-      foreach ($pr in $r.contrast.PSObject.Properties) { $cnt++; if ([double]$pr.Value -lt 4.5) { $fails += "$th/$sg/$($pr.Name)=$($pr.Value)" } }
+      # (2026-11-28) Neon Pulse wears white on its neon fills by the user's choice (15ff825, 2026-11-27, neonwear): its three
+      # brand-fill pairs (the selected pill, its count, the metrics button) are held to 3:1, not 4.5:1; every other pair as before
+      foreach ($pr in $r.contrast.PSObject.Properties) {
+        $cnt++
+        $floor = if ($th -eq 'theme-neon-pulse' -and @('pillSel', 'badgeSel', 'button') -contains $pr.Name) { 3.0 } else { 4.5 }
+        if ([double]$pr.Value -lt $floor) { $fails += "$th/$sg/$($pr.Name)=$($pr.Value)" }
+      }
     }
     $rp = $m["k|$th|pulse"]
     if ($null -eq $rp -or $null -eq $rp.errTile -or -not $rp.errTile.same) { $tileBad += "$th=$(if ($rp -and $rp.errTile) { $rp.errTile.diff } else { 'missing' })" }
   }
-  $out += [pscustomobject]@{ id = 'B8'; name = "every banner text pair >= 4.5:1 on all $(@($m['__themes']).Count) themes, Health and Events selected"; pass = ($fails.Count -eq 0) -and ($cnt -gt 100); detail = "pairs=$cnt fails: $($fails -join ' ')" }
+  $out += [pscustomobject]@{ id = 'B8'; name = "every banner text pair >= 4.5:1 on all $(@($m['__themes']).Count) themes, Health and Events selected (Neon Pulse's brand fills: 3:1)"; pass = ($fails.Count -eq 0) -and ($cnt -gt 100); detail = "pairs=$cnt fails: $($fails -join ' ')" }
   # --- the errors work ---
   function RepCard($r) { if ($r -and $r.healthCards) { return @($r.healthCards.cards | Where-Object { $_.head -like 'Report errors*' })[0] } return $null }
   $rc = RepCard $hc; $rcn = RepCard $m['hcn1708']
@@ -423,7 +446,16 @@ function Get-Asserts($m, $s) {
   if ($a -notmatch "COUNT\(CASE WHEN ACTION = 'QUERY_FAIL' THEN 1 END\) AS ERR_QERR,") { $g += 'no ERR_QERR' }
   if ($a -notmatch "'qerr'\s*=>\s*isset\(\`$kpiRow\['ERR_QERR'\]\)") { $g += 'errkinds.qerr missing' }
   if ($a -notmatch "MAX\(CASE WHEN ACTION IN \(\`$alarmList\) THEN TIMESTAMP END\), 'YYYYMMDDHH24MISS'\) AS ATT_LAST") { $g += 'ATT_LAST not over $alarmList' }
-  if ($a -notmatch "array_diff\(penumbraErrorActions\(\), array\('CLIENT_ERROR'\)\)") { $g += '$alarmList keeps CLIENT_ERROR' }
+  # (2026-11-28) the alarm set was penumbraErrorActions() minus CLIENT_ERROR until 6d552f5 (2026-11-17, metricsweep7) made
+  # it a quoted list of exactly the five 72 h counts' actions; either form has no CLIENT_ERROR (the control builds: the first)
+  $alQ = [regex]::Match($a, '\$alarmList = "([^"]*)";')
+  if ($alQ.Success) {
+    $alSet = @([regex]::Matches($alQ.Groups[1].Value, "'([A-Z_]+)'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $attSet = @([regex]::Matches($a, "COUNT\(CASE WHEN ACTION (?:= '[A-Z_]+'|IN \([^)]*\)) AND TIMESTAMP >= SYSDATE - 3 THEN 1 END\) AS ATT_[A-Z]+") |
+      ForEach-Object { [regex]::Matches($_.Value, "'([A-Z_]+)'") | ForEach-Object { $_.Groups[1].Value } } | Sort-Object -Unique)
+    if ($alSet -contains 'CLIENT_ERROR') { $g += '$alarmList keeps CLIENT_ERROR' }
+    elseif (($alSet -join ',') -ne ($attSet -join ',')) { $g += "`$alarmList is not the five counts' actions: [$($alSet -join ',')] vs [$($attSet -join ',')]" }
+  } elseif ($a -notmatch "array_diff\(penumbraErrorActions\(\), array\('CLIENT_ERROR'\)\)") { $g += '$alarmList keeps CLIENT_ERROR' }
   if ($a -notmatch "'query'\s*=>\s*isset\(\`$kpiRow\['ATT_QUERY'\]\)") { $g += 'attention.query missing' }
   if ($a -notmatch "AS ERR_LAST" -or $a -notmatch "\`$kpis\['err_last'\]") { $g += 'err_last missing' }
   foreach ($col in @('ERR_QTO', 'ERR_QBIG', 'ERR_QLAST', 'ERR_BROWSER', 'ERR_BLAST')) { if ($a -notmatch "AS $col,") { $g += "no $col" } }
@@ -470,7 +502,8 @@ function Get-Asserts($m, $s) {
   if ($a -match "unset\([^)]*\['BENIGN'\]") { $g2 += 'unset somewhere' }
   $out += [pscustomobject]@{ id = 'G2'; name = 'get_audit_log.php: the Events list query selects BENIGN through the SAME SQL twin (penumbraBenignClientErrorSql()), a number 0 / 1, never unset'; pass = ($g2.Count -eq 0); detail = $(if ($g2.Count) { $g2 -join '; ' } else { 'all present' }) }
   $mixQ = [regex]::Match($a, '(?s)\$mix_stmt = \$oracleConn->prepare\((.*?)\);')
-  $g3 = $mixQ.Success -and $mixQ.Groups[1].Value.Contains('GROUP BY ACTION') -and $mixQ.Groups[1].Value.Contains('WHERE REPORT_ID = :report_id AND NOT " . penumbraBenignClientErrorSql() . "')
+  # (2026-11-28) 74e23e6 (2026-11-18, journal batch 5) put the {$jrnSql} seam (no JOURNAL% rows for who may not see people) after :report_id
+  $g3 = $mixQ.Success -and $mixQ.Groups[1].Value.Contains('GROUP BY ACTION') -and ($mixQ.Groups[1].Value -match 'WHERE REPORT_ID = :report_id(\{\$\w+\})* AND NOT " \. penumbraBenignClientErrorSql\(\) \. "')
   $out += [pscustomobject]@{ id = 'G3'; name = 'get_audit_log.php: Pulse''s action mix leaves the browser''s harmless notices out, through the SAME SQL twin (penumbraBenignClientErrorSql())'; pass = $g3; detail = $(if ($g3) { 'present' } elseif (-not $mixQ.Success) { 'the action mix query not found' } else { 'the mix counts every CLIENT_ERROR row' }) }
   return ,$out
 }

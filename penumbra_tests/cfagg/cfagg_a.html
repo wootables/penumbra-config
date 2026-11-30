@@ -44,6 +44,8 @@
   window.__errors = [];
   window.onerror = function (m) { window.__errors.push(String(m)); return true; };
 </script>
+<!-- (2026-11-29) the theme registry + penumbraResolveTheme exactly as index.php emits them (written by run_cfagg.ps1) -->
+<script src="themes.js"></script>
 <script src="main_cfagg.js"></script>
 <script src="corpus_inline.js"></script>
 <script>

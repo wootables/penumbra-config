@@ -30,6 +30,7 @@ penumbra_tpl_nested_value
 penumbra_tpl_flatten_groups
 penumbra_tpl_flat_source
 penumbra_tpl_html_table_grid
+pvsw4_tpl_dedupe_headers
 penumbra_tpl_pivot_source
 penumbra_tpl_build_source
 penumbra_tpl_subst

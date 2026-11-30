@@ -85,6 +85,8 @@ $css0 = [IO.File]::ReadAllText($cssPath, $utf8)
 # --- mutants: ONE rule broken each. css\main.css is CRLF, index.php LF. Every
 # edit string is built first: in PowerShell `'a' + 'b', 'c'` is 'a' + ('b','c').
 $C = "`r`n"; $L = "`n"
+# (2026-11-29) main.css is LF since e65935d: every CSS anchor below is built with $C, so $C follows the css under test.
+if (-not $css0.Contains("`r`n")) { $C = $L }
 $mBareCard = '                <div class="view-option-item"><label><input type="checkbox" id="viewOptionBareHeader"><div class="view-option-text"><strong>Bare Header</strong><small>Header without its card, crumb or watermark. Applies to everyone.</small></div></label></div>' + $L
 $mBareSpan = $mBareCard.Replace('<label>', '<span>').Replace('</label>', '</span>')
 $mSplitEnd = 'table on the left, snippets on the right.</small></label>' + $L + '                    </div>' + $L
@@ -130,7 +132,7 @@ $mHeaderH  = $L + '                        Header Layout' + $L + '              
 $mutantDefs = [ordered]@{
   'nocontents'      = @{ target = 'css'; edits = @(,@($mContents, $mBlock)); red = @('W3', 'C3', 'D3', 'W10') }
   # (13 cards) below 1760px the container rules decide the columns, so the floor shows only where auto-fit rules.
-  'floor190'        = @{ target = 'css'; edits = @(,@($mFloor, $mFloor190)); red = @('N2317', 'N1760') }
+  'floor190'        = @{ target = 'css'; edits = @(,@($mFloor, $mFloor190)); red = @('N2317', 'N1896') }   # (2026-11-29) 14 cards: 1896 is the one-row edge
   # With NO container rules, plain auto-fit happens to give the same balanced
   # rows at 535 / 400 / 399px (3, 3, 2 columns), so those widths stay green
   # there - an equivalent case, not a gap: no3col / no2col pin those two rules,
@@ -140,6 +142,7 @@ $mutantDefs = [ordered]@{
   'no7col'          = @{ target = 'css'; edits = @(,@($m7col, '')); red = @('N1759', 'N1293') }
   'noautorows'      = @{ target = 'css'; edits = @(,@($mAutoRows, '')); red = @('C5') }
   'no5col'          = @{ target = 'css'; edits = @(,@($m5col, '')); red = @('N943', 'N808') }
+  # (2026-11-29) EQUIVALENT with 14 cards: 4 + 4 + 4 + 2 leaves no card to span, so this mutant cannot bite (reported, kept).
   'nospan4'         = @{ target = 'css'; edits = @(,@($mSpan4, '')); red = @('N671', 'N536') }
   'no4col'          = @{ target = 'css'; edits = @(,@($m4col, '')); red = @('N671', 'N536') }
   'no3col'          = @{ target = 'css'; edits = @(,@($m3col, '')); red = @('N535', 'N400') }
@@ -160,8 +163,10 @@ $mutantDefs = [ordered]@{
   'nolabel'         = @{ target = 'idx'; edits = @(,@($mBareCard, $mBareSpan)); red = @('R1', 'R3', 'R5') }
   # --- the Layout radios + the subtitle label (2026-09-25 pm) ---
   'radioflex'       = @{ target = 'css'; edits = @(,@($mRdGrid, $mRdFlex)); red = @('WL2', 'CL2', 'DL2') }
-  'radiomin200'     = @{ target = 'css'; edits = @(,@($mRdMin, $mRdMin200)); red = @('WL1', 'CL1', 'DL1', 'NL1293', 'NL1168') }
-  'radiocontentbox' = @{ target = 'css'; edits = @(,@($mRdMin, $mRdMinCb)); red = @('NL1293', 'NL1168') }
+  # (2026-11-29) csmine 34734b8 made the Layout column a half (not a third): at 1677 / 1293px it now holds three 200px
+  # cards, so these two bite at the narrower widths where the radios' row count moved (measured on live).
+  'radiomin200'     = @{ target = 'css'; edits = @(,@($mRdMin, $mRdMin200)); red = @('NL1168', 'NL944', 'NL807') }
+  'radiocontentbox' = @{ target = 'css'; edits = @(,@($mRdMin, $mRdMinCb)); red = @('NL808', 'NL807', 'NL536', 'NL535') }
   'radiostretch'    = @{ target = 'css'; edits = @(,@($mRdAlign, $mRdAlign0)); red = @('WL2', 'DL2') }
   'radionudge'      = @{ target = 'css'; edits = @(,@($mRdNudge, $mRdNudge5)); red = @('WL2', 'DL2') }
   'radiocompact'    = @{ target = 'css'; edits = @(,@($mRdCompact, '')); red = @('CL2') }
@@ -190,12 +195,15 @@ function Test-Static([string]$idx) {
     $ids = @([regex]::Matches($blk, 'id="viewOption(\w+)"') | ForEach-Object { $_.Groups[1].Value })
     $gridFirst = [regex]::IsMatch($blk, '^<div class="view-options-eu">\s*<div class="view-options-grid">')
   }
-  $want = 'Search,Snapshots,Email,Grouping,Clipboard,Export,Pivot,Viz,Pagination,Journal,PresetSharing,Columns,BareHeader'
-  $out += [pscustomobject]@{ id = 'S2'; name = 'the End-User grid sits in .view-options-eu (the container its columns query) with the 13 cards in order (Search Bar first, Preset Sharing after Report Journal)'; pass = $gridFirst -and (($ids -join ',') -eq $want); detail = "wrapper@$eu gridFirst=$gridFirst ids=$($ids -join ',')" }
+  # (2026-11-29) c496930 (2026-11-28) added the Watermark card "after Bare Header": fourteen cards, Watermark last.
+  $want = 'Search,Snapshots,Email,Grouping,Clipboard,Export,Pivot,Viz,Pagination,Journal,PresetSharing,Columns,BareHeader,Watermark'
+  $out += [pscustomobject]@{ id = 'S2'; name = 'the End-User grid sits in .view-options-eu (the container its columns query) with the 14 cards in order (Search Bar first, Preset Sharing after Report Journal, Watermark after Bare Header)'; pass = $gridFirst -and (($ids -join ',') -eq $want); detail = "wrapper@$eu gridFirst=$gridFirst ids=$($ids -join ',')" }
   $card = [regex]::Match($idx, '(?s)<div class="view-option-item"><label><input type="checkbox" id="viewOptionBareHeader">.*?</label></div>')
   $oldSpot = $idx.Contains('header-bare-option')
-  $lastOk = ($ids.Count -gt 0) -and ($ids[$ids.Count - 1] -eq 'BareHeader')
-  $out += [pscustomobject]@{ id = 'S3'; name = 'Bare Header is a card, the grid''s last, unchecked by default, and its old spot under the radios is gone'; pass = $card.Success -and ($card.Value -notmatch '\bchecked\b') -and $lastOk -and -not $oldSpot; detail = "card=$($card.Success) last=$lastOk oldSpot=$oldSpot" }
+  # (2026-11-29) c496930: Bare Header is now followed by the Watermark card (the grid's last, on by default).
+  $wm = [regex]::Match($idx, '<input type="checkbox" id="viewOptionWatermark"([^>]*)>')
+  $lastOk = ($ids.Count -gt 1) -and ($ids[$ids.Count - 2] -eq 'BareHeader') -and ($ids[$ids.Count - 1] -eq 'Watermark') -and $wm.Success -and ($wm.Groups[1].Value -match '\bchecked\b')
+  $out += [pscustomobject]@{ id = 'S3'; name = 'Bare Header is a card, unchecked by default, right before the grid''s last card (Watermark, checked by default), and its old spot under the radios is gone'; pass = $card.Success -and ($card.Value -notmatch '\bchecked\b') -and $lastOk -and -not $oldSpot; detail = "card=$($card.Success) bareThenWatermarkLast=$lastOk oldSpot=$oldSpot" }
   $wbr = $idx.Contains('<strong>Export/<wbr>Download</strong>')
   $out += [pscustomobject]@{ id = 'S4'; name = 'Export/<wbr>Download carries its wrap point (it can break at the slash)'; pass = $wbr; detail = "wbr=$wbr" }
   # 2026-09-25 pm: the subtitle label's "see Custom Code help" moved into the
@@ -232,11 +240,16 @@ function Invoke-Browser([string]$idxText, [string]$cssText, [bool]$shot) {
   # 4 + 4 + 4 / 3 x 4 / 2 x 6 - twelve divides evenly at every step.
   # Thirteen (Preset Sharing, 2026-10-22): one row from 1760px, 7 + 6 down to 944px, 5 + 5 + 3 down to
   # 672px, then 4 / 3 / 2 columns with the card left over spanning its row (the trailing 1).
-  $widths = [ordered]@{ '2317' = '13|1'; '1760' = '13|1'; '1759' = '7,6|1'; '1600' = '7,6|1'; '1293' = '7,6|1'; '1168' = '7,6|1'; '1167' = '7,6|2'; '944' = '7,6|2'; '943' = '5,5,3|2'; '808' = '5,5,3|2'; '807' = '5,5,3|2'; '672' = '5,5,3|3'; '671' = '4,4,4,1|3'; '536' = '4,4,4,1|3'; '535' = '3,3,3,3,1|3'; '400' = '3,3,3,3,1|3'; '399' = '2,2,2,2,2,2,1|3' }
+  # (2026-11-29) Fourteen (Watermark, c496930, 2026-11-28): 7 + 7 / 5 + 5 + 4 / 4 + 4 + 4 + 2 / 3 x 4 + 2 / 2 x 7 - no
+  # card left alone, so nothing spans. One row needs 14 x 128 + 13 x 8 = 1896px; main.css still switches to 7 columns
+  # only below 1760 (13 cards' width), so 1760 wants 7 + 7 by the grid's own rule ("never a lone card") and gets 13 + 1:
+  # REPORTED as an app bug, not written in here. 1896 is the new narrowest one-row width (NW's Export/Download wrap moves there). Layout radios: csmine (34734b8, 2026-11-25) took Custom Sort Orders out
+  # of the split row, so the Layout column is a half, not a third: one row down to 807px, Split under the two to 536px.
+  $widths = [ordered]@{ '2317' = '14|1'; '1896' = '14|1'; '1760' = '7,7|1'; '1759' = '7,7|1'; '1600' = '7,7|1'; '1293' = '7,7|1'; '1168' = '7,7|1'; '1167' = '7,7|1'; '944' = '7,7|1'; '943' = '5,5,4|1'; '808' = '5,5,4|1'; '807' = '5,5,4|1'; '672' = '5,5,4|2'; '671' = '4,4,4,2|2'; '536' = '4,4,4,2|2'; '535' = '3,3,3,3,2|2'; '400' = '3,3,3,3,2|3'; '399' = '2,2,2,2,2,2,2|3' }
   foreach ($w in $widths.Keys) {
     $parts = $widths[$w].Split('|')
     $q = "phase=width&w=$w&rows=$($parts[0])&lrows=$($parts[1])&theme=theme-hello-kitty"
-    if ($w -eq '1760') { $q += '&wbr=1' }   # the narrowest one-row cards: Export/Download wraps there
+    if ($w -eq '1896') { $q += '&wbr=1' }   # the narrowest one-row cards: Export/Download wraps there (1760 for 13 cards; 2026-11-29)
     if ($w -eq '1293') { $q += '&sub1=1' }
     if ($w -eq '944') { $q += '&cb=1' }   # the narrowest 7-column cards: titles wrap there
     [void]$cases.Add(@{ name = "w$w"; query = $q })

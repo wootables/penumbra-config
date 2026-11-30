@@ -39,7 +39,12 @@ penumbra_outage_record(array('smtp handshake failed'), $now - 60, null, array())
 $isAdmin = true;
 $outWin = penumbra_health_window('', '7');
 $outg = penumbra_outage_history(array('limit' => 25), $config);
-ok(count($outg['episodes']) === 25 && $outg['total'] > 25, 'the card read is capped at 25 (so the export must not use it)', array(count($outg['episodes']), $outg['total']));
+// (2026-11-29) metricsweep2 5014062 (2026-11-17, comment in penumbra_outage_history): EVERY unexplained outage is listed,
+// however old; known-window ones and drills fill what is left of the 25. The card read still drops rows, so the export
+// must still not use it. Here the HR fixture has more unexplained outages than 25, so the card lists exactly those.
+ok(count($outg['episodes']) === max(25, $outg['unexplained']) && $outg['total'] > count($outg['episodes']),
+   'the card read is capped (25, or every unexplained outage when there are more) - so the export must not use it',
+   array(count($outg['episodes']), $outg['unexplained'], $outg['total']));
 
 $pg = str_replace("\r\n", "\n", file_get_contents($PAGE));
 $a = strpos($pg, "/* OUTAGE EXPORT (2026-11-02)"); $b = strpos($pg, "/** Seconds as the shortest thing");
@@ -71,6 +76,13 @@ foreach ($mm as $x) {
     ok(substr($csv, 0, 3) === "\xEF\xBB\xBF" && strpos($rows[0], '"Started","Ended","Connection"') === 3, trim($x[2]) . ': BOM + header row');
     ok(count($rows) - 1 === (int)$x[3], trim($x[2]) . ': rows == the menu count (' . $x[3] . ')', count($rows) - 1);
 }
+// (2026-11-29) Since metricsweep2 5014062 the card lists every unexplained outage, so --mutant (the export read at 'limit' => 25)
+// no longer dropped a whole connection from this fixture's menu and went unseen. Count the export against the card read's own
+// totals: Everything must hold every outage, near miss and open episode in the window, not the card's capped list.
+$evN = null; foreach ($mm as $x) { if (trim($x[2]) === 'Everything') $evN = (int)$x[3]; }
+ok($evN === $outg['total'] + $outg['near_total'] + count($outg['open']) + count($outg['near_open']),
+   'Everything holds every episode in the window (outages + near misses + open), not the card\'s capped list',
+   array($evN, $outg['total'], $outg['near_total'], count($outg['open']), count($outg['near_open'])));
 $all = run_export(array('out_export' => 'csv'));
 ok(strpos($all, '"database hr down: ORA-12170 ""TNS"" timeout"') !== false, 'quotes doubled');
 ok(strpos($all, '"\'=HYPERLINK(""x"")') === false && strpos($all, '"database sor down =HYPERLINK(""x"")"') !== false, 'mid-text = untouched');

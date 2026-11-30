@@ -98,6 +98,12 @@ MUTANTS = {
                   '.pnb-sbox.has-text.pnb-sbox-vals > .pnb-sbox-seg.pnb-sbox-cols {' + CR + '    display: none;', ['H', 'V0']),
     'clearstep': ('css', '.pnb-sbox.has-text.pnb-sbox-vals > .pnb-sbox-seg.search-clear {' + CR + '    right: 27px;',
                   '.pnb-sbox.has-text.pnb-sbox-vals > .pnb-sbox-seg.search-clear {' + CR + '    right: 1px;', ['H']),
+    # (2026-11-29) the themes' own looks K6 / K8 / K10 now expect (40ec44c Zen Forest fill; a9f2e94 Wolfpack Dark brass)
+    'forestfill': ('css', 'body.theme-forest #tableSearch,' + CR + 'body.theme-forest #rowsPerPageSelector,' + CR + 'body.theme-forest .page-nav-btn {' + CR + '    background-color: #eef0e4;',
+                   'body.theme-forest #tableSearch,' + CR + 'body.theme-forest #rowsPerPageSelector,' + CR + 'body.theme-forest .page-nav-btn {' + CR + '    background-color: #e6efdf;', ['K6']),
+    'inkglyph':  ('css', '.theme-wolfpack-dark .prompt-ic,' + CR + '.theme-wolfpack-dark .pnb-sbox > .pnb-sbox-seg.pnb-sbox-sb,' + CR, '.theme-wolfpack-dark .prompt-ic,' + CR, ['K10']),
+    'inkhover':  ('css', ':is(.theme-wolfpack, .theme-wolfpack-dark) .pnb-sbox > .pnb-sbox-seg.pnb-sbox-sb:hover {' + CR + '    background: color-mix(in srgb, var(--pnb-tint-ink) 32%, transparent);',
+                  ':is(.theme-wolfpack, .theme-wolfpack-dark) .pnb-sbox > .pnb-sbox-seg.pnb-sbox-sb:hover {' + CR + '    background: color-mix(in srgb, var(--pnb-tint-ink) 26%, transparent);', ['K8']),
     'nospace':   ('sb', "                if (!/\\s$/.test(text)) { text += ' '; $input.val(text); }" + CR, '', ['V1', 'V2']),
     'selrepl':   ('sb', '            if (selS != null && selE != null && selS !== selE) {', '            if (false) {', ['V4']),
     'casefold':  ('sb', ".replace(/^(['\"])(.*)\\1$/, '$2').toUpperCase();", ".replace(/^(['\"])(.*)\\1$/, '$2');", ['V3']),
@@ -268,7 +274,12 @@ def static_checks(t):
 
 def close(a, b, tol=0.6): return abs(a - b) <= tol
 
-THEME_OWN_FIELD = {('theme-forest', 'report'): ('rgb(230, 239, 223)', 'rgb(157, 186, 146)')}
+# (2026-11-29) Zen Forest round 3 (40ec44c, 2026-11-28, "warmer cell lines and controls") warmed the report box's
+# fill #e6efdf -> #eef0e4 (body.theme-forest #tableSearch); the border #9dba92 stays
+THEME_OWN_FIELD = {('theme-forest', 'report'): ('rgb(238, 240, 228)', 'rgb(157, 186, 146)')}
+# (2026-11-29) a theme's own magnifier glyph: Wolfpack Dark (thtweak a9f2e94, 2026-11-24, "Glyphs on the tinted tiles
+# go cream-gold": .theme-wolfpack-dark .pnb-sbox > .pnb-sbox-seg.pnb-sbox-sb { color: #e8c98a }) on its brass tint ink
+THEME_OWN_GLYPH = {'theme-wolfpack-dark': 'rgb(232, 201, 138)'}
 
 def look_checks(br, themes):
     pg = br.pg
@@ -304,7 +315,7 @@ def look_checks(br, themes):
                         flat = s['bg'] == 'rgba(0, 0, 0, 0)' or 'pnb-sbox-sb' in s['cls']   # the magnifier's tint is K10
                         if not (flat and s['bt'] == '0px' and s['bb'] == '0px' and side_ok): bad['K3'].append('%s #%s bg=%s bl=%s br=%s' % (k, s['id'], s['bg'], s['bl'], s['br']))
                     # K10 the magnifier is a button: a brand glyph on a 10% brand tint
-                    if not sb or not (sb[0]['color'] == brandt and ((sb[0]['bg'] == inkbg and '/ 0.2)' in inkbg) if inkbg else ('/ 0.1)' in sb[0]['bg'] or ', 0.1)' in sb[0]['bg']))):
+                    if not sb or not (sb[0]['color'] == THEME_OWN_GLYPH.get(th, brandt) and ((sb[0]['bg'] == inkbg and '/ 0.2)' in inkbg) if inkbg else ('/ 0.1)' in sb[0]['bg'] or ', 0.1)' in sb[0]['bg']))):
                         bad['K10'].append('%s color=%s (brand %s) bg=%s' % (k, sb[0]['color'] if sb else None, brandt, sb[0]['bg'] if sb else None))
                     if not sb or L['pl'] < sb[0]['left'] + sb[0]['width'] - 0.5 or (right and L['pr'] < L['w'] - min(s['left'] for s in right) - 0.5):
                         bad['K4'].append('%s pl=%s pr=%s w=%s' % (k, L['pl'], L['pr'], L['w']))
@@ -343,7 +354,11 @@ def look_checks(br, themes):
             pg.move(c[0], c[1]); time.sleep(0.3)
             after = pg.ev("getComputedStyle(document.querySelector(%s)).%s" % (json.dumps(sel), prop))
             brand = pg.ev("(function(){var d=document.createElement('span'); d.style.color='var(--brand-text, var(--brand-primary))'; document.body.appendChild(d); var c=getComputedStyle(d).color; d.remove(); return c;})()")
-            if prop == 'backgroundColor': ok8 = ('/ 0.2)' in after or ', 0.2)' in after) and after != before
+            # (2026-11-29) a theme with its own tint ink (Wolfpack Red f2bb26e; Wolfpack Dark a9f2e94) rests at the ink's 20%
+            # and deepens to its 32% (main.css .pnb-sbox-sb:hover); the others go from the brand's 10% to 20%
+            ink32 = pg.ev("(function(){if(!getComputedStyle(document.body).getPropertyValue('--pnb-tint-ink').trim()) return ''; var d=document.createElement('span'); d.style.backgroundColor='color-mix(in srgb, var(--pnb-tint-ink) 32%, transparent)'; document.body.appendChild(d); var c=getComputedStyle(d).backgroundColor; d.remove(); return c;})()") if prop == 'backgroundColor' else ''
+            if prop == 'backgroundColor' and ink32: ok8 = after == ink32 and '/ 0.32)' in after and after != before
+            elif prop == 'backgroundColor': ok8 = ('/ 0.2)' in after or ', 0.2)' in after) and after != before
             else: ok8 = after == brand and after != before
             if not ok8: k8.append('%s %s %s %s -> %s (brand %s)' % (th, sel, prop, before, after, brand))
             pg.move(5, 5); time.sleep(0.2)

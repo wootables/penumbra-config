@@ -40,12 +40,16 @@ APP = cf.APP
 
 # name: (file, old, new, checks that MUST go red)
 MUTANTS = {
-    'wasactive':   ('manage_schedule.php', "$was_active = ((int)$row['IS_ACTIVE'] === 1) && !$tr_revert;", "$was_active = ((int)$row['IS_ACTIVE'] === 1);", ['SV3', 'SV7']),
-    'noenclear':   ('manage_schedule.php', "            if ($new_status === 1 && $tr_revert) {\n                unset($tr_opts['_test_run_revert_disable']);\n", "            if ($new_status === 1 && $tr_revert) {\n", ['SV3']),
-    'nopsclear':   ('manage_schedule.php', "                unset($tr_opts['_test_run_pending'], $tr_opts['_test_run_revert_disable']);\n", "                unset($tr_opts['_test_run_revert_disable']);\n", ['SV4', 'SV5']),
-    'nowrite':     ('manage_schedule.php', "            if ($tr_new_opts !== null) {\n                // NEXT_RUN", "            if (false) {\n                // NEXT_RUN", ['SV3', 'SV4', 'SV5']),
+    # (2026-11-29) subfix 2f8789c / subfix2 017cb55 / subfix3 4738ec1: toggle_status decides INSIDE penumbra_sched_locked_write's
+    # closure, from the row read FOR UPDATE ($lk): was-active, the markers, the next run and the OPTIONS written. The
+    # outer $was_active only feeds the DB_DUMP pre-check now, so these four mutants cut the closure's copy instead.
+    'wasactive':   ('manage_schedule.php', "$tg_was_active = ((int)$lk['IS_ACTIVE'] === 1) && !$tg_revert;", "$tg_was_active = ((int)$lk['IS_ACTIVE'] === 1);", ['SV3', 'SV7']),
+    'noenclear':   ('manage_schedule.php', "                if ($tg_readable && $new_status === 1 && $tg_revert) {\n                    unset($tr_live['_test_run_revert_disable']);\n", "                if ($tg_readable && $new_status === 1 && $tg_revert) {\n", ['SV3']),
+    'nopsclear':   ('manage_schedule.php', "                    unset($tr_live['_test_run_pending'], $tr_live['_test_run_revert_disable']);\n", "                    unset($tr_live['_test_run_revert_disable']);\n", ['SV4', 'SV5']),
+    'nowrite':     ('manage_schedule.php', "                if ($tr_new_opts !== null) {\n                    $tg_plan = array('set' => 'IS_ACTIVE = :active, OPTIONS = :opts'", "                if (false) {\n                    $tg_plan = array('set' => 'IS_ACTIVE = :active, OPTIONS = :opts'", ['SV3', 'SV4', 'SV5']),
     'nocancflag':  ('manage_schedule.php', "'test_run_cancelled' => $tr_cancelled]", "'test_run_cancelled' => false]", ['SV4']),
-    'noaudopts':   ('manage_schedule.php', "            if ($tr_new_opts !== null) $after_row['OPTIONS'] = $tr_new_opts;\n", "", ['SV4']),
+    # (2026-11-29) togglekey (2026-11-15) made the AFTER-options line a block: the one-line anchor was found 0 times
+    'noaudopts':   ('manage_schedule.php', "                $after_row['OPTIONS'] = $tr_new_opts;\n", "", ['SV4']),
     'jsrevert':    ('js/main.js', "return !!task && parseInt(task.IS_ACTIVE) === 1 && !schedTaskTestMarks(task).revert;", "return !!task && parseInt(task.IS_ACTIVE) === 1;", ['JS1', 'JS3']),
     'jsrestore':   ('js/main.js', "                    if (resp.test_run_cancelled) {\n                        $('#testRunTaskBtn')", "                    if (false) {\n                        $('#testRunTaskBtn')", ['JS2']),
     'jscache':     ('js/main.js', "                                    if (resp.test_run_cancelled) delete o._test_run_pending;\n", "", ['JS3']),
@@ -73,8 +77,10 @@ class FakeStmt { public $sql; public $b = array();
   function __construct($s) { $this->sql = $s; }
   function bindValue($k, $v) { $this->b[$k] = $v; }
   function execute() { $GLOBALS['LOG'][] = array('sql' => preg_replace('/\s+/', ' ', $this->sql), 'b' => $this->b); return true; }
-  function fetch($m = null) { return $GLOBALS['ROW']; } }
-class FakeConn { function prepare($s) { return new FakeStmt($s); } }
+  function fetch($m = null) { return $GLOBALS['ROW']; }
+  function rowCount() { return 1; } function closeCursor() { return true; } }
+class FakeConn { function prepare($s) { return new FakeStmt($s); }
+  function beginTransaction() { return true; } function commit() { return true; } function rollBack() { return true; } }
 $conn = new FakeConn(); $GLOBALS['LOG'] = array(); $GLOBALS['AUD'] = array();
 $GLOBALS['ROW'] = json_decode(getenv('SV_ROW'), true);
 $GLOBALS['COLL_CALLS'] = 0;
@@ -83,6 +89,8 @@ function get_next_run_date_calc($c) { return getenv('SV_NEVER') === '1' ? false 
 function resolve_report_id($c, $r) { return 7; }
 function logPenumbraAudit($rid, $act, $before, $after) { $GLOBALS['AUD'][] = array('act' => $act, 'before' => json_decode($before, true), 'after' => json_decode($after, true)); }
 function touch_report_updated_at($c, $r) {}
+// (2026-11-29, subfix3) penumbra_sched_no_recipient's parser (db_connection.php): a split on ; and , is enough here
+function penumbraParseSchedulerRecipients($raw) { $o = array(); foreach (preg_split('/[;,]/', (string)$raw) as $e) { $e = trim($e); if ($e !== '') $o[] = array('raw' => $e, 'name' => '', 'email' => $e, 'valid' => true); } return $o; }
 register_shutdown_function(function () { echo "\n@@SV@@" . json_encode(array('log' => $GLOBALS['LOG'], 'aud' => $GLOBALS['AUD'], 'coll' => $GLOBALS['COLL_CALLS'])); });
 $action = 'toggle_status';
 $_POST = array('task_id' => '5', 'new_status' => getenv('SV_NS'));
@@ -116,9 +124,33 @@ def row(active, opts, typ='EMAIL'):
 QP = {'foo': 1, '_test_run_pending': True, '_test_run_revert_disable': True}   # a PAUSED task with a queued test
 QA = {'foo': 1, '_test_run_pending': True}                                     # an ACTIVE task with a queued test
 
+# (2026-11-29) subfix 2f8789c / subfix2 017cb55: toggle_status writes through penumbra_sched_locked_write (one locked
+# read-modify-write: the markers come off the row as read FOR UPDATE) and tells subscribers via penumbra_sched_sub_flip /
+# penumbra_sched_flip_notify. The REAL helpers are lifted from the same manage_schedule.php (a build without them
+# lifts none); the fake PDO above grew beginTransaction / commit / rollBack / rowCount / closeCursor. The lock's
+# SELECT ... FOR UPDATE reads the same fake row, so the UPDATE the checks read is still the only UPDATE.
+# (2026-11-29, subfix3 4738ec1) + penumbra_sched_no_recipient: an enable applies the save's empty-recipient rule
+# (its parser, db_connection.php's penumbraParseSchedulerRecipients, is stubbed in PH_HEAD)
+# (2026-11-29, subfix6) + penumbra_sched_queue_notices / penumbra_sched_queued_log: the paused / back-on notice is queued
+# inside the locked write (subscriptions_notice_queue) and the runner mails it, so toggle_status calls these two on
+# every flip. Lifted like the rest; the rows here have no subscribers, so nothing is queued and no mail code is reached.
+SV_HELPERS = ['penumbra_sched_decode_options', 'penumbra_sched_no_recipient', 'penumbra_sched_delivering', 'penumbra_sched_sub_flip',
+              'penumbra_sched_tell_subscribers', 'penumbra_sched_flip_notify', 'penumbra_sched_locked_write',
+              'penumbra_sched_queue_notices', 'penumbra_sched_queued_log']
+def sv_helpers(ms):
+    out = []
+    for name in SV_HELPERS:
+        i = ms.find('\nfunction ' + name + '(')
+        if i < 0: continue
+        j = ms.find('\n}\n', i)
+        if j < 0: raise RuntimeError('end of ' + name + ' not found')
+        out.append(ms[i + 1:j + 3])
+    return '\n'.join(out)
+
 def sv_checks(ms):
     try:
         block = cut(ms, "    if ($action === 'toggle_status') {", "    // --- TEST RUN (queue a one-time immediate run) ---")
+        block = sv_helpers(ms) + '\n' + block   # (2026-11-29) see SV_HELPERS
     except Exception as e:
         rec('SV0', 'toggle_status lifted', False, repr(e)); return
     # SV1 control: a plain pause
@@ -199,6 +231,11 @@ def js_lift(main):
     except Exception: pass   # the control build has no helpers
     parts.append(cut(main, "    // 2. Load Task List", "    // 3. Task Item Click"))
     parts.append(cut(main, "    // --- Toggle Task Status Handler (Green Dot) ---", "    // The event type is chosen in the rail BEFORE"))
+    # (2026-11-29) subfix2 017cb55: the dot's success toast calls _schedSubsNotifiedText (how many subscribers were
+    # e-mailed), defined elsewhere in main.js: lifted too (a build without it lifts nothing); subfix3 4738ec1 gave it a
+    # second argument (n, total), so the anchor stops at the name
+    i = main.find("    function _schedSubsNotifiedText(")
+    if i >= 0: parts.append(main[i:main.index("\n    }\n", i) + 7])
     return '\n'.join(parts)
 
 def dot(pg, tid):

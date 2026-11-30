@@ -104,11 +104,14 @@ $gate = strrpos(substr($idx, 0, $clob), "\n                if (");
 if ($gate === false || $gate < $p0) fatal('index view gate: no if ( line between the promotion and the CLOB read');
 $code['promo'] = substr($idx, $p0, $gate - $p0);
 if (strlen($code['promo']) > 3000) fatal('index owner promotion: lifted block is ' . strlen($code['promo']) . ' chars (anchors drifted?)');
-if (!preg_match('/^\s*if \((.*)\) \{\s*$/s', substr($idx, $gate, $clob - $gate), $gm)) fatal('index view gate: unparseable');
+// (2026-11-29) apibatch2 1d2f167 (2026-11-23) put a script-token alternative on the gate's last line with a trailing
+// "// (apibatch2 #8) ..." comment after the brace (and tagfix 71bdd07 a comment line inside it): allow that comment.
+if (!preg_match('/^\s*if \((.*)\) \{\s*(?:\/\/[^\n]*)?\s*$/s', substr($idx, $gate, $clob - $gate), $gm)) fatal('index view gate: unparseable');
 $code['cond'] = $gm[1];
 // index.php: the journal block from the "enabled?" sniff to the preload's if
 // (both builds have both ends; the newer one holds $pnbJrnAccess in between).
-$code['jrn'] = cut($idx, '$pnbJrnEnabled = strpos(', 'if ($pnbJrnWanted && !empty($currentUserKey))', 'index journal badge preload');
+// (2026-11-29) apifix d88af6c (#18) added "&& !$pnbJsonApi" to the preload's if: end on the part both builds share.
+$code['jrn'] = cut($idx, '$pnbJrnEnabled = strpos(', 'if ($pnbJrnWanted && !empty($currentUserKey)', 'index journal badge preload');
 $code['sb'] = cut($idx, '$sb_is_admin = false;', "\n?>", 'index role badges');
 $code['pills'] = cut($idx, '<div class="sb-uroles">', '</div>', 'index role pills') . '</div>';
 // dashboard.php
@@ -139,6 +142,8 @@ function idx_run($code, $sc) {
     $owner_id = $sc['owner'] ? 'ADA ' : 'zed';
     $authorized_list = $sc['auth'] ? 'bob, ada' : 'adminonly';
     $preloaded_state_json = $sc['jrn'] ? '{"viewOptions":{"journalEnabled":true}}' : '{"viewOptions":{}}';
+    // (2026-11-29) the gate's token branch (apibatch2 #8) is for ?format=json API calls only; this matrix is the page.
+    $pnbJsonApi = false;
     eval($code['role']);
     eval($code['promo']);
     $view = (bool)eval('return (' . $code['cond'] . ');');

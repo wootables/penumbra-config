@@ -1,0 +1,101 @@
+int-col-mat	Interdisciplinary College Matrix	bplimon
+rpt-dev	RPT Sponsored Programs Report (dev)	bplimon
+rpt	RPT Sponsored Programs Report	noone
+zz-rekey	zz-rekey: key change test (item 11)	bplimon
+coi-flag	COI Flag Summary Data	bplimon
+coi-flag-nested	COI Flag Summary Data (nested)	bplimon
+awdunit	Awards by Unit Over the Past 5 Fiscal Years-to-Date	bplimon
+fi-epa-c	Financial Interest & External Professional Activities	bplimon
+bmepush-ext	Joint UNC BME with SFI Disclosure	bplimon
+jjornl	Jacob Jones -- ORNL Awards	bplimon
+zzcalce2e	ZZ calc columns E2E (calcsrv)	bplimon
+nestedgrouptest	Nested Grouping Test	bplimon
+dirsearch	Directory Search	bplimon
+int-col-mat-dev	Interdisciplinary College Matrix (dev)	bplimon
+fi-epa-c-spoofer	Financial Interest & External Professional Activities (spoofer)	bplimon
+demosnippet	DEMO: snippet examples	noone
+awdgeo	Awards by Place: County, State and Country	bplimon
+epa-perm	External Professional Activity (EPA) Permission Levels	bplimon
+alm	ALM P&A	bplimon
+awdcounty	Awards by North Carolina County	bplimon
+subflow	Outgoing Subawards Over Time	bplimon
+cprojects	Center Core and Enhancement Projects, Overhead 10% or Less	bplimon
+UnderRev	PAM: Under Review Assignment Information	mrgrady
+grantprofiles	Grants Security Profiles	bplimon
+COIDOE	COI DOE Completed Personnel Records	mrgrady
+dod12	Active DoD Awards with Agreement Type	bplimon
+REDTC	RED Terms and Conditions Templates	mrgrady
+fi-epa	Financial Interest & External Professional Activities	bplimon
+pipins	PI-Authorized Personnel (PINS)	bplimon
+cvmnihusda	CVM NIH and USDA Awards and Proposals by Fiscal Year, FY 2021 - Present	bplimon
+sx9z	ZZ report tags e2e	bplimon
+iacucred	IACUC RED Data Feed	bplimon
+nihpis	PIs on Active NIH-Funded Projects	bplimon
+awdcountry	Awards by Country	bplimon
+awdstate	Awards by US State	bplimon
+dodnsa	DOD/DOW and NSA Awards and R&D Expenditures, FY 2022 - FY 2026	bplimon
+cdprop	Proposals by Department and College Over the Past 5 Fiscal Years-to-Date	bplimon
+sponprop	Proposals by Funder Over the Past 5 Fiscal Years-to-Date	bplimon
+sponawd	Awards by Funder Over the Past 5 Fiscal Years-to-Date	bplimon
+cdawd	Awards by Department and College Over the Past 5 Fiscal Years-to-Date	bplimon
+fycompprop	Sponsored Programs Proposals - Fiscal Year Comparison	bplimon
+fycompawd	Sponsored Programs Awards - Fiscal Year Comparison	bplimon
+hitratio	Proposal Hit Ratio by College, Department and PI	bplimon
+eirbprotsum	eIRB: protocol type summary	bplimon
+fstripdemo	DEMO: filter_strip()	bplimon
+SRAR_RPT	SRAR Mirror Data Table	aclark4
+dr-huron2	Data Request: Huron Project Phase II	bplimon
+demonested	DEMO: nested tables	bplimon
+5yhcutt1	BME Personnel with RED Security Training Certifications	mrgrady
+osp-baseline-awards	OSP Baseline: Executed Awards FY24-FY26	bplimon
+osp-baseline-status-history	OSP Baseline: Award Status History FY24-FY26	bplimon
+osp-baseline-mods	OSP Baseline: Award Modifications FY24-FY26	bplimon
+pilist	PI Eligible Profile List	bplimon
+n0ij	Subaward Driver Table	mrgrady
+nwde	USDA Personnel Missing Eligibility Certification	mrgrady
+eirbusers	EIRB Active Users	bplimon
+i75j	Data Search: 'Antarctica'	bplimon
+u1mc	Membership Pool Transactions by FY	bplimon
+vbe7h1f9	marshalls outgoing subaward query	bplimon
+awdspon	Awards by Selected Funders: Last 5 Fiscal Year-to-Date	bplimon
+award_compare_monthdeptprimespon	Compare month to month, year to year, awards by sponsor and department.	aclark4
+rj0qa05h	IACUC RED Data Feed	bplimon
+6g45	BME COI Report	mrgrady
+foia-nih-dod-nsf	N&O Request: DoD / NIH / NSF Grants FY24-FY26	bplimon
+foia-nih-dod	N&O Request: DoD / NIH Grants FY24-FY26	bplimon
+matt-nsf	Personnel on NSF Projects	bplimon
+gga-tx	Genetics and Genomics Academy Activity Report	bplimon
+sdr-res-sch	Special Data Request / Research Scholars	bplimon
+vmpq	Inactive RED Users w/ Roles	mrgrady
+importtest	DEMO: Joining Imported Files	bplimon
+rr9v1oi6	Awards by Selected Sponsors: Last 5 Fiscal Years-to-Date	bplimon
+fedawd	Awards by Federal Sponsors: Last 5 Fiscal Years-to-Date	bplimon
+w4b8	PI's currently listed in an active project	bplimon
+activemstragmnts	Active Master Agreements	bplimon
+phly6qux	Records with Engagement Fees	bplimon
+other-agreement-list	Other Agreement List (Prime = Federal, Amount > 0, FY > 2016)	bplimon
+tn04v7bc	CIP Code Usage By Faculty	bplimon
+94335x7v	Grants with Leadership Keyword	bplimon
+63gyyl4p	Proposals by Selected Sponsors: Last 5 Fiscal Years-to-Date	bplimon
+propspon	Proposals by Selected Sponsors: Last 5 Fiscal Year-to-Date	bplimon
+84kw4a8b	Public Records Requests - Jane Winik Sartwell/Raleigh News & Observer (26-181)(26-182)(26-183)	bplimon
+ky0pq5j9	Interdisc Award list All Time	aclark4
+usda-senior-personnel	USDA funded Senior Personnel	bplimon
+huronawd	Huron Award Data Request (partial)	bplimon
+jjdod	Jacob Jones: DOD Awards	bplimon
+ielist	IE Faculty Active list	bplimon
+alm-pivot	ALM P&A - Pivot With Breakdown	bplimon
+tsa-fsa-pi-list	Email address list for PIs having TSA/FSA awards in RED	bplimon
+demoresultif	DEMO: decision tree query prompts	bplimon
+fa_justification	F&A Justification	bplimon
+jdzff20n	My InfoEd Role	bplimon
+nested	DEMO: nested tables (oracle)	bplimon
+mxg0td61	abstract search stub	bplimon
+activeall	Ginger: active projects	bplimon
+mattpinsbycollege	PINS Email List by College for Matt	bplimon
+aapxqbur	COS PI's on active projects	bplimon
+bmepush	Joint UNC BME with SFI Disclosure	bplimon
+w8dfj9ci	DEMO: choosing a full query based on answer	bplimon
+hd8ojfaj	Email List: active projects	bplimon
+nih_prime_active	NIH prime active subawards	bplimon
+huronprop	Huron Proposal Data Request	bplimon

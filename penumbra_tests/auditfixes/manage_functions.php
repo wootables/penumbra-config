@@ -300,6 +300,100 @@ function penumbra_sched_prune_email_only($task_type, $options) {
 }
 }
 
+if (!function_exists('penumbra_sched_decode_options')) {
+function penumbra_sched_decode_options($raw) {
+    if (is_resource($raw)) { $s = stream_get_contents($raw); @fclose($raw); $raw = $s; }
+    $raw = ($raw === null || $raw === false) ? '' : trim((string)$raw);
+    if ($raw === '' || strtolower($raw) === 'null') return array();
+    $o = json_decode($raw, true);
+    return is_array($o) ? $o : null;
+}
+}
+
+if (!function_exists('penumbra_sched_no_recipient')) {
+function penumbra_sched_no_recipient($recipients) {
+    return count(penumbraParseSchedulerRecipients((string)$recipients)) === 0;
+}
+}
+
+if (!function_exists('penumbra_sched_server_owned')) {
+function penumbra_sched_server_owned($options, $live, $task_type, $recipients, &$dropped = null, $clearOffEmail = true) {
+    $dropped = null;
+    $keys = array('subscribers', 'suppressed', 'subscriptions_hold');
+    if (is_array($options)) { foreach ($keys as $k) unset($options[$k]); }
+    if (!is_array($live)) return $options;
+    if ($task_type !== 'EMAIL' && $clearOffEmail) {
+        $gone = array('subscribers' => array(), 'suppressed' => array(), 'hold' => (isset($live['subscriptions_hold']) && is_array($live['subscriptions_hold'])));
+        if (isset($live['subscribers']) && is_array($live['subscribers'])) {
+            foreach ($live['subscribers'] as $s) { $gone['subscribers'][] = (is_array($s) && isset($s['email'])) ? strtolower(trim((string)$s['email'])) : ''; }
+        }
+        if (isset($live['suppressed']) && is_array($live['suppressed'])) {
+            foreach ($live['suppressed'] as $s) { if (is_scalar($s)) $gone['suppressed'][] = strtolower(trim((string)$s)); }
+        }
+        if ($gone['subscribers'] || $gone['suppressed'] || $gone['hold']) $dropped = $gone;
+        return $options;
+    }
+    foreach ($keys as $k) {
+        if (isset($live[$k]) && is_array($live[$k])) {
+            if (!is_array($options)) $options = array();
+            $options[$k] = $live[$k];
+        }
+    }
+    if ($task_type === 'EMAIL' && is_array($options) && isset($options['suppressed'])) {
+        if (!function_exists('penumbra_recipients_email_set')) require_once __DIR__ . '/report_auth.php';
+        $typed = penumbra_recipients_email_set((string)$recipients);
+        $kept = array();
+        foreach ($options['suppressed'] as $s) {
+            if (is_scalar($s) && isset($typed[strtolower(trim((string)$s))])) $kept[] = $s;
+        }
+        if ($kept) $options['suppressed'] = $kept; else unset($options['suppressed']);
+    }
+    return $options;
+}
+}
+
+if (!function_exists('penumbra_sched_locked_write')) {
+function penumbra_sched_locked_write($conn, $id, $planFn) {
+    $out = array('found' => false, 'rows' => 0, 'plan' => null);
+    try {
+        $conn->beginTransaction();
+        $lock = $conn->prepare("SELECT TASK_TYPE, IS_ACTIVE, OPTIONS FROM NC_REPORTING.PENUMBRA_SCHEDULED_TASKS WHERE ID = :id FOR UPDATE");
+        $lock->bindValue(':id', $id);
+        $lock->execute();
+        $row = $lock->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            $out['found'] = true;
+            $raw = $row['OPTIONS'];
+            if (is_resource($raw)) { $s = stream_get_contents($raw); @fclose($raw); $raw = $s; }
+            $row['OPTIONS_RAW'] = ($raw === null || $raw === false) ? '' : (string)$raw;
+            $row['OPTIONS'] = penumbra_sched_decode_options($row['OPTIONS_RAW']);
+            $plan = call_user_func($planFn, $row);
+            if (is_array($plan) && isset($plan['set']) && $plan['set'] !== '') {
+                $upd = $conn->prepare("UPDATE NC_REPORTING.PENUMBRA_SCHEDULED_TASKS SET " . $plan['set'] . " WHERE ID = :id");
+                $upd->bindValue(':id', $id);
+                foreach ((isset($plan['binds']) && is_array($plan['binds'])) ? $plan['binds'] : array() as $bk => $bv) $upd->bindValue($bk, $bv);
+                if (array_key_exists('options', $plan)) $upd->bindValue(':opts', json_encode($plan['options']));
+                $upd->execute();
+                $out['rows'] = (int)$upd->rowCount();
+                $out['plan'] = $plan;
+            }
+        }
+        $lock->closeCursor();
+        $row = null;
+        try {
+            $conn->commit();
+        } catch (Exception $ce) {
+            if (strpos($ce->getMessage(), '22297') === false) throw $ce;
+            error_log('manage_schedule: tolerated ORA-22297 at commit (task ' . (int)$id . ')');
+        }
+    } catch (Throwable $e) {
+        try { $conn->rollBack(); } catch (Throwable $ignored) { }
+        throw $e;
+    }
+    return $out;
+}
+}
+
 if (!function_exists('get_db_dump_default_schema')) {
 function get_db_dump_default_schema() {
     global $dbrw_user;

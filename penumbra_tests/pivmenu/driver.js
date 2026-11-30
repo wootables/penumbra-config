@@ -702,7 +702,9 @@
       rclick(field(0));
       R.chk.fitItems = acts().indexOf('pvWidth') >= 0;
       var wl = reachP('pvFit'), wa = item('pvFitAll');
-      R.chk.fitItems = R.chk.fitItems && !!wl && !!wa && subActs().join(',') === 'pvFit,pvFitAll';
+      // (2026-11-29) pvpage 306f655 added 'Fit all column widths to page' (pvFitPage) to this list, wherever
+      // penumbra_colwidths.js has fitPivotPage; the list is still exact
+      R.chk.fitItems = R.chk.fitItems && !!wl && !!wa && subActs().join(',') === (typeof window.Penumbra.colWidths.fitPivotPage === 'function' ? 'pvFit,pvFitAll,pvFitPage' : 'pvFit,pvFitAll');
       R.chk.fitFresh = !!wl && !!wa && wl.getAttribute('aria-disabled') === 'true' && wa.getAttribute('aria-disabled') === 'true';
       R.info.fit.sub = subActs();
       closeMenu();
