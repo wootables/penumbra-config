@@ -35,7 +35,9 @@ if (preg_match('/function dashSaveConflict\(\$data, \$currentUpdatedAt\) \{.*?\n
 
 // --- order and shape (source) ------------------------------------------------
 $p_save  = strpos($s, "if (\$action === 'save') {");
-$p_perm  = strpos($s, "if (!\$isAdmin && \$existing['OWNER_ID'] !== \$currentUserKey && !penumbraDashboardTagGrantMatches(\$userGrants, \$sid)) {");
+// (2026-11-30, grantfix5 b338a06) the owner is compared through penumbraIsReportOwner (letter case and padding aside),
+// no longer with !==. Looked for from the save branch on: history and delete carry the same test on their own rows.
+$p_perm  = $p_save !== false ? strpos($s, "if (!\$isAdmin && !penumbraIsReportOwner(\$existing['OWNER_ID'], \$currentUserKey) && !penumbraDashboardTagGrantMatches(\$userGrants, \$sid)) {", $p_save) : false;
 $p_tags  = strpos($s, "\$tagsRefused = penumbraReportTagsRefused(\$isAdmin, \$userGrants, \$tagsBefore, \$tags);");
 $p_exist = strpos($s, "if (empty(\$input['overwrite'])) {");
 $p_conf  = strpos($s, "if (dashSaveConflict(\$input, \$dashCurVer)) {");

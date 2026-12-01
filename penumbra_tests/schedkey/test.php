@@ -121,10 +121,27 @@ T('Q1', 'query.php elevates to admin only inside the local-peer check, and logs 
     $iLocal !== false && $iAdmin !== false && $iElse !== false && $iLog !== false && $iLocal < $iAdmin && $iAdmin < $iElse && $iElse < $iLog
     && substr_count($query, "\$currentUserKey = 'SCHEDULER';") === 1 && substr_count($qb, '$isAdmin = true;') === 1);
 $cb = between($db, '// (c) server-to-server', '// (a) same-origin custom header (primary defense).');
-T('Q2', 'the CSRF guard\'s scheduler bypass requires the local peer too', strpos($cb, "hash_equals((string)\$config['scheduler_secret_key'], (string)\$_POST['scheduler_key'])") !== false
-    && strpos($cb, '&& penumbraPeerIsLocal()) {') !== false);
-T('Q3', 'no other file accepts the key', substr_count($query, "\$_POST['scheduler_key']") === 3 && substr_count($db, "\$_POST['scheduler_key']") === 3
-    && strpos($sched, "\$_POST['scheduler_key']") === false);
+// (2026-11-30, grantfix5 b338a06) both places compare the key through ONE predicate, penumbraSchedulerKeyMatches()
+// (db_connection.php): the hash_equals moved into it, and an EMPTY configured secret no longer matches an empty
+// posted key. The local-peer requirement is unchanged and still asserted: the predicate first, then the peer.
+$iKm = strpos($cb, "penumbraSchedulerKeyMatches(\$config, \$_POST['scheduler_key'])"); $iPl = strpos($cb, '&& penumbraPeerIsLocal()) {'); $iRet = strpos($cb, 'return;');
+T('Q2', 'the CSRF guard\'s scheduler bypass requires the local peer too', $iKm !== false && $iPl !== false && $iRet !== false && $iKm < $iPl && $iPl < $iRet
+    && substr_count($cb, 'return;') === 1 && substr_count($cb, 'if (') === 1);
+// The key is read from the request twice in each file - an isset and the predicate call (it was 3 + 3 while each site
+// spelled out isset / is_string / hash_equals itself) - both inside the guard's bypass in db_connection.php; the secret
+// is compared in exactly one place, the predicate.
+T('Q3', 'no other file accepts the key', substr_count($query, "\$_POST['scheduler_key']") === 2 && substr_count($db, "\$_POST['scheduler_key']") === 2 && substr_count($cb, "\$_POST['scheduler_key']") === 2
+    && substr_count($query, "penumbraSchedulerKeyMatches(\$config, \$_POST['scheduler_key'])") === 1
+    && strpos($query, "hash_equals((string)\$config['scheduler_secret_key']") === false && strpos($query, 'hash_equals($') === false
+    && substr_count($db, "hash_equals(\$secret, \$posted)") === 1 && strpos($db, "hash_equals((string)\$config['scheduler_secret_key']") === false
+    && strpos($sched, "\$_POST['scheduler_key']") === false && strpos($sched, 'penumbraSchedulerKeyMatches') === false);
+eval(lift($db, 'function penumbraSchedulerKeyMatches(', "\n}\n", 'penumbraSchedulerKeyMatches') . "\n}\n");
+$kc = array('scheduler_secret_key' => 's3cret');
+T('Q4', 'the key predicate: the configured secret only; an empty or missing secret, an empty or non-string key never match (grantfix5)',
+    penumbraSchedulerKeyMatches($kc, 's3cret') === true && penumbraSchedulerKeyMatches($kc, 's3cre') === false && penumbraSchedulerKeyMatches($kc, '') === false
+    && penumbraSchedulerKeyMatches($kc, array('s3cret')) === false && penumbraSchedulerKeyMatches(array('scheduler_secret_key' => ''), '') === false
+    && penumbraSchedulerKeyMatches(array(), '') === false && penumbraSchedulerKeyMatches(array('scheduler_secret_key' => null), '') === false
+    && penumbraSchedulerKeyMatches(null, 's3cret') === false);
 
 // ---------------------------------------------------------------- D: the file-drop block, RUN
 // The block between its markers is lifted and run inside a one-pass loop (its own

@@ -657,8 +657,10 @@ list($c, $r) = run('list', 'reader1', false, array(), array('report_id' => 'awds
 eq(dig($r, 'sharing'), false, 'sharing: a state that will not decode fails CLOSED');
 FakeDb::setState(101, 'THROW');
 list($c, $r) = run('list', 'reader1', false, array(), array('report_id' => 'awdspon'));
-eq($c, 200, 'sharing: a failed state read does not fail the list');
-eq(dig($r, 'sharing'), false, 'sharing: ...and fails CLOSED');
+// (2026-11-30, grantfix6 #R5) a viewer's list now asks first whether the report is password-protected and unlocked
+// (penumbraPresetsLocked); a state that cannot be read counts as locked, so the list is refused, not served.
+eq($c, 403, 'sharing: a failed state read refuses a reader\'s list (it cannot be told from a locked report)');
+eq(dig($r, 'error_code'), 'locked', 'sharing: ...and fails CLOSED');
 FakeDb::setState(101, FakeDb::SHARING_ON);
 list($c, $r) = run('list', 'owner1', false, array(), array('report_id' => 'awdspon'));
 eq(dig($r, 'can_manage'), true, 'sharing: the owner manages every shared preset');

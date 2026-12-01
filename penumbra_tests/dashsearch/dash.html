@@ -61,8 +61,10 @@ function routeStub(ds, cols) {
   });
   return { text: keep.length ? (spec.p || '') + keep.join(' and ') : '', skipped: skipped };
 }
-var SNAPS = [ { ID: 7, CREATED_AT: '2026-06-01 10:00:00', ROW_COUNT: 5 }, { ID: 8, CREATED_AT: '2026-06-15 10:00:00', ROW_COUNT: 8 },
-              { ID: 9, CREATED_AT: '2026-07-01 10:00:00', ROW_COUNT: 2 } ];
+// (2026-11-30, grantfix6 #10) BY_EDITOR '1' as the endpoint flags a snapshot the scheduler or one of the report's editors
+// made: tiles read only those. Without it the snapshot tile failed, and its error was what the live region announced.
+var SNAPS = [ { ID: 7, CREATED_AT: '2026-06-01 10:00:00', ROW_COUNT: 5, BY_EDITOR: '1' }, { ID: 8, CREATED_AT: '2026-06-15 10:00:00', ROW_COUNT: 8, BY_EDITOR: '1' },
+              { ID: 9, CREATED_AT: '2026-07-01 10:00:00', ROW_COUNT: 2, BY_EDITOR: '1' } ];
 $.getJSON = function (url, params) {
   params = params || {};
   CALLS.push({ url: url, p: $.extend({}, params) });
@@ -85,7 +87,7 @@ $.getJSON = function (url, params) {
       d.resolve(resp);
     } else if (url === 'manage_snapshots.php') {
       if (params.action === 'list') { d.resolve({ status: 'success', data: SNAPS.slice().reverse() }); }
-      else { d.resolve({ status: 'success', data: { SNAP_DATA: JSON.stringify([{ X: 1 }, { X: 2 }]), CREATED_AT: '2026-07-01 10:00:00' } }); }
+      else { d.resolve({ status: 'success', data: { SNAP_DATA: JSON.stringify([{ X: 1 }, { X: 2 }]), CREATED_AT: '2026-07-01 10:00:00', BY_EDITOR: '1' } }); }   // (grantfix6 #10) the load carries the flag too
     } else if (url === 'manage_dashboard.php') {
       d.resolve({ status: 'success', data: [] });
     } else { d.reject({ status: 404 }); }

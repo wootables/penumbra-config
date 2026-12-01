@@ -2057,6 +2057,9 @@
                 // (2026-11-17, snapsweep2) a refusal is a 200 with status 'error': it read as "needs 2 snapshots"
                 if (resp && resp.status === 'error' && resp.message) { throw new Error(String(resp.message)); }
                 var list = (resp && resp.status === 'success' && resp.data) ? resp.data.slice() : [];
+                // (2026-11-30, grantfix6 #10) only snapshots the scheduler or one of the report's editors made (BY_EDITOR,
+                // worked out by manage_snapshots.php), as the snapshot tile reads them: any viewer can save one
+                list = list.filter(function (s) { return String(s.BY_EDITOR) === '1'; });
                 if (list.length < 2) { throw new Error('Trends need at least 2 snapshots of the source report (the Scheduler can create them on a schedule).'); }
                 list.sort(function (a, b) { return String(a.CREATED_AT || '') < String(b.CREATED_AT || '') ? -1 : 1; });
                 // (2026-11-17, snapsweep7) One series, not every snapshot of the report: a trend mixed several

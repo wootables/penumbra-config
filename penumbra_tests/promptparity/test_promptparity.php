@@ -79,6 +79,8 @@ class EngineExit extends Exception {}
 $F_SHARED = $APP . '/shared_logic.php';
 $F_RUNNER = $APP . '/schedule_runner.php';
 $F_INDEX  = $APP . '/index.php';
+// (2026-11-30, savedsql) the ?json=1 prompt passes moved, unchanged, to penumbra_saved_sql.php (query.php runs them too)
+if (is_file($APP . '/penumbra_saved_sql.php')) $F_INDEX = $APP . '/penumbra_saved_sql.php';
 eval(lift($F_SHARED, array(
     'extractPromptTags', 'resolveParamDateExpression', 'penumbraApplyDateRangeKeyword',
     'penumbraDateRangeIsType', 'penumbraDateRangeSplit', 'penumbraDateRangeParseEnd', 'penumbraDateRangeFormatEnd',

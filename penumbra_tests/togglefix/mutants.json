@@ -5773,8 +5773,13 @@
   "edits": [
    [
     "manage_journal.php",
-    "                    $authorized ? $row_line : ''   // the row's values: only for someone who may view the report (2026-10-09)\n",
-    "                    $row_line\n"
+    "                // so instead of mailing a dead link. (2026-10-02)\n                if (!journalTargetCanOpenJournal($report, $uid)) {\n                    $mention_results[] = array('user' => $uid, 'authorized' => $authorized, 'emailed' => false, 'skipped' => 'journal_off');\n                    continue;\n                }\n                if (!$authorized) {\n",
+    "                // so instead of mailing a dead link. (2026-10-02)\n                if (!journalTargetCanOpenJournal($report, $uid)) {\n                    $mention_results[] = array('user' => $uid, 'authorized' => $authorized, 'emailed' => false, 'skipped' => 'journal_off');\n                    continue;\n                }\n                if (false) {\n"
+   ],
+   [
+    "manage_journal.php",
+    "            foreach ($mention_uids as $uid) {\n                if (!empty($accessMap[$uid]['authorized']) && journalTargetCanOpenJournal($report, $uid)) $pnbMailWant++;\n",
+    "            foreach ($mention_uids as $uid) {\n                if (true) $pnbMailWant++;\n"
    ]
   ],
   "must": [

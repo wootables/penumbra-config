@@ -456,7 +456,7 @@
                     {
                         "name":  "J2 every writer re-applies format(header) rules",
                         "pass":  true,
-                        "detail":  "[{\"line\":52290,\"reapplies\":true},{\"line\":60007,\"reapplies\":true},{\"line\":88938,\"reapplies\":true}]"
+                        "detail":  "[{\"line\":52308,\"reapplies\":true},{\"line\":60025,\"reapplies\":true},{\"line\":88993,\"reapplies\":true}]"
                     },
                     {
                         "name":  "Q1 while a pivot is on screen the bridge lists its columns",

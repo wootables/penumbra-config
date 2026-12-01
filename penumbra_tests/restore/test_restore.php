@@ -171,7 +171,24 @@ if ($gotNames !== $WANT) {
     exit(2);
 }
 $liftFile = sys_get_temp_dir() . '/pnb_restore_lift_' . getmypid() . '.php';
-file_put_contents($liftFile, "<?php\n" . $lift['code']);
+// (2026-11-30, savedsql 9e1eaa7 / grantfix5 b338a06) restore_server_report.php asks the saved-SQL rule whether a
+// restore that changes the SQL is within the restorer's SQL grants (penumbraSavedSqlMode / ...OwnSqlBlocked) and
+// reads the reserved-ID list (penumbraSystemShortIds). The real ones, lifted when the app has them (a baseline from
+// before does not call them); the stage constant is READ from db_connection.php, so the scenarios run at the stage
+// that ships ('log' today: the rule only writes to the error log, every answer is unchanged).
+$liftOpt = pnb_lift($SRC_DB, array('penumbraSavedSqlMode', 'penumbraSavedSqlOwnSqlBlocked', 'penumbraStateIsEncrypted', 'penumbraSystemShortIds',
+    'penumbraToolShortIds', 'penumbraToolPages'));
+if (!defined('PENUMBRA_HOME_SHORT_ID')
+        && preg_match('/define\(\s*\'PENUMBRA_HOME_SHORT_ID\'\s*,\s*\'(\w+)\'\s*\)/', (string)file_get_contents($SRC_DB), $hsm)) {
+    define('PENUMBRA_HOME_SHORT_ID', $hsm[1]);   // penumbraSystemShortIds() reads it (the reserved-ID rule on a re-create)
+}
+if (!defined('PENUMBRA_SAVED_SQL_MODE')
+        && preg_match('/define\(\s*\'PENUMBRA_SAVED_SQL_MODE\'\s*,\s*\'(\w+)\'\s*\)/', (string)file_get_contents($SRC_DB), $ssm)) {
+    define('PENUMBRA_SAVED_SQL_MODE', $ssm[1]);
+}
+echo '  (saved-SQL stage: ' . (defined('PENUMBRA_SAVED_SQL_MODE') ? PENUMBRA_SAVED_SQL_MODE : 'none, the app predates it')
+    . '; also lifted: ' . implode(', ', $liftOpt['found']) . ")\n";
+file_put_contents($liftFile, "<?php\n" . $lift['code'] . $liftOpt['code']);
 require $liftFile;
 
 // Global allow-lists the lifted scope helpers read (SEC 2026-09-04). Small and
@@ -926,9 +943,13 @@ $SCENARIOS['SEC the prior owner may undelete a report over its own tables'] = ar
     }
 );
 
+// (2026-11-30, grantfix 384ad34) penumbraExtractReportTables reads a scope_tables list ONLY off a sealed state (encrypted,
+// no readable query) - the one kind whose SQL the server cannot scan, and the one query.php takes the list from. On a
+// plain state the list is no longer read at all (the SQL is), so the two smuggling scenarios carry a sealed state now;
+// the plain-state half of the change has its own scenario below.
 $SCENARIOS['SEC an undelete cannot smuggle a scope_tables list'] = array(
     'rows' => array(),
-    'in' => payload('DELETE', array('state_data' => array('query' => 'SELECT 1', 'scope_tables' => array('PS_PERSONAL_DATA')))),
+    'in' => payload('DELETE', array('state_data' => array('encrypted' => true, 'content' => 'c2VhbGVk', 'scope_tables' => array('PS_PERSONAL_DATA')))),
     'lineage' => lineage_of($OWNER, array('query' => 'SELECT * FROM AWARD')),
     'user' => $OWNER, 'admin' => false, 'grants' => $NOGRANTS,
     'check' => function ($resp) {
@@ -964,7 +985,7 @@ $SCENARIOS['SEC a report grant may re-insert without delete history, within its 
 
 $SCENARIOS['SEC a rollback cannot smuggle scope_tables into a live report'] = array(
     'rows' => array(live_report()),
-    'in' => payload('UPDATE', array('state_data' => array('query' => 'SELECT 2', 'scope_tables' => array('PS_PERSONAL_DATA')))),
+    'in' => payload('UPDATE', array('state_data' => array('encrypted' => true, 'content' => 'c2VhbGVk', 'scope_tables' => array('PS_PERSONAL_DATA')))),   // sealed: see the 384ad34 note above
     'user' => $OWNER, 'admin' => false, 'grants' => $NOGRANTS,
     'check' => function ($resp) {
         eq($resp['status'], 'error', 'sec scope_tables rollback: refused');
@@ -973,6 +994,18 @@ $SCENARIOS['SEC a rollback cannot smuggle scope_tables into a live report'] = ar
         $a = fx_first('AUDIT');
         eq($a ? $a['action'] : null, 'DENIED_SCOPE', 'sec scope_tables rollback: audited as DENIED_SCOPE');
         eq($a ? $a['report_id'] : null, 4242, 'sec scope_tables rollback: audited against the live id');
+    }
+);
+
+$SCENARIOS['SEC a plain state is judged by its SQL, whatever scope_tables it carries (384ad34)'] = array(
+    // The hole 384ad34 closed: "scope_tables": [] beside a readable query emptied the scope check.
+    'rows' => array(live_report()),
+    'in' => payload('UPDATE', array('state_data' => array('query' => 'SELECT * FROM PS_PERSONAL_DATA', 'scope_tables' => array()))),
+    'user' => $OWNER, 'admin' => false, 'grants' => $NOGRANTS,
+    'check' => function ($resp) {
+        eq($resp['status'], 'error', 'sec plain scope_tables: an empty list beside the SQL does not empty the check');
+        eq(fx_writes(), 0, 'sec plain scope_tables: nothing written');
+        ok(strpos($resp['message'], 'PS_PERSONAL_DATA') !== false, 'sec plain scope_tables: names the table the SQL reads');
     }
 );
 

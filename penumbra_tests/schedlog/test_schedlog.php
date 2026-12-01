@@ -38,7 +38,11 @@ $win = array_slice($set, -3);
 $newestPath  = $set[count($set) - 1]['path'];
 $newestLines = count(file($newestPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
 $ask = $newestLines + 250;
-$t = penumbra_tail_files($win, $ask);
+// (2026-11-30) ...with a byte budget that covers the newest file too: the default (PENUMBRA_LOG_TAIL_BYTES, 256 KB) is
+// spent inside one busy day's file (312 KB on 2026-11-30), and the ask then never reaches the day before. The cap is
+// not what this section tests; the crossing is.
+$budget = max(PENUMBRA_LOG_TAIL_BYTES, 2 * (int)filesize($newestPath) + PENUMBRA_LOG_TAIL_BYTES);
+$t = penumbra_tail_files($win, $ask, $budget);
 ok(count($t['lines']) === $ask, 'honours the line count across files', array(count($t['lines']), $ask));
 ok(count($t['files']) >= 2, 'more than one file contributed', $t['files']);
 $first = dayOf($t['lines'][0]);

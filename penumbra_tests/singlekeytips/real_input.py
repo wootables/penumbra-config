@@ -161,8 +161,8 @@ try:
     early = visible_tip()
     time.sleep(1.0)
     tip = visible_tip()
-    rec('X1 a REAL hover on the pivot icon shows "(P or CTRL+SHIFT+P) Create a Pivot Table" after the usual delay',
-        hit and tip == '(P or CTRL+SHIFT+P) Create a Pivot Table', 'hit=%s at+0=%r at+1s=%r' % (hit, early, tip))
+    rec('X1 a REAL hover on the pivot icon shows "(P or ALT+SHIFT+P) Create a Pivot Table" after the usual delay',
+        hit and tip == '(P or ALT+SHIFT+P) Create a Pivot Table', 'hit=%s at+0=%r at+1s=%r' % (hit, early, tip))
     mouse('mouseMoved', 5, 5)
     time.sleep(0.5)
     gone = visible_tip()
@@ -177,7 +177,7 @@ try:
     time.sleep(1.0)
     act = ev("document.activeElement && document.activeElement.id")
     ftip = visible_tip()
-    rec('X3 a REAL Tab onto the pivot icon opens its tooltip on focus, with the key', act == 'pivotBtn' and ftip == '(P or CTRL+SHIFT+P) Create a Pivot Table',
+    rec('X3 a REAL Tab onto the pivot icon opens its tooltip on focus, with the key', act == 'pivotBtn' and ftip == '(P or ALT+SHIFT+P) Create a Pivot Table',
         'active=%r tip=%r' % (act, ftip))
     ev("document.activeElement.blur(); jQuery(document).tooltip('close'); true")
     time.sleep(0.3)

@@ -276,6 +276,9 @@ for ($d = 2; $d >= 0; $d--) {
     $ev[] = array($t0 + 600, array(), array());
 }
 $hr0 = $T - 20 * 3600;
+// (2026-11-30) A run between about 22:40 and 23:25 put "20 hours ago" on top of the 03:03 scheduler window: the two
+// outages ran into each other and nine assertions went red on the clock alone. Keep the HR outage an hour clear of it.
+foreach ($schedStarts as $ss) { if (abs($hr0 - $ss) < 1800) { $hr0 = $ss + 3600; break; } }
 $ev[] = array($hr0,       array('database hr down'), array());
 $ev[] = array($hr0 + 300, array('database hr down'), array());
 $ev[] = array($hr0 + 600, array(), array());

@@ -245,7 +245,11 @@ class Fx6Lob { function writeTemporary($v, $t = 0) { return true; } function fre
 function oci_new_descriptor($c, $t = 0) { return new Fx6Lob(); }
 
 foreach (array('journalNoteVisibleTo', 'journalTagNotesVisible', 'journalTargetCanOpenJournal', 'journalParkedSummary', 'journalParkedNotesVisible',
-               'journalReadKeyStale', 'journalIsMissingColumnError', 'journalReportJournalEnabled', 'journalSanitizeToggleKey', 'journalFitSnapshot', 'journalChartSnapshot', 'journalOffSince') as $fn) fx_lift($mj, $fn);
+               'journalReadKeyStale', 'journalIsMissingColumnError', 'journalReportJournalEnabled', 'journalSanitizeToggleKey', 'journalFitSnapshot', 'journalChartSnapshot', 'journalOffSince',
+               // (2026-11-30, grantfix6 #20) the mention-mail budget the add / edit blocks ask before they mail; no
+               // penumbraSessionStart here, so every mail is allowed (the helper's own no-session branch)
+               'journalMentionMailBudget', 'journalMentionMailTake') as $fn) fx_lift($mj, $fn);
+if (!defined('JOURNAL_MENTION_MAILS_PER_HOUR')) define('JOURNAL_MENTION_MAILS_PER_HOUR', 60);
 
 $run = function ($action, $user, $admin, $body, $setup = array()) use ($mj) {
     $code = fx_block(str_replace("\r\n", "\n", $mj), "if (\$action === '$action') {", false);

@@ -462,7 +462,31 @@ if ($pt !== '' && is_file($pt)) {
     ok(strpos($pg, 'pnbTagsRead(penumbraReportTagsSqlUntagged($sysPh, 300), $sysBinds)') !== false && strpos($pg, 'pnbTagsRead(penumbraReportTagsSqlCoverage($sysPh), $sysBinds)') !== false && strpos($pg, 'penumbraSystemShortIds()') !== false, 'the untagged list and the coverage leave the system pages out');
     ok(strpos($pg, 'pnbTagsRead(penumbraTagsSqlRecentBoth(400))') !== false && strpos($pg, '$lastChange = penumbraTagLastChanges($recent);') !== false, 'one read of both kinds feeds the Last change column, the activity view and the rail');
     ok(strpos($pg, "penumbraTagGrantHolders(isset(\$config['user_grants']) ? \$config['user_grants'] : array())") !== false, 'the grant holders come from the grants db_connection.php already loaded');
-    ok(strpos($pg, "if (!empty(\$_POST['repoint'])) {") !== false && strpos($pg, 'penumbraTagGrantsRepoint($cur, $tag, $new, $repointed);') !== false && strpos($pg, "'GRANTS_UPDATED'") !== false && strpos($pg, "@rename(\$tmpf, \$gf)") !== false, 'rename re-points the grants that name the tag when asked: temp + rename like the Grants tool, audited');
+    // (2026-11-30, grantfix3 818cb0d) the re-point is asked for AND the new name is unused (a merge never re-points: it
+    // would give the holders more than was granted); the write goes through the one checked writer (penumbra_grants_file.php:
+    // a lock, a compare with the file as read, its own temp name), no longer the page's own "<file>.tmp" + rename.
+    $m12 = strpos($pg, "if (!empty(\$_POST['repoint']) && (\$pnbNewCarried !== 0 || isset(\$holders[\$new]))) {");
+    $r12 = strpos($pg, "} elseif (!empty(\$_POST['repoint'])) {");
+    $x12 = strpos($pg, 'penumbraTagGrantsRepoint($cur, $tag, $new, $repointed);');
+    ok($m12 !== false && $r12 !== false && $x12 !== false && $m12 < $r12 && $r12 < $x12 && substr_count($pg, 'penumbraTagGrantsRepoint(') === 1
+        && strpos($pg, '$pnbGfSig = penumbraGrantsFileSig($gf);') !== false && strpos($pg, 'penumbraGrantsFileWrite($gf, $php, $pnbGfSig)') !== false
+        && strpos($pg, "'GRANTS_UPDATED'") !== false && strpos($pg, '$tmpf') === false && strpos($pg, ', $gf)') === false && strpos($pg, 'file_put_contents($gf') === false,   // no rename(..., $gf) / write of its own
+        'rename re-points the grants that name the tag when asked: temp + rename like the Grants tool, audited');
+    // beside the page, or (a mutant / a flat stage holds the page alone) beside another app file the runner handed over
+    $gfLib = '';
+    foreach (array($pt, $dbc, $ga, $lib) as $gfNear) { if ($gfNear !== '' && is_file(dirname($gfNear) . '/penumbra_grants_file.php')) { $gfLib = dirname($gfNear) . '/penumbra_grants_file.php'; break; } }
+    if ($gfLib !== '') {
+        require_once $gfLib;
+        $gfT = sys_get_temp_dir() . '/pnb_rt_grants_' . getmypid() . '.php';
+        file_put_contents($gfT, "<?php\nreturn array('jdoe' => array(array('tag' => 'A')));\n");
+        $sigT = penumbraGrantsFileSig($gfT);
+        file_put_contents($gfT, "<?php\nreturn array('jdoe' => array());\n");   // another admin's save, after this writer read the file
+        $wT = penumbraGrantsFileWrite($gfT, "<?php\nreturn array('stale' => array(array('tag' => 'A')));\n", $sigT);
+        ok(empty($wT['ok']) && $wT['reason'] === 'changed' && penumbraGrantsFileRead($gfT) === array('jdoe' => array()), 'grantfix3: the shared writer refuses a file that changed since it was read, and writes nothing');
+        $wT = penumbraGrantsFileWrite($gfT, "<?php\nreturn array('rroe' => array(array('tag' => 'B')));\n", penumbraGrantsFileSig($gfT));
+        ok(!empty($wT['ok']) && penumbraGrantsFileRead($gfT) === array('rroe' => array(array('tag' => 'B'))) && !glob($gfT . '.*.tmp'), 'grantfix3: ...and writes the file it did read (no temp file left)');
+        @unlink($gfT); @unlink($gfT . '.lock');
+    } else { ok(false, 'grantfix3: penumbra_grants_file.php is in the app'); }
     $i12 = strpos($pg, '$rs = penumbraReportTagsSqlRename();'); $j12 = ($i12 === false) ? false : strpos($pg, "if (!empty(\$_POST['repoint'])) {", $i12); $k12 = ($i12 === false) ? false : strpos($pg, 'oci_commit($oci);', $i12);
     ok($i12 !== false && $j12 !== false && $k12 !== false && $k12 < $j12, 'the re-point runs AFTER the commit (the rename stands even when the file is not writable)');
     // (2026-11-28, tagfix T12 / T15 / T18)
@@ -479,7 +503,21 @@ if ($pt !== '' && is_file($pt)) {
     $c15 = strpos($pg, 'if (is_array($pnbCommitted)) {'); $r15 = strrpos($pg, 'The change failed and was rolled back');
     ok($c15 !== false && $r15 !== false && $c15 < $r15 && strpos($pg, 'the change WAS saved, but a step after it failed') !== false && substr_count($pg, '$pnbCommitted = array(') === 5 && strpos($pg, '$pnbCommitted = null;') !== false, 'tagfix T15: an error after a commit is reported as saved, never as rolled back');
     ok(strpos($pg, 'function pnbTagsNoticeRetag($tag, $new, $carried = null, $moved = null)') !== false && strpos($pg, "isset(\$nt['under_new'])") !== false && strpos($pg, 'if ($under && (int)$moved > 0) {') !== false && strpos($pg, '$ntc = pnbTagsNoticeRetag($tag, $new, $carried);') !== false, 'tagfix T18: a rename onto a name a notice or maintenance window is scoped to says how many reports now fall under it');
-    ok(strpos($pg, 'still name $tag and no longer match anything') !== false, 'a rename without the re-point, and a delete, warn that the grants stopped matching');
+    // (2026-11-30, grantfix4 fab1373; grantfix6 3e00ca1 #G4) the grants are no longer left behind with a warning that they
+    // "no longer match anything" (they came back into force the day the word was used again): a rename without the
+    // re-point, a merge, a delete and a word nothing carries any more all REMOVE them (pnbTagsGrantsDrop), and the flash
+    // says so - or says they could not be removed.
+    ok(strpos($pg, 'no longer match anything') === false
+        && strpos($pg, 'function pnbTagsGrantsDrop($tag, array $named, $me, $why)') !== false && strpos($pg, 'penumbraTagGrantsStrip($cur, $tag, $n)') !== false
+        && substr_count($pg, 'pnbTagsGrantsDrop($tag, $named, $me, "renamed to $new")') === 2 && substr_count($pg, "pnbTagsGrantsDrop(\$tag, \$named, \$me, 'deleted')") === 2
+        && strpos($pg, 'removed with it (') !== false && strpos($pg, 'still name $tag and could NOT be removed') !== false,
+        'a rename without the re-point, and a delete, warn that the grants stopped matching');
+    if (function_exists('penumbraTagGrantsStrip')) {
+        $nS = 0; $stS = penumbraTagGrantsStrip($gf12, 'sparcs_it', $nS);
+        ok($nS === 2 && $stS['jdoe'] === array(array('reports' => 'x*')) && $stS['rroe'] === array(array('tag' => 'IACUC')) && $stS['bad'] === 'nope', 'grantfix4 strip: every grant on the gone word leaves, other grants and shapes stay');
+        $nS = 9; $stS = penumbraTagGrantsStrip(array('solo' => array(array('tag' => 'IACUC'))), 'IACUC', $nS);
+        ok($nS === 1 && $stS === array(), 'grantfix4 strip: a person left with no grant leaves the file');
+    } else { ok(false, 'grantfix4: penumbraTagGrantsStrip exists'); }
     ok(strpos($pg, 'naming it will stop matching anything until changed in the Grants tool.') !== false, 'the delete confirm names the grants too');
     ok(strpos($pg, "'analytics_all.php?filter_submitted=1&range=30d&tag=' . rawurlencode(\$tagView)") !== false && strpos($pg, "'repository.php?search=' . rawurlencode('tag:' . \$tagView)") !== false, 'a tag page deep-links into Platform Metrics and the repository');
     ok(strpos($pg, 'id="newTagPanel"') !== false && strpos($pg, "function normalizeTag(raw)") !== false && strpos($pg, ".replace(/[\\s\\-.]+/g, '_').replace(/_+/g, '_').replace(/^_+|_+\$/g, '')") !== false && strpos($pg, "/^[A-Z][A-Z0-9_]{0,59}\$/.test(t)") !== false, 'New tag: the name rule is mirrored in the browser (penumbraTagNormalize\'s twin)');

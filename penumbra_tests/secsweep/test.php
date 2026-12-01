@@ -138,9 +138,14 @@ $pDoc = strpos($snaps, $pinDoc); $pLegacy = strpos($snaps, "if (!function_exists
 ok('the pin helpers are top level, before (never inside) the skipped legacy userCanAccessReport block', $pDoc !== false && $pLegacy !== false && $pDoc < $pLegacy, json_encode(array($pDoc, $pLegacy)));
 ok('the creator comparison folds case and padding, and an empty user never matches', penumbra_snap_is_creator(' Ada ', 'ada') && !penumbra_snap_is_creator('Bob', 'ada') && !penumbra_snap_is_creator('', '') && !penumbra_snap_is_creator('x', ''));
 ok('the owner check reads the report owner through the oci8 lookup', penumbra_snap_report_owned(5, 'owner1') === true && penumbra_snap_report_owned(5, 'other') === false);
-$pRule = strpos($snaps, "if (!\$isAdmin && !penumbra_snap_is_creator(\$snap['CREATED_BY'], \$currentUserKey)");
-$pUpd = strpos($snaps, 'UPDATE PENUMBRA_SNAPS SET PINNED_BY = :usr, PINNED_AT = SYSDATE WHERE ID = :sid');
+// (2026-11-30, grantfix5 b338a06) rename / notes / delete compare the creator through penumbra_snap_is_creator too now
+// ("letter case aside"), so the same opening text sits in three other actions, one of them BEFORE the pin branch. The
+// pin rule is its two-line form (creator OR report owner), looked for from the pin branch on.
 $pWant = strpos($snaps, 'if ($want_pin) {');
+$pRule = ($pWant === false) ? false : strpos($snaps, "if (!\$isAdmin && !penumbra_snap_is_creator(\$snap['CREATED_BY'], \$currentUserKey)", $pWant);
+$pRule2 = ($pRule === false) ? false : strpos($snaps, "&& !penumbra_snap_report_owned(\$snap['REPORT_ID'], \$currentUserKey)) {", $pRule);
+if ($pRule === false || $pRule2 === false || ($pRule2 - $pRule) > 160) $pRule = false;   // the owner half belongs to THIS if
+$pUpd = strpos($snaps, 'UPDATE PENUMBRA_SNAPS SET PINNED_BY = :usr, PINNED_AT = SYSDATE WHERE ID = :sid');
 ok('the pin rule runs inside the pin branch, before the UPDATE', $pRule !== false && $pUpd !== false && $pWant !== false && $pWant < $pRule && $pRule < $pUpd, json_encode(array($pWant, $pRule, $pUpd)));
 
 echo implode("\n", $lines), "\n";

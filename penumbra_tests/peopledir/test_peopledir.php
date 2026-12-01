@@ -412,6 +412,11 @@ if ($missing) {
     // lifted with it when the runner has it (a build before subfix has none, and its store reads and writes unlocked)
     $t14locked = (strpos($r, 'function _sr_task_options_locked(') !== false);
     if ($t14locked) $lifted2 .= liftFns($r, array('_sr_task_options_locked'));
+    // (2026-11-30) since grantfix2 (2583f60) the recipient check reads the address the sender will use: lifted with it
+    // when the runner has it
+    if (strpos($r, 'function _sr_entry_address(') !== false) $lifted2 .= liftFns($r, array('_sr_entry_address'));
+    // (2026-11-30, grantfix6) ...and tests the access list through _sr_auth_list_has (an entry of the list, any case)
+    if (strpos($r, 'function _sr_auth_list_has(') !== false) $lifted2 .= liftFns($r, array('_sr_auth_list_has'));
     $tmpf2 = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pnb_peopledir_lift2_' . getmypid() . '.php';
     file_put_contents($tmpf2, "<?php\n" . $lifted2);
     require $tmpf2; @unlink($tmpf2);

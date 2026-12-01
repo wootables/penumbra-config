@@ -23,7 +23,10 @@ ok(get_next_run_date_calc('bad cron') === false, 'C5 malformed: false, as before
 ok(function_exists('cron_never_comes_round') && cron_never_comes_round('0 0 31 2 *') === true && cron_never_comes_round('bad cron') === false && cron_never_comes_round('0 3 1 1 *') === false,
    'C6 never-comes-round told apart from malformed');
 ok(strpos($ms, "? 'This schedule never runs: no date in the next year matches it") !== false, 'M1 a save of one is refused with its own message');
-ok(strpos($ms, "if (\$next_run === false) {\n                    // (cronnever)") !== false && strpos($ms, "'Cannot enable: this schedule never runs") !== false, 'M2 an enable of one is refused');
+// (2026-11-30) since subfix3 (4738ec1) the enable runs under the task's lock: the never-schedule sets a refusal there,
+// and the answer is given after the lock. Read by meaning: the refusal is set on false, and it has its own message.
+ok(preg_match('/if \(\$next_run === false\) \{\s*\$tg_refuse = \'never\'; return null; \}/', $ms) === 1
+   && preg_match('/if \(\$tg_refuse === \'never\'\) \{[^}]*\'Cannot enable: this schedule never runs/s', $ms) === 1, 'M2 an enable of one is refused');
 ok(strpos($ms, "if (!\$next_run && \$test_once) {\n            \$cron = '* * * * *';") !== false, 'M3 a Test Run of one still runs (the placeholder cron path is intact)');
 ok(get_next_run_date('0 0 31 2 *') === false, 'R1 the runner\'s twin says never too');
 ok(strpos($sr, "? '+1 year' : '+1 hour'));") !== false, 'R2 the runner puts a never-schedule off a YEAR after a run, not an hour');

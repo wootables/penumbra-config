@@ -10,6 +10,12 @@
 import importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
 
+# (2026-11-30) a check's detail can carry the journal's own glyphs (the unticked box, U+2610): under a cp1252 console
+# or pipe the print died with UnicodeEncodeError and the run reported nothing. The output is UTF-8 whatever the console.
+for _s in (sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding='utf-8', errors='replace')
+    except Exception: pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'

@@ -1745,7 +1745,10 @@ foreach (array('journalReportStateFlags', 'journalReportJournalEnabled', 'journa
                // Round V (2026-10-09): the install action's DDL
                'journalInstallStatements',
                // notesfresh (2026-10-16): row_notes' one WHERE and its version
-               'journalRowNotesWhere', 'journalRowNotesVersion') as $fn) {
+               'journalRowNotesWhere', 'journalRowNotesVersion',
+               // (2026-11-30, grantfix6 #20) the mention-mail budget the add / edit paths ask before they mail (a build
+               // before it has neither; no penumbraSessionStart here, so the helper's no-session branch allows every mail)
+               'journalMentionMailBudget', 'journalMentionMailTake') as $fn) {
     if (!function_exists($fn)) defineLifted($mj, $fn);
 }
 if (preg_match_all("/define\('(JOURNAL_[A-Z_]+)', (\d+)\);/", $mj, $capM, PREG_SET_ORDER)) {
@@ -2251,7 +2254,11 @@ $mr = nRun('add', array(), array('action' => 'add', 'report_id' => 'jron', 'note
     'row_snapshot' => '{"ID":"5","Title":"Alpha"}', 'key_cols' => array('ID'),
     'mentions' => array(array('user' => 'viewer1', 'name' => 'V One'), array('user' => 'viewer2', 'name' => 'V Two'))), 'owner1');
 $mrRow = array(); foreach ($GLOBALS['MAILS'] as $m) if ($m['kind'] === 'mention') $mrRow[$m['to']] = $m['row'];
-rec('SP-mention-row', pIsOk($mr) && isset($mrRow['viewer1'], $mrRow['viewer2']) && strpos($mrRow['viewer1'], 'ID: 5') !== false && $mrRow['viewer2'] === '',
+// (2026-11-30) since grantfix6 #20 someone who may not view the report is not mailed at all (the mail carried the
+// note's text); before it they were mailed without the row's values. Either way the row's values reach viewer1 only.
+$mrNew = (strpos($mj, 'function journalMentionMailTake(') !== false);
+rec('SP-mention-row', pIsOk($mr) && isset($mrRow['viewer1']) && strpos($mrRow['viewer1'], 'ID: 5') !== false
+    && ($mrNew ? !array_key_exists('viewer2', $mrRow) : (isset($mrRow['viewer2']) && $mrRow['viewer2'] === '')),
     (pIsOk($mr) ? 'written' : pResp($mr)) . ' | the row line to each: ' . nShow($mrRow));
 
 // ---- S8: the badge's counts

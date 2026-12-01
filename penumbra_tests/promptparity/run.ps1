@@ -114,6 +114,17 @@ function Copy-AppInto([string]$dest) {
         if (-not (Test-Path -LiteralPath $src)) { $src = Join-Path $live $f; $fromLive += $f }
         Copy-Item -LiteralPath $src -Destination (Join-Path $dest $f) -Force
     }
+    # (2026-11-30, savedsql c1368b4) index.php's ?json=1 prompt passes moved, unchanged, into penumbra_saved_sql.php,
+    # which index.php now require()s. Copied only when the index.php just copied asks for it (a baseline from before
+    # the move still carries the passes itself and must not be handed live's file).
+    $opt = 'penumbra_saved_sql.php'
+    $optDest = Join-Path $dest $opt
+    if (Test-Path -LiteralPath $optDest) { [IO.File]::Delete($optDest) }
+    if ([IO.File]::ReadAllText((Join-Path $dest 'index.php')).Contains("/penumbra_saved_sql.php'")) {
+        $src = Join-Path $App $opt
+        if (-not (Test-Path -LiteralPath $src)) { $src = Join-Path $live $opt; $fromLive += $opt }
+        Copy-Item -LiteralPath $src -Destination $optDest -Force
+    }
     return ,$fromLive
 }
 
@@ -532,6 +543,11 @@ foreach ($m in $mutants) {
     [void](Copy-AppInto $mutApp)
     $target = Join-Path $mutApp $m.file
     $text = [IO.File]::ReadAllText($target)
+    # (2026-11-30, savedsql c1368b4) an index.php mutant aimed at the prompt passes follows them to where they live now.
+    $moved = Join-Path $mutApp 'penumbra_saved_sql.php'
+    if ($m.file -eq 'index.php' -and (Test-Path -LiteralPath $moved) -and -not $text.Replace("`r`n", "`n").Contains($m.from.Replace("`r`n", "`n"))) {
+        $target = $moved; $text = [IO.File]::ReadAllText($target)
+    }
     $eol  = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
     $from = $m.from.Replace("`r`n", "`n").Replace("`n", $eol)
     $to   = $m.to.Replace("`r`n", "`n").Replace("`n", $eol)

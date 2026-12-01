@@ -47,6 +47,8 @@ MUTANTS = {
     'noenclear':   ('manage_schedule.php', "                if ($tg_readable && $new_status === 1 && $tg_revert) {\n                    unset($tr_live['_test_run_revert_disable']);\n", "                if ($tg_readable && $new_status === 1 && $tg_revert) {\n", ['SV3']),
     'nopsclear':   ('manage_schedule.php', "                    unset($tr_live['_test_run_pending'], $tr_live['_test_run_revert_disable']);\n", "                    unset($tr_live['_test_run_revert_disable']);\n", ['SV4', 'SV5']),
     'nowrite':     ('manage_schedule.php', "                if ($tr_new_opts !== null) {\n                    $tg_plan = array('set' => 'IS_ACTIVE = :active, OPTIONS = :opts'", "                if (false) {\n                    $tg_plan = array('set' => 'IS_ACTIVE = :active, OPTIONS = :opts'", ['SV3', 'SV4', 'SV5']),
+    # (2026-11-30, grantfix6 #9, 449ef6e) a non-admin's own recorded override skips the enable gate's collision check again
+    'selfoverride': ('manage_schedule.php', "                        $tt_had_override = penumbra_sched_override_by_admin($opts, $tt_table);\n", "", ['SV8']),
     'nocancflag':  ('manage_schedule.php', "'test_run_cancelled' => $tr_cancelled]", "'test_run_cancelled' => false]", ['SV4']),
     # (2026-11-29) togglekey (2026-11-15) made the AFTER-options line a block: the one-line anchor was found 0 times
     'noaudopts':   ('manage_schedule.php', "                $after_row['OPTIONS'] = $tr_new_opts;\n", "", ['SV4']),
@@ -91,17 +93,29 @@ function logPenumbraAudit($rid, $act, $before, $after) { $GLOBALS['AUD'][] = arr
 function touch_report_updated_at($c, $r) {}
 // (2026-11-29, subfix3) penumbra_sched_no_recipient's parser (db_connection.php): a split on ; and , is enough here
 function penumbraParseSchedulerRecipients($raw) { $o = array(); foreach (preg_split('/[;,]/', (string)$raw) as $e) { $e = trim($e); if ($e !== '') $o[] = array('raw' => $e, 'name' => '', 'email' => $e, 'valid' => true); } return $o; }
+// (2026-11-30, grantfix6 #9, 449ef6e) the DB_DUMP enable gate asks who is enabling: for a non-admin only an
+// ADMINISTRATOR's recorded override counts, and the destination's PENUMBRA_DBDUMP table comment (read over the writer
+// connection) must not name another person's task. The caller, the admin list and the writer's one read are fakes;
+// the helpers that decide are the real ones (SV_HELPERS).
+$isAdmin = (getenv('SV_ADMIN') !== '0'); $currentUserKey = 'jdoe'; $allowedUsers = array('admin1');
+$GLOBALS['WRITER_READS'] = 0;
+class FakeWStmt { function bindValue($k, $v) {} function execute() { $GLOBALS['WRITER_READS']++; return true; }
+  function fetch($m = null) { $c = getenv('SV_COMMENT'); return ($c === false || $c === '') ? false : array('COMMENTS' => $c); } }
+class FakeWriter { function prepare($s) { return new FakeWStmt(); } }
+function connectOracleWriter() { return new FakeWriter(); }
+function get_db_dump_default_schema() { return 'NC_X'; }
 register_shutdown_function(function () { echo "\n@@SV@@" . json_encode(array('log' => $GLOBALS['LOG'], 'aud' => $GLOBALS['AUD'], 'coll' => $GLOBALS['COLL_CALLS'])); });
 $action = 'toggle_status';
 $_POST = array('task_id' => '5', 'new_status' => getenv('SV_NS'));
 '''
 
-def sv_run(block, row, ns, coll=False, never=False):
+def sv_run(block, row, ns, coll=False, never=False, admin=True, comment=''):
     d = tempfile.mkdtemp(prefix='pnb_tgl_')
     try:
         p = os.path.join(d, 't.php')
         with open(p, 'w', encoding='utf-8') as f: f.write(PH_HEAD + block + "\n")
-        env = dict(os.environ, SV_ROW=json.dumps(row), SV_NS=str(ns), SV_COLL='1' if coll else '0', SV_NEVER='1' if never else '0')
+        env = dict(os.environ, SV_ROW=json.dumps(row), SV_NS=str(ns), SV_COLL='1' if coll else '0', SV_NEVER='1' if never else '0',
+                   SV_ADMIN='1' if admin else '0', SV_COMMENT=comment)
         out = subprocess.run([PHP, '-n', '-d', 'display_errors=1', '-d', 'error_reporting=-1', p], capture_output=True, env=env)
         txt = out.stdout.decode('utf-8', 'replace')
     finally:
@@ -136,7 +150,10 @@ QA = {'foo': 1, '_test_run_pending': True}                                     #
 # every flip. Lifted like the rest; the rows here have no subscribers, so nothing is queued and no mail code is reached.
 SV_HELPERS = ['penumbra_sched_decode_options', 'penumbra_sched_no_recipient', 'penumbra_sched_delivering', 'penumbra_sched_sub_flip',
               'penumbra_sched_tell_subscribers', 'penumbra_sched_flip_notify', 'penumbra_sched_locked_write',
-              'penumbra_sched_queue_notices', 'penumbra_sched_queued_log']
+              'penumbra_sched_queue_notices', 'penumbra_sched_queued_log',
+              # (2026-11-30, grantfix6 #9, 449ef6e) the DB_DUMP enable gate's own helpers
+              'penumbra_sched_override_by_admin', 'penumbra_sched_user_is_admin', 'penumbra_sched_dbdump_takeover_refusal',
+              'penumbra_sched_dbdump_marker_foreign', 'penumbra_sched_conflict_public']
 def sv_helpers(ms):
     out = []
     for name in SV_HELPERS:
@@ -198,6 +215,28 @@ def sv_checks(ms):
         (rc.get('reply') or {}).get('status') == 'collision' and rc.get('coll') == 1 and not rc.get('upd')
         and (rn.get('reply') or {}).get('status') == 'error' and 'never runs' in (rn.get('reply') or {}).get('message', '') and not rn.get('upd'),
         {'coll': rc, 'never': rn})
+    # SV8 (2026-11-30, grantfix6 #9, 449ef6e) the same gate for a NON-ADMIN: "save paused, then click the dot" used to
+    # skip what a save checks. A build without the gate's helper has no such rule: skipped there.
+    if '\nfunction penumbra_sched_override_by_admin(' not in ms: return
+    DD = dict(QP, destination_table='T1', destination_schema='NC_X')
+    mine = 'PENUMBRA_DBDUMP task_id=5 owner=jdoe'
+    na = sv_run(block, row(1, DD, 'DB_DUMP'), 1, coll=True, admin=False, comment=mine)
+    ca = (na.get('reply') or {})
+    so = sv_run(block, row(1, dict(DD, override_applied={'by': 'jdoe', 'reason': 'mine'}), 'DB_DUMP'), 1, coll=True, admin=False, comment=mine)
+    ao = sv_run(block, row(1, dict(DD, override_applied={'by': 'Admin1', 'reason': 'ok'}), 'DB_DUMP'), 1, coll=True, admin=False, comment=mine)
+    fo = sv_run(block, row(1, DD, 'DB_DUMP'), 1, coll=False, admin=False, comment='PENUMBRA_DBDUMP task_id=99 owner=other')
+    fa = sv_run(block, row(1, DD, 'DB_DUMP'), 1, coll=False, admin=True, comment='PENUMBRA_DBDUMP task_id=99 owner=other')
+    rec('SV8', 'the DB_DUMP enable gate for a non-admin: a collision refuses without naming the other task\'s owner or report; an override the owner '
+        'recorded themself no longer skips the check, an administrator\'s still does; a table another person\'s task made refuses before any '
+        'collision check (an admin is not held to it); nothing written on a refusal',
+        ca.get('status') == 'collision' and not na.get('upd') and na.get('coll') == 1
+        and 'owner_id' not in (ca.get('conflict') or {'owner_id': 1}) and 'report_id' not in (ca.get('conflict') or {'report_id': 1})
+        and (ca.get('conflict') or {}).get('task_id') == 9 and 'owner' not in ca.get('message', 'owner')
+        and (so.get('reply') or {}).get('status') == 'collision' and not so.get('upd')
+        and (ao.get('reply') or {}).get('status') == 'success' and ao.get('coll') == 0 and (ao.get('upd') or {}).get('b', {}).get(':active') == 1
+        and (fo.get('reply') or {}).get('status') == 'error' and 'another person' in (fo.get('reply') or {}).get('message', '') and fo.get('coll') == 0 and not fo.get('upd')
+        and (fa.get('reply') or {}).get('status') == 'success' and (fa.get('upd') or {}).get('b', {}).get(':active') == 1,
+        {'nonadmin': na, 'self_override': so, 'admin_override': ao, 'foreign': fo, 'foreign_admin': fa})
 
 # --------------------------------------------------------------------- JS
 PAGE = '''<!doctype html><html><head><meta charset="utf-8"><title>tgltest</title>

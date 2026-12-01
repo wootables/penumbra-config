@@ -56,6 +56,9 @@ if ($mode === 'r6') {
     // files) and reads the replies' attachment names: this fixture's caller is an editor, and it has no attachment column.
     if (!function_exists('journalCallerCanEditReport')) { function journalCallerCanEditReport() { return true; } }
     if (!function_exists('journalHasAttachColumn')) { function journalHasAttachColumn() { return false; } }
+    // (2026-11-30, grantfix6) the delete now asks whether the caller may read the journal (off for viewers): this
+    // fixture's caller may.
+    if (!function_exists('journalCallerCanReadJournal')) { function journalCallerCanReadJournal() { return true; } }
     function journalGetReport($c, $id) { return array('ID' => $id, 'SHORT_ID' => 'fixture'); }
     function journalCallerCanView() { return true; }
     function utf8ize($x) { return $x; }

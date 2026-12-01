@@ -86,7 +86,7 @@
     setSwitch(true);
     // Exact wording for the patterns the page uses (index.php titles of 2026-09-25).
     var ex = [
-      ['pivotBtn', '(P or CTRL+SHIFT+P) Create a Pivot Table'],
+      ['pivotBtn', '(P or ALT+SHIFT+P) Create a Pivot Table'],   // (2026-11-30) Alt+Shift+P since e4dc18e (2026-11-29)
       ['nextPageBtn', '(J or Alt+Page Down) Next Page'],
       ['headerToggleHandle', '(H or F2) Toggle Header Visibility'],
       ['settingsPanelHandle', '(S or CTRL+,) Column & Settings Panel'],
@@ -95,7 +95,7 @@
     ];
     var bad = [];
     ex.forEach(function (p) { var t = openTip(byId(p[0])); if ([].concat(p[1]).indexOf(t.text) < 0) bad.push(p[0] + '=' + JSON.stringify(t.text)); });
-    rec('T1 switch on: the tooltip names the key inside the title\'s own prefix - "(P or CTRL+SHIFT+P) Create a Pivot Table", "(X) Clear search"', bad.length === 0, bad.join(' | ') || 'all 6 exact');
+    rec('T1 switch on: the tooltip names the key inside the title\'s own prefix - "(P or ALT+SHIFT+P) Create a Pivot Table", "(X) Clear search"', bad.length === 0, bad.join(' | ') || 'all 6 exact');
 
     var bad2 = [], written = [];
     KEYED.forEach(function (p) {
@@ -108,7 +108,7 @@
     rec('T3 the title attribute itself is never written (read back after each tooltip closes)', written.length === 0, written.join(' | ') || '13/13 unchanged');
 
     var tp = openTip(byId('pivotBtn'));
-    rec('T4 the screen-reader live region gets the same words (jQuery UI copies the content)', tp.live === '(P or CTRL+SHIFT+P) Create a Pivot Table' && tp.describedBy.length > 0,
+    rec('T4 the screen-reader live region gets the same words (jQuery UI copies the content)', tp.live === '(P or ALT+SHIFT+P) Create a Pivot Table' && tp.describedBy.length > 0,
         'live=' + JSON.stringify(tp.live) + ' describedBy=' + tp.describedBy);
 
     setSwitch(false);

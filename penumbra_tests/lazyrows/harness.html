@@ -184,7 +184,13 @@
       write: function (items) {
         try {
           var it = items && items[0];
-          if (it && it.getType) {
+          // (2026-11-30) since safarifix (d6cd43f, 2026-11-29) Copy as CSV / TSV / JSON over a big lazy fill starts its
+          // write inside the click, as a ClipboardItem holding only text/plain (a promise filled once the rows are
+          // ready): captured as writeText's text is. A rich write (text/html beside the plain text) reads as before.
+          if (it && it.getType && it.types && Array.prototype.indexOf.call(it.types, 'text/html') < 0 && Array.prototype.indexOf.call(it.types, 'text/plain') > -1) {
+            it.getType('text/plain').then(function (b) { return b.text(); })
+              .then(function (t) { window.__clip.push(String(t)); }, function (e) { window.__clipErr = String(e); });
+          } else if (it && it.getType) {
             it.getType('text/html').then(function (b) { return b.text(); })
               .then(function (t) { window.__clip.push('[html]' + t); }, function (e) { window.__clipErr = String(e); });
           }

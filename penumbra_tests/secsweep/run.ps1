@@ -46,7 +46,9 @@ $mutants = @{
   'sessbare'   = @('grants', 'penumbraSessionStart();   // session_start() with HttpOnly / Secure / SameSite=Lax set in code (2026-10-01)', 'session_start();')
   'tinfogate'  = @('tinfo',  'if (!penumbraIsConsoleAudience($isAdmin, $userGrants, $currentUserKey)) {', 'if (false) {')
   'cerrgate'   = @('cerr',   '&& userCanAccessReport($cerrConn, (int)$cerrRow[''ID''], $currentUserKey, $user_ouc, $isAdmin)) {', ') {')
-  'pinrule'    = @('snaps',  'if (!$isAdmin && !penumbra_snap_is_creator($snap[''CREATED_BY''], $currentUserKey)', 'if (false')
+  # (2026-11-30, grantfix5 b338a06) the rule's first line now also opens the rename / notes / delete creator checks (4 hits);
+  # its second line - the report-owner half - is the pin rule's alone. "&& false" switches the whole rule off.
+  'pinrule'    = @('snaps',  '&& !penumbra_snap_report_owned($snap[''REPORT_ID''], $currentUserKey)) {', '&& false) {')
 }
 $txt = @{}
 foreach ($k in $names.Keys) { $txt[$k] = [IO.File]::ReadAllText((Src $names[$k])) }

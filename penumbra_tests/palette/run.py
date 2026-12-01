@@ -1208,7 +1208,8 @@ def gate_tests():
 def dash_gate_tests():
     """(round 13) dash_gate_tests.php over the staged manage_dashboard.php + penumbra_discovery.php: (ok, the last line)."""
     try:
-        r = subprocess.run([PHP, '-n', os.path.join(HERE, 'dash_gate_tests.php'), '--file', os.path.join(stage, '_src', 'manage_dashboard.php'), '--gate', os.path.join(stage, 'penumbra_discovery.php')],
+        r = subprocess.run([PHP, '-n', os.path.join(HERE, 'dash_gate_tests.php'), '--file', os.path.join(stage, '_src', 'manage_dashboard.php'), '--gate', os.path.join(stage, 'penumbra_discovery.php'),
+                            '--db', pick('db_connection.php')],   # (2026-11-30) grantfix5: the list rule's penumbraIsReportOwner
                            capture_output=True, text=True, timeout=120, cwd=tempfile.gettempdir())
         lines = [x for x in (r.stdout or '').splitlines() if x.strip()]
         return (r.returncode == 0 and bool(lines) and lines[-1].startswith('DGATE: GREEN'), (lines[-1] if lines else (r.stderr or 'no output'))[:300])

@@ -2282,7 +2282,7 @@
     {
         "name":  "E @today: every bar ends at the end of today",
         "pass":  true,
-        "detail":  "[{\"label\":\"P-36\",\"start\":1746936000000,\"end\":1796014799999,\"n\":4},{\"label\":\"P-11\",\"start\":1746072000000,\"end\":1796014799999,\"n\":2}]"
+        "detail":  "[{\"label\":\"P-36\",\"start\":1746936000000,\"end\":1796101199999,\"n\":4},{\"label\":\"P-11\",\"start\":1746072000000,\"end\":1796101199999,\"n\":2}]"
     },
     {
         "name":  "E @today rides the groupBy slot of vis()",
@@ -2292,7 +2292,7 @@
     {
         "name":  "E A fixed date: the calendar field shows, prefilled",
         "pass":  true,
-        "detail":  "block / 2026-11-29"
+        "detail":  "block / 2026-11-30"
     },
     {
         "name":  "E a picked date: every bar ends on it",

@@ -371,8 +371,15 @@ ok(strpos($Q, '$detected_tables = penumbraExtractSqlTables($query_for_detection)
 ok(strpos($Q, "preg_replace('/\\b(dbo\\.|nc_reporting\\.|fs\\.)/i', '', \$query_template)") === false, 'query.php: no literal-blind prefix strip');
 ok(strpos($Q, '$pnbPrefixStripped = preg_replace_callback(') !== false, 'query.php: literal-safe prefix strip');
 ok(strpos($Q, 'penumbraSqlStackedStatement($query_template)') !== false, 'query.php: one statement on a SQL Server outer query');
-ok(strpos($I, 'executeSubqueryLogic(') === false, 'index.php: ?json=1 runs no tag itself');
-ok(strpos($I, 'penumbraOffsetInMssqlTag($sql, $offset)') !== false, 'index.php: dates inside SQL Server tags');
+// (2026-11-30, savedsql c1368b4) index.php's ?json=1 prompt block moved, unchanged, into penumbra_saved_sql.php, which
+// index.php require()s in its place (query.php runs the same file for a page's saved run). The ?json=1 engine is the two
+// files together: neither runs a tag, and the date rule is read where the block lives now.
+$IP = $I;
+if (strpos($I, "require __DIR__ . '/penumbra_saved_sql.php';") !== false) {
+    $IP .= (string)@file_get_contents($APP . DIRECTORY_SEPARATOR . 'penumbra_saved_sql.php');
+}
+ok(strpos($IP, 'executeSubqueryLogic(') === false, 'index.php: ?json=1 runs no tag itself');
+ok(substr_count($IP, 'penumbraOffsetInMssqlTag($sql, $offset)') === 1, 'index.php: dates inside SQL Server tags');
 ok(strpos($R, 'penumbraOffsetInMssqlTag($sql, $tagOffset)') !== false, 'schedule_runner.php: dates inside SQL Server tags');
 
 if ($CONTROL) { ok(false, 'CONTROL: this assertion must fail'); }

@@ -4,7 +4,7 @@
 // helpers are lifted out of the file's text by name and evaluated with the gate file; the checks run them
 // over fixture rows (no Oracle here).
 //   php -n dash_gate_tests.php --file <manage_dashboard.php> --gate <penumbra_discovery.php>   prints D1..D7 and DGATE: GREEN | RED
-$o = getopt('', array('file:', 'gate:'));
+$o = getopt('', array('file:', 'gate:', 'db:'));
 if (empty($o['file']) || empty($o['gate'])) { fwrite(STDERR, "usage: --file <manage_dashboard.php> --gate <penumbra_discovery.php>\n"); exit(2); }
 $src = file_get_contents($o['file']); $gsrc = file_get_contents($o['gate']);
 if ($src === false || $gsrc === false) { fwrite(STDERR, "cannot read\n"); exit(2); }
@@ -30,6 +30,12 @@ chk('D1', function_exists('penumbraDashboardDiscoveryAllowed') && function_exist
     && strpos($src, "require_once 'penumbra_discovery.php';") !== false,
     'the gate file defines both gates; manage_dashboard.php requires it and carries the parser and the list rule');
 if (!($parse && $vis)) { echo "DGATE: RED\n"; exit(1); }
+// (2026-11-30) since grantfix5 (b338a06) the list rule asks db_connection.php's penumbraIsReportOwner: lifted by name
+// from --db (it is defined indented, under a function_exists guard) when the rule calls it. An older build does not.
+if (strpos($vis, 'penumbraIsReportOwner(') !== false && !function_exists('penumbraIsReportOwner') && !empty($o['db'])) {
+    require_once __DIR__ . '/../_lib/pnblift.php';
+    pnb_define($o['db'], 'penumbraIsReportOwner');
+}
 eval($parse . "\n" . $vis);
 
 chk('D2', penumbraDashboardDiscoveryAllowed(true) === true && penumbraDashboardDiscoveryAllowed(false) === false
