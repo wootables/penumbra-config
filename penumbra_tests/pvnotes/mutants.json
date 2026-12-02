@@ -173,8 +173,8 @@
   "file": "main",
   "edits": [
    [
-    "                if (parts[i] === PV_OTHER) { pairs = null; break; }",
-    "                if (false) { pairs = null; break; }"
+    "                if (parts[i] === PV_OTHER || _pvsw4Tk === '' ||",
+    "                if (false || _pvsw4Tk === '' ||"
    ]
   ],
   "must": [
@@ -219,8 +219,8 @@
   "file": "main",
   "edits": [
    [
-    "                    $tdClone.find('.pivot-collapse-toggle, .journal-pvnote-btn').remove();",
-    "                    $tdClone.find('.pivot-collapse-toggle').remove();"
+    "                $tdClone.find('.pivot-collapse-toggle, .journal-pvnote-btn').remove();",
+    "                $tdClone.find('.pivot-collapse-toggle').remove();"
    ]
   ],
   "must": [
@@ -395,7 +395,8 @@
    "C-sw-dialog",
    "C-sw-regrace",
    "C-sw-destroyed",
-   "V-sw-zoom"
+   "V-sw-zoom",
+   "V-ch-sr"
   ],
   "scn": null
  },
@@ -426,7 +427,8 @@
    "J-chip-pivot",
    "J-chip-row",
    "J-chip-tip",
-   "J-chip-jump"
+   "J-chip-jump",
+   "J-chip-esc"
   ],
   "scn": [
    "jpanel"
@@ -447,21 +449,6 @@
    "jpanel"
   ]
  },
- "keylimit8": {
-  "file": "manage",
-  "edits": [
-   [
-    "    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 10) return false;",
-    "    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 8) return false;"
-   ]
-  ],
-  "must": [
-   "S-key-valid"
-  ],
-  "scn": [
-   "server"
-  ]
- },
  "nokeyshape": {
   "file": "manage",
   "edits": [
@@ -472,6 +459,21 @@
   ],
   "must": [
    "S-key-shape"
+  ],
+  "scn": [
+   "server"
+  ]
+ },
+ "keylimit8": {
+  "file": "manage",
+  "edits": [
+   [
+    "    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 10) return false;",
+    "    if (!is_array($pairs) || count($pairs) < 1 || count($pairs) > 8) return false;"
+   ]
+  ],
+  "must": [
+   "S-key-valid"
   ],
   "scn": [
    "server"
@@ -682,7 +684,7 @@
   "file": "main",
   "edits": [
    [
-    "            if (!pivotNotesActive() || $('body').hasClass('snapshot-comparison-active')) {\r\n                var olds = gc.querySelectorAll",
+    "            if (!pivotNotesActive() || $(document.body).hasClass('snapshot-comparison-active')) {\r\n                var olds = gc.querySelectorAll",
     "            if (true) {\r\n                var olds = gc.querySelectorAll"
    ]
   ],
@@ -694,7 +696,8 @@
    "C-bands-post",
    "V-bands-rebuilt",
    "R-bands-reveal",
-   "C-bands-away"
+   "C-bands-away",
+   "R-bands-listsel"
   ],
   "scn": [
    "bands"
@@ -716,7 +719,8 @@
    "C-bands-post",
    "V-bands-rebuilt",
    "R-bands-reveal",
-   "C-bands-away"
+   "C-bands-away",
+   "R-bands-listsel"
   ],
   "scn": [
    "bands"
@@ -774,12 +778,13 @@
   "file": "main",
   "edits": [
    [
-    "                if ($('#groupedResultsContainer').is(':visible') && !$('body').hasClass('snapshot-comparison-active')) return revealBandNote(key, warn);",
+    "                if ($('#groupedResultsContainer').is(':visible') && !$(document.body).hasClass('snapshot-comparison-active')) return revealBandNote(key, warn);",
     "                void 0;"
    ]
   ],
   "must": [
-   "R-bands-reveal"
+   "R-bands-reveal",
+   "R-bands-listsel"
   ],
   "scn": [
    "bands"
@@ -1092,7 +1097,8 @@
    "C-ch-open",
    "C-ch-post",
    "C-ch-zero",
-   "C-ch-breakdown"
+   "C-ch-breakdown",
+   "V-ch-sr"
   ],
   "scn": [
    "chbar"
@@ -1442,7 +1448,7 @@
   "file": "css",
   "edits": [
    [
-    "    opacity: 0.6;\r\n    transition: opacity 0.15s ease;",
+    "    opacity: 0.6;\n    transition: opacity 0.15s ease;",
     "    transition: opacity 0.15s ease;"
    ]
   ],
@@ -1459,7 +1465,7 @@
   "file": "css",
   "edits": [
    [
-    ":hover > .journal-chartnote-layer > .journal-chartnote-pin,\r\n.journal-chartnote-pin.is-open { opacity: 1; }",
+    ":hover > .journal-chartnote-layer > .journal-chartnote-pin,\n.journal-chartnote-pin.is-open { opacity: 1; }",
     ".journal-chartnote-pin.is-open { opacity: 1; }"
    ]
   ],
@@ -1474,7 +1480,7 @@
   "file": "css",
   "edits": [
    [
-    ":hover > .journal-chartnote-layer > .journal-chartnote-pin,\r\n.journal-chartnote-pin.is-open { opacity: 1; }",
+    ":hover > .journal-chartnote-layer > .journal-chartnote-pin,\n.journal-chartnote-pin.is-open { opacity: 1; }",
     ":hover > .journal-chartnote-layer > .journal-chartnote-pin { opacity: 1; }"
    ]
   ],
@@ -1505,8 +1511,8 @@
   "file": "css",
   "edits": [
    [
-    "#reportSnippetOutput .journal-chartwhole-btn:hover,\r\n#reportSnippetOutput .journal-chartwhole-btn.is-open {\r\n    border-color",
-    ".journal-chartwhole-btn:hover,\r\n.journal-chartwhole-btn.is-open {\r\n    border-color"
+    "#reportSnippetOutput .journal-chartwhole-btn:hover,\n#reportSnippetOutput .journal-chartwhole-btn.is-open {\n    border-color",
+    ".journal-chartwhole-btn:hover,\n.journal-chartwhole-btn.is-open {\n    border-color"
    ]
   ],
   "must": [
@@ -1520,8 +1526,8 @@
   "file": "css",
   "edits": [
    [
-    "#reportSnippetOutput .journal-chartwhole-btn {\r\n    position: absolute;",
-    ".journal-chartwhole-btn {\r\n    position: absolute;"
+    "#reportSnippetOutput .journal-chartwhole-btn {\n    position: absolute;",
+    ".journal-chartwhole-btn {\n    position: absolute;"
    ]
   ],
   "must": [
@@ -1635,8 +1641,8 @@
   "file": "main",
   "edits": [
    [
-    "                if (!$_cp.data('postInFlight') && (",
-    "                if (("
+    "                else if (!$_cp.data('postInFlight') && !$_cp.data('editId') && (",
+    "                else if (!$_cp.data('editId') && ("
    ]
   ],
   "must": [
@@ -2007,7 +2013,7 @@
   "file": "main",
   "edits": [
    [
-    "        else if (split === 'fy' && (m = /^FY(\\d{2})$/i.exec(s))) { y = 2000 + +m[1]; r = span(y - 1, 7, y, 6); }",
+    "        else if (split === 'fy' && (m = /^FY(\\d{2})$/i.exec(s))) { y = +m[1]; y += y <= 68 ? 2000 : 1900; r = span(y - 1, 7, y, 6); }",
     "        else if (false) { }"
    ]
   ],
@@ -2294,8 +2300,8 @@
   "file": "css",
   "edits": [
    [
-    "    min-width: 22px;\r\n    padding: 0 4px;\r\n    border: 1px solid transparent;",
-    "    min-width: 22px;\r\n    margin: 0;\r\n    padding: 0 4px;\r\n    border: 1px solid transparent;"
+    "    min-width: 22px;\n    padding: 0 4px;\n    border: 1px solid transparent;",
+    "    min-width: 22px;\n    margin: 0;\n    padding: 0 4px;\n    border: 1px solid transparent;"
    ]
   ],
   "must": [
@@ -2872,8 +2878,8 @@
   "file": "css",
   "edits": [
    [
-    "    opacity: 0;\r\n    transition: opacity 0.15s ease;\r\n}\r\n#reportSnippetOutput .journal-chartwhole-btn svg",
-    "    transition: opacity 0.15s ease;\r\n}\r\n#reportSnippetOutput .journal-chartwhole-btn svg"
+    "    opacity: 0;\n    transition: opacity 0.15s ease;\n}\n#reportSnippetOutput .journal-chartwhole-btn svg",
+    "    transition: opacity 0.15s ease;\n}\n#reportSnippetOutput .journal-chartwhole-btn svg"
    ]
   ],
   "must": [

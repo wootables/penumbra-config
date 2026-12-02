@@ -101,7 +101,7 @@ $mutantDefs = [ordered]@{
   'nocaps'      = @{ file = 'main'; edits = @(,@("e.key !== '/' && PNB_SINGLE_KEYS[e.key.toLowerCase()]) {", "e.key !== '/' && PNB_SINGLE_KEYS[e.key]) {")); red = @('K2','K3') }
   'notyping'    = @{ file = 'main'; edits = @(,@('            if (_pnbIsTypingTarget(e.target)) return;                                   // the caret owns the key', '')); red = @('K4') }
   # main.js: the cheat sheet and the two switches
-  'sheetintro'  = @{ file = 'main'; edits = @(,@(' While they are on, each toolbar button names its single key in its tooltip, and Caps Lock makes no difference.', '')); red = @('S1') }
+  'sheetintro'  = @{ file = 'main'; edits = @(,@(' While single keys are on, each toolbar button names its single key in its tooltip, and Caps Lock makes no difference.', '')); red = @('S1') }
   'sheetrow'    = @{ file = 'main'; edits = @(,@("'Dashboards: refresh, help, kiosk, edit, add a tile, settings, pause (single keys)'", "'Dashboards: refresh, home, kiosk, edit, access, settings, pause (single keys)'")); red = @('S2') }
   # (Parentheses around every concatenation: PowerShell's comma binds TIGHTER than +.)
   'nosync1'     = @{ file = 'main'; edits = @(,@(($NL + '            if (window.penumbraSingleKeysSync) window.penumbraSingleKeysSync();   // the "/" badges follow'), '')); red = @('B2') }
@@ -113,7 +113,7 @@ $mutantDefs = [ordered]@{
   'nophsync2'   = @{ file = 'main'; edits = @(,@(($NL + '                if (window.penumbraSearchPlaceholder) window.penumbraSearchPlaceholder();   // and the search box''s "/" hint'), '')); red = @('S3') }
   # penumbra_a11y.js + main.css: the "/" badges
   'noloadsync'  = @{ file = 'a11y'; edits = @(,@(($LF + '    window.penumbraSingleKeysSync();'), '')); red = @('O1') }
-  'noimportant' = @{ file = 'css';  edits = @(,@(('html.pnb-keys-off #openReportListLightbox .repo-search-key {' + $NL + '    display: none !important;'), ('html.pnb-keys-off #openReportListLightbox .repo-search-key {' + $NL + '    display: none;'))); red = @('B2') }
+  'noimportant' = @{ file = 'css';  edits = @(,@(('html.pnb-keys-off #openReportListLightbox .repo-search-key {' + $LF + '    display: none !important;'), ('html.pnb-keys-off #openReportListLightbox .repo-search-key {' + $LF + '    display: none;'))); red = @('B2') }
   'noisclear'   = @{ file = 'css';  edits = @(,@('html.pnb-keys-off #pnlFilterKey:not(.is-clear),', 'html.pnb-keys-off #pnlFilterKey,')); red = @('B3') }
   # penumbra_dashboard.js
   'dashalways'  = @{ file = 'dash'; edits = @(,@('        var on = !!V.shortId && !dashKeysOff();', '        var on = true;')); red = @('D5','D6','D10','D11') }

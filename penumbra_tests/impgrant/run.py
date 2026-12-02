@@ -61,7 +61,7 @@ MUTANTS = {
     'p-create': ([('mi', "        // A NEW import: an admin, or the whole-connection imports grant (impgrant).\n        if (!$impCanCreate) {", "        // A NEW import: an admin, or the whole-connection imports grant (impgrant).\n        if (false) {")], ['P-SV2'], []),
     'p-replacemay': ([('mi', "            if (empty($existing) || !pnbImportMay($existing[0], $isAdmin, $currentUserKey, $userGrants)) {", "            if (empty($existing)) {")], ['P-SV3'], []),
     'p-loadmay': ([('mi', "        if (!pnbImportMay(array('ID' => $id, 'USER_ID' => $meta[0]['USER_ID']), $isAdmin, $currentUserKey, $userGrants)) {", "        if (false) {")], ['P-LD1'], []),
-    'p-qidor': ([('q', "if (!$_ownsImport && !$_importForRpt && !$_importGranted) {", "if (!$_ownsImport && !$_importForRpt) {")], ['P-Q1'], []),
+    'p-qidor': ([('q', "if (!$_ownsImport && !$_importForRpt && !$_importGranted && !$_importByRule) {", "if (!$_ownsImport && !$_importForRpt && !$_importByRule) {")], ['P-Q1'], []),
     'p-admin': ([('ga', "        if (in_array(strtolower($uid), pnb_admin_ids(), true)) {", "        if (false) {")], ['P-A1', 'P-A2'], []),
     'p-validid': ([('ga', "                        if ($conn === 'imports' && !preg_match('/^[0-9]{1,12}$/', $t)) { $err = \"invalid import id '$t' for '$uid'\"; return null; }\n", "")], ['P-V2'], []),
 }

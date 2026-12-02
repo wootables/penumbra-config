@@ -76,7 +76,7 @@ ok(substr_count($mi, 'http_response_code(409);' . "\n" . "            echo json_
 ok(strpos($mi, ':uid') === false, 'R2 no :uid bind (ORA-01745)');
 
 // --- query.php -----------------------------------------------------------------
-ok(strpos($q, "\$_importGranted = penumbraImportGrantCovers(\$userGrants, (int)\$meta['ID']);") !== false && strpos($q, 'if (!$_ownsImport && !$_importForRpt && !$_importGranted) {') !== false,
+ok(strpos($q, "\$_importGranted = penumbraImportGrantCovers(\$userGrants, (int)\$meta['ID']);") !== false && strpos($q, 'if (!$_ownsImport && !$_importForRpt && !$_importGranted && !$_importByRule) {') !== false,   // (2026-12-01, impfix #1) + the report's own imports by rule
    'Q1 the IDOR guard lets a granted import through (and nothing else new)');
 ok(strpos($q, "\$_impGrantOr = is_array(\$_impGrantScope) ? (\" OR ID IN (\" . implode(',', array_map('intval', \$_impGrantScope)) . \")\") : '';") !== false
    && strpos($q, "OR REPORT_ID = :rid\" . \$_impGrantOr . \") \"") !== false && strpos($q, "':isadm' => ((\$isAdmin || \$_impGrantScope === '*') ? 1 : 0),") !== false,

@@ -89,7 +89,8 @@ MUTANTS = {
     # column toggle anyway - redundant by design, must stay GREEN
     'eq-noviewrows': ([("        return n + _pnbFillDisplayedRows();\r\n", "        return n;\r\n")], [], ['show', 'hide']),
     # lazy rows off: the build is eager again - L-boot must notice
-    'eager': ([("                        const _lazyRowsOn = _lazyBuild && _rppAtBuild !== 'all';\r\n", "                        const _lazyRowsOn = false;\r\n")],
+    # (2026-12-01) re-anchored: the flag now also stays on while a pivot is pending (pendingPivotSettings); the mutant still forces it false
+    'eager': ([("                        const _lazyRowsOn = _lazyBuild && (_rppAtBuild !== 'all' || !!pendingPivotSettings);\r\n", "                        const _lazyRowsOn = false;\r\n")],
               ['L-boot'], ['boot']),
     # the plain-text fast path and the positional lookup change nothing but speed - must stay GREEN
     # no overlay: the fill still happens in the reader, the output is identical, but no

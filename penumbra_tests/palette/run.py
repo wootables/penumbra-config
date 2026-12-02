@@ -444,7 +444,8 @@ MUTANTS = {
     'q-localtier': ([('pal', "reportTier(q, s ? s.r : h.r)", "reportTier(q, h.r)")], ['L-psrank-mergeOrder'], ['psrank']),
     'q-asciiword': ([('pal', "return /[0-9]/.test(c) || c.toLowerCase() !== c.toUpperCase();", "return /[a-z0-9]/.test(c);")], ['L-psrank-accentWord'], ['psrank']),
     # --- the module: availability never read (every entry available)
-    'b-noavail': ([('pal', "availNow[e.id] = e.pick === 'column' ? (headers().length ? true : 'No table is loaded') : e.avail();", "availNow[e.id] = true;")],
+    # (2026-12-01) re-anchored: the column rows' reason now reads 'The pivot has its own header menu' inside a pivot; the mutant still makes every entry available
+    'b-noavail': ([('pal', "availNow[e.id] = e.pick === 'column' ? (headers().length ? true : (pivotOn() ? 'The pivot has its own header menu' : 'No table is loaded')) : e.avail();", "availNow[e.id] = true;")],
                   ['L-pmain-greyReason', 'L-pmain-greyWhenTyped'], ['pmain']),
     # Tab leaves the box (no section step, no focusin guard)
     'b-tabout': ([('pal', "        if (k === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); sectionStep(e.shiftKey ? -1 : 1); return; }\n", ""),
@@ -482,7 +483,8 @@ MUTANTS = {
                   ['L-pmain-sheetRow'], ['pmain']),
     # --- (round 2) the icons: a toolbar entry without its twin; a twin that is another control's; twins drawn as nothing
     'i-notwin': ([('pal', "{ id: 'download', label: 'Download the report data', sub: 'Excel, PDF, CSV, TSV, JSON', keys: ['Ctrl', 'Shift', 'D'], icon: { twin: 'downloadBtn', use: 'pnbi-download' },", "{ id: 'download', label: 'Download the report data', sub: 'Excel, PDF, CSV, TSV, JSON', keys: ['Ctrl', 'Shift', 'D'], icon: { use: 'pnbi-download' },")], ['S-iconsTwin'], []),
-    'i-othertwin': ([('pal', "{ id: 'pivot', label: 'Pivot table builder', keys: ['Ctrl', 'Shift', 'P'], icon: { twin: 'pivotBtn', use: 'pnbi-pivot' },", "{ id: 'pivot', label: 'Pivot table builder', keys: ['Ctrl', 'Shift', 'P'], icon: { twin: 'visualizeBtn', use: 'pnbi-visualize' },")], ['S-iconsTwin', 'L-pmain-iconsTwin'], ['pmain']),
+    # (2026-12-01) re-anchored: the Pivot builder's shortcut is Alt+Shift+P now (was Ctrl+Shift+P); the twin swap is unchanged
+    'i-othertwin': ([('pal', "{ id: 'pivot', label: 'Pivot table builder', keys: ['Alt', 'Shift', 'P'], icon: { twin: 'pivotBtn', use: 'pnbi-pivot' },", "{ id: 'pivot', label: 'Pivot table builder', keys: ['Alt', 'Shift', 'P'], icon: { twin: 'visualizeBtn', use: 'pnbi-visualize' },")], ['S-iconsTwin', 'L-pmain-iconsTwin'], ['pmain']),
     'i-nodraw': ([('pal', "        if (ic.twin) { var t = twinSvg(ic.twin); if (t) { return t; } }\n", "")], ['L-pmain-iconsTwin'], ['pmain']),
     # --- (round 2b) a key dispatched on the window throws in the handler
     'w-winkey': ([('pal', "var k = e.key, inBox = (e.target && typeof e.target === 'object' && e.target.nodeType === 1) ? ui.box.contains(e.target) : false;", "var k = e.key, inBox = ui.box.contains(e.target);")], ['L-pmain-windowKey'], ['pmain']),
@@ -647,7 +649,8 @@ MUTANTS = {
     'v-colstrip': ([('pal', "            if (thByName(v) || thByName(v.split(' ')[0])) { return null; }   // a column named FILTER / SEARCH / FIND / WHERE: its name, not a verb\n", "")], ['L-pverb-colNameKept'], ['pverb']),
     # --- (round 21) the draft posted; the draft dropped; the dialog's Send pressed; the dialog's check dropped; chips put in
     # past the dialog's tokenizer; your view not ticked; the address reaching the misses log
-    'n-autopost': ([('journal', "        compose: function (text) { open(); if (mentionMf && typeof mentionMf.setText === 'function') { mentionMf.setText(text || ''); } },\n", "        compose: function (text) { open(); if (mentionMf && typeof mentionMf.setText === 'function') { mentionMf.setText(text || ''); } setTimeout(postNote, 300); },\n")], ['L-pnote-notPosted'], ['pnote']),
+    # (2026-12-01) re-anchored: compose() now keeps a draft already in the composer (palsweep); the mutant still adds the auto-post, setTimeout(postNote, 300)
+    'n-autopost': ([('journal', "        compose: function (text) { open(); if (mentionMf && typeof mentionMf.setText === 'function') { var cur = String(composerText() || '').trim(); text = String(text || ''); mentionMf.setText((cur && text && cur.indexOf(text) < 0) ? cur + ' ' + text : (text || cur)); } },\n", "        compose: function (text) { open(); if (mentionMf && typeof mentionMf.setText === 'function') { var cur = String(composerText() || '').trim(); text = String(text || ''); mentionMf.setText((cur && text && cur.indexOf(text) < 0) ? cur + ' ' + text : (text || cur)); } setTimeout(postNote, 300); },\n")], ['L-pnote-notPosted'], ['pnote']),
     'n-noprefill': ([('pal', "run: function () { close(true); setTimeout(function () { journalCompose(text); }, 0); } });", "run: function () { close(true); setTimeout(function () { journalCompose(''); }, 0); } });")], ['L-pnote-journalPrefilled'], ['pnote']),
     'p-eager': ([('pal', "            if (lazy) { availNow[e.id] = true; }\n", "            if (lazy) { try { availNow[e.id] = e.avail(); } catch (err) { availNow[e.id] = 'Not available right now'; } }\n"),
                  ('pal', "                avail: true, run: function () { var k = act('copy-other'); if (k && k.run && !k.disabled) { k.run(); } else { toast('Copy is not offered for this column'); } } });   // (round 24b) no menu build per keystroke\n",
@@ -677,7 +680,8 @@ MUTANTS = {
 # (2026-10-27, fltmenu) phlcol reshaped: Highlight...'s old row mutants have nothing to turn red; the rows' and the keywords'
 MUTANTS = {k: v for k, v in MUTANTS.items() if 'phlcol' not in v[2]}
 MUTANTS['pf-rowbounds'] = ([('pal', "'cellAtLeast', 'cellAtMost', 'cellCopy', 'copyRow', 'copyNestedTable', 'addNote'].indexOf", "'cellCopy', 'copyRow', 'copyNestedTable', 'addNote'].indexOf")], ['L-prow-rowBounds'], ['prow'])
-MUTANTS['pf-hlkw'] = ([('pal', "kw: 'format summary shading links filter split delimiter highlight colour color conditional rule cells rows header', pick: 'column' },", "kw: 'format summary shading links', pick: 'column' },")], ['L-phlcol-hlFindsOptions', 'L-phlcol-splitFindsOptions'], ['phlcol'])   # (re-aimed 2026-11-02, cfsplit)
+# (2026-12-01) re-anchored: Column options' keywords grew 'sort order custom order fiscal months sequence'; the mutant still drops only the old words (filter split delimiter highlight colour color conditional rule cells rows header)
+MUTANTS['pf-hlkw'] = ([('pal', "kw: 'format summary shading links filter split delimiter highlight colour color conditional rule cells rows header sort order custom order fiscal months sequence', pick: 'column' },", "kw: 'format summary shading links sort order custom order fiscal months sequence', pick: 'column' },")], ['L-phlcol-hlFindsOptions', 'L-phlcol-splitFindsOptions'], ['phlcol'])   # (re-aimed 2026-11-02, cfsplit)
 MUTANTS['pf-hlrow'] = ([('pal', "        { id: 'col:freeze', label: 'Freeze up to this column...',", "        { id: 'col:highlight', label: 'Highlight...', act: 'highlight', icon: { pal: 'highlight' }, kw: 'highlight', pick: 'column' },\n        { id: 'col:freeze', label: 'Freeze up to this column...',")], ['L-phlcol-hlGone'], ['phlcol'])
 NEW = NEW | {'L-prow-rowBounds', 'L-phlcol-hlGone', 'L-phlcol-hlFindsOptions', 'S-copyRowHelp'}   # (2026-10-27, fltmenu; S-copyRowHelp: the rows' help line names the new ones)
 NEW = NEW - {'L-prow-rowBounds', 'L-phlcol-hlGone', 'L-phlcol-hlFindsOptions', 'S-copyRowHelp'}   # (fltmenu is LIVE since 5eae534, 2026-10-27)

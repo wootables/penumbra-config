@@ -145,7 +145,7 @@
 #       prefilterrow main.js's on-load pre-filters ignore a leading __ROW
 #       flatnest     the flat search's ONE column list (box, pre-filters, router) loses them
 #       phpnest      penumbra_search.php reads nested columns from the first row only
-#       phpnestall   penumbra_search.php reads them from every row, not the first 10
+#       phpnestall   (retired 2026-12-01: equivalent since jsonsweep N2 / B3, see the mutant table)
 #       phpengine    the PHP engine reads the first row while its router reads 10
 #       sbnested     the dashboard's builder is offered no nested columns
 #       sbnestvals   a data tile's nested column gets no value list
@@ -323,8 +323,10 @@ $mutants = @{
   'prefilter'    = @('main', 'const cols = penumbraFlatSearchColumns(names);', 'const cols = names.concat([''#'']);')
   'prefilterrow' = @('main', 'const rowMatch = /^__ROW\s+/i.test(q);', 'const rowMatch = false;')
   'flatnest'     = @('main', 'buildVirtualColumnNames().forEach(vc => { if (!all.some(c => c.toUpperCase() === vc)) all.push(vc); });', '/* mutant: no nested names */')
-  'phpnest'      = @('search', 'if ($n >= 5000 || ($n >= 10 && $names)) {', 'if ($n >= 1) {')   # (2026-11-17) re-anchored: nestsample parity
-  'phpnestall'   = @('search', 'if ($n >= 5000 || ($n >= 10 && $names)) {', 'if (false) {')
+  'phpnest'      = @('search', 'if ($n >= 5000 || ($n >= 10 && $names && !$pending && !$blank)) {', 'if ($n >= 1) {')   # (2026-11-17) re-anchored: nestsample parity; (2026-12-01) again: !$pending && !$blank
+  # (2026-12-01) 'phpnestall' retired: since jsonsweep N2 / B3 the rows past 10 are read only for the columns still
+  # pending or blank ($all), so taking the break out ('if (false) {') changes cost, never the names. The corpus case
+  # "...and no further" is held by that gating and stays green under it: an equivalent mutant.
   'phpengine'    = @('search', 'foreach (_search_virtual_column_names($sampleRows) as $vColName) {', 'foreach (_search_virtual_column_names(array_slice($sampleRows, 0, 1)) as $vColName) {')
   'sbnested'     = @('dash', 'buildVirtualColumnNames: function () { return builderNestedColumns(); },', 'buildVirtualColumnNames: function () { return []; },')
   'sbnestvals'   = @('dash', 'vals = nested ? rowNestedValues(rows, name) : rowValues(rows, name);', 'vals = rowValues(rows, name);')
@@ -333,8 +335,9 @@ $mutants = @{
   'jsjournal'    = @('main', '_pnbDashRouted = penumbraRouteDashSearch(p.dsearch, penumbraFlatSearchColumns(cols));', '_pnbDashRouted = penumbraRouteDashSearch(p.dsearch, cols.concat([''#''], buildVirtualColumnNames()));')
   'rerunoff'     = @('main', 'if (!pend.length || !penumbraSearchNamesJournal(query)) return;', 'return;')
   'jpending'     = @('main', '_jDataPending.push(xhr);', '/* mutant: journal fetches not tracked */')
-  'phpresolver'  = @('index', 'php_apply_search_filter($response[''data''], ''standard'', $_dsRouted[''text''], null, $journal_toggle_resolver);', 'php_apply_search_filter($response[''data''], ''standard'', $_dsRouted[''text'']);')
-  'phpsearchres' = @('index', 'php_apply_search_filter($response[''data''], ''standard'', (string)$_GET[''search''], null, $journal_toggle_resolver);', 'php_apply_search_filter($response[''data''], ''standard'', (string)$_GET[''search'']);')
+  # (2026-12-01) re-anchored: the calls carry their own resolver variable and the number lists now
+  'phpresolver'  = @('index', 'php_apply_search_filter($response[''data''], ''standard'', $_dsRouted[''text''], null, $pnbNoSignResolver, $pnbNumsIn, $pnbNumsOut);', 'php_apply_search_filter($response[''data''], ''standard'', $_dsRouted[''text''], null, null, $pnbNumsIn, $pnbNumsOut);')
+  'phpsearchres' = @('index', 'php_apply_search_filter($response[''data''], ''standard'', (string)$_GET[''search''], null, $pnbSearchResolver, $pnbNumsIn, $pnbNumsOut);', 'php_apply_search_filter($response[''data''], ''standard'', (string)$_GET[''search''], null, null, $pnbNumsIn, $pnbNumsOut);')
   'jresolverret' = @('journal', '$out[''resolver''] = $resolver;', '/* mutant: no resolver returned */')
   'acoff'        = @('dash', 'sb.attachFilterAutocomplete(''#dashSearchInput'', {', '(function () {})(''#dashSearchInput'', {')
   'acescape'     = @('dash', 'if ((e.key === ''Enter'' || e.key === ''Escape'') && e.isDefaultPrevented()) { return; }', '/* mutant: the box ignores the suggestion list */')
@@ -382,7 +385,7 @@ $mutants = @{
   'ctlblankedit' = @('dash', 'if ($r.find(''.teCtlBlank'').is('':checked'')) { bits.push(''blank''); }', '/* mutant: blank not saved */')
   'kiosklink'    = @('dash', 'if (kioskLink) { enterKioskMode(true); armKioskGestureFullscreen(); }   // its own scheduleAutoRefresh, with the kiosk interval', 'if (false) { }')
   'kioskgesture' = @('dash', 'try { var p = document.documentElement.requestFullscreen(); if (p && p.catch) { p.catch(function () { }); } } catch (err) { }', '/* mutant: never asks */')
-  'kioskesc'     = @('dash', 'if (e.key === ''Escape'' && KIOSK && !document.fullscreenElement && !$(''#dashOverlay'').length) { exitKioskMode(); }', '/* mutant: Esc ignored */')
+  'kioskesc'     = @('dash', 'if (e.key === ''Escape'' && KIOSK && !document.fullscreenElement && !$(''#dashOverlay'').length && !(window.PenumbraPalette && typeof PenumbraPalette.isOpen === ''function'' && PenumbraPalette.isOpen())) { exitKioskMode(); }', '/* mutant: Esc ignored */')   # (2026-12-01) re-anchored: palsweep 36
   'kioskframe'   = @('dash', 'd.addEventListener(''click'', kioskGesture, true);', '/* mutant: no frame listeners */')
   'ctlcountsrc'    = @('dash', 'else if (k !== key) { return null; }   // the column spans reports: one number could not mean anything', 'else if (false) { return null; }')
   'ctlcountothers' = @('dash', 'var text = T.strip.compose(others, spec.fields), rows = null;', 'var text = '''', rows = null;')

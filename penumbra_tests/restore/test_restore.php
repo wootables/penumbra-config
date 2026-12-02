@@ -970,7 +970,13 @@ $SCENARIOS['SEC an undelete cannot add a table the report never used'] = array(
         eq($resp['status'], 'error', 'sec extra-table undelete: refused');
         eq(fx_writes(), 0, 'sec extra-table undelete: nothing written');
         ok(strpos($resp['message'], 'PS_PERSONAL_DATA') !== false, 'sec extra-table undelete: names the new table');
-        ok(strpos($resp['message'], 'AWARD') === false, 'sec extra-table undelete: the report\'s own table is not blocked');
+        // (2026-12-01) the saved-SQL rule is on 'enforce': a state that is not the deleted report's own is the
+        // caller's SQL, so every table it reads needs an SQL grant - the report's own table is named too
+        if (penumbraSavedSqlMode() === 'enforce') {
+            ok(strpos($resp['message'], 'AWARD') !== false, 'sec extra-table undelete: under enforce the changed SQL is the caller\'s own, AWARD included');
+        } else {
+            ok(strpos($resp['message'], 'AWARD') === false, 'sec extra-table undelete: the report\'s own table is not blocked');
+        }
     }
 );
 
@@ -1014,8 +1020,16 @@ $SCENARIOS['SEC a rollback within the live report\'s own tables succeeds'] = arr
     'in' => payload('UPDATE', array('state_data' => array('query' => 'SELECT * FROM AWARD WHERE 1=1'))),
     'user' => $OWNER, 'admin' => false, 'grants' => $NOGRANTS,
     'check' => function ($resp) {
-        eq($resp['status'], 'success', 'sec in-scope rollback: success');
-        eq(fx_count('UPDATE'), 1, 'sec in-scope rollback: written');
+        // (2026-12-01) under 'enforce' a restore that CHANGES the SQL needs the restorer's own SQL grant, even
+        // over the report's own tables (this owner has none): refused, nothing written
+        if (penumbraSavedSqlMode() === 'enforce') {
+            eq($resp['status'], 'error', 'sec in-scope rollback: changed SQL is refused under enforce');
+            eq(fx_count('UPDATE'), 0, 'sec in-scope rollback: nothing written');
+            ok(strpos($resp['message'], 'AWARD') !== false, 'sec in-scope rollback: names the table');
+        } else {
+            eq($resp['status'], 'success', 'sec in-scope rollback: success');
+            eq(fx_count('UPDATE'), 1, 'sec in-scope rollback: written');
+        }
     }
 );
 

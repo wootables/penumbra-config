@@ -154,6 +154,9 @@ function pnb_build_core($src, $destFile, $mutant, $mutant2 = false) {
 
 $CORE = sys_get_temp_dir() . '/pnb_presets_core_' . getmypid() . ($MUTANT ? '_mut' : '') . ($MUTANT2 ? '_mut2' : '') . '.php';
 $hit  = pnb_build_core($SRC_EP, $CORE, $MUTANT, $MUTANT2);
+// (2026-12-01, grantfix8) the lock check (penumbraPresetsLocked) asks penumbra_api.php, which the core in the temp
+// folder cannot find beside itself: load the app's copy first (a plain function library).
+require_once $APP . '\\penumbra_api.php';
 
 echo "Patched manage_presets.php\n";
 eq($hit['require'], 2, 'harness: both require lines stripped');
@@ -651,7 +654,9 @@ list($c, $r) = run('list', 'reader1', false, array(), array('report_id' => 'awds
 eq(dig($r, 'sharing'), false, 'sharing: an empty state -> off');
 FakeDb::setState(101, '{"encrypted":true,"content":"abc"}');
 list($c, $r) = run('list', 'reader1', false, array(), array('report_id' => 'awdspon'));
-eq(dig($r, 'sharing'), false, 'sharing: an ENCRYPTED state is opaque -> authors only');
+// (2026-12-01) grantfix7 #19: a sealed state with no password check is locked for a viewer, so the list is refused
+eq($c, 403, 'sharing: an ENCRYPTED state with no access check is locked for a reader');
+eq(dig($r, 'error_code'), 'locked', 'sharing: ...as a password lock');
 FakeDb::setState(101, '{not json');
 list($c, $r) = run('list', 'reader1', false, array(), array('report_id' => 'awdspon'));
 eq(dig($r, 'sharing'), false, 'sharing: a state that will not decode fails CLOSED');
@@ -659,8 +664,11 @@ FakeDb::setState(101, 'THROW');
 list($c, $r) = run('list', 'reader1', false, array(), array('report_id' => 'awdspon'));
 // (2026-11-30, grantfix6 #R5) a viewer's list now asks first whether the report is password-protected and unlocked
 // (penumbraPresetsLocked); a state that cannot be read counts as locked, so the list is refused, not served.
-eq($c, 403, 'sharing: a failed state read refuses a reader\'s list (it cannot be told from a locked report)');
-eq(dig($r, 'error_code'), 'locked', 'sharing: ...and fails CLOSED');
+// (2026-12-01, grantfix8) still refused, but as 503 state_unreadable with a try-again message, not as a password lock
+eq($c, 503, 'sharing: a failed state read refuses a reader\'s list (it cannot be told from a locked report)');
+eq(dig($r, 'error_code'), 'state_unreadable', 'sharing: ...and fails CLOSED, said as a failed check');
+eq(dig($r, 'data'), null, 'sharing: ...with no rows');
+eq(strpos((string)dig($r, 'message'), 'password') === false, true, 'sharing: ...and the message does not claim a password');
 FakeDb::setState(101, FakeDb::SHARING_ON);
 list($c, $r) = run('list', 'owner1', false, array(), array('report_id' => 'awdspon'));
 eq(dig($r, 'can_manage'), true, 'sharing: the owner manages every shared preset');

@@ -368,7 +368,8 @@ $fnResolver = lift_function($SHARED, 'resolveImportDataTags');
 // lane-engaged assertions below are the backstop for exactly that.
 eval(lift_class($SHARED, 'PenumbraClobBind'));
 foreach (array('extractSubqueryTags', 'penumbraTagCloseAt', 'penumbraSubqueryTagFields', 'penumbraOracleLiteralBody', 'penumbraUtf8SafeCut', 'penumbraNormalizeUtf8',
-               'penumbraSubqueryTransportPref', 'penumbraByteSafeChunks', 'penumbraBuildOracleJsonRowset') as $h) {
+               'penumbraSubqueryTransportPref', 'penumbraByteSafeChunks', 'penumbraBuildOracleJsonRowset',
+               'penumbraImportAutoQuoteIsColumn') as $h) {   // (2026-12-01, impfix #2) the auto-quote pass asks it
     eval(lift_function($SHARED, $h));
 }
 foreach (array('penumbraImportColumnIsNumeric', 'penumbraNumToSql') as $h) {
@@ -732,8 +733,9 @@ ok(strpos($ambSql, 'AS "id"') !== false && strpos($ambSql, 'AS "ID"') !== false,
 echo "=== TARGETED MUTANT: restore the unconditional uppercase rewrite ===\n";
 
 $mutAlias = str_replace(
-    '? \'"\' . str_replace(\'"\', \'""\', $colCanonical[$ck]) . \'"\'',
-    '? \'"\' . strtoupper($m[1]) . \'"\'',
+    // (2026-12-01, impfix #2) the callback's last line now (it asks penumbraImportAutoQuoteIsColumn first)
+    'return \'"\' . str_replace(\'"\', \'""\', $colCanonical[$ck]) . \'"\';',
+    'return \'"\' . strtoupper($m[1][0]) . \'"\';',
     $fnResolver, $mutAliasCount
 );
 ok($mutAliasCount === 1,       'MUTANT: the bare-reference rewrite was located and replaced');

@@ -121,7 +121,7 @@ $mFloor    = '.view-options-grid {' + $C + '    display: grid;' + $C + '    grid
 $mAutoRows = '    grid-auto-rows: 1fr;' + $C
 $mFloor190 = '.view-options-grid {' + $C + '    display: grid;' + $C + '    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));'
 $mContainer = '    container: pnb-vo-eu / inline-size;' + $C
-$m7col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }' + $C
+$m7col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }' + $C   # (2026-12-01) 8 columns since the fifteenth card
 $m5col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }' + $C
 $mSpan4    = '    .view-options-eu > .view-options-grid > .view-option-item:last-child:nth-child(4n+1) { grid-column: 1 / -1; }' + $C
 $m4col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }' + $C
@@ -132,7 +132,7 @@ $mHeaderH  = $L + '                        Header Layout' + $L + '              
 $mutantDefs = [ordered]@{
   'nocontents'      = @{ target = 'css'; edits = @(,@($mContents, $mBlock)); red = @('W3', 'C3', 'D3', 'W10') }
   # (13 cards) below 1760px the container rules decide the columns, so the floor shows only where auto-fit rules.
-  'floor190'        = @{ target = 'css'; edits = @(,@($mFloor, $mFloor190)); red = @('N2317', 'N1896') }   # (2026-11-29) 14 cards: 1896 is the one-row edge
+  'floor190'        = @{ target = 'css'; edits = @(,@($mFloor, $mFloor190)); red = @('N2317', 'N2032') }   # (2026-11-29) 14 cards: 1896 is the one-row edge
   # With NO container rules, plain auto-fit happens to give the same balanced
   # rows at 535 / 400 / 399px (3, 3, 2 columns), so those widths stay green
   # there - an equivalent case, not a gap: no3col / no2col pin those two rules,
@@ -196,8 +196,9 @@ function Test-Static([string]$idx) {
     $gridFirst = [regex]::IsMatch($blk, '^<div class="view-options-eu">\s*<div class="view-options-grid">')
   }
   # (2026-11-29) c496930 (2026-11-28) added the Watermark card "after Bare Header": fourteen cards, Watermark last.
-  $want = 'Search,Snapshots,Email,Grouping,Clipboard,Export,Pivot,Viz,Pagination,Journal,PresetSharing,Columns,BareHeader,Watermark'
-  $out += [pscustomobject]@{ id = 'S2'; name = 'the End-User grid sits in .view-options-eu (the container its columns query) with the 14 cards in order (Search Bar first, Preset Sharing after Report Journal, Watermark after Bare Header)'; pass = $gridFirst -and (($ids -join ',') -eq $want); detail = "wrapper@$eu gridFirst=$gridFirst ids=$($ids -join ',')" }
+  # (2026-12-01, addrowsopt) Add Rows after Column Organization: fifteen cards.
+  $want = 'Search,Snapshots,Email,Grouping,Clipboard,Export,Pivot,Viz,Pagination,Journal,PresetSharing,Columns,AddRows,BareHeader,Watermark'
+  $out += [pscustomobject]@{ id = 'S2'; name = 'the End-User grid sits in .view-options-eu (the container its columns query) with the 15 cards in order (Search Bar first, Preset Sharing after Report Journal, Add Rows after Column Organization, Watermark after Bare Header)'; pass = $gridFirst -and (($ids -join ',') -eq $want); detail = "wrapper@$eu gridFirst=$gridFirst ids=$($ids -join ',')" }
   $card = [regex]::Match($idx, '(?s)<div class="view-option-item"><label><input type="checkbox" id="viewOptionBareHeader">.*?</label></div>')
   $oldSpot = $idx.Contains('header-bare-option')
   # (2026-11-29) c496930: Bare Header is now followed by the Watermark card (the grid's last, on by default).
@@ -245,13 +246,15 @@ function Invoke-Browser([string]$idxText, [string]$cssText, [bool]$shot) {
   # only below 1760 (13 cards' width), so 1760 wants 7 + 7 by the grid's own rule ("never a lone card") and gets 13 + 1:
   # REPORTED as an app bug, not written in here. 1896 is the new narrowest one-row width (NW's Export/Download wrap moves there). Layout radios: csmine (34734b8, 2026-11-25) took Custom Sort Orders out
   # of the split row, so the Layout column is a half, not a third: one row down to 807px, Split under the two to 536px.
-  $widths = [ordered]@{ '2317' = '14|1'; '1896' = '14|1'; '1760' = '7,7|1'; '1759' = '7,7|1'; '1600' = '7,7|1'; '1293' = '7,7|1'; '1168' = '7,7|1'; '1167' = '7,7|1'; '944' = '7,7|1'; '943' = '5,5,4|1'; '808' = '5,5,4|1'; '807' = '5,5,4|1'; '672' = '5,5,4|2'; '671' = '4,4,4,2|2'; '536' = '4,4,4,2|2'; '535' = '3,3,3,3,2|2'; '400' = '3,3,3,3,2|3'; '399' = '2,2,2,2,2,2,2|3' }
+  # (2026-12-01, addrowsopt) Fifteen (Add Rows): one row from 2032px (15 x 128 + 14 x 8), 8 + 7 down to 1080px (8 x 128 + 7 x 8),
+  # 5 + 5 + 5 down to 672, 4 + 4 + 4 + 3, 3 x 5, and 2 x 7 with the fifteenth spanning its row.
+  $widths = [ordered]@{ '2317' = '15|1'; '2032' = '15|1'; '2031' = '8,7|1'; '1760' = '8,7|1'; '1759' = '8,7|1'; '1600' = '8,7|1'; '1293' = '8,7|1'; '1168' = '8,7|1'; '1167' = '8,7|1'; '1080' = '8,7|1'; '1079' = '5,5,5|1'; '943' = '5,5,5|1'; '808' = '5,5,5|1'; '807' = '5,5,5|1'; '672' = '5,5,5|2'; '671' = '4,4,4,3|2'; '536' = '4,4,4,3|2'; '535' = '3,3,3,3,3|2'; '400' = '3,3,3,3,3|3'; '399' = '2,2,2,2,2,2,2,1|3' }
   foreach ($w in $widths.Keys) {
     $parts = $widths[$w].Split('|')
     $q = "phase=width&w=$w&rows=$($parts[0])&lrows=$($parts[1])&theme=theme-hello-kitty"
-    if ($w -eq '1896') { $q += '&wbr=1' }   # the narrowest one-row cards: Export/Download wraps there (1760 for 13 cards; 2026-11-29)
+    if ($w -eq '2032') { $q += '&wbr=1' }   # the narrowest one-row cards: Export/Download wraps there (1760 for 13 cards; 2026-11-29)
     if ($w -eq '1293') { $q += '&sub1=1' }
-    if ($w -eq '944') { $q += '&cb=1' }   # the narrowest 7-column cards: titles wrap there
+    if ($w -eq '1080') { $q += '&cb=1' }   # the narrowest 7-column cards: titles wrap there
     [void]$cases.Add(@{ name = "w$w"; query = $q })
   }
   [void]$cases.Add(@{ name = 'input'; query = 'phase=input&w=1677&theme=theme-hello-kitty' })

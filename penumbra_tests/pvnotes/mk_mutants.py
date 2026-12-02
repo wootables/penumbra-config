@@ -7,6 +7,7 @@ import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 base = sys.argv[1] if len(sys.argv) > 1 else r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 FILES = {'main': 'js\\main.js', 'journal': 'js\\penumbra_journal.js', 'manage': 'manage_journal.php', 'css': 'css\\main.css'}
+NL = '\n'   # (2026-12-01) css\main.css is LF now (it was CRLF): the css mutants below use NL
 CR = '\r\n'   # main.js is CRLF; penumbra_journal.js and manage_journal.php are LF
 
 # (2026-10-26, splitviz) the dd1* drill mutants and dx1presetprobe re-anchored: splitviz moved those sites onto
@@ -23,7 +24,8 @@ M = {
     'nosummary': ('main', [('                if (sumKey !== null) {' + CR + '                    parts = sumKey.split(PV_SEP);',
                             '                if (sumKey !== null) { continue;' + CR + '                    parts = sumKey.split(PV_SEP);')], None),
     # a Top-N (Other) row takes a note
-    'noother': ('main', [('                if (parts[i] === PV_OTHER) { pairs = null; break; }', '                if (false) { pairs = null; break; }')], None),
+    # (2026-12-01) re-anchored: the line grew pvsweep4's empty / over-200-byte token tests; the mutant still takes out only the PV_OTHER test
+    'noother': ('main', [("                if (parts[i] === PV_OTHER || _pvsw4Tk === '' ||", "                if (false || _pvsw4Tk === '' ||")], None),
     # side-by-side: every label cell gets an icon, not just the row's first
     'flatall': ('main', [('                    } else if (lvl === 0) {' + CR + '                        stampPivotCell(td, parts, toks, false, counts);',
                           '                    } else if (true) {' + CR + '                        stampPivotCell(td, parts, toks, false, counts);')], None),
@@ -31,7 +33,8 @@ M = {
     'counttext': ('main', [("                + '<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path></svg>'" + CR + "                + '</button>';" + CR + "        }" + CR + "        // The icon goes FIRST",
                             "                + '<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path></svg>'" + CR + "                + (n ? n : '') + '</button>';" + CR + "        }" + CR + "        // The icon goes FIRST")], None),
     # Copy as HTML / the email embed / print keep the icon
-    'nostriphtml': ('main', [("                    $tdClone.find('.pivot-collapse-toggle, .journal-pvnote-btn').remove();", "                    $tdClone.find('.pivot-collapse-toggle').remove();")], None),
+    # (2026-12-01) re-anchored: the line is 4 spaces shallower now (indent only; same strip removed)
+    'nostriphtml': ('main', [("                $tdClone.find('.pivot-collapse-toggle, .journal-pvnote-btn').remove();", "                $tdClone.find('.pivot-collapse-toggle').remove();")], None),
     # EQUIVALENT by design: the count is CSS content and the svg has no text, so the
     # XLSX/array text reader would read the same without its strip
     'eq-nostriparray': ('main', [(".find('.sort-icon, .col-sort-icon, .pivot-collapse-toggle, .journal-pvnote-btn').remove()", ".find('.sort-icon, .col-sort-icon, .pivot-collapse-toggle').remove()")], []),
@@ -92,7 +95,8 @@ M = {
     # round 4: the replies deleted with a thread leave no copy in the audit row
     'noauditreplies': ('manage', [("        if ($replies) $before['REPLIES'] = $replies;", '        // (no replies in the audit)')], None),
     # round 5: the band pass always strips - no band icons
-    'nobandpaint': ('main', [("            if (!pivotNotesActive() || $('body').hasClass('snapshot-comparison-active')) {" + CR + "                var olds = gc.querySelectorAll",
+    # (2026-12-01) re-anchored: the guard reads $(document.body) now, not $('body')
+    'nobandpaint': ('main', [("            if (!pivotNotesActive() || $(document.body).hasClass('snapshot-comparison-active')) {" + CR + "                var olds = gc.querySelectorAll",
                               "            if (true) {" + CR + "                var olds = gc.querySelectorAll")], None),
     # round 5: the observer waits for a key again - a regroup's new bands stay bare
     'bandgate': ('main', [('            if (!toggleActive() && !rowNotesActive() && !pivotNotesActive()) return; // band icons need no key', '            if (!toggleActive() && !rowNotesActive()) return;')], None),
@@ -103,7 +107,8 @@ M = {
     # round 5: a band's card checks the pivot's visibility - it closes at once
     'bandhost': ('main', [("                : (c.host === 'group')", '                : (false)')], None),
     # round 5: the journal panel's jump ignores the grouped view
-    'bandreveal': ('main', [("                if ($('#groupedResultsContainer').is(':visible') && !$('body').hasClass('snapshot-comparison-active')) return revealBandNote(key, warn);", '                void 0;')], None),
+    # (2026-12-01) re-anchored: the guard reads $(document.body) now, not $('body')
+    'bandreveal': ('main', [("                if ($('#groupedResultsContainer').is(':visible') && !$(document.body).hasClass('snapshot-comparison-active')) return revealBandNote(key, warn);", '                void 0;')], None),
     # a reply to a pivot note lands as a report note
     # (re-anchored at round 11: the line takes a chart's scope too)
     'noreplyscope': ('manage', [("                $scope        = ($prow['SCOPE'] === 'row' || $prow['SCOPE'] === 'pivot' || $prow['SCOPE'] === 'chart') ? $prow['SCOPE'] : 'report';",
@@ -203,19 +208,19 @@ M = {
     # the marker's own size not measured
     'cv3size': ('main', [('        for (var m = 0; m < pins.length; m++) sizes.push({ w: (pins[m].offsetWidth || 24) / (sx || 1), h: (pins[m].offsetHeight || 14) / (sy || 1) });', '        for (var m = 0; m < pins.length; m++) sizes.push({ w: 0, h: 0 });')], ['V-ch-pin', 'V-ch-pin-offset', 'V-cv-nolabel', 'V-cv-nopin', 'V-cv-area', 'V-cv-inside', 'V-cv-past']),
     # full strength at rest
-    'cv3quiet': ('css', [('    opacity: 0.6;' + CR + '    transition: opacity 0.15s ease;', '    transition: opacity 0.15s ease;')], ['V-cv-quiet', 'V-cv-hover', 'V-cv-open']),
+    'cv3quiet': ('css', [('    opacity: 0.6;' + NL + '    transition: opacity 0.15s ease;', '    transition: opacity 0.15s ease;')], ['V-cv-quiet', 'V-cv-hover', 'V-cv-open']),
     # pointing at the chart does not bring its markers up
-    'cv3hover': ('css', [(':hover > .journal-chartnote-layer > .journal-chartnote-pin,' + CR + '.journal-chartnote-pin.is-open { opacity: 1; }', '.journal-chartnote-pin.is-open { opacity: 1; }')], ['V-cv-hover']),
+    'cv3hover': ('css', [(':hover > .journal-chartnote-layer > .journal-chartnote-pin,' + NL + '.journal-chartnote-pin.is-open { opacity: 1; }', '.journal-chartnote-pin.is-open { opacity: 1; }')], ['V-cv-hover']),
     # the open card's marker as quiet as the rest
-    'cv3open': ('css', [(':hover > .journal-chartnote-layer > .journal-chartnote-pin,' + CR + '.journal-chartnote-pin.is-open { opacity: 1; }', ':hover > .journal-chartnote-layer > .journal-chartnote-pin { opacity: 1; }')], ['V-cv-open']),
+    'cv3open': ('css', [(':hover > .journal-chartnote-layer > .journal-chartnote-pin,' + NL + '.journal-chartnote-pin.is-open { opacity: 1; }', ':hover > .journal-chartnote-layer > .journal-chartnote-pin { opacity: 1; }')], ['V-cv-open']),
     # ---- round 12 (2026-10-09): the chart notes bug sweep, each fix reverted alone ----
     # a stacked segment placed as a lone bar: its marker slides past the stack
     'cs5stk': ('main', [('stk: !!(meta && meta._stacked),', 'stk: false,')], ['V-cs-own']),
     # the button's hover unscoped: the themes' blanket button:hover repaints it
-    'cs5hover': ('css', [('#reportSnippetOutput .journal-chartwhole-btn:hover,' + CR + '#reportSnippetOutput .journal-chartwhole-btn.is-open {' + CR + '    border-color',
-                          '.journal-chartwhole-btn:hover,' + CR + '.journal-chartwhole-btn.is-open {' + CR + '    border-color')], ['V-ct-hover']),
+    'cs5hover': ('css', [('#reportSnippetOutput .journal-chartwhole-btn:hover,' + NL + '#reportSnippetOutput .journal-chartwhole-btn.is-open {' + NL + '    border-color',
+                          '.journal-chartwhole-btn:hover,' + NL + '.journal-chartwhole-btn.is-open {' + NL + '    border-color')], ['V-ct-hover']),
     # the button's own look unscoped: a dark theme's button box at rest
-    'cs5dark': ('css', [('#reportSnippetOutput .journal-chartwhole-btn {' + CR + '    position: absolute;', '.journal-chartwhole-btn {' + CR + '    position: absolute;')], ['V-ct-dark']),
+    'cs5dark': ('css', [('#reportSnippetOutput .journal-chartwhole-btn {' + NL + '    position: absolute;', '.journal-chartwhole-btn {' + NL + '    position: absolute;')], ['V-ct-dark']),
     # the markers on the undefined token again: white on every theme
     'cs5surface': ('css', [("    background: var(--bg-surface, #fff);   /* the theme's surface (--bg-main: only the newer themes set it; the six original ones fell back to #fff) */", '    background: var(--bg-main, #fff);')], ['V-ct-surface']),
     # ---- the note card's head / Escape / drag / drafts (2026-10-10, nhd + nhs; ported from that session's mk_mut.py) ----
@@ -230,7 +235,8 @@ M = {
     # Escape closes the card even under another dialog
     'nhontop': ('main', [('            if (!hit || !c.el.contains(hit)) return false;' + CR, '')], ['C-nested-escunder', 'C-nested-replydraft']),
     # a draft is kept while its post is in flight
-    'nhinflight': ('main', [("                if (!$_cp.data('postInFlight') && (", '                if ((')], ['C-nested-draftpost']),
+    # (2026-12-01) re-anchored: the draft test is an `else if` now, after the (new) stash branch; the same postInFlight guard comes out of it
+    'nhinflight': ('main', [("                else if (!$_cp.data('postInFlight') && !$_cp.data('editId') && (", "                else if (!$_cp.data('editId') && (")], ['C-nested-draftpost']),
     # a reply draft comes back as a plain note
     'nhreply': ('main', [('                if (_draft.replyTo) setCardReply(', '                if (false) setCardReply(')], ['C-nested-replydraft']),
     # a moved card is clamped wholly inside the window again (no room to hang off-edge)
@@ -258,7 +264,8 @@ M = {
     'dd1panel': ('main', [('            var _fpFields = [vizCfg.xAxis, vizCfg.groupBy];', '            var _fpFields = [];')], ['C-dt-panel']),
     'dd1get': ('main', [('        return (v === undefined) ? row.get(String(col).toUpperCase()) : v;', '        return v;')], ['C-dt-panel', 'C-dt-menurows', 'C-dt-menuexcl']),
     'dd1search': ('main', [("        if (!spec || !spec.split) return '{' + field + '} = //' + val + '//';", "        if (true) return '{' + field + '} = //' + val + '//';")], ['V-dt-search', 'C-dt-split', 'V-dt-cycle', 'C-dt-menurows']),
-    'dd1bucket': ('main', [("        else if (split === 'fy' && (m = /^FY(\\d{2})$/i.exec(s))) { y = 2000 + +m[1]; r = span(y - 1, 7, y, 6); }", '        else if (false) { }')], ['V-dt-search', 'C-dt-split', 'C-dt-menurows', 'V-pd-search']),
+    # (2026-12-01) re-anchored: bdbucket's two-digit-year rule changed the fy branch's body (y = +m[1]; y += y <= 68 ? 2000 : 1900)
+    'dd1bucket': ('main', [("        else if (split === 'fy' && (m = /^FY(\\d{2})$/i.exec(s))) { y = +m[1]; y += y <= 68 ? 2000 : 1900; r = span(y - 1, 7, y, 6); }", '        else if (false) { }')], ['V-dt-search', 'C-dt-split', 'C-dt-menurows', 'V-pd-search']),
     'dd1nohand': ('main', [('            if (ctx.searchParts && ctx.searchParts.some(function (p) { return !p; })) ctx.searchParts = [];', '            void 0;')], ['V-dt-cycle']),
     'dd1fexpr': ('main', [("        if (_drillTopFexpr && _drillParts.length) _drillParts.unshift('(' + _drillTopFexpr + ')');", "        if (_drillTopFexpr) _drillParts.unshift('(' + _drillTopFexpr + ')');")], ['V-dt-cycle']),
     'dd1pivot': ('main', [('            } else if (c.split) {', '            } else if (false) {')], ['V-pd-search', 'V-pd-cycle']),
@@ -290,7 +297,7 @@ M = {
     # A12: the button stays on a keyboard-focused quiet cog
     'cs6cog': ('css', [('#reportSnippetOutput .chart-settings-cog--quiet:focus-visible + .journal-chartwhole-btn { left: 30px; }', '#reportSnippetOutput .chart-settings-cog--quiet:focus-visible + .journal-chartwhole-btn { }')], ['V-sw-cogfocus']),
     # D6: the global button margin zeroed again: 5px above the cog
-    'cs6margin': ('css', [('    min-width: 22px;' + CR + '    padding: 0 4px;' + CR + '    border: 1px solid transparent;', '    min-width: 22px;' + CR + '    margin: 0;' + CR + '    padding: 0 4px;' + CR + '    border: 1px solid transparent;')], ['V-sw-level']),
+    'cs6margin': ('css', [('    min-width: 22px;' + NL + '    padding: 0 4px;' + NL + '    border: 1px solid transparent;', '    min-width: 22px;' + NL + '    margin: 0;' + NL + '    padding: 0 4px;' + NL + '    border: 1px solid transparent;')], ['V-sw-level']),
     # D12: the carousel's clone keeps the inline chart's markers until its redraw
     'cs6slide': ('main', [("            $(clone).find('.journal-chartnote-layer, .journal-chartwhole-btn').remove();", '            void clone;')], ['V-sw-slide']),
     # D13: every chart's button named alike
@@ -363,7 +370,7 @@ M = {
     'cw4chip': ('journal', [("        if (String(n.SCOPE || '') === 'chart') return renderChartRef(n);", '        void 0;')], ['R-cw-jump']),
     # the button as plain as a cog: shown at rest
     # (re-anchored at round 12: the rule is scoped to #reportSnippetOutput)
-    'cw4quiet': ('css', [('    opacity: 0;' + CR + '    transition: opacity 0.15s ease;' + CR + '}' + CR + '#reportSnippetOutput .journal-chartwhole-btn svg', '    transition: opacity 0.15s ease;' + CR + '}' + CR + '#reportSnippetOutput .journal-chartwhole-btn svg')], ['V-cw-quiet']),
+    'cw4quiet': ('css', [('    opacity: 0;' + NL + '    transition: opacity 0.15s ease;' + NL + '}' + NL + '#reportSnippetOutput .journal-chartwhole-btn svg', '    transition: opacity 0.15s ease;' + NL + '}' + NL + '#reportSnippetOutput .journal-chartwhole-btn svg')], ['V-cw-quiet']),
     # the server: a chart key with parts past its four
     # (re-anchored at round 12: 4 or 5 parts; a sixth part now shows in S-cw-key5)
     'cw4srvkey': ('manage', [('    if (!is_array($p) || (count($p) !== 4 && count($p) !== 5)) return false;', '    if (!is_array($p) || count($p) < 4) return false;')], ['S-cw-key5']),
