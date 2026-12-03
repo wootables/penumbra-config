@@ -55,7 +55,8 @@ $w = strpos($app, 'execClobUpdate(');
 ok(strpos($app, 'WHERE USER_ID = :p_userid AND IMPORT_NAME = :iname') !== false, 'P1 only YOUR import (USER_ID + name)');
 ok(($f1 = strpos($app, 'pnbImportFolderBacked(')) !== false && $w !== false && $f1 < $w && strpos($app, "'folder' => true") !== false, 'P2 an import the imports/ folder refreshes is refused, before the write');
 ok(($c1 = strpos($app, '$after > $MAX_ROWS_PER_IMPORT')) !== false && $c1 < $w, 'P3 the row cap is checked after the merge, before the write');
-ok(strpos($app, "'ID = :w_id'") !== false && strpos($app, 'DELETE FROM PENUMBRA_IMPORTS') === false, 'P4 written IN PLACE (the import keeps its ID, so linked reports keep it)');
+// (2026-12-02, impfix3) ...and only if it is still as it was read: the WHERE carries the LAST_USED token (:w_tok)
+ok(strpos($app, '"ID = :w_id AND ') !== false && strpos($app, ':w_tok') !== false && strpos($app, 'DELETE FROM PENUMBRA_IMPORTS') === false, 'P4 written IN PLACE (the import keeps its ID, so linked reports keep it), and only if unchanged since it was read');
 ok(strpos($app, "'IMPORT_APPEND'") !== false && strpos($und, "'IMPORT_APPEND_UNDO'") !== false, 'P5 both audited');
 ok(strpos($app, "'token' =>") !== false && strpos($app, "TO_CHAR(LAST_USED, 'YYYY-MM-DD HH24:MI:SS.FF6')") !== false, 'P6 the append answers an undo token (LAST_USED to the microsecond)');
 $w2 = strpos($und, 'execClobUpdate(');

@@ -61,7 +61,7 @@ $pc = strpos($save, 'if (!$impCanCreate) {'); $pi = strpos($save, 'execClobInser
 ok($pc !== false && $pi !== false && $pc < $pi && $pc > strpos($save, 'if (!empty($existing)) {'), 'SV2 a NEW import needs the right to create, checked before the insert');
 $pr = strpos($save, '$replaceId = isset($data[\'replace_id\'])'); $pm = strpos($save, '!pnbImportMay($existing[0], $isAdmin, $currentUserKey, $userGrants)');
 ok($pr !== false && $pm !== false && $pm < strpos($save, 'execClobUpdate('), 'SV3 replace_id: only an import you may write, checked before the write');
-$app = section($mi, "if (\$action === 'append') {", 6000);
+$app = section($mi, "if (\$action === 'append') {", 9000);   // (2026-12-02, impfix3) the action grew: the write-if-unchanged loop
 $app = substr($app, 0, strpos($app, "if (\$action === 'append_undo') {"));
 $und = section($mi, "if (\$action === 'append_undo') {", 4500);
 ok(($a1 = strpos($app, 'pnbImportMay($meta[0]')) !== false && $a1 < strpos($app, 'execClobUpdate(') && strpos($app, 'WHERE USER_ID = :p_userid AND IMPORT_NAME = :iname') !== false,

@@ -82,7 +82,7 @@
       R.chk.tinted = t.length === 3 && t[0].cells[0].textContent === '301' && t[2].cells[0].textContent === '303' && !rowByNum(300).classList.contains('pnb-scratch-row');
       // (2026-10-15, WCAG 1.3.1) a hidden, TEXTLESS name in a pasted row's first cell; a report row has none
       var sm = t.length === 3 ? t[0].cells[0].querySelector('.pnb-scratch-sr') : null;
-      R.chk.srMark = !!sm && sm.getAttribute('role') === 'img' && sm.getAttribute('aria-label') === 'pasted row' && sm.textContent === '' &&
+      R.chk.srMark = !!sm && sm.getAttribute('role') === 'img' && sm.getAttribute('aria-label') === 'added row' && sm.textContent === '' &&
         t[0].cells[0].textContent === '301' && !rowByNum(300).querySelector('.pnb-scratch-sr') &&
         Array.prototype.every.call(t, function (tr) { return tr.cells[0].querySelectorAll('.pnb-scratch-sr').length === 1; });
       var D = window.__HC_DATA || [];
@@ -90,13 +90,13 @@
       R.chk.number = D.length === 303 && D[300].H_AMT === '1234.50' && D[301].H_AMT === '-12' && D[302].H_AMT === 'n/a';
       var r301 = rowByNum(301);
       R.chk.cellText = !!r301 && r301.querySelector('td[data-column="1"]').textContent === 'Pasted One';
-      R.chk.stamp = /^Includes 3 pasted rows \(added .+\), not from the report's data source$/.test(stamp());
+      R.chk.stamp = /^Includes 3 rows you added \(.+\), not from the report's data source$/.test(stamp());
       R.info.stamp = stamp();
       $1('body').click(); await sleep(150);
       var rm = await cardButton('.pnb-scratch-remove');
       var pop = $1('#sbDataPop').textContent;
-      R.chk.cardSection = !!rm && /Pasted rows \(this view only\)/.test(pop) && /Includes 3 pasted rows/.test(pop) && /Paste more rows/.test(pop);
-      R.chk.filename = /_with_pasted_rows\.xlsx$/.test(window.__HC_FN('xlsx'));
+      R.chk.cardSection = !!rm && /Added rows \(this view only\)/.test(pop) && /Includes 3 rows you added/.test(pop) && /Add more rows/.test(pop);
+      R.chk.filename = /_with_added_rows\.xlsx$/.test(window.__HC_FN('xlsx'));
       R.info.fn = window.__HC_FN('xlsx');
     },
     // an ordinary run drops them; its notice puts them back, by replay again
@@ -109,8 +109,8 @@
       R.chk.requeried = window.__queryDone === q0 + 1;
       R.chk.dropped = scratchTrs().length === 0 && bodyTrs() === 300 && (window.__HC_DATA || []).length === 300;
       R.chk.stampGone = stamp() === '';
-      R.chk.fnameBack = !/_with_pasted_rows/.test(window.__HC_FN('xlsx'));
-      R.chk.offer = /The report ran again, so the 3 pasted rows are no longer in the view\. Add them back/.test(toast());
+      R.chk.fnameBack = !/_with_added_rows/.test(window.__HC_FN('xlsx'));
+      R.chk.offer = /The report ran again, so the 3 added rows are no longer in the view\. Add them back/.test(toast());
       var q1 = window.__queryDone;
       var a = $1('#action_overlay .pnb-scratch-readd');
       if (a) a.click();
@@ -141,7 +141,7 @@
       await addRows(TSV3, 5);
       var D = window.__HC_DATA || [];
       R.chk.five = scratchTrs().length === 5 && D.length === 305 && D[300].V_ID === 'Q-1' && D[302].V_ID === 'P-1';
-      R.chk.stamp5 = /^Includes 5 pasted rows/.test(stamp());
+      R.chk.stamp5 = /^Includes 5 rows you added/.test(stamp());
     },
     // no snapshot / email while they are in the view; a pasted row's controls are inert
     guard: async function () {
@@ -153,7 +153,7 @@
       sn.addEventListener('click', function () { fired.snap++; });
       document.body.appendChild(em); document.body.appendChild(sn);
       em.click(); await sleep(50);
-      R.chk.emailBlocked = fired.email === 0 && /An email would treat the pasted rows as the report's data/.test(toast());
+      R.chk.emailBlocked = fired.email === 0 && /An email would treat the added rows as the report's data/.test(toast());
       sn.click(); await sleep(50);
       R.chk.snapBlocked = fired.snap === 0 && /A snapshot would treat/.test(toast());
       var rb = document.createElement('button'); rb.textContent = 'J';
@@ -163,7 +163,7 @@
       qb.addEventListener('click', function () { fired.realBtn++; });
       rowByNum(5).cells[1].appendChild(qb);
       rb.click(); qb.click(); await sleep(50);
-      R.chk.rowCtl = fired.rowBtn === 0 && /A pasted row is not in the database/.test(toast());
+      R.chk.rowCtl = fired.rowBtn === 0 && /An added row is not in the database/.test(toast());
       R.chk.realRowOk = fired.realBtn === 1;
       // (2026-10-15, WCAG 4.1.2) the blocked control - added AFTER the render, as journal toggles are - is announced disabled
       await until(function () { return rb.getAttribute('aria-disabled') === 'true'; }, 1500);
@@ -188,11 +188,11 @@
       await typeInto('FOO\tBAR\r\n1\t2\r\n');
       // (addrows) a refusal sits in the footer gap, between the buttons
       function status() { var st = $1('#pnbPasteStatus'); return (st && st.closest('.modal-prompt-buttons') && st.offsetParent !== null) ? st.textContent : ''; }
-      R.chk.refused = /None of the pasted column names are in this report/.test(status()) && $1('#pnbPasteGo').disabled;
+      R.chk.refused = /None of the column names on the new rows are in this report/.test(status()) && $1('#pnbPasteGo').disabled;
       await typeInto('V_ID\r\n');
       R.chk.oneLine = /Paste the column names line and at least one row under it/.test(status()) && $1('#pnbPasteGo').disabled;
       await typeInto('V_ID\tEXTRA\r\n\tq\r\n');   // the only value is in a column the report lacks
-      R.chk.blankRows = /Every pasted row is blank/.test(status()) && $1('#pnbPasteGo').disabled;
+      R.chk.blankRows = /Every new row is blank/.test(status()) && $1('#pnbPasteGo').disabled;
       $1('#pnbScratchText').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       await sleep(50);
       R.chk.escCloses = !ov() && scratchTrs().length === 0;
@@ -326,7 +326,7 @@
       R.chk.cellLabel = allMarked.length >= 2 && labelled.length === allMarked.length &&
         Array.prototype.every.call(allMarked, function (td) {
           var m = td.querySelectorAll('.pnb-scratch-sr');
-          return m.length === 1 && m[0].getAttribute('role') === 'img' && m[0].getAttribute('aria-label') === 'includes pasted rows' && m[0].textContent === '';
+          return m.length === 1 && m[0].getAttribute('role') === 'img' && m[0].getAttribute('aria-label') === 'includes added rows' && m[0].textContent === '';
         });
       R.info.labelled = [allMarked.length, labelled.length];
       R.info.marked = marked.map(function (td) { return td.getAttribute('data-row-key') + ' / ' + td.getAttribute('data-col-key'); });
