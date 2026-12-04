@@ -33,6 +33,16 @@
     return $1('#sbDataPop ' + sel);
   }
   async function typeInto(text) {
+    // (2026-12-03, rowsgrid) the dialog opens on a grid under the report's columns: the block is pasted into its first
+    // cell (column names on the first line -> filled by name). No grid (no report's columns): the paste box, as before.
+    var cell = $1('#pnbRowsGridWrap:not([hidden]) .pnb-grid-in');
+    if (cell) {
+      var gdt = new DataTransfer();
+      gdt.setData('text/plain', text);
+      cell.dispatchEvent(new ClipboardEvent('paste', { clipboardData: gdt, bubbles: true, cancelable: true }));
+      await sleep(350);
+      return;
+    }
     var ta = $1('#pnbScratchText');
     ta.value = text;
     ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -61,16 +71,17 @@
     // add three rows through the Data card: matched by name / header, numbers read, replayed, marked
     add: async function () {
       var b = await cardButton('.pnb-scratch-open');
-      R.chk.cardButton = !!b && /Add rows from the clipboard/.test(b.textContent);
+      R.chk.cardButton = !!b && /^\s*Add rows\.\.\.\s*$/.test(b.textContent);
       if (!b) return;
       b.click();
       await until(function () { return !!ov(); }, 2000);
-      R.chk.dialog = !!ov() && !!$1('#pnbScratchText') && $1('#pnbPasteGo').disabled;
+      R.chk.dialog = !!ov() && !!$1('#pnbRowsGrid') && $1('#pnbScratchText').hidden && $1('#pnbPasteGo').disabled;   // (rowsgrid) the grid, nothing typed yet
       await typeInto(TSV3);
       var plan = ($1('#pnbScratchPlan') || {}).textContent || '';
       R.info.plan = plan;
       R.chk.plan = /3 rows to add/.test(plan) && /Matched 3 of the report's 20 columns: V_ID, V_NAME, H_AMT/.test(plan) &&
-        /left out: EXTRA/.test(plan) && /Not numbers, kept as text: H_AMT \(1\)/.test(plan);
+        /left out: EXTRA/.test(($1('#pnbPasteStatus') || {}).textContent || '') &&   // (rowsgrid) the grid has no EXTRA column: said in the footer gap
+        /Not numbers, kept as text: H_AMT \(1\)/.test(plan);
       R.chk.goLabel = $1('#pnbPasteGo').textContent === 'Add 3 rows' && !$1('#pnbPasteGo').disabled;
       var q0 = window.__queryDone;
       $1('#pnbPasteGo').click();
@@ -185,6 +196,9 @@
       if (!b) return;
       b.click();
       await until(function () { return !!ov(); }, 2000);
+      // (2026-12-03, rowsgrid) these refusals are the paste box's (a block with its own column names): one click from the grid
+      if ($1('#pnbGridToBox')) { $1('#pnbGridToBox').click(); await sleep(80); }
+      R.chk.boxShown = !$1('#pnbScratchText').hidden && $1('#pnbRowsGridWrap').hidden;
       await typeInto('FOO\tBAR\r\n1\t2\r\n');
       // (addrows) a refusal sits in the footer gap, between the buttons
       function status() { var st = $1('#pnbPasteStatus'); return (st && st.closest('.modal-prompt-buttons') && st.offsetParent !== null) ? st.textContent : ''; }
@@ -269,7 +283,7 @@
       await until(function () { return !!ov(); }, 2000);
       document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
       await sleep(400);
-      R.chk.dropWhileOpen = !!ov() && !$1('#pnbScratchText').hidden && !$1('.pnb-scratch-file') && window.__imports.length === imp0;
+      R.chk.dropWhileOpen = !!ov() && !!$1('#pnbRowsGrid') && !$1('#pnbRowsGridWrap').hidden && !$1('.pnb-scratch-file') && window.__imports.length === imp0;
       if (ov()) ov().remove();
     },
     // an administrator's drop is still a new import (the overlay says import)
@@ -345,7 +359,9 @@
       document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
       await until(function () { return !!$1('#pnbPasteOverlay'); }, 2000);
       var r = $1('#pnbPasteOverlay input[name="pnbPasteMode"][value="view"]');
-      R.chk.offered = !!r && !!$1('#pnbPasteOverlay input[name="pnbPasteMode"][value="new"]:checked');
+      // (2026-12-03, griddest) cells that fit the report's columns open in the grid, which preselects "this view only"
+      // even for someone who may create imports; the new-import choice is still offered
+      R.chk.offered = !!r && r.checked && !!$1('#pnbPasteOverlay input[name="pnbPasteMode"][value="new"]');
       if (!r) return;
       r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
       await sleep(50);
