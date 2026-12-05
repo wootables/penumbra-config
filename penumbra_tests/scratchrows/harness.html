@@ -197,6 +197,8 @@
       r.H_CODE = pick(['AB', 'CD', 'EF', 'GH']) + '-' + Math.floor(rnd() * 99);
       rows.push(r);
     }
+    // (2026-12-04, impfix7) money: a report of 40 rows, so the rows added after them reach the column-typing sample (100)
+    if (window.__SCN === 'money') rows.length = 40;
     window.__rowsFixture = rows;
     // The CSV export: one heading line + every row, whatever the layout hides.
     window.__CSV_LINES_EXPECTED = rows.length + 1;
@@ -305,9 +307,41 @@
       }, 0);
       var sp = d.promise(); sp.abort = function () {}; return sp;
     }
+    // (2026-12-04, impfix7) query.php failing / hanging / answering once with something else, for the run that asks next:
+    // __QUERY_FAIL = { status, json }: the error callbacks (HTTP status, responseJSON) - __queryFailed counts them;
+    // __QUERY_HANG = n: the next n requests never answer; abort() reports 'abort' to the error callbacks, as jQuery does
+    // (synchronously) - __hung / __queryAborted count them; __QUERY_ONCE = an answer for the next request only.
+    if (isQuery && window.__QUERY_FAIL) {
+      var qf = window.__QUERY_FAIL; window.__QUERY_FAIL = null;
+      var fx = { status: qf.status || 500, statusText: 'error', responseJSON: qf.json || { error: 'boom' }, responseText: JSON.stringify(qf.json || { error: 'boom' }) };
+      setTimeout(function () {
+        try { if (opts.error) opts.error(fx, 'error', 'Internal Server Error'); } catch (e) { window.__errors.push('query error threw: ' + String(e)); }
+        try { if (opts.complete) opts.complete(fx, 'error'); } catch (e) { window.__errors.push('query complete threw: ' + String(e)); }
+        d.reject(fx, 'error', 'Internal Server Error');
+        window.__queryFailed = (window.__queryFailed || 0) + 1;
+      }, 0);
+      var fp = d.promise(); fp.abort = function () {}; return fp;
+    }
+    if (isQuery && window.__QUERY_HANG > 0) {
+      window.__QUERY_HANG--;
+      var hx = { status: 0, statusText: 'abort', responseText: '' }, hdone = false;
+      var hp = d.promise();
+      hp.abort = function () {
+        if (hdone) return;
+        hdone = true;
+        window.__queryAborted = (window.__queryAborted || 0) + 1;
+        try { if (opts.error) opts.error(hx, 'abort', 'abort'); } catch (e) { window.__errors.push('query abort threw: ' + String(e)); }
+        try { if (opts.complete) opts.complete(hx, 'abort'); } catch (e) { window.__errors.push('query abort complete threw: ' + String(e)); }
+        d.reject(hx, 'abort', 'abort');
+      };
+      window.__hung = (window.__hung || 0) + 1;
+      return hp;
+    }
+    var qOnce = null;
+    if (isQuery && window.__QUERY_ONCE) { qOnce = window.__QUERY_ONCE; window.__QUERY_ONCE = null; }
     // grplist3: help_content.php = the candidate's group-layout tip block (run.py lifts
     // it into help_stub.js) behind the marker ensureHelpLoaded() checks for
-    var resp = isQuery ? window.__queryResponse : (/help_content\.php/.test(url) ? (window.__HELP_STUB || '') : {});
+    var resp = isQuery ? (qOnce || window.__queryResponse) : (/help_content\.php/.test(url) ? (window.__HELP_STUB || '') : {});
     setTimeout(function () {
       try { if (opts.success) opts.success(resp, 'success', { status: 200, responseText: isQuery ? JSON.stringify(resp) : '' }); } catch (e) { window.__errors.push('ajax success threw: ' + String(e)); }
       try { if (opts.complete) opts.complete({ status: 200 }, 'success'); } catch (e) { window.__errors.push('ajax complete threw: ' + String(e)); }

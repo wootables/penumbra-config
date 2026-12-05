@@ -78,7 +78,7 @@
         eq('S11 subtitle find/replace + title -> reportTitle', [s5.reportSubtitle, s5.reportTitle], ['By Sponsored Programs', 'New title']);
         eq('S12 replaceAll is literal (no regex)', C.replaceAll('a.b.c', '.', '-'), 'a-b-c');
         eq('S13 every View Options key buildStateObject writes is editable here', C.VIEW_OPTS.map(function (o) { return o.key; }).sort(),
-            ['bareHeader', 'clickToFilter', 'hideAddRows', 'hideClipboard', 'hideColumns', 'hideEmail', 'hideExport', 'hideGrouping', 'hidePagination', 'hidePivot', 'hideSearch', 'hideSnapshots', 'hideViz', 'presetSharing']);   // presetSharing: Preset Sharing, 2026-10-22
+            ['bareHeader', 'clickToFilter', 'hideAddRows', 'hideCalcColumns', 'hideClipboard', 'hideColOptions', 'hideColumns', 'hideEmail', 'hideExport', 'hideGrouping', 'hidePagination', 'hidePivot', 'hideSearch', 'hideSnapshots', 'hideViz', 'presetSharing']);   // presetSharing: Preset Sharing, 2026-10-22; hideCalcColumns: Calculated Columns, 2026-12-04 (orgsplit); hideColOptions: Column Options, 2026-12-04 (optsplit)
 
         // ---------------- G: password gates
         var scanOk = { snaps: true, tasks: true };

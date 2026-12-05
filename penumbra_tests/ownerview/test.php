@@ -282,8 +282,15 @@ T('S2', 'the console, penumbra_vars.isAdmin / canEditReport and ?asof= all key o
 $note = cut($idx, '<div id="spColumnsAdminNote"', '</div>', 'Columns note');
 $intro = cut($idx, '>End-User UI Options</h4>', '</p>', 'View Options intro');
 T('S3', 'the Columns note and the View Options intro name viewers who cannot edit the report, not non-admins',
-  strpos($note, 'viewers who cannot edit this report') !== false && strpos($intro, 'viewers who cannot edit this report') !== false
+  // (2026-12-04, orgsplit) the note may open its sentence with it ("Viewers who cannot edit this report do not get ...")
+  stripos($note, 'viewers who cannot edit this report') !== false && strpos($intro, 'viewers who cannot edit this report') !== false
   && stripos($note . $intro, 'non-admin') === false, strip_tags($note) . ' | ' . strip_tags($intro));
+// (2026-12-04, optsplit) the Column Options legend: right after the Columns note, hidden until the option is off, naming
+// viewers who cannot edit the report and the panel's cogs it explains
+$onote = cut($idx, '<div id="spColOptsAdminNote"', '</div>', 'Column Options note');
+T('S3b', 'the Column Options legend follows the Columns note, hidden until the option is off, and names viewers who cannot edit the report and the cogs',
+  strpos($onote, 'style="display:none;"') !== false && stripos($onote, 'viewers who cannot edit this report') !== false && strpos($onote, 'these cogs') !== false
+  && strpos($idx, '<div id="spColOptsAdminNote"') > strpos($idx, '<div id="spColumnsAdminNote"'), strip_tags($onote));
 if (!preg_match("/var PNB_USER_HIDDEN_NOTE = '((?:[^'\\\\]|\\\\.)*)';/", $mjs, $nm)) fatal('main.js: PNB_USER_HIDDEN_NOTE not found');
 $noteText = stripcslashes($nm[1]);
 T('S4', 'the marker note is the editors\' wording, and the help quotes it verbatim',

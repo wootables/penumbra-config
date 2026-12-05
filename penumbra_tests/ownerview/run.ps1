@@ -102,6 +102,12 @@ $mutantDefs = [ordered]@{
   'wipeall'      = @{ t = 'js';   red = @('G1'); edits = @(,@('var canWipe = !!penumbra_vars.isGlobalAdmin && !noWipe;', 'var canWipe = !noWipe;')) }
   'gateerror'    = @{ t = 'js';   red = @('G6'); edits = @(,@("if (!resp || resp.status !== 'success') { askUnknown(); return; }", '')) }
   'oldnote'      = @{ t = 'js';   red = @('M1', 'S4'); edits = @(,@("var PNB_USER_HIDDEN_NOTE = 'EDITORS ONLY: View Options hide this from this report\'s viewers.';", "var PNB_USER_HIDDEN_NOTE = 'ADMIN ONLY: View Options hide this from non-admin viewers.';")) }
+  # (2026-12-04, orgsplit) the snowflake chip's ring back under Column Organization (M2 wants it clear); the Calculated
+  # columns list's ring gone (M2 wants it ringed under its own option)
+  'frzring'      = @{ t = 'js';   red = @('M2'); edits = @(,@('            // (2026-12-04, orgsplit) The status bar''s frozen-columns chip is not marked any more: Freeze is every', '            penumbraMarkUserHidden($(''#sbFrozen''), !$colsCb.is('':checked'')); // (2026-12-04, orgsplit) The status bar''s frozen-columns chip is not marked any more: Freeze is every')) }
+  'calcring'     = @{ t = 'js';   red = @('M2'); edits = @(,@('        if ($calcCb.length) $(document.querySelectorAll(''#pnbCalcSec'')).toggleClass(''pnb-user-hidden'', !$calcCb.is('':checked''));', '        if ($calcCb.length) {}')) }
+  # (2026-12-04, optsplit) the panel's cogs no longer ringed while Column Options is off (M2 wants them ringed)
+  'optsring'     = @{ t = 'js';   red = @('M2'); edits = @(,@('        if ($optsCb.length) $(document.querySelectorAll(''#spColumnList'')).toggleClass(''pnb-colopts-user-hidden'', !$optsCb.is('':checked''));', '        if ($optsCb.length) {}')) }
   'fallback'     = @{ t = 'jrn';  red = @('F1', 'U2'); edits = @(,@($mFb, 'return isGlobalAdmin() && !pVars().noadm && !!window._penumbraJournalHidden;')) }
   'fbnoadm'      = @{ t = 'jrn';  red = @('F2', 'F3'); edits = @(,@($mFb, 'return !!pVars().isAdmin && !!pVars().journalAccess && !!window._penumbraJournalHidden && !!reportId();')) }
   'fbaccess'     = @{ t = 'jrn';  red = @('F2', 'F3'); edits = @(,@($mFb, 'return !!pVars().isAdmin && !pVars().noadm && !!window._penumbraJournalHidden && !!reportId();')) }

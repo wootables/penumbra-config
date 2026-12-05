@@ -176,14 +176,18 @@ $mutantDefs = [ordered]@{
   'nokeys'      = @{ file = 'module'; edits = @(,@("            row.addEventListener('keydown', onKey);", "")); red = @('K1') }
   'nomods'      = @{ file = 'module'; edits = @(,@("if (e.ctrlKey || e.metaKey || e.altKey || !enabled()) { return; }", "if (!enabled()) { return; }")); red = @('K2') }
   'keytarget'   = @{ file = 'module'; edits = @(,@("if (!c || e.target !== c.th) { return; }", "if (!c) { return; }")); red = @('K4') }
-  'nogate'      = @{ file = 'module'; edits = @(,@("function enabled() { return !!host && !host.restricted(); }", "function enabled() { return !!host; }")); red = @('R2') }
+  # (2026-12-04, orgsplit) nogate, nogatemain and pillpgate RETIRED: widths are every viewer's own, so main.js's
+  # penumbraColWidthsRestricted() returns false and the gates it feeds are open for everyone - cutting one changes
+  # nothing (nogatemain's anchor would now land on the header menu's own restricted()). regate puts the old rule back.
   'nonote'      = @{ file = 'module'; edits = @(,@("var mine = enabled() && host.userDiff().length > 0;", "var mine = false;")); red = @('S1') }
   'noreset'     = @{ file = 'module'; edits = @(,@("            host.clearUser();$LF            apply();$LF            say(", "            apply();$LF            say(")); red = @('S1') }
   'nooffswitch' = @{ file = 'module'; edits = @(,@('    if (/[?&]colwidths=off(?:&|$)/i.test(window.location.search)) { return; }', '')); red = @('O1') }
   # main.js: the state layer
   'noauto'      = @{ file = 'main'; edits = @(,@("if (v === 'auto') { if (allowAuto) out[name] = 'auto'; return; }", "if (v === 'auto') { return; }")); red = @('U2','U3','P1') }
   'nodiffer'    = @{ file = 'main'; edits = @(,@("        userColumnWidths = penumbraColWidthsUserDiff();$NL        if (!currentLoadedStateName) return;", "        if (!currentLoadedStateName) return;")); red = @('P1') }
-  'nohydrate'   = @{ file = 'main'; edits = @(,@("        userColumnWidths = penumbraCleanColWidths(prefs && prefs.widths, true);", "")); red = @('P3') }
+  'nohydrate'   = @{ file = 'main'; edits = @(,@("        userColumnWidths = penumbraCleanColWidths(ownEntry && ownEntry.widths, true);", "")); red = @('P3','R1') }   # (2026-12-04, orgsplit) re-anchored: read from the prefs entry itself
+  # (2026-12-04, orgsplit) the widths read through loadColumnPrefs() again: null while Column Organization is closed
+  'ownentry'    = @{ file = 'main'; edits = @(,@("        userColumnWidths = penumbraCleanColWidths(ownEntry && ownEntry.widths, true);", "        userColumnWidths = penumbraCleanColWidths(prefs && prefs.widths, true);")); red = @('R1') }
   # (2026-11-17) nocarry was EQUIVALENT since colopt (2026-10-12): Save Column Layout then carries EVERY key it does not
   # set, so cutting the widths line alone changed nothing (P2 stayed green, rightly). It now cuts both carries.
   'nocarry'     = @{ file = 'main'; edits = @(@("        if (existing && existing.widths && typeof existing.widths === 'object') savedData.widths = existing.widths;", ""), @("                if (!Object.prototype.hasOwnProperty.call(savedData, k)) savedData[k] = existing[k];", "                if (k !== 'widths' && !Object.prototype.hasOwnProperty.call(savedData, k)) savedData[k] = existing[k];")); red = @('P2') }
@@ -192,14 +196,14 @@ $mutantDefs = [ordered]@{
   'nofailsafe'  = @{ file = 'main'; edits = @(,@("        } catch (e) { return stored; }", "        } catch (e) { throw e; }")); red = @('P9') }
   'nosaved'     = @{ file = 'main'; edits = @(,@("        reportColumnWidths = penumbraCleanColWidths(saved, false);", "")); red = @('P7') }
   'nostateload' = @{ file = 'main'; edits = @(,@("                reportColumnWidths = penumbraCleanColWidths(_pnbSettingsState ? _pnbSettingsState.columnWidths : null, false);", "")); red = @('G13') }   # (2026-11-17) re-anchored: d51597b (rerunsettings, 2026-10-13) reads _pnbSettingsState
-  'nogatemain'  = @{ file = 'main'; edits = @(,@("        return !penumbra_vars.isAdmin && !!window._penumbraHideColumns;", "        return false;")); red = @('R2') }
+  # (2026-12-04, orgsplit) the width gate back on Column Organization: a locked viewer's widths ignored, no grip
+  'regate'      = @{ file = 'main'; edits = @(,@(("    function penumbraColWidthsRestricted() {" + $NL + "        return false;"), ("    function penumbraColWidthsRestricted() {" + $NL + "        return !penumbra_vars.isAdmin && !!window._penumbraHideColumns;"))); red = @('R2','L6','E8') }
   'nopill'      = @{ file = 'main'; edits = @(,@("            var widthsDiff = _ccWidthsDiff();", "            var widthsDiff = null;")); red = @('C1') }
   'pillwhenoff' = @{ file = 'main'; edits = @(,@("            if (!currentLoadedStateName || !(window.Penumbra && window.Penumbra.colWidths)) return null;", "            if (!currentLoadedStateName) return null;")); red = @('C2') }
   # 2026-10-01 - the pill beyond the flat table (phase L, W4). Single-quoted: the
   # anchors hold jQuery's $( - a double-quoted string would expand it.
   'pillpivot'   = @{ file = 'main'; edits = @(,@('            if (pivotWidthsDiff) {', '            if (false) {')); red = @('L2','L3','L4','L5','L6') }
   'pillviews'   = @{ file = 'main'; edits = @(,@('            if (!currentLoadedStateName || !cw || !cw.VIEWS) return null;', '            if (!currentLoadedStateName || !cw) return null;')); red = @('L6','W4') }
-  'pillpgate'   = @{ file = 'main'; edits = @(,@(('            if (!currentLoadedStateName || !cw || !cw.VIEWS) return null;' + $NL + '            if (penumbraColWidthsRestricted()) return null;'), '            if (!currentLoadedStateName || !cw || !cw.VIEWS) return null;')); red = @('L6') }
   'pillrowname' = @{ file = 'main'; edits = @(,@('                else label = pivotFieldDisplayLabel(k.slice(6));', '                else label = k;')); red = @('L2') }
   'pillgrid'    = @{ file = 'main'; edits = @(,@('                    if (leaf) label = (leaf.row ? _ccHeadText(leaf.group.th) + '' '' : '''') + _ccHeadText(leaf.th);', '                    if (false) label = '''';')); red = @('L4') }
   'pillplaces'  = @{ file = 'main'; edits = @(,@('            if (places) out.push(places === 1 ? ''1 value column'' : places + '' value columns'');', '')); red = @('L5') }

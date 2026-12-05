@@ -16,6 +16,9 @@
 //   fxss     formula text is escaped (a link's &calc= cannot write HTML)
 //   fsave    Save Column Layout keeps the shading and the column options
 //   fclear   Clear All lists and takes them
+//   flock    (2026-12-04, optsplit) View Options > Column Options closed to a viewer: their own options ignored
+//            (reads empty, the cells the report's, no badges), every writer refused (a layout Apply too), the
+//            panel's rows without cogs; open again, the same options back - kept, never erased
 //   gfmt     the grouped view: formatted clones, footers, a change in place
 //   fheat    data bars from the VALUES under a format
 //   pvfmt    pvfmt2  a pivot's settings.aggFormat (cells -> run.py -> PHP parity)
@@ -1056,6 +1059,61 @@
       document.getElementById('spClearStorage').click();
       R.chk.cleared = prefs() === null;
       R.info = { items: items };
+    },
+    // (2026-12-04, optsplit) View Options > Column Options closed to a viewer (_penumbraHideColOptions, not an editor):
+    // their own column options - a format, shading, a summary - are IGNORED (the reads hand back nothing, the cells draw
+    // the report's, no footer badges) and every writer refuses, a layout Apply included, so storage keeps them exactly;
+    // the panel's rows lose their cogs (a spacer keeps the lane). Open again: the same options are back.
+    flock: async function () {
+      var H = window.__HC, P = window.Penumbra;
+      var pick = function () { var p = prefs() || {}, o = {}; ['colopt', 'shade', 'summaries', 'summaryFormulas', 'summaryBadges'].forEach(function (k) { if (k in p) o[k] = p[k]; }); return JSON.stringify(o); };
+      var firstDate = function () { var c = colCells('V_DATE'); return c.length ? c[0].textContent.trim() : null; };
+      P.setColOpt('V_DATE', 'format', 'date:YYYY');
+      P.setShade('V_AMOUNT', 'bar');
+      var hasSet = typeof P.setColSummary === 'function';
+      if (hasSet) P.setColSummary('V_DATE', 'count_filled');
+      await sleep(200);
+      var before = pick(), p0 = prefs(), fmtBefore = firstDate();
+      R.chk.seeded = !!p0 && !!p0.colopt && !!p0.colopt.V_DATE && p0.colopt.V_DATE.fmt === 'date:YYYY' && !!p0.shade && p0.shade.V_AMOUNT === 'bar' &&
+        (!hasSet || (!!p0.summaries && p0.summaries.V_DATE === 'count_filled')) && /^\d{4}$/.test(fmtBefore || '');
+      var badgesBefore = H.badgesOn ? H.badgesOn() : null;
+      var pv = window.penumbra_vars, wasAdmin = pv.isAdmin;
+      pv.isAdmin = false; window._penumbraHideColOptions = true;
+      try {
+        R.chk.locked = !!H.optsLk && H.optsLk() === true && !!P.headerMenu && typeof P.headerMenu.optsLocked === 'function' && P.headerMenu.optsLocked() === true;
+        var st = H.coStored ? H.coStored() : null, sh = H.shSaved ? H.shSaved() : null;
+        R.chk.readsIgnored = !!st && Object.keys(st).length === 0 && !!sh && Object.keys(sh).length === 0;
+        if (H.coApply) H.coApply('V_DATE');
+        await sleep(200);
+        var fmtLocked = firstDate();
+        R.chk.fmtIgnored = !!fmtLocked && fmtLocked !== fmtBefore && !/^\d{4}$/.test(fmtLocked);
+        R.chk.badgesOff = badgesBefore === true && !!H.badgesOn && H.badgesOn() === false;
+        // every writer refuses: the popover's, the shading's, the summaries' and the badge pick's, and a layout Apply
+        var w = H.coWrite ? H.coWrite('V_DATE', { fmt: 'date:MM' }) : 'none';
+        P.setShade('V_AMOUNT', 'scale');
+        if (H.persistSums) H.persistSums({ V_NAME: 'mode' }, {});
+        if (H.persistBadges) H.persistBadges(false);
+        H.saveCols();
+        // (optsplit, found live on jjornl) the summary setter takes nothing either: not the page's footer, not storage
+        var ftV = function () { var td = document.querySelector('#resultsTable tfoot tr.total-row-data td[data-sum-col="V_DATE"]'); return td ? td.textContent.trim() : '(none)'; };
+        var ft0 = ftV();
+        if (hasSet) P.setColSummary('V_DATE', 'count_blank');
+        await sleep(200);
+        R.chk.sumPageRefused = !hasSet || ftV() === ft0;
+        R.info.sumFoot = [ft0, ftV()];
+        R.chk.writesRefused = w === false && pick() === before;
+        openPanel(); await sleep(150);
+        var it = item('V_DATE');
+        R.chk.panelNoCog = !!it && !cogOf('V_DATE') && !!it.querySelector('.sp-col-sum-ghost') && badgesOf('V_DATE').length === 0;
+        R.info.locked = { st: st, sh: sh, fmt: fmtLocked, w: w, after: pick(), cog: !!cogOf('V_DATE'), badges: H.badgesOn ? H.badgesOn() : null };
+      } finally { pv.isAdmin = wasAdmin; window._penumbraHideColOptions = false; }
+      if (H.coApply) H.coApply('V_DATE');
+      await sleep(200);
+      openPanel(); await sleep(150);
+      var st2 = H.coStored ? H.coStored() : {}, sh2 = H.shSaved ? H.shSaved() : {};
+      R.chk.back = pick() === before && !!st2.V_DATE && st2.V_DATE.fmt === 'date:YYYY' && sh2.V_AMOUNT === 'bar' && /^\d{4}$/.test(firstDate() || '') &&
+        !!cogOf('V_DATE') && (!H.badgesOn || H.badgesOn() === badgesBefore);
+      R.info.back = { before: before, now: pick(), fmtBefore: fmtBefore, fmt: firstDate(), badgesBefore: badgesBefore };
     },
     gfmt: async function () {
       if (!(await until(function () { return document.querySelectorAll('#groupedResultsContainer tbody tr td').length > 0; }, 20000))) throw new Error('no grouped view');

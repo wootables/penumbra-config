@@ -2174,6 +2174,26 @@
     R.info.restricted = [a.restricted(), hiddenNames(), showRows(), texts().slice(0, 4)];
     R.chk.restrictedNone = a.restricted() && hiddenNames().length === 1 && showRows().length === 0;
     key('Escape', { target: input() }); await sleep(30);
+    // (2026-12-04, optsplit) Column options... picks a column under Column Organization (the column options are their own
+    // View Option now); Column Options closed too, the column's row is greyed with that reason
+    async function optsPick() {
+      if (!(await open('column options'))) return null;
+      await sleep(150);
+      if (!(await pickRow('Column options'))) return { mode: modeOf(), r: null, rows: texts().slice(0, 4) };
+      await enter(); await sleep(200);
+      var r = rows().filter(function (x) { return x.text === 'V_NAME'; })[0] || null;
+      var out = { mode: modeOf(), r: r ? [r.text, !!r.off, r.why || ''] : null };
+      key('Escape', { target: input() }); await sleep(30);
+      if (box()) { key('Escape', { target: input() }); await sleep(30); }
+      return out;
+    }
+    var oOpen = await optsPick();
+    window._penumbraHideColOptions = true;
+    var oShut = await optsPick();
+    window._penumbraHideColOptions = false;
+    R.info.optsPick = [oOpen, oShut];
+    R.chk.optsOrgOpen = !!oOpen && oOpen.mode === 'pick' && !!oOpen.r && !oOpen.r[1];
+    R.chk.optsShutWhy = !!oShut && oShut.mode === 'pick' && !!oShut.r && oShut.r[1] && oShut.r[2] === 'Column options are closed to you on this report';
     penumbra_vars.isAdmin = wasAdmin; window._penumbraHideColumns = wasHide;
     if (saved && a.applyLayout) { try { a.applyLayout(saved); } catch (e) { } } await sleep(300);
   };

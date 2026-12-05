@@ -385,15 +385,15 @@
       s1 && s1.frozenCols === 2 && s0 && !('frozenCols' in s0) && s4 && s4.frozenCols === 4,
       'pick2=' + (s1 && s1.frozenCols) + ' none=' + (s0 && ('frozenCols' in s0)) + ' report4=' + (s4 && s4.frozenCols));
 
-    // A viewer on a report with column customization switched off gets the
-    // AUTHOR's count; a stale pick of their own is ignored.
+    // (2026-12-04, orgsplit) A viewer on a report with column customization switched off keeps their OWN
+    // count: Freeze, like a column width, is every viewer's own. Was: the author's count, their pick ignored.
     localStorage.setItem(KEY, JSON.stringify({ rep6: { frozen: 4 } }));
     penumbra_vars.isAdmin = false; window._penumbraHideColumns = true;
     FF.set(1, null);
     H.setName('rep6'); H.hydrate();
     var restricted = FF.state();
     penumbra_vars.isAdmin = true; window._penumbraHideColumns = false;
-    rec('P7 column customization off: a non-admin gets the report count, not their old pick', restricted.user === null && restricted.wanted === 1, JSON.stringify({ u: restricted.user, w: restricted.wanted }));
+    rec('P7 column customization off: a non-admin still gets their own pick over the report count (orgsplit)', restricted.user === 4 && restricted.wanted === 4, JSON.stringify({ u: restricted.user, w: restricted.wanted }));
     localStorage.removeItem(KEY);
     H.setName('rep1'); H.hydrate();
     FF.set(0, null);
@@ -415,11 +415,16 @@
     $sel.val('1').trigger('change');
     rec('S4 changing the count re-marks the list straight away', marks() === '0L', marks());
 
+    // (2026-12-04, orgsplit) the Freeze control stays (every viewer's own); the column list is what goes
     penumbra_vars.isAdmin = false; window._penumbraHideColumns = true;
     H.openSP();
-    var hid = !$('#spFreezeWrap').is(':visible'), m5 = marks();
+    // (the harness lifts index.php's Columns section down to the Freeze hint only: the not-enabled note, further down,
+    // is checked where the page has it)
+    var $note = $('.sp-columns-section .sp-columns-disabled-msg');
+    var hid = !$('#spFreezeWrap').is(':visible'), listShown = $('#spColumnList').is(':visible'), msg = !$note.length || $note.is(':visible');
     penumbra_vars.isAdmin = true; window._penumbraHideColumns = false;
-    rec('S5 column customization off: no control and no marks for a non-admin', hid && m5 === '', 'hidden=' + hid + ' marks=' + m5);
+    rec('S5 column customization off: a non-admin keeps the Freeze control; the column list goes (orgsplit)', !hid && !listShown && msg,
+      'hidden=' + hid + ' listShown=' + listShown + ' note=' + ($note.length ? $note.is(':visible') : 'not on this page'));
 
     H.openSP();
     FF.set(0, 2);
@@ -595,8 +600,8 @@
     $('body').removeClass('pnb-data-hidden'); await nudge(); views.push('flat:' + shown());
     penumbra_vars.isAdmin = false; window._penumbraHideColumns = true; await nudge(); views.push('restricted:' + shown());
     penumbra_vars.isAdmin = true; window._penumbraHideColumns = false; await nudge(); views.push('admin:' + shown());
-    rec('B9 only on the flat table, for a viewer who may change it: gone in a grouped view, a pivot, Rows = None and with Column Organization off',
-      views.join(' ') === 'group:false flat:true pivot:false flat:true rowsNone:false flat:true restricted:false admin:true', views.join(' '));
+    rec('B9 only on the flat table: gone in a grouped view, a pivot and Rows = None - and (orgsplit) still there with Column Organization off',
+      views.join(' ') === 'group:false flat:true pivot:false flat:true rowsNone:false flat:true restricted:true admin:true', views.join(' '));
 
     // The width guard.
     wrap().style.width = '260px'; FF.apply();
@@ -646,14 +651,13 @@
     closeCard();
     rec('B14 opening the card closes every other card in the segment', cls === 'sb-frz-open', 'open classes=' + cls);
 
-    // View Options > Column Organization off: the admin sees the chip marked
-    // "hidden from users", like the pivot and grouping chips.
+    // (2026-12-04, orgsplit) View Options > Column Organization off hides nothing of Freeze any more (every viewer's
+    // own), so the admin's chip carries no "hidden from users" mark. Was: marked, like the pivot and grouping chips.
     $('#viewOptionColumns').prop('checked', false); fire();
     var mOn = $chip.hasClass('pnb-user-hidden'), mTitle = $chip.attr('title') || '';
     $('#viewOptionColumns').prop('checked', true); fire();
-    rec('B15 Column Organization off: the admin sees the chip marked as hidden from users (and the mark lifts with it)',
-      mOn && /EDITORS ONLY: View Options hide this from this report's viewers\.$/.test(mTitle) && !$chip.hasClass('pnb-user-hidden') && !/EDITORS ONLY/.test($chip.attr('title') || ''),
-      'marked=' + mOn + ' title=[' + mTitle + '] after=' + $chip.hasClass('pnb-user-hidden'));
+    rec('B15 Column Organization off: the chip is NOT marked as hidden from users - Freeze is every viewer\'s own (orgsplit)',
+      !mOn && !/EDITORS ONLY/.test(mTitle), 'marked=' + mOn + ' title=[' + mTitle + ']');
 
     // Width changes call _frzApply() constantly; the chip hears only changes.
     var ev = 0, cnt = function () { ev++; };

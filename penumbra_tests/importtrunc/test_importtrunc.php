@@ -61,6 +61,8 @@ function ok($cond, $label) {
 $APP_UNC = '\\\\oitras.oit.ncsu.edu\\c$\\inetpub\\wwwroot\\sponsor_migration\\penumbra';
 $APP_LOC = 'C:/inetpub/wwwroot/sponsor_migration/penumbra';
 $APP = is_file($APP_UNC . '\\query.php') ? $APP_UNC : $APP_LOC;
+// (2026-12-04, impfix8) PNB_APP: a stage build's folder (query.php, db_connection.php, shared_logic.php) in place of the site
+if (getenv('PNB_APP')) $APP = rtrim(str_replace('\\', '/', getenv('PNB_APP')), '/');
 
 $SRC = @file_get_contents($APP . '/query.php');
 if ($SRC === false) { fwrite(STDERR, "FATAL: cannot read query.php\n"); exit(2); }
@@ -372,6 +374,9 @@ foreach (array('extractSubqueryTags', 'penumbraTagCloseAt', 'penumbraSubqueryTag
                'penumbraImportAutoQuoteIsColumn') as $h) {   // (2026-12-01, impfix #2) the auto-quote pass asks it
     eval(lift_function($SHARED, $h));
 }
+// (2026-12-04, impfix8) ...and so does penumbraImportQualifiers (which names stand for an import's rows); a file from
+// before it has none to lift
+if (strpos($SHARED, 'function penumbraImportQualifiers(') !== false) eval(lift_function($SHARED, 'penumbraImportQualifiers'));
 foreach (array('penumbraImportColumnIsNumeric', 'penumbraNumToSql') as $h) {
     eval(lift_function($DBC, $h));
 }

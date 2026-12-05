@@ -116,7 +116,10 @@ $PARSERS = array('parseImportFile', 'parseImportCsv', 'parseImportJson', 'parseI
                  // new with the change (absent from the baseline)
                  '_importStackSheets', '_importXlsxSheetRows', '_importXmlssSheetHidden', '_importXmlssSheetRows',
                  // (2026-11-19, jsonsweep2 B12) parseImportJson keeps nested values as @@JSON through this helper
-                 '_importJsonNestedCells');
+                 '_importJsonNestedCells',
+                 // (2026-12-04) helpers the readers call since impfix6 (headers named as the browser names them, JSON rows
+                 // read as the browser reads them) and the CSV reader's UTF-8 repair. A name a file lacks is skipped.
+                 '_importHeaderName', '_importJsonUnionKeys', '_importJsonBrowserRows', 'penumbraNormalizeUtf8');
 
 // ----------------------------------------------------------------------------
 // Mutants: single-point edits of the candidate. Each must turn EXACTLY its own
@@ -251,17 +254,25 @@ function run_suite($candSrc, $baseSrc, $mainJs, $browser) {
                 array('ID' => '3', 'NAME' => 'Three', 'AMOUNT' => '30'));
     $rec('S-golden', $S === $SG, $j($S));
 
-    // ---- onetab: the old reader's one correct shape, byte for byte
+    // ---- onetab: the old reader's one correct shape, byte for byte - but for the header names, which are UPPER CASE
+    // since impfix4 (2026-12-03: a folder file's headers are named as the browser names an upload's, "Mixed Case" ->
+    // "MIXED CASE"); the old reader's names are upper-cased before the compare
+    $upKeys = function ($rows) {
+        if (!is_array($rows)) return $rows;
+        $out = array();
+        foreach ($rows as $r) { $n = array(); foreach ($r as $k => $v) $n[strtoupper(trim((string)$k))] = $v; $out[] = $n; }
+        return $out;
+    };
     $O = $parse('onetab.xlsx');
     $OO = $parseOld('onetab.xlsx');
-    $OG = array(array('ID' => '1', 'NAME' => 'One', 'AMOUNT' => '10', 'Mixed Case' => 'a'),
-                array('ID' => '2', 'NAME' => 'Two', 'AMOUNT' => '', 'Mixed Case' => 'b'),
-                array('ID' => '3', 'NAME' => '', 'AMOUNT' => '30', 'Mixed Case' => ''));
-    $rec('O-same', $O !== false && $j($O) === $j($OO), 'new ' . $j($O) . ' | old ' . $j($OO));
+    $OG = array(array('ID' => '1', 'NAME' => 'One', 'AMOUNT' => '10', 'MIXED CASE' => 'a'),
+                array('ID' => '2', 'NAME' => 'Two', 'AMOUNT' => '', 'MIXED CASE' => 'b'),
+                array('ID' => '3', 'NAME' => '', 'AMOUNT' => '30', 'MIXED CASE' => ''));
+    $rec('O-same', $O !== false && $j($O) === $j($upKeys($OO)), 'new ' . $j($O) . ' | old ' . $j($OO));
     $rec('O-golden', $O === $OG, $j($O));
     $O2 = $parse('onetab2003.xls');
     $O2O = $parseOld('onetab2003.xls');
-    $rec('O2-same', $O2 !== false && $j($O2) === $j($O2O), 'new ' . $j($O2) . ' | old ' . $j($O2O));
+    $rec('O2-same', $O2 !== false && $j($O2) === $j($upKeys($O2O)), 'new ' . $j($O2) . ' | old ' . $j($O2O));
 
     // ---- collide.xlsx: tab A has its own WORKSHEET column -> ours is WORKSHEET_2
     $C = $parse('collide.xlsx');
@@ -282,9 +293,9 @@ function run_suite($candSrc, $baseSrc, $mainJs, $browser) {
                 array('WORKSHEET' => 'West', 'REGION_ID' => '21', 'TOTAL' => '900', 'OWNER' => 'kim'));
     $rec('L-golden', $L === $LG, $j($L));
 
-    // ---- case.xlsx: Amount/Name on One, AMOUNT/name on Two -> one column each, first spelling
+    // ---- case.xlsx: Amount/Name on One, AMOUNT/name on Two -> one column each (UPPER CASE since impfix4, 2026-12-03)
     $K = $parse('case.xlsx');
-    $KG = array(array('WORKSHEET' => 'One', 'Amount' => '5', 'Name' => 'x'), array('WORKSHEET' => 'Two', 'Amount' => '6', 'Name' => 'y'));
+    $KG = array(array('WORKSHEET' => 'One', 'AMOUNT' => '5', 'NAME' => 'x'), array('WORKSHEET' => 'Two', 'AMOUNT' => '6', 'NAME' => 'y'));
     $rec('K-golden', $K === $KG, $j($K));
 
     // ---- an OOXML workbook saved with a .xls name takes the dispatcher's second reader

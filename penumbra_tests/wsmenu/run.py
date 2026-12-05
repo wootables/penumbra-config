@@ -65,6 +65,7 @@ STATIC = ['S-indexLoads', 'S-chromeLoads', 'S-usersegRows', 'S-es5', 'S-noEmdash
 # round 3's checks: red on round 2's build (the --control build), with the item lists that grew (the fit items end a
 # report's menu: K-enter's End lands on Fit all column widths to page). F-cards / F-pivot / F-noRows / V-fitRestricted
 # (no fit items there) are green on it, as round 2 has none anywhere; they are red on the build before the menu.
+# (2026-12-04, orgsplit) V-fitRestricted now wants the fit items for that reader, so it is red on builds before orgsplit.
 # (Round 2's set, NEW_R2, was checked against round 1's build, 57f6d9e: the share's run.py.bak-20261102-wsm2.)
 NEW_R3 = {'R-items', 'V-items', 'E-items', 'O-items', 'K-enter', 'F-items', 'F-fitAll', 'F-fitPage', 'F-grouped', 'F-groupPage', 'S-help', 'S-readme'}
 # (2026-11-03, menufix) this round's: red on the build live at its cut (CONTROL_REV 920e818), the rest green there
@@ -144,7 +145,9 @@ MUTANTS = {
     'ws-fitgroup': ([('ws', "        if (box && shown(box) && box.querySelector('tbody tr')) {\n            ths = box.querySelectorAll('.group-content > table > thead th[data-colname]');\n"
                                "            for (i = 0; i < ths.length; i++) { if (shown(ths[i])) { return ths[i]; } }\n            return null;\n        }\n", "")], ['F-grouped', 'F-groupPage'], ['rfit']),
     'ws-fitfolded': ([('ws', "            for (i = 0; i < ths.length; i++) { if (shown(ths[i])) { return ths[i]; } }", "            if (ths.length) { return ths[0]; }")], ['F-groupFolded'], ['rfit']),
-    'ws-fitcan': ([('ws', "        if (!W || !th || typeof W.canFit !== 'function' || !W.canFit(th)) { return out; }", "        if (!W || !th) { return out; }")], ['V-fitRestricted'], ['rviewer']),
+    # (2026-12-04, orgsplit) ws-fitcan retired: canFit's one reachable false over a column heading was the Column
+    # Organization lock, gone with orgsplit, so dropping canFit changes nothing. ws-regate puts that lock back instead.
+    'ws-regate': ([('main', "    function penumbraColWidthsRestricted() {\n        return false;", "    function penumbraColWidthsRestricted() {\n        return !penumbra_vars.isAdmin && !!window._penumbraHideColumns;")], ['V-fitRestricted'], ['rviewer']),
     'ws-fitswap': ([('ws', "                run: function () { W.fitAll(th); } });", "                run: function () { W.fitPage(th); } });")], ['F-fitAll', 'F-grouped'], ['rfit']),
     # (cind) back at the foot of the menu, where they were
     # (2026-11-17) second anchor moved: e8f6467 (2026-11-11, wsclear) put a rule and Clear all customizations... after Consistent row height
@@ -703,13 +706,14 @@ def scenario(name, out):
             s0 = mm['subs'][0]['items'] if mm['subs'] else []
             A('V-recentNoRepo' if name == 'rviewer' else 'E-recentNoRepo', [i['act'] for i in s0] == ['recentNone'] and s0[0]['disabled'], [(i['act'], i['label']) for i in s0])
             if name == 'rviewer':
-                # (round 3) the report closes Column Organization to its viewers (main.js penumbraColWidthsRestricted):
-                # the widths are the report's, so no fit items (the rest of the table's items stay)
+                # (round 3) the report closes Column Organization to its viewers (main.js penumbraColWidthsRestricted)
+                # (2026-12-04, orgsplit) widths are every viewer's own now, Column Organization or not: the fit items
+                # stay (was: none here)
                 p.key('Escape')
                 p.ev('window._penumbraHideColumns = true; 1')
                 p.rclick(gap)
                 va = p.acts() or []
-                A('V-fitRestricted', 'rowHeight' in va and 'fitAll' not in va and 'fitPage' not in va, va)
+                A('V-fitRestricted', 'rowHeight' in va and 'fitAll' in va and 'fitPage' in va, va)
         elif name == 'rhome':
             p, ok = rpt('scn=wsh')
             A('H-kind', p.ev('window.PenumbraPageMenu && window.PenumbraPageMenu.kind()') == 'home', p.ev('window.PenumbraPageMenu && window.PenumbraPageMenu.kind()'))

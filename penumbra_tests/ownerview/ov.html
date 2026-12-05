@@ -17,9 +17,11 @@
 <span id="journalBtnWrap" class="journal-btn-wrap" style="display:none;"><span id="journalBtn" role="button" aria-label="Open the report journal">J</span><span id="journalBadge" style="display:none;"></span></span>
 <span id="sbFrozen" role="button" title="Frozen columns">F</span>
 <div class="sp-columns-section">columns</div>
+<div id="pnbCalcSec">calc</div>
+<div id="spColumnList"><span class="sp-col-cog">cog</span></div><!-- (2026-12-04, optsplit) the panel's column list: Column Options rings its cogs -->
 <div id="paginationControls">pages</div>
 <div id="chartMenu"><div data-action="editChart" title="Chart Configuration">Chart Configuration</div></div>
-<div id="hiddenOpts" style="position:absolute; left:-9999px;"><div class="view-options-grid"><input type="checkbox" id="viewOptionSearch" checked><input type="checkbox" id="viewOptionSnapshots" checked><input type="checkbox" id="viewOptionEmail" checked><input type="checkbox" id="viewOptionGrouping" checked><input type="checkbox" id="viewOptionClipboard" checked><input type="checkbox" id="viewOptionExport" checked><input type="checkbox" id="viewOptionPivot" checked><input type="checkbox" id="viewOptionViz" checked><input type="checkbox" id="viewOptionPagination" checked><input type="checkbox" id="viewOptionJournal"><input type="checkbox" id="viewOptionColumns" checked></div></div>
+<div id="hiddenOpts" style="position:absolute; left:-9999px;"><div class="view-options-grid"><input type="checkbox" id="viewOptionSearch" checked><input type="checkbox" id="viewOptionSnapshots" checked><input type="checkbox" id="viewOptionEmail" checked><input type="checkbox" id="viewOptionGrouping" checked><input type="checkbox" id="viewOptionClipboard" checked><input type="checkbox" id="viewOptionExport" checked><input type="checkbox" id="viewOptionPivot" checked><input type="checkbox" id="viewOptionViz" checked><input type="checkbox" id="viewOptionPagination" checked><input type="checkbox" id="viewOptionJournal"><input type="checkbox" id="viewOptionColumns" checked><input type="checkbox" id="viewOptionColOptions" checked><input type="checkbox" id="viewOptionCalcColumns" checked></div></div>
 <!-- The journal panel's skeleton, as far as js/penumbra_journal.js writes to it. -->
 <div id="journalLightbox" style="display:none;"><div id="journalDlgSub"></div><div id="journalStatusLine"></div><div class="journal-tabs"></div><div id="journalSearchBar"><input id="journalSearch"><span id="journalSearchClear"></span></div><div id="journalReplyBanner"></div><div id="journalNotesList"></div><div id="journalComposer"></div></div>
 <div id="presetAnchor"></div>
@@ -174,7 +176,7 @@ var isNoAdmView = false;
         window.Penumbra.refreshJournalBadge();
         T('J7', '...and its badge refreshes live (a summary request) while peeking', rec.ajax.filter(function (a) { return a.action === 'summary'; }).length === 1, J(rec.ajax));
         // View Options markers for the same editor.
-        $('#viewOptionSearch, #viewOptionEmail, #viewOptionViz, #viewOptionColumns').prop('checked', false);
+        $('#viewOptionSearch, #viewOptionEmail, #viewOptionViz, #viewOptionColumns, #viewOptionCalcColumns, #viewOptionColOptions').prop('checked', false);
         penumbraRefreshUserHiddenMarkers();
         penumbraMarkUserHiddenFor('viewOptionViz', $('#chartMenu [data-action="editChart"]'));
         var sw = $('#tableSearchContainer .search-wrapper'), em = $('#emailTableBtn'), all = $('[title]').map(function () { return this.getAttribute('title'); }).get().join(' | ');
@@ -185,14 +187,19 @@ var isNoAdmView = false;
         penumbraRefreshUserHiddenMarkers(); penumbraRefreshUserHiddenMarkers();
         // Counted against the module's own constant: M2 is the mechanics, M1 the wording.
         var twice = sw.attr('title').split(window.PNB_USER_HIDDEN_NOTE).length - 1, chart = $('#chartMenu [data-action="editChart"]').hasClass('pnb-user-hidden');
-        var cols = $('.sp-columns-section').hasClass('pnb-user-hidden') && $('#sbFrozen').hasClass('pnb-user-hidden');
-        $('#viewOptionSearch, #viewOptionEmail, #viewOptionViz, #viewOptionColumns').prop('checked', true);
+        // (2026-12-04, orgsplit) the snowflake chip stays clear (Freeze is every viewer's own, Column Organization or not);
+        // the Calculated columns list, its own option now, wears the ring instead
+        var frz = $('#sbFrozen').length === 1 && !$('#sbFrozen').hasClass('pnb-user-hidden'), calcRing = $('#pnbCalcSec').hasClass('pnb-user-hidden');
+        // (2026-12-04, optsplit) ...and Column Options rings the panel's cogs: the class on the list, which outlives its rows
+        var optsRing = $('#spColumnList').hasClass('pnb-colopts-user-hidden');
+        var cols = $('.sp-columns-section').hasClass('pnb-user-hidden') && frz && calcRing && optsRing;
+        $('#viewOptionSearch, #viewOptionEmail, #viewOptionViz, #viewOptionColumns, #viewOptionCalcColumns, #viewOptionColOptions').prop('checked', true);
         penumbraRefreshUserHiddenMarkers();
         // The chart row is minted per menu open, so it is re-marked at its render site.
         penumbraMarkUserHiddenFor('viewOptionViz', $('#chartMenu [data-action="editChart"]'));
-        T('M2', 'editor markers: idempotent, reach the chart row / Columns section / snowflake chip, and lift cleanly back to the base title and label',
-          twice === 1 && chart && cols && sw.attr('title') === 'Search the table' && sw.attr('aria-label') === 'Search' && em.attr('aria-label') === 'Email the table' && markedAll().filter(function (x) { return x !== 'journalBtn'; }).length === 0,
-          'noteCount=' + twice + ' chart=' + chart + ' cols=' + cols + ' after=[' + sw.attr('title') + '|' + sw.attr('aria-label') + '] marked=' + J(markedAll()));
+        T('M2', 'editor markers: idempotent, reach the chart row / Columns section / Calculated columns list / the column options\' cogs (optsplit) - not the snowflake chip (orgsplit) - and lift cleanly back to the base title and label',
+          twice === 1 && chart && cols && !$('#spColumnList').hasClass('pnb-colopts-user-hidden') && sw.attr('title') === 'Search the table' && sw.attr('aria-label') === 'Search' && em.attr('aria-label') === 'Email the table' && markedAll().filter(function (x) { return x !== 'journalBtn'; }).length === 0,
+          'noteCount=' + twice + ' chart=' + chart + ' cols=' + cols + ' frzClear=' + frz + ' calcRing=' + calcRing + ' optsRing=' + optsRing + ' optsAfter=' + $('#spColumnList').hasClass('pnb-colopts-user-hidden') + ' after=[' + sw.attr('title') + '|' + sw.attr('aria-label') + '] marked=' + J(markedAll()));
         var g1 = gate([true]);
         T('G1', 'publish gate, owner / report-grant editor: ONE confirm naming administrators and the editors and pointing at an administrator for a clear-out; no wipe offered or sent; it publishes',
           g1.confirms.length === 1 && g1.confirms[0].indexOf("Only administrators and this report's editors could reach them.") >= 0
@@ -202,10 +209,10 @@ var isNoAdmView = false;
         T('G5', 'publish gate, editor: Cancel on the warning leaves the journal off and clears nothing', g5.confirms.length === 1 && g5.cancel === 1 && g5.proceed === 0 && g5.wipe === 0, J(g5));
       } else if (c === 'noadm') {
         T('J3', '&noadm (owner or admin alike): no J button, no peek, no marker', noPeek && b.badge === '', J(b));
-        $('#viewOptionSearch, #viewOptionEmail, #viewOptionViz, #viewOptionColumns').prop('checked', false);
+        $('#viewOptionSearch, #viewOptionEmail, #viewOptionViz, #viewOptionColumns, #viewOptionCalcColumns, #viewOptionColOptions').prop('checked', false);
         penumbraRefreshUserHiddenMarkers();
         penumbraMarkUserHiddenFor('viewOptionViz', $('#chartMenu [data-action="editChart"]'));
-        T('M3', '&noadm: no View Options marker anywhere, titles untouched', markedAll().length === 0 && $('#tableSearchContainer .search-wrapper').attr('title') === 'Search the table', J(markedAll()));
+        T('M3', '&noadm: no View Options marker anywhere, titles untouched', markedAll().length === 0 && !$('#spColumnList').hasClass('pnb-colopts-user-hidden') && $('#tableSearchContainer .search-wrapper').attr('title') === 'Search the table', J(markedAll()));
       } else if (c === 'grantonly') {
         rec.ajax = [];
         window.Penumbra.refreshJournalBadge();

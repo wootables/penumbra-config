@@ -52,7 +52,7 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
 LIBS.append('penumbra_tiles.js')   # (2026-11-02, cfsplit) the filter strip: fsplit / gsplit's list-item condition
-SCN = ['fbuild', 'fsort', 'fpanel', 'fsum', 'ffilter', 'fdeep', 'frepdeep', 'furldeep', 'fcalc', 'fxss', 'fsave', 'fclear', 'gfmt', 'fheat', 'pvfmt', 'pvfmt2', 'pvtie', 'pvcog', 'fnomod', 'ffreeze', 'ftips', 'fform', 'fprows', 'fparity']
+SCN = ['fbuild', 'fsort', 'fpanel', 'fsum', 'ffilter', 'fdeep', 'frepdeep', 'furldeep', 'fcalc', 'fxss', 'fsave', 'fclear', 'flock', 'gfmt', 'fheat', 'pvfmt', 'pvfmt2', 'pvtie', 'pvcog', 'fnomod', 'ffreeze', 'ftips', 'fform', 'fprows', 'fparity']
 def q(s): return urllib.parse.quote(s, safe='')
 SCN_Q = {
     'fcalc': '&calc=' + q('DUE|{V_DATE} + 30|date:MMM D, YYYY') + '&calc=' + q('TWICE|{H_NUM} * 2'),
@@ -78,6 +78,7 @@ CHK = {
     'fxss': ['noElement', 'shownAsText', 'quoteEquals'],
     'fsave': ['keepsBoth', 'keepsSummary'],
     'fclear': ['listed', 'listsSummary', 'cleared'],
+    'flock': ['seeded', 'locked', 'readsIgnored', 'fmtIgnored', 'badgesOff', 'sumPageRefused', 'writesRefused', 'panelNoCog', 'back'],   # (2026-12-04, optsplit)
     'gfmt': ['cellsFmt', 'footFmt', 'changeInPlace', 'footChanged', 'groupSumAvg', 'groupSumNone', 'filterInGroups', 'groupClick'],
     'fheat': ['barsFromValues', 'shownNoDollar'],
     'pvfmt': ['amtCurrency0', 'countStaysCount', 'meanPercent'],
@@ -140,6 +141,28 @@ PHP_HLHD = ['stateHd', 'stateAnyFlag', 'emailAlways', 'emailAggOn', 'emailAggOff
 PHP_HL = ['fmtParity', 'numParity', 'cssParity', 'whenParity', 'stateRules', 'emailPaints', 'emailFmt', 'emailFooter', 'pdfPlain', 'darkFill', 'groupedEmail', 'noLeak']
 N = '\r\n'   # main.js and schedule_runner.php are CRLF; the module, both calc files and (since e65935d, 2026-11-11) main.css LF
 MUTANTS = {
+    # --- (2026-12-04, optsplit) the Column Options gate: each read, writer and surface on its own
+    'm-lkstored': ([('main', "    function _pnbColOptStored() {" + N + "        if (!currentLoadedStateName) return {};" + N + "        if (_pnbColOptsLocked()) return {};",
+                    "    function _pnbColOptStored() {" + N + "        if (!currentLoadedStateName) return {};" + N + "        if (false) return {};")],
+                   ['L-flock-readsIgnored', 'L-flock-fmtIgnored'], ['flock']),
+    'm-lkshade': ([('main', "    function _pnbShadeSaved() {" + N + "        if (!currentLoadedStateName) return _pnbShadeSession;" + N + "        if (_pnbColOptsLocked()) return {};",
+                   "    function _pnbShadeSaved() {" + N + "        if (!currentLoadedStateName) return _pnbShadeSession;" + N + "        if (false) return {};")],
+                  ['L-flock-readsIgnored'], ['flock']),
+    'm-lkpage': ([('main', "        var page = _pnbColOptsLocked() ? null : _pnbColOptPage[_spPrefKey()];", "        var page = _pnbColOptPage[_spPrefKey()];")],
+                 ['L-flock-fmtIgnored'], ['flock']),
+    'm-lkwrite': ([('main', "        if (_pnbColOptsLocked()) return false;   // (2026-12-04, optsplit) closed to this viewer: their stored options stay as they are", "")],
+                  ['L-flock-writesRefused', 'L-flock-back'], ['flock']),
+    'm-lkshadew': ([('main', "        if (!col || _pnbColOptsLocked()) return;   // (optsplit) closed to this viewer: nothing set, nothing erased", "        if (!col) return;")],
+                   ['L-flock-writesRefused', 'L-flock-back'], ['flock']),
+    'm-lksums': ([('main', "        // passes the (empty) maps in effect, which would otherwise be written over them" + N + "        if (_pnbColOptsLocked()) return;",
+                  "        // passes the (empty) maps in effect, which would otherwise be written over them" + N + "        if (false) return;")],
+                 ['L-flock-writesRefused', 'L-flock-back'], ['flock']),
+    'm-lkbadges': ([('main', "        if (_pnbColOptsLocked()) return false;" + N + "        if (typeof userSummaryBadges === 'boolean') return userSummaryBadges;",
+                    "        if (false) return false;" + N + "        if (typeof userSummaryBadges === 'boolean') return userSummaryBadges;")],
+                   ['L-flock-badgesOff'], ['flock']),
+    'm-lksetsum': ([('main', "        if (_pnbColOptsLocked()) return;   // (2026-12-04, optsplit) closed to this viewer: neither the page nor storage takes it" + N, "")],
+                   ['L-flock-sumPageRefused'], ['flock']),
+    'm-lkrow': ([('main', "        var optsShut = !isFixed && _pnbColOptsLocked();", "        var optsShut = false;")], ['L-flock-panelNoCog'], ['flock']),
     # --- (2026-10-24, hlhead) header rules: no Header choice; a header rule also drawn as a cell rule; the last styles never taken
     # off; every row read, not the filter's; an aggregate read as a row condition; drawn without !important; the gradient kept;
     # no text color for a fill; the text color over format(header)'s; no second draw; format(header)'s fill hidden again; any
@@ -753,6 +776,8 @@ MUTANTS['s-numtext'] = ([('sr', '    if ($mag >= 1e-6 && $mag < 1e14) {', '    i
 MUTANTS['s-numtie'] = ([('sr', "        if ($dg[$k] >= '5') {", "        if ($dg[$k] > '5') {")], ['P-hl-numTie', 'P-hl-numParity'], ['hrep'])
 NEW = {'L-hrep-numTie', 'P-hl-numTie'}
 NEW = set()   # (pnt is LIVE since c5451f9, 2026-11-02: old checks now)
+# (2026-12-04, optsplit) flock: everything but the seeding is new (live has no Column Options gate)
+NEW = {'L-flock-' + c for c in ('locked', 'readsIgnored', 'fmtIgnored', 'badgesOff', 'sumPageRefused', 'writesRefused', 'panelNoCog', 'back')}
 
 args = sys.argv[1:]
 def opt(name, default=None):
@@ -806,7 +831,11 @@ def hook(src):
              # (2026-10-20 c) the pivot builder filled from the pivot's settings
              'repop': 'repopulatePivotLightboxFromCurrentState',
              # (2026-10-24, hlhead) the snippet rendered again (an emptied editor: format(header)'s headers back)
-             'rsn': 'renderReportSnippet'}
+             'rsn': 'renderReportSnippet',
+             # (2026-12-04, optsplit) View Options > Column Options: the gate, its reads and its writers (flock)
+             'optsLk': '_pnbColOptsLocked', 'coStored': '_pnbColOptStored', 'shSaved': '_pnbShadeSaved', 'coWrite': '_pnbColOptWrite',
+             'coApply': '_pnbColOptApply', 'persistSums': 'persistColumnSummaries', 'persistBadges': 'persistSummaryBadgePref',
+             'badgesOn': 'penumbraSummaryBadgesOn'}
     h = '\r\n;try { window.__HC = {' + ', '.join("%s: (typeof %s === 'function' ? %s : null)" % (k, v, v) for k, v in names.items()) + \
         '}; } catch (e) { window.__HC_ERR = String(e); }\r\n'
     out = src[:i] + ';(function () {' + h + src[i + len(anchor):]

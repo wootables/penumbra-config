@@ -121,8 +121,8 @@ $mFloor    = '.view-options-grid {' + $C + '    display: grid;' + $C + '    grid
 $mAutoRows = '    grid-auto-rows: 1fr;' + $C
 $mFloor190 = '.view-options-grid {' + $C + '    display: grid;' + $C + '    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));'
 $mContainer = '    container: pnb-vo-eu / inline-size;' + $C
-$m7col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }' + $C   # (2026-12-01) 8 columns since the fifteenth card
-$m5col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }' + $C
+$m7col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); }' + $C   # (2026-12-01) 8 columns since the fifteenth card; (2026-12-04, optsplit) 9 since the seventeenth
+$m6col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }' + $C   # (2026-12-04, orgsplit) the 5-column step became 6 (16 cards: 6 + 6 + 4)
 $mSpan4    = '    .view-options-eu > .view-options-grid > .view-option-item:last-child:nth-child(4n+1) { grid-column: 1 / -1; }' + $C
 $m4col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }' + $C
 $m3col     = '    .view-options-eu > .view-options-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }' + $C
@@ -132,17 +132,20 @@ $mHeaderH  = $L + '                        Header Layout' + $L + '              
 $mutantDefs = [ordered]@{
   'nocontents'      = @{ target = 'css'; edits = @(,@($mContents, $mBlock)); red = @('W3', 'C3', 'D3', 'W10') }
   # (13 cards) below 1760px the container rules decide the columns, so the floor shows only where auto-fit rules.
-  'floor190'        = @{ target = 'css'; edits = @(,@($mFloor, $mFloor190)); red = @('N2317', 'N2032') }   # (2026-11-29) 14 cards: 1896 is the one-row edge
+  'floor190'        = @{ target = 'css'; edits = @(,@($mFloor, $mFloor190)); red = @('N2317', 'N2304') }   # (2026-12-04, orgsplit) 16 cards: 2168 is the one-row edge; (optsplit) 17: 2304
   # With NO container rules, plain auto-fit happens to give the same balanced
   # rows at 535 / 400 / 399px (3, 3, 2 columns), so those widths stay green
   # there - an equivalent case, not a gap: no3col / no2col pin those two rules,
   # which exist because the <=807px 4-column rule would otherwise hold all the
   # way down.
-  'nocontainer'     = @{ target = 'css'; edits = @(,@($mContainer, '')); red = @('N1759', 'N1293', 'N943') }
-  'no7col'          = @{ target = 'css'; edits = @(,@($m7col, '')); red = @('N1759', 'N1293') }
-  'noautorows'      = @{ target = 'css'; edits = @(,@($mAutoRows, '')); red = @('C5') }
-  'no5col'          = @{ target = 'css'; edits = @(,@($m5col, '')); red = @('N943', 'N808') }
+  # (2026-12-04, orgsplit) 16 cards: plain auto-fit gives 6 + 6 + 4 at 943px too (the 6-column step's own answer), so
+  # N807 (auto-fit: 5 + 5 + 5 + 1 against 4 x 4) holds the container's last step there instead.
+  'nocontainer'     = @{ target = 'css'; edits = @(,@($mContainer, '')); red = @('N2303', 'N1759', 'N807') }   # (2026-12-04, optsplit) 1293 sits in the 9 + 8 band now
+  'no7col'          = @{ target = 'css'; edits = @(,@($m7col, '')); red = @('N2303', 'N1759') }   # (2026-12-04, optsplit) the 9-column step
+  'noautorows'      = @{ target = 'css'; edits = @(,@($mAutoRows, '')); red = @('D5') }   # (2026-12-04, optsplit) compact's two rows happen to match at 9 + 8; dark's do not
+  'no6col'          = @{ target = 'css'; edits = @(,@($m6col, '')); red = @('N1079', 'N943', 'N808') }   # (2026-12-04, orgsplit) was no5col
   # (2026-11-29) EQUIVALENT with 14 cards: 4 + 4 + 4 + 2 leaves no card to span, so this mutant cannot bite (reported, kept).
+  # (2026-12-04, orgsplit) still EQUIVALENT with 16: 4 x 4.
   'nospan4'         = @{ target = 'css'; edits = @(,@($mSpan4, '')); red = @('N671', 'N536') }
   'no4col'          = @{ target = 'css'; edits = @(,@($m4col, '')); red = @('N671', 'N536') }
   'no3col'          = @{ target = 'css'; edits = @(,@($m3col, '')); red = @('N535', 'N400') }
@@ -152,12 +155,12 @@ $mutantDefs = [ordered]@{
   'title11'         = @{ target = 'css'; edits = @(,@($mTitle, $mTitle11)); red = @('W9') }
   'cbnudge'         = @{ target = 'css'; edits = @(,@($mCbNudge, $mCbNudge5)); red = @('W2', 'D2') }
   # (13 cards) every title is one line at 1677px, so centring is invisible there: NC944 holds it.
-  'cbcenter'        = @{ target = 'css'; edits = @(,@($mAlign, $mCenter)); red = @('NC944') }
+  'cbcenter'        = @{ target = 'css'; edits = @(,@($mAlign, $mCenter)); red = @('NC1216') }   # (2026-12-04, optsplit) the checkbox width moved to 1216
   'compactcols'     = @{ target = 'css'; edits = @(,@($mCompact, $mCompact2)); red = @('C1') }
   'nooverflowwrap'  = @{ target = 'css'; edits = @(,@($mAlign, $mNoWrap)); red = @('F1') }
   'nowbr'           = @{ target = 'idx'; edits = @(,@('<strong>Export/<wbr>Download</strong>', '<strong>Export/Download</strong>')); red = @('S4', 'NW') }
   'headerlayout'    = @{ target = 'idx'; edits = @(,@($mLayoutH, $mHeaderH)); red = @('S1', 'W8') }
-  'nowrapper'       = @{ target = 'idx'; edits = @(@($mEuOpen, ''), @($mEuClose, $mEuClose1)); red = @('S2', 'N1759', 'N1293', 'N943') }
+  'nowrapper'       = @{ target = 'idx'; edits = @(@($mEuOpen, ''), @($mEuClose, $mEuClose1)); red = @('S2', 'N1759', 'N807') }   # (2026-12-04) N943 -> N807 as nocontainer; (optsplit) N1293 out, as nocontainer
   'bareunderradios' = @{ target = 'idx'; edits = @(@($mBareCard, ''), @($mSplitEnd, $mOldBare)); red = @('S2', 'S3', 'W1', 'W7', 'W8', 'W9') }
   'presetsharingon' = @{ target = 'idx'; edits = @(,@('<input type="checkbox" id="viewOptionPresetSharing">', '<input type="checkbox" id="viewOptionPresetSharing" checked>')); red = @('S6') }
   'nolabel'         = @{ target = 'idx'; edits = @(,@($mBareCard, $mBareSpan)); red = @('R1', 'R3', 'R5') }
@@ -165,7 +168,7 @@ $mutantDefs = [ordered]@{
   'radioflex'       = @{ target = 'css'; edits = @(,@($mRdGrid, $mRdFlex)); red = @('WL2', 'CL2', 'DL2') }
   # (2026-11-29) csmine 34734b8 made the Layout column a half (not a third): at 1677 / 1293px it now holds three 200px
   # cards, so these two bite at the narrower widths where the radios' row count moved (measured on live).
-  'radiomin200'     = @{ target = 'css'; edits = @(,@($mRdMin, $mRdMin200)); red = @('NL1168', 'NL944', 'NL807') }
+  'radiomin200'     = @{ target = 'css'; edits = @(,@($mRdMin, $mRdMin200)); red = @('NL1216', 'NL1168', 'NL807') }   # (2026-12-04, optsplit) 944 -> 1216
   'radiocontentbox' = @{ target = 'css'; edits = @(,@($mRdMin, $mRdMinCb)); red = @('NL808', 'NL807', 'NL536', 'NL535') }
   'radiostretch'    = @{ target = 'css'; edits = @(,@($mRdAlign, $mRdAlign0)); red = @('WL2', 'DL2') }
   'radionudge'      = @{ target = 'css'; edits = @(,@($mRdNudge, $mRdNudge5)); red = @('WL2', 'DL2') }
@@ -197,8 +200,10 @@ function Test-Static([string]$idx) {
   }
   # (2026-11-29) c496930 (2026-11-28) added the Watermark card "after Bare Header": fourteen cards, Watermark last.
   # (2026-12-01, addrowsopt) Add Rows after Column Organization: fifteen cards.
-  $want = 'Search,Snapshots,Email,Grouping,Clipboard,Export,Pivot,Viz,Pagination,Journal,PresetSharing,Columns,AddRows,BareHeader,Watermark'
-  $out += [pscustomobject]@{ id = 'S2'; name = 'the End-User grid sits in .view-options-eu (the container its columns query) with the 15 cards in order (Search Bar first, Preset Sharing after Report Journal, Add Rows after Column Organization, Watermark after Bare Header)'; pass = $gridFirst -and (($ids -join ',') -eq $want); detail = "wrapper@$eu gridFirst=$gridFirst ids=$($ids -join ',')" }
+  # (2026-12-04, orgsplit) Calculated Columns after Column Organization (before Add Rows): sixteen cards.
+  # (2026-12-04, optsplit) Column Options after Column Organization (before Calculated Columns): seventeen cards.
+  $want = 'Search,Snapshots,Email,Grouping,Clipboard,Export,Pivot,Viz,Pagination,Journal,PresetSharing,Columns,ColOptions,CalcColumns,AddRows,BareHeader,Watermark'
+  $out += [pscustomobject]@{ id = 'S2'; name = 'the End-User grid sits in .view-options-eu (the container its columns query) with the 17 cards in order (Search Bar first, Preset Sharing after Report Journal, Column Options, Calculated Columns then Add Rows after Column Organization, Watermark after Bare Header)'; pass = $gridFirst -and (($ids -join ',') -eq $want); detail = "wrapper@$eu gridFirst=$gridFirst ids=$($ids -join ',')" }
   $card = [regex]::Match($idx, '(?s)<div class="view-option-item"><label><input type="checkbox" id="viewOptionBareHeader">.*?</label></div>')
   $oldSpot = $idx.Contains('header-bare-option')
   # (2026-11-29) c496930: Bare Header is now followed by the Watermark card (the grid's last, on by default).
@@ -248,13 +253,18 @@ function Invoke-Browser([string]$idxText, [string]$cssText, [bool]$shot) {
   # of the split row, so the Layout column is a half, not a third: one row down to 807px, Split under the two to 536px.
   # (2026-12-01, addrowsopt) Fifteen (Add Rows): one row from 2032px (15 x 128 + 14 x 8), 8 + 7 down to 1080px (8 x 128 + 7 x 8),
   # 5 + 5 + 5 down to 672, 4 + 4 + 4 + 3, 3 x 5, and 2 x 7 with the fifteenth spanning its row.
-  $widths = [ordered]@{ '2317' = '15|1'; '2032' = '15|1'; '2031' = '8,7|1'; '1760' = '8,7|1'; '1759' = '8,7|1'; '1600' = '8,7|1'; '1293' = '8,7|1'; '1168' = '8,7|1'; '1167' = '8,7|1'; '1080' = '8,7|1'; '1079' = '5,5,5|1'; '943' = '5,5,5|1'; '808' = '5,5,5|1'; '807' = '5,5,5|1'; '672' = '5,5,5|2'; '671' = '4,4,4,3|2'; '536' = '4,4,4,3|2'; '535' = '3,3,3,3,3|2'; '400' = '3,3,3,3,3|3'; '399' = '2,2,2,2,2,2,2,1|3' }
+  # (2026-12-04, orgsplit) Sixteen (Calculated Columns): one row from 2168px (16 x 128 + 15 x 8), 8 + 8 down to 1080px,
+  # 6 + 6 + 4 down to 808px (6 x 128 + 5 x 8), 4 x 4 down to 536, 3 x 5 with the sixteenth spanning its row, 2 x 8.
+  # (2026-12-04, optsplit) Seventeen (Column Options): one row from 2304px (17 x 128 + 16 x 8), 9 + 8 down to 1216px
+  # (9 x 128 + 8 x 8), 6 + 6 + 5 down to 808px, 4 x 4 with the seventeenth spanning its row down to 536, 3 x 5 + 2, 2 x 8
+  # with the seventeenth spanning. (Eight columns would have left it alone on a third row.)
+  $widths = [ordered]@{ '2317' = '17|1'; '2304' = '17|1'; '2303' = '9,8|1'; '2168' = '9,8|1'; '2167' = '9,8|1'; '2032' = '9,8|1'; '2031' = '9,8|1'; '1760' = '9,8|1'; '1759' = '9,8|1'; '1600' = '9,8|1'; '1293' = '9,8|1'; '1216' = '9,8|1'; '1215' = '6,6,5|1'; '1168' = '6,6,5|1'; '1167' = '6,6,5|1'; '1080' = '6,6,5|1'; '1079' = '6,6,5|1'; '943' = '6,6,5|1'; '808' = '6,6,5|1'; '807' = '4,4,4,4,1|1'; '672' = '4,4,4,4,1|2'; '671' = '4,4,4,4,1|2'; '536' = '4,4,4,4,1|2'; '535' = '3,3,3,3,3,2|2'; '400' = '3,3,3,3,3,2|3'; '399' = '2,2,2,2,2,2,2,2,1|3' }
   foreach ($w in $widths.Keys) {
     $parts = $widths[$w].Split('|')
     $q = "phase=width&w=$w&rows=$($parts[0])&lrows=$($parts[1])&theme=theme-hello-kitty"
-    if ($w -eq '2032') { $q += '&wbr=1' }   # the narrowest one-row cards: Export/Download wraps there (1760 for 13 cards; 2026-11-29)
+    if ($w -eq '2304') { $q += '&wbr=1' }   # the narrowest one-row cards: Export/Download wraps there (1760 for 13 cards; 2032 for 15; 2168 for 16; 2304 for 17, optsplit)
     if ($w -eq '1293') { $q += '&sub1=1' }
-    if ($w -eq '1080') { $q += '&cb=1' }   # the narrowest 7-column cards: titles wrap there
+    if ($w -eq '1216') { $q += '&cb=1' }   # the narrowest many-column cards: titles wrap there (1080 for 8 columns; 1216 for 9, optsplit)
     [void]$cases.Add(@{ name = "w$w"; query = $q })
   }
   [void]$cases.Add(@{ name = 'input'; query = 'phase=input&w=1677&theme=theme-hello-kitty' })

@@ -15,6 +15,9 @@ foreach (array('pnbImportColumns', 'pnbImportAppendRows', 'pnbImportUndoRows') a
     if (preg_match('/function ' . $fn . '\(.*?\n\}/s', $s, $m)) { eval($m[0]); $lifted++; }
 }
 ok($lifted === 3, 'S1 the three helpers found and lifted');
+// (2026-12-04, impfix8) pnbImportAppendRows reads an amount (1,500  $1,500.00  (250)) through pnbImportNumText; a file
+// from before it has none to lift
+if (preg_match('/function pnbImportNumText\(.*?\n\}/s', $s, $m)) eval($m[0]);
 if ($lifted === 3) {
     $ex = array(array('ID' => '1', 'NAME' => 'Ada', 'X' => 'a'), array('ID' => '2', 'NAME' => 'Bob', 'X' => 'b'));
     // same columns, other case and order
@@ -52,7 +55,7 @@ ok($pGate !== false && $pApp !== false && $pUndo !== false && $pGate < $pApp && 
 $app = $pApp !== false ? substr($s, $pApp, $pUndo - $pApp) : '';
 $und = $pUndo !== false ? substr($s, $pUndo, 4500) : '';   // (impgrant grew the action: by ID too)
 $w = strpos($app, 'execClobUpdate(');
-ok(strpos($app, 'WHERE USER_ID = :p_userid AND IMPORT_NAME = :iname') !== false, 'P1 only YOUR import (USER_ID + name)');
+ok(strpos($app, 'WHERE UPPER(TRIM(USER_ID)) = UPPER(TRIM(:p_userid)) AND IMPORT_NAME = :iname') !== false, 'P1 only YOUR import (USER_ID + name)');
 ok(($f1 = strpos($app, 'pnbImportFolderBacked(')) !== false && $w !== false && $f1 < $w && strpos($app, "'folder' => true") !== false, 'P2 an import the imports/ folder refreshes is refused, before the write');
 ok(($c1 = strpos($app, '$after > $MAX_ROWS_PER_IMPORT')) !== false && $c1 < $w, 'P3 the row cap is checked after the merge, before the write');
 // (2026-12-02, impfix3) ...and only if it is still as it was read: the WHERE carries the LAST_USED token (:w_tok)

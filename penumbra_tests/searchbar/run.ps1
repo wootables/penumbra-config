@@ -145,8 +145,10 @@ function Get-Static($s) {
   $c2 = $css.Contains('body.pnb-no-controlbar #resultsHeader {' + $CC + '    display: none !important;')
   # (2026-11-15) 862d72c (2026-10-22, Preset Sharing) made it thirteen cards: the top step moved 1623px -> 1759px (13 x 128 + 12 x 8 - 1).
   # (2026-11-30) bc56538 (2026-11-29): fourteen cards since Watermark (c496930), so the top step is 1895px (14 x 128 + 13 x 8 - 1).
-  $c3 = $css.Contains('@container pnb-vo-eu (max-width: 1895px) {') -or $css.Contains('@container pnb-vo-eu (max-width: 1759px) {') -or ($Control -and $css.Contains('@container pnb-vo-eu (max-width: 1623px) {'))
-  $out += [pscustomobject]@{ id = 'S5'; name = 'CSS: an active search keeps its box, the empty bar goes, the grid''s top step (1895px, 14 cards; 1759px for 13 before bc56538; 1623px for 12 before 862d72c)'; pass = $c1 -and $c2 -and $c3; detail = "restrict-search=$c1 no-controlbar=$c2 step1623=$c3" }
+  # (2026-12-04, optsplit) seventeen cards since Column Options: the top step is 2303px (17 x 128 + 16 x 8 - 1). This check
+  # had read 1895 / 1759 only, so it was red on live since addrowsopt moved the step to 2031px (2026-12-01), then 2167px (orgsplit).
+  $c3 = $css.Contains('@container pnb-vo-eu (max-width: 2303px) {') -or $css.Contains('@container pnb-vo-eu (max-width: 1895px) {') -or $css.Contains('@container pnb-vo-eu (max-width: 1759px) {') -or ($Control -and $css.Contains('@container pnb-vo-eu (max-width: 1623px) {'))
+  $out += [pscustomobject]@{ id = 'S5'; name = 'CSS: an active search keeps its box, the empty bar goes, the grid''s top step (2303px, 17 cards since optsplit; 1895px for 14 before; 1759px for 13 before bc56538; 1623px for 12 before 862d72c)'; pass = $c1 -and $c2 -and $c3; detail = "restrict-search=$c1 no-controlbar=$c2 step1623=$c3" }
   $hp = ($help.Contains('<strong>Search Bar</strong></td>') -or $help.Contains('<strong>Filter Bar</strong></td>')) -and $help.Contains('viewers get the table without the control bar at all')
   $out += [pscustomobject]@{ id = 'S6'; name = 'the help documents the option and the reclaimed bar'; pass = $hp; detail = "help=$hp" }
   return ,$out

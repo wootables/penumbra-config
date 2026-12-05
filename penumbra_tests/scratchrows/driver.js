@@ -372,6 +372,175 @@
       await until(function () { return scratchTrs().length === 2; }, 15000);
       await sleep(300);
       R.chk.added = scratchTrs().length === 2 && window.__queryDone === q0 && window.__imports.filter(function (b) { return b.action !== 'list'; }).length === saves;
+    },
+
+    // ---- (2026-12-04, impfix7) #1: added rows a run drops WITHOUT an answer to merge them into ----------------------
+    // a run that FAILS (query.php answers 500) empties the table and took the added rows with it, without a word: now
+    // kept for Add them back and said once; the next good run says nothing more; the Data card puts them back (a replay)
+    failrun: async function () {
+      await addRows(TSV3, 3);
+      R.chk.noNoticeInView = !/no longer in the view/.test(toast());   // the Data card's sync ran with the rows in view: quiet
+      $1('body').click(); await sleep(150);
+      var q0 = window.__queryDone, f0 = window.__queryFailed || 0;
+      window.__QUERY_FAIL = { status: 500, json: { error: 'ORA-03113: end-of-file on communication channel' } };
+      $1('#executeQuery').click();
+      await until(function () { return (window.__queryFailed || 0) > f0; }, 15000);
+      await sleep(600);
+      R.info.toastFail = toast();
+      R.chk.failNotice = /NOTICE: The run did not finish, so the 3 added rows are no longer in the view\. Once the report shows its rows again, the Data card can add them back\./.test(toast()) &&
+        scratchTrs().length === 0;
+      $1('#executeQuery').click();
+      await until(function () { return window.__queryDone > q0 && bodyTrs() === 300; }, 15000);
+      await sleep(600);
+      R.info.toastAfter = toast();
+      R.chk.once = !/ran again/.test(toast()) && (toast().match(/no longer in the view/g) || []).length === 1;
+      var a = await cardButton('.pnb-scratch-readd');
+      R.chk.cardOffer = !!a && /3 rows you added are no longer in the view/.test($1('#sbDataPop').textContent);
+      var q1 = window.__queryDone;
+      if (a) a.click();
+      await until(function () { return scratchTrs().length === 3; }, 15000);
+      await sleep(300);
+      R.chk.readded = scratchTrs().length === 3 && bodyTrs() === 303 && (window.__HC_DATA || [])[300].V_ID === 'P-1' && window.__queryDone === q1;
+    },
+    // Stop pressed while the run is out: the same
+    stoprun: async function () {
+      await addRows(TSV3, 3);
+      $1('body').click(); await sleep(150);
+      var q0 = window.__queryDone, h0 = window.__hung || 0;
+      window.__QUERY_HANG = 1;
+      $1('#executeQuery').click();
+      await until(function () { return (window.__hung || 0) > h0; }, 15000);
+      await sleep(300);
+      $1('#stopQueryBtn').click();
+      await sleep(600);
+      R.info.toastStop = toast();
+      R.chk.stopNotice = (window.__queryAborted || 0) === 1 && scratchTrs().length === 0 &&
+        /The run did not finish, so the 3 added rows are no longer in the view\. Once the report shows its rows again, the Data card can add them back\./.test(toast());
+      $1('#executeQuery').click();
+      await until(function () { return window.__queryDone > q0 && bodyTrs() === 300; }, 15000);
+      await sleep(600);
+      R.chk.once = !/ran again/.test(toast()) && (toast().match(/no longer in the view/g) || []).length === 1;
+      var a = await cardButton('.pnb-scratch-readd');
+      R.chk.cardOffer = !!a && /3 rows you added are no longer in the view/.test($1('#sbDataPop').textContent);
+      var q1 = window.__queryDone;
+      if (a) a.click();
+      await until(function () { return scratchTrs().length === 3; }, 15000);
+      await sleep(300);
+      R.chk.readded = scratchTrs().length === 3 && bodyTrs() === 303 && window.__queryDone === q1;
+    },
+    // a second Run while the first is out aborts it (the race guard): the same, and the second run's rows load
+    abortrun: async function () {
+      await addRows(TSV3, 3);
+      $1('body').click(); await sleep(150);
+      var q0 = window.__queryDone, h0 = window.__hung || 0;
+      window.__QUERY_HANG = 1;
+      $1('#executeQuery').click();
+      await until(function () { return (window.__hung || 0) > h0; }, 15000);
+      await sleep(300);
+      $1('#executeQuery').click();   // aborts the first
+      await until(function () { return window.__queryDone > q0 && bodyTrs() === 300; }, 15000);
+      await sleep(600);
+      R.info.toastAbort = toast();
+      R.chk.abortNotice = (window.__queryAborted || 0) === 1 &&
+        /The run did not finish, so the 3 added rows are no longer in the view\./.test(toast());
+      R.chk.once = !/ran again/.test(toast()) && (toast().match(/no longer in the view/g) || []).length === 1;
+      var a = await cardButton('.pnb-scratch-readd');
+      R.chk.cardOffer = !!a && /3 rows you added are no longer in the view/.test($1('#sbDataPop').textContent);
+      var q1 = window.__queryDone;
+      if (a) a.click();
+      await until(function () { return scratchTrs().length === 3; }, 15000);
+      await sleep(300);
+      R.chk.readded = scratchTrs().length === 3 && bodyTrs() === 303 && window.__queryDone === q1;
+    },
+    // rows just added whose request FAILS (the address changed, so the add is a real request - here a 500): they were
+    // lost; NOT ADDED now says so, and the Data card offers them once the report shows rows again
+    failadd: async function () {
+      history.replaceState(null, '', location.pathname + location.search + '&k=2');   // another key: the add is not a replay
+      var b = await cardButton('.pnb-scratch-open');
+      if (!b) return;
+      b.click();
+      await until(function () { return !!ov(); }, 2000);
+      await typeInto(TSV3);
+      var q0 = window.__queryDone, f0 = window.__queryFailed || 0;
+      window.__QUERY_FAIL = { status: 500, json: { error: 'ORA-03113: end-of-file on communication channel' } };
+      $1('#pnbPasteGo').click();
+      await until(function () { return (window.__queryFailed || 0) > f0; }, 15000);
+      await sleep(600);
+      R.info.toastFail = toast();
+      R.chk.notAdded = scratchTrs().length === 0 &&
+        /NOT ADDED: The run did not finish, so the 3 added rows are not in the view\. Once the report shows its rows again, the Data card can add them back\./.test(toast());
+      $1('#executeQuery').click();
+      await until(function () { return window.__queryDone > q0 && bodyTrs() === 300; }, 15000);
+      await sleep(600);
+      var a = await cardButton('.pnb-scratch-readd');
+      R.chk.cardOffer = !!a && /3 rows you added are no longer in the view/.test($1('#sbDataPop').textContent);
+      var q1 = window.__queryDone;
+      if (a) a.click();
+      await until(function () { return scratchTrs().length === 3; }, 15000);
+      await sleep(300);
+      R.chk.readded = scratchTrs().length === 3 && (window.__HC_DATA || [])[300].V_ID === 'P-1' && window.__queryDone === q1;
+    },
+    // rows just added whose answer is an error row (the merge's NOT ADDED): they were lost with that notice; kept now
+    erradd: async function () {
+      history.replaceState(null, '', location.pathname + location.search + '&k=3');
+      var b = await cardButton('.pnb-scratch-open');
+      if (!b) return;
+      b.click();
+      await until(function () { return !!ov(); }, 2000);
+      await typeInto(TSV3);
+      var q0 = window.__queryDone;
+      window.__QUERY_ONCE = { data: [{ Error: 'ORA-00942: table or view does not exist' }] };
+      $1('#pnbPasteGo').click();
+      await until(function () { return window.__queryDone > q0; }, 15000);
+      await sleep(700);
+      R.info.toastErr = toast();
+      R.chk.notAdded = scratchTrs().length === 0 &&
+        /NOT ADDED: The report returned no rows to add your rows to\. Once the report shows its rows again, the Data card can add them back\./.test(toast());
+      $1('#executeQuery').click();
+      await until(function () { return window.__queryDone > q0 + 1 && bodyTrs() === 300; }, 15000);
+      await sleep(600);
+      var a = await cardButton('.pnb-scratch-readd');
+      R.chk.cardOffer = !!a && /3 rows you added are no longer in the view/.test($1('#sbDataPop').textContent);
+      var q1 = window.__queryDone;
+      if (a) a.click();
+      await until(function () { return scratchTrs().length === 3; }, 15000);
+      await sleep(300);
+      R.chk.readded = scratchTrs().length === 3 && window.__queryDone === q1;
+    },
+
+    // ---- (2026-12-04, impfix7) #2: added values and the report's column types (a 40-row report: the harness's money fixture)
+    // the report's own rows type its columns: "250000" under a money column, "TBD" under a number column and "Maybe"
+    // under a yes/no column change nothing; a typed amount is written like the column and adds into its "$" total
+    money: async function () {
+      var cp0 = JSON.parse(JSON.stringify($('#resultsTable').data('columnProperties') || {}));
+      R.info.props0 = [cp0[2], cp0[8], cp0[17], cp0[18]];
+      var MT = 'V_ID\tV_AMOUNT\tH_MONEY\tH_AMT\tH_FLAG\r\nM-1\t250000\t1500\tTBD\tMaybe\r\nM-2\tTBD\t(2,000.5)\t5\tY\r\n';
+      var b = await cardButton('.pnb-scratch-open');
+      if (!b) return;
+      b.click();
+      await until(function () { return !!ov(); }, 2000);
+      await typeInto(MT);
+      var plan = ($1('#pnbScratchPlan') || {}).textContent || '';
+      R.info.plan = plan;
+      R.chk.planWarns = /Not numbers, kept as text: /.test(plan) && /V_AMOUNT \(1\)/.test(plan) && /H_AMT \(1\)/.test(plan) && !/H_MONEY \(/.test(plan);
+      $1('#pnbPasteGo').click();
+      await until(function () { return scratchTrs().length === 2; }, 15000);
+      await sleep(600);
+      var D = window.__HC_DATA || [];
+      R.info.added = D.length === 42 ? [D[40].V_AMOUNT, D[40].H_MONEY, D[41].V_AMOUNT, D[41].H_MONEY, D[40].H_AMT, D[41].H_AMT, D[40].H_FLAG] : D.length;
+      R.chk.written = D.length === 42 && D[40].V_AMOUNT === '$250,000.00' && D[40].H_MONEY === '$1,500.00' &&
+        D[41].V_AMOUNT === 'TBD' && D[41].H_MONEY === '-$2,000.50' && D[41].H_AMT === '5' && D[40].H_AMT === 'TBD';
+      var cp = $('#resultsTable').data('columnProperties') || {};
+      R.info.props = [cp[2], cp[8], cp[17], cp[18]];
+      R.chk.typesKept = [2, 8, 17, 18].every(function (k) { return !!cp0[k] && !!cp[k] && JSON.stringify(cp0[k]) === JSON.stringify(cp[k]); }) &&
+        cp[2].isCurrency && cp[8].isCurrency && cp[17].isNumeric && cp[18].isBoolean;
+      // the total under V_AMOUNT: the report's 40 amounts + 250000 (TBD adds nothing), written as money
+      var want = window.__rowsFixture.slice(0, 40).reduce(function (s, r) { return s + Number(String(r.V_AMOUNT).replace(/[$,]/g, '')); }, 0) + 250000;
+      var ft = $1('#resultsTable tfoot td[data-column="2"]');
+      var ftx = ft ? ft.textContent.replace(/\s+/g, ' ').trim() : '';
+      var got = Number(((/-?\$?[\d,]+(\.\d+)?/.exec(ftx) || [''])[0]).replace(/[$,]/g, ''));
+      R.info.total = [ftx, want.toFixed(2)];
+      R.chk.totalMoney = /\$/.test(ftx) && Math.abs(got - want) < 0.006;
     }
   };
   (async function () {

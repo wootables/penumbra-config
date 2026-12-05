@@ -52,8 +52,8 @@ ok($pGate !== false && $pList !== false && $pGate < $pList && strpos($mi, "\$imp
 ok(strpos($mi, "if (\$action === 'list_for_report') {") < $pGate, 'G2 list_for_report stays ahead of the gate (viewers of a report)');
 $list = section($mi, "if (\$action === 'list') {", 2200);
 ok(strpos($list, "implode(',', array_map('intval', \$impScope))") !== false && strpos($list, "\$rows[\$i]['MINE']") !== false
-   && strpos($list, "WHERE USER_ID = :p_userid\"") !== false, 'L1 list: yours (an admin: still only yours) + the granted IDs (ints only), each marked MINE');
-$save = section($mi, "if (\$action === 'save') {", 9000);
+   && strpos($list, "WHERE UPPER(TRIM(USER_ID)) = UPPER(TRIM(:p_userid))\"") !== false, 'L1 list: yours (an admin: still only yours) + the granted IDs (ints only), each marked MINE');
+$save = section($mi, "if (\$action === 'save') {", 14000);   // (impfix6) the save grew: the create check is further in
 $save = substr($save, 0, strpos($save, "if (\$action === 'append') {") ?: strlen($save));
 ok(strpos($save, 'DELETE FROM PENUMBRA_IMPORTS') === false && strpos($save, "execClobUpdate(null, 'PENUMBRA_IMPORTS'") !== false && strpos($save, '$newId = $existingId;') !== false,
    'SV1 a replace is IN PLACE (keeps the ID - grants are by ID - and REPORT_ID)');
@@ -64,7 +64,7 @@ ok($pr !== false && $pm !== false && $pm < strpos($save, 'execClobUpdate('), 'SV
 $app = section($mi, "if (\$action === 'append') {", 9000);   // (2026-12-02, impfix3) the action grew: the write-if-unchanged loop
 $app = substr($app, 0, strpos($app, "if (\$action === 'append_undo') {"));
 $und = section($mi, "if (\$action === 'append_undo') {", 4500);
-ok(($a1 = strpos($app, 'pnbImportMay($meta[0]')) !== false && $a1 < strpos($app, 'execClobUpdate(') && strpos($app, 'WHERE USER_ID = :p_userid AND IMPORT_NAME = :iname') !== false,
+ok(($a1 = strpos($app, 'pnbImportMay($meta[0]')) !== false && $a1 < strpos($app, 'execClobUpdate(') && strpos($app, 'WHERE UPPER(TRIM(USER_ID)) = UPPER(TRIM(:p_userid)) AND IMPORT_NAME = :iname') !== false,
    'AP1 append by ID: one you may write (checked before the write); by name: still only yours');
 ok(($u1 = strpos($und, 'pnbImportMay($meta[0]')) !== false && $u1 < strpos($und, 'execClobUpdate('), 'AU1 undo by ID: the same check, before the write');
 $load = section($mi, "if (\$action === 'load') {", 2500);
@@ -79,9 +79,10 @@ ok(strpos($mi, ':uid') === false, 'R2 no :uid bind (ORA-01745)');
 ok(strpos($q, "\$_importGranted = penumbraImportGrantCovers(\$userGrants, (int)\$meta['ID']);") !== false && strpos($q, 'if (!$_ownsImport && !$_importForRpt && !$_importGranted && !$_importByRule) {') !== false,   // (2026-12-01, impfix #1) + the report's own imports by rule
    'Q1 the IDOR guard lets a granted import through (and nothing else new)');
 ok(strpos($q, "\$_impGrantOr = is_array(\$_impGrantScope) ? (\" OR ID IN (\" . implode(',', array_map('intval', \$_impGrantScope)) . \")\") : '';") !== false
-   && strpos($q, "OR REPORT_ID = :rid\" . \$_impGrantOr . \") \"") !== false && strpos($q, "':isadm' => ((\$isAdmin || \$_impGrantScope === '*') ? 1 : 0),") !== false,
-   'Q2 the by-name fallback: + the granted IDs (ints), "*" counts as admin');
-ok(strpos($q, '$_impGrantScope = $isAdmin ? null : penumbraImportGrantScope($userGrants);') < strpos($q, "OR REPORT_ID = :rid\" . \$_impGrantOr"), 'Q3 ... computed before that lookup');
+   && strpos($q, "OR REPORT_ID = :rid OR UPPER(TRIM(USER_ID)) = :own\" . \$_impGrantOr . \") \"") !== false && strpos($q, ':isadm') === false
+   && strpos($q, "\$_impStaleWide = (\$isAdmin || \$_impGrantScope === '*');") !== false,
+   'Q2 the by-name fallback: + the granted IDs (ints); an admin or "*" adds the report owner\'s, never every user\'s (impfix8)');
+ok(strpos($q, '$_impGrantScope = $isAdmin ? null : penumbraImportGrantScope($userGrants);') < (int)strpos($q, "OR REPORT_ID = :rid OR UPPER(TRIM(USER_ID)) = :own\" . \$_impGrantOr"), 'Q3 ... computed before that lookup');
 
 // --- grants_admin.php ------------------------------------------------------------
 ok(strpos($ga, "if (!in_array('imports', \$VALID_CONNS, true)) \$VALID_CONNS[] = 'imports';") !== false, 'V1 "imports" is a connection the tool offers and the validator accepts');

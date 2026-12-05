@@ -98,7 +98,9 @@ $mutantDefs = [ordered]@{
   'nomo'        = @{ edits = @(,@("            _frzMO.observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });", "")); red = @('G16') }
   'nocarry'     = @{ edits = @(,@("        if (existing && typeof existing.frozen === 'number') savedData.frozen = existing.frozen;", "")); red = @('P2') }
   'nodiffer'    = @{ edits = @(,@("        if (n === reportFrozenCols) delete entry.frozen;$NL        else entry.frozen = n;", "        entry.frozen = n;")); red = @('P3','P5') }
-  'nohydrate'   = @{ edits = @(,@("        userFrozenCols = (prefs && typeof prefs.frozen === 'number') ? prefs.frozen : null;", "")); red = @('P4') }
+  'nohydrate'   = @{ edits = @(,@("        userFrozenCols = (ownEntry && typeof ownEntry.frozen === 'number') ? ownEntry.frozen : null;", "")); red = @('P4','P7') }   # (2026-12-04, orgsplit) re-anchored: read from the prefs entry itself
+  # (2026-12-04, orgsplit) the count read through loadColumnPrefs() again: null while Column Organization is closed
+  'ownentry'    = @{ edits = @(,@("        userFrozenCols = (ownEntry && typeof ownEntry.frozen === 'number') ? ownEntry.frozen : null;", "        userFrozenCols = (prefs && typeof prefs.frozen === 'number') ? prefs.frozen : null;")); red = @('P7') }
   'nostate'     = @{ edits = @(,@("        if (_frozenCols > 0) {", "        if (false) {")); red = @('P6') }
   'nonotes'     = @{ edits = @(,@("            if (!cols[i].th.classList.contains('journal-notes-col')) n++;", "            n++;")); red = @('X1') }
   'nopill'      = @{ edits = @(,@("            if (frozenDiff) {", "            if (false) {")); red = @('C1') }
@@ -107,7 +109,9 @@ $mutantDefs = [ordered]@{
   # these anchors hold jQuery's $( - a double-quoted PowerShell string would expand it.
   'chipnotify'  = @{ edits = @(,@(('        _spSyncFreezeControl();' + $NL + '        _frzNotify(cols);' + $NL + '    }'), ('        _spSyncFreezeControl();' + $NL + '    }'))); red = @('B1','B10') }
   'chipview'    = @{ edits = @(,@('            if ($(''body'').hasClass(''group-mode-active'')) return false;', '')); red = @('B9') }
-  'chipgate'    = @{ edits = @(,@('            if (!penumbra_vars.isAdmin && window._penumbraHideColumns) return false;', '')); red = @('B9') }
+  # (2026-12-04, orgsplit) chipgate and chipmark RETIRED with the lines they cut (the chip's Column Organization gate and
+  # its "hidden from users" mark): Freeze is every viewer's own. chipregate / chipremark put each back.
+  'chipregate'  = @{ edits = @(,@(('        function _sbFrzApplies() {' + $NL + '            if (!document.querySelector(''#tableHeader th'')) return false;'), ('        function _sbFrzApplies() {' + $NL + '            if (!document.querySelector(''#tableHeader th'')) return false;' + $NL + '            if (!penumbra_vars.isAdmin && window._penumbraHideColumns) return false;'))); red = @('B9') }
   'chiprefresh' = @{ edits = @(,@(('            updateFrozenChip();' + $NL + '            _sbUpdateOverflow();'), '            _sbUpdateOverflow();')); red = @('B9') }
   'chiprestore' = @{ edits = @(,@('.toggle(!!_ccFrozenDiff())', '.toggle(false)')); red = @('B3','B6','B7') }
   'chipresting' = @{ edits = @(,@('            if (!cols || (!cols.length && !(reportFrozenCols > 0))) {', '            if (!cols || !cols.length) {')); red = @('B7') }
@@ -119,7 +123,7 @@ $mutantDefs = [ordered]@{
   'chipclose'   = @{ edits = @(,@('removeClass(''sb-cc-open sb-pp-open sb-grp-open sb-frz-open'')', 'removeClass(''sb-cc-open sb-pp-open sb-grp-open'')')); red = @('B8','B12','B13') }
   'chipfocus'   = @{ edits = @(,@('                    if (hadFocus) $(''#sbColsOpen'').trigger(''focus'');', '')); red = @('B8') }
   'chipothers'  = @{ edits = @(,@('            seg.removeClass(''sb-snap-open sb-asof-open'');', '')); red = @('B14') }
-  'chipmark'    = @{ edits = @(,@('            penumbraMarkUserHiddenFor(''viewOptionColumns'', $chip);', '')); red = @('B15') }
+  'chipremark'  = @{ edits = @(,@('            // (2026-12-04, orgsplit) No "hidden from users" note on this chip any more:', '            penumbraMarkUserHiddenFor(''viewOptionColumns'', $chip);')); red = @('B15') }
   # --- breakdown tables (phase D, 2026-10-01).
   'bdnosync'    = @{ edits = @(,@(('        penumbraBreakdownFreezeSync();' + $NL + '        try { document.dispatchEvent(new CustomEvent(''penumbra:breakdown-opened'')); } catch (e) {}'), '        try { document.dispatchEvent(new CustomEvent(''penumbra:breakdown-opened'')); } catch (e) {}')); red = @('D1') }
   'bdhash'      = @{ edits = @(,@('        return data + 1;', '        return data;')); red = @('D1','D6','D7') }

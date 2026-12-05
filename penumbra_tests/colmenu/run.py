@@ -78,7 +78,7 @@ CHK = {
     'mcalc': ['dialog', 'seeded', 'placedRight', 'placeSaved', 'calcRemoveItem', 'calcRemoved', 'calcStart'],
     'mgroupby': ['uniqueAsks', 'groupItem', 'grouped', 'uniqueQuiet', 'stalePickQuiet'],   # uniqueAsks / uniqueQuiet 2026-10-19 (grpunique): an all-different column asks first
     'gmenu': ['opens', 'noFreeze', 'cellGroup', 'groupItems', 'sortsGroups', 'fitGroup', 'moveAll', 'groupsKept', 'hideAll', 'regroup', 'ungroup'],
-    'mrestr': ['sortOnly', 'noLayout'],
+    'mrestr': ['sortOnly', 'noLayout', 'freezeCalcStay', 'calcOff', 'optsStay', 'optsOff', 'optsOffAlone'],   # (2026-12-04, orgsplit) Freeze + Calculated column out of Column Organization; (optsplit) Column options... too
     'mexcl': ['cellNative', 'numMenu', 'compareNative'],
     'mcell': ['cellOpens', 'cellFilter', 'cellAdd', 'cellExclude', 'cellCopy', 'cellRaw', 'cellBlank', 'cellNatives', 'cellKbd'],
     # (round 23) a nested-table (@@JSON) column
@@ -498,6 +498,19 @@ MUTANTS = {
     'j-tipearly': ([('menu', "moves > 2 && !tipSeen()", "moves > 1 && !tipSeen()")], ['L-mflat-tipNotEarly'], ['mflat']),
     'j-grouped': ([('menu', "        return (g && th.closest('thead')) ? th : null;", "        return null;")], ['L-gmenu-opens'], ['gmenu']),
     'j-restrict': ([('menu', "        var restricted = A.restricted(), layout", "        var restricted = false, layout")], ['L-mrestr-noLayout'], ['mrestr']),
+    # (2026-12-04, orgsplit) Freeze back under Column Organization; the calc item back on Column Organization's gate; the
+    # calc item blind to its own View Option
+    'j-freezegate': ([('menu', "        if (!grouped) {   // (2026-12-04, orgsplit) every viewer's, Column Organization or not", "        if (!restricted && !grouped) {")], ['L-mrestr-freezeCalcStay'], ['mrestr']),
+    'j-calcorg': ([('menu', "        var calcLk = (typeof A.calcLocked === 'function') ? A.calcLocked() : restricted;", "        var calcLk = restricted;")], ['L-mrestr-freezeCalcStay'], ['mrestr']),
+    'j-calcopen': ([('menu', "        var calcLk = (typeof A.calcLocked === 'function') ? A.calcLocked() : restricted;", "        var calcLk = false;")], ['L-mrestr-calcOff'], ['mrestr']),
+    # (2026-12-04, optsplit) Column options... back under Column Organization; blind to its own View Option; the footer's
+    # column options back under Column Organization / blind to Column Options; main.js's gate read wrong or ignored
+    'j-optsorg': ([('menu', "        var optsLk = optsLocked(A);", "        var optsLk = restricted;")], ['L-mrestr-optsStay'], ['mrestr']),
+    'j-optsopen': ([('menu', "        var optsLk = optsLocked(A);", "        var optsLk = false;")], ['L-mrestr-optsOff', 'L-mrestr-optsOffAlone'], ['mrestr']),
+    'j-sumorg': ([('menu', "restricted = optsLocked(A), info = t.info", "restricted = A.restricted(), info = t.info")], ['L-mfix-sumOrgOpen'], ['mfix']),
+    'j-sumopen': ([('menu', "restricted = optsLocked(A), info = t.info", "restricted = false, info = t.info")], ['L-mfix-sumRestr'], ['mfix']),
+    'm-optsapi': ([('main', "        optsLocked: function () { return _pnbColOptsLocked(); },", "        optsLocked: function () { return false; },")], ['L-mrestr-optsOff', 'L-mrestr-optsOffAlone', 'L-mfix-sumRestr'], ['mrestr', 'mfix']),
+    'm-optsgate': ([('main', "    function _pnbColOptsLocked() { return !penumbra_vars.isAdmin && !!window._penumbraHideColOptions; }", "    function _pnbColOptsLocked() { return !penumbra_vars.isAdmin && !!window._penumbraHideColumns; }")], ['L-mrestr-optsStay', 'L-mrestr-optsOffAlone', 'L-mfix-sumOrgOpen'], ['mrestr', 'mfix']),
     'j-kbdplace': ([('menu', "            x = r.left; y = r.bottom;", "            x = r.left; y = r.top - 400;")], ['L-mkbd-opensBelow'], ['mkbd']),
     'j-focusback': ([('menu', "            if (t) { try { t.focus({ preventScroll: true }); } catch (e) { } }", "")], ['L-mkbd-focusBack', 'L-mkbd-escFocusBack'], ['mkbd']),
     'j-showhere': ([('menu', "                l.cols.splice(a < 0 ? l.cols.length : a + 1, 0, it);", "                l.cols.push(it);")], ['L-mflat-showHere'], ['mflat']),
@@ -637,7 +650,7 @@ MUTANTS = {
     's-noflyout': ([('menu', "            look.push({ act: 'stats', label: 'Column stats', sub: true, items: function () { return statsItems(col); } });\n", "")], ['L-mflat-statsLine'], ['mflat']),
     's-topnofilter': ([('menu', "run: function () { A.filterAdd(col, t.v, false); } }); }", "run: function () { } }); }")], ['L-mflat-statsTop'], ['mflat']),
     'c-noremove': ([('menu', "        if (def && typeof C.isCalc === 'function' && C.isCalc(col) && typeof C.remove === 'function') {", "        if (false) {")], ['L-mcalc-calcRemoveItem'], ['mcalc']),
-    'j-innote': ([('menu', "        var onNotes = target.closest('button.journal-notes-btn');", "        var onNotes = null;")], ['L-mjournal-jrnInNote'], ['mjournal']),
+    'j-innote': ([('menu', "        var onNotes = target.closest('button.journal-notes-btn, button.journal-toggle-box, button.journal-field-cell');", "        var onNotes = null;")], ['L-mjournal-jrnInNote'], ['mjournal']),
     # --- (round 20) the '#' menu, Add a note, the fiscal year
     'n-native': ([('menu', "        if (!th) { return null; }   // (round 20) the '#' heading is one too (data-colname '#'): buildItems' isNum items", "        if (!th || th.getAttribute('data-column') === '#') { return null; }")], ['L-mnum-numOpens'], ['mnum']),
     # (2026-10-27, notescroll) Add a note to this row... brings the row's Notes button into the table's box first
@@ -740,7 +753,7 @@ MUTANTS.update({
     'fm-cfon': ([('menu', "            A.setClickFilter(col, !st.on);", "            A.setClickFilter(col, true);")], ['L-mfltm-fmClick'], ['mfltm']),
     'fm-cfforced': ([('menu', "        if (st.forced) { return { act: 'clickFilter'", "        if (false) { return { act: 'clickFilter'")], ['L-mfltm-fmForced'], ['mfltm']),
     'fm-cfmain': ([('main', "forced: document.body.classList.contains('pnb-click-filter') };", "forced: false };")], ['L-mfltm-fmForced'], ['mfltm']),
-    'fm-nocf': ([('menu', "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = clickFilterItem(col, name, isNum, restricted);", "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = null;")],
+    'fm-nocf': ([('menu', "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = clickFilterItem(col, name, isNum, optsLk);", "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = null;")],   # (2026-12-04, optsplit) optsLk
                 ['L-mfltm-fmList', 'L-mfltm-fmClick', 'L-mfltm-fmForced', 'L-mfltm-fmNestLists'], ['mfltm']),
     # Copy: the name after This entire row; named Column name; no This nested table; its text, not its rows
     'fm-nameafter': ([('menu', "        var cpList = (cpRowAt < 0 ? cellCps.concat(cpNm)", "        var cpList = (true ? cellCps.concat(cpNm)")], ['L-mfltm-fmCopyOrder', 'L-mcopym-cmList', 'L-ggcopym-gcList'], ['mfltm', 'mcopym', 'ggcopym']),
@@ -911,7 +924,7 @@ MUTANTS.update({
 # grouped), Clear all on a group's band and its List row. All red on live (no sumPick there: mfix's summary checks fail
 # on it, as ggfix's band / List checks do: live has no Clear all there).
 SCN = SCN + ['mfix', 'ggfix']
-CHK['mfix'] = ['freezeGrey', 'numLink', 'sumMenu', 'sumTail', 'sumPick', 'sumBadges', 'sumNoBadge', 'sumLabel', 'sumKbd', 'sumNone', 'sumNoneTick', 'sumRestr']
+CHK['mfix'] = ['freezeGrey', 'numLink', 'sumMenu', 'sumTail', 'sumPick', 'sumBadges', 'sumNoBadge', 'sumLabel', 'sumKbd', 'sumNone', 'sumNoneTick', 'sumRestr', 'sumOrgOpen']   # (2026-12-04, optsplit) sumOrgOpen
 CHK['ggfix'] = ['bandClear', 'gSumMenu', 'listClear']
 NEW_MF = {'L-mfix-' + c for c in CHK['mfix']} | {'L-ggfix-' + c for c in CHK['ggfix']}
 NEW = NEW | NEW_MF
@@ -959,7 +972,7 @@ MUTANTS.update({
     'mf-label': ([('menu', "if (td.classList.contains('pnb-sum-label') || (isBd && td.cellIndex === 0 && !td.hasAttribute('data-sum-col'))) { return { td: td, label: true, bd: isBd }; }",
                    "if (td.classList.contains('pnb-sum-label') || (isBd && td.cellIndex === 0 && !td.hasAttribute('data-sum-col'))) { return null; }")], ['L-mfix-sumLabel'], ['mfix']),
     'mf-restr': ([('menu', "        if (info && !restricted) {\n            var keep", "        if (info) {\n            var keep")], ['L-mfix-sumRestr'], ['mfix']),
-    'mf-nocopy': ([('menu', "        if (v) { items.push('-'); items.push({ act: 'sumCopy',", "        if (false) { items.push('-'); items.push({ act: 'sumCopy',")], ['L-mfix-sumTail'], ['mfix']),
+    'mf-nocopy': ([('menu', "        if (v) { items.push({ act: 'sumCopy',", "        if (false) { items.push({ act: 'sumCopy',")], ['L-mfix-sumTail'], ['mfix']),
     # main.js: a pick never made; the badges never switched; None not the badge's (no Undo)
     'mf-pick': ([('main', "            else if (PENUMBRA_SUMMARY_TYPES[type] && type !== 'formula') { _spCommitBadgePick(col, type); }", "            else { }")], ['L-mfix-sumPick'], ['mfix']),
     'mf-badges': ([('main', "        setSumBadges: function (on) { _spSetSummaryBadges(!!on); },", "        setSumBadges: function (on) { },")], ['L-mfix-sumBadges'], ['mfix']),

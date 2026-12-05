@@ -9,7 +9,7 @@
 #   harness.html (mk_harness.py, from pasteimp's) + driver.js: the REAL main.js
 #   against a stubbed query.php                                 L-<scn>-<check>, E-<scn>
 #
-#   py -3 run.py [--stage DIR] [--control] [--mutants | --mutant NAME]
+#   py -3 run.py [--stage DIR] [--control] [--mutants | --mutant NAME] [--only SCN,SCN]
 # Headless Edge over CDP; stages into %TEMP%\pnb_sc_*; writes nothing to the webroot.
 # =============================================================================
 import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
@@ -21,7 +21,10 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
-SCN = ['add', 'rerun', 'remove', 'more', 'guard', 'nomatch', 'xss', 'adminview', 'stale', 'drop', 'dropadmin', 'gview', 'pview']
+SCN = ['add', 'rerun', 'remove', 'more', 'guard', 'nomatch', 'xss', 'adminview', 'stale', 'drop', 'dropadmin', 'gview', 'pview',
+       # (2026-12-04, impfix7) #1 rows a failed / stopped / overtaken run dropped, an add whose request failed or errored;
+       # #2 the report's own rows type its columns, a typed amount is written like its money column
+       'failrun', 'stoprun', 'abortrun', 'failadd', 'erradd', 'money']
 CHK = {
     'add': ['cardButton', 'dialog', 'plan', 'goLabel', 'noRequery', 'rows', 'tinted', 'values', 'number', 'cellText', 'stamp', 'cardSection', 'filename', 'srMark'],
     'rerun': ['requeried', 'dropped', 'stampGone', 'fnameBack', 'offer', 'readded', 'readdNoQuery'],
@@ -36,6 +39,13 @@ CHK = {
     'dropadmin': ['overlayImport', 'dialogNew', 'imported'],
     'gview': ['rowsTinted', 'headerMarked', 'otherClean'],
     'pview': ['cellMarked', 'otherClean', 'rowEdge', 'footMarked', 'cleanAfterRemove', 'cellLabel'],
+    # (impfix7)
+    'failrun': ['noNoticeInView', 'failNotice', 'once', 'cardOffer', 'readded'],
+    'stoprun': ['stopNotice', 'once', 'cardOffer', 'readded'],
+    'abortrun': ['abortNotice', 'once', 'cardOffer', 'readded'],
+    'failadd': ['notAdded', 'cardOffer', 'readded'],
+    'erradd': ['notAdded', 'cardOffer', 'readded'],
+    'money': ['planWarns', 'written', 'typesKept', 'totalMoney'],
 }
 MUTANTS = {
     'noreplay': ([('main', "        if (!fresh || !last || last.key !== _pnbScratchKey(post)) return $.ajax;\r\n", "        return $.ajax;\r\n")],
@@ -105,6 +115,11 @@ def flag(name):
     if name in args: args.remove(name); return True
     return False
 stage_dir = opt('--stage', None)
+only = opt('--only', None)   # (impfix7) a comma list of scenarios: run just those
+if only:
+    SCN = [s for s in only.split(',') if s]
+    for s in SCN:
+        if s not in CHK: raise SystemExit('unknown scenario %s' % s)
 one_mutant = opt('--mutant', None)
 all_mutants = flag('--mutants')
 control = flag('--control')
@@ -198,7 +213,7 @@ def run_browser(texts, scns):
         chk = r.get('chk') or {}
         for c in CHK[s]:
             v = chk.get(c)
-            out.append(('L-%s-%s' % (s, c), v is True, '%s%s' % (v, ('   info %s' % json.dumps(r.get('info'))[:400]) if v is not True else '')))
+            out.append(('L-%s-%s' % (s, c), v is True, '%s%s' % (v, ('   info %s' % json.dumps(r.get('info'))[:2000]) if v is not True else '')))
     return out
 
 try:
@@ -220,7 +235,7 @@ try:
         res = run_browser(texts, SCN)
         p = f = 0; failed = []
         for a, passed, d in res:
-            print('  %s  %-30s %s' % ('PASS' if passed else 'FAIL', a, d[:400]))
+            print('  %s  %-30s %s' % ('PASS' if passed else 'FAIL', a, d[:2000]))
             if passed: p += 1
             else: f += 1; failed.append(a)
         print('TOTAL pass=%d fail=%d   failed: %s' % (p, f, ' '.join(failed)))

@@ -200,7 +200,7 @@
         var P = phase === 'wide' ? 'W' : phase === 'compact' ? 'C' : 'D';
         // Thirteen cards since Preset Sharing (2026-10-22): below 1760px of grid they sit 7 + 6.
         // (2026-11-29) fourteen since the Watermark card (c496930, 2026-11-28): 7 + 7.
-        T(P + '1', 'the ' + cards.length + ' End-User cards sit in 8 + 7 at ' + W + 'px' + (compact ? ' (compact)' : ''), cards.length === 15 && rows.join('+') === '8+7',   // (2026-12-01) fifteen since Add Rows
+        T(P + '1', 'the ' + cards.length + ' End-User cards sit in 9 + 8 at ' + W + 'px' + (compact ? ' (compact)' : ''), cards.length === 17 && rows.join('+') === '9+8',   // (2026-12-01) fifteen since Add Rows; (2026-12-04, orgsplit) sixteen since Calculated Columns; (optsplit) seventeen since Column Options
           'rows=' + rows.join('+') + ' cards=' + cards.length);
         T(P + '2', 'every checkbox sits IN LINE with its title (left of it, centred on its first line within 1px)', bad(function (c) { return c.cbBeforeTitle && Math.abs(c.cbDy) <= 1; }).length === 0, 'off: ' + bad(function (c) { return c.cbBeforeTitle && Math.abs(c.cbDy) <= 1; }).join(',') + ' dy=' + cards.map(function (c) { return c.cbDy; }).join('/'));
         T(P + '3', 'every description runs UNDER both, from the edge the checkbox starts at, at the card\'s full width', bad(function (c) { return Math.abs(c.smallLeftDx) <= 1 && c.smallFull && c.smallBelow; }).length === 0, 'off: ' + bad(function (c) { return Math.abs(c.smallLeftDx) <= 1 && c.smallFull && c.smallBelow; }).join(',') + ' dx=' + cards.map(function (c) { return c.smallLeftDx; }).join('/'));

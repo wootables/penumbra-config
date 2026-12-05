@@ -113,7 +113,7 @@ MUTANTS = {
     'b-cell': ([('menu', "        if (t.td) {\n            if (nbox) {", "        if (false) {\n            if (nbox) {")], ['L-pmbreak-bdCopyList', 'L-pmbreak-bdCopyValue'], ['pmbreak']),
     # --- (2026-10-27, copymenu) the cell's Copy list at the foot (the heading's place); no This row; '#' in the row; no Copy
     # list on a heading
-    'b-cpslot': ([('menu', "        if (t.td) {\n            items.push(copyEntry('bdCopyMenu', bcp));\n            items.push('-');\n        }\n", ""),
+    'b-cpslot': ([('menu', "        if (t.td) {\n            items.push(copyEntry('bdCopyMenu', bcp));\n            items = items.concat(selLineItems(t.td, true, true));   // (selline) its row and column\n            items.push('-');\n        }\n", "        if (t.td) {\n            items = items.concat(selLineItems(t.td, true, true));   // (selline) its row and column\n            items.push('-');\n        }\n"),
                   ('menu', "        if (!t.td) { items.push(copyEntry('bdCopyMenu', bcp)); }\n", "        items.push(copyEntry('bdCopyMenu', bcp));\n")], ['L-pmbreak-bdCell'], ['pmbreak']),
     'b-norow': ([('menu', "            bcp.push(rowCopyItem('bdCopyRow', function () { return bdRowLines(t); }));\n", "")], ['L-pmbreak-bdCopyList', 'L-pmbreak-bdCopyRow'], ['pmbreak']),
     'b-rownum': ([('menu', "        for (var i = 1; i < hr.cells.length; i++) {", "        for (var i = 0; i < hr.cells.length; i++) {"),
@@ -173,9 +173,9 @@ MUTANTS.update({
     'pf-sortword': ([('menu', "items.push({ act: 'pvSortAsc', label: 'Sort ascending', checked: dir === 'ascending'", "items.push({ act: 'pvSortAsc', label: t.kind === 'field' ? 'Sort A to Z' : 'Sort ascending', checked: dir === 'ascending'")], ['L-pmfield-sortAZ'], ['pmfield']),
     'pf-bdnum': ([('menu', "        if (i === 0 || labelOf(th) === '#') { return { table: table, th: th, td: cell.closest('tbody') ? cell : null, i: i, num: true }; }", "        if (i === 0 || labelOf(th) === '#') { return null; }")],
                  ['L-pmbreak-bdNumMenu', 'L-pmbreak-bdNumRow'], ['pmbreak']),
-    'pf-bdnumrow': ([('menu', "        if (t.td) { items.push(copyEntry('bdCopyMenu', [rowCopyItem('bdCopyRow', function () { return bdRowLines(t); })])); items.push('-'); }", "")], ['L-pmbreak-bdNumRow'], ['pmbreak']),
+    'pf-bdnumrow': ([('menu', "            items.push(copyEntry('bdCopyMenu', [rowCopyItem('bdCopyRow', function () { return bdRowLines(t); })]));\n", "")], ['L-pmbreak-bdNumRow'], ['pmbreak']),
     # Column stats back at the foot, after the sizes (where it was)
-    'pf-bdorder': ([('menu', "        items.push({ act: 'bdStats', label: 'Column stats', sub: true, items: function () { return statsItems(null, nest ? bdNestedProfile(t) : bdProfile(t)); } });   // (menufix2 I4)\n        var look = [];", "        var look = [];"),
+    'pf-bdorder': ([('menu', "        items.push({ act: 'bdStats', label: 'Column stats', sub: true, items: function () { return statsItems(null, nest ? bdNestedProfile(t) : bdProfile(t)); } });   // (menufix2 I4)\n        if (!t.td) { items = items.concat(selLineItems(t.th, SEL_HEAD_WHY, true)); }   // (selline) a heading: its column\n        var look = [];", "        if (!t.td) { items = items.concat(selLineItems(t.th, SEL_HEAD_WHY, true)); }   // (selline) a heading: its column\n        var look = [];"),
                     ('menu', "        if (look.length) { items.push('-'); items = items.concat(look); }\n", "        if (look.length) { items.push('-'); items = items.concat(look); }\n        items.push({ act: 'bdStats', label: 'Column stats', sub: true, items: function () { return statsItems(null, bdProfile(t)); } });\n")],
                    ['L-pmbreak-bdWidthItems'], ['pmbreak']),
 })

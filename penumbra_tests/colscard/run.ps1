@@ -79,6 +79,8 @@ $mutantDefs = [ordered]@{
   'repo'       = @{ file = 'main'; edits = @(,@('            var ready = total > 0 && !repo && !!document.getElementById(''sbColsPop'');', '            var ready = total > 0 && !!document.getElementById(''sbColsPop'');')); red = @('C19') }
   'norefresh'  = @{ file = 'main'; edits = @(,@('function _sbFrozenRefresh() { updateFrozenChip(); _sbColsResync(); _sbUpdateOverflow(); _sbColsRefresh(); }', 'function _sbFrozenRefresh() { updateFrozenChip(); _sbColsResync(); _sbUpdateOverflow(); }')); red = @('C9') }
   'viewer'     = @{ file = 'main'; edits = @(,@('            if (!body.contains(''restrict-pivot'') || pOn) {', '            if (true) {')); red = @('C18') }
+  # (2026-12-04, orgsplit) the Frozen line back behind Column Organization for a viewer (C18 drops 'frozen')
+  'frzgate'    = @{ file = 'main'; edits = @(,@('            rows.push({ key: ''frozen'', label: ''Frozen'',', '            if (pv.isAdmin || !window._penumbraHideColumns || (fz && fz.length)) rows.push({ key: ''frozen'', label: ''Frozen'',')); red = @('C18') }
   'settings'   = @{ file = 'main'; edits = @(,@(('            _sbCloseAllPops();' + $NL + '            _sbOpenSettings();' + $NL), ('            _sbCloseAllPops();' + $NL))); red = @('C8') }
   'snapgive'   = @{ file = 'main'; edits = @(,@('#sbAsOf, #sbAsOfPop'').length) { _sbCloseAllPops(); return; }', '#sbAsOf, #sbAsOfPop'').length) { return; }')); red = @('C10') }
   # (never name a mutant 'keys': a key named Keys shadows the dictionary's .Keys)

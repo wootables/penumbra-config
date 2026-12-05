@@ -754,14 +754,42 @@
       R.info.ug = { ok: ugOk, gm: document.body.classList.contains('group-mode-active'), gc: A() && A().groupingColumn(), errs: window.__errors.slice(-3) };
     },
     mrestr: async function () {
+      // (2026-12-04, orgsplit) Column Organization closed = no move / hide / show / column options. Freeze stays (the
+      // frozen count, like a width, is every viewer's own) and so does Calculated column (its own View Option, on by
+      // default); Calculated Columns off takes that one away.
       window.penumbra_vars.isAdmin = false;
       window._penumbraHideColumns = true;
       rclick(fth('V_NAME'));
       var a = acts();
       R.chk.sortOnly = a.indexOf('sortAsc') >= 0 && a.indexOf('sortDesc') >= 0;
-      R.chk.noLayout = !!menu() && !a.some(function (x) { return /^(move-|calc-)/.test(x) || ['hide', 'show', 'move', 'calc', 'options', 'freeze', 'unfreeze'].indexOf(x) >= 0; });
+      R.chk.noLayout = !!menu() && !a.some(function (x) { return /^move-/.test(x) || ['hide', 'show', 'move'].indexOf(x) >= 0; });
+      R.chk.freezeCalcStay = !!menu() && a.indexOf('freeze') >= 0 && a.indexOf('calc') >= 0;
+      // (2026-12-04, optsplit) ...and Column options... stays: the column options are their own View Option (Column Options)
+      R.chk.optsStay = !!menu() && a.indexOf('options') >= 0;
       R.info.acts = a;
       closeMenu();
+      window._penumbraHideCalcColumns = true;
+      rclick(fth('V_NAME'));
+      var b = acts();
+      R.chk.calcOff = !!menu() && b.indexOf('freeze') >= 0 && !b.some(function (x) { return x === 'calc' || /^calc-/.test(x); });
+      R.info.actsCalcOff = b;
+      closeMenu();
+      window._penumbraHideCalcColumns = false;
+      // (2026-12-04, optsplit) Column Options closed: Column options... goes, Freeze and Calculated column stay; closed alone
+      // (Column Organization open), the layout items come back and Column options... stays out
+      window._penumbraHideColOptions = true;
+      rclick(fth('V_NAME'));
+      var c = acts();
+      R.chk.optsOff = !!menu() && c.indexOf('options') < 0 && c.indexOf('freeze') >= 0 && c.indexOf('calc') >= 0;
+      R.info.actsOptsOff = c;
+      closeMenu();
+      window._penumbraHideColumns = false;
+      rclick(fth('V_NAME'));
+      var d = acts();
+      R.chk.optsOffAlone = !!menu() && d.indexOf('options') < 0 && d.indexOf('hide') >= 0 && d.indexOf('move') >= 0;
+      R.info.actsOptsOffAlone = d;
+      closeMenu();
+      window._penumbraHideColOptions = false;
     },
     mcopy: async function () {
       function distinctOf(name) {
@@ -3912,7 +3940,7 @@
       R.chk.smOpens = !!m && m.classList.contains('pnb-hm-sel') && a0[0] === 'selStat-sum';
       R.chk.smFigures = ['selStat-sum', 'selStat-avg', 'selStat-count', 'selStat-min', 'selStat-max', 'selStat-median', 'selStat-distinct', 'selStat-numbers'].every(function (x) { return a0.indexOf(x) >= 0; })
         && !!roSum && sumV === roSum.textContent;
-      R.chk.smOrder = a0.slice(-8).join() === 'selCopy,selFilter,selExclude,selColumn,selRow,selTable,selClear,selOther';
+      R.chk.smOrder = a0.slice(-8).join() === 'selCopy,selFilter,selExclude,selRow,selColumn,selTable,selClear,selOther';   // (2026-12-04, selline) the row first, as every table menu lists the two
       // a figure: copied, the selection stays (a press inside the menu keeps it)
       clickIt(sumIt); await sleep(300);
       R.info.statCopy = { clip: lastClip(), count: CS.count() };
@@ -4042,14 +4070,22 @@
       R.chk.sumNoneTick = !!emp && rclick(emp) && !!item('sum-none') && item('sum-none').getAttribute('aria-checked') === 'true' && !item('sumCopy');
       closeMenu();
       if (typeof H.sumPick === 'function') { H.sumPick('V_AMOUNT', 'sum'); await sleep(900); }
-      var wasAdmin = window.penumbra_vars.isAdmin, wasHide = window._penumbraHideColumns;
+      var wasAdmin = window.penumbra_vars.isAdmin, wasHide = window._penumbraHideColumns, wasOpts = window._penumbraHideColOptions;
       window.penumbra_vars.isAdmin = false; window._penumbraHideColumns = true;
       try {
+        // (2026-12-04, optsplit) Column Organization closed alone: the summary picks, Column options... and the badges stay
+        // (column options, Column Options' own View Option); Column Options closed: none of them
+        rclick(ftd());
+        var oa = acts();
+        R.chk.sumOrgOpen = !!menu() && oa.indexOf('sum-sum') >= 0 && oa.indexOf('sum-none') >= 0 && oa.indexOf('sumBadges') >= 0 && oa.indexOf('options') >= 0;
+        R.info.orgOnly = oa;
+        closeMenu();
+        window._penumbraHideColOptions = true;
         rclick(ftd());
         var ra = acts();
         R.chk.sumRestr = !!menu() && ra.indexOf('sum-sum') < 0 && ra.indexOf('sum-none') < 0 && ra.indexOf('sumBadges') < 0 && ra.indexOf('options') < 0;
         R.info.restr = ra;
-      } finally { closeMenu(); window.penumbra_vars.isAdmin = wasAdmin; window._penumbraHideColumns = wasHide; }
+      } finally { closeMenu(); window.penumbra_vars.isAdmin = wasAdmin; window._penumbraHideColumns = wasHide; window._penumbraHideColOptions = wasOpts; }
     },
     // (2026-11-03, menufix) the group band and the List row end with Clear all customizations..., under a separator; the
     // grouped view's summary row has the summary menu

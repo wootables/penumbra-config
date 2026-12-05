@@ -71,7 +71,8 @@ $mutantDefs = [ordered]@{
   'nosync'        = @{ edits = @(,@("            syncRowLimitWarn(`$rc, `$star);$NL", "")); red = @('W1') }
   'nohide'        = @{ edits = @(,@("            `$w.css('display', note ? '' : 'none');", "            if (note) `$w.css('display', '');")); red = @('W2') }
   'fixedtitle'    = @{ edits = @(,@("            var note = `$rc.find('span[title^=`"Row limit`"]').attr('title') || '';", "            var note = `$rc.find('span[title^=`"Row limit`"]').length ? 'Row limit enabled (200 rows). This may not be the full result set.' : '';")); red = @('W1') }
-  'nopivot'       = @{ edits = @(,@("                if (m && m[1].replace(/\D/g, '') === '200') note = SB_PIVOT_LIMIT_NOTE;", "")); red = @('W5') }
+  # (2026-12-04, impfix8) rows added to the report are taken off the pivot's source count before the 200 test
+  'nopivot'       = @{ edits = @(,@("                if (m && (parseInt(m[1].replace(/\D/g, ''), 10) - _sbAddedN) === 200) note = SB_PIVOT_LIMIT_NOTE;", "")); red = @('W5') }
   'firstnumber'   = @{ edits = @(,@("var m = /([\d,.\s]+) source transactions?/.exec(", "var m = /^([\d,.\s]+)/.exec(")); red = @('W5') }
   'nolimiter'     = @{ edits = @(,@("            if (!note && `$star.length && `$('#toggleLimitBtn').hasClass('is-active') &&", "            if (!note && `$star.length &&")); red = @('W5') }
   'nosnapguard'   = @{ edits = @(,@("                    !(typeof isViewingSnapshot !== 'undefined' && isViewingSnapshot)) {", "                    true) {")); red = @('W6') }

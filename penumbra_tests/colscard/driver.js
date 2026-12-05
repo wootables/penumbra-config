@@ -396,8 +396,9 @@
     pv.isAdmin = wasAdmin; window._penumbraHideColumns = false;
     document.body.classList.remove('restrict-pivot', 'restrict-grouping');
     if (FF) { FF.set(0, 2); await refresh(); }
-    rec('C18 a viewer\'s card leaves out what they can never have: Frozen (no Column Organization), Pivot and Grouping (View Options), Earlier version (editors only)',
-      vk === 'shown,nested,calc,snap,table,custom', 'keys=' + vk);
+    // (2026-12-04, orgsplit) Frozen stays: Freeze is every viewer's own, Column Organization or not (was: left out)
+    rec('C18 a viewer\'s card leaves out what they can never have: Pivot and Grouping (View Options), Earlier version (editors only) - Frozen stays (orgsplit)',
+      vk === 'shown,frozen,nested,calc,snap,table,custom', 'keys=' + vk);
 
     // C24 (round 2) - ...unless it is on screen anyway: a restricted viewer still gets the
     // lines of the report's own pivot, grouping and freeze

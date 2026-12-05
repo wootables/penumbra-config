@@ -11,7 +11,8 @@
 //   K  keys on a focused header: + - 0, modifiers left to the browser
 //   P  persistence: only differences stored, the carry-over, hydrate, the
 //      WYSIWYG save, carry-forward with no header / module off, after a save
-//   R  the restricted viewer (Column Organization off, not an admin)
+//   R  the restricted viewer (Column Organization off, not an admin): since 2026-12-04 (orgsplit) the
+//      widths stay the viewer's own - stored ones apply, the drag, keys and API all work
 //   C  the custom-layout pill
 //   S  the Settings panel note and Reset widths
 //   O  ?colwidths=off (a page load of its own): inert, and saves still carry
@@ -603,19 +604,27 @@
     try {
       H.setName('rr2'); H.hydrate();
       setReport({ TITLE: 150 });
+      // (2026-12-04, orgsplit) the user: widths are "a user visualization preference depending on their display",
+      // so Column Organization off (move / show / hide locked) leaves them alone. Was: the stored pick ignored, no grip.
       var cls = document.documentElement.classList.contains('pnb-colw-on');
       var w1 = width(thOf('TITLE'));
-      host.setUser('TITLE', 300);
-      var after = host.widthFor('TITLE');
+      rec('R1 Column Organization off for a non-admin: the viewer\'s own stored width still applies over the author\'s (orgsplit)',
+        near(w1, 500) && host.widthFor('TITLE') === 500, 'th=' + r1(w1) + ' widthFor=' + host.widthFor('TITLE'));
       var th = thOf('TITLE'), e = edge(th);
-      var taken = !ptr('pointerdown', th, e.x, e.y), sh = !!shield();
-      th.focus();
-      var k = key(th, '+');
-      rec('R1 Column Organization off for a non-admin: the author\'s widths still apply, the viewer\'s stale pick is ignored',
-        near(w1, 150) && host.widthFor('TITLE') === 150, 'th=' + r1(w1) + ' widthFor=' + host.widthFor('TITLE'));
-      rec('R2 ...and nothing offers or takes a resize: no grip class, press not taken, no shield, keys left alone, the API refuses',
-        !cls && !taken && !sh && k && after === 150 && near(width(thOf('TITLE')), 150), 'class=' + cls + ' taken=' + taken + ' shield=' + sh + ' keyNotTaken=' + k + ' afterSet=' + after);
-      if (sh) ptr('pointerup', shield(), e.x, e.y);
+      var taken = !ptr('pointerdown', th, e.x, e.y), sh = shield();
+      // a REAL drag (+20px): a bare press stays in the module's lastPress for 450ms, and V5's press on TITLE then read
+      // as the second half of a double press (fit to content instead of a drag)
+      if (sh) { ptr('pointermove', sh, e.x + 20, e.y); ptr('pointerup', sh, e.x + 20, e.y); }
+      var dragged = host.widthFor('TITLE');
+      th = thOf('TITLE'); th.focus();
+      var kFree = key(th, '-');
+      var afterKey = host.widthFor('TITLE');
+      host.setUser('TITLE', 300); apply();
+      var after = host.widthFor('TITLE');
+      rec('R2 ...and resizing stays theirs: the grip class, a drag on the edge (+20px), the - key and the API all take (orgsplit)',
+        cls && taken && !!sh && typeof dragged === 'number' && Math.abs(dragged - 520) <= 1 && !kFree && typeof afterKey === 'number' && afterKey < dragged &&
+        after === 300 && near(width(thOf('TITLE')), 300),
+        'class=' + cls + ' taken=' + taken + ' shield=' + !!sh + ' dragged=' + dragged + ' keyTaken=' + !kFree + ' afterKey=' + afterKey + ' afterSet=' + after + ' th=' + r1(width(thOf('TITLE'))));
     } finally {
       penumbra_vars.isAdmin = true; window._penumbraHideColumns = false;
     }
@@ -1637,12 +1646,12 @@
     cw.VIEWS = false; fire();
     var vOff = pill();
     cw.VIEWS = true; fire();
-    // Column Organization off for a non-admin: no widths of their own at all.
+    // Column Organization off for a non-admin: (2026-12-04, orgsplit) the widths are still their own, so still listed.
     penumbra_vars.isAdmin = false; window._penumbraHideColumns = true; fire();
     var rOff = pill();
     penumbra_vars.isAdmin = true; window._penumbraHideColumns = false; fire();
-    rec('L6 nothing is reported while the views part is off (VIEWS false) or for a viewer without Column Organization - and it comes back',
-      !vOff && !rOff && pill(), 'viewsOff=' + vOff + ' restricted=' + rOff + ' back=' + pill());
+    rec('L6 nothing is reported while the views part is off (VIEWS false) - and it comes back; a viewer without Column Organization still sees their own widths (orgsplit)',
+      !vOff && rOff && pill(), 'viewsOff=' + vOff + ' restricted=' + rOff + ' back=' + pill());
 
     host.clearUser(); fire();
     rec('L7 cleared: the pill goes out again', !pill(), 'pill=' + pill());
@@ -1790,7 +1799,7 @@
     if (rSh) ptr('pointerup', shield(), re.x, re.y);
     penumbra_vars.isAdmin = true; window._penumbraHideColumns = false;
     apply();
-    rec('E8 a viewer without Column Organization gets no grip on a breakdown either', rGrip === 'none' && rFree && !rSh, 'grip=' + rGrip + ' shield=' + rSh);
+    rec('E8 a viewer without Column Organization keeps the grip on a breakdown too (orgsplit 2026-12-04; was: no grip)', rGrip !== 'none' && !rFree && rSh, 'grip=' + rGrip + ' shield=' + rSh);
     closeAll();
     H.setName('rbd'); H.hydrate();
   }

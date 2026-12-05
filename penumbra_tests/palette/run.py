@@ -137,7 +137,7 @@ CHK = {
     # (round 20) hidden columns as rows (the menu's own Show items; none when Column Organization is closed), row / page jumps
     # (the page turned through findHost.showRow, the row marked and selected, a bare number lower, out of range greyed, the
     # filter's order, Rows = All fills the row itself), a leading verb routed to the hand-off rows (not mid-text, not a column's name)
-    'pshow': ['showAllRow', 'showOneRows', 'showOneRuns', 'showAllRuns', 'allShownGreyed', 'rowNumbers', 'restrictedNone'],
+    'pshow': ['showAllRow', 'showOneRows', 'showOneRuns', 'showAllRuns', 'allShownGreyed', 'rowNumbers', 'restrictedNone', 'optsOrgOpen', 'optsShutWhy'],   # (2026-12-04, optsplit) the last two
     'pjump': ['rowLabel', 'rowJump', 'hashForm', 'bareLower', 'pageJump', 'lastPage', 'top', 'bottom', 'outOfRange', 'filterOrder', 'lazyFill', 'noPagesWhenAll'],
     'pverb': ['verbFilterCond', 'verbSearchFor', 'verbFind', 'verbLookFor', 'verbWhere', 'verbFilterBy', 'midTextKept', 'colNameKept', 'runsOnEnter'],
     'pshot20': ['open'],
@@ -476,7 +476,7 @@ MUTANTS = {
     'b-norow': ([('pal', "        var cell = activeCell(), out = [];\n        if (!cell) { return out; }", "        var cell = activeCell(), out = [];\n        if (true) { return out; }")],
                 ['L-prow-rowItems'], ['prow']),
     # --- the header menu: no items for the palette
-    'j-noitems': ([('menu', "        items: function (th, cell) { return (th && api()) ? flatItems(buildItems(th, false, cell || null)) : []; },",
+    'j-noitems': ([('menu', "        items: function (th, cell) { return (th && api()) ? flatItems(buildItems(th, false, cell || null)).filter(notHeadRow) : []; },",
                     "        items: function (th, cell) { return []; },")], ['L-ppick-colItems', 'L-ppick-pickFreezeOff'], ['ppick']),
     # --- main.js (CRLF): the "?" sheet row gone; the clear hook gone
     'm-nosheet': ([('main', "            window.PenumbraPalette ? row([window.PenumbraPalette.keyLabel ? window.PenumbraPalette.keyLabel() : 'Ctrl+K'], 'Quick actions: run an action, a column\\'s actions, a report or a help topic') : ''\n", "            ''\n")],
@@ -638,6 +638,8 @@ MUTANTS = {
     # --- (round 20) the Show rows not listed; the restricted gate dropped; the wrong hidden column shown; the row off by one; the page
     # count floored; the Rows = All fill dropped; past the end not greyed; the verb left in; find routed to the filter; a FILTER column stripped
     's-noshow': ([('pal', ".concat(voEntries()).concat(tabEntries()).concat(showEntries()).concat(tableEntries()).forEach(function (e) {", ".concat(voEntries()).concat(tabEntries()).concat(tableEntries()).forEach(function (e) {")], ['L-pshow-showAllRow'], ['pshow']),
+    # (2026-12-04, optsplit) Column options... greyed with Column Organization's reason, not its own
+    'p-optswhy': ([('pal', "        if (act === 'options' && a && typeof a.optsLocked === 'function' && a.optsLocked()) { return 'Column options are closed to you on this report'; }\n", "")], ['L-pshow-optsShutWhy'], ['pshow']),
     's-norestrict': ([('pal', "        try { if (typeof a.restricted === 'function' && a.restricted()) { return out; } } catch (eR) { return out; }   // the menu's own gate\n", "")], ['L-pshow-restrictedNone'], ['pshow']),
     's-wrongk': ([('pal', "avail: true, run: menuRun(anchor, 'show-' + k) });", "avail: true, run: menuRun(anchor, 'show-' + (k + 1)) });")], ['L-pshow-showOneRuns'], ['pshow']),
     'g-offbyone': ([('pal', "            else { target = v.rows[n - 1]; }   // the Nth row shown\n", "            else { target = v.rows[n]; }   // the Nth row shown\n")], ['L-pjump-rowJump'], ['pjump']),
