@@ -234,7 +234,7 @@ CHK = {
     'cvlT': ['linkWins'],
     'ca11y': ['themes', 'contrast', 'pillContrast', 'switchContrast'],
     'cphone': ['oneColumn', 'noHScroll', 'count'],
-    'cperf': ['thousand', 'under300', 'noMore'],
+    'cperf': ['thousand', 'noMore', 'drawCheap'],
     'cmore': ['capped', 'moreButton', 'moreText', 'moreDraws', 'deferredDraw'],
     # (cxl) Extra large: the author's default, the size list, one or two per row, every field, the link's cz, the pref, the form
     'cxl': ['authorXl', 'sizeOptions', 'twoPerRow', 'allFields', 'linkCz', 'prefXl', 'formXl', 'backToLarge'],
@@ -293,7 +293,7 @@ CHK = {
     # white paper under a dark theme; a real PDF (one page per card, portrait); gone after; the table when it shows. The
     # details window's Print icon (one card, the document named for it, the window kept), Ctrl+P there, Quick actions'
     # print / printOne; the window's buttons ghost (class, no fill, contrast on every theme)
-    'cprint': ['noteShown', 'sheetBuilt', 'order', 'pageHead', 'pageFields', 'noPath', 'paperAlone', 'pageBreaks', 'paperColors', 'pdfPages', 'pdfPortrait',
+    'cprint': ['noteShown', 'sheetBuilt', 'order', 'pageHead', 'page2Head', 'pageFields', 'noPath', 'paperAlone', 'pageBreaks', 'paperColors', 'pdfPages', 'pdfPortrait',
                'afterRemoves', 'pdfKept', 'btnShape', 'btnPrintsOne', 'btnTitle', 'btnKeepsOpen', 'ctrlPOne', 'apiAll', 'apiOne', 'ghostClass', 'ghostFlat', 'ghostContrast', 'tableWhenOff'],
     # grouped: a page per card drawn, each named for its band; a folded band prints none; the board: its lane
     'gprint': ['gSheet', 'gPath', 'foldFollowed', 'boardPath'],
@@ -833,6 +833,21 @@ MUTANTS = {
     'cp-noghost': ([('cards', 'class="pnb-cdet-ghost pnb-cdet-prev"', 'class="pnb-cdet-prev"')], ['L-cprint-ghostClass'], ['cprint']),
     'cp-ghostfill': ([('cardscss', 'border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none;', 'border: 1px solid transparent; border-radius: 6px; box-shadow: none;')], ['L-cprint-ghostFlat'], ['cprint']),
     'cp-nopath': ([('cards', "            var path = printPath(i);", "            var path = '';")], ['L-gprint-gPath', 'L-gprint-boardPath'], ['gprint']),
+    # (2026-12-06, cprintn d27152c) the count of the cards drawn again; the place without the pages before; no word of the cards that are not on the
+    # printout; that word on one card's page; the tile's breakdown button in the window an ordinary one
+    'cp-count': ([('cards', "            if (!hostApi() || H.inPivot() || det.tbl || det.list) return same;\n", "            return same;\n")],
+                 ['L-cprint-pageHead', 'L-cprint-btnPrintsOne', 'L-cprint-page2Head', 'L-cfixprint-pdfCards'], ['cprint', 'cfixprint']),
+    'cp-place': ([('cards', "return { of: all.length, at: function (i) { return ix.get(rows[i]) + 1; } };", "return { of: all.length, at: same.at };")], ['L-cprint-page2Head'], ['cprint']),
+    'cp-nofoot': ([('cards', "        if (of > n) bits.push(n.toLocaleString()", "        if (false) bits.push(n.toLocaleString()")], ['L-cprint-pageHead', 'L-cfixprint-pdfCards'], ['cprint', 'cfixprint']),
+    'cp-footone': ([('cards', "short = only >= 0 ? '' : printShort(n, pl.of, word);", "short = printShort(n, pl.of, word);")], ['L-cprint-btnPrintsOne'], ['cprint']),
+    'cp-drillfill': ([('cards', 'class="pnb-cdet-ghost pnb-cdet-drill"', 'class="pnb-cdet-drill"')], ['L-pprint-pDrillGhost'], ['pprint']),
+    # (2026-12-06) what makes a draw of 1,000 cards dear: the cards packed twice (one more layout), one height in a hundred read after a span was set (ten more),
+    # the slots worked out again for every card
+    'perf-twice': ([('cards', "        packCards(el);   // (cfix) at once too", "        packCards(el); packCards(el);   // (cfix) at once too")], ['L-cperf-drawCheap'], ['cperf']),
+    'perf-mixed': ([('cards', "if (c.classList.contains('pnb-card')) hs.push([c, c.getBoundingClientRect().height]);",
+                     "if (c.classList.contains('pnb-card')) { hs.push([c, c.getBoundingClientRect().height]); if (hs.length % 100 === 0) c.style.gridRowEnd = 'span ' + hs.length; }")],
+                   ['L-cperf-drawCheap'], ['cperf']),
+    'perf-slots': ([('cards', "        r = naR(tr, r);   // (cardsweep3)\n", "        r = naR(tr, resolve(headers()));   // (cardsweep3)\n")], ['L-cperf-drawCheap'], ['cperf']),
     'cp-pvbtn': ([('cardscss', '    #pnbCardsPrint .pnb-cdet-actions, #pnbCardsPrint .journal-rownote-act', '    #pnbCardsPrint .pnb-cdet-actions-x, #pnbCardsPrint .journal-rownote-act')], ['L-pprint-pNoButton'], ['pprint']),
     # (cfmt2) the frame's timestamp read as `again` again; that and main.js's hooks; the format pass's hook alone; the menu
     # naming the stored value; the old button words
@@ -1505,7 +1520,8 @@ def static_checks(t):
     out.append(('S-cdash', 'cdash (2026-11-01' in t['readme'] and 'function emailHtml(opts)' in cards and 'emailable: emailable, emailHtml: emailHtml' in cards
                 and 'the email body stays a table' not in t['index']
                 and 'const cloneCell = ($srcTd) =>' in main and 'cellsOnly: tds || []' in main
-                and '_cdM.emailHtml({ budget: _emailBodyBudgetBytes(attachments) })' in main
+                and ('_cdM.emailHtml({ budget: _emailBodyBudgetBytes(attachments) })' in main   # until 2026-12-06
+                     or ('const _bodyBudget = _emailBodyBudgetBytes(attachments) || 1;' in main and '_cdM.emailHtml({ budget: _bodyBudget })' in main))   # (emailplus) worked out once, for the cards and the table
                 and 'const pdfContent = await _pnbGeneratePdf({ cards: true });' in main and 'Email Report sends the cards while they show' in t['ustopic'],
                 'the email\'s cards: the module, main.js (the cell helper, the dialog, the send, the PDF), index.php, the help, README'))
     out.append(('S-csched', 'csched (2026-11-01' in t['readme'] and 'function savedView()' in cards and 'var MAIL_THEME = {' in cards and "if (report && report.open && !report.tbl) return 'cards';" in cards
@@ -1937,7 +1953,7 @@ MUTANTS.update({
     'pv-note': ([('main', "        if (tiles) $('#copyHtmlCardsNote').css('display', 'none');", "        void 0;")], ['L-pcopy-tilesWords'], ['pcopy']),
     'pv-total': ([('cards', "            if (foot) html += pvTile(foot, -1, measures, compact, true, ps0);", "            void 0;")], ['L-pcopy-tilesCards', 'L-pcopy-tilesTotalLast', 'L-pcopymore-totalLast'], ['pcopy', 'pcopymore']),
     'pv-drawn': ([('cards', "            for (i = 0; i < trs.length; i++) if (trs[i].style.display !== 'none') html += pvTile(trs[i], -1, measures, compact, false, ps0);", "            for (i = 0; i < trs.length && i < drawn.limit; i++) if (trs[i].style.display !== 'none') html += pvTile(trs[i], -1, measures, compact, false, ps0);")], ['L-pcopymore-allTiles'], ['pcopymore']),
-    'pv-labels': ([('cards', "fh += '<tr>' + (nl ? '' :", "fh += '<tr>' + (true ? '' :")], ['L-pcopy-tilesParts'], ['pcopy']),
+    'pv-labels': ([('cards', "lines.push((nl ? '' :", "lines.push((true ? '' :")], ['L-pcopy-tilesParts'], ['pcopy']),
 })
 
 # (mailhid, 2026-11-05, the user's emailed pivot cards) a value its highlight paints in its own fill mails blank, its line
@@ -1963,6 +1979,32 @@ NEW = NEW - NEW_TILEGAP   # (tilegap is LIVE since 31fc7e8, 2026-11-06: old chec
 MUTANTS.update({
     # (tilegap) a blank column skipped again
     'tg-js': ([('cards', "                if (!fv && nl) continue;", "                if (!fv) continue;")], ['L-pvgap-gapLine', 'L-pvgap-gapSame'], ['pvgap']),
+})
+# (emailnine, 2026-12-06) the mailed cards as the screen has them: a report's own <style> over its pivot's tiles (pmsty), a value's data bar (cbarm)
+SCN = SCN + ['pmsty', 'cbarm']
+CHK['pmsty'] = ['styTiles', 'styLines', 'styHeight', 'styClean', 'styCopy', 'styNone']
+CHK['cbarm'] = ['barField', 'barWords', 'barHidden', 'barNone', 'barScreen']
+GUARDS |= {'L-pmsty-styClean', 'L-pmsty-styNone', 'L-pmsty-styCopy', 'L-cbarm-barHidden', 'L-cbarm-barNone', 'L-cbarm-barScreen'}   # (emailnine: hold on the build before it)
+NEW_EMAILNINE = {'L-%s-%s' % (sc, c) for sc in ('pmsty', 'cbarm') for c in CHK[sc]} - GUARDS
+NEW = NEW | NEW_EMAILNINE   # (emailnine) add, never replace
+NEW = NEW - NEW_EMAILNINE   # (emailnine is LIVE since 2026-12-06: old checks now)
+MUTANTS.update({
+    # (emailnine) the tiles read off the page again (no style reaches them) / what the style hides listed / its Grand Total sent / its
+    # brackets dropped / the tiles of a row as tall as their own lines / the hidden copy left on the page / any style on the page counts
+    'en-twin': ([('cards', "document.querySelector('#reportHeaderContainer style, #reportSnippetOutput style')) ? host.cloneNode(false) : null", "document.querySelector('#noSuchStyle')) ? host.cloneNode(false) : null")], ['L-pmsty-styTiles', 'L-pmsty-styLines'], ['pmsty']),
+    'en-line': ([('cards', "if (hid(dds[k]) || (!fv && nol)) { trimmed = true; continue; }", "if (false) { trimmed = true; continue; }")], ['L-pmsty-styLines'], ['pmsty']),
+    'en-total': ([('cards', "                if (hid(tiles[i])) continue;   // (emailnine) a tile the style takes off the page\n", "")], ['L-pmsty-styTiles'], ['pmsty']),
+    'en-around': ([('cards', "            return m ? m[1].replace(", "            return '' && m ? m[1].replace(")], ['L-pmsty-styLines'], ['pmsty']),
+    'en-height': ([('cards', "                for (var n = c.lines.length; n < most; n++) fh += blank;\n", "")], ['L-pmsty-styHeight'], ['pmsty']),
+    'en-left': ([('cards', "box.innerHTML = ''; if (twin) twin.remove(); }", "box.innerHTML = ''; }")], ['L-pmsty-styClean'], ['pmsty']),
+    'en-anystyle': ([('cards', "document.querySelector('#reportHeaderContainer style, #reportSnippetOutput style')", "document.querySelector('style')")], ['L-pmsty-styNone'], ['pmsty']),
+    # no bar on a field / its table as narrow as its words / none on the title and the big number / one on a hidden value / a picture counts
+    'en-fbar': ([('cards', "var fb = mailHid(st(fTd)) ? '' : barSt(fTd);", "var fb = '';")], ['L-cbarm-barField'], ['cbarm']),
+    'en-fwide': ([('cards', "(bars ? ' width=\"100%\"' : '')", "''")], ['L-cbarm-barField'], ['cbarm']),
+    'en-words': ([('cards', "(hh ? '' : barSt(td))", "''")], ['L-cbarm-barWords'], ['cbarm']),
+    'en-big': ([('cards', "st(bTd) + barSt(bTd)", "st(bTd)")], ['L-cbarm-barWords'], ['cbarm']),
+    'en-hid': ([('cards', "var fb = mailHid(st(fTd)) ? '' : barSt(fTd);", "var fb = barSt(fTd);")], ['L-cbarm-barHidden'], ['cbarm']),
+    'en-pic': ([('cards', "return /gradient\\(/i.test(g) ?", "return g ?")], ['L-cbarm-barNone'], ['cbarm']),
 })
 # (wcagser, 2026-11-06, WCAG 4.1.2) Stacked grouping in the cards: bandHead no longer makes the head a button (role,
 # tabindex, aria-expanded): main.js's band IIFE owns that - the name the disclosure, the X Hide this group, siblings.
@@ -2020,6 +2062,31 @@ MUTANTS.update({
 # shade off white is not that pair, so Neon Pulse's 3.6:1 is red again (the other themes still clear 4.5:1)
 MUTANTS['m-swink'] = ([('cardscss', ".pnb-cards-seg .pnb-cseg-track .pnb-cseg-opt.is-selected { color: var(--on-brand, var(--table-header-text, #fff)); }",
                         ".pnb-cards-seg .pnb-cseg-track .pnb-cseg-opt.is-selected { color: #f4f4f4; }")], ['L-ca11y-switchContrast'], ['ca11y'])
+
+# (menumark, 2026-12-06; the user: "ok, now mark the right-click menus too") the cards' menus: what a View Option takes from a
+# viewer is what an editor sees marked "hidden from viewers" (driver.js uhKit: the colmenu suite's). cmark: flat cards (a value,
+# a number, a date, a field's label, the white space, between the cards) and the details window; ggmark: the List layout's list,
+# Stacked bands, a Board's lanes and their cards; pmark: a pivot's tiles
+UH_ALL = ['uhPlain', 'uhColumns', 'uhCalc', 'uhOpts', 'uhGrouping', 'uhClipboard', 'uhViz', 'uhPivot', 'uhRest', 'uhPlaces']
+SCN = SCN + ['cmark', 'ggmark', 'pmark']
+for _s in ('cmark', 'ggmark', 'pmark'): CHK[_s] = list(UH_ALL)
+# red on the build before menumark: what its menus left unmarked
+NEW_MENUMARK = {'L-%s-%s' % (s, c) for s, cs in {'cmark': ['uhColumns', 'uhCalc', 'uhGrouping', 'uhClipboard', 'uhViz'], 'ggmark': ['uhColumns', 'uhCalc', 'uhGrouping', 'uhClipboard'], 'pmark': ['uhPivot']}.items() for c in cs}
+NEW = NEW - NEW_MENUMARK   # (menumark is LIVE since 4eb83fd, 2026-12-06: old checks now)
+MUTANTS.update({
+    # the card's own tooltip on Hide this field / Show only this field drops the note; a renamed item's spoken name drops its end
+    'uk-hide': ([('menu', "brings it back)' + uhT;", "brings it back)';")], ['L-cmark-uhColumns'], ['cmark']),
+    'uk-only': ([('menu', "(the big number stays Automatic)' + uhT;", "(the big number stays Automatic)';")], ['L-cmark-uhColumns'], ['cmark']),
+    'uk-sep': ([('menu', "var uhT = uhMarked(o) ? ' -- ' + uhNote() : '';", "var uhT = uhMarked(o) ? '\\n\\n' + uhNote() : '';")], ['L-cmark-uhColumns'], ['cmark']),
+    'uk-named': ([('menu', "o.aria = CARD_ARIA[o.act] + (uhAria ? ' (hidden from viewers)' : '');", "o.aria = CARD_ARIA[o.act];")], ['L-cmark-uhColumns'], ['cmark']),
+    'uk-label': ([('menu', "else if (o.act && CARD_LABELS[o.act] && uhAria) { o.aria = o.label + ' (hidden from viewers)'; }", "")], ['L-cmark-uhCalc'], ['cmark']),
+    # every one of the cards' own items marked too, which a viewer keeps in any case
+    'uk-own': ([('menu', "if (adj) { items = adj.items || items;", "if (adj) { items = adj.items || items; items.forEach(function (o) { if (o && /^card/.test(o.act || '')) { uhMark(o, 'columns'); } });")], ['L-cmark-uhColumns'], ['cmark']),
+    # a board's ways out, listed on a card by the cards' own code (groupViewItems): Configure grouping..., Ungroup
+    'uk-board': ([('menu', "            if (!grpRestricted() && typeof A.ungroup === 'function') { out.push(uhDeep({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }, 'grouping')); }",
+                   "            if (!grpRestricted() && typeof A.ungroup === 'function') { out.push({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }); }")], ['L-ggmark-uhGrouping'], ['ggmark']),
+    'uk-pivot': ([('menu', "            uhDeep(items, 'pivot');   // (menumark) all of them so far\n", "")], ['L-pmark-uhPivot'], ['pmark']),
+})
 
 def mutate(texts, name):
     t = dict(texts)

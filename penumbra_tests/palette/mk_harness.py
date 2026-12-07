@@ -129,7 +129,8 @@ def build(index_src, menu_html='', theme_opts=''):
     # (round 4b) the preset engine, EAGER before main.js as index.php loads it: the "Apply ... preset" rows
     # (palsweep, 2026-11-21) the stub BEFORE main.js, as index.php orders it since 672b50d (its Esc runs ahead of the page's own
     # window Escape handlers); the cold scenarios never prefetch. A page Escape handler after main.js for ppskeys (armed by the driver)
-    rep('<script src="main_hc.js"></script>\n', '<script src="penumbra_presets.js"></script>\n'
+    # (2026-12-06, mackeys) the names of keys first, as index.php loads them
+    rep('<script src="main_hc.js"></script>\n', '<script src="penumbra_keys.js"></script>\n<script src="penumbra_presets.js"></script>\n'
         '<script>if (/^pcold|^pfail/.test(window.__SCN)) { window.requestIdleCallback = function () {}; }\n'
         '  document.write(\'<script src="penumbra_palette_boot.js" data-js="\' + (window.__SCN === "pfail" ? "penumbra_palette_missing.js" : "penumbra_palette.js") + \'?v=1" data-css="penumbra_palette.css?v=1" data-fn="help_functions.json?v=1"></scr\' + \'ipt>\');</script>\n'
         '<script src="main_hc.js"></script>\n'

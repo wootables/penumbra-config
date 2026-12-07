@@ -30,7 +30,7 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_tiles.js',
-        'penumbra_a11y.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js', 'penumbra_palette_boot.js']
+        'penumbra_a11y.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js', 'penumbra_palette_boot.js', 'penumbra_presets.js']
 FOOT = "Shift+right-click for the browser's menu"
 SCN = ['rmenu', 'ractions', 'rsubs', 'rkeys', 'rviewer', 'reditor', 'rhome', 'rcoexist', 'dadmin', 'dzoom', 'dnonadmin']
 SCN = SCN + ['rowner', 'ddash', 'ddashlist', 'ddashv', 'dkiosk']   # (round 2) the report's owner, a dashboard
@@ -76,6 +76,11 @@ CHK['dmfx'] = ['M-items', 'M-allLink', 'M-clear', 'M-export', 'M-gated']
 NEW_R5 = {'M-items', 'M-allLink', 'M-clear', 'M-export', 'M-gated'}
 # (2026-11-06, cind) this round's: the Fit all items under Quick actions - red on the build before it (CONTROL_REV 8808c93)
 NEW_CIND = {'R-items', 'F-items', 'V-items', 'E-items', 'O-items'}
+# (2026-12-06, menumark; the user: "ok, now mark the right-click menus too") the grouped view's items in this menu: what a View
+# Option takes from a viewer is what an editor sees marked "hidden from viewers", the dashes inside the labels' own clip
+# (uhmarks.js). Red on the build before it: U-grouping, U-dash.
+SCN = SCN + ['rmark']
+CHK['rmark'] = ['U-plain', 'U-grouping', 'U-others', 'U-dash']
 
 # Each mutant: ([(file key, exact old, new)], [checks that must go red], [scenarios to run]). Every anchor once.
 MUTANTS = {
@@ -159,6 +164,28 @@ MUTANTS = {
     'ch-adminflag': ([('chrome', "data-admin=\"<?php echo !empty($isAdmin) ? '1' : '0'; ?>\"", "data-admin=\"1\"")], ['S-chromeLoads'], []),
 }
 
+# (2026-12-06, presetgate; the user, of the presets an author shared with the report: "Hide them all") The Presets list of
+# the page's own menu follows View Options > Pivot / Crosstab and Grouping (uhmarks.js __preMarks), on the flat table and in the report's
+# grouped view.
+# preKit (uhmarks.js) has this person's presets, the shared ones and their server; the page has the preset engine (&pre=1). Red on the
+# build before it: all but P-on and P-plain. These hold what stays: a viewer with both options on, Restore the report's default view.
+SCN = SCN + ['rpre']
+CHK['rpre'] = ['P-on', 'P-pivotOff', 'P-groupingOff', 'P-bothOff', 'P-editor', 'P-plain', 'P-marks']
+PRE_TAG = '<script>if (/[?&]pre=1(?:&|$)/.test(location.search)) document.write(\'<script src="penumbra_presets.js"></scr\' + \'ipt>\');</script>\n'
+MUTANTS.update({
+    'prg-class': ([('main', 'function openHere() { return KINDS.filter(function (k) { return !document.body.classList.contains(k.cls); }); }', 'function openHere() { return KINDS; }')], ['P-pivotOff', 'P-groupingOff', 'P-bothOff', 'P-marks'], ['rpre']),
+    'prg-markentry': ([('main', 'if (theirs.length < KINDS.length && !offered(theirs)) mark(it);', '')], ['P-editor', 'P-marks'], ['rpre']),
+    'prg-again': ([('ws', "LP.entry(function () { reopenSub('presets'); })", 'LP.entry(null)')], ['P-on', 'P-pivotOff', 'P-groupingOff', 'P-editor'], ['rpre']),
+})
+
+MUTANTS.update({
+    'uw-cls': ([('ws', "' class=\"pnb-hm-item' + (it.cls ? ' ' + esc(it.cls) : '') + '\" role=\"'", "' class=\"pnb-hm-item\" role=\"'")], ['U-grouping', 'U-dash'], ['rmark']),
+    'uw-title': ([('ws', "(it.title ? ' title=\"' + esc(it.title) + '\"' : '')) +", "'') +")], ['U-grouping'], ['rmark']),
+    'uw-aria': ([('ws', "            (it.aria ? ' aria-label=\"' + esc(it.aria) + '\"' : '') +\n", "")], ['U-grouping'], ['rmark']),
+    'uw-ungroup': ([('menu', "            if (!grpRestricted() && typeof A.ungroup === 'function') { out.push(uhDeep({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }, 'grouping')); }",
+                     "            if (!grpRestricted() && typeof A.ungroup === 'function') { out.push({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }); }")], ['U-grouping'], ['rmark']),
+    'uw-dash': ([('mcss', "    text-underline-offset: 2px;   /* (menumark)", "    text-underline-offset: 3px;   /* (menumark)")], ['U-dash'], ['rmark']),
+})
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -264,7 +291,9 @@ def dash_configure(dash):
 def write_stage(t):
     def w(name, s): open(os.path.join(stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape'))
     tj = tools_json(t['chrome'])
-    w('rpt.html', mk_harness.build(t['index'], tj))
+    page = mk_harness.build(t['index'], tj)
+    if page.count('<script src="main_hc.js"></script>\n') != 1: raise SystemExit('presetgate: the main.js tag moved')
+    w('rpt.html', page.replace('<script src="main_hc.js"></script>\n', PRE_TAG + '<script src="main_hc.js"></script>\n'))
     a = ADM.replace('__TOOLS__', tj).replace('__DRAWER__', drawer(t['chrome']))
     w('adm.html', a)
     w('dash.html', DASH.replace('__TOOLS__', tj).replace('__CONFIGURE__', dash_configure(t['dash'])))
@@ -834,6 +863,29 @@ def scenario(name, out):
             time.sleep(0.3)
             na = menu_acts()
             A('F-noRows', 'header' in na and 'fitAll' not in na and 'fitPage' not in na, na)
+        elif name == 'rmark':
+            # (menumark) the editor's markers on the grouped view's items
+            p, ok = rpt('id=lrfix&scn=wsu&role=editor')
+            p.ev(open(os.path.join(HERE, 'uhmarks.js'), encoding='utf-8').read() + '\n1')
+            r = p.ev('window.__uhMarks()') or {}
+            c, inf = r.get('chk', {}), r.get('info', {})
+            A('U-plain', c.get('uhPlain') and inf.get('places') == 2, r.get('__exc') or '%s %s' % (inf.get('uhCost'), (inf.get('uhBad') or {}).get('all')))
+            A('U-grouping', c.get('uhGrouping'), '%s miss %s' % ((inf.get('uhBad') or {}).get('grouping'), (inf.get('uhMiss') or {}).get('grouping')))
+            oth = ['uhColumns', 'uhCalc', 'uhOpts', 'uhClipboard', 'uhViz', 'uhPivot', 'uhRest']
+            A('U-others', all(c.get(k) is True for k in oth), [(k, (inf.get('uhBad') or {}).get(k[2:].lower())) for k in oth if c.get(k) is not True])
+            g = inf.get('gaps') or []
+            A('U-dash', len(g) >= 6 and min(g) >= 0, g)
+        elif name == 'rpre':
+            # (presetgate) a viewer's Presets list with an option off, an editor's marks in it
+            p, ok = rpt('id=lrfix&scn=wsu&role=editor&pre=1')
+            p.ev(open(os.path.join(HERE, 'uhmarks.js'), encoding='utf-8').read() + '\n1')
+            r = p.ev('window.__preMarks()') or {}
+            c, inf = r.get('chk', {}), r.get('info', {})
+            for cid, k in (('P-on', 'on'), ('P-pivotOff', 'pivot'), ('P-groupingOff', 'grouping'), ('P-bothOff', 'rest')):
+                A(cid, c.get(k) is True, r.get('__exc') or [x for l in (inf.get('pre') or {}).values() for x in l if x.startswith(k + ':')])
+            A('P-editor', c.get('editorBoth') is True, inf.get('editor'))
+            A('P-plain', c.get('uhPlain') is True, (inf.get('uhBad') or {}).get('all'))
+            A('P-marks', all(c.get(k) is True for k in ('uhPivot', 'uhGrouping', 'uhRest')), '%s miss %s' % (inf.get('uhBad'), inf.get('uhMiss')))
         elif name in ('ddash', 'ddashlist', 'ddashv', 'dkiosk'):
             # (round 2) a dashboard (dash_template.html): its header's buttons, the tools, the list page, a viewer, kiosk view
             qs = {'ddash': 'admin=1', 'ddashlist': 'admin=1&list=1', 'ddashv': 'admin=0', 'dkiosk': 'admin=1&kiosk=1'}[name]

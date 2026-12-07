@@ -578,6 +578,7 @@ penumbra_calc_shown_cell
 penumbra_calc_rows_shown_any
 penumbra_calc_result_shown
 penumbra_snapshot_rows_shown
+penumbra_diff_c1_as_1252
 penumbra_diff_normalize_cell
 penumbra_nested_canon
 penumbra_nested_same_rows

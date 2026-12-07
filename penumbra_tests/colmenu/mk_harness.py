@@ -51,6 +51,8 @@ def build(index_src):
     rep('<script src="penumbra_colmenu.js"></script>\n',
         '<script>if (/^mperf|^mrerun|^gg|^mauto/.test(window.__SCN)) document.write(\'<link rel="stylesheet" href="penumbra_grouplist.css"><link rel="stylesheet" href="penumbra_cellsel.css">\' +\n'
         '  \'<script src="penumbra_grouplist.js"></scr\' + \'ipt><script src="penumbra_cellsel.js"></scr\' + \'ipt>\');</script>\n'
+        # (2026-12-06, glkeep) ggkcap: the rows a group shows (penumbra_groupcap.js), a frame before the List layout as on the page
+        '<script>if (/^ggkcap$/.test(window.__SCN)) document.write(\'<link rel="stylesheet" href="penumbra_groupcap.css"><script src="penumbra_groupcap.js"></scr\' + \'ipt>\');</script>\n'
         '<script src="penumbra_colmenu.js"></script>\n')
     # (2026-10-25, nestgb) mnestgb / ggnest / pnestgb (the palette's, on this harness): H_TEXT holds a nested table of its
     # own (NOTE_KIND, NOTE_DAYS), so a nested-table column's Group by list is shown to hold its OWN tables' columns - from
@@ -79,6 +81,41 @@ def build(index_src):
         '      r.V_NAME = i === 1 ? "Smith, Jo;Smith, Jo" : (i === 2 ? "Kim, Min ; Lund, Ola" : l.join(";"));\n'
         '    });\n'
         '    window.__rowsFixture = rows;\n')
+    # (2026-12-06, glkeep) ggkjrn: the report journal on, as View Options saves it - a toggle column keyed by V_ID, the bands
+    # ranked by its marks; the page is opened with &id= (run.py QS: the journal needs a saved report) and its server answers here:
+    # the marks (window.__jrnMarks) once the driver lets them land (window.__jrnGo), no row notes, an empty summary
+    rep('    window.__STORED = st;\n',
+        '    if (S === "ggkjrn") {\n'
+        '      st.viewOptions = { journalEnabled: true, journalKeyColumns: ["V_ID"], journalToggles: [{ key: "toggle1", label: "Reviewed" }] };\n'
+        '      st.groupAgg = { column: "Reviewed", type: "sum" }; st.groupSort = { key: "summary", dir: "desc" };\n'
+        '    }\n'
+        '    window.__STORED = st;\n')
+    rep('    window.__queryResponse = { data: rows };\n',
+        '    if (S === "ggkjrn") { window.penumbra_vars.journal = { installed: true, enabled: true, total: 0, unseen: 0 }; window.penumbra_vars.journalAccess = true; }\n'
+        '    window.__queryResponse = { data: rows };\n')
+    rep('    var isQuery = /query\\.php/.test(url);\n',
+        '    var isQuery = /query\\.php/.test(url);\n'
+        '    if (window.__SCN === "ggkjrn" && /manage_journal\\.php/.test(url)) {\n'
+        '      var jm = /[?&]action=([a-z_]+)/.exec(url), ja = jm ? jm[1] : null;\n'
+        '      if (!ja && opts.data) { try { ja = JSON.parse(opts.data).action; } catch (e) { } }\n'
+        '      var jgo = function () {\n'
+        '        if (ja === "toggles" && !window.__jrnGo) { setTimeout(jgo, 50); return; }\n'
+        '        var ans = ja === "toggles" ? { status: "success", installed: true, toggles: JSON.parse(JSON.stringify(window.__jrnMarks || { toggle1: {} })) }\n'
+        '          : (ja === "row_notes" ? { status: "success", counts: {}, notes: {} } : (ja === "summary" ? { status: "success", installed: true, total: 0, unseen: 0 } : { status: "success" }));\n'
+        '        try { if (opts.success) opts.success(ans, "success", { status: 200 }); } catch (e) { window.__errors.push("journal success threw: " + String(e)); }\n'
+        '        try { if (opts.complete) opts.complete({ status: 200 }, "success"); } catch (e) { window.__errors.push("journal complete threw: " + String(e)); }\n'
+        '        d.resolve(ans, "success", { status: 200 });\n'
+        '      };\n'
+        '      setTimeout(jgo, 0);\n'
+        '      var jp = d.promise(); jp.abort = function () {}; return jp;\n'
+        '    }\n')
+    # (2026-12-06, glkeep) ggkcmp: the comparison's card, a template of the index.php under test (the driver adds it)
+    if index_src is not None:
+        k = index_src.find('<template id="snapshotAnalysisTemplate">')
+        if k < 0:
+            raise SystemExit('lift: the comparison card template not found in index.php')
+        tpl = json.dumps(index_src[k:index_src.find('</template>', k) + 11]).replace('</', '<\\/').replace('<!--', '<\\!--')
+        rep('<script src="driver.js"></script>\n', '<script>window.__SNAPTPL = ' + tpl + ';</script>\n<script src="driver.js"></script>\n')
     # ...gchipnest: the status bar's grouping chip and its card, lifted from the index.php under test (main.js _sbRenderGrpPop
     # draws its column list), written there alone (the page has not set __SCN yet): every other scenario keeps its bar
     if index_src is not None:

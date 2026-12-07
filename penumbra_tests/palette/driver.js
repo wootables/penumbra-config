@@ -255,7 +255,7 @@
     var ABSENT = ['pivot', 'viz', 'download', 'dl-xls', 'dl-pdf', 'dl-print', 'dl-csv', 'dl-tsv', 'dl-json', 'email', 'snapshots', 'journal', 'subscribe', 'settings', 'header', 'find', 'nextpage', 'prevpage', 'clearfilter', 'builder',
                   'taggen', 'managedata', 'formatsql', 'rowlimit', 'wordwrap', 'editorheight', 'tablelist', 'sharestate', 'popout', 'stopquery', 'firstpage', 'lastpage', 'scrollleft', 'scrollright', 'exitpivot', 'expandgroups', 'collapsegroups', 'restoregroup', 'restorepivot', 'asofexit', 'profile', 'rowscard', 'datacard', 'loadcard',
                   'dictionary', 'gendict', 'cmpevergreen', 'col:about',
-                  'cellsum', 'cellselhelp', 'cellrow',   /* (2026-11-24, cselhint; cellrow: cselmenu) cell selection loads in prow / pjump / pnote / ptop only: prow tests both rows */
+                  'cellsum', 'cellselhelp', 'cellrow', 'cellcol',   /* (2026-11-24, cselhint; cellrow: cselmenu; cellcol: 2026-12-05 selsweep) cell selection loads in prow / pjump / pnote / ptop only: prow tests both rows */
                   'cards', 'cardstable', 'cardsize-compact', 'cardsize-standard', 'cardsize-large', 'cardsize-xl', 'carddetails', 'cardlayout', 'cardconfig', 'cardlayouts', 'board', 'cardsort', 'cardprint', 'cardprintone', 'cardlink'];   /* (2026-10-31, cards round U) Sort the cards...: the cards suite tests it */   /* (2026-10-30, clayout) Settings > Cards (#spCardsSection) is not in this harness either; (round N, ccfg) nor the card view's Configure cards */   /* (2026-10-28, cards + csize) the Table / Cards switch (#pnbCardsSwitch) and the size control (#pnbCardsSize) are not in this harness: the cards suite tests these rows */   /* (2026-10-23) cmpevergreen: no Snapshots button here (pcmplink puts one in) */   // (round 23) index.php's own controls this harness has not got; (2026-10-22) js/penumbra_dict.js is not loaded here (the dict suite tests both rows)
     var reg = pal('registry')(), bad = reg.filter(function (e) { return !e.needs && ABSENT.indexOf(e.id) < 0; }).map(function (e) { return e.id; });
     R.info.regBad = bad; R.info.regN = reg.length;
@@ -862,6 +862,23 @@
     R.info.sumClick = { opt: !!opt, count: CS2.count(), want: want, box: !!box(), toasts: window.__toasts.slice(-2) };
     R.chk.sumColClicked = !!opt && CS2.count() === want && want > 1;
     CS2.clear();
+    // (2026-12-05, delsweep D1) opened from a control (a button had the focus, as the status bar's Quick actions or the search
+    // box's icon leave it): Select this column and Sum this column put the focus on the active cell, where the keys go on
+    // (Delete on the column, the arrows) - it went back to that control
+    var zob = document.createElement('button'); zob.type = 'button'; zob.id = 'zzDelsweepOpener'; zob.textContent = 'zz'; document.body.appendChild(zob);
+    async function fromButton(q, lead) {
+      CS2.clear(); if (tdv) { CS2.activate(tdv); } await sleep(30);
+      zob.focus(); await sleep(20);
+      var opened = await open(q);
+      var lead1 = !!selRow() && selRow().text.indexOf(lead) === 0;
+      key('Enter', { target: input() }); await sleep(300);
+      var ae = document.activeElement;
+      return { opened: opened, lead: lead1, n: CS2.count(), focus: !!CS2.active() && ae === CS2.active(), ae: ae ? ae.tagName + '#' + ae.id : null };
+    }
+    var fcol = await fromButton('select this column', 'Select this column'), fsum = await fromButton('sum this column', 'Sum this column');
+    R.info.colFocus = { col: fcol, sum: fsum, want: want };
+    R.chk.colFocusCell = fcol.lead && fsum.lead && fcol.n === want && fsum.n === want && want > 1 && fcol.focus && fsum.focus;
+    CS2.clear(); zob.remove();
     if (rtStyle === null) rtS.removeAttribute('style'); else rtS.setAttribute('style', rtStyle);
   };
 
@@ -958,10 +975,17 @@
   // ---------------------------------------------------------------- pkeys (round 6)
   // the key from the fields and editors, the platform rule and its labels, the breadcrumb's
   // magnifier, the profile card's row
+  // (2026-12-06, mackeys) the page turns its titles once, as it loads (js/penumbra_keys.js): a platform switched in the middle turns
+  // the Quick actions controls' here, and Windows gets them back
+  var winTitles = null;
   function setPlatform(p) {
     Object.defineProperty(navigator, 'platform', { get: function () { return p; }, configurable: true });
     Object.defineProperty(navigator, 'userAgentData', { get: function () { return { platform: /Mac/.test(p) ? 'macOS' : 'Windows' }; }, configurable: true });
-    if (P() && P().boot && P().boot.relabel) P().boot.relabel();
+    if (winTitles) { winTitles.forEach(function (x) { x[0].title = x[1]; }); winTitles = null; }
+    if (/Mac/.test(p) && window.PenumbraKeys) {
+      winTitles = Array.prototype.map.call(document.querySelectorAll('[data-pnb-palette][title]'), function (el) { return [el, el.title]; });
+      winTitles.forEach(function (x) { window.PenumbraKeys.dom(x[0]); });
+    }
   }
   function ae() { return document.activeElement; }
   async function fromField(el, press) {
@@ -1002,8 +1026,7 @@
     R.chk.macCtrlIgnored = !pMac && !box();
     var pCmd = key('k', { meta: true, target: document.body }); var okCmd = await until(function () { return !!box() && modeOf() === 'root'; }, 3000);
     R.chk.macCmdOpens = pCmd && okCmd;
-    // the labels on a Mac: keyLabel(), the "?" sheet's row, the card's row, the magnifier's title
-    var lbl = (P() && P().keyLabel) ? P().keyLabel() : null;
+    // the labels on a Mac: the "?" sheet's row (as a Mac's menus write it), the card's button and the magnifier's title (in words)
     key('Escape', { target: input() }); await sleep(30);
     window.penumbraToggleShortcutSheet(true); await sleep(50);
     function sheetKbds() { var s = document.getElementById('pnbShortcutsLightbox'); return s ? Array.prototype.map.call(s.querySelectorAll('.pnb-keys-table kbd'), function (k) { return k.textContent; }) : []; }
@@ -1011,8 +1034,8 @@
     window.penumbraToggleShortcutSheet(false); await sleep(30);
     // (round 10) the card's row became the bar's "Search" button: its title carries the key
     var pbtn = document.getElementById('sbPaletteBtn'), mag = document.getElementById('searchPaletteIcon');
-    R.info.labels = [lbl, sheetMac.filter(function (k) { return /K$/.test(k); }), pbtn ? pbtn.title : null, mag ? mag.title : null];
-    R.chk.labelMac = lbl === '⌘K' && sheetMac.indexOf('⌘K') >= 0 && sheetMac.indexOf('Ctrl+K') < 0 && !!pbtn && /\(⌘K\)/.test(pbtn.title) && !!mag && /⌘K/.test(mag.title) && !/Ctrl\+K/.test(mag.title);
+    R.info.labels = [sheetMac.filter(function (k) { return /K$/.test(k); }), pbtn ? pbtn.title : null, mag ? mag.title : null];
+    R.chk.labelMac = sheetMac.indexOf('⌘K') >= 0 && sheetMac.indexOf('Ctrl+K') < 0 && !!pbtn && /\(Cmd\+K\)/.test(pbtn.title) && !!mag && /\(Cmd\+K\)/.test(mag.title) && !/Ctrl\+K/.test(mag.title);
     setPlatform('Win32');
     var pMeta = key('k', { meta: true, target: document.body }); await sleep(120);
     R.chk.winMetaIgnored = !pMeta && !box();
@@ -1021,8 +1044,7 @@
     window.penumbraToggleShortcutSheet(true); await sleep(50);
     var sheetWin = sheetKbds();
     window.penumbraToggleShortcutSheet(false); await sleep(30);
-    lbl = (P() && P().keyLabel) ? P().keyLabel() : null;
-    R.chk.labelWin = pCtrl && okCtrl && lbl === 'Ctrl+K' && sheetWin.indexOf('Ctrl+K') >= 0 && !!pbtn && /\(Ctrl\+K\)/.test(pbtn.title) && !!mag && /\(Ctrl\+K\)/.test(mag.title);
+    R.chk.labelWin = pCtrl && okCtrl && sheetWin.indexOf('Ctrl+K') >= 0 && !!pbtn && /\(Ctrl\+K\)/.test(pbtn.title) && !!mag && /\(Ctrl\+K\)/.test(mag.title);
     // 6. the magnifier beside the "?": the same disc; click / Enter open; the Help Center leads; Esc returns
     var q = document.getElementById('searchHelpIcon');
     R.chk.crumbIcon = !!mag && !!q && q.nextElementSibling === mag && mag.getAttribute('role') === 'button' && mag.tabIndex === 0 && mag.getAttribute('data-pnb-palette') === 'open' && mag.getAttribute('data-pnb-from') === 'crumb'
@@ -2408,7 +2430,8 @@
     var sends = 0; document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('#sendEmailBtn')) sends++; }, true);
     var shares = [], ajaxWas = $.ajax;
     var dirCalls = [];
-    $.ajax = function (o) { try { if (o && /share\.php/.test(String(o.url || ''))) { shares.push(String(o.url)); } if (o && /get_email_recipients/.test(String(o.url || ''))) {   // the directory, answered here (the harness's $.ajax answers from its fixture: {} for anything else)
+    $.ajax = function (o) { try { if (o && /share\.php/.test(String(o.url || '')) && !(o.data && String(o.data.quota_only) === '1')) { shares.push(String(o.url)); }   // (emailplus, 2026-12-06) quota_only asks what is left of this hour's sends: it is no send
+      if (o && /get_email_recipients/.test(String(o.url || ''))) {   // the directory, answered here (the harness's $.ajax answers from its fixture: {} for anything else)
         dirCalls.push(JSON.stringify(o.data || null)); setTimeout(function () { if (o.success) { o.success(JSON.parse(DIR_STUB)); } }, 30);
         return { done: function () { return this; }, fail: function () { return this; }, always: function () { return this; } };
       } } catch (e) { } return ajaxWas.apply(this, arguments); };
@@ -2444,6 +2467,13 @@
     $(lb).hide(); await sleep(100);
     // (round 22) the verb alone, a half-typed name, a half-typed address: the row at once, never greyed, the dialog opened
     // with the partial left UNCOMMITTED in its recipient input; the row leads whenever the query starts with the verb
+    // (emailfix C3, 2026-12-06) the Email dialog keeps an unsent draft's recipients when it reopens (the multi step
+    // above left three): the verb alone opens it as the envelope does, the draft kept; Reset then starts it fresh
+    await open('send'); await sleep(200);
+    picked = await pickRow('Email this report'); if (picked) { await enter(); } await sleep(1200);
+    R.info.v0draft = [picked, $(lb).is(':visible'), chips()];
+    R.chk.verbAloneKeepsDraft = picked && $(lb).is(':visible') && ['a@x.edu', 'b@y.edu', 'c@z.edu'].every(function (a) { return chips().some(function (c) { return c.indexOf(a) >= 0; }); });
+    var rst = document.getElementById('resetEmailSettingsBtn'); if (rst) { rst.click(); await sleep(400); } $(lb).hide(); await sleep(100);
     await open('send'); await sleep(200); var v0 = mrows()[0]; R.info.v0 = [v0, texts().slice(0, 3), selIdx()];
     R.chk.verbAlone = !!v0 && v0.text === 'Email this report...' && !v0.off && rowIndex('Email this report') === 0 && selIdx() === 0;
     picked = await pickRow('Email this report'); if (picked) { await enter(); } await sleep(1200);
@@ -3647,6 +3677,194 @@
     if (box()) { key('Escape', { target: input() }); }
   };
 
+  // ---------------------------------------------------------------- puhid
+  // (2026-12-06, viewermark; the user: "Add rows + Quick actions") View Options' toolbar options and Add Rows, unticked, as an
+  // editor sees them here: a row that does what a hidden control does wears the "hidden from viewers" marker (the class, the
+  // EDITORS ONLY tooltip, the words read after its name) - each option its own rows and no others, the combinations and the
+  // typed rows too; the rows readers keep stay plain; ticked again, nothing is marked. A reader never sees the marker, is
+  // refused Ungroup where grouping is closed to them, and is told that Add rows is turned off.
+  S.puhid = async function () {
+    await boot(); await ready();
+    var V = penumbra_vars, NOTE = 'EDITORS ONLY: View Options hide this from this report\'s viewers.', B = document.body;
+    V.isAdmin = true; V.isGlobalAdmin = true;
+    // index.php's wrapper round the filter box (the control the Search Bar option marks): the test page has the box alone
+    var fb = document.getElementById('tableSearch'), fw = document.createElement('span');
+    fw.className = 'search-wrapper'; fb.parentNode.insertBefore(fw, fb); fw.appendChild(fb);
+    // (menumark) this page has no cards: what Show as a board asks them, and the switch index.php draws where they are offered
+    if (!document.getElementById('pnbCardsSwitch')) { var csw = document.createElement('span'); csw.id = 'pnbCardsSwitch'; document.body.appendChild(csw); }
+    if (!window.Penumbra.cards) { window.Penumbra.cards = { canBoard: function () { return true; }, board: function () { return { on: false }; }, boardOffered: function () { return true; }, showBoard: function () { } }; }
+    // what each option marks: [typed, the row's id | 'combo:kind:' (starts with) | '~first words' (a typed row has no id)]
+    var OWN = {
+      Search: [['jump to the filter box', 'filter'], ['visual filter builder', 'builder'], ['V_STATUS = Open', '~Filter: '], ['V_STATUS = Open and V_NAME = Alpha', '~Filter: '],
+               ['zebrafish', '~Filter this report for '], ['V_STATUS', '~Filter by '], ['filter V_DATE by', 'combo:filterby:']],
+      Snapshots: [['data snapshots', 'snapshots']],
+      Email: [['email the table data', 'email'], ['email', '~Email this report...'], ['email this report to jsmith', '~Email this report to ']],
+      Grouping: [['group the table', 'group'], ['group by V_STATUS', 'combo:group:'], ['group by this column', 'col:groupBy'], ['custom groups of this column', 'col:groupCustom'],
+                 ['show as a board', 'board']],   // (2026-12-06, menumark) from the flat table it opens the Group dialog
+      Clipboard: [['copy table data', 'copy'], ['copy distinct V_STATUS', 'combo:copydistinct:']],
+      Export: [['download the report data', 'download'], ['download as excel', 'dl-xls'], ['download as pdf', 'dl-pdf'], ['download as csv', 'dl-csv'], ['download as tsv', 'dl-tsv'], ['download as json', 'dl-json'], ['print', 'dl-print']],
+      Pivot: [['pivot table builder', 'pivot'], ['pivot by V_STATUS', 'combo:pivot:']],
+      Viz: [['visualization builder', 'viz'], ['chart V_STATUS', 'combo:chart:']],
+      AddRows: [['add rows', 'addrows']],
+      // (menumark) the column options (colsweep marked their rows; a column named after the verb was plain)
+      Columns: [['hide this column', 'col:hide'], ['hide V_NAME', 'verb:col:hide:'], ['move column left', 'col:move-left'], ['show only this column', 'col:only'], ['reset all columns', 'resetall']],
+      CalcColumns: [['add a calculated column', 'calc-add'], ['add a calculated column beside', 'col:calc-right']],
+      ColOptions: [['column options', 'col:options'], ['column options of V_STATUS', 'combo:colopts:']]
+    };
+    var OPTS = Object.keys(OWN);
+    // what readers keep whatever those options say
+    var KEPT = [['clear the filter', 'clearfilter'], ['filter by value', 'col:filter'], ['filter to this page', 'pagefilter'], ['copy column name', 'col:copyName'], ['expand all groups', 'expandgroups'],
+                ['collapse all groups', 'collapsegroups'], ['subscribe', 'subscribe'], ['next page', 'nextpage'], ['find in the table', 'find'], ['find in this column', 'col:findIn'],
+                ['sort V_NAME', 'verb:col:sortAsc:'], ['freeze V_NAME', 'verb:col:freeze:'], ['fit V_NAME', 'verb:col:fit:']];   // (menumark) the other verbs: every viewer's
+    function vo(name, on) { var cb = document.getElementById('viewOption' + name); if (cb) { cb.checked = on; $(cb).trigger('change'); } }
+    function all(on) { OPTS.forEach(function (o) { vo(o, on); }); }
+    function hit(want) {
+      return Array.prototype.filter.call(box() ? box().querySelectorAll('.pnb-pal-it') : [], function (r) {
+        var id = r.getAttribute('data-id') || '', lab = r.querySelector('.pnb-pal-lab');
+        return want.charAt(0) === '~' ? (!id && !!lab && lab.textContent.indexOf(want.slice(1)) === 0) : want.slice(-1) === ':' ? id.indexOf(want) === 0 : id === want;
+      })[0] || null;
+    }
+    // 'U' a row marked whole, '-' a plain one, '?' anything between, 'none' no such row
+    async function look(q, want) {
+      type(''); type(q);
+      var r = await until(function () { return hit(want); }, 1500);
+      if (!r) return 'none';
+      var lab = r.querySelector('.pnb-pal-lab'), sr = r.querySelector('.pnb-pal-uh-sr'), tip = String(lab.getAttribute('title') || '');
+      if (r.classList.contains('pnb-user-hidden') && tip.slice(-NOTE.length) === NOTE && !!sr && sr.textContent === ' (hidden from viewers)') return 'U';
+      return (!r.classList.contains('pnb-user-hidden') && tip.indexOf('EDITORS ONLY') < 0 && !sr) ? '-' : '?';
+    }
+    // every row of OWN: marked exactly when its option is one of off; the mismatches
+    async function sweep(off) {
+      var bad = [], i, j;
+      for (i = 0; i < OPTS.length; i++) {
+        for (j = 0; j < OWN[OPTS[i]].length; j++) {
+          var p = OWN[OPTS[i]][j], want = off.indexOf(OPTS[i]) >= 0 ? 'U' : '-', got = await look(p[0], p[1]);
+          if (got !== want) bad.push(OPTS[i] + ' "' + p[0] + '" ' + got + ' not ' + want);
+        }
+      }
+      return bad;
+    }
+    async function kept() { var bad = [], i; for (i = 0; i < KEPT.length; i++) { var g = await look(KEPT[i][0], KEPT[i][1]); if (g !== '-') bad.push(KEPT[i][1] + ' ' + g); } return bad; }
+    R.info.boxes = OPTS.filter(function (o) { var c = document.getElementById('viewOption' + o); return !c || !c.checked; });
+    all(true);
+    await open('');
+    var w = await sweep([]);
+    R.info.on = w.slice(0, 8);
+    R.chk.plainOn = !!box() && R.info.boxes.length === 0 && w.length === 0;
+    // one option at a time
+    var one = [], i;
+    for (i = 0; i < OPTS.length; i++) { vo(OPTS[i], false); one = one.concat((await sweep([OPTS[i]])).map(function (x) { return OPTS[i] + ' off: ' + x; })); vo(OPTS[i], true); }
+    R.info.one = one.slice(0, 12);
+    R.chk.eachItsOwn = one.length === 0;
+    // all of them
+    all(false);
+    w = await sweep(OPTS); R.info.off = w.slice(0, 12);
+    R.chk.allMarked = w.length === 0;
+    w = await kept(); R.info.kept = w;
+    R.chk.keptPlain = w.length === 0;
+    // Ungroup (what it can do is read as Quick actions opens): an editor is not refused it, it is marked
+    key('Escape', { target: input() }); B.classList.add('group-mode-active'); await open('');
+    var ug = await look('ungroup', 'ungroup'), ugr = hit('ungroup');
+    R.info.ungroup = [ug, ugr ? ugr.className : null];
+    R.chk.ungroupMarked = ug === 'U' && !ugr.classList.contains('is-off');
+    R.info.boardGrouped = await look('show as a board', 'board');   // (menumark) there it only changes the layout: every viewer's
+    R.chk.boardGrouped = R.info.boardGrouped === '-';
+    key('Escape', { target: input() }); B.classList.remove('group-mode-active');
+    // the journal's marker is its module's own (journalRemark): the row and the typed note follow the button's class
+    var jb = document.getElementById('journalBtn'), jw = document.getElementById('journalBtnWrap'), jd = jw ? jw.style.display : '', url0 = window.location.href;
+    if (jw) jw.style.display = '';
+    history.replaceState(null, '', window.location.pathname + '?scn=puhid&id=zzconf');   // a note is a report's: as pnote
+    await open('');
+    var j0 = [await look('report journal', 'journal'), await look('note hello there', '~Add a note to the Report journal')];
+    if (jb) jb.classList.add('pnb-user-hidden');
+    var j1 = [await look('report journal', 'journal'), await look('note hello there', '~Add a note to the Report journal')];
+    if (jb) jb.classList.remove('pnb-user-hidden');
+    if (jw) jw.style.display = jd;
+    history.replaceState(null, '', url0);
+    R.info.journal = [j0, j1];
+    R.chk.journalFollows = j0.join() === '-,-' && j1.join() === 'U,U';
+    // (2026-12-06, menumark) a column picked first: its own list is its right-click menu's, so the same items are marked there
+    // (colMenu.items: what the colmenu suite holds to a viewer's menu), a greyed one with its reason alone
+    var CL = { bad: [], marked: {}, greyed: 0 }, CMN = window.Penumbra.colMenu;
+    function menuMarks(th) {
+      var got = [];
+      (function walk(items) {
+        items.forEach(function (it) {
+          if (!it || typeof it !== 'object') return;
+          if (/(^| )pnb-user-hidden( |$)/.test(it.cls || '')) got.push(it.act);
+          if (it.sub && typeof it.items === 'function' && !it.disabled && it.act !== 'stats') walk(it.items() || []);
+        });
+      })(CMN.items(th, null) || []);
+      return got;
+    }
+    async function colList(name, off) {
+      all(true); off.forEach(function (o) { vo(o, false); });
+      key('Escape', { target: input() }); await open(name.toLowerCase());
+      if (!(await pickRow(name, 'Columns'))) { CL.bad.push('no row for ' + name); return []; }
+      await enter();
+      var acts = pal('menuActs')(fth(name)), menu = menuMarks(fth(name)), rs = Array.prototype.slice.call(box() ? box().querySelectorAll('.pnb-pal-it') : []), got = [];
+      if (modeOf() !== 'col' || rs.length !== acts.length || acts.length < 10) { CL.bad.push(name + ': ' + modeOf() + ' ' + rs.length + ' rows, ' + acts.length + ' items'); return []; }
+      rs.forEach(function (r, i) {
+        var m = r.classList.contains('pnb-user-hidden'), lab = r.querySelector('.pnb-pal-lab'), y = r.querySelector('.pnb-pal-why'), sr = r.querySelector('.pnb-pal-uh-sr'), tip = String(lab.getAttribute('title') || '');
+        if (m) got.push(acts[i]);
+        if (m !== (menu.indexOf(acts[i]) >= 0)) CL.bad.push(off.join('+') + ' off: ' + name + ' ' + acts[i] + (m ? ' marked, not in its menu' : ' marked in its menu, not here'));
+        if (m !== (tip.slice(-NOTE.length) === NOTE) || m !== (!!sr && sr.textContent === ' (hidden from viewers)')) CL.bad.push('half marked: ' + acts[i]);
+        if (y && y.textContent.indexOf('EDITORS ONLY') >= 0) CL.bad.push('the note as a reason: ' + acts[i] + ' ' + y.textContent);
+        if (m && y && y.textContent) CL.greyed++;
+      });
+      return got;
+    }
+    var CO = ['Columns', 'CalcColumns', 'ColOptions', 'Grouping', 'Clipboard', 'Viz'], co;
+    R.info.colNone = (await colList('V_STATUS', [])).concat(await colList('V_STATUS', ['Snapshots', 'Export', 'Search', 'Email', 'AddRows']));
+    for (co = 0; co < CO.length; co++) { CL.marked[CO[co]] = (await colList('V_STATUS', [CO[co]])).concat(await colList('V_ID', [CO[co]]), CO[co] === 'Viz' ? await colList('V_DATE', ['Viz']) : []); }
+    R.info.col = { bad: CL.bad.slice(0, 10), marked: CL.marked, greyed: CL.greyed };
+    R.chk.colList = CL.bad.length === 0 && R.info.colNone.length === 0 && CL.greyed > 0
+      && ['Columns:hide', 'Columns:move-left', 'ColOptions:options', 'Grouping:groupBy', 'Grouping:groupCustom', 'Clipboard:copy-', 'Viz:chart'].every(function (x) { var p = x.split(':'); return CL.marked[p[0]].some(function (a) { return String(a).indexOf(p[1]) === 0; }); })
+      && CO.every(function (o) { return CL.marked[o].length > 0; });
+    // (menumark) the dashes inside the label's own clip (overflow: hidden, for its ellipsis): 3px under the text they fell below
+    // it on a 100% screen, and a marked row was amber alone
+    function dashGap(r) {
+      var lab = r.querySelector('.pnb-pal-lab'), uh = r.querySelector('.pnb-pal-uh'), b = document.createElement('span'), cs, y;
+      if (!uh) return -99;
+      cs = getComputedStyle(uh); b.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      uh.appendChild(b); y = b.getBoundingClientRect().bottom; uh.removeChild(b);
+      if (cs.textDecorationLine !== 'underline' || cs.textDecorationStyle !== 'dashed') return -99;
+      return Math.round((lab.getBoundingClientRect().bottom - y - parseFloat(cs.textUnderlineOffset) - 1) * 100) / 100;
+    }
+    await colList('V_STATUS', OPTS);
+    R.info.dash = Array.prototype.map.call(box() ? box().querySelectorAll('.pnb-pal-it.pnb-user-hidden') : [], dashGap);
+    R.chk.dashShown = R.info.dash.length > 5 && Math.min.apply(null, R.info.dash) >= 0;
+    key('Escape', { target: input() }); key('Escape', { target: input() }); await open('');
+    // ticked again: nothing
+    all(true);
+    w = await sweep([]); R.info.back = w.slice(0, 8);
+    R.chk.backPlain = w.length === 0 && (await look('ungroup', 'ungroup')) === '-';
+    // a reader: their page has no such boxes, so nothing is toggled for them. Unticked here quietly, and the app's marker pass
+    // run once (Add Rows' own change runs it), which must leave a reader's page alone
+    key('Escape', { target: input() });
+    V.isAdmin = false; V.isGlobalAdmin = false; V.canEditReport = false;
+    OPTS.forEach(function (o) { var cb = document.getElementById('viewOption' + o); if (cb) cb.checked = false; });
+    $(document.getElementById('viewOptionAddRows')).trigger('change');
+    B.classList.add('group-mode-active');
+    await open('');
+    w = await sweep([]); R.info.reader = w.slice(0, 8).concat([document.querySelectorAll('.pnb-user-hidden').length]);
+    R.chk.readerPlain = w.length === 0 && document.querySelectorAll('.pnb-user-hidden').length === 0;
+    function why(want) { var r = hit(want), y = r && r.querySelector('.pnb-pal-why'); return !r ? 'none' : r.classList.contains('is-off') ? 'off: ' + (y ? y.textContent : '') : 'on'; }
+    async function reopened(q, want, fn) { key('Escape', { target: input() }); fn(); await open(''); await look(q, want); return why(want); }
+    await look('ungroup', 'ungroup'); var u0 = why('ungroup');
+    var u1 = await reopened('ungroup', 'ungroup', function () { B.classList.add('restrict-grouping'); });
+    var u2 = await reopened('ungroup', 'ungroup', function () { B.classList.remove('restrict-grouping', 'group-mode-active'); });
+    R.info.readerUngroup = [u0, u1, u2];
+    R.chk.readerUngroup = u0 === 'on' && u1 === 'off: Grouping is closed to you on this report' && u2 === 'off: Nothing is grouped';
+    window._penumbraHideAddRows = false;
+    await look('add rows', 'addrows'); var a0 = why('addrows');
+    window._penumbraHideAddRows = true;
+    await look('add rows', 'addrows'); var a1 = why('addrows');
+    window._penumbraHideAddRows = false;
+    R.info.readerAddRows = [a0, a1];
+    R.chk.readerAddRows = a0 === 'on' && a1 === 'off: Adding rows to the view is turned off for this report';
+    key('Escape', { target: input() });
+  };
   window.addEventListener('error', function (e) { (R.errors = R.errors || []).push(String(e.message)); });
   (async function () {
     try {

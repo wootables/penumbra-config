@@ -132,6 +132,144 @@
   }
   var ALL4 = J(['New Rows', 'Removed Rows', 'Modified Rows', 'Unchanged Rows']);
 
+  // (2026-12-06, menumark) The editor's markers against what a viewer is left with, menu by menu. walk(open): every item of
+  // the menu open() draws and of every list it opens (Column stats aside), by its path. place(name, open, o): the same menu
+  // as a viewer with every option on, as a viewer with one off (the page's own switches: main.js applyUserViewRestrictions)
+  // and as an editor with that option's box unticked. What the option takes from the viewer must be exactly what the editor
+  // sees marked, with nothing else about the menu changed. tally(): a check per option over every place (uhGrouping...).
+  // R: where the checks (R.chk) and what was seen (R.info) go.
+  function uhKit(R) {
+    // option: its View Options box, the class a viewer's page wears, the toolbar button it hides, the viewer's flag
+    var OPT = {
+      columns: ['viewOptionColumns', null, null, '_penumbraHideColumns'], calc: ['viewOptionCalcColumns', null, null, '_penumbraHideCalcColumns'],
+      opts: ['viewOptionColOptions', null, null, '_penumbraHideColOptions'], grouping: ['viewOptionGrouping', 'restrict-grouping', 'groupTableBtn'],
+      clipboard: ['viewOptionClipboard', 'restrict-clipboard', 'copyActionsBtn'], viz: ['viewOptionViz', 'restrict-viz', 'visualizeBtn'],
+      pivot: ['viewOptionPivot', 'restrict-pivot', 'pivotBtn'], snapshots: ['viewOptionSnapshots', 'restrict-snapshots', 'snapshotBtn'],
+      'export': ['viewOptionExport', 'restrict-export', 'downloadBtn'], search: ['viewOptionSearch', 'restrict-search', null], email: ['viewOptionEmail', null, 'emailTableBtn']
+    };
+    var NOTE = 'EDITORS ONLY', SUF = ' (hidden from viewers)', K = { OPT: OPT, bad: {}, marks: {}, places: 0, walks: 0, ms: 0, made: [] };
+    var admin0 = window.penumbra_vars.isAdmin, flags0 = {}, boxes0 = {};
+    function el(id) { return document.getElementById(id); }
+    // the page this suite draws has no toolbar and no View Options: a button and a box for each option, as a report has them
+    Object.keys(OPT).forEach(function (w) {
+      var o = OPT[w], b, c = el(o[0]);
+      if (!c) { c = document.createElement('input'); c.type = 'checkbox'; c.id = o[0]; c.style.display = 'none'; document.body.appendChild(c); K.made.push(c); }
+      boxes0[o[0]] = c.checked; c.checked = true;
+      if (o[2]) {
+        b = el(o[2]);
+        if (!b) { b = document.createElement('span'); b.id = o[2]; document.body.appendChild(b); K.made.push(b); }
+        if (!jQuery(b).is(':visible')) { document.body.appendChild(b); b.style.cssText = 'display:inline-block;width:20px;height:20px;'; }
+      }
+      if (o[3]) { flags0[o[3]] = window[o[3]]; window[o[3]] = false; }
+    });
+    K.REST = ['snapshots', 'export', 'search', 'email'];   // no menu in this suite asks about these: off together
+    K.as = function (who, w) {
+      window.penumbra_vars.isAdmin = who === 'editor';
+      Object.keys(OPT).forEach(function (k) {
+        var o = OPT[k], off = w === 'boxes' || k === w || (w === 'rest' && K.REST.indexOf(k) >= 0), view = off && who !== 'editor' && w !== 'boxes';
+        el(o[0]).checked = !off;
+        if (o[1]) { document.body.classList.toggle(o[1], view); }
+        if (o[2]) { el(o[2]).style.display = view ? 'none' : 'inline-block'; }
+        if (o[3]) { window[o[3]] = view; }
+      });
+    };
+    K.options = function () { return Object.keys(OPT).filter(function (k) { return K.REST.indexOf(k) < 0; }).concat(K.REST.length ? ['rest'] : []); };
+    K.restore = function () {
+      K.as('editor', null);
+      window.penumbra_vars.isAdmin = admin0;
+      Object.keys(flags0).forEach(function (f) { window[f] = flags0[f]; });
+      Object.keys(boxes0).forEach(function (b) { if (el(b)) { el(b).checked = boxes0[b]; } });
+      K.made.forEach(function (n) { if (n.parentNode) { n.parentNode.removeChild(n); } });
+    };
+    K.read = function (e, path) {
+      var l = e.querySelector('.pnb-hm-label'), cs = l ? getComputedStyle(l) : null;
+      // (the item a list opens on has the focus: jQuery UI's tooltip holds its title, and it is filled, its label in the row's colour)
+      return { p: path + e.getAttribute('data-act'), m: e.classList.contains('pnb-user-hidden'), t: e.getAttribute('title') || jQuery(e).data('ui-tooltip-title') || '', a: e.getAttribute('aria-label') || '',
+               l: l ? l.textContent : '', off: e.getAttribute('aria-disabled') === 'true', dash: !!cs && /underline/.test(cs.textDecorationLine) && cs.textDecorationStyle === 'dashed',
+               c: (cs && document.activeElement !== e) ? cs.color : null };
+    };
+    // the table's rows past the first few go (the menus read the data, not them): a walk lays the page out again at each list
+    // it opens, and draws in a seventh of the time
+    K.thin = function (n) {
+      Array.prototype.forEach.call(document.querySelectorAll('#resultsTable > tbody, #groupedResultsContainer .group-content > table > tbody'), function (b) {
+        Array.prototype.slice.call(b.rows).filter(function (r) { return r.style.display !== 'none'; }).slice(n).forEach(function (r) { r.parentNode.removeChild(r); });
+      });
+    };
+    K.walk = function (open) {
+      var out = [], t0 = performance.now();
+      closeMenu(); open();
+      (function rec(depth, path) {
+        var p = panelsAll()[depth];
+        if (!p) { return; }
+        Array.prototype.filter.call(p.querySelectorAll('.pnb-hm-item'), function (e) { return e.getClientRects().length > 0; }).forEach(function (e) {
+          var x = K.read(e, path), act = e.getAttribute('data-act');
+          out.push(x);
+          if (e.hasAttribute('aria-expanded') && !x.off && !/^(bdStats|stats|neststats-\d+)$/.test(act)) { e.click(); rec(depth + 1, x.p + '>'); }
+        });
+      })(0, '');
+      closeMenu();
+      K.walks++; K.ms += performance.now() - t0;
+      return out;
+    };
+    // the same item in another place: Adjust <value>... leaves the Calculated column list for the top of the menu when that list
+    // goes; Copy and Filter are lists only while two items or more are in them
+    var BUNDLE = /^(copyMenu|filterMenu)$/;
+    function key(x) { return x.p.replace(/^calc>(?=calcAdj)/, '').replace(/^(copyMenu|filterMenu)>/, ''); }
+    function keys(w) { return w.filter(function (x) { return !BUNDLE.test(x.p); }).map(key); }
+    function minus(a, b) { return a.filter(function (x, i) { return b.indexOf(x) < 0 && a.indexOf(x) === i; }).sort(); }
+    K.place = async function (name, open) {
+      await sleep(0);
+      K.as('viewer', null); var v1 = keys(K.walk(open));
+      K.as('editor', null); var e1 = K.walk(open);
+      var info = { n: v1.length, plain: e1.filter(function (x) { return x.m; }).map(key) }, bad = [];
+      // every box unticked on a page that is no editor's, with nothing of its own closed: no mark
+      K.as('viewer', 'boxes'); info.viewer = K.walk(open).filter(function (x) { return x.m; }).map(key);
+      if (info.viewer.length) { bad.push('a viewer sees marks: ' + info.viewer.join(' ')); }
+      if (!v1.length) { bad.push('no menu'); }
+      if (info.plain.length) { bad.push('marked with every box ticked: ' + info.plain.join(' ')); }
+      // an editor's own items (none so far): a viewer has them in no case, and no option marks them
+      info.editorOnly = minus(keys(e1), v1);
+      var ws = K.options();
+      for (var i = 0; i < ws.length; i++) { await sleep(0); one(ws[i]); }
+      function one(w) {
+        K.as('viewer', w); var v = K.walk(open);
+        K.as('editor', w); var e = K.walk(open);
+        var lost = minus(v1, keys(v)), mk = minus(keys(e.filter(function (x) { return x.m; })), []), b = [];
+        if (lost.join() !== mk.join()) { b.push('not marked: [' + minus(lost, mk).join(' ') + '] marked, but viewers keep it: [' + minus(mk, lost).join(' ') + ']'); }
+        if (e.map(function (x) { return x.p + '|' + x.l; }).join('\n') !== e1.map(function (x) { return x.p + '|' + x.l; }).join('\n')) { b.push('the editor\'s menu changed'); }
+        e.forEach(function (x, i) {
+          var y = e1[i];
+          if (!y || y.p !== x.p) { return; }
+          if (!x.m) { if (x.t !== y.t || x.a !== y.a || x.dash) { b.push('plain but changed: ' + x.p); } return; }
+          if (BUNDLE.test(x.p)) { b.push('a list marked that viewers keep an item of: ' + x.p); }
+          if (x.t.indexOf(y.t ? y.t + ' -- ' + NOTE : NOTE) !== 0) { b.push('tooltip: ' + x.p + ' ' + JSON.stringify(x.t)); }
+          if (x.t.split(NOTE).length !== 2) { b.push('the note more than once: ' + x.p); }
+          if (x.a !== (y.a || y.l) + SUF) { b.push('name: ' + x.p + ' ' + JSON.stringify(x.a)); }
+          if (!x.dash || (x.c !== null && x.c === y.c)) { b.push('look: ' + x.p + ' ' + x.c); }
+        });
+        if (mk.length) { K.marks[w] = (K.marks[w] || []).concat(mk.map(function (k) { return name + ':' + k; })); }
+        info[w] = mk.join(' ');
+        if (b.length) { K.bad[w] = (K.bad[w] || []).concat(b.map(function (t) { return name + ': ' + t; })); }
+      }
+      if (bad.length) { K.bad.all = (K.bad.all || []).concat(bad.map(function (t) { return name + ': ' + t; })); }
+      K.places++;
+      (R.info.uh = R.info.uh || {})[name] = info;
+      K.as('editor', null);
+    };
+    // must: option -> paths that have to be among its marks (place:path), so that no check passes on an empty menu
+    K.tally = function (must) {
+      R.info.uhBad = K.bad; R.info.uhCost = { places: K.places, walks: K.walks, ms: Math.round(K.ms) };
+      R.chk.uhPlain = !K.bad.all;
+      K.options().forEach(function (w) {
+        var nm = 'uh' + w.charAt(0).toUpperCase() + w.slice(1), got = K.marks[w] || [], miss = (must[w] || []).filter(function (p) { return got.indexOf(p) < 0; });
+        if (miss.length) { (R.info.uhMiss = R.info.uhMiss || {})[w] = miss; }
+        // an option named by no list takes nothing from any menu here, and marks nothing
+        R.chk[nm] = !K.bad[w] && !miss.length && (must[w] ? got.length > 0 : got.length === 0);
+      });
+    };
+    return K;
+  }
+
   async function main() {
     await waitBoot();
     // (cmp38, the review) the report's own table sorted first: the page keeps that sort, a comparison renders unsorted
@@ -651,6 +789,65 @@
     var k21b = J(keys());
     rec('C21 Hide this group runs the band\'s x: New Rows leaves, its condition in the filter box', ran21 && k21 === J(['Removed Rows', 'Modified Rows', 'Unchanged Rows'])
       && q21 === "__SNAP_TYPE != 'New Rows'" && k21b === ALL4, 'groups=' + k21 + ' box=' + J(q21) + ' cleared=' + k21b);
+
+    // (2026-12-06, menumark; the user: "ok, now mark the right-click menus too") every menu of the comparison - a heading, the
+    // row number's, a changed cell, one that is not, a group's band, the summary row and its label, the page's own items -
+    // against what a viewer is left with (uhKit above): Snapshots takes Edit match criteria..., and nothing else here is any
+    // option's. C39: that mark, C39b: no other
+    openAll();
+    var UR = { chk: {}, info: {} }, CMX = window.Penumbra.colMenu, wm = wrapperOf('Modified Rows'), wu = wrapperOf('Unchanged Rows'), K = uhKit(UR);
+    K.REST = ['export', 'search', 'email'];
+    function on(f) { return function () { rclick(f()); }; }
+    try {
+      await K.place('head', on(function () { return headIn(wm, 'AMOUNT'); }));
+      await K.place('num', on(function () { return wm.querySelector('thead th[data-colname="#"]') || wm.querySelector('thead th'); }));
+      await K.place('changed', on(function () { return cellIn(wm, '3', 'AMOUNT'); }));
+      await K.place('cell', on(function () { return cellIn(wu, '1', 'NAME'); }));
+      await K.place('band', on(function () { return bandOf('Modified Rows'); }));
+      await K.place('sum', on(function () { var f = wm.querySelector('tfoot strong'); return f ? f.closest('td, th') : null; }));
+      await K.place('page', function () { CMX.openItems('Page', CMX.groupViewItems(), 300, 200, {}); });
+    } finally { K.restore(); }
+    K.tally({ snapshots: ['head:cmpEditMatch', 'num:cmpEditMatch', 'changed:cmpEditMatch', 'cell:cmpEditMatch', 'band:cmpEditMatch', 'sum:cmpEditMatch'] });
+    var others = Object.keys(UR.chk).filter(function (c) { return c !== 'uhSnapshots' && !UR.chk[c]; });
+    rec('C39 with View Options > Snapshots off, an editor sees Edit match criteria... marked in every comparison menu a viewer loses it from', UR.chk.uhSnapshots === true,
+      J({ marks: K.marks.snapshots, bad: K.bad.snapshots, miss: (UR.info.uhMiss || {}).snapshots }));
+    rec('C39b no other option marks or takes anything in a comparison\'s menus, and none is marked with every box ticked or on a viewer\'s page', !others.length && K.places === 7,
+      J({ red: others, bad: K.bad, n: K.places }));
+
+    // C40 the comparison banner's pencil, the same tool by another door: marked when the banner is drawn with Snapshots off,
+    // and by the box's own pass while it is up (H.marks: what the View Options boxes run); plain with it on, gone for a viewer
+    var sbox = document.createElement('input'), P40 = {};
+    sbox.type = 'checkbox'; sbox.id = 'viewOptionSnapshots'; sbox.checked = true; sbox.style.display = 'none'; document.body.appendChild(sbox);
+    async function redraw() {
+      var c0 = document.getElementById('snapshotComparisonContainer');
+      H.runCmp(snapObj(SNAP, 'Fixture snapshot', 3), ['ID']);
+      await settle(c0);
+    }
+    function pencil() {
+      var p = document.querySelectorAll('#snapAnalysisDock .snap-modify-link'), e = p[0];
+      if (!e) { return null; }
+      var sv = e.querySelector('svg'), cs = getComputedStyle(e);
+      return { n: p.length, m: e.classList.contains('pnb-user-hidden'), t: e.getAttribute('title') || '', a: e.getAttribute('aria-label') || '',
+               c: cs.color, o: cs.opacity, dash: sv ? getComputedStyle(sv).strokeDasharray : null, shown: e.getClientRects().length > 0 };
+    }
+    try {
+      await redraw(); P40.on = pencil();
+      sbox.checked = false; H.marks(); P40.off = pencil();
+      sbox.checked = true; H.marks(); P40.back = pencil();
+      sbox.checked = false; await redraw(); P40.drawn = pencil();
+      H.marks(); H.marks(); P40.twice = pencil();
+      window.penumbra_vars.isAdmin = false; document.body.classList.add('restrict-snapshots');
+      await redraw(); P40.viewer = pencil();
+    } finally {
+      window.penumbra_vars.isAdmin = true; document.body.classList.remove('restrict-snapshots');
+      document.body.removeChild(sbox);
+    }
+    var NT = 'EDITORS ONLY: View Options hide this from this report\'s viewers.', p1 = P40.on, p2 = P40.off, p3 = P40.drawn;
+    rec('C40 the comparison banner\'s pencil is marked with Snapshots off (when the banner is drawn and when the box changes), plain with it on, gone and unmarked for a viewer',
+      !!p1 && !!p2 && !!p3 && p1.n === 1 && !p1.m && p1.t.indexOf('EDITORS') < 0 && p1.dash === 'none'
+      && p2.m && p2.t === p1.t + ' -- ' + NT && p2.a === p1.a + ' (hidden from viewers)' && p2.c !== p1.c && p2.dash !== 'none' && p2.shown
+      && J(P40.back) === J(p1) && J(p3) === J(p2) && J(P40.twice) === J(p2) && !!P40.viewer && !P40.viewer.m && !P40.viewer.shown && P40.viewer.t === p1.t, J(P40));
+    await redraw();
 
     // C11 Clear snapshot comparison: the page's own Clear - back to the report's table
     th = headIn(wrapperOf('Modified Rows'), 'AMOUNT');

@@ -136,6 +136,21 @@ MUTANTS = {
 MUTANTS['k-cmpnameafter'] = ([("            name.forEach(function (o) { var nm = shortCopy(o, valueLabel(nameOf(col))); nm.title = nameOf(col); cmc.push(nm); });\n            if (t.kind === 'cell') { cmc.push(rowCopyItem('cmpCopyRow', function () { return cmpRowLines(t); })); }\n",
                                "            if (t.kind === 'cell') { cmc.push(rowCopyItem('cmpCopyRow', function () { return cmpRowLines(t); })); }\n            name.forEach(function (o) { var nm = shortCopy(o, valueLabel(nameOf(col))); nm.title = nameOf(col); cmc.push(nm); });\n")], ['C2', 'C6'])
 
+# (2026-12-06, menumark; the user: "ok, now mark the right-click menus too") an editor's "hidden from viewers" markers: Edit
+# match criteria... in every comparison menu and the banner's pencil while View Options > Snapshots is off. The marks' table is
+# main.js's, their looks the stylesheets': --stage takes js\main.js, css\main.css and css\penumbra_colmenu.css too.
+NEW = []   # (menumark is LIVE since 4eb83fd, 2026-12-06: C39 C40 are old checks now)
+MUTANTS.update({
+    # the item unmarked; every item under it marked too (the copies of the links, the way out: a viewer keeps those)
+    'uhc-item': ([("            run: cmpEditMatch }, 'snapshots'));", "            run: cmpEditMatch }, ''));")], ['C39']),
+    'uhc-gone': ([("        if (!document.body.classList.contains('restrict-snapshots')) items.push(uhDeep(", "        items.push(uhDeep(")], ['C39']),
+    'uhc-wide': ([("    function cmpClearItem() { return {", "    function cmpClearItem() { return uhDeep({"), ("title: 'Back to the report as it was before the comparison', run: cmpClear }; }", "title: 'Back to the report as it was before the comparison', run: cmpClear }, 'snapshots'); }")], ['C39']),
+    # the pencil: drawn plain (marked only by a later pass); marked as drawn but not when the box changes; its look gone
+    'uhc-drawn': ([('main', "        penumbraMarkUserHiddenFor('viewOptionSnapshots', $('#snapAnalysisDock .snap-modify-link'));\n", "")], ['C40']),
+    'uhc-box': ([('main', "'#snapshotBtn, #sbSnapManager, #sbSnapModify, #snapAnalysisDock .snap-modify-link'", "'#snapshotBtn, #sbSnapManager, #sbSnapModify'")], ['C40']),
+    'uhc-look': ([('css', ".snap-criteria .snap-modify-link.pnb-user-hidden .snap-modify-pencil { stroke-dasharray: 3 2; }", "")], ['C40']),
+})
+
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -156,6 +171,12 @@ menu_path = os.path.join(APP, 'js', 'penumbra_colmenu.js')
 if stage_dir and not control and os.path.exists(os.path.join(stage_dir, 'js', 'penumbra_colmenu.js')):
     menu_path = os.path.join(stage_dir, 'js', 'penumbra_colmenu.js')
 main_path = os.path.join(APP, 'js', 'main.js')
+# (menumark) the candidate's own main.js and stylesheets, when the stage has them (never under --control)
+def staged(rel):
+    p = os.path.join(stage_dir, rel) if stage_dir else ''
+    if p and not control and os.path.exists(p): print('%s: %s' % (os.path.basename(p), p)); return p
+    return os.path.join(APP, rel)
+main_path = staged(os.path.join('js', 'main.js'))
 
 def hook(src):
     """The ready closure becomes an IIFE with a name-by-name export hook, and hideLoading
@@ -164,7 +185,7 @@ def hook(src):
     i = src.find(anchor)
     if i < 0 or i > 400: raise SystemExit('closure anchor not found')
     h = ('\r\n;try { window.__CF = {}; } catch (e) { window.__CF_ERR = String(e); }\r\n'
-         'try { var _cfF = { runCmp: "runComparisonAndDisplayGrouped", compress: "compressString" };\r\n'
+         'try { var _cfF = { runCmp: "runComparisonAndDisplayGrouped", compress: "compressString", marks: "penumbraRefreshUserHiddenMarkers" };\r\n'
          '  Object.keys(_cfF).forEach(function (k) { try { window.__CF[k] = eval(_cfF[k]); } catch (e) { (window.__CF_MISSING = window.__CF_MISSING || []).push(_cfF[k]); } }); } catch (e) { window.__CF_ERR2 = String(e); }\r\n')
     out = src[:i] + ';(function () {' + h + src[i + len(anchor):]
     j = out.rfind('});')
@@ -173,8 +194,10 @@ def hook(src):
     if out.count(hl) != 1: raise SystemExit('hideLoading anchor count %d' % out.count(hl))
     return out.replace(hl, hl + '        window.__CF_HIDES = (window.__CF_HIDES || 0) + 1;\r\n')
 
-def mutate(src, name):
-    for old, new in MUTANTS[name][0]:
+def mutate(src, name, which='menu'):
+    for e in MUTANTS[name][0]:
+        f, old, new = e if len(e) == 3 else ('menu',) + e
+        if f != which: continue
         for o, n in ((old, new), (old.replace('\n', '\r\n'), new.replace('\n', '\r\n'))):
             if src.count(o) == 1: src = src.replace(o, n); break
         else:
@@ -184,8 +207,9 @@ def mutate(src, name):
 # --- staging + browser ----------------------------------------------------------------------------
 stage = tempfile.mkdtemp(prefix='pnb_cmpm_')
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
-shutil.copyfile(os.path.join(APP, 'css', 'main.css'), os.path.join(stage, 'main.css'))
-shutil.copyfile(os.path.join(APP, 'css', 'penumbra_colmenu.css'), os.path.join(stage, 'penumbra_colmenu.css'))
+css_path = staged(os.path.join('css', 'main.css'))
+shutil.copyfile(css_path, os.path.join(stage, 'main.css'))
+shutil.copyfile(staged(os.path.join('css', 'penumbra_colmenu.css')), os.path.join(stage, 'penumbra_colmenu.css'))
 shutil.copyfile(os.path.join(APP, 'css', 'penumbra_colwidths.css'), os.path.join(stage, 'penumbra_colwidths.css'))
 # (fit39) a stage's column widths module, when it has one (never under --control)
 colw_stage = os.path.join(stage_dir, 'js', 'penumbra_colwidths.js') if stage_dir else ''
@@ -208,6 +232,11 @@ open(os.path.join(stage, 'main_cf.js'), 'wb').write(hook(read_b(main_path)).enco
 
 def write_menu(text):
     open(os.path.join(stage, 'penumbra_colmenu.js'), 'wb').write(text.encode('utf-8', 'surrogateescape'))
+def write_rest(name):
+    # main.js and main.css as this run has them: a mutant's edits, or (the next mutant) the plain ones back
+    for which, p, out, fin in (('main', main_path, 'main_cf.js', hook), ('css', css_path, 'main.css', lambda t: t)):
+        open(os.path.join(stage, out), 'wb').write(fin(mutate(read_b(p), name, which)).encode('utf-8', 'surrogateescape'))
+REST_OF = [None]
 
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
@@ -275,6 +304,7 @@ try:
         ok_n = bad_n = 0
         for name in names:
             must = MUTANTS[name][1]
+            if REST_OF[0] or any(len(e) == 3 for e in MUTANTS[name][0]): write_rest(name); REST_OF[0] = any(len(e) == 3 for e in MUTANTS[name][0])
             res = run(mutate(src, name), name)
             red = [a for a, ok, _ in res if not ok]
             missing = [a for a in must if a not in red]

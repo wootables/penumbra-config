@@ -167,12 +167,12 @@ MUTANTS = {
     'x-nomean': ([('menu', "return { act: 'about', label: 'What this column means', title: tip, run:", "return { act: 'about', label: 'What this column means', title: '', run:")], ['L-dstats-meanShown', 'L-dstats-meanAria', 'L-dstats-draftTag'], ['dstats']),
     # the line back in Column stats (what D1 took out: the same entry twice; the focus lands on it)
     'x-meanback': ([('menu', '    function statsItems(col, given) { return statsBody(col, given); }', "    function statsItems(col, given) { var e = given ? null : dictEntry(col, col); return e ? [{ heading: 'What it means' }, { act: 'statsAbout', mean: e, title: '', run: function () { window.Penumbra.openDataDictionary(e.name); } }, '-'].concat(statsBody(col, given)) : statsBody(col, given); }")], ['L-dstats-meanShown', 'L-dstats-meanFirst', 'L-dstats-meanFocused'], ['dstats']),
-    'x-rawtext': ([('menu', '(it.title ? \' title="\' + esc(it.title) + \'"\' : \'\')', '(it.title ? \' title="\' + it.title + \'"\' : \'\')')], ['L-dstats-meanEscaped'], ['dstats']),
+    'x-rawtext': ([('menu', '(it.title ? \' title="\' + esc(keyTip(it.title)) + \'"\' : \'\')', '(it.title ? \' title="\' + it.title + \'"\' : \'\')')], ['L-dstats-meanEscaped'], ['dstats']),
     'x-nocut': ([('menu', '        if (t.length <= MEAN_MAX) { return t; }', '        if (true) { return t; }')], ['L-dstats-longCut'], ['dstats']),   # (2026-11-26, tipcut) meanCut
     # the meaning drawn in the menu instead of its tip
     'x-meaninmenu': ([('menu', "label: 'What this column means', title: tip,", "label: cut || 'What this column means', title: tip,")], ['L-dstats-meanWraps'], ['dstats']),
     # the tip no longer says what a click does
-    'x-noaria': ([('menu', "'\\n\\nOpens its entry in the report\\'s data dictionary';", "'';")], ['L-dstats-meanAria'], ['dstats']),
+    'x-noaria': ([('menu', "' -- Opens its entry in the report\\'s data dictionary';", "'';")], ['L-dstats-meanAria'], ['dstats']),
     # the dialog opened at the entry's key, not its name
     'x-meancol': ([('menu', 'run: function () { window.Penumbra.openDataDictionary(e.name); } };', 'run: function () { window.Penumbra.openDataDictionary(e.key); } };')], ['L-dstats-opensAtEntry'], ['dstats']),
     'x-norun': ([('menu', 'run: function () { window.Penumbra.openDataDictionary(e.name); } };', 'run: function () { } };')], ['L-dstats-meanOpens', 'L-dstats-opensAtEntry', 'L-dstats-keyboard'], ['dstats']),

@@ -13,7 +13,7 @@ APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_tiles.js', 'penumbra_colwidths.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_tiles.js', 'penumbra_colwidths.js', 'penumbra_presets.js']
 SCN = ['pmhead', 'pmfield', 'pmcell', 'pmbreak', 'pmmulti', 'pmnotool']
 CHK = {
     'pmhead': ['opens', 'nativeShift', 'nativeSecond', 'headItems', 'sortDesc', 'thenOffered', 'thenSort', 'sortClear', 'copyCol', 'shadeList', 'shadeBar', 'shadeUndo', 'shadeHover', 'fmtList', 'fmtCurrency', 'fmtDp', 'fmtUndo', 'fmtAuto', 'colsItems', 'colsDesc', 'colsAsc', 'colExclude'],
@@ -308,6 +308,49 @@ MUTANTS.update({
                   ['L-pmfit-fitItems'], ['pmfit']),
 })
 
+# (2026-12-06, menumark; the user: "ok, now mark the right-click menus too") pmuhid: the editor's "hidden from viewers" markers
+# in every pivot menu and a breakdown's, against what a viewer is left with (the colmenu suite's uhKit: each menu opened as a
+# viewer with every option on, as a viewer with one off and as an editor with that option's box unticked). What the option
+# takes from the viewer must be what the editor sees marked, no more and no less.
+SCN = SCN + ['pmuhid']
+CHK['pmuhid'] = ['uhPlain', 'uhColumns', 'uhCalc', 'uhOpts', 'uhGrouping', 'uhClipboard', 'uhViz', 'uhPivot', 'uhRest']
+NEW_MENUMARK = {'L-pmuhid-uhPivot'}
+NEW = NEW - NEW_MENUMARK   # (menumark is LIVE since 4eb83fd, 2026-12-06: old checks now)
+MUTANTS.update({
+    # a mark left out, one gate at a time: a row field's tools, a column field's, a value's, the pivot-wide ones, the two last
+    'uhp-field': ([('menu', "                uhDeep(items.slice(rfAt), 'pivot');", "")], ['L-pmuhid-uhPivot'], ['pmuhid']),
+    'uhp-colfield': ([('menu', "                uhDeep(items.slice(cfAt), 'pivot');", "")], ['L-pmuhid-uhPivot'], ['pmuhid']),
+    'uhp-value': ([('menu', "        return uhDeep(out, 'pivot');", "        return out;")], ['L-pmuhid-uhPivot'], ['pmuhid']),
+    'uhp-wide': ([('menu', "            uhDeep(items, 'pivot');", "")], ['L-pmuhid-uhPivot'], ['pmuhid']),
+    'uhp-exit': ([('menu', "run: function () { clickId('exitPivotModeBtn'); } }, 'pivot'));", "run: function () { clickId('exitPivotModeBtn'); } }, ''));")], ['L-pmuhid-uhPivot'], ['pmuhid']),
+    'uhp-restore': ([('menu', "run: function () { clickId('sbPivotRestoreDefault'); } }, 'pivot');", "run: function () { clickId('sbPivotRestoreDefault'); } }, '');")], ['L-pmuhid-uhPivot'], ['pmuhid']),
+    # a mark on what a viewer keeps: a row field's sorts and its Expand all / Collapse all
+    'uhp-fieldwide': ([('menu', "                var rfAt = items.length;\n", "                var rfAt = 0;\n")], ['L-pmuhid-uhPivot'], ['pmuhid']),
+})
+
+# (2026-12-06, presetgate; the user, of the presets an author shared with the report: "Hide them all") pmpre: the Presets list
+# on the report's own pivot follows View Options > Pivot / Crosstab and Grouping (the colmenu suite has the flat and the grouped one's).
+# preKit (driver.js) has this person's presets, the shared ones and their server; the page has the preset engine (&pre=1). Red on the
+# build before it: NEW_PRESETGATE. The rest hold what stays: a viewer with both options on, Restore the report's default view.
+SCN = SCN + ['pmpre']
+CHK['pmpre'] = ['bothOn', 'pivotOff', 'groupingOff', 'bothOff', 'editorBoth', 'uhPlain', 'uhPivot', 'uhGrouping', 'uhRest', 'groupFromPivot', 'restorePivot', 'restoreFlat']
+QS = {'pmpre': '&id=lrfix&pre=1'}
+PRE_TAG = '<script>if (/[?&]pre=1(?:&|$)/.test(location.search)) document.write(\'<script src="penumbra_presets.js"></scr\' + \'ipt>\');</script>\n'
+# ...and the way out of the pivot (main.js binds it as it loads) with the grouping dialog's Presets chip, there alone
+PRE_BTN = '<script>if (/[?&]pre=1(?:&|$)/.test(location.search)) document.write(\'<button id="exitPivotModeBtn" type="button" style="display:none">Restore Transaction List</button><span id="groupPresetMount"></span>\');</script>\n'
+NEW_PRESETGATE = {'L-pmpre-pivotOff', 'L-pmpre-groupingOff', 'L-pmpre-bothOff', 'L-pmpre-editorBoth', 'L-pmpre-uhPivot', 'L-pmpre-uhGrouping', 'L-pmpre-uhRest', 'L-pmpre-groupFromPivot', 'L-pmpre-restorePivot', 'L-pmpre-restoreFlat'}
+NEW = NEW - NEW_PRESETGATE   # (presetgate is LIVE since 630cc56, 2026-12-06: old checks now)
+MUTANTS.update({
+    'prg-class': ([('main', 'function openHere() { return KINDS.filter(function (k) { return !document.body.classList.contains(k.cls); }); }', 'function openHere() { return KINDS; }')], ['L-pmpre-pivotOff', 'L-pmpre-groupingOff', 'L-pmpre-bothOff', 'L-pmpre-groupFromPivot', 'L-pmpre-restorePivot', 'L-pmpre-restoreFlat'], ['pmpre']),
+    'prg-flat': ([('main', "if (mayLeave(open)) tail.push({ act: 'presetsFlat'", "if (kindNow() !== 'flat') tail.push({ act: 'presetsFlat'")], ['L-pmpre-pivotOff', 'L-pmpre-bothOff', 'L-pmpre-editorBoth', 'L-pmpre-uhPivot', 'L-pmpre-uhRest', 'L-pmpre-groupFromPivot', 'L-pmpre-restorePivot', 'L-pmpre-restoreFlat'], ['pmpre']),
+    'prg-ask': ([('main', "if (open.length && id !== '__adhoc__' && p.shared) {", "if (id !== '__adhoc__' && p.shared) {")], ['L-pmpre-bothOff', 'L-pmpre-restorePivot', 'L-pmpre-restoreFlat'], ['pmpre']),
+    'prg-restore': ([('main', '                if (restoreOffered()) {\n                    var d = kindDefault();', '                if (open.length && restoreOffered()) {\n                    var d = kindDefault();')], ['L-pmpre-bothOff', 'L-pmpre-restorePivot', 'L-pmpre-restoreFlat'], ['pmpre']),
+    'prg-title': ([('main', 'title: about(open), items:', 'title: about(KINDS), items:')], ['L-pmpre-pivotOff', 'L-pmpre-groupingOff', 'L-pmpre-bothOff'], ['pmpre']),
+    'prg-mark': ([('main', 'if (it.act && keep.indexOf(it.act) < 0) mark(it);', '')], ['L-pmpre-editorBoth', 'L-pmpre-uhPivot', 'L-pmpre-uhGrouping', 'L-pmpre-uhRest'], ['pmpre']),
+    'prg-markall': ([('main', 'if (it.act && keep.indexOf(it.act) < 0) mark(it);', 'if (it.act) mark(it);')], ['L-pmpre-editorBoth', 'L-pmpre-uhPivot', 'L-pmpre-uhGrouping', 'L-pmpre-uhRest'], ['pmpre']),
+    'prg-exit': ([('main', "if ($('#pivot-output-container').is(':visible') && $('#exitPivotModeBtn').length) $('#exitPivotModeBtn').click();", "if ($('#exitPivotModeBtn').is(':visible')) $('#exitPivotModeBtn').click();")], ['L-pmpre-restoreFlat'], ['pmpre']),
+})
+
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -406,24 +449,30 @@ def run_page(path):
 
 def write_stage(texts):
     def w(name, s): open(os.path.join(stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape'))
-    w('harness.html', mk_harness.build(texts['index']))
+    page = mk_harness.build(texts['index'])   # (2026-12-06, presetgate) the rest of it where &pre=1; not in the builder: other suites build on it
+    for a, b in (('<script src="main_hc.js"></script>\n', PRE_TAG + '<script src="main_hc.js"></script>\n'),
+                 ('<button id="pivotBtn" type="button">Pivot</button>\n', '<button id="pivotBtn" type="button">Pivot</button>\n' + PRE_BTN)):
+        if page.count(a) != 1: raise SystemExit('presetgate: page anchor x%d: %r' % (page.count(a), a))
+        page = page.replace(a, b)
+    w('harness.html', page)
     w('main_hc.js', hook(texts['main']))
     w('main.css', texts['css'])
     w('penumbra_colmenu.js', texts['menu'])
     w('penumbra_colmenu.css', texts['mcss'])
     w('penumbra_colwidths.js', texts['colw'])   # (colmenu round 27) the staged width module, not LIBS' live copy
 
+FULL = bool(os.environ.get('PNB_INFO'))
 def run_browser(scns):
     out = []
     for s in scns:
-        r = run_page('harness.html?scn=%s' % s)
+        r = run_page('harness.html?scn=%s%s' % (s, QS.get(s, '')))
         if r.get('fatal'):
             out.append(('F-' + s, False, (r.get('fatal') or '')[:400])); continue
         out.append(('E-' + s, not r.get('errors'), 'errors %s' % r.get('errors')))
         chk = r.get('chk') or {}
         for c in CHK[s]:
             v = chk.get(c)
-            out.append(('L-%s-%s' % (s, c), v is True, '%s%s' % (v, ('   info %s' % json.dumps(r.get('info'))[:500]) if v is not True else '')))
+            out.append(('L-%s-%s' % (s, c), v is True, '%s%s' % (v, ('   info %s' % json.dumps(r.get('info'))[:None if FULL else 500]) if (v is not True or FULL) else '')))
     return out
 
 try:
@@ -446,7 +495,7 @@ try:
         res = run_browser(SCN)
         p = f = 0; failed = []
         for a, passed, d in res:
-            print('  %s  %-28s %s' % ('PASS' if passed else 'FAIL', a, d[:500]))
+            print('  %s  %-28s %s' % ('PASS' if passed else 'FAIL', a, d if FULL else d[:500]))
             if passed: p += 1
             else: f += 1; failed.append(a)
         print('TOTAL pass=%d fail=%d   failed: %s' % (p, f, ' '.join(failed)))

@@ -81,6 +81,7 @@ SCN = [('boot', ''), ('many', ''), ('click', ''), ('keys', ''), ('search', ''), 
        ('nstick', ''), ('narrow', ''), ('kill', '&grouplist=off'), ('tallabove', ''), ('broken', ''), ('exit', ''),
        ('longtext', ''), ('pinnarrow', ''), ('pinhash', ''), ('density', ''), ('listwidth', ''), ('trigger', ''), ('switch', ''),
        ('copysnip', ''), ('trigboard', ''), ('pinflat', '&colwidths=flat'), ('radio', ''), ('tip', ''), ('colcount', ''), ('compare', ''), ('fitstacked', ''), ('wideresize', ''), ('widecmp', ''), ('n3crumb', ''), ('nmerge', ''), ('nmergejs', ''), ('nmergeexp', ''), ('nsweep', ''), ('n3hidden', ''), ('npdf', ''), ('n3pdf', ''), ('pdf1', ''), ('nmail', ''), ('n3mail', ''), ('npath', ''),
+       ('nempty', ''),   # emailnine
        ('cmpsort', ''), ('cmpsortlist', ''), ('ncmpsort', ''), ('cmpsortprep', ''), ('cmpsortpivot', ''),
        ('rgapply', ''), ('rglist', ''), ('nrgapply', ''), ('rgprep', ''), ('rgpivot', ''),
        ('rgremove', ''), ('rgremoff', ''), ('rgremlist', ''), ('rgremsearch', ''), ('rgremguard', ''),
@@ -88,6 +89,7 @@ SCN = [('boot', ''), ('many', ''), ('click', ''), ('keys', ''), ('search', ''), 
        ('rpmarksoff', '')]
 # every check a scenario must publish (a missing one fails)
 CHK = {
+    'nempty': ['before', 'hides', 'total', 'mail', 'back'],   # emailnine: the total of an outer group with a column Hide Empty Columns hides
     'boot': ['on', 'items', 'oneGroup', 'open', 'fit', 'listFit', 'row', 'linksHidden', 'grid', 'count', 'selectedAria',
              'fieldSynced', 'listAuto', 'stableRows', 'barUnderList', 'barListWidth',
              'frame', 'barFlush', 'bandClean',    # round 4: one frame
@@ -257,6 +259,9 @@ SUPERSEDED = {'rg-nopivot': ('function _pnbPreCompareGroupingBack(', 'rgpaths so
 
 # (file, old, new): file is 'main' (main.js), 'mod' (the module) or 'css' (its stylesheet)
 MUTANTS = {
+    # (emailnine) the total has a cell for a column Hide Empty Columns hides: the list draws none
+    'nempty': ([('main', "            return !(window._pnbNaHid && window._pnbNaHid(this));\r\n        }).map(function () {", "            return true;\r\n        }).map(function () {")],
+               ['L-nempty-total'], ['nempty']),
     # (grpcnt) the level pickers' counts: none written / blanks counted / a sub-column counted / not drawn; (tipaud) the
     # tip's writer parts kept for a reader
     'gc-count': ([('main', "_grpLevelM ? (_groupValueCountText(name) || null) : null)", "_grpLevelM ? (null) : null)")], ['L-colcount-countShown', 'L-colcount-countLevel2'], ['colcount']),
@@ -454,6 +459,15 @@ MUTANTS = {
     # every collapse drops the rule (the next open squeezes for a frame)
     'stacknosig': ([('mod', "} else if (prev && sc.tbls.length && colSig(sc.tbls[0]) === prev.sig) {", "} else if (false) {")],
                    ['L-widestacked-keptClosed'], ['widestacked']),
+    # (2026-12-06) what makes a sync dear: the rule written again though nothing changed, every open group measured, a walk over all the rows
+    'syncwrites': ([('mod', "        if (text === stackCss) { return; }   // unchanged: no style recalc, no ResizeObserver echo\n", "")],
+                   ['L-widestacked-syncCheap'], ['widestacked']),
+    'syncall': ([('mod', "if (sc.tbls[i].getClientRects().length) { drawnT = sc.tbls[i]; break; }",
+                  "if (sc.tbls[i].getClientRects().length) { if (drawnT) { stackPlan(sc.tbls[i], tallBox(sc.tbls[i].parentNode)); } else { drawnT = sc.tbls[i]; } }")],
+                ['L-widestacked-syncCheap'], ['widestacked']),
+    'syncslow': ([('mod', "            var scopes = stackScopes(r), next = Object.create(null), css = [];\n",
+                   "            for (var z = 0; z < 40; z++) { if (r.textContent.length < 0) { return; } }\n            var scopes = stackScopes(r), next = Object.create(null), css = [];\n")],
+                 ['L-widestacked-syncCheap'], ['widestacked']),
     # asks more than the headings need: a narrow table scrolls
     'stackeager': ([('mod', "        var w = Math.ceil(pinSum + needSum), left", "        var w = Math.ceil(pinSum + needSum) + 5000, left")],
                    ['L-fitstacked-fits', 'L-fitstacked-measured'], ['fitstacked']),

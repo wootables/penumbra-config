@@ -917,6 +917,25 @@
       var ks = seq.map(function (x) { return x[1]; });
       R.chk.hintFitSteps = ks[0] === 0 && ks.indexOf(-1) < 0 && ks.every(function (k, i) { return !i || k > ks[i - 1]; }) && ks.length >= 3 && okRoom;
       R.chk.hintFitBack = hShown() && /Drag across cells for Sum, Average, Count/.test(el().textContent);
+      // (2026-12-06, mackeys) its keys: a Mac's on a Mac (Select this column keeps Control), in the tip and in what its x says;
+      // Windows' own before and after
+      async function words() {   // the tip drawn anew: its title, then the toast its x shows
+        H.reset(); await settle();
+        var h = el(), b = h && h.querySelector('.pnb-csel-hint-btn'), t = (b && b.getAttribute('title')) || '', said = [], st0 = window.show_text;
+        window.show_text = function (m) { said.push(String(m)); };
+        try { if (h) h.querySelector('.pnb-csel-hint-x').click(); } finally { window.show_text = st0; }
+        return [t, said.join(' ')];
+      }
+      function winWords(w) { return /Shift\+click extends it, Ctrl\+click adds cells\. /.test(w[0]) && /\(Ctrl\+Space\)/.test(w[0]) && /Ctrl\+C copies them/.test(w[0]) && /\(F1\)/.test(w[1]); }
+      var win = await words(), mac, win2;
+      Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
+      try { mac = await words(); } finally { delete navigator.platform; }
+      win2 = await words();
+      R.info.hintKeys = { win: win, mac: mac };
+      R.chk.hintWin = winWords(win) && winWords(win2);
+      R.chk.hintMac = /Shift\+click extends it, Cmd\+click adds cells\. /.test(mac[0]) && /\(Shift\+Space\)/.test(mac[0]) && /\(Control\+Space\)/.test(mac[0]) && /Cmd\+C copies them/.test(mac[0]) &&
+        !/Ctrl/.test(mac[0]) && /\(fn\+F1\)/.test(mac[1]);
+      H.reset(); await settle();
       // a table of text alone: no hint (nothing to sum)
       shownRows().slice(0, 10).forEach(function (tr) { Array.prototype.forEach.call(tr.cells, function (td) { if (td.getAttribute('data-column') !== '#') td.textContent = 'abc'; }); });
       H.sync(); await settle();
@@ -1038,6 +1057,83 @@
       R.chk.saneOffNoApi = !CS();
     },
 
+    // (2026-12-05, delhide) Delete - or Backspace, a Mac's delete key - with a whole column selected asks the column menu to
+    // offer to hide it: Penumbra.colMenu.offerHide({ T, col, at }) (js/penumbra_colmenu.js is not loaded here: a stand-in
+    // records the calls and answers as told; the colmenu suite's mdelhide runs the real one). The key is taken only when the
+    // offer is made. Any other selection (a row, part of a column, a block, the whole table), a modified key, an IME's key or
+    // a box being typed in: no call, the key left alone. Each "no call" check also asks that the selection was there.
+    delhide: async function () {
+      var S = CS(), stub = dhStub(), amt = colId('V_AMOUNT'), td = cell(2, 'V_AMOUNT');
+      var nCol = shownRows().filter(function (tr) { return !!tr.querySelector('td[data-column="' + amt + '"]'); }).length;
+      async function colSel(at) { S.clear(); S.activate(at || td); await frames(1); key(' ', { ctrl: true }); await sleep(60); return count(); }
+      // Ctrl+Space, Delete: one call (this table, this column, the active cell) and the key taken
+      var n1 = await colSel(), d1 = stub.del();
+      R.info.del = { n: n1, want: nCol, calls: d1.n, col: d1.o && d1.o.col, prevented: d1.ev.defaultPrevented };
+      R.chk.delCalls = nCol > 3 && n1 === nCol && d1.n === 1 && d1.o.T === T() && d1.o.col === amt && d1.o.at === td && d1.ev.defaultPrevented;
+      // Backspace the same
+      var n2 = await colSel(), d2 = stub.del('Backspace');
+      R.chk.delBackspace = n2 === nCol && d2.n === 1 && !!d2.o && d2.o.col === amt && d2.ev.defaultPrevented;
+      // no offer made (false): the key goes on, the selection stays
+      stub.ret = false;
+      var n3 = await colSel(), d3 = stub.del();
+      stub.ret = true;
+      R.chk.delFalseGoesOn = n3 === nCol && d3.n === 1 && !d3.ev.defaultPrevented && count() === nCol;
+      // with Ctrl, Shift, Cmd or Alt; an IME's key: no call, nothing taken, the selection kept
+      var n4 = await colSel();
+      var mods = [{ ctrlKey: true }, { shiftKey: true }, { metaKey: true }, { altKey: true }].map(function (o) { var d = stub.del('Delete', o); return d.n === 0 && !d.ev.defaultPrevented; });
+      R.info.mods = mods;
+      R.chk.delModsIgnored = n4 === nCol && mods.every(Boolean) && count() === nCol;
+      var n5 = await colSel(), d5 = stub.del('Delete', { isComposing: true });
+      R.chk.delComposingIgnored = n5 === nCol && d5.n === 0 && !d5.ev.defaultPrevented && count() === nCol;
+      // the active cell's row (Shift+Space): no call
+      S.clear(); S.activate(td); await frames(1); key(' ', { shift: true }); await sleep(60);
+      var wantRow = Array.prototype.filter.call(td.parentNode.cells, function (c) { return c.getAttribute('data-column') !== '#' && c.style.display !== 'none' && c.getClientRects().length > 0; }).length;
+      var nr = count(), d6 = stub.del();
+      R.chk.delRowIgnored = wantRow > 2 && nr === wantRow && d6.n === 0 && !d6.ev.defaultPrevented;
+      // part of the column (three cells, Shift+Down twice): no call - a line is the whole column
+      S.clear(); S.activate(td); await frames(1); key('ArrowDown', { shift: true }); key('ArrowDown', { shift: true }); await sleep(40);
+      var np = count(), d7 = stub.del();
+      R.info.part = { n: np, calls: d7.n };
+      R.chk.delPartIgnored = np === 3 && d7.n === 0 && !d7.ev.defaultPrevented;
+      // a block over two columns: no call
+      S.clear(); S.activate(td); await frames(1); key('ArrowRight', { shift: true }); key('ArrowDown', { shift: true }); await sleep(40);
+      var nb = count(), d8 = stub.del();
+      R.chk.delBlockIgnored = nb === 4 && d8.n === 0 && !d8.ev.defaultPrevented;
+      // the whole table (Ctrl+A): no call
+      S.clear(); S.activate(td); await frames(1); key('a', { ctrl: true }); await sleep(60);
+      var na = count(), d9 = stub.del();
+      R.info.all = { n: na, calls: d9.n };
+      R.chk.delAllIgnored = na > nCol && d9.n === 0 && !d9.ev.defaultPrevented;
+      // the column selected, then a box being typed in: Delete there is the box's
+      var n10 = await colSel();
+      var inp = document.createElement('input'); document.body.appendChild(inp); inp.focus();
+      var d10 = stub.del();
+      R.chk.delInBoxIgnored = n10 === nCol && d10.n === 0 && !d10.ev.defaultPrevented && count() === nCol;
+      inp.remove(); blurAll();
+      // the heading's Select this column (selectFrom): a column line too
+      S.clear();
+      var th = document.querySelector('#tableHeader th[data-column="' + amt + '"]');
+      var nh = S.selectFrom(th, 'col'); await sleep(60);
+      var d11 = stub.del();
+      R.info.heading = { n: nh, active: !!S.active(), calls: d11.n };
+      R.chk.delFromHeading = nh === nCol && d11.n === 1 && !!d11.o && d11.o.col === amt && !!S.active() && d11.o.at === S.active();
+      // no column menu: the key goes on, no error
+      var n12 = await colSel();
+      stub.off();
+      var d12 = stub.del();
+      R.chk.delNoMenuGoesOn = n12 === nCol && !d12.ev.defaultPrevented && count() === nCol;
+      S.clear();
+    },
+    // ...in a grouped view: the call names the group's own table
+    gdelhide: async function () {
+      var S = CS(), stub = dhStub(), t0 = gtabs()[0], amt = colId('V_AMOUNT'), td = gcell(t0, 1, 'V_AMOUNT');
+      S.clear(); S.activate(td); await frames(1); key(' ', { ctrl: true }); await sleep(60);
+      var n = count(), d = stub.del();
+      R.info.g = { n: n, calls: d.n, own: !!d.o && d.o.T === t0, prevented: d.ev.defaultPrevented };
+      R.chk.gDelCalls = n > 1 && d.n === 1 && d.o.T === t0 && d.o.col === amt && d.o.at === td && d.ev.defaultPrevented;
+      S.clear();
+    },
+
     // Every row on one page: a 300 x 6 drag stays quick.
     big: async function () {
       var rows = shownRows();
@@ -1059,6 +1155,20 @@
     var ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, shiftKey: !!o.shift, ctrlKey: !!o.ctrl, metaKey: !!o.meta });
     (document.activeElement || document.body).dispatchEvent(ev);
     return ev;
+  }
+  // (2026-12-05, delhide) a stand-in column menu: offerHide records its calls and answers st.ret; del() presses a key
+  // (Delete unless named) on whatever has the focus, with any KeyboardEvent options: { ev, n: the calls it made, o: the first }
+  function dhStub() {
+    var st = { ret: true, calls: [] };
+    window.Penumbra.colMenu = { offerHide: function (o) { st.calls.push(o); return st.ret; }, isOpen: function () { return false; } };
+    st.del = function (k, o) {
+      st.calls.length = 0;
+      var ev = new KeyboardEvent('keydown', Object.assign({ key: k || 'Delete', bubbles: true, cancelable: true }, o || {}));
+      (document.activeElement || document.body).dispatchEvent(ev);
+      return { ev: ev, n: st.calls.length, o: st.calls[0] || null };
+    };
+    st.off = function () { delete window.Penumbra.colMenu; };
+    return st;
   }
   // round 2 helpers: the grouped view's tables, the pivot's rows and cells
   function gtabs() { return Array.prototype.slice.call(document.querySelectorAll('#groupedResultsContainer .group-content > table')); }

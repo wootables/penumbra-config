@@ -17,6 +17,7 @@
 #   p1 page 1   p2 page 2   rpp25 25 per page, page 3 (after page 2)   search ?search= (215 rows)
 #   fmt format() + heatmap() + rewrite(), page 2   none Rows = None   all Rows = All
 #   group grouped by H_GROUP   cap page 2 on a build whose cap is 40,000 bytes
+#   gcap (emailnine, 2026-12-06) grouped by H_FLAG, two groups that show 50 rows each (js/penumbra_groupcap.js, &groupcap=50)
 # Asserts:
 #   O-*  the copy == the ORACLE (the old one-page copy taken with Rows = All), byte for byte
 #   N-*  rows in the copy == search-visible rows
@@ -24,7 +25,8 @@
 #   T-*  the toast is the plain success one
 #   M-*  the email path (getExportData('html'), no opts) is byte-identical to the BASELINE
 #        build's, and a paginated one carries exactly the displayed page
-#   G-group  the grouped copy is byte-identical to the baseline build's
+#   G-group  the grouped copy is byte-identical to the baseline build's, but for the font its headings name since emailplus
+#   B-*  big groups: the copy carries every row of a group that shows its first 50, byte for byte as once they are all shown
 #   C-*  the cap: the note and its counts, the copy is a prefix of the full copy, the toast,
 #        the page put back (R-cap)
 #   L-*  the copy costs at most MAX_RECALCS style recalcs however many rows it reads - the
@@ -53,13 +55,16 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
 SCN = [('p1', ''), ('p2', ''), ('rpp25', ''), ('search', '&search=H_FLAG%20%3D%20N'), ('fmt', ''),
-       ('none', ''), ('all', ''), ('group', '')]
+       ('none', ''), ('all', ''), ('group', ''), ('gcap', '&groupcap=50')]
 PAGED = ['p1', 'p2', 'rpp25', 'search', 'fmt', 'none']      # more than one page: the old copy fell short
 FLAT = PAGED + ['all']
 CAP_OLD = 'var PENUMBRA_COPY_HTML_MAX_BYTES = 50 * 1024 * 1024;'
 CAP_NEW = 'var PENUMBRA_COPY_HTML_MAX_BYTES = 40000;'
 # (2026-11-29) a build with grpasis (85bf638): Copy As-Is of a grouping copies the layout on screen (G-group)
 GRPASIS = '            const _wyGrand = function () {'
+# (2026-12-06) a build with emailplus (198fa4b): each group heading, All groups too, names the font the page draws it in (G-group, M-group).
+# The marker is another part of that commit, so a build that only lost the font is red.
+EMAILPLUS = 'function penumbraEmailSafeHtml('
 EMAIL_SITE = "                tableHtml = getExportData('html').content;\r\n"
 CRLF = '\r\n'
 MAX_RECALCS = 10
@@ -108,6 +113,17 @@ MUTANTS = {
                        ['S-email-site']),
     # (2026-11-29) grpasis: the Stacked copy without its All groups band (G-group expects it after the cards)
     'nograndband': ([("                if ($g) $wrapper.append($g);\r\n", "")], ['G-group']),
+    # (2026-12-06) emailplus: a heading without its font (the name's cell; the summary's; All groups' name), with a font that is not the page's, and
+    # with another change beside the font
+    'nobandfont': ([("'vertical-align': 'middle', 'font-family': _emailBandFont }).html(leftHtml);", "'vertical-align': 'middle' }).html(leftHtml);")], ['G-group', 'M-group']),
+    'nosumfont': ([("'vertical-align': 'middle', 'font-family': _emailBandFont }).html(rightHtml);", "'vertical-align': 'middle' }).html(rightHtml);")], ['G-group', 'M-group']),
+    'nograndfont': ([("                $tr.append($('<td>').css({ 'padding': '14px 20px', 'border': 'none', 'vertical-align': 'middle', 'font-family': _emailBandFont }).html(",
+                      "                $tr.append($('<td>').css({ 'padding': '14px 20px', 'border': 'none', 'vertical-align': 'middle' }).html(")], ['G-group']),
+    'otherbandfont': ([("            var _emailBandFont = String(window.getComputedStyle($sourceContainer[0]).fontFamily || 'Verdana, sans-serif')",
+                        "            var _emailBandFont = String('Times New Roman')")], ['G-group', 'M-group']),
+    'bandtop': ([("'vertical-align': 'middle', 'font-family': _emailBandFont }).html(leftHtml);", "'vertical-align': 'top', 'font-family': _emailBandFont }).html(leftHtml);")], ['G-group', 'M-group']),
+    # (emailnine) the rows past a big group's cap go into the email only
+    'capcopy': ([("const _past = (_wyMail || opts.notice === 'copy') ? _wyCapped($kept.get()) : null;", "const _past = _wyMail ? _wyCapped($kept.get()) : null;")], ['B-rows', 'B-look']),
 }
 
 args = sys.argv[1:]
@@ -174,6 +190,7 @@ def mutate(src, name):
 stage = tempfile.mkdtemp(prefix='pnb_ch_')
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 shutil.copyfile(os.path.join(APP, 'css', 'main.css'), os.path.join(stage, 'main.css'))
+shutil.copyfile(os.path.join(APP, 'js', 'penumbra_groupcap.js'), os.path.join(stage, 'penumbra_groupcap.js'))   # the gcap scenario
 for f in ('harness.html', 'driver.js'): shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
@@ -262,21 +279,36 @@ def evaluate(base, cand, cap, cand_text):
                 m_ok = m_ok and r.get('emailRowCount') == r.get('displayed')
             add('M-' + scn, m_ok, 'email path %s (%s rows) vs baseline %s; displayed %s' % (
                 r.get('emailHash'), r.get('emailRowCount'), b.get('emailHash'), r.get('displayed')))
+        # (2026-12-06) emailplus: the headings' font is the one thing that may differ from the baseline, and every heading has to have it
+        plus = EMAILPLUS in cand_text
+        ch, eh = r.get('copyHeads') or {}, r.get('emailHeads') or {}
+        fonts = lambda h: not plus or (h.get('cells') or 0) > 0 and h.get('named') == h['cells']
+        said = lambda h: ', its headings name %s: %s of %s' % (h.get('font'), h.get('named'), h.get('cells')) if plus else ''
+        email = eh.get('plain') if plus else r.get('emailHash')
         if scn == 'group' and GRPASIS in cand_text:
             # (2026-11-29) grpasis 85bf638 (2026-11-25, "Stacked: each group under its own name, count and summary ... All
             # groups last"): the copy is the no-opts copy (= the baseline's copy, byte for byte) followed by exactly one
             # card, the All groups band the page draws (its name, count and summary value), and nothing else
             t, g = r.get('tail') or {}, r.get('grand') or {}
-            g_ok = (r.get('copyStartsOracle') and r.get('oracleHash') == b.get('copyHash') and bool(g.get('name')) and t.get('cards') == 1
+            g_ok = (r.get('copyStartsOracle') and r.get('oracleHash') == r.get('emailHash') and email == b.get('copyHash') and fonts(ch) and bool(g.get('name')) and t.get('cards') == 1
                     and t.get('tables') == 1 and t.get('rows') == 1 and (t.get('text') or '').startswith(g['name']) and all(x in (t.get('text') or '') for x in (g.get('count'), g.get('value')) if x))
-            add('G-group', g_ok, 'grouped copy %s = no-opts copy %s (baseline %s) + %s; page band %s' % (
-                r.get('copyHash'), r.get('oracleHash'), b.get('copyHash'), json.dumps(t)[:200], json.dumps(g)))
+            add('G-group', g_ok, 'grouped copy %s = no-opts copy %s (%sbaseline %s) + %s; page band %s%s' % (
+                r.get('copyHash'), r.get('oracleHash'), 'without the font %s, ' % email if plus else '', b.get('copyHash'), json.dumps(t)[:200], json.dumps(g), said(ch)))
         elif scn == 'group':
             add('G-group', r.get('copyHash') == b.get('copyHash') and r.get('copyEqOracle'), 'grouped copy %s vs baseline %s, == no-opts copy %s' % (
                 r.get('copyHash'), b.get('copyHash'), r.get('copyEqOracle')))
         if scn == 'group':   # (2026-11-29) both builds: the toast and the email path (unchanged by grpasis)
             add('T-group', r.get('toast') == 'SUCCESS: Copied table to clipboard.', 'toast %r' % r.get('toast'))
-            add('M-group', r.get('emailHash') == b.get('emailHash'), 'email path %s vs baseline %s' % (r.get('emailHash'), b.get('emailHash')))
+            add('M-group', email is not None and email == b.get('emailHash') and fonts(eh), 'email path %s%s vs baseline %s%s' % (
+                r.get('emailHash'), ' (without the font %s)' % email if plus else '', b.get('emailHash'), said(eh)))
+        if scn == 'gcap':
+            g = r.get('cap') or {}
+            add('B-fixture', g.get('groups') == 2 and g.get('capped') == 2 and g.get('shown') == 100 and (g.get('all') or {}) == {'capped': 0, 'shown': 300},
+                'groups open %s, showing their first 50: %s, rows on screen %s; after Show all %s' % (g.get('groups'), g.get('capped'), g.get('shown'), g.get('all')))
+            add('B-rows', g.get('rows') == 300 and g.get('distinct') == 300, 'rows in the copy %s (%s different), 300 in the report' % (g.get('rows'), g.get('distinct')))
+            add('B-look', g.get('same'), 'the copy == the copy once every row is shown%s' % ('' if g.get('same') else ': ' + json.dumps(g.get('diff'))[:300]))
+            add('B-back', (g.get('after') or {}) == {'capped': 2, 'shown': 100}, 'the groups still show their first 50: %s' % g.get('after'))
+            add('T-gcap', r.get('toast') == 'SUCCESS: Copied table to clipboard.', 'toast %r' % r.get('toast'))
         add('E-' + scn, not r.get('errors') and not r.get('hookErr') and not r.get('clipErr'), 'errors %s %s %s' % (r.get('errors'), r.get('hookErr'), r.get('clipErr')))
     c = cap.get('cap', {})
     if c.get('fatal'):

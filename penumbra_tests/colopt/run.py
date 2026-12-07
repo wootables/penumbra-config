@@ -91,7 +91,7 @@ CHK = {
     'ftips': ['iconsAlike', 'tipsPanel', 'tipPopover', 'noTitles'],
     'fform': ['formRows', 'titleWraps', 'sumLabel', 'oneLineEach', 'popRoomy', 'noTipsOpen', 'textCol', 'filterOwnRow', 'badgeWords', 'pivotForm'],
     'fprows': ['oneRowEach', 'labelsCol', 'rightEdge', 'labelsOneLine', 'hintUnder', 'emptyHintNoRoom', 'notesPlaced', 'pivotAbove',
-               'disabledUnder', 'freezeUnder', 'listFills', 'collapsedRow'],
+               'disabledUnder', 'freezeUnder', 'listFills', 'collapsedRow', 'noSpill', 'warnPlaced'],   # (colswarn) warnPlaced
     'fparity': ['units', 'specs', 'kinds', 'decText', 'ran'],
     # (2026-10-15, WCAG) the sort lanes' names + state; the Theme / Density hint links by keyboard
     'fspa11y': ['sortNameVisible', 'sortStates', 'otherLanesNot', 'themeHintBtn', 'themeEnter', 'themeFocusMoves', 'themeSpaceClears',
@@ -400,13 +400,22 @@ MUTANTS = {
     'c-prowbtn': ([('css', "#settingsPanel .sp-column-search-row .sp-rowbtn { margin: 0; }" + N, "")], ['L-fprows-oneRowEach'], ['fprows']),
     'c-pnotes': ([('css', "#settingsPanel .sp-columns-section > .sp-freeze-hint { grid-row: 4; }" + N, "")], ['L-fprows-notesPlaced'], ['fprows']),
     'c-pcolw': ([('css', "#settingsPanel .sp-columns-section > .sp-colw-note { grid-row: 5; }" + N, "")], ['L-fprows-notesPlaced'], ['fprows']),
-    'c-padmin': ([('css', "#settingsPanel .sp-columns-section > .sp-admin-note { grid-row: 6; }" + N, "")], ['L-fprows-notesPlaced'], ['fprows']),
-    'c-pdisabled': ([('css', "#settingsPanel .sp-columns-section > .sp-columns-disabled-msg { grid-row: 7; }" + N, "")], ['L-fprows-disabledUnder'], ['fprows']),
+    'c-pdisabled': ([('css', "#settingsPanel .sp-columns-section > .sp-columns-disabled-msg { grid-row: 8; }" + N, "")], ['L-fprows-disabledUnder'], ['fprows']),   # (colsweep) row 8
     'c-pfreeze': ([('css', "#settingsPanel .sp-columns-head > .sp-freeze { grid-column: 2; grid-row: 3; justify-self: end; margin: 0 32px 6px 0; }" + N, "")],
                   ['L-fprows-freezeUnder'], ['fprows']),
-    'c-pcalc': ([('css', "#settingsPanel .sp-columns-section > .pnb-calc-sec { grid-row: 9; }" + N, "")], ['L-fprows-listFills'], ['fprows']),
-    'c-plistrow': ([('css', "    grid-template-rows: repeat(7, auto) minmax(0, 1fr) auto;" + N, "    grid-template-rows: repeat(9, auto);" + N)],
+    'c-pcalc': ([('css', "#settingsPanel .sp-columns-section > .pnb-calc-sec { grid-row: 10; }" + N, "")], ['L-fprows-listFills'], ['fprows']),   # (colsweep) row 10
+    # (2026-12-05, colswarn) the editors' legends (c-padmin, c-poptsnote until then) became one warning sign on the quick-find
+    # row: off its row, shown while hidden, or 3px low (without the row's bottom margin)
+    'c-pwarn': ([('css', "    grid-column: 2; grid-row: 2; justify-self: end; align-self: center;" + N, "")], ['L-fprows-warnPlaced'], ['fprows']),
+    'c-pwarnhid': ([('css', "#settingsPanel .sp-columns-section > .sp-viewer-warn[hidden] { display: none; }" + N, "")], ['L-fprows-warnPlaced'], ['fprows']),
+    'c-pwarnmb': ([('css', "width: 26px; height: 26px; margin: 0 0 6px; padding: 0;", "width: 26px; height: 26px; margin: 0; padding: 0;")],
+                  ['L-fprows-warnPlaced'], ['fprows']),
+    'c-plistrow': ([('css', "    grid-template-rows: repeat(8, auto) minmax(0, 1fr) auto;" + N, "    grid-template-rows: repeat(10, auto);" + N)],   # (colsweep) 8 auto rows
                    ['L-fprows-listFills'], ['fprows']),
+    # (2026-12-05, colsweep) the section's floor that counts its notes, and the list's containment under it
+    'c-pfloor': ([('css', "#settingsPanel .sp-columns-section { min-height: auto; }" + N, "")], ['L-fprows-noSpill'], ['fprows']),
+    'c-pcontain': ([('css', "#settingsPanel .sp-columns-section > .sp-column-container { contain: size; min-height: 140px; }" + N, "")],
+                   ['L-fprows-noSpill'], ['fprows']),
     # --- (colopt f) the Save dialog's report-wide Deep Link default is gone
     'm-bsokey': ([('main', "            rowExpandDefault: isRowExpandActive," + N,
                    "            rowExpandDefault: isRowExpandActive," + N + "            resolverLinksDefault: resolverLinksEnabled," + N)],

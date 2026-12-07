@@ -33,7 +33,7 @@ SCN = [('boot', ''), ('drag', ''), ('inside', ''), ('filter', ''), ('shift', '')
        ('copy', ''), ('float', ''), ('crowd', ''), ('big', ''), ('off', '&cellsel=off'),
        ('gdrag', ''), ('gmerge', ''), ('gndrag', ''), ('pdrag', ''), ('pspan', ''), ('ptotal', ''), ('pclick', ''),
        ('keys', ''), ('kstale', ''), ('gkeys', ''), ('pkeys', ''),
-       ('gsnap', ''), ('pdrill', ''), ('hint', ''), ('lines', ''), ('sweep', ''),
+       ('gsnap', ''), ('pdrill', ''), ('hint', ''), ('lines', ''), ('sweep', ''), ('delhide', ''), ('gdelhide', ''),
        ('gprobe', ''), ('gnprobe', ''), ('pprobe', ''), ('pfprobe', '')]
 PROBES = {'gprobe', 'gnprobe', 'pprobe', 'pfprobe'}   # DOM dumps (--dump), never in a default run
 CHK = {
@@ -77,7 +77,7 @@ CHK = {
     'gprobe': [], 'gnprobe': [], 'pprobe': [], 'pfprobe': [],
     # (2026-11-24, cselhint) the idle hint in the status bar
     'hint': ['hintShown', 'hintHidesOnReadout', 'hintCounts', 'hintOnce', 'hintBack', 'hintRetires', 'hintXOff', 'hintNoBar',
-             'hintFitSteps', 'hintFitBack', 'hintTextOnly'],
+             'hintFitSteps', 'hintFitBack', 'hintTextOnly', 'hintMac', 'hintWin'],   # (2026-12-06, mackeys) its keys on a Mac, and on Windows
     # (2026-11-24, cselmenu) Median / Distinct / Numbers, Ctrl+Space / Shift+Space, the page note, the status bar's pick
     'lines': ['statMedianEven', 'statDistinct', 'ctrlSpaceColumn', 'shiftSpaceRow', 'noPageNoteRow', 'pageNote', 'noPageNotePart',
               'pickMedian', 'figuresAll', 'pickLastStays'],
@@ -85,6 +85,11 @@ CHK = {
     'sweep': ['pctTimes100', 'pivotLabelNotNumber', 'avgCents', 'naClears', 'naArrowSkips', 'naCopySkips', 'escInputKeeps',
               'escBodyClears', 'recentKept', 'lineFocuses', 'dragSameNoRewrite', 'copySciText', 'copyBrSameCell', 'ctrlAByCode',
               'hintSegOnlyShown', 'noIdleDivider'],
+    # (2026-12-05, delhide) Delete / Backspace on a whole column selected asks the column menu to offer the hide (a stand-in
+    # menu records the calls; the colmenu suite's mdelhide runs the real one)
+    'delhide': ['delCalls', 'delBackspace', 'delFalseGoesOn', 'delModsIgnored', 'delComposingIgnored', 'delRowIgnored',
+                'delPartIgnored', 'delBlockIgnored', 'delAllIgnored', 'delInBoxIgnored', 'delFromHeading', 'delNoMenuGoesOn'],
+    'gdelhide': ['gDelCalls'],
 }
 # In --control (no module) these may hold: they hold with or without the module
 # because they assert an ABSENCE (noBlock etc.). Listed so the control report reads cleanly.
@@ -99,6 +104,15 @@ CONTROL_OK = {'L-inside-noBlock', 'L-inside-textSelKept', 'L-inside-hashIgnored'
               'L-crowd-handBack'}   # csfit2: with no module main.js's own collapse holds it
 # (L-drag-outline is red in control: no module, no classes)
 MUTANTS = {
+    # (2026-12-05, delhide)
+    'dh-off': ([('mod', "        if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey", "        if (false && (e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey")],
+               ['L-delhide-delCalls', 'L-delhide-delBackspace', 'L-delhide-delFalseGoesOn', 'L-delhide-delFromHeading', 'L-gdelhide-gDelCalls'], ['delhide', 'gdelhide']),
+    'dh-bs': ([('mod', "if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey", "if (e.key === 'Delete' && !e.ctrlKey")], ['L-delhide-delBackspace'], ['delhide']),
+    'dh-mods': ([('mod', "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) {", "e.key === 'Backspace') && !e.isComposing) {")], ['L-delhide-delModsIgnored'], ['delhide']),
+    'dh-ime': ([('mod', "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) {", "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey) {")], ['L-delhide-delComposingIgnored'], ['delhide']),
+    'dh-kind': ([('mod', "if (hq && hq.lineKind === 'col' && hq.T === tableOf(cell)", "if (hq && hq.T === tableOf(cell)")], ['L-delhide-delPartIgnored'], ['delhide']),
+    'dh-take': ([('mod', "CMh.offerHide({ T: hq.T, col: hids[0], at: cell })) { take(e); }", "(CMh.offerHide({ T: hq.T, col: hids[0], at: cell }) || true)) { take(e); }")], ['L-delhide-delFalseGoesOn'], ['delhide']),
+    'dh-colkind': ([('mod', "q.lineKind = kind === 'row' ? 'row' : 'col';", "q.lineKind = 'row';")], ['L-delhide-delCalls', 'L-delhide-delFromHeading'], ['delhide']),
     # (2026-11-24, cselmenu)
     'cm-median': ([('mod', "var med = (n % 2) ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2;", "var med = vals[Math.floor(n / 2)];")], ['L-lines-statMedianEven'], ['lines']),
     'cm-distinct': ([('mod', "            if (!seen[tx]) { seen[tx] = true; distinct++; }\n", "            distinct++;\n")], ['L-lines-statDistinct'], ['lines']),
@@ -128,6 +142,9 @@ MUTANTS = {
     'hn-gate': ([('mod', "&& !(seg && !seg.hidden) && hintNumbers();", "&& !(seg && !seg.hidden) && true;")], ['L-hint-hintTextOnly'], ['hint']),
     'hn-nobar': ([('mod', "var show = barDrawn() && ", "var show = ")], ['L-hint-hintNoBar'], ['hint']),
     'hn-nox': ([('mod', "var o = hintState(); o.off = 1; hintSave(o);", "var o = hintState(); hintSave(o);")], ['L-hint-hintXOff'], ['hint']),
+    # (2026-12-06, mackeys) the tip's keys left as Windows has them; the x's toast too
+    'hn-nomac': ([('mod', "        if (window.PenumbraKeys) { window.PenumbraKeys.dom(hint); }", "        if (false) { window.PenumbraKeys.dom(hint); }")], ['L-hint-hintMac'], ['hint']),
+    'hn-nofn': ([('mod', "(window.PenumbraKeys ? window.PenumbraKeys.text('F1', true) : 'F1')", "'F1'")], ['L-hint-hintMac'], ['hint']),
     # glsweep: a table drawn as one with others keeps its own grid - a drag stops at its edge
     'csmerge': ([('mod', "    function tableOf(td) { var T = td.closest('table'), ms = mergedOf(T); return ms ? ms[0] : T; }", "    function tableOf(td) { return td.closest('table'); }")],
                 ['L-gmerge-mDrag', 'L-gmerge-mAll'], ['gmerge']),
@@ -161,12 +178,14 @@ MUTANTS = {
     'nooutline': ([('mod', "            cl.toggle(EDGES[0], !neighbour(g, next, p.r - 1, p.c, p.c1, -1));\n", "")],
                   ['L-drag-outline'], ['drag']),
     # round 2: row spans ignored (every cell one row tall): the rows under a pivot label misalign
-    'norowspan': ([('mod', "                    var rs = Math.max(1, Math.min(td.rowSpan || 1, rows.length - r)), cs = Math.max(1, td.colSpan || 1);\n",
-                    "                    var rs = 1, cs = Math.max(1, td.colSpan || 1);\n")],
+    # (2026-12-06: both span mutants moved to placeDrawn, which places a section that spans since selsweep A2, 2026-12-05. The old line is still
+    # there, for sections without a span, so the mutants went on finding it and changed nothing)
+    'norowspan': ([('mod', "                var rs = Math.max(1, Math.min(td.rowSpan || 1, drawn.length - d)), cs = Math.max(1, td.colSpan || 1);\n",
+                    "                var rs = 1, cs = Math.max(1, td.colSpan || 1);\n")],
                   ['L-pspan-pSpanCount', 'L-pspan-pSpanOnce'], ['pspan']),
     # round 2: column spans ignored: the Grand Total row's cells sit one column left of the body's
-    'nocolspan': ([('mod', "                    var rs = Math.max(1, Math.min(td.rowSpan || 1, rows.length - r)), cs = Math.max(1, td.colSpan || 1);\n",
-                    "                    var rs = Math.max(1, Math.min(td.rowSpan || 1, rows.length - r)), cs = 1;\n")],
+    'nocolspan': ([('mod', "                var rs = Math.max(1, Math.min(td.rowSpan || 1, drawn.length - d)), cs = Math.max(1, td.colSpan || 1);\n",
+                    "                var rs = Math.max(1, Math.min(td.rowSpan || 1, drawn.length - d)), cs = 1;\n")],
                   ['L-ptotal-pBodyToFoot'], ['ptotal']),
     # round 2: the pivot's Grand Total row left out
     'nopivotfoot': ([('mod', "        if (isPivot(T) && T.tFoot) { out.push(T.tFoot); }\n", "")],
@@ -187,7 +206,7 @@ MUTANTS = {
     'nostop': ([('mod', "    function take(e) { e.preventDefault(); e.stopPropagation(); markKb(); }\n", "    function take(e) { e.preventDefault(); markKb(); }\n")],
                ['L-keys-ctrlNotPage'], ['keys']),
     # round 3: a mouse press on a heading pulls the focus into a cell
-    'pointerjump': ([('mod', "        if (pointerFocus) { return; }\n", "")],
+    'pointerjump': ([('mod', "        if (pointerFocus || escFocus) { return; }\n", "        if (escFocus) { return; }\n")],   # escback (2026-11-13) joined the line
                     ['L-keys-mouseFocusStays'], ['keys']),
     # round 3: the grouped view's arrows stop at a group's edge
     'nocross': ([('mod', "        var box = td.closest('#groupedResultsContainer');\n", "        var box = null;\n")],
@@ -228,15 +247,16 @@ MUTANTS = {
     # a press on the readout clears the selection
     'readoutclears': ([('mod', "        if (seg && seg.contains(t)) { return; }\n", "")],
                       ['L-copy-readoutKeeps'], ['copy']),
-    # 2026-10-12 csfit: the bar never makes room - the readout runs off the edge
-    'nofit': ([('mod', "        for (var j = 0; j < FIT.length && barShort(sb); j++) { sb.classList.add(FIT[j]); }\n", "")],
+    # 2026-10-12 csfit: the bar never makes room - the readout runs off the edge (this one and the two below: cselmenu's 'extra' step, 2026-11-24, is in the
+    # loop and in the list)
+    'nofit': ([('mod', "        for (var j = 0; j < FIT.length && barShort(sb); j++) { if (FIT[j] === 'pnb-csel-fit-extra' && !extras) { continue; } sb.classList.add(FIT[j]); }\n", "")],
               ['L-crowd-noOverflowWithRoom', 'L-crowd-allSteps'], ['crowd']),
     # every step at once (not one at a time, only as far as needed)
-    'allatonce': ([('mod', "        for (var j = 0; j < FIT.length && barShort(sb); j++) { sb.classList.add(FIT[j]); }\n",
-                   "        if (barShort(sb)) { for (var j = 0; j < FIT.length; j++) { sb.classList.add(FIT[j]); } }\n")],
+    'allatonce': ([('mod', "        for (var j = 0; j < FIT.length && barShort(sb); j++) { if (FIT[j] === 'pnb-csel-fit-extra' && !extras) { continue; } sb.classList.add(FIT[j]); }\n",
+                   "        if (barShort(sb)) { for (var j = 0; j < FIT.length; j++) { if (FIT[j] === 'pnb-csel-fit-extra' && !extras) { continue; } sb.classList.add(FIT[j]); } }\n")],
                   ['L-crowd-minimal', 'L-crowd-allSteps'], ['crowd']),
     # the steps in another order (Min + Max before the profile cell)
-    'order': ([('mod', "'pnb-csel-fit-user', 'pnb-csel-fit-minmax',", "'pnb-csel-fit-minmax', 'pnb-csel-fit-user',")],
+    'order': ([('mod', "'pnb-csel-fit-user', 'pnb-csel-fit-extra', 'pnb-csel-fit-minmax',", "'pnb-csel-fit-minmax', 'pnb-csel-fit-extra', 'pnb-csel-fit-user',")],
               ['L-crowd-prefixOrder', 'L-crowd-minimal'], ['crowd']),
     # no re-fit on a resize / a segment changing size
     'noresize': ([('mod', "        if (!fitRO && typeof ResizeObserver === 'function') {", "        if (false) {")],
@@ -285,7 +305,8 @@ def pick(rel):
     return p if os.path.exists(p) else os.path.join(APP, rel)
 cand = {'main': pick(os.path.join('js', 'main.js')),
         'mod': os.path.join(src_root, 'js', 'penumbra_cellsel.js'),
-        'css': os.path.join(src_root, 'css', 'penumbra_cellsel.css')}
+        'css': os.path.join(src_root, 'css', 'penumbra_cellsel.css'),
+        'keys': pick(os.path.join('js', 'penumbra_keys.js'))}   # (2026-12-06, mackeys) the names of keys on a Mac, and the test for one
 
 def read_b(p): return open(p, 'rb').read().decode('utf-8', 'surrogateescape')
 def hook(src):
@@ -362,6 +383,7 @@ def run_build(texts, scns):
     open(os.path.join(stage, 'main_hc.js'), 'wb').write(hook(texts['main']).encode('utf-8', 'surrogateescape'))
     open(os.path.join(stage, 'penumbra_cellsel.js'), 'wb').write(texts['mod'].encode('utf-8', 'surrogateescape'))
     open(os.path.join(stage, 'penumbra_cellsel.css'), 'wb').write(texts['css'].encode('utf-8', 'surrogateescape'))
+    open(os.path.join(stage, 'penumbra_keys.js'), 'wb').write(texts['keys'].encode('utf-8', 'surrogateescape'))
     out = {}
     for s, x in SCN:
         if s not in scns: continue

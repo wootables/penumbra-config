@@ -1,5 +1,6 @@
 # =============================================================================
 # WCAGMOD_CARDMAIL SUITE (wcag mod 2026-11-07, finding M25) - the scheduled email's cards carry the data bar's words
+# (emailnine, 2026-12-06) P-db*: and a value's own data bar, as the browser's copy of them does (the cards suite's cbarm)
 #
 # test.php runs penumbra_cards_email.php on its own (php -n; the runner is NEVER required: Oracle and mail).
 #   py -3 run.py                  candidate = LIVE
@@ -19,6 +20,16 @@ MUTANTS = {
     'm-hid': ([("if ($bv !== '' && !_pnb_cm_hid($rc['css']) && ", "if ($bv !== '' && ")], ['P-barHidden']),
     'm-listed': ([("&& !in_array($bar, array_merge(array($title, $pill, $big), $sub, $fields), true))", ")")], ['P-barListed', 'P-barIsBig']),
     'm-tile': ([("if ($bl !== '' && !($t['big']", "if (false && $bl !== '' && !($t['big']")], ['P-tileWords']),
+    # (emailnine) no bar on a field / its table as narrow as its words / none behind the words of the title and a subtitle / none on the
+    # big number / one on a value its highlight hides / a picture counts as one / the style goes out unescaped / a field's words get it too
+    'm-dbfield': ([("$fb = _pnb_cm_hid($C($n)['css']) ? '' : _pnb_cm_barcss($C($n)['css']);", "$fb = '';")], ['P-dbField', 'P-dbEscaped']),
+    'm-dbwide': ([("($bars ? ' width=\"100%\"' : '')", "''")], ['P-dbField']),
+    'm-dbwords': ([(" . ($chips ? '' : _pnb_cm_barcss($c['css']))", "")], ['P-dbWords']),
+    'm-dbbig': ([("_pnb_cm_css($bc['css'], $P) . _pnb_cm_barcss($bc['css'])", "_pnb_cm_css($bc['css'], $P)")], ['P-dbWords']),
+    'm-dbhid': ([("$fb = _pnb_cm_hid($C($n)['css']) ? '' : _pnb_cm_barcss($C($n)['css']);", "$fb = _pnb_cm_barcss($C($n)['css']);")], ['P-dbHidden']),
+    'm-dbpic': ([("return stripos($g, 'gradient(') !== false ?", "return $g !== '' ?")], ['P-dbNone']),
+    'm-dbesc': ([("_pnb_cm_h('background-image:' . $g . ';background-repeat:no-repeat;')", "('background-image:' . $g . ';background-repeat:no-repeat;')")], ['P-dbEscaped']),
+    'm-dbtwice': ([("($chips ? '' : _pnb_cm_barcss($c['css']))", "_pnb_cm_barcss($c['css'])")], ['P-dbField']),
     'm-tilebig': ([("!($t['big'] && _pnb_pv_txt($t['big']['html']) === $t['bar']['text']) && ", "")], ['P-tileSameSkip']),
 }
 

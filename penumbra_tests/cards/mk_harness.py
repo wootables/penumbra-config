@@ -112,6 +112,7 @@ CFG.update({'chid': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']}, 'pmhid': 
 CFG.update({'pvsave': {'pivot': {'big': 'N', 'pill': 'parent', 'bar': 'Amt', 'fields': ['Amt', 'Mean'], 'nolabels': 1}},
             'ptpar': {'pivot': {'big': 'N', 'pill': 'parent', 'bar': 'Amt', 'fields': ['Amt', 'Mean'], 'nolabels': 1}}, 'ptpar2': {}})
 CFG.update({'pvgap': {}}); PREF_CARDS = PREF_CARDS + ['pvgap']   # (tilegap) a tile email's blank column, as on screen
+CFG.update({'pmsty': {}, 'cbarm': {'title': 'V_NAME', 'big': 'V_AMOUNT', 'fields': ['V_DATE', 'V_ID']}}); PREF_CARDS = PREF_CARDS + ['pmsty', 'cbarm']   # (emailnine) mailed cards: the report's own style over the tiles, a data bar
 PREF_CARDS = PREF_CARDS + ['pvsave', 'ptpar', 'ptpar2']   # (pvsched) the Save's tiles; the parity dumps (pvcfg's three measures + its setup; the plain pivot)
 # (viewstrict, 2026-11-05) a strict link visit: vstA makes the link (a column hidden, a calculated column, theme, row
 # height), vstB opens it as a reader with their own calculated column / row height / theme, vstC as one with none
@@ -318,6 +319,17 @@ def build(index_src):
     old = '    window.__STORED = st;\n'
     if src.count(old) != 1: raise SystemExit('wcagmod anchor x%d' % src.count(old))
     return src.replace(old, '    if (S === "pvwmail" || S === "pvwmail2") { st.pivot.agg = ["sum", "count", "avg"]; st.pivot.aggLabels = ["Amt", "N", "Mean"]; st.pivot.aggColOverrides = ["H_AMT", "H_AMT", "H_AMT"]; }   // (wcag mod 2026-11-07) three measures\n' + old)
+
+# (menumark, 2026-12-06) the cards' menus and an editor's "hidden from viewers" markers: flat cards with a pill, a number and a
+# date; the grouped view (opening on the List layout); a pivot's tiles
+CFG.update({'cmark': {'pill': 'V_STATUS', 'fields': ['V_NAME', 'V_AMOUNT', 'V_DATE']}, 'ggmark': {'title': 'V_ID', 'fields': ['V_NAME', 'V_AMOUNT', 'V_DATE']}, 'pmark': {}})
+PREF_CARDS = PREF_CARDS + ['cmark', 'ggmark', 'pmark']
+_build_before_menumark = build
+def build(index_src):
+    src = _build_before_menumark(index_src)
+    old = '    window.__STORED = st;\n'
+    if src.count(old) != 1: raise SystemExit('menumark anchor x%d' % src.count(old))
+    return src.replace(old, '    if (S === "ggmark") st.groupLayout = "list";   // (menumark)\n' + old)
 
 if __name__ == '__main__':
     APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'

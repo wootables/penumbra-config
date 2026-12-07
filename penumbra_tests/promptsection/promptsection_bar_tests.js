@@ -107,7 +107,8 @@
     var OPTIONAL = ['promptSectionKey', 'promptSectionMap', '_pnbPromptListJoin', '_pnbPromptListSplit', '_pnbUnlockUrlAnswer',   // the last three: promptfix 2026-11-19
         '_pnbReservedNameMsg', '_pnbWarnReservedName', '_pnbPromptUrlParams', '_pnbUrlAnswerLabeler', '_pnbDefaultMark', '_pnbPromptOptionFor',   // promptfix2 2026-11-19
         'penumbraOracleDateLiteral', 'penumbraOracleRRYear', '_pnbDpOracleYear',   // promptfix4 Z1 2026-11-20 (RR-safe literals)
-        '_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment'];   // promptfix4 Z3 2026-11-20 (reader values cleaned; RR reads)
+        '_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment',   // promptfix4 Z3 2026-11-20 (reader values cleaned; RR reads)
+        '_pnbLsSet'];   // (2026-12-06) tabsync d92ef51 (2026-11-27): _pnbPromptWrite saves through it, so the first saved answer threw "_pnbLsSet is not defined" and sections F and G never ran
     var HANDLER_BAR = "$(document).on('click', '#resetAllPromptsLink', function (e) {";
     var HANDLER_SECTION = "$(document).on('click', '#promptInfoList .prompt-section-review', function (e) {";
 
@@ -134,6 +135,7 @@
             + 'var _pnbPromptSqlPass = { n: 0, keys: new Set(), names: new Set() };\n'
             // (2026-11-19, promptfix2 E8-E10/C10) the reserved-name list (closure vars) and the URL / label / default-mark helpers
             + ((/\n    var _PNB_URL_RESERVED = [^;]*;\n/.exec(src) || [''])[0]) + ((/\n    var _pnbReservedWarned = [^\n]+\n/.exec(src) || [''])[0])
+            + ((/\n    var _pnbLsFullTold = [^\n]+\n/.exec(src) || [''])[0])   // (2026-12-06) _pnbLsSet's once-per-page flag (tabsync), lifted as in promptreopen
             + names.map(function (n) { return grabFn(src, n); }).join('\n');
         var found = { bar: false, section: false };
         if (withHandlers) {

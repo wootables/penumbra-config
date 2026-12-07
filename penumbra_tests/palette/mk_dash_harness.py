@@ -32,6 +32,7 @@ const penumbra_dash_vars = { isAdmin: /^pdasha/.test(window.__SCN), canCreate: t
 window.__clicks = {};
 ['dashRefreshBtn', 'dashEditBtn', 'dashHelpBtn'].forEach(function (id) { document.getElementById(id).addEventListener('click', function () { window.__clicks[id] = (window.__clicks[id] || 0) + 1; }); });
 </script>
+<script src="penumbra_keys.js"></script>
 <script src="penumbra_palette_boot.js" data-js="penumbra_palette.js?v=1" data-css="penumbra_palette.css?v=1" data-fn="help_functions.json?v=1"></script>
 <script src="driver.js"></script>
 </body></html>

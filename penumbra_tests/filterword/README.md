@@ -45,7 +45,7 @@ per path through the same guarded swap (or `git revert`-style stage), then the h
 | `edits_code.py` | 122 phrase edits (135 replacements; rel, old, new, count) to the code files + manifest + the reference registry |
 | `hunks.json` | 315 phrase-level hunks for the 28 prose files (help topics, tips, AI prompt), cut by `mkhunks.py` |
 | `patch.py SRC OUT` / `--check` | re-applies both to ANY copy (the live webroot moves often); every anchor exact, or nothing is written |
-| `run.py` | the wording suite (static): W1-W12 + S0; `--control` = orig (every W red); `--mutants` (19) |
+| `run.py` | the wording suite (static): W1-W12 + S0; a plain run tests LIVE (since 2026-12-06; it read `stage\`, which says nothing about live); `--control` = orig (every W red); `--mutants` (22) |
 | `suites\searchbox\` | the searchbox suite, UPDATED for the new words (A, S5, mutants oldlabel / savedhdr / nokeysc): copy over `penumbra_tests\searchbox\run.py` AFTER the deploy |
 | `suites_bak\` | the other suites' files as they were before their in-place edits (below) |
 | `run_chain.ps1` | the affected suites one at a time against the stage (or `-Live`); logs in `out\` |

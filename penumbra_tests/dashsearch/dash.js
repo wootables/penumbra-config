@@ -407,6 +407,7 @@
             '</div>' +
             '<div class="dash-filter-note" id="dashFilterNote"></div>' +
           '</div>').insertBefore('#dashHeadActions');
+        if (window.PenumbraKeys) { window.PenumbraKeys.dom($('#dashFilter')[0]); }   // (2026-12-06, mackeys) a Mac's own keys in its titles
         syncDashFilterBox(true);
     }
     function syncDashFilterBox(force) {
@@ -440,7 +441,7 @@
         var sb = window._penumbraSearchBuilder;
         var trailCol = (val && sb && typeof sb.trailingColumn === 'function') ? sb.trailingColumn('#dashSearchInput') : '';
         $('#dashSearchCols').toggleClass('dash-filter-hide', !!(val || URL_SEARCH) && !trailCol)
-            .attr('title', trailCol ? '(Alt+Down) Show the values of ' + trailCol : '(Alt+Down) Show the columns')
+            .attr('title', (window.PenumbraKeys ? window.PenumbraKeys.text('(Alt+Down)') : '(Alt+Down)') + (trailCol ? ' Show the values of ' + trailCol : ' Show the columns'))
             .attr('aria-label', trailCol ? 'Show the values of ' + trailCol : 'Show the columns');
     }
     $(document).on('mouseenter', '#dashFilter .dash-filter-box', function () { syncDashArrow(true); });
@@ -2470,6 +2471,7 @@
                 ? '<label class="dash-keys-toggle"><input type="checkbox" id="dashKeysToggle"' + (dashKeysOff() ? '' : ' checked') + '> ' +
                   'Single-key shortcuts (R, H, K, E, A, S, P here; on a report press ? for its keys; r and 1 to 4 on Health)</label>'
                 : '') + $topic.html());
+            if (window.PenumbraKeys) { window.PenumbraKeys.dom($('#dashHelpOverlay .dash-help-body')[0], true); }   // (2026-12-06, mackeys)
             helpJump(jumpTo);
         }
         if (_helpHtml !== null) { render(_helpHtml); return; }
@@ -2993,6 +2995,7 @@
         // Center lives on the report page, so this opens it there at the topic.
         btns += dashHelpLink(kh);
         $a.html(btns);
+        if (window.PenumbraKeys) { window.PenumbraKeys.dom($a[0]); }   // (2026-12-06, mackeys) Save's key
         if (_prevFocusId) {
             var twin = ({ dashEditBtn: 'dashDoneBtn', dashDoneBtn: 'dashEditBtn' })[_prevFocusId] || _prevFocusId;
             var $nf = $('#' + twin);

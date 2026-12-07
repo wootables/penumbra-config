@@ -1,0 +1,18 @@
+[
+  ["a@x.edu; b@y.edu, c@z.edu", ["a@x.edu", "b@y.edu", "c@z.edu"]],
+  ["c@z.edu d@w.edu", ["c@z.edu", "d@w.edu"], "js only: the page sends its chips with ; between them"],
+  ["a@x.edu\r\nb@y.edu\n\nc@z.edu", ["a@x.edu", "b@y.edu", "c@z.edu"]],
+  ["Ann One <ann@x.edu>\nBo Two <bo@y.edu>", ["Ann One <ann@x.edu>", "Bo Two <bo@y.edu>"]],
+  ["Ann One <ann@x.edu> Bo Two <bo@y.edu>", ["Ann One <ann@x.edu>", "Bo Two <bo@y.edu>"]],
+  ["Ann One <ann@x.edu> Bo Two <bo@y.edu> Cy Three <cy@z.edu>", ["Ann One <ann@x.edu>", "Bo Two <bo@y.edu>", "Cy Three <cy@z.edu>"]],
+  ["Ann One <ann@x.edu>, Bo Two <bo@y.edu>", ["Ann One <ann@x.edu>", "Bo Two <bo@y.edu>"]],
+  ["One, Ann <ann@x.edu> Two, Bo <bo@y.edu>", ["One, Ann <ann@x.edu>", "Two, Bo <bo@y.edu>"]],
+  ["Doe, John <a@x.edu>", ["Doe, John <a@x.edu>"]],
+  ["\"Doe, John\" <a@x.edu>; b@y.edu", ["\"Doe, John\" <a@x.edu>", "b@y.edu"]],
+  ["a@x.edu, John Doe <b@y.edu>", ["a@x.edu", "John Doe <b@y.edu>"]],
+  ["a@x.edu John Doe <b@y.edu>", ["a@x.edu", "John Doe <b@y.edu>"]],
+  ["a@x.edu <a@x.edu>", ["a@x.edu <a@x.edu>"]],
+  ["<a@x.edu><b@y.edu>", ["<a@x.edu>", "<b@y.edu>"]],
+  ["Ann One <ann@x.edu>,", ["Ann One <ann@x.edu>"]],
+  ["  ;, \n ", []]
+]

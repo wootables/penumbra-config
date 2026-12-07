@@ -1652,12 +1652,21 @@
     var zd = +getComputedStyle(dd).zIndex, zp = +getComputedStyle(mp).zIndex;
     dd.remove(); mp.remove();
     rec('V-sw-mentionz', zd > 100050 && zp > 100050 && zd < 100100 && zp < 100100, 'the @-mention list ' + zd + ', its pop ' + zp + ' (a card on a dialog 100050, the drill menu 100100)');
-    // A4: a manual e-mail's copy drops the charts' controls and note markers; D12: the carousel's clone drops the
-    // markers before its charts are drawn again (source checks: neither runs in this harness)
-    var src = await mainSrc(), mi = src.indexOf('function penumbraCloneForExport($el) {'), seg = mi >= 0 ? src.slice(mi, mi + 1200) : '';
-    var mm = /\$c\.find\('([^']*)'\)\.remove\(\);/.exec(seg), sel = mm ? mm[1] : '';
-    rec('V-sw-mail', ['.chart-settings-cog', '.chart-filter-panel', '.journal-chartwhole-btn', '.journal-chartnote-layer'].every(function (k) { return sel.indexOf(k) !== -1; }),
-        'the e-mail copy drops "' + sel + '"');
+    // A4: a manual e-mail's copy drops the charts' controls and note markers. (2026-12-06) The function is RUN, on the report's own charts (run.py
+    // exports it): the check read 1,200 characters of the source after an exact first line, and emailfix (198fa4b) changed that line and made
+    // the head longer. Each control has to be there before the copy (one the page does not show is put beside the first chart), and the charts stay.
+    var mCtl = ['.chart-settings-cog', '.chart-filter-panel', '.journal-chartwhole-btn', '.journal-chartnote-layer'], $mS = $('#reportSnippetOutput'), mAdd = [], mHad = [], mLeft = [], $mC = null, mErr = '';
+    mCtl.forEach(function (k) {
+      if (!$mS.find(k).length) mAdd.push($('<div>').addClass(k.slice(1)).text('a control').insertAfter($mS.find('canvas').first())[0]);
+      mHad.push($mS.find(k).length);
+    });
+    try { $mC = window.__PV.penumbraCloneForExport($mS); } catch (e) { mErr = String(e); }
+    mCtl.forEach(function (k) { mLeft.push($mC ? $mC.find(k).length : -1); });
+    mAdd.forEach(function (n) { n.remove(); });
+    rec('V-sw-mail', mHad.every(function (n) { return n > 0; }) && mLeft.every(function (n) { return n === 0; }) && $mC.find('canvas').length === 5,
+        mCtl.join(' ') + ': on the page ' + mHad.join(' ') + ', in the e-mail copy ' + mLeft.join(' ') + ', charts in it ' + ($mC ? $mC.find('canvas').length : 'none') + (mErr ? ' ' + mErr : ''));
+    // D12: the carousel's clone drops the markers before its charts are drawn again (a source check: it does not run in this harness)
+    var src = await mainSrc();
     var ci = src.indexOf('var clone = entry.bodyEl.cloneNode(true);');
     var ri = ci >= 0 ? src.indexOf("$(clone).find('.journal-chartnote-layer, .journal-chartwhole-btn').remove();", ci) : -1;
     var oi = ci >= 0 ? src.indexOf("var origCanvases = entry.bodyEl.querySelectorAll('canvas');", ci) : -1;

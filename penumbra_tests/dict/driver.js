@@ -617,15 +617,16 @@
   // (2026-11-26) the heading's menu and its What this column means item; the item's tip, and the tip's first line (the meaning, cut, tagged)
   async function openHead(name) { closeMenu(); rclick(fth(name)); await until(function () { return !!document.getElementById('pnbHeadMenu'); }, 3000); return menuItem('about'); }
   function tipOf(it) { return it ? String(it.getAttribute('title') || '') : null; }
-  function tipHead(it) { var t = tipOf(it); return t === null ? null : t.split('\n')[0]; }
-  var CLICK_SAYS = "\n\nOpens its entry in the report's data dictionary";
+  function tipHead(it) { var t = tipOf(it); return t === null ? null : t.split(' -- ')[0]; }
+  // (2026-12-06) ' -- ' between the tip's parts, no line breaks: the app's tooltip draws one as a space
+  var CLICK_SAYS = " -- Opens its entry in the report's data dictionary";
   async function dstats() {
     // the heading's item: the meaning in its tip with its source and what a click does; the item named by its label alone
     var ab = await openHead('V_AMOUNT'), tip = tipOf(ab), abName = ab ? ab.textContent.trim() : null, abAria = ab ? ab.getAttribute('aria-label') : null;
     var s = await openStats('V_AMOUNT');
-    ok('meanShown', !!ab && tip.indexOf('What was paid, in dollars (<b>not</b> cents).') === 0 && tip.indexOf('\nSource: LR_FIXTURE.AMT') !== -1
+    ok('meanShown', !!ab && tip.indexOf('What was paid, in dollars (<b>not</b> cents).') === 0 && tip.indexOf(' -- Source: LR_FIXTURE.AMT') !== -1
        && !!s && !s.querySelector('.pnb-hm-mean'), [tip, !!s && !!s.querySelector('.pnb-hm-mean')]);
-    ok('meanAria', abName === 'What this column means' && abAria === null && tip === 'What was paid, in dollars (<b>not</b> cents).\nSource: LR_FIXTURE.AMT' + CLICK_SAYS,
+    ok('meanAria', abName === 'What this column means' && abAria === null && tip === 'What was paid, in dollars (<b>not</b> cents). -- Source: LR_FIXTURE.AMT' + CLICK_SAYS,
        [abName, abAria, tip]);
     // Column stats: its counts from the first line, no meaning line ahead of them; the click puts the focus on that first count
     var kids = s ? Array.prototype.slice.call(s.children) : [];
@@ -659,7 +660,7 @@
       var nasty = 'Say "hi" & <b>bye</b> \'now\'';
       stub({ name: 'V_AMOUNT', key: 'V_AMOUNT', text: nasty, source: 'T."Q"', draft: false, avoid: false });
       ab = await openHead('V_AMOUNT');
-      ok('meanEscaped', !!ab && tipOf(ab) === nasty + '\nSource: T."Q"' + CLICK_SAYS && !ab.querySelector('b'), tipOf(ab));
+      ok('meanEscaped', !!ab && tipOf(ab) === nasty + ' -- Source: T."Q"' + CLICK_SAYS && !ab.querySelector('b'), tipOf(ab));
       closeMenu();
       // a long meaning: the tip cuts it past 280 characters at a word; the menu keeps its one line (the item is its label)
       var longT = 'Paid from LR_FIXTURE.A_VERY_LONG_SOURCE_COLUMN_NAME_WITH_NO_SPACES_AT_ALL_IN_IT, ' + new Array(30).join('a long meaning of what was paid. ').trim();
@@ -675,7 +676,7 @@
       // a do-not-use entry with no text yet: its tag first, "No description yet.", its source
       stub({ name: 'V_AMOUNT', key: 'V_AMOUNT', text: '', source: 'T.X', draft: false, avoid: true });
       ab = await openHead('V_AMOUNT');
-      ok('avoidBlank', tipOf(ab) === 'Do not use. No description yet.\nSource: T.X' + CLICK_SAYS, tipOf(ab));
+      ok('avoidBlank', tipOf(ab) === 'Do not use. No description yet. -- Source: T.X' + CLICK_SAYS, tipOf(ab));
       closeMenu();
       // (the review) no space past 60% of the way: a hard cut at 280, never between an emoji's two halves
       // (2026-11-26, tipcut) with one space early on (at 3): a cut back to it would leave "See..."

@@ -285,8 +285,8 @@ M = {
     'cs6zoom': ('main', [('        var k = (canvas.offsetWidth > 0 && cr.width > 0) ? cr.width / canvas.offsetWidth : (window.pnbZoomOf ? window.pnbZoomOf(layer) : 1);', '        var k = 1;')], ['V-sw-still', 'V-sw-scale', 'V-sw-zoom']),
     # A11: the layer put back to 0,0 before every placement: style writes on every redraw
     'cs6reset': ('main', [("        if (!layer.style.left) { layer.style.left = '0px'; layer.style.top = '0px'; }", "        layer.style.left = '0px'; layer.style.top = '0px';")], ['V-sw-still']),
-    # A4: a manual e-mail keeps the charts' controls and note markers
-    'cs6mail': ('main', [("        $c.find('.penumbra-web-only, .snippet-action, .sr-only, .chart-settings-cog, .chart-filter-panel, .journal-chartwhole-btn, .journal-chartnote-layer').remove();", "        $c.find('.penumbra-web-only, .snippet-action, .sr-only').remove();")], ['V-sw-mail']),
+    # A4: a manual e-mail keeps the charts' controls and note markers (2026-12-06: re-anchored, emailfix 198fa4b put .penumbra-info into the list)
+    'cs6mail': ('main', [("        $c.find('.penumbra-web-only, .snippet-action, .sr-only, .chart-settings-cog, .chart-filter-panel, .journal-chartwhole-btn, .journal-chartnote-layer, .penumbra-info').remove();", "        $c.find('.penumbra-web-only, .snippet-action, .sr-only, .penumbra-info').remove();")], ['V-sw-mail']),
     # A6: no fade under the chart's tooltip (the class, then the CSS)
     'cs6tip': ('main', [("        for (var u = 0; u < pins.length; u++) pins[u].classList.toggle('is-under-tip', !!tb && _cnCover(placed[u], tb) > 0);", '        void tb;')], ['V-sw-tip']),
     'cs6tipcss': ('css', [(':hover > .journal-chartnote-layer > .journal-chartnote-pin.is-under-tip { opacity: 0.12; }', ':hover > .journal-chartnote-layer > .journal-chartnote-pin.is-under-tip { }')], ['V-sw-tip']),

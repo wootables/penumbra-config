@@ -63,7 +63,17 @@
       // three failed cap asserts instead of one timeout.
       if (!(await until(function () { return window.__queryDone >= 1 && hides() >= 1; }, 150000))) throw new Error('boot: the report never finished loading (150 s)');
       await sleep(500);
-      if (S === 'group' && !(await until(function () { return $('#groupedResultsContainer').is(':visible'); }, 30000))) throw new Error('group: the grouped view never appeared (30 s)');
+      if ((S === 'group' || S === 'gcap') && !(await until(function () { return $('#groupedResultsContainer').is(':visible'); }, 30000))) throw new Error('group: the grouped view never appeared (30 s)');
+      // (emailnine, 2026-12-06) big groups show their first rows (js/penumbra_groupcap.js, here 50: &groupcap=50): both opened, the rows
+      // on screen counted, and every row of the copy below told by its first two cells
+      var gRows = function () { return Array.prototype.filter.call(document.querySelectorAll('#groupedResultsContainer .group-leaf > .group-content > table > tbody > tr'), function (r) { return r.offsetParent !== null; }); };
+      var allRows = function (html) { return Array.prototype.map.call(parse(html).querySelectorAll('tbody > tr'), function (r) { return r.cells.length > 3 ? r.cells[0].textContent.trim() + '|' + r.cells[1].textContent.trim() : ''; }).filter(Boolean); };
+      if (S === 'gcap') {
+        $('#groupedResultsContainer .group-leaf:not(.open) > .group-header').each(function () { this.click(); });
+        await sleep(400);
+        window.Penumbra.groupCap.sync();
+        R.cap = { groups: document.querySelectorAll('#groupedResultsContainer .group-leaf.open').length, capped: document.querySelectorAll('.group-content[data-pnb-gcap="50"]').length, shown: gRows().length };
+      }
       if (S === 'p2' || S === 'fmt' || S === 'cap') HC.setPage(2);
       // rpp25: page 2 then 3, so rows 25-49 keep page 2's stripes (row 25 "light")
       // while Rows = All stripes row 25 dark - the copy must re-stripe them.
@@ -116,9 +126,31 @@
       R.copyFoot = footRows(copyHtml);
       R.note = noteText(copyHtml);
 
+      if (S === 'gcap') {
+        R.cap.rows = allRows(copyHtml); R.cap.distinct = new Set(R.cap.rows).size; R.cap.rows = R.cap.rows.length;
+        R.cap.after = { capped: document.querySelectorAll('.group-content[data-pnb-gcap="50"]').length, shown: gRows().length };
+        // the oracle: the same copy once every row is shown (the bar's own Show all)
+        $('#groupedResultsContainer .pnb-gcap-all').each(function () { this.click(); });
+        await sleep(400);
+        R.cap.all = { capped: document.querySelectorAll('.group-content[data-pnb-gcap]').length, shown: gRows().length };
+        var shownHtml = HC.getExportData('html', { allPages: true, budget: 50 * 1024 * 1024, notice: 'copy' }).content;
+        R.cap.same = copyHtml === shownHtml;
+        if (!R.cap.same) R.cap.diff = firstDiff(copyHtml, shownHtml);
+      }
       // --- the email embed's path: getExportData('html'), no opts --------------
       var emailHtml = HC.getExportData('html').content;
       R.emailHash = await sha(emailHtml);
+      // (2026-12-06) emailplus (198fa4b): a group's heading names the font the page draws it in (Outlook drew the group names in Times New
+      // Roman). For run.py's G-group and M-group: the heading cells, how many of them name that font, and the HTML with exactly that
+      // declaration taken off exactly those cells, which has to be the baseline's still, byte for byte.
+      var gName = S === 'group' ? $('#groupedResultsContainer .group-header .group-name')[0] : null;
+      var gFont = gName ? getComputedStyle(gName).fontFamily : '';
+      async function heads(html) {
+        var tds = Array.prototype.filter.call(new DOMParser().parseFromString(html || '', 'text/html').querySelectorAll('td'), function (td) { return td.style.padding === '14px 20px'; });
+        return { font: gFont, cells: tds.length, named: tds.filter(function (td) { return gFont && td.style.fontFamily === gFont; }).length,
+                 plain: await sha((html || '').replace(/(<td style="padding: 14px 20px;[^">]*;) font-family: ([^;">]*);(?=">)/g, function (m, rest, font) { return font === gFont ? rest : m; })) };
+      }
+      if (S === 'group') { R.copyHeads = await heads(copyHtml); R.emailHeads = await heads(emailHtml); }
       // (2026-11-15) mailfoot (2026-11-14): the emailed table ends on its totals row, never the pager's link. The body is
       // still compared byte for byte with the baseline; the foot is checked for what it must and must not hold.
       R.emailBodyHash = await sha(emailHtml.replace(/<tfoot[\s\S]*?<\/tfoot>/gi, ''));
@@ -129,7 +161,7 @@
 
       // --- the ORACLE: the old one-page copy with Rows = All (changes the page -
       // so it runs last). Grouped: the no-opts copy of the same view.
-      if (S !== 'group') { $('#rowsPerPageSelector').val('all'); HC.applyPagination(); }
+      if (S !== 'group' && S !== 'gcap') { $('#rowsPerPageSelector').val('all'); HC.applyPagination(); }
       var oracleHtml = HC.getExportData('html').content;
       R.oracleHash = await sha(oracleHtml);
       R.oracleLen = oracleHtml.length;

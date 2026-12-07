@@ -36,6 +36,8 @@ MUTANTS = {
     # the dot is never drawn
     'm-nodot': ([('menu', "            (it.dot ? '<span class=\"pnb-hm-dot\" aria-hidden=\"true\"></span>' : '') +   // (cind) options set\n", "")],
                 ['L-mcind-dotOn', 'L-mcind-dotFilter', 'L-mcind-dotPlace']),
+    # the list run on from the item's own words (the app's tooltip draws a line break as a space)
+    'm-sep': ([('menu', "it.title = (it.title ? it.title + ' -- ' : '') + 'Set on this column:", "it.title = (it.title ? it.title + '\\n\\n' : '') + 'Set on this column:")], ['L-mcind-dotOn']),
     # the header menu's Column options... is never marked
     'm-nomark': ([('menu', "        arrange.forEach(function (o) { optsMark(o, col); });   // (cind)\n", "")], ['L-mcind-dotOn', 'L-mcind-dotFilter']),
     # Click to filter does not count as a setting

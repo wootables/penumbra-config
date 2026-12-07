@@ -1309,8 +1309,28 @@
     await sleep(100);
     var st = C().state(); R.info.perf = { draw: st && st.ms, wall: wall, rows: st && st.rows, cards: cards().length };
     R.chk.thousand = !!st && st.rows === 1000 && cards().length === 1000 && shownRows().length === 1000;
-    R.chk.under300 = !!st && st.ms < 300;
     R.chk.noMore = !!st && st.more === 0 && !q('.pnb-cards-morebtn');
+    // (2026-12-06) was "under 300 ms" (under300), which measured the machine: since the cards are packed (cfix, cc6fc06) a draw waits for the page's own
+    // layout of the 1,000 cards, 200 to 500 ms on one build and one computer. Now against the same page, in turns, the best of six each (a busy moment hits
+    // both): a draw costs less than two plain layouts of the same cards (it is 0.6 to 0.9 of one), and with nothing to lay out (the host's parent hidden) its
+    // script costs less than five times what the browser needs to read the same HTML (it is 2.1 to 2.8 times). And one more layout, which a time cannot tell for
+    // sure: a draw reads each card's size once
+    var par = host().parentNode, T = { draw: [], layout: [], script: [], parse: [] }, best = {}, full = true;
+    function drawOnce() { C().redraw(); var s = C().state(); full = full && !!s && s.rows === 1000 && cards().length === 1000; return s ? s.ms : 1e9; }
+    for (var k = 0; k < 6; k++) {
+      T.draw.push(drawOnce()); await sleep(100);
+      var g = q('.pnb-cards-grid', host()), htm = g.outerHTML, d = document.createElement('div'), s0;
+      g.style.display = 'none'; void host().offsetHeight;
+      s0 = performance.now(); g.style.display = ''; void cards()[0].getBoundingClientRect().height; T.layout.push(performance.now() - s0);
+      s0 = performance.now(); d.innerHTML = htm; T.parse.push(performance.now() - s0); await sleep(100);
+      var was = par.style.display; par.style.display = 'none'; void document.body.offsetHeight; T.script.push(drawOnce()); par.style.display = was; await sleep(100);
+    }
+    Object.keys(T).forEach(function (n) { best[n] = +Math.min.apply(null, T[n]).toFixed(1); }); R.info.best = best;
+    var EP = Element.prototype, gbr = EP.getBoundingClientRect, reads = 0;
+    EP.getBoundingClientRect = function () { if (this.classList.contains('pnb-card')) { reads++; } return gbr.apply(this, arguments); };
+    try { drawOnce(); } finally { EP.getBoundingClientRect = gbr; }
+    best.reads = reads;
+    R.chk.drawCheap = full && best.draw < 2 * best.layout && best.script < 5 * best.parse && reads >= 1000 && reads < 1500;
   };
   S.cmore = async function () {
     await pickView('cards');
@@ -1947,7 +1967,7 @@
     });
     shapeMo.observe(q(':scope > .journal-rownote-list', p1b), { childList: true, subtree: true });
     q('.journal-rownote-post', p1b).click();
-    await until(function () { var p = panelOf(cardFor(rows[1])); return acted('add').length === 1 && items(p).length === 3 && !inputOf(p); }, 5000);
+    await until(function () { var p = panelOf(cardFor(rows[1])); return acted('add').length === 1 && items(p).length === 3 && !inputOf(p) && text(q('.journal-rownote-inlinecount', p)) === '3'; }, 5000);   // (2026-12-06) ...and its count
     var p1c = panelOf(cardFor(rows[1]));
     R.chk.post = acted('add').length === 1 && acted('add')[0].body.row_key === k1 && acted('add')[0].body.note_text === 'Draft one' && itemTexts(p1c)[2] === 'Draft one'
       && !inputOf(p1c) && text(q('.journal-rownote-inlinecount', p1c)) === '3' && !noteCardOpen();
@@ -3509,7 +3529,7 @@
   // window.print() stood in for: what the print would have shown (beforeprint, the sheet, afterprint)
   function stubPrint() {
     var seen = { calls: 0 }, real = window.print;
-    window.print = function () { seen.calls++; fire('beforeprint'); var ps = pages(); seen.pages = ps.length; seen.first = pgTitle(ps[0]); seen.n = ps[0] ? text(q('.pnb-cp-n', ps[0])) : null; seen.title = document.title; fire('afterprint'); };
+    window.print = function () { seen.calls++; fire('beforeprint'); var ps = pages(); seen.pages = ps.length; seen.first = pgTitle(ps[0]); seen.n = ps[0] ? text(q('.pnb-cp-n', ps[0])) : null; seen.foot = text(q('.pnb-cp-stamp', ps[0])) || ''; seen.title = document.title; fire('afterprint'); };
     seen.restore = function () { window.print = real; };
     return seen;
   }
@@ -3527,7 +3547,10 @@
     R.chk.sheetBuilt = !!sheet() && sheet().parentNode === document.body && document.body.classList.contains('pnb-cprint') && ps.length === n;
     R.chk.order = ps.length === n && ps.every(function (p, i) { return pgTitle(p) === text(q('.pnb-card-title', cards()[i])); });
     var p3 = ps[3], tr3 = shownRows()[3], st3 = p3 ? text(q('.pnb-cp-stamp', p3)) : '';
-    R.chk.pageHead = !!p3 && text(q('.pnb-cp-n', p3)) === 'Card 4 of 25' && !!rep && text(q('.pnb-cp-rep', p3)) === rep && /^Printed /.test(st3) && /Data as of \S/.test(st3);
+    // (2026-12-06) the place and the total are the details window's since cprintn (d27152c): over every row on every page (300 here, 25 of them drawn),
+    // and the foot says how many of them the printout has. They were over the cards drawn ("Card 4 of 25")
+    R.chk.pageHead = !!p3 && text(q('.pnb-cp-n', p3)) === 'Card 4 of 300' && !!rep && text(q('.pnb-cp-rep', p3)) === rep && /^Printed /.test(st3) && /Data as of \S/.test(st3)
+      && st3.indexOf('25 of 300 cards on this printout') > 0;
     // a page = the details window's content: every shown column with the row's values (never a hidden one), the header
     var pairs = p3 ? qa('.pnb-cdet-fields dt', p3).map(function (d) { return [text(d), text(d.nextElementSibling)]; }) : [], cols = qa('#tableHeader th[data-colname]').filter(function (t) { var n = t.getAttribute('data-colname'); return (t.style.display !== 'none' || n === 'H_TEXT') && n !== '#' && n.indexOf('__JOURNAL') !== 0; }).map(function (t) { return t.getAttribute('data-colname'); });   // (cfix) the card's hidden field (H_TEXT) too
     R.chk.pageFields = pairs.length > 0 && pairs.length === cols.length && pairs.every(function (pp, i) { return pp[0] === thName(cols[i]) && pp[1] === tdText(tr3, cols[i]); }) && !!p3 && text(q('.pnb-card-bigval', p3)) === tdText(tr3, 'H_AMT') && !!q('.pnb-card-pill', p3);
@@ -3571,8 +3594,8 @@
     var sp = stubPrint();
     if (pb) pb.click();
     sp.restore();
-    R.info.btn = { seen: { calls: sp.calls, pages: sp.pages, first: sp.first, n: sp.n, title: sp.title }, want: dt2, doc: docT };
-    R.chk.btnPrintsOne = sp.calls === 1 && sp.pages === 1 && !!dt2 && sp.first === dt2 && sp.n === 'Card 3 of 25';
+    R.info.btn = { seen: { calls: sp.calls, pages: sp.pages, first: sp.first, n: sp.n, foot: sp.foot, title: sp.title }, want: dt2, doc: docT };
+    R.chk.btnPrintsOne = sp.calls === 1 && sp.pages === 1 && !!dt2 && sp.first === dt2 && sp.n === 'Card 3 of 300' && /^Printed /.test(sp.foot) && !/on this printout/.test(sp.foot);   // (2026-12-06, cprintn) one card asked for: none is missing
     R.chk.btnTitle = sp.calls === 1 && !!dt2 && sp.title === (rep ? rep + ' - ' : '') + dt2 && document.title === docT;
     R.chk.btnKeepsOpen = !!pb && sp.calls === 1 && detOpen() && !sheet() && detTitle() === dt2;
     // Ctrl+P in the window (the browser's beforeprint): that card alone
@@ -3599,6 +3622,13 @@
     R.chk.ghostContrast = !!pb && !!prev && !!next && themes.length >= 18 && weak.length === 0;
     R.info.ghost = { filled: filled.slice(0, 6), weak: weak.slice(0, 8) };
     if (C().closeDetails) C().closeDetails(); await sleep(80);
+    // (2026-12-06, cprintn) page 2 of the view: its cards count on from page 1's
+    var tr26 = qa('#resultsTable > tbody > tr')[25];
+    window.Penumbra.findHost.showRow(tr26); await until(function () { return shownRows()[0] === tr26 && cards().length === 25; }, 5000); await sleep(250);
+    fire('beforeprint'); var p26 = pages();
+    R.info.page2 = { first: text(q('.pnb-cp-n', p26[0])), last: text(q('.pnb-cp-n', p26[24])), title: pgTitle(p26[0]), n: p26.length };
+    R.chk.page2Head = p26.length === 25 && R.info.page2.first === 'Card 26 of 300' && R.info.page2.last === 'Card 50 of 300' && pgTitle(p26[0]) === text(q('.pnb-card-title', cards()[0]));
+    fire('afterprint');
     // the table: a print is the table's, as before (no sheet; the table on paper)
     await pickView('table');
     fire('beforeprint'); await wantMedia('print');
@@ -3645,7 +3675,10 @@
     R.chk.pNoButton = act.length > 0 && act.every(function (a) { return getComputedStyle(a).display === 'none'; }) && qa('#pnbCardsPrint button').every(function (b) { return getComputedStyle(b).display === 'none'; });
     await wantMedia('screen');
     fire('afterprint');
-    if (li >= 0) { q('.pnb-card-title', cs[li]).click(); await sleep(200); }
+    // (2026-12-06) the tile on the page NOW: a print measures the pivot's table (main.js penumbraPrintFit, 43aaef4), a change in the pivot's container, so
+    // the tiles are drawn again 60 ms later and the ones read above are out of the page: a click on one of those opened nothing
+    await sleep(250); cs = cards();
+    if (cs[li]) { q('.pnb-card-title', cs[li]).click(); await until(detOpen, 3000); await sleep(200); }
     var dr = q('#pnbCardDetails .pnb-cdet-drill');
     R.chk.pDrillGhost = !!dr && dr.classList.contains('pnb-cdet-ghost') && (function () { var c = rgba(getComputedStyle(dr).backgroundColor); return !c || c[3] <= 0.02; })();
     if (C().closeDetails) C().closeDetails();
@@ -4285,7 +4318,7 @@
     var b64 = ok && window.__HC.gpdf ? await window.__HC.gpdf({ cards: true }) : null, txt = b64 ? atob(b64) : '';
     var t3 = text(q('.pnb-card-title', cards()[2]));
     R.info.pdf = { ok: ok, len: txt.length, pages: (txt.match(/\/Type \/Page[^s]/g) || []).length, portrait: (txt.match(/\/MediaBox \[0 0 612\.?\d* 792/g) || []).length, st: C().pdf && C().pdf(), t3: t3 };
-    R.chk.pdfCards = !!txt && R.info.pdf.pages === 26 && R.info.pdf.portrait === 25 && /\(Card 3 of 25\)/.test(txt) && txt.indexOf('(' + t3 + ')') >= 0 && /\(Downloaded /.test(txt);
+    R.chk.pdfCards = !!txt && R.info.pdf.pages === 26 && R.info.pdf.portrait === 25 && /\(Card 3 of 300\)/.test(txt) && /25 of 300 cards on this download/.test(txt) && txt.indexOf('(' + t3 + ')') >= 0 && /\(Downloaded /.test(txt);   // (2026-12-06) cprintn: the printed page's count and foot
     var b2 = ok && window.__HC.gpdf ? await window.__HC.gpdf() : null, tx2 = b2 ? atob(b2) : '';
     R.info.pdfTable = { pages: (tx2.match(/\/Type \/Page[^s]/g) || []).length, cardWord: /\(Card 1 of/.test(tx2) };
     R.chk.pdfTableStays = !!tx2 && !/\(Card 1 of/.test(tx2) && (tx2.match(/\/MediaBox \[0 0 612\.?\d* 792/g) || []).length === 0;
@@ -5074,6 +5107,63 @@
     R.chk.gapLine = keyed.length > 2 && f0.length > 2 && f1.length === f0.length && b1 === b0 + 1 && bl.every(function (r) { return r.cells.length === 2 && !!text(r.cells[0]); });
     R.chk.gapSame = screen.length > 2 && cs.length === screen.length && mailed.every(function (m, i) { return m === screen[i]; });
   };
+  // (emailnine, 2026-12-06) a report's own <style> (its snippet's, as int-col-mat's) shapes its tiles on screen, and the mailed ones
+  // follow it: the line it hides stays out, a value whose label it hides stands on the line before with the "(" and ")" the
+  // style writes around it, the Grand Total it hides is not sent, the tiles of a row keep one height (blank lines for
+  // the one whose second line it hides too), and no second host is left. The same style anywhere else on the page, or none:
+  // every line and every tile, letter for letter as before.
+  S.pmsty = async function () {
+    await until(function () { return on() && cards().length > 2; }, 8000); await sleep(400);
+    var C = window.Penumbra.cards, tiles = cards(), n = tiles.length, plain = C.emailHtml({}), copy0 = C.copyHtml({});
+    var F = '#pnbCardsHost .pnb-card-pvfields > ', css = '#pnbCardsHost .pnb-card.is-total { display: none; }\n'
+      + F + 'dt:nth-of-type(1), ' + F + 'dd:nth-of-type(1) { display: none; }\n' + F + 'dt:nth-of-type(3) { display: none; }\n'
+      + F + 'dd:nth-of-type(3)::before { content: "("; } ' + F + 'dd:nth-of-type(3)::after { content: ")"; }\n'
+      + '#pnbCardsHost .pnb-card:nth-child(2) .pnb-card-pvfields > dd:nth-of-type(n+2), #pnbCardsHost .pnb-card:nth-child(2) .pnb-card-pvfields > dt:nth-of-type(n+2) { display: none; }';
+    var st = document.createElement('style'); st.textContent = css;
+    document.head.appendChild(st); await sleep(100);
+    var head = C.emailHtml({});   // in the page's own head: not the report's
+    var out = document.getElementById('reportSnippetOutput'), mine = !out;
+    if (mine) { out = document.createElement('div'); out.id = 'reportSnippetOutput'; document.body.appendChild(out); }
+    out.appendChild(st); await sleep(100);
+    var t0 = tiles[0], lab = qa('.pnb-card-pvfields dt', t0).map(text), val = qa('.pnb-card-pvfields dd', t0).map(text);
+    var shown = tiles.filter(function (c) { return getComputedStyle(c).display !== 'none'; });
+    var html = C.emailHtml({}), m = C.mail(), b = mailBox(html), cs = mailCards(b), hosts = document.querySelectorAll('#pnbCardsHost').length;
+    var rows = cs.map(function (c) { return mhRows(c).map(function (r) { return Array.prototype.map.call(r.cells, text); }); }), r0 = rows[0] || [], r1 = rows[1] || [];
+    R.info.sty = { tiles: n, shown: shown.length, cards: cs.length, labels: lab, vals: val.slice(0, 5), r0: r0.slice(0, 4), r1: r1.slice(0, 5), hosts: hosts, total: m && m.total };
+    R.chk.styTiles = n > 3 && shown.length === n - 1 && cs.length === n - 1 && m.total === n - 1 && cs.every(function (c, k) { return ccTitle(c) === text(q('.pnb-card-title', shown[k])); }) && !/Grand Total/.test(text(b));
+    // a tile has three fields: the first is gone, the second has the third's value beside it
+    R.chk.styLines = lab.length === 3 && r0.length === 1 && r0[0].length === 3 && r0[0][0] === lab[1] && r0[0][1] === val[1] && r0[0][2] === '(' + val[2] + ')';
+    // the second tile shows none: one blank line, so it is as tall as the first
+    R.chk.styHeight = cs.length > 1 && r1.length === r0.length && r1.length === 1 && r1[0].join('').replace(/\u00a0/g, '') === '';
+    R.chk.styClean = hosts === 1 && cards().length === n && !document.querySelector('#pnbCardsHost[hidden]');
+    var cp = C.copyHtml({}), cc = mailCards(mailBox(cp));
+    R.chk.styCopy = cc.length === cs.length && JSON.stringify(cc.map(function (c) { return mhRows(c).length; })) === JSON.stringify(cs.map(function (c) { return mhRows(c).length; }));
+    st.remove(); if (mine) out.remove(); await sleep(50);
+    R.chk.styNone = head === plain && C.emailHtml({}) === plain && C.copyHtml({}) === copy0 && mailCards(mailBox(plain)).length === n;
+  };
+  // (emailnine) a value's data bar (shading's style=bar: a gradient on its cell) goes on the mailed card as the one on screen wears it:
+  // across a field's whole value cell, the field table as wide as the card; behind the words of the title and the big
+  // number; none on a value its highlight hides, and a picture is no bar. A card with none is laid out as before
+  S.cbarm = async function () {
+    await until(function () { return on() && cards().length > 1; }, 8000); await sleep(400);
+    var C = window.Penumbra.cards, rows = pageRows(), G = 'linear-gradient(90deg, rgb(157, 195, 230) 40%, rgba(0, 0, 0, 0) 40%)';
+    var mail = function () { return mailCards(mailBox(C.emailHtml({ size: 'standard' }))); }, plain = mail().map(function (c) { return c.outerHTML; });
+    var bar = function (el) { return !!el && /gradient\(/.test(el.style.backgroundImage) && el.style.backgroundRepeat === 'no-repeat'; };
+    var put = function (tr, col, v) { td(tr, col).style.setProperty('background-image', v); td(tr, col).style.setProperty('background-repeat', 'no-repeat'); };
+    put(rows[0], 'V_DATE', G); put(rows[1], 'V_NAME', G); put(rows[1], 'V_AMOUNT', G);
+    put(rows[2], 'V_DATE', G); mhPaint(td(rows[2], 'V_DATE'), MH_HID, MH_HID); put(rows[3], 'V_DATE', 'url("data:,x")');
+    var cs = mail(), f0 = mhRows(cs[0]), c0 = f0[0] ? f0[0].cells[f0[0].cells.length - 1] : null, o0 = f0[1] ? f0[1].cells[f0[1].cells.length - 1] : null, t0 = f0[0] ? f0[0].closest('table') : null;
+    var ti = cs[1] ? cs[1].firstElementChild.querySelector('span') : null, bg = cs[1] ? cs[1].querySelector('span[style*="font-size:19px"]') : null, f1 = mhRows(cs[1])[0], f2 = mhRows(cs[2])[0], f3 = mhRows(cs[3])[0];
+    R.info.bar = { cards: cs.length, c0: c0 && c0.outerHTML.slice(0, 330), w: t0 && t0.getAttribute('width'), title: ti && ti.getAttribute('style'), big: bg && bg.getAttribute('style'), f2: f2 && f2.outerHTML.slice(0, 300) };
+    R.chk.barField = bar(c0) && c0.getAttribute('width') === '100%' && t0.getAttribute('width') === '100%' && !bar(c0.querySelector('span')) && text(c0) === text(td(rows[0], 'V_DATE')) && !!o0 && !bar(o0) && !o0.hasAttribute('width');
+    R.chk.barWords = bar(ti) && text(ti) === text(td(rows[1], 'V_NAME')) && bar(bg) && text(bg) === text(td(rows[1], 'V_AMOUNT')) && !!f1 && !f1.closest('table').hasAttribute('width');
+    R.chk.barHidden = !!f2 && !/gradient/.test(cs[2].outerHTML) && f2.cells[f2.cells.length - 1].textContent === '\u00a0' && !f2.closest('table').hasAttribute('width');
+    R.chk.barNone = plain.length > 5 && cs.slice(3).every(function (c, k) { return c.outerHTML === plain[k + 3]; });
+    // the card on screen wears the same bar
+    C.redraw(); await sleep(400);
+    R.info.screen = qa('#pnbCardsHost .pnb-card').slice(0, 2).map(function (c) { return qa('[style*="gradient("]', c).length; });
+    R.chk.barScreen = R.info.screen[0] === 1 && R.info.screen[1] === 2;
+  };
   // (pvcopy) every tile the pivot shows, past Show more (1,003 rows, 1,000 drawn): 1,004 cards, the Grand Total last
   S.pcopymore = async function () {
     await until(function () { return on() && cards().length > 1000; }, 20000); await sleep(400);
@@ -5590,6 +5680,223 @@
   S.pvwmail2 = async function () {
     var o = await wmMail(2);
     R.chk.tileSameSkip = o.want.filter(Boolean).length > 1 && o.cs.length > 2 && o.cs.every(function (c) { return !wmBarLine(c); });
+  };
+  // (2026-12-06, menumark; the user: "ok, now mark the right-click menus too") the cards' menus are the table's, rewritten on
+  // the way: the words ("field"), Hide this field and Show only this field (the card layout's), the sorts' names, the card's own
+  // items. What a View Option takes from a viewer there must be what an editor sees marked, as over the table (the kit, uhKit:
+  // the colmenu suite's).
+  function closeMenu() { if (window.Penumbra.colMenu.isOpen()) window.Penumbra.colMenu.close(); }
+  function panelsAll() { return qa('#pnbHeadMenu, .pnb-hm-sub'); }
+  // (2026-12-06, menumark) The editor's markers against what a viewer is left with, menu by menu. walk(open): every item of
+  // the menu open() draws and of every list it opens (Column stats aside), by its path. place(name, open, o): the same menu
+  // as a viewer with every option on, as a viewer with one off (the page's own switches: main.js applyUserViewRestrictions)
+  // and as an editor with that option's box unticked. What the option takes from the viewer must be exactly what the editor
+  // sees marked, with nothing else about the menu changed. tally(): a check per option over every place (uhGrouping...).
+  // R: where the checks (R.chk) and what was seen (R.info) go.
+  function uhKit(R) {
+    // option: its View Options box, the class a viewer's page wears, the toolbar button it hides, the viewer's flag
+    var OPT = {
+      columns: ['viewOptionColumns', null, null, '_penumbraHideColumns'], calc: ['viewOptionCalcColumns', null, null, '_penumbraHideCalcColumns'],
+      opts: ['viewOptionColOptions', null, null, '_penumbraHideColOptions'], grouping: ['viewOptionGrouping', 'restrict-grouping', 'groupTableBtn'],
+      clipboard: ['viewOptionClipboard', 'restrict-clipboard', 'copyActionsBtn'], viz: ['viewOptionViz', 'restrict-viz', 'visualizeBtn'],
+      pivot: ['viewOptionPivot', 'restrict-pivot', 'pivotBtn'], snapshots: ['viewOptionSnapshots', 'restrict-snapshots', 'snapshotBtn'],
+      'export': ['viewOptionExport', 'restrict-export', 'downloadBtn'], search: ['viewOptionSearch', 'restrict-search', null], email: ['viewOptionEmail', null, 'emailTableBtn']
+    };
+    var NOTE = 'EDITORS ONLY', SUF = ' (hidden from viewers)', K = { OPT: OPT, bad: {}, marks: {}, places: 0, walks: 0, ms: 0, made: [] };
+    var admin0 = window.penumbra_vars.isAdmin, flags0 = {}, boxes0 = {};
+    function el(id) { return document.getElementById(id); }
+    // the page this suite draws has no toolbar and no View Options: a button and a box for each option, as a report has them
+    Object.keys(OPT).forEach(function (w) {
+      var o = OPT[w], b, c = el(o[0]);
+      if (!c) { c = document.createElement('input'); c.type = 'checkbox'; c.id = o[0]; c.style.display = 'none'; document.body.appendChild(c); K.made.push(c); }
+      boxes0[o[0]] = c.checked; c.checked = true;
+      if (o[2]) {
+        b = el(o[2]);
+        if (!b) { b = document.createElement('span'); b.id = o[2]; document.body.appendChild(b); K.made.push(b); }
+        if (!jQuery(b).is(':visible')) { document.body.appendChild(b); b.style.cssText = 'display:inline-block;width:20px;height:20px;'; }
+      }
+      if (o[3]) { flags0[o[3]] = window[o[3]]; window[o[3]] = false; }
+    });
+    K.REST = ['snapshots', 'export', 'search', 'email'];   // no menu in this suite asks about these: off together
+    K.as = function (who, w) {
+      window.penumbra_vars.isAdmin = who === 'editor';
+      Object.keys(OPT).forEach(function (k) {
+        var o = OPT[k], off = w === 'boxes' || k === w || (w === 'rest' && K.REST.indexOf(k) >= 0), view = off && who !== 'editor' && w !== 'boxes';
+        el(o[0]).checked = !off;
+        if (o[1]) { document.body.classList.toggle(o[1], view); }
+        if (o[2]) { el(o[2]).style.display = view ? 'none' : 'inline-block'; }
+        if (o[3]) { window[o[3]] = view; }
+      });
+    };
+    K.options = function () { return Object.keys(OPT).filter(function (k) { return K.REST.indexOf(k) < 0; }).concat(K.REST.length ? ['rest'] : []); };
+    K.restore = function () {
+      K.as('editor', null);
+      window.penumbra_vars.isAdmin = admin0;
+      Object.keys(flags0).forEach(function (f) { window[f] = flags0[f]; });
+      Object.keys(boxes0).forEach(function (b) { if (el(b)) { el(b).checked = boxes0[b]; } });
+      K.made.forEach(function (n) { if (n.parentNode) { n.parentNode.removeChild(n); } });
+    };
+    K.read = function (e, path) {
+      var l = e.querySelector('.pnb-hm-label'), cs = l ? getComputedStyle(l) : null;
+      // (the item a list opens on has the focus: jQuery UI's tooltip holds its title, and it is filled, its label in the row's colour)
+      return { p: path + e.getAttribute('data-act'), m: e.classList.contains('pnb-user-hidden'), t: e.getAttribute('title') || jQuery(e).data('ui-tooltip-title') || '', a: e.getAttribute('aria-label') || '',
+               l: l ? l.textContent : '', off: e.getAttribute('aria-disabled') === 'true', dash: !!cs && /underline/.test(cs.textDecorationLine) && cs.textDecorationStyle === 'dashed',
+               c: (cs && document.activeElement !== e) ? cs.color : null };
+    };
+    // the table's rows past the first few go (the menus read the data, not them): a walk lays the page out again at each list
+    // it opens, and draws in a seventh of the time
+    K.thin = function (n) {
+      Array.prototype.forEach.call(document.querySelectorAll('#resultsTable > tbody, #groupedResultsContainer .group-content > table > tbody'), function (b) {
+        Array.prototype.slice.call(b.rows).filter(function (r) { return r.style.display !== 'none'; }).slice(n).forEach(function (r) { r.parentNode.removeChild(r); });
+      });
+    };
+    K.walk = function (open) {
+      var out = [], t0 = performance.now();
+      closeMenu(); open();
+      (function rec(depth, path) {
+        var p = panelsAll()[depth];
+        if (!p) { return; }
+        Array.prototype.filter.call(p.querySelectorAll('.pnb-hm-item'), function (e) { return e.getClientRects().length > 0; }).forEach(function (e) {
+          var x = K.read(e, path), act = e.getAttribute('data-act');
+          out.push(x);
+          if (e.hasAttribute('aria-expanded') && !x.off && !/^(bdStats|stats|neststats-\d+)$/.test(act)) { e.click(); rec(depth + 1, x.p + '>'); }
+        });
+      })(0, '');
+      closeMenu();
+      K.walks++; K.ms += performance.now() - t0;
+      return out;
+    };
+    // the same item in another place: Adjust <value>... leaves the Calculated column list for the top of the menu when that list
+    // goes; Copy and Filter are lists only while two items or more are in them
+    var BUNDLE = /^(copyMenu|filterMenu)$/;
+    function key(x) { return x.p.replace(/^calc>(?=calcAdj)/, '').replace(/^(copyMenu|filterMenu)>/, ''); }
+    function keys(w) { return w.filter(function (x) { return !BUNDLE.test(x.p); }).map(key); }
+    function minus(a, b) { return a.filter(function (x, i) { return b.indexOf(x) < 0 && a.indexOf(x) === i; }).sort(); }
+    K.place = async function (name, open) {
+      await sleep(0);
+      K.as('viewer', null); var v1 = keys(K.walk(open));
+      K.as('editor', null); var e1 = K.walk(open);
+      var info = { n: v1.length, plain: e1.filter(function (x) { return x.m; }).map(key) }, bad = [];
+      // every box unticked on a page that is no editor's, with nothing of its own closed: no mark
+      K.as('viewer', 'boxes'); info.viewer = K.walk(open).filter(function (x) { return x.m; }).map(key);
+      if (info.viewer.length) { bad.push('a viewer sees marks: ' + info.viewer.join(' ')); }
+      if (!v1.length) { bad.push('no menu'); }
+      if (info.plain.length) { bad.push('marked with every box ticked: ' + info.plain.join(' ')); }
+      // an editor's own items (none so far): a viewer has them in no case, and no option marks them
+      info.editorOnly = minus(keys(e1), v1);
+      var ws = K.options();
+      for (var i = 0; i < ws.length; i++) { await sleep(0); one(ws[i]); }
+      function one(w) {
+        K.as('viewer', w); var v = K.walk(open);
+        K.as('editor', w); var e = K.walk(open);
+        var lost = minus(v1, keys(v)), mk = minus(keys(e.filter(function (x) { return x.m; })), []), b = [];
+        if (lost.join() !== mk.join()) { b.push('not marked: [' + minus(lost, mk).join(' ') + '] marked, but viewers keep it: [' + minus(mk, lost).join(' ') + ']'); }
+        if (e.map(function (x) { return x.p + '|' + x.l; }).join('\n') !== e1.map(function (x) { return x.p + '|' + x.l; }).join('\n')) { b.push('the editor\'s menu changed'); }
+        e.forEach(function (x, i) {
+          var y = e1[i];
+          if (!y || y.p !== x.p) { return; }
+          if (!x.m) { if (x.t !== y.t || x.a !== y.a || x.dash) { b.push('plain but changed: ' + x.p); } return; }
+          if (BUNDLE.test(x.p)) { b.push('a list marked that viewers keep an item of: ' + x.p); }
+          if (x.t.indexOf(y.t ? y.t + ' -- ' + NOTE : NOTE) !== 0) { b.push('tooltip: ' + x.p + ' ' + JSON.stringify(x.t)); }
+          if (x.t.split(NOTE).length !== 2) { b.push('the note more than once: ' + x.p); }
+          if (x.a !== (y.a || y.l) + SUF) { b.push('name: ' + x.p + ' ' + JSON.stringify(x.a)); }
+          if (!x.dash || (x.c !== null && x.c === y.c)) { b.push('look: ' + x.p + ' ' + x.c); }
+        });
+        if (mk.length) { K.marks[w] = (K.marks[w] || []).concat(mk.map(function (k) { return name + ':' + k; })); }
+        info[w] = mk.join(' ');
+        if (b.length) { K.bad[w] = (K.bad[w] || []).concat(b.map(function (t) { return name + ': ' + t; })); }
+      }
+      if (bad.length) { K.bad.all = (K.bad.all || []).concat(bad.map(function (t) { return name + ': ' + t; })); }
+      K.places++;
+      (R.info.uh = R.info.uh || {})[name] = info;
+      K.as('editor', null);
+    };
+    // must: option -> paths that have to be among its marks (place:path), so that no check passes on an empty menu
+    K.tally = function (must) {
+      R.info.uhBad = K.bad; R.info.uhCost = { places: K.places, walks: K.walks, ms: Math.round(K.ms) };
+      R.chk.uhPlain = !K.bad.all;
+      K.options().forEach(function (w) {
+        var nm = 'uh' + w.charAt(0).toUpperCase() + w.slice(1), got = K.marks[w] || [], miss = (must[w] || []).filter(function (p) { return got.indexOf(p) < 0; });
+        if (miss.length) { (R.info.uhMiss = R.info.uhMiss || {})[w] = miss; }
+        // an option named by no list takes nothing from any menu here, and marks nothing
+        R.chk[nm] = !K.bad[w] && !miss.length && (must[w] ? got.length > 0 : got.length === 0);
+      });
+    };
+    return K;
+  }
+  function card0() { return cards()[0]; }
+  function part(sel, from) { return function () { var e = q(sel, from ? from() : card0()); if (e) rclick(e); }; }
+  function white(f) { return function () { var c = f ? f() : card0(); if (c) rclickWhite(c); }; }
+  // a few rows a page (K.thin): the cards follow; the menus read the data, not the rows
+  async function fewCards(K, n, ok) { K.thin(n); await until(ok, 6000); await sleep(300); }
+  // the window's body past its fields: the card's own menu there
+  function detWhite() { var b = q('#pnbCardDetails .pnb-cdet-body'), r = b.getBoundingClientRect(); rclick(b, { x: r.right - 6, y: r.bottom - 6 }); }
+  S.cmark = async function () {
+    await until(function () { return on() && cards().length > 0; }, 8000);
+    var K = uhKit(R);
+    try {
+      await fewCards(K, 6, function () { return cards().length === 6; });
+      R.info.n = cards().length; R.info.slots = slots();
+      await K.place('value', part('.pnb-card-pill[data-col="V_STATUS"]'));
+      await K.place('num', part('.pnb-card-val[data-col="V_AMOUNT"], [data-col="V_AMOUNT"]'));
+      await K.place('date', part('[data-col="V_DATE"]'));
+      await K.place('label', part('dt[data-colhead]'));
+      await K.place('white', white());
+      await K.place('gap', function () { var h = host(), r = h.getBoundingClientRect(); rclick(q('.pnb-cards-grid', h) || h, { x: r.right - 4, y: r.bottom - 4 }); });
+      C().openDetails(card0()); await until(detOpen, 3000); await sleep(200);
+      await K.place('detValue', part('.pnb-card-val[data-col="V_DATE"], dd[data-col="V_DATE"]', det));
+      await K.place('detLabel', part('dt[data-colhead]', det));
+      await K.place('detWhite', detWhite);
+      C().closeDetails(); await sleep(150);
+    } finally { K.restore(); }
+    K.tally({'columns': ['value:hide', 'value:show', 'value:show>only', 'value:move>move-left', 'num:hide', 'label:hide', 'detValue:hide', 'detLabel:show>only'], 'calc': ['value:calc', 'value:calc>calc-left', 'label:calc', 'detLabel:calc>calc-end'], 'opts': ['value:options', 'value:clickFilter', 'label:options', 'detValue:options'], 'grouping': ['value:groupBy', 'value:groupCustom', 'date:groupByList', 'detLabel:groupBy'], 'clipboard': ['value:copy', 'value:copy>copy-comma', 'label:copy', 'detValue:copy'], 'viz': ['num:chartByList', 'date:chartByList', 'detValue:chartByList']});
+    R.chk.uhPlaces = K.places === 9;
+  };
+  // grouped: the List layout's list and its cards, then Stacked bands, then a Board's lanes
+  S.ggmark = async function () {
+    await until(function () { return on() && cards().length > 0; }, 10000);
+    var K = uhKit(R);
+    function ready() { return cards().length > 0; }
+    try {
+      K.thin(3); await sleep(900);
+      R.info.n = [cards().length];
+      await K.place('listRow', function () { var it = q('#pnbGroupList .pnb-gl-item'); if (it) rclick(it); });
+      await K.place('listValue', part('[data-col="V_NAME"], .pnb-card-val[data-col]'));
+      window.Penumbra.groupMenu.layout('stacked', null); await until(function () { return layoutNow() === 'stacked' && grps().length > 0 && ready(); }, 8000); await sleep(500);
+      var ex = q('#expandAllGroups'); if (ex) { ex.click(); await until(ready, 5000); await sleep(400); }
+      K.thin(3); await sleep(900);
+      R.info.n.push(cards().length);
+      await K.place('band', function () { rclick(tog(0)); });
+      await K.place('bandValue', part('[data-col="V_NAME"], .pnb-card-val[data-col]'));
+      await K.place('bandWhite', white());
+      window.Penumbra.groupMenu.layout('board', null); await until(function () { return C().board().on && lanes().length > 0 && ready(); }, 8000); await sleep(700);
+      K.thin(3); await sleep(900);
+      R.info.n.push(cards().length);
+      await K.place('lane', function () { var h = q('.pnb-cards-grphead', lanes()[0]); if (h) rclick(q('.pnb-cards-grptoggle', h) || h); });
+      await K.place('laneValue', part('[data-col="V_NAME"], .pnb-card-val[data-col]'));
+      await K.place('laneWhite', white());
+    } finally { K.restore(); }
+    K.tally({'columns': ['listValue:hide', 'bandValue:hide', 'laneValue:hide', 'laneValue:show>only'], 'calc': ['listValue:calc', 'bandValue:calc', 'laneValue:calc>calc-right'], 'opts': ['listValue:options', 'bandValue:clickFilter', 'laneValue:options'], 'grouping': ['listRow:gBy', 'listRow:gConfigure', 'listRow:gSort', 'listRow:gUngroup', 'listValue:gConfigure', 'listValue:ungroup', 'band:gAdd', 'band:gConfigure', 'band:gUngroup', 'bandValue:ungroup', 'lane:gConfigure', 'lane:gUngroup', 'laneValue:ungroup', 'laneWhite:gConfigure', 'laneWhite:gSort', 'laneWhite:ungroup'], 'clipboard': ['listValue:copy', 'bandValue:copy', 'laneValue:copy']});
+    R.chk.uhPlaces = K.places === 8;
+  };
+  // a pivot's tiles: a value, the row label, the tile's white space, the total, the tile's window
+  S.pmark = async function () {
+    await until(function () { return on() && cards().length > 0 && C().state() && C().state().pivot === true; }, 8000);
+    var K = uhKit(R);
+    function tile() { return cards().filter(function (c) { return !c.classList.contains('is-total'); })[0]; }
+    function total() { return cards().filter(function (c) { return c.classList.contains('is-total'); })[0]; }
+    try {
+      await K.place('tileValue', part('.pnb-card-pvfields dd[data-pvc]', tile));
+      await K.place('tileTitle', part('.pnb-card-title', tile));
+      await K.place('tileWhite', white(tile));
+      await K.place('total', part('.pnb-card-title', total));
+      C().openDetails(tile()); await until(detOpen, 3000); await sleep(200);
+      await K.place('detTile', part('.pnb-card-val[data-pvc]', det));
+      await K.place('detWhite', detWhite);
+      C().closeDetails(); await sleep(150);
+    } finally { K.restore(); }
+    K.tally({'pivot': ['tileValue:pvEdit', 'tileValue:pvExit', 'tileValue:pvFormat', 'tileTitle:pvEdit', 'tileTitle:pvLayout', 'tileWhite:pvExit', 'detTile:pvEdit', 'detWhite:pvExit']});
+    R.chk.uhPlaces = K.places === 6;
   };
   try { await boot(); if (S[SCN]) await S[SCN](); else throw new Error('no scenario ' + SCN); }
     catch (e) { R.fail = String(e && e.stack || e); }

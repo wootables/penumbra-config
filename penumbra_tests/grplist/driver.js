@@ -871,17 +871,28 @@
       var vths = visHeads(t), cut = cutHeads(vths), hash = vths.filter(function (h) { return h.getAttribute('data-colname') === '#'; })[0];
       R.chk.headsFit = vths.length > 0 && cut.length === 0 && !!hash && hash.getBoundingClientRect().width >= 40;
       R.info.cut = cut; R.info.hashW = hash && hash.getBoundingClientRect().width;
-      // stackfit3: the body ResizeObserver now syncs in Stacked too - one sync, with the
-      // style invalidated first (a real resize), stays cheap
-      var t0 = performance.now();
-      for (var k = 0; k < 30; k++) { document.body.style.paddingBottom = (k % 2) + 'px'; window.Penumbra.groupList.sync(); }
-      var per = (performance.now() - t0) / 30; document.body.style.paddingBottom = '';
-      R.chk.syncCheap = per < 4;
       $(ws[1].querySelector(':scope > .group-header')).trigger('click'); await sleep(200); await frames(3);
       var t2 = content(ws[1]).querySelector(':scope > table');
       var tw = t.getBoundingClientRect().width, tw2 = t2.getBoundingClientRect().width;
       // wider than the box by more than its vertical scrollbar, and the same in both groups
       R.chk.aligned = tw > c.clientWidth + 40 && Math.abs(tw - tw2) <= 1;
+      // stackfit3: the body ResizeObserver now syncs in Stacked too - one sync, with the
+      // style invalidated first (a real resize), stays cheap. (2026-12-06) That was "under 4 ms", and 3.4 to 5.9 ms is what this
+      // page's own layout takes with no sync at all, so the machine decided. Now what the sync ADDS, with two groups open: less
+      // than one more layout of the same page (timed in turns with it, the best turn of each: a busy moment hits both), nothing
+      // written when nothing changed, and one group's headings read, not every group's
+      var sync = window.Penumbra.groupList.sync, heads = visHeads(t).length, reads = 0, SY = { plain: 1e9, sync: 1e9 };
+      function turn(fn) { var s0 = performance.now(); for (var k = 0; k < 30; k++) { document.body.style.paddingBottom = (k % 2) + 'px'; fn(); } return (performance.now() - s0) / 30; }
+      for (var q = 0; q < 10; q++) { SY.plain = Math.min(SY.plain, turn(function () { return t.getClientRects().length; })); SY.sync = Math.min(SY.sync, turn(sync)); }
+      document.body.style.paddingBottom = ''; await frames(3);
+      var EP = Element.prototype, gcs = window.getComputedStyle, gcr = EP.getClientRects, gbr = EP.getBoundingClientRect, mo = new MutationObserver(function () { });
+      window.getComputedStyle = function () { reads++; return gcs.apply(window, arguments); };
+      EP.getClientRects = function () { reads++; return gcr.apply(this, arguments); }; EP.getBoundingClientRect = function () { reads++; return gbr.apply(this, arguments); };
+      mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+      try { for (var k = 0; k < 10; k++) { sync(); } } finally { window.getComputedStyle = gcs; EP.getClientRects = gcr; EP.getBoundingClientRect = gbr; }
+      SY.writes = mo.takeRecords().length; mo.disconnect();
+      SY.reads = reads / 10; SY.heads = heads; SY.plain = +SY.plain.toFixed(2); SY.sync = +SY.sync.toFixed(2);
+      R.chk.syncCheap = heads > 10 && SY.sync < 2 * SY.plain && SY.writes === 0 && SY.reads > heads && SY.reads <= 4 * heads;
       // a bigger font needs more width: re-measured on the density change
       HC.applyDensity('easy-read'); await sleep(300); await frames(4);
       var wE = ruleW();
@@ -900,7 +911,7 @@
       var wOpen = ruleW();
       await setLayout('list'); await frames(3);
       R.chk.listOwns = wOpen > 0 && rule() === '';
-      R.info = { syncMs: Math.round(per * 100) / 100, sw: c.scrollWidth, cw: c.clientWidth, w0: w0, wE: wE, tw: tw, tw2: tw2, rule: rule().slice(0, 200) };
+      R.info = { sync: SY, sw: c.scrollWidth, cw: c.clientWidth, w0: w0, wE: wE, tw: tw, tw2: tw2, rule: rule().slice(0, 200) };
     },
     // Stacked, the default columns: the need is under the box, so the table still fits
     // it edge to edge - no sideways scroll (stackfit).
@@ -1191,6 +1202,31 @@
       R.chk.rows = !!c0 && c0.rows.length > lv.length && JSON.stringify(c0.rows) === JSON.stringify(cat) && c0.head.length > 3
         && JSON.stringify(c0.head) === JSON.stringify(st[0] ? st[0].head : null);
       R.info.stacked = { cards: ms.length, withTable: st.length, rows: cat.length };
+    },
+    // emailnine (2026-12-06): Hide Empty Columns hides a column of the selected outer group (V_DATE, emptied in its rows): its total
+    // stays, one cell under each heading that shows. The total came with a cell for the hidden heading too, and the list draws none
+    // that does not match its headings: it was gone, on the screen only (the email had its own way around it: emailfix A6)
+    nempty: async function () {
+      var t0 = top()[1], p0 = t0.getAttribute('data-group-path'), name = bandOf(t0).name;   // (the first is the blank one)
+      itemOf(p0).querySelector('.pnb-gl-name').click(); await sleep(150); await frames(4);
+      var pt = function () { return content(t0).querySelector(':scope > .pnb-gl-ptotal'); };
+      var heads = function () { return Array.prototype.filter.call(leavesOf(t0)[0].querySelectorAll(':scope > .group-content > table > thead > tr:first-child > th'), function (th) { return getComputedStyle(th).display !== 'none'; }); };
+      var cells = function () { var p = pt(); return p ? Array.prototype.slice.call(p.querySelectorAll(':scope > .pnb-gl-ptcell')) : []; };
+      // each cell under its own heading, and what the total says by heading
+      var lined = function () { var h = heads(), c = cells(); return c.length > 1 && c.length === h.length && c.every(function (x, i) { return Math.abs(x.getBoundingClientRect().left - h[i].getBoundingClientRect().left) < 1.5; }); };
+      var said = function () { var h = heads(), o = {}; ptotalTexts(t0).forEach(function (s, i) { if (s && h[i]) { o[h[i].getAttribute('data-colname') || '#'] = s; } }); return o; };
+      var h0 = heads().length, s0 = said(), M = HC.getMaster(), emptied = 0;
+      R.chk.before = selected() === t0 && lined() && /\d/.test(s0.V_AMOUNT || '');
+      M.forEach(function (m) { if (String(m.get('H_GROUP')) === name) { m.set('V_DATE', ''); emptied++; } });
+      window.Penumbra.naCols.set('blank'); await sleep(150); await frames(5);
+      var s1 = said(), h1 = heads();
+      R.info = { name: name, emptied: emptied, heads: [h0, h1.length], cells: cells().length, said: [s0, s1] };
+      R.chk.hides = emptied > 3 && h1.length === h0 - 1 && !h1.some(function (th) { return th.getAttribute('data-colname') === 'V_DATE'; });
+      R.chk.total = !!pt() && pt().getClientRects().length > 0 && lined() && s1.V_AMOUNT === s0.V_AMOUNT;
+      var c0 = mailCards(HC.getExportData('html').content).filter(function (c) { return c.table; })[0];
+      R.chk.mail = !!c0 && c0.feet.length === 1 && c0.feet[0].length === c0.head.length && JSON.stringify(c0.feet[0]) === JSON.stringify(ptotalTexts(t0));
+      window.Penumbra.naCols.set(null); await sleep(150); await frames(5);
+      R.chk.back = heads().length === h0 && lined() && said().V_AMOUNT === s0.V_AMOUNT;
     },
     // glpath (2026-10-14): every card is titled with the groups it sits in, as the List crumb and the PDF
     // titles are - a nested group selected in List (its own card), the header-only cards, and all of Stacked

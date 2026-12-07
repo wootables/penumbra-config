@@ -52,8 +52,8 @@
       rclick(fth('V_AMOUNT')); await sleep(200);
       var o1 = itemOf('options'), t1 = o1 ? (o1.getAttribute('title') || '') : '';
       R.info.amount = { title: t1, aria: o1 && o1.getAttribute('aria-label') };
-      R.chk.dotOn = !!o1 && !!o1.querySelector('.pnb-hm-dot') && /Set on this column:\n• Format: Currency/.test(t1)
-        && /^Format, summary, shading, filter and links/.test(t1) && (o1.getAttribute('aria-label') || '') === 'Column options..., 1 set';
+      R.chk.dotOn = !!o1 && !!o1.querySelector('.pnb-hm-dot') && /^Format, summary, shading, filter and links -- Set on this column:\n• Format: Currency/.test(t1)
+        && (o1.getAttribute('aria-label') || '') === 'Column options..., 1 set';
       // the dot sits after the words, before any note
       var kids = o1 ? Array.prototype.map.call(o1.children, function (c) { return c.className; }) : [];
       R.chk.dotPlace = kids.indexOf('pnb-hm-dot') === kids.indexOf('pnb-hm-label') + 1;

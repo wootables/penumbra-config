@@ -106,10 +106,17 @@ def read_b(p): return open(p, 'rb').read().decode('utf-8', 'surrogateescape')
 # nested PDF tables' `foot` differed from this suite's baseline for that reason alone.
 _GL_OLD = '        // Hoisted out of the per-group loop: this is a document-scoped :first\r\n        // query whose result is identical for every group (headers are uniform),\r\n        // and it was re-run once per wrapper. 2026-08-01\r\n        const visibleColumnOrder = $("#groupedResultsContainer .group-wrapper:first th[data-colname]:not([style*=\'display: none\'])").map(function () {\r\n'
 _GL_NEW = '        // Hoisted out of the per-group loop: this is a document-scoped :first\r\n        // query whose result is identical for every group (headers are uniform),\r\n        // and it was re-run once per wrapper. 2026-08-01\r\n        // The first INNERMOST group\'s OWN heading row (2026-10-03, grplist): with\r\n        // nesting, .group-wrapper:first is an outer band, and every th below it -\r\n        // each of its inner groups\' headings - came back, so each footer got one\r\n        // cell per column PER inner group (3 groups x 7 columns = 21 cells), and\r\n        // the fixed-layout table made room for all 21: the real columns shrank\r\n        // into about half the width, the rest an empty footer.\r\n        const visibleColumnOrder = $("#groupedResultsContainer .group-wrapper.group-leaf:first > .group-content > table > thead > tr > th[data-colname]:not([style*=\'display: none\'])").map(function () {\r\n'
-BASELINE_FIXES = [('grplist-footer', _GL_OLD, _GL_NEW)]
+# emailplus (2026-12-06, 198fa4b): the email's group bands name the screen's font (Outlook drew the group names in Times New Roman).
+# Three places in the baseline: where the font is read, and the two cells of a band.
+_BF_VAR = "var _emailBandFont = String(window.getComputedStyle($sourceContainer[0]).fontFamily || 'Verdana, sans-serif').replace(/\"/g, \"'\");"
+_BF_EACH = "            $sourceContainer.find('.group-wrapper.group-leaf').not('.search-hidden').each(function () {"
+BASELINE_FIXES = [('grplist-footer', _GL_OLD, _GL_NEW),
+                  ('emailplus-font', _BF_EACH, '            ' + _BF_VAR + '\r\n' + _BF_EACH, _BF_VAR),
+                  ('emailplus-left', "'vertical-align': 'middle' }).html(leftHtml);", "'vertical-align': 'middle', 'font-family': _emailBandFont }).html(leftHtml);"),
+                  ('emailplus-right', "'vertical-align': 'middle' }).html(rightHtml);", "'vertical-align': 'middle', 'font-family': _emailBandFont }).html(rightHtml);")]
 def fix_baseline(base_text, cand_text):
-    for name, old, new in BASELINE_FIXES:
-        if new in cand_text and base_text.count(old) == 1:
+    for name, old, new, *mark in BASELINE_FIXES:   # mark: what stands for the change in the candidate, when that is not `new`
+        if (mark[0] if mark else new) in cand_text and base_text.count(old) == 1:
             base_text = base_text.replace(old, new)
             print('  baseline carries the later fix: %s' % name)
     return base_text

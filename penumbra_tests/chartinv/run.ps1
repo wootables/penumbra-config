@@ -28,6 +28,9 @@
 #      notes; the row breakdown's headers are tab stops Enter / Space sort (aria-sort).
 #      49 asserts. Live main.js (control): 14 FAIL; no item-4 code: 14 FAIL; no item-3 code: 12 FAIL;
 #      no keyboard placement of a point's submenu (_ctxPlaceSubmenu): 4 FAIL.
+#   M  MARKERS (2026-12-06, menumark). What a View Option (Visualizations, Clipboard, Export) takes out of a viewer's
+#      chart menu is what an editor sees marked "hidden from viewers", from the right-click and from the cog. Live main.js
+#      before menumark: 4 FAIL (the Data row, with Clipboard and Export both off).
 #   E  (export) writes vischarts/fixture_alltypes_*; vischarts section T then
 #      renders every type in an email (run test_vischarts.php after this).
 #

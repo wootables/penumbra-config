@@ -25,8 +25,10 @@
 #   W12 the Custom Code reference keeps its API words with "(the filter box)"
 #   S0  sanity: every file is there (holds in --control too)
 #
-#   py -3 run.py                      the kit's stage\                 EXPECTED: GREEN
-#   py -3 run.py --app DIR            another copy in the app layout (e.g. the live webroot after the deploy)
+#   py -3 run.py                      the LIVE webroot                 EXPECTED: GREEN
+#   py -3 run.py --app DIR            another copy in the app layout (a stage; the kit's own stage\ is the result of 2026-10-19)
+#   (2026-12-06) A plain run read the kit's stage\ until then: a frozen copy, so its GREEN said nothing about live, where W1, W6 and W9
+#   had been red for weeks. W1 and W9 had gone out of date (see them); W6 had caught two real ones in the help.
 #   py -3 run.py --control            the kit's orig\ (before the rename): every W check RED
 #   py -3 run.py --mutant NAME / --mutants
 # =============================================================================
@@ -63,8 +65,11 @@ BOX = re.compile(r'(?i)\b(search (?:box|bar|filter|syntax|grammar)(?:es)?|visual
 # name: (file, old, new, the checks that MUST go red). Each old must occur exactly once in the stage.
 MUTANTS = {
     'idxlabel':   ('index.php', 'aria-label="Filter report table"', 'aria-label="Search report table"', ['W1']),
-    'schedlabel': ('index.php', '>Apply Filter: <span class="tab-help-icon" data-target="#searchFilterHelpLightbox" title="Help: Apply Filter Syntax">',
-                   '>Search Filter: <span class="tab-help-icon" data-target="#searchFilterHelpLightbox" title="Help: Search Filter Syntax">', ['W1']),
+    'schedlabel': ('index.php', '>Apply Filter: <span class="tab-help-icon" data-target="#searchFilterHelpLightbox" data-hcard-title="Apply Filter"',
+                   '>Search Filter: <span class="tab-help-icon" data-target="#searchFilterHelpLightbox" data-hcard-title="Search Filter"', ['W1']),
+    'schedcard':  ('index.php', "(the email and its attachments, a snapshot, files), in the syntax of the report's filter box:",
+                   "(the email and its attachments, a snapshot, files), in the syntax of the report's search box:", ['W1']),
+    'printrows':  ('help/topics/downloadHelpLightbox.php', '<code># 1-200</code> in the filter box', '<code># 1-200</code> in the search box', ['W1', 'W6']),
     # the user's scope (10-19): the scheduler's own run / clear and the dashboard's own words stay as they were
     'schedkeep':  ('index.php', 'id="schedSearchPlay" title="(Enter) Run search"', 'id="schedSearchPlay" title="(Enter) Apply the filter"', ['W1']),
     'dashkeep':   ('js/penumbra_dashboard.js', "searchHelpLightbox: 'Search help' };", "searchHelpLightbox: 'Filter help' };", ['W11']),
@@ -80,6 +85,8 @@ MUTANTS = {
     'tipsweep':   ('help/tips/viz-tips-storage.php', 'Same syntax as the main filter box.', 'Same syntax as the main search bar.', ['W6']),
     'colmenu':    ('js/penumbra_colmenu.js', "(p.rows === 1 ? ' row' : ' rows') + ' the filter keeps' });", "(p.rows === 1 ? ' row' : ' rows') + ' the search keeps' });", ['W7']),
     'runner':     ('schedule_runner.php', '$linkText = "View this report for the interactive pivot view with sorting and filtering.";', '$linkText = "View this report for the interactive pivot view with sorting and search.";', ['W9']),
+    'journalmsg': ('manage_journal.php', "if (count($values) > JOURNAL_BULK_MAX_ROWS) {\n            http_response_code(400);\n            echo json_encode(array('status' => 'error', 'message' => 'Too many rows in one request (max ' . JOURNAL_BULK_MAX_ROWS . '). Narrow the view with a filter first.'));",
+                   "if (count($values) > JOURNAL_BULK_MAX_ROWS) {\n            http_response_code(400);\n            echo json_encode(array('status' => 'error', 'message' => 'Too many rows in one request (max ' . JOURNAL_BULK_MAX_ROWS . '). Narrow the view with the search box first.'));", ['W9']),
     'aiprompt':   ('ai_system_prompt.php', 'SECTION 3: FILTER BOX SYNTAX', 'SECTION 3: SEARCH BOX SYNTAX', ['W10']),
     'dashtitle':  ('js/penumbra_dashboard.js', 'title="Visual Filter Builder: compose the filter from conditions', 'title="Visual Search Builder: compose the filter from conditions', ['W11', 'W7']),
     'refnote':    ('help/topics/optionsHelpLightbox.php', 'puts VALUE in the search box (the filter box) and filters the table', 'puts VALUE in the search box and filters the table', ['W12']),
@@ -147,16 +154,21 @@ def checks(T, helps):
     need = ['aria-label="Filter report table"', 'role="search" aria-label="Filter the report"', 'placeholder="Double click here or begin typing to filter"',
             'id="tableSearchPlay" title="(Enter) Apply the filter"', 'id="clearTableSearch" title="Clear the filter">&times;',
             'title="Visual Filter Builder (/)"', 'title="Visual Filter Builder" role="button"', 'title="(Alt+Down) Show the columns and saved filters" aria-label="Show the columns and saved filters"',
-            '>Apply Filter: <span class="tab-help-icon" data-target="#searchFilterHelpLightbox" title="Help: Apply Filter Syntax">',
             'id="schedSearchPlay" title="(Enter) Run search"', 'id="clearSchedSearch" title="Clear search">&times;',
             '<strong>Filter Bar</strong><small>Show the filter box above the table.</small>', '<h3>No rows match your filter</h3>',
-            '<h3 style="margin-top: 0;">Filter Mismatch</h3>', 'the Visual Filter Builder, <code># 1-200</code> in the filter box']
+            '<h3 style="margin-top: 0;">Filter Mismatch</h3>']
     gone = ['Search report table', 'aria-label="Search the report"', 'id="tableSearchPlay" title="(Enter) Run search"', 'id="clearTableSearch" title="Clear search"',
             'title="Visual Search Builder', 'Open the Visual Search Builder', 'saved searches"', 'Search Filter Syntax', '>Search Filter: <', '<strong>Search Bar</strong>',
             'No rows match your search', 'Search Filter Mismatch', '>Visual Search Builder</a>']
     counts = idx.count('aria-label="Open the Visual Filter Builder"') == 2
+    # (2026-12-06) the scheduler field's "?" had a title until 918c40e (2026-10-22, "every tip is a hover card"); since then its card, which names the report's box
+    lab = re.search(r'>Apply Filter: <span class="tab-help-icon" data-target="#searchFilterHelpLightbox" (title="Help: Apply Filter Syntax"|data-hcard-title="Apply Filter" data-hcard="[^"]*")', idx)
+    sched = bool(lab) and (lab.group(1).startswith('title=') or "in the syntax of the report's filter box" in lab.group(1))
+    # (2026-12-06) how to print other rows: said by the Download dialog's Print row until df985e0 (2026-11-15) dropped the row, since then by the Download help
+    prt = 'the Visual Filter Builder, <code># 1-200</code> in the filter box' in idx + helps.get('downloadHelpLightbox.php', '')
     rec('W1', "index.php: the report box's words, the scheduler's 'Apply Filter:' label (its own run / clear unchanged), the builder's name on both icons, the View Options name, the empty state, the mismatch dialog; none of the old ones",
-        not missing(idx, need) and not present(idx, gone) and counts, 'missing=%s old=%s counts=%s' % (missing(idx, need), present(idx, gone), counts))
+        not missing(idx, need) and not present(idx, gone) and counts and sched and prt,
+        'missing=%s old=%s counts=%s scheduler label + card=%s print-other-rows advice=%s' % (missing(idx, need), present(idx, gone), counts, sched, prt))
     # ---- W2
     need = ["rest: 'Type / to filter, or double-click for suggestions',", "restKeysOff: 'Double click here or begin typing to filter',",
             "focus: 'Type to filter, or press / for the Visual Filter Builder'", "'/': { label: 'Jump to the filter box' },", "'x': { label: 'Clear the filter',",
@@ -229,10 +241,12 @@ def checks(T, helps):
         ok, 'regex=%r new=%s old=%s with=%s' % (m.group(1) if m else None, num(sample_new), num(sample_old), num(sample_srch)))
     # ---- W9
     sr, jn = T['schedule_runner.php'], T['manage_journal.php']
+    # (2026-12-06) EVERY message that says how to narrow the view, however many there are: the check wanted exactly 2, and pick lists (07456b8, 2026-11-11) brought a third
+    adv = re.findall(r"Narrow the view with ([^'.]*)", jn)
     ok = (sr.count('&#128269; Filter: " . $') == 3 and '&#128269; Search filter' not in sr and sr.count('interactive pivot view with sorting and filtering.') == 2
-          and 'with sorting and search.' not in sr and jn.count('Narrow the view with a filter first.') == 2 and 'with a search first' not in jn)
-    rec('W9', "the scheduled email's 'Filter:' line (x3) and pivot link text (x2); the journal endpoint's bulk message (x2)", ok,
-        'runner filter=%d link=%d journal=%d' % (sr.count('&#128269; Filter: " . $'), sr.count('sorting and filtering.'), jn.count('with a filter first.')))
+          and 'with sorting and search.' not in sr and len(adv) >= 2 and all(a == 'a filter first' for a in adv))
+    rec('W9', "the scheduled email's 'Filter:' line (x3) and pivot link text (x2); every bulk message of the journal endpoint that says how to narrow the view", ok,
+        'runner filter=%d link=%d journal=%s' % (sr.count('&#128269; Filter: " . $'), sr.count('sorting and filtering.'), adv))
     # ---- W10
     ai = T['ai_system_prompt.php']
     ok = 'SECTION 3: FILTER BOX SYNTAX' in ai and 'The filter box was called the search box until October 2026' in ai and 'SEARCH BOX SYNTAX' not in ai and "\\'Find Active\\'" not in ai
@@ -254,7 +268,8 @@ def checks(T, helps):
     rec('W12', "the Custom Code reference keeps its API words (action(search, ...)) with '(the filter box)' beside them, and is the current render of help/snippets.php",
         ok, 'notes=%d sha=%s reg=%s' % (op.count('(the filter box)'), sha.group(1)[:12] if sha else None, reg_sha[:12]))
 
-APP = os.path.join(HERE, 'stage')
+LIVE = '//oitras.oit.ncsu.edu/c$/inetpub/wwwroot/sponsor_migration/penumbra'
+APP = LIVE
 
 def load(app, mutant=None):
     T = {}
@@ -296,7 +311,7 @@ def run(app, mutant=None, quiet=False):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--app', default=os.path.join(HERE, 'stage'))
+    ap.add_argument('--app', default=LIVE)
     ap.add_argument('--control', action='store_true')
     ap.add_argument('--mutant', default='')
     ap.add_argument('--mutants', action='store_true')
@@ -305,9 +320,13 @@ def main():
     print('app: ' + app + ('   (CONTROL: the files before the rename)' if a.control else ''))
     if a.mutants:
         ok = 0
+        # (2026-12-06) a check that is red without the mutant proves nothing by staying red: it bites when the mutant turns it red, or adds its place to what it lists
+        run(app, quiet=True)
+        base = {i: d for i, _n, ok0, d in R if not ok0}
         for name, m in MUTANTS.items():
             red = run(app, name, quiet=True)
-            bites = all(x in red for x in m[3])
+            now = {i: d for i, _n, _ok, d in R}
+            bites = all(x in red and base.get(x) != now[x] for x in m[3])
             ok += bites
             print('MUTANT %-12s %s   red: %s' % (name, 'BITES' if bites else 'SURVIVES (wanted ' + ' '.join(m[3]) + ')', ' '.join(red) or '-'))
         print('MUTANTS %d / %d bite' % (ok, len(MUTANTS)))

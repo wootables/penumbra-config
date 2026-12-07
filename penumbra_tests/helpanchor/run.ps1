@@ -1,27 +1,30 @@
 # run.ps1 - control + mutants for the Help Center deep-link anchor, #help=<topic>[:<anchor>] (2026-10-16).
 #
-#   run.ps1 -MainJs <stage main.js> -DashJs <stage penumbra_dashboard.js> [-OrigMainJs <f>] [-OrigDashJs <f>] [-Out <dir>]
+#   run.ps1 [-MainJs <stage main.js>] [-DashJs <stage penumbra_dashboard.js>] [-OrigMainJs <f>] [-OrigDashJs <f>] [-Out <dir>]
+#   (2026-12-06) a bare run tests LIVE. The origs default to orig_20261016\ beside this file: the two files as they were before the
+#   change (git show 99dffe4^:js/main.js and :js/penumbra_dashboard.js). They used to default to the live files, which was right only until
+#   the deploy of 2026-10-16: after it live HAS the anchor, so H2.. and D1 D5 D6 D7 read as "UNEXPECTED PASS".
 #
 # Five headless-Edge runs:
 #   hash control   the STAGE main.js: H0..H14 all PASS
-#   hash orig      the pre-change main.js (-OrigMainJs, default LIVE before the deploy; after it a
-#                  `git show <rev>:js/main.js` copy): H2 H3 H4 H6 H7 H9 H10 H11 H12 FAIL, the rest PASS
+#   hash orig      the pre-change main.js (-OrigMainJs, default orig_20261016\main.js): H2 H3 H4 H6 H7 H9 H10 H11 H12 FAIL, the rest PASS
 #   hash mutant    made HERE from the stage: its openHelpCenter call hands '' instead of the parsed
 #                  anchor (the parse is intact): H2 H3 H6 H10 H12 FAIL, the rest PASS
 #   dash control   the STAGE penumbra_dashboard.js: D0..D8 all PASS
-#   dash orig      the pre-change penumbra_dashboard.js (-OrigDashJs, default LIVE): D1 D5 D6 D7 FAIL
+#   dash orig      the pre-change penumbra_dashboard.js (-OrigDashJs, default orig_20261016\penumbra_dashboard.js): D1 D5 D6 D7 FAIL
 # Prints a verdict per run and SUITE: GREEN only when every run is as expected.
 # Run from PowerShell (not Git Bash: UNC paths); the execution policy refuses .ps1 files on the share:
 #   & ([scriptblock]::Create([IO.File]::ReadAllText('\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\helpanchor\run.ps1'))) -MainJs <f> -DashJs <f>
 param([string]$MainJs = '', [string]$DashJs = '', [string]$OrigMainJs = '', [string]$OrigDashJs = '', [string]$Out = '')
 $ErrorActionPreference = 'Stop'
 $webroot = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
-if (-not $MainJs -or -not $DashJs) { throw 'usage: -MainJs <stage main.js> -DashJs <stage penumbra_dashboard.js> [-OrigMainJs <f>] [-OrigDashJs <f>] [-Out <dir>]' }
-if (-not $OrigMainJs) { $OrigMainJs = "$webroot\js\main.js" }
-if (-not $OrigDashJs) { $OrigDashJs = "$webroot\js\penumbra_dashboard.js" }
+$here = if ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\helpanchor' }
+if (-not $MainJs) { $MainJs = "$webroot\js\main.js" }
+if (-not $DashJs) { $DashJs = "$webroot\js\penumbra_dashboard.js" }
+if (-not $OrigMainJs) { $OrigMainJs = Join-Path $here 'orig_20261016\main.js' }
+if (-not $OrigDashJs) { $OrigDashJs = Join-Path $here 'orig_20261016\penumbra_dashboard.js' }
 if (-not $Out) { $Out = Join-Path $env:TEMP ('helpanchor_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }
 New-Item -ItemType Directory -Force $Out | Out-Null
-$here = if ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\helpanchor' }
 $hashEngine = [scriptblock]::Create([IO.File]::ReadAllText((Join-Path $here 'helphash_harness.ps1')))
 $dashEngine = [scriptblock]::Create([IO.File]::ReadAllText((Join-Path $here 'dashanchor_harness.ps1')))
 $all = $true

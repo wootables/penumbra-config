@@ -279,18 +279,30 @@ $asof = strpos($idx, 'if ($pnbAsOfId > 0 && !$canEditLoadedReport) {');
 T('S2', 'the console, penumbra_vars.isAdmin / canEditReport and ?asof= all key on the editor flag, after the promotion',
   $pv1 && $pv2 && $pv3 && $con && $asof !== false && $asof > $gate,
   "isAdmin=$pv1 canEditReport=$pv2 noadm=$pv3 console=$con asofAfterGate=" . var_export($asof !== false && $asof > $gate, true));
-$note = cut($idx, '<div id="spColumnsAdminNote"', '</div>', 'Columns note');
+// (2026-12-05, colswarn) The editors' Columns legends (#spColumnsAdminNote, #spColOptsAdminNote, and the calculated
+// columns' one) became ONE warning sign whose hover card says it: its card names the people who can't edit the report
 $intro = cut($idx, '>End-User UI Options</h4>', '</p>', 'View Options intro');
-T('S3', 'the Columns note and the View Options intro name viewers who cannot edit the report, not non-admins',
-  // (2026-12-04, orgsplit) the note may open its sentence with it ("Viewers who cannot edit this report do not get ...")
-  stripos($note, 'viewers who cannot edit this report') !== false && strpos($intro, 'viewers who cannot edit this report') !== false
-  && stripos($note . $intro, 'non-admin') === false, strip_tags($note) . ' | ' . strip_tags($intro));
-// (2026-12-04, optsplit) the Column Options legend: right after the Columns note, hidden until the option is off, naming
-// viewers who cannot edit the report and the panel's cogs it explains
-$onote = cut($idx, '<div id="spColOptsAdminNote"', '</div>', 'Column Options note');
-T('S3b', 'the Column Options legend follows the Columns note, hidden until the option is off, and names viewers who cannot edit the report and the cogs',
-  strpos($onote, 'style="display:none;"') !== false && stripos($onote, 'viewers who cannot edit this report') !== false && strpos($onote, 'these cogs') !== false
-  && strpos($idx, '<div id="spColOptsAdminNote"') > strpos($idx, '<div id="spColumnsAdminNote"'), strip_tags($onote));
+$warnCard = cut($mjs, 'var _SP_VIEWER_WARN = [', 'function _spViewerWarnSync()', 'warning sign card');
+T('S3', 'the warning sign\'s card and the View Options intro name viewers who cannot edit the report, not non-admins',
+  strpos($warnCard, "People who can\\'t edit this report") !== false && strpos($intro, 'viewers who cannot edit this report') !== false
+  && stripos($warnCard . $intro, 'non-admin') === false && stripos($warnCard, 'admin') === false
+  && strpos($idx, 'spColumnsAdminNote') === false && strpos($idx, 'spColOptsAdminNote') === false,
+  substr(strip_tags($warnCard), 0, 160) . ' | ' . strip_tags($intro));
+// ...the sign: editors only (inside the editor flag's block), after the Columns quick-find row and before the list, hidden
+// until main.js shows it, no title (the card is its description); its card says what is off per option, plural names
+// with "are", and where to change them
+$wsAt = strpos($idx, '<button type="button" id="spColsViewerWarn" class="sp-viewer-warn" hidden aria-label="Hidden from viewers">');
+$wsIf = strrpos(substr($idx, 0, (int)$wsAt), '<?php if ($canEditLoadedReport): ?>');
+$wsEnd = strpos($idx, '<?php endif; ?>', (int)$wsAt);
+$wsBtn = $wsAt !== false ? substr($idx, $wsAt, strpos($idx, '</button>', $wsAt) - $wsAt) : '';
+T('S3b', 'the Columns warning sign: editors only, after the quick-find row, hidden, untitled; its card per option',
+  $wsAt !== false && substr_count($idx, 'id="spColsViewerWarn"') === 1 && $wsIf !== false && $wsEnd !== false
+  && strpos(substr($idx, $wsIf, $wsAt - $wsIf), '<?php', 5) === false && strpos(substr($idx, $wsAt, $wsEnd - $wsAt), '<?php') === false
+  && $wsAt > strpos($idx, 'id="spClipToQuery"') && $wsAt < strpos($idx, '<div class="sp-column-container">')
+  && strpos($wsBtn, 'title=') === false
+  && strpos($warnCard, "'Column Organization is off'") !== false && strpos($warnCard, "'Column Options are off'") !== false
+  && strpos($warnCard, "'Calculated Columns are off'") !== false && strpos($warnCard, 'on the View Options tab') !== false,
+  'at=' . var_export($wsAt, true) . ' if=' . var_export($wsIf, true) . ' end=' . var_export($wsEnd, true));
 if (!preg_match("/var PNB_USER_HIDDEN_NOTE = '((?:[^'\\\\]|\\\\.)*)';/", $mjs, $nm)) fatal('main.js: PNB_USER_HIDDEN_NOTE not found');
 $noteText = stripcslashes($nm[1]);
 T('S4', 'the marker note is the editors\' wording, and the help quotes it verbatim',

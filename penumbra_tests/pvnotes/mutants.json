@@ -2210,8 +2210,8 @@
   "file": "main",
   "edits": [
    [
-    "        $c.find('.penumbra-web-only, .snippet-action, .sr-only, .chart-settings-cog, .chart-filter-panel, .journal-chartwhole-btn, .journal-chartnote-layer').remove();",
-    "        $c.find('.penumbra-web-only, .snippet-action, .sr-only').remove();"
+    "        $c.find('.penumbra-web-only, .snippet-action, .sr-only, .chart-settings-cog, .chart-filter-panel, .journal-chartwhole-btn, .journal-chartnote-layer, .penumbra-info').remove();",
+    "        $c.find('.penumbra-web-only, .snippet-action, .sr-only, .penumbra-info').remove();"
    ]
   ],
   "must": [

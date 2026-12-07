@@ -34,7 +34,8 @@ first, or both at once).
 | `lift_dashanchor.php` | lifts the help panel block (as penumbra_tests\dashhelplinks does) plus the builder's `#searchBuilderLightbox .tab-help-icon` handler |
 | `dashanchor_harness.html` | the two local topics with the Dashboards topic's real link markup plus a hub link without data-jump-to and one with a bad anchor; a search builder with two "?" icons; window.open recorded; native clicks read defaultPrevented off the event (the builder's handler stops propagation, so a window listener would not see it) |
 | `dashanchor_harness.ps1` | one run: lift, lay out, Edge, print D0..D8, RESULT; `-MustFail` as above |
-| `run.ps1` | five runs (below) -> SUITE: GREEN/RED. Makes the main.js mutant itself from the stage |
+| `run.ps1` | five runs (below) -> SUITE: GREEN/RED. Makes the main.js mutant itself from the stage. A bare run tests LIVE |
+| `orig_20261016\` | `js/main.js` and `js/penumbra_dashboard.js` as they were before the change (git 99dffe4^), the default origs since 2026-12-06 |
 | `jquery-3.7.1.min.js` | the app's own jQuery version |
 
 ## Assertions
@@ -81,9 +82,8 @@ powershell for a long run):
 
     & ([scriptblock]::Create([IO.File]::ReadAllText('\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\helpanchor\run.ps1'))) -MainJs <stage>\js\main.js -DashJs <stage>\js\penumbra_dashboard.js [-OrigMainJs <f>] [-OrigDashJs <f>] [-Out <dir>]
 
-`-OrigMainJs` / `-OrigDashJs` default to the LIVE files (right before the deploy). After the deploy run
-it with the live files as `-MainJs` / `-DashJs` and `git show <rev before>:js/main.js` /
-`git show <rev before>:js/penumbra_dashboard.js` copies as the origs. Expected: five `RESULT: GREEN`
+`-MainJs` / `-DashJs` default to the LIVE files, `-OrigMainJs` / `-OrigDashJs` to the copies in `orig_20261016\` (2026-12-06; they
+used to default to live too, which turned the two orig runs red from the day of the deploy). Expected: five `RESULT: GREEN`
 lines (a must-fail case prints "fails as it must") and `SUITE: GREEN`.
 
 Also run against a stage (they share the files): `helpv2\jump_harness.ps1 -MainJs <stage main.js>`

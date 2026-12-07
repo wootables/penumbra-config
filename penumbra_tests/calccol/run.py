@@ -41,7 +41,7 @@ CHK = {
     # (2026-11-25, cgroups) custom groups: the editor, the column, the grouping dialog's entries, an edit, the state, the lock, the menu
     'cgrp': ['dlgOpens', 'defaultName', 'valuesListed', 'noEarlyError', 'addCount', 'newGroupFocus', 'singleNamed', 'preview', 'marked', 'saved', 'hidden', 'noQuery',
              'values', 'order', 'panelRow', 'stateCarries', 'groupedOrder', 'dlgEditEntry', 'dlgEntries', 'dlgNewOpens', 'dlgNewCancel', 'dlgUse', 'dlgNewCol', 'dlgNewSaves', 'dlgNewKeepsForm', 'dlgNewEditEntry', 'editOpens', 'edited',
-             'lockKeepsGroups', 'lockRefusesFormula', 'lockOpensGroups', 'cancelCalled', 'menuItem', 'removed', 'removeLeavesGroupMode'],
+             'lockRedraws', 'unlockRedraws', 'lockKeepsGroups', 'lockRefusesFormula', 'lockOpensGroups', 'cancelCalled', 'menuItem', 'removed', 'removeLeavesGroupMode'],
     'cstate': ['stateShown', 'viewStateCarries', 'saveStrips'],
     # (p2 sweep) the formula dialog's sweep
     'txsweep': ['focusName', 'fmtFollows', 'errWaits', 'backdropAsks', 'escAsksTwice', 'cleanCloses', 'chipFocusable', 'chipEnter', 'chipInQuotes', 'previewRaw', 'previewHtmlText',
@@ -152,6 +152,8 @@ MUTANTS = {
     'j-cg-lock': ([('calc', "        return savedDefs().filter(function (d) { return !!d.groups && !isReport(d.name); }).map(function (d) { var o = plain(d); o.hide = true; return o; });",
                    "        return [];")], ['L-cgrp-lockKeepsGroups'], ['cgrp']),
     'j-cg-lockdlg': ([('calc', "        if (locked() && (name ? !lockOwnGroups(dPre) : !asGroups)) { say(LOCK_MSG); return; }", "        if (locked()) { say(LOCK_MSG); return; }")], ['L-cgrp-lockOpensGroups'], ['cgrp']),
+    # (2026-12-05, colsweep) setLock draws the panel's section again when the answer changes
+    'j-cg-lockdraw': ([('calc', "if (lkShown !== null && locked() !== lkShown) { try { renderPanel(); } catch (e) { } } ", "")], ['L-cgrp-lockRedraws'], ['cgrp']),
     # --- (2026-11-25, cgroups sweep) the editor's fixes, each turned off
     'j-cgs-escfind': ([('calc', "            if (grpWork && e.target && e.target.id === 'pnbGrpFind' && e.target.value) { e.target.value = ''; grpFindTxt = ''; grpRenderVals(); return; }", "")], ['L-cgsweep-escFindClears'], ['cgsweep']),
     'j-cgs-addto': ([('calc', "        to.value = (cur && to.querySelector('option[value=\"' + cur + '\"]')) ? cur : 'new';", "        to.value = 'new';")], ['L-cgsweep-addToFollows'], ['cgsweep']),

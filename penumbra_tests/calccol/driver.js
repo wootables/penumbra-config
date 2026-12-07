@@ -481,6 +481,10 @@
       // a locked reader (Column Organization closed): their custom groups run, hidden; a formula column is refused; the
       // editor opens for custom groups only, with no kind and no "show it"
       penumbra_vars.isAdmin = false; C.setLock(true);
+      // (2026-12-05, colsweep) the panel's section is drawn again at once: no Add for a locked reader (a reader's snapshot boot
+      // sets the lock after boot drew the section, and runs no query that would draw it again)
+      var _lkAdd = document.getElementById('pnbCalcAdd');
+      R.chk.lockRedraws = !!_lkAdd && _lkAdd.style.display === 'none';
       R.chk.lockKeepsGroups = C.active().some(function (d) { return d.name === 'H_GROUP_GROUPS' && d.hide === true && !!d.groups; });
       C.openDialog(null); await sleep(150);
       R.chk.lockRefusesFormula = !document.getElementById('pnbCalcOverlay');
@@ -491,6 +495,8 @@
       await sleep(150);
       R.chk.cancelCalled = cancelled === c0 + 1 && !document.getElementById('pnbCalcOverlay');
       C.setLock(false); penumbra_vars.isAdmin = true;
+      _lkAdd = document.getElementById('pnbCalcAdd');
+      R.chk.unlockRedraws = !!_lkAdd && _lkAdd.style.display === '';
       // the header menu: Custom groups (a list: these, then New custom groups...) on H_GROUP
       var its = (window.Penumbra.colMenu && typeof window.Penumbra.colMenu.items === 'function') ? window.Penumbra.colMenu.items(th('H_GROUP')) : [];
       var acts = its.map(function (x) { return x && x.act; }).filter(Boolean);

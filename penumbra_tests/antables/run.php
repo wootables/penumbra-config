@@ -39,7 +39,16 @@ foreach (array_slice($argv, 1) as $a) {
     elseif ($a === '--control') $opt['control'] = true;
     elseif (strpos($a, '--mutant=') === 0) $opt['mutant'] = (int)substr($a, 9);
 }
-if ($opt['app'] === '' || $opt['orig'] === '') { fwrite(STDERR, "--app=<dir> and --orig=<dir> are required\n"); exit(2); }
+// (2026-12-05) With no arguments it tests LIVE, as every other runner does: --app = the live webroot, --orig = --app.
+// Section E then compares the gate with itself; give --orig=<the tree before a change> to prove the change leaves the
+// gate alone (what E was written for, 2026-10-14). --control still needs a real --orig. A bare run used to stop at
+// "required", and a regression run counted the suite red.
+$pnbOrigGiven = ($opt['orig'] !== '');
+if ($opt['app'] === '') $opt['app'] = '\\\\oitras.oit.ncsu.edu\\c$\\inetpub\\wwwroot\\sponsor_migration\\penumbra';
+if ($opt['orig'] === '') $opt['orig'] = $opt['app'];
+if ($opt['control'] && !$pnbOrigGiven) { fwrite(STDERR, "--control needs --orig=<a tree from before the Tables tab>\n"); exit(2); }
+if (!is_dir($opt['app']) || !is_dir($opt['orig'])) { fwrite(STDERR, "no such folder: --app={$opt['app']} --orig={$opt['orig']}\n"); exit(2); }
+echo "app under test: {$opt['app']}\norig: {$opt['orig']}" . ($pnbOrigGiven ? '' : ' (= --app: section E compares the gate with itself)') . "\n";
 $APP = $opt['app'];
 $PASS = 0; $FAIL = 0;
 function ok($c, $l, $g = null) { global $PASS, $FAIL; if ($c) { $PASS++; echo "  ok   $l\n"; } else { $FAIL++; echo "  FAIL $l" . ($g !== null ? ' (got: ' . (is_string($g) ? $g : json_encode($g)) . ')' : '') . "\n"; } }
@@ -127,7 +136,13 @@ ok($R($st($q)) === array('ieprd:STATS_COMBINED_V2', 'imports:COPY_OF_CLIENTS'), 
 $q = "SELECT * FROM [IMPORT; name='Quoted_One'] q";
 ok($R($st($q)) === array('imports:QUOTED_ONE'), 'a quoted import name loses its quotes', $R($st($q)));
 ok($R($st("SELECT * FROM MYSTERY_VIEW")) === array('?:MYSTERY_VIEW'), 'a name on no list goes to ?', $R($st("SELECT * FROM MYSTERY_VIEW")));
-ok($R(json_encode(array('content' => 'opaque', 'scope_tables' => array('projmain', 'colleges')))) === array('ieprd:COLLEGES', 'infoed:PROJMAIN'), 'encrypted report: its scope_tables', $R(json_encode(array('content' => 'opaque', 'scope_tables' => array('projmain', 'colleges')))));
+// (2026-12-05) Since grantfix6 #3 (2026-11-30) the gate lends a state's scope_tables only when penumbraStateIsEncrypted()
+// reads it as encrypted - the flag, a sealed content, no "query" key - which is how save_server_state.php stores one.
+// The fixture had no flag, so the list counted for nothing and this check went red; without the flag it still must not.
+$encSt = json_encode(array('encrypted' => true, 'content' => 'opaque', 'scope_tables' => array('projmain', 'colleges')));
+ok($R($encSt) === array('ieprd:COLLEGES', 'infoed:PROJMAIN'), 'encrypted report: its scope_tables', $R($encSt));
+$encSt = json_encode(array('content' => 'opaque', 'scope_tables' => array('projmain', 'colleges')));
+ok($R($encSt) === array(), 'a state that only claims scope_tables (no encrypted flag) lends no tables (grantfix6)', $R($encSt));
 ok($R('') === array() && $R('null') === array() && $R('{"query":""}') === array(), 'empty / null / no query = nothing');
 $q = "SELECT * FROM STATS_COMBINED_V2 WHERE NAME = 'from FACULTY'";
 ok($R($st($q)) === array('ieprd:STATS_COMBINED_V2'), 'a plain string literal (not SQL) adds nothing', $R($st($q)));

@@ -116,6 +116,7 @@
     if (S === 'none') st.rowsPerPage = 'none';
     if (S === 'all') st.rowsPerPage = 'all';
     if (S === 'group') { st.groupBy = 'H_GROUP'; st.groupAgg = { column: 'H_AMT', type: 'sum' }; }
+    if (S === 'gcap') { st.groupBy = 'H_FLAG'; st.groupAgg = { column: 'H_AMT', type: 'sum' }; }   // (emailnine) two big groups; run.py opens it with &groupcap=50
     if (S === 'fmt') st.reportSnippet = "format(row, H_FLAG = 'Y', 'background-color:#fff3cd')\nformat(cell, V_NAME, H_NUM > 500, 'font-weight:bold')\nheatmap(cell, V_AMOUNT)\nrewrite(V_STATUS, H_FLAG='Y', '{val}*')";
     window.__STORED = st;
     window.penumbra_vars = {
@@ -199,5 +200,6 @@
 </script>
 <script src="penumbra_userseg.js"></script>
 <script src="main_hc.js"></script>
+<script>if (window.__SCN === 'gcap') document.write('<script src="penumbra_groupcap.js"><\/script>');</script>
 <script src="driver.js"></script>
 </body></html>

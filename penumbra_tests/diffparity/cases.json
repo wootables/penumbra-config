@@ -376,5 +376,38 @@
       {"name": "DUE", "formula": "{DSRC}", "format": "date:MMM YYYY"}
     ],
     "expectGroups": {"new": [], "removed": ["r5"], "modified": ["r2:DSRC", "r3:NOTE"], "unchanged": ["r1", "r4", "r6"]}
+  },
+  {
+    "name": "c1-reading-keys",
+    "what": "(mssqlcp) key RID: a baseline from before 2026-12-05 holds a PINS cell's 0x92 / 0x96 / 0x80 as U+0092 / U+0096 / U+0080, later runs as the Windows-1252 characters: no change; a real edit still is one",
+    "keys": ["RID"],
+    "cols": ["RID", "NAME", "NOTE"],
+    "live": [
+      {"RID": "r1", "NAME": "St. Jude Children\u2019s", "NOTE": "FY25 \u2013 FY26"},
+      {"RID": "r2", "NAME": "Fund \u20ac 5", "NOTE": "x"},
+      {"RID": "r3", "NAME": "Plain", "NOTE": "y changed"}
+    ],
+    "snap": [
+      {"RID": "r1", "NAME": "St. Jude Children\u0092s", "NOTE": "FY25 \u0096 FY26"},
+      {"RID": "r2", "NAME": "Fund \u0080 5", "NOTE": "x"},
+      {"RID": "r3", "NAME": "Plain", "NOTE": "y"}
+    ],
+    "expectGroups": {"new": [], "removed": [], "modified": ["r3:NOTE"], "unchanged": ["r1", "r2"]}
+  },
+  {
+    "name": "c1-reading-all",
+    "what": "(mssqlcp) all columns, the same pair: the old and the new reading of one PINS cell compare as one",
+    "keys": null,
+    "cols": ["RID", "NAME", "NOTE"],
+    "live": [
+      {"RID": "r1", "NAME": "St. Jude Children\u2019s", "NOTE": "FY25 \u2013 FY26"},
+      {"RID": "r2", "NAME": "Fund \u20ac 5", "NOTE": "x"},
+      {"RID": "r3", "NAME": "Plain", "NOTE": "y changed"}
+    ],
+    "snap": [
+      {"RID": "r1", "NAME": "St. Jude Children\u0092s", "NOTE": "FY25 \u0096 FY26"},
+      {"RID": "r2", "NAME": "Fund \u0080 5", "NOTE": "x"},
+      {"RID": "r3", "NAME": "Plain", "NOTE": "y"}
+    ]
   }
 ]

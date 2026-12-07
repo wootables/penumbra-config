@@ -286,9 +286,11 @@ $mutants = @(
     @{ id = 'F'; name = 'F: ONE named section is drawn as a box'; file = 'js\main.js'; bar = 5; builder = 0; pins = 0
        from = 'const sectioned = sectionOrder.length > 1;'
        to   = "const sectioned = sectionOrder.length > 1 || sectionOrder[0] !== '';" },
-    @{ id = 'G'; name = 'G: the preview / Test twin drops section='; file = 'js\main.js'; bar = 0; builder = 6; pins = 0
-       from = 'if (section && !/[;\[\]=]/.test(section)) {'
-       to   = 'if (false) {' },
+    # (2026-12-06) G: Generate, the preview and Test build the tag with ONE handler (getPromptString) since promptfix2 D12 (596ca32,
+    # 2026-11-19), so the mutant drops section= for all three: 12 checks. Before, it broke the preview / Test copy alone (6).
+    @{ id = 'G'; name = 'G: the tag built for Generate, the preview and Test drops section='; file = 'js\main.js'; bar = 0; builder = 12; pins = 0
+       from = 'if (section) {' + $CRLF + '            if (/[;\[\]=]/.test(section))'
+       to   = 'if (false) {' + $CRLF + '            if (/[;\[\]=]/.test(section))' },
     @{ id = 'H'; name = 'H: re-opening a tag forgets its section'; file = 'js\main.js'; bar = 0; builder = 5; pins = 0
        from = "`$('#promptSection').val(config.section || '');"
        to   = "`$('#promptSection').val('');" },
@@ -309,6 +311,7 @@ foreach ($mu in $mutants) {
     Copy-AppInto $mApp | Out-Null
     $target = Join-Path $mApp $mu.file
     $text = [IO.File]::ReadAllText($target)
+    if (-not $text.Contains($CRLF)) { $mu.from = $mu.from.Replace($CRLF, "`n"); $mu.to = $mu.to.Replace($CRLF, "`n") }   # (2026-12-06) css/main.css is LF since e65935d (2026-11-11), js/main.js CRLF: I and K were found 0 times
     $count = ([regex]::Matches($text, [regex]::Escape($mu.from))).Count
     if ($count -ne 1) { Write-Output ("ANCHOR {0}x - {1} (expected exactly one; fix the mutant)" -f $count, $mu.name); $bad++; continue }
     [IO.File]::WriteAllText($target, $text.Replace($mu.from, $mu.to), $utf8)

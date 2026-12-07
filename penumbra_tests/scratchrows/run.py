@@ -24,7 +24,8 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
 SCN = ['add', 'rerun', 'remove', 'more', 'guard', 'nomatch', 'xss', 'adminview', 'stale', 'drop', 'dropadmin', 'gview', 'pview',
        # (2026-12-04, impfix7) #1 rows a failed / stopped / overtaken run dropped, an add whose request failed or errored;
        # #2 the report's own rows type its columns, a typed amount is written like its money column
-       'failrun', 'stoprun', 'abortrun', 'failadd', 'erradd', 'money']
+       'failrun', 'stoprun', 'abortrun', 'failadd', 'erradd', 'money',
+       'armark']   # (2026-12-06, viewermark) the editors' "hidden from viewers" marker on Add rows
 CHK = {
     'add': ['cardButton', 'dialog', 'plan', 'goLabel', 'noRequery', 'rows', 'tinted', 'values', 'number', 'cellText', 'stamp', 'cardSection', 'filename', 'srMark'],
     'rerun': ['requeried', 'dropped', 'stampGone', 'fnameBack', 'offer', 'readded', 'readdNoQuery'],
@@ -46,6 +47,8 @@ CHK = {
     'failadd': ['notAdded', 'cardOffer', 'readded'],
     'erradd': ['notAdded', 'cardOffer', 'readded'],
     'money': ['planWarns', 'written', 'typesKept', 'totalMoney'],
+    # (2026-12-06, viewermark) View Options > Add Rows off: the Data card's button and the dialog's "Added to this view only"
+    'armark': ['plainOn', 'offMarks', 'redrawMarked', 'dialogMarked', 'onClears', 'dialogPlain', 'readerPlain', 'readerNoButton'],
 }
 MUTANTS = {
     'noreplay': ([('main', "        if (!fresh || !last || last.key !== _pnbScratchKey(post)) return $.ajax;\r\n", "        return $.ajax;\r\n")],
@@ -97,12 +100,21 @@ MUTANTS = {
     'pvnoreset': ([('main', "        _pnbScratchPv = { any: false, rows: Object.create(null), cells: Object.create(null), sub: Object.create(null), cols: Object.create(null) };\r\n",
                    "        if (!_pnbScratchPv.rows) _pnbScratchPv = { any: false, rows: Object.create(null), cells: Object.create(null), sub: Object.create(null), cols: Object.create(null) };\r\n")],
                   ['L-pview-cleanAfterRemove'], ['pview']),
-    'noviewradio': ([('main', "            (canView ? '<label style=\"display:flex; gap:8px; align-items:center;\"><input type=\"radio\" name=\"pnbPasteMode\" value=\"view\"'",
-                      "            (false ? '<label style=\"display:flex; gap:8px; align-items:center;\"><input type=\"radio\" name=\"pnbPasteMode\" value=\"view\"'")],
+    'noviewradio': ([('main', "            (canView ? '<label' + (viewUh ? ", "            (false ? '<label' + (viewUh ? ")],   # (2026-12-06, viewermark) re-anchored
                     ['L-adminview-offered'], ['adminview']),
     # WCAG Moderate fixes (2026-10-15): the hidden names and aria-disabled
     'nosrmark': ([('main', "                            if (rowIndex >= _pnbScratchFrom) tdRowNum.appendChild(_pnbScratchMark(_pnbScratchRowLabel(rowIndex - _pnbScratchFrom)));\r\n", "")], ['L-add-srMark'], ['add']),
     'nopvlabel': ([('main', "        if (_pnbScratchPv.any) html = _pnbScratchPvLabel(html);\r\n", "")], ['L-pview-cellLabel'], ['pview']),
+    # (2026-12-06, viewermark) the marker: the button left out of the refresh pass; the box's toggle not running it; a redrawn
+    # card not re-marked; the dialog's choice plain; a name with no aria-label to carry the suffix; painted for a reader
+    'ar-pass': ([('main', "        if ($rowsCb.length) penumbraMarkUserHidden($(document.querySelectorAll('#sbDataPop .pnb-scratch-open')), !$rowsCb.is(':checked'));\r\n", "")], ['L-armark-offMarks', 'L-armark-redrawMarked'], ['armark']),
+    'ar-redraw': ([('main', "            // watches #resultCount / the timestamps, not these chips.\r\n            penumbraRefreshUserHiddenMarkers();\r\n", "")], ['L-armark-redrawMarked'], ['armark']),
+    'ar-aria': ([('main', "class=\"themed-link-button pnb-scratch-open\" aria-label=\"' + _arLab + '\">'", "class=\"themed-link-button pnb-scratch-open\">'")], ['L-armark-plainOn', 'L-armark-offMarks'], ['armark']),
+    'ar-toggle': ([('main', "                window._penumbraHideAddRows = !isChecked;\r\n                penumbraRefreshUserHiddenMarkers();\r\n", "                window._penumbraHideAddRows = !isChecked;\r\n")], ['L-armark-offMarks'], ['armark']),
+    'ar-dialog': ([('main', "var viewUh = canView && _pnbUserHiddenFor('addrows');", "var viewUh = false;")], ['L-armark-dialogMarked'], ['armark']),
+    'ar-reader': ([('main', "        if (!id || !penumbra_vars.isAdmin || isNoAdmView) return false;\r\n", "        if (!id) return false;\r\n"),
+                   ('main', "        // either case.\r\n        if (!penumbra_vars.isAdmin || isNoAdmView) return;\r\n        Object.keys(PNB_USER_HIDDEN_TARGETS)", "        // either case.\r\n        Object.keys(PNB_USER_HIDDEN_TARGETS)")], ['L-armark-readerPlain'], ['armark']),
+    'ar-css': ([('css', "label.pnb-grp-show.pnb-user-hidden,\n#pnbRowsDest label.pnb-user-hidden {", "label.pnb-grp-show.pnb-user-hidden {")], ['L-armark-dialogMarked'], ['armark']),
     'noinert': ([('main', "            if (_pnbScratch && !_pnbScratchInertT) _pnbScratchInertT = setTimeout(_pnbScratchInert, 60);\r\n", "")], ['L-guard-ariaDisabled'], ['guard']),
 }
 
@@ -130,6 +142,7 @@ def pick(rel):
 cand = {'main': pick(os.path.join('js', 'main.js'))}
 css_main = pick(os.path.join('css', 'main.css'))
 if control: cand = {'main': os.path.join(APP, 'js', 'main.js')}; css_main = os.path.join(APP, 'css', 'main.css')
+cand['css'] = css_main   # (2026-12-06, viewermark) a mutant can change the stylesheet too
 def read_b(p): return open(p, 'rb').read().decode('utf-8', 'surrogateescape')
 
 def hook(src):
@@ -203,6 +216,7 @@ def run_page(scn):
 
 def run_browser(texts, scns):
     open(os.path.join(stage, 'main_hc.js'), 'wb').write(hook(texts['main']).encode('utf-8', 'surrogateescape'))
+    open(os.path.join(stage, 'main.css'), 'wb').write(texts['css'].encode('utf-8', 'surrogateescape'))
     out = []
     for s in scns:
         r = run_page(s)

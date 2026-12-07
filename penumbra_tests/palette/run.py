@@ -146,7 +146,7 @@ CHK = {
     # your view ticked, nothing sent, an address the dialog rejects greyed, several addresses, the Email action's own gate;
     # the misses log: addresses and typed notes redacted in the event and in the beacon
     'pnote': ['journalRow', 'journalPrefilled', 'notPosted', 'chartRow', 'chartPrefill', 'rowRow', 'rowPrefill', 'lazyJournal', 'noSurfaceGreyed'],   # (final sweep) the lazy module, the greyed no-surface row
-    'pmail': ['rowValid', 'opensPrefilled', 'directoryList', 'viewLinkTicked', 'nothingSent', 'invalidGreyed', 'multiAddresses', 'nothingSentMulti', 'verbAlone', 'verbAloneOpens', 'partialName', 'partialNameOpens', 'partialAddress', 'partialAddressOpens', 'verbAlwaysLeads', 'gateHidden'],   # (round 22) the row from the first word
+    'pmail': ['rowValid', 'opensPrefilled', 'directoryList', 'viewLinkTicked', 'nothingSent', 'invalidGreyed', 'multiAddresses', 'nothingSentMulti', 'verbAlone', 'verbAloneKeepsDraft', 'verbAloneOpens', 'partialName', 'partialNameOpens', 'partialAddress', 'partialAddressOpens', 'verbAlwaysLeads', 'gateHidden'],   # (round 22) the row from the first word
     'pmiss': ['emailRedacted', 'noteRedacted', 'plainKept', 'beaconClean', 'partialRedacted'],
     'pshot21': ['open'],
     'pperf': ['wideTyping'],   # (the final sweep) a keystroke on a 315-column header stays fast
@@ -369,8 +369,7 @@ MUTANTS = {
                            "                // dialog's pickers broke on a report with such a column and a nested-table one).\n"
                            "                var dc = String($(this).data('colname'));\n",
                    "                var dc = $(this).data('colname');\n")], ['L-pnestgb-pnDigitNested'], ['pnestgb']),
-    # --- (2026-10-24, hlhead) Highlight... : no row on the page
-    'hc-norow': ([('pal', "        { id: 'col:highlight', label: 'Highlight...',", "        { id: 'col:highlight', hide: function () { return true; }, label: 'Highlight...',")], ['L-phlcol-hlRow'], ['phlcol']),
+    # (hc-norow, hlhead's "no Highlight... row", left 2026-12-06: the row itself left on 2026-10-27, and pf-hlrow below holds that it stays away)
     # --- (2026-10-24, dictstat) What this column means... : offered on a report with no dictionary; greyed on one with it; a column
     # row's own availability ignored again (greyed never); the picker's reason generic
     'dc-availalways': ([('pal', "avail: function () { var D = window.PenumbraDict; return (D && D.has()) ? true : 'This report has no data dictionary'; }, needs: function () { return !!window.PenumbraDict; } },", "avail: function () { return true; }, needs: function () { return !!window.PenumbraDict; } },")],
@@ -479,7 +478,7 @@ MUTANTS = {
     'j-noitems': ([('menu', "        items: function (th, cell) { return (th && api()) ? flatItems(buildItems(th, false, cell || null)).filter(notHeadRow) : []; },",
                     "        items: function (th, cell) { return []; },")], ['L-ppick-colItems', 'L-ppick-pickFreezeOff'], ['ppick']),
     # --- main.js (CRLF): the "?" sheet row gone; the clear hook gone
-    'm-nosheet': ([('main', "            window.PenumbraPalette ? row([window.PenumbraPalette.keyLabel ? window.PenumbraPalette.keyLabel() : 'Ctrl+K'], 'Quick actions: run an action, a column\\'s actions, a report or a help topic') : ''\n", "            ''\n")],
+    'm-nosheet': ([('main', "            window.PenumbraPalette ? row(['Ctrl+K'], 'Quick actions: run an action, a column\\'s actions, a report or a help topic') : ''\n", "            ''\n")],
                   ['L-pmain-sheetRow'], ['pmain']),
     # --- (round 2) the icons: a toolbar entry without its twin; a twin that is another control's; twins drawn as nothing
     'i-notwin': ([('pal', "{ id: 'download', label: 'Download the report data', sub: 'Excel, PDF, CSV, TSV, JSON', keys: ['Ctrl', 'Shift', 'D'], icon: { twin: 'downloadBtn', use: 'pnbi-download' },", "{ id: 'download', label: 'Download the report data', sub: 'Excel, PDF, CSV, TSV, JSON', keys: ['Ctrl', 'Shift', 'D'], icon: { use: 'pnbi-download' },")], ['S-iconsTwin'], []),
@@ -554,7 +553,8 @@ MUTANTS = {
     'n-magnifier': ([('index', '<svg class="pnb-foot-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#pnbi-quick"/></svg> Quick actions</a>',
                       '<svg class="pnb-foot-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6"/><line x1="15" y1="15" x2="20" y2="20"/></svg> Quick actions</a>')],
                     ['L-pkeys-boltEverywhere', 'S-bolt'], ['pkeys']),
-    'm-nolabel': ([('main', "row([window.PenumbraPalette.keyLabel ? window.PenumbraPalette.keyLabel() : 'Ctrl+K'], 'Quick actions:", "row(['Ctrl+K'], 'Quick actions:")],
+    # (2026-12-06, mackeys) re-aimed: the sheet's row() turns every key it draws (js/penumbra_keys.js), this row like the rest
+    'm-nolabel': ([('main', "                var c = _pnbKeyChip(k);\n", "                var c = k;\n")],
                   ['L-pkeys-labelMac', 'S-sheetRow'], ['pkeys']),
     # --- (round 7) the index missing a function; a wrong anchor; the insert in the wrong editor; the index
     # fetched at module load; fetched by the idle prefetch; no cap; a one-letter search
@@ -733,7 +733,8 @@ MUTANTS['sw-palrecent'] = ([('csel', "if (td || old) { recentTd = td || old; }",
 MUTANTS['ch-rowcol'] = ([('pal', "if (!S.selectRow(typeof S.recent", "if (!S.selectColumn(typeof S.recent")], ['L-prow-selRowRuns'], ['prow'])
 NEW = NEW | {'L-prow-sumColIdleGrey', 'L-prow-sumColLeads', 'L-prow-sumColRuns', 'L-prow-selCellsHelpRow'}
 MUTANTS['ch-noapi'] = ([('csel', "        selectColumn: function (td) {", "        selectColumnX: function (td) {")], ['L-prow-sumColLeads', 'L-prow-sumColRuns'], ['prow'])
-MUTANTS['ch-idle'] = ([('pal', "return td ? true : 'Click a cell of the column first", "return true || td ? true : 'Click a cell of the column first")], ['L-prow-sumColIdleGrey'], ['prow'])
+# (2026-12-06: ch-idle's anchor goes on to the words only Sum this column has, as Select this column, 2026-12-05, starts the same way)
+MUTANTS['ch-idle'] = ([('pal', "return td ? true : 'Click a cell of the column first - or drag", "return true || td ? true : 'Click a cell of the column first - or drag")], ['L-prow-sumColIdleGrey'], ['prow'])
 MUTANTS['ch-helprow'] = ([('pal', "{ id: 'cellselhelp',", "{ id: 'cellselhelp', hide: function () { return true; },")], ['L-prow-selCellsHelpRow'], ['prow'])
 # (2026-11-24, cselhint 2) Clear all custom preferences lists the hidden cell selection tip and brings it back
 CHK['pmain'] = CHK['pmain'] + ['clearHintListed', 'clearHint']
@@ -912,6 +913,52 @@ MUTANTS.update({
     'ps-narrow': ([('pcss', "    .pnb-pal-it.is-off { flex-wrap: wrap; }", "    .pnb-pal-it.is-off { }")], ['L-ppsnarrow-greyNameShown'], ['ppsnarrow']),
 })
 
+# (2026-12-05, delsweep D1) Select this column / Sum this column picked after Quick actions opened from a control: the focus on
+# the active cell (it went back to that control). LIVE (503343b): old checks now, not in NEW.
+CHK['prow'] = CHK['prow'] + ['colFocusCell']
+MUTANTS['ds-palcol'] = ([('pal', "{ toast('That column has no cells on screen to select.'); } else { selFocus(S); } },", "{ toast('That column has no cells on screen to select.'); } },")], ['L-prow-colFocusCell'], ['prow'])
+MUTANTS['ds-palsum'] = ([('pal', "{ toast('That column has no cells on screen to add up.'); } else { selFocus(S); } },", "{ toast('That column has no cells on screen to add up.'); } },")], ['L-prow-colFocusCell'], ['prow'])
+
+# (2026-12-06, viewermark) the rows View Options' toolbar options and Add Rows take from readers wear the editors' marker, each
+# option its own; what readers keep stays plain; a reader: no marker, Ungroup refused where grouping is closed to them, Add
+# rows' own reason. LIVE (91a1dc3): old checks now, not in NEW.
+SCN = SCN + ['puhid']
+CHK['puhid'] = ['plainOn', 'eachItsOwn', 'allMarked', 'keptPlain', 'ungroupMarked', 'journalFollows', 'backPlain', 'readerPlain', 'readerUngroup', 'readerAddRows']
+MUTANTS.update({
+    'uh-swap': ([('pal', "        pivot: 'pivotBtn', exitpivot: 'pivotBtn',", "        pivot: 'visualizeBtn', exitpivot: 'pivotBtn',")], ['L-puhid-eachItsOwn'], ['puhid']),
+    'uh-print': ([('pal', "'dl-print': 'downloadBtn', 'dl-csv': 'downloadBtn',", "'dl-csv': 'downloadBtn',")], ['L-puhid-eachItsOwn', 'L-puhid-allMarked'], ['puhid']),
+    'uh-twin': ([('pal', "        return (UH_TWIN.test(e.id) && e.icon && e.icon.twin) ? e.icon.twin : '';", "        return '';")], ['L-puhid-eachItsOwn', 'L-puhid-allMarked'], ['puhid']),
+    # every row with a toolbar icon marked: Copy column name, Expand / Collapse all groups and Subscribe are the readers' too
+    'uh-anytwin': ([('pal', "        return (UH_TWIN.test(e.id) && e.icon && e.icon.twin) ? e.icon.twin : '';", "        return (e.icon && e.icon.twin) ? e.icon.twin : '';")], ['L-puhid-keptPlain'], ['puhid']),
+    'uh-filterby': ([('pal', "        if (e.id.indexOf('combo:filterby:') === 0) { return UH_SEARCH; }\n", "")], ['L-puhid-allMarked'], ['puhid']),
+    'uh-clearfilter': ([('pal', "        filter: UH_SEARCH, builder: UH_SEARCH\n", "        filter: UH_SEARCH, builder: UH_SEARCH, clearfilter: UH_SEARCH\n")], ['L-puhid-keptPlain'], ['puhid']),
+    'uh-colact': ([('pal', "    var UH_TOOL_ACT = { groupBy: 'groupTableBtn', groupCustom: 'groupTableBtn' };", "    var UH_TOOL_ACT = { };")], ['L-puhid-eachItsOwn', 'L-puhid-allMarked'], ['puhid']),
+    'uh-typed': ([('pal', "            return uhToolMarked((it && it.uhTool) || uhTool(it && it.entry));", "            return uhToolMarked(uhTool(it && it.entry));")], ['L-puhid-allMarked', 'L-puhid-journalFollows'], ['puhid']),
+    'uh-addid': ([('pal', "shownum: 'columns', addrows: 'addrows' };", "shownum: 'columns' };")], ['L-puhid-eachItsOwn', 'L-puhid-allMarked'], ['puhid']),
+    'uh-addmain': ([('main', "addrows: 'viewOptionAddRows',", "")], ['L-puhid-eachItsOwn', 'L-puhid-allMarked'], ['puhid']),   # (menumark: the options are a table now)
+    'uh-spoken': ([('pal', "<span class=\"pnb-pal-uh-sr\"> (hidden from viewers)</span>", "")], ['L-puhid-allMarked'], ['puhid']),
+    'uh-tip': ([('pal', "esc(keyText(uh ? (it.tip ? it.tip + ' -- ' : '') + uhNote() : it.tip))", "esc(keyText(it.tip || ''))")], ['L-puhid-allMarked'], ['puhid']),
+    # the marker painted for a reader
+    'uh-reader': ([('main', "        if (!id || !penumbra_vars.isAdmin || isNoAdmView) return false;\n", "        if (!id) return false;\n"),
+                   ('main', "        // either case.\n        if (!penumbra_vars.isAdmin || isNoAdmView) return;\n        Object.keys(PNB_USER_HIDDEN_TARGETS)", "        // either case.\n        Object.keys(PNB_USER_HIDDEN_TARGETS)")], ['L-puhid-readerPlain'], ['puhid']),
+    'uh-ungroup': ([('pal', "if (document.body.classList.contains('restrict-grouping')) { return 'Grouping is closed to you on this report'; } ", "")], ['L-puhid-readerUngroup'], ['puhid']),
+    'uh-addwhy': ([('pal', "((A && typeof A.closed === 'function' && A.closed()) ? 'Adding rows to the view is turned off for this report' : 'Open a report first')", "'Open a report first'")], ['L-puhid-readerAddRows'], ['puhid']),
+})
+# (2026-12-06, menumark; the user: "ok, now mark the right-click menus too") a column's own list wears its right-click menu's
+# marks; Show as a board is Grouping's from the flat table only; "hide NAME" is marked as Hide this column is
+CHK['puhid'] = CHK['puhid'] + ['boardGrouped', 'colList', 'dashShown']
+NEW_MENUMARK = {'L-puhid-eachItsOwn', 'L-puhid-allMarked', 'L-puhid-colList', 'L-puhid-dashShown'}
+NEW = set(NEW) - NEW_MENUMARK   # (menumark is LIVE since 4eb83fd, 2026-12-06: old checks now)
+MUTANTS.update({
+    'uh-dash': ([('pcss', "text-decoration: underline dashed; text-underline-offset: 2px; }", "text-decoration: underline dashed; text-underline-offset: 3px; }")], ['L-puhid-dashShown'], ['puhid']),
+    'uh-nodash': ([('pcss', "text-decoration: underline dashed; text-underline-offset: 2px; }", "}")], ['L-puhid-dashShown'], ['puhid']),
+    'uh-board': ([('pal', "        if (e.id === 'board') { return grouped() ? '' : 'groupTableBtn'; }\n", "")], ['L-puhid-eachItsOwn', 'L-puhid-allMarked'], ['puhid']),
+    'uh-boardgrp': ([('pal', "if (e.id === 'board') { return grouped() ? '' : 'groupTableBtn'; }", "if (e.id === 'board') { return 'groupTableBtn'; }")], ['L-puhid-boardGrouped'], ['puhid']),
+    'uh-verb': ([('pal', " uh: uhRow({ entry: e }),   // (2026-12-06, menumark) \"hide NAME\"", "   // \"hide NAME\"")], ['L-puhid-eachItsOwn', 'L-puhid-allMarked'], ['puhid']),
+    'uh-verball': ([('pal', " uh: uhRow({ entry: e }),   // (2026-12-06, menumark) \"hide NAME\"", " uh: true,   // \"hide NAME\"")], ['L-puhid-plainOn', 'L-puhid-keptPlain'], ['puhid']),
+    'uh-col': ([('pal', "        if (it && it.uh) { return true; }", "        if (false) { return true; }")], ['L-puhid-colList'], ['puhid']),
+    'uh-colwhy': ([('pal', "function whyOf(it) { return typeof it.uhWhy === 'string' ? it.uhWhy : (it.why || ''); }", "function whyOf(it) { return it.why || ''; }")], ['L-puhid-colList'], ['puhid']),
+})
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -949,6 +996,8 @@ RELS = {'main': os.path.join('js', 'main.js'), 'mod': os.path.join('js', 'penumb
         'chrome2': 'penumbra_admin_chrome.php'}   # (round 23) the inventory reads the chrome's markup too
 # (2026-10-30, selflt) cell selection under test too (its cells(): the selection's rows): the stage's, over LIBS's live copy
 RELS.update({'csel': os.path.join('js', 'penumbra_cellsel.js')})
+# (2026-12-06, mackeys) the names of keys on a Mac: every page loads it before the modules that name one
+RELS.update({'keys': os.path.join('js', 'penumbra_keys.js')})
 sys.path.insert(0, HERE)
 import mk_harness, mk_dash_harness, mk_adm_harness
 cand = {k: pick(v) for k, v in RELS.items()}
@@ -1082,7 +1131,8 @@ ENTRY_SKIP_RULES = [
     (r'^(sched|clearSchedSearch|refreshSchedulerBtn|refreshCronPreview|testRun|addNewTaskBtn|cancelTaskBtn|saveTaskBtn|deleteTaskBtn|runner)', 'the Scheduler tab\'s own steps (the tab, a new email task and Manage schedules are rows; the global pause is an admin-only switch)'),
     (r'^(journal|jHist)', 'the Report journal panel\'s own controls (the journal and Add a note are rows)'),
     (r'^(helpCenter|helpMatch|pnbAsk)', 'the Help Center\'s own controls (the Help Center and Ask help are rows)'),
-    (r'^(sendEmailBtn|resetEmailSettingsBtn)$', 'the Email dialog\'s own buttons (the dialog is a row; Send is the person\'s)'),
+    # (2026-12-06, emailplus) Send me a copy first, and Make this recurring (it opens the Scheduler's new event from the draft; a new email task is a row)
+    (r'^(sendEmailBtn|sendEmailCopyBtn|resetEmailSettingsBtn|emailMakeRecurring)$', 'the Email dialog\'s own buttons (the dialog is a row; Send is the person\'s)'),
     (r'^(sbColsPop|sbCustomCols|sbFrozen|sbGroup$|sbGroupPop|sbGroupPresetList|sbGroupSharedList|sbGrp|sbPivot$|sbPivotPop|sbPivotPresetList|sbPivotSharedList|sbPivotOpenBuilder|sbSnap|sbSnapshot|sbRf|sbTableHidden|sbAsOf$|sbAsOfHistory|sbColsSeg|sbColsOpen|sbColsSettings)', 'a status-bar indicator or its popover\'s own buttons (the state they show has its row: Group, Pivot, Snapshots, Freeze, Version history, Settings)'),
     (r'^(sbPaletteBtn|searchPaletteIcon)$', 'the box itself'),
     (r'^pnbCardsSortDir$', 'the cards\' Sort list arrow (Sort ascending... / Sort descending... are rows)'),   # (2026-10-30, csort)
@@ -1097,6 +1147,7 @@ ENTRY_SKIP_RULES = [
     (r'^(repo|sr[A-Z]|openReport|reportFilterInput)', 'repository.php\'s own page (Open the report list is a row)'),
     (r'^dash', 'dashboard.php\'s own controls (dashEntries reads them on that page)'),
     (r'^(pnbPaste|pnbScratch)', 'the paste / scratch overlays (mid-flow)'),
+    (r'^pnbGridAdd$', 'the Add rows grid\'s own + Add a row button (inside the paste overlay, mid-flow; Add rows is the row)'),   # (2026-12-05) S-entryPoints was red on it since the grid gained the button
     (r'^(importCautionIcon|snapshotCautionIcon)$', 'a dismiss icon on a caution banner'),
     (r'^(authAccessContainer|helpCenterLightbox|dlLinkOptionsLightbox|toggleDockBtn|btnDecrypt|confirmPauseBtn|manualApplySnippetBtn|copyServerUrlLink|undeleteReportBtn|viewLastPageLink|clearSelectorSearch|clearSnipHelperSearch|schedSaveReportLink|testRunCancelLink|exportStatesToFileBtn)', 'a container, a confirm step, or a link inside another flow'),
 ]
@@ -1155,6 +1206,7 @@ def write_stage(texts):
     w('penumbra_colmenu.css', texts['mcss'])
     w('main.css', texts['css'])
     w('penumbra_cellsel.js', texts['csel'])   # (2026-10-30, selflt)
+    w('penumbra_keys.js', texts['keys']); w(os.path.join('js', 'penumbra_keys.js'), texts['keys'])   # (2026-12-06, mackeys) (js/: the admin bar as rendered asks for it there)
     w('penumbra_palette_boot.js', texts['stub'])
     w('penumbra_palette.js', texts['pal'])
     w('penumbra_palette.css', texts['pcss'])
@@ -1322,7 +1374,7 @@ def static_checks(texts):
     return [
         ('S-indexLoads', "file_exists(__DIR__ . '/js/penumbra_palette.off')" in idx and 'src="js/penumbra_palette_boot.js?v=' in idx
          and 'data-js="js/penumbra_palette.js?v=' in idx and 'data-css="css/penumbra_palette.css?v=' in idx, ''),
-        ('S-sheetRow', "row([window.PenumbraPalette.keyLabel ? window.PenumbraPalette.keyLabel() : 'Ctrl+K']" in main and 'window.PenumbraPalette ?' in main, ''),
+        ('S-sheetRow', "window.PenumbraPalette ? row(['Ctrl+K'], 'Quick actions:" in main and 'var c = _pnbKeyChip(k);' in main, ''),   # (2026-12-06, mackeys) row() turns the key
         ('S-clearHook', 'window.PenumbraPalette.clearRecent' in main and 'Quick actions: recent picks' in main, ''),
         ('S-menuItems', 'items: function (th, cell)' in menu and 'flatItems(buildItems(th, false, cell || null))' in menu, ''),
         ('S-help', 'id="commandPaletteHelpLightbox" class="help-topic" data-audience="viewer"' in texts['topic'] and texts['manifest'].count("'commandPaletteHelpLightbox'") >= 2
@@ -1486,9 +1538,10 @@ def static_checks(texts):
         ('S-varsBare', "typeof penumbra_vars !== 'undefined' && penumbra_vars" in pal and "typeof penumbra_dash_vars !== 'undefined'" in pal, ''),
         ('S-reportHref', "window.location.assign('index.php?id=' + encodeURIComponent(h.r.id));" in pal and "assign('?id='" not in pal, ''),
         ('S-keyRule', "return mac() ? (e.metaKey && !e.ctrlKey) : (e.ctrlKey && !e.metaKey);" in stub and stub.count("closest('.CodeMirror')") == 1
-         and "closest('.CodeMirror')" in stub.split('function refocus')[-1].split('function relabel')[0], ''),
-        ('S-helpCopy', 'on a Mac <kbd>Cmd</kbd>+<kbd>K</kbd>' in texts['topic'] and 'lightning bolt' in texts['topic'] and "profile card's <em>Quick actions</em> button" in texts['topic']
-         and 'on a Mac <kbd>Cmd</kbd>+<kbd>K</kbd>' in texts['help'] and 'lightning bolt' in texts['help'], ''),
+         and "closest('.CodeMirror')" in stub.split('function refocus')[-1].split('function fail')[0], ''),
+        # (2026-12-06, mackeys) the help names the key once, the Windows way: a Mac's reader gets it turned as the help loads
+        ('S-helpCopy', '<strong>Open it:</strong> <kbd>Ctrl</kbd>+<kbd>K</kbd> on a report' in texts['topic'] and 'on a Mac <kbd>' not in texts['topic'] + texts['help'] and 'lightning bolt' in texts['topic'] and "profile card's <em>Quick actions</em> button" in texts['topic']
+         and '<p><kbd>Ctrl</kbd>+<kbd>K</kbd>, from any field or editor' in texts['help'] and 'lightning bolt' in texts['help'], ''),
         # (round 7) the index's integrity (fn_index_build.php --check over the staged builder and the live sources); the
         # index fetched from open() only (one call site, none in the stub); the help; the pages' ?v= and the endpoint's
         # cache header; the signature style

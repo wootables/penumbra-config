@@ -28,7 +28,13 @@ foreach (array_slice($argv, 1) as $a) {
     elseif ($a === '--control') $opt['control'] = true;
     elseif (strpos($a, '--mutant=') === 0) $opt['mutant'] = (int)substr($a, 9);
 }
-if ($opt['app'] === '' || $opt['orig'] === '') { fwrite(STDERR, "--app=<dir> and --orig=<dir> are required\n"); exit(2); }
+// (2026-12-05) With no arguments it tests LIVE, as every other runner does: --app = the live webroot, --orig = the
+// shipped copy this suite keeps (orig_20261003). A bare run used to stop at "required" (a regression run counted the
+// suite red), and an --orig of today's tree turns B red: --orig is the BEFORE of the 2026-10-03 change.
+if ($opt['app'] === '') $opt['app'] = '\\\\oitras.oit.ncsu.edu\\c$\\inetpub\\wwwroot\\sponsor_migration\\penumbra';
+if ($opt['orig'] === '') $opt['orig'] = __DIR__ . DIRECTORY_SEPARATOR . 'orig_20261003';
+if (!is_dir($opt['app']) || !is_dir($opt['orig'])) { fwrite(STDERR, "no such folder: --app={$opt['app']} --orig={$opt['orig']}\n"); exit(2); }
+echo "app under test: {$opt['app']}\norig: {$opt['orig']}\n";
 $APP = $opt['app'];
 $PASS = 0; $FAIL = 0;
 function ok($c, $l, $g = null) { global $PASS, $FAIL; if ($c) { $PASS++; echo "  ok   $l\n"; } else { $FAIL++; echo "  FAIL $l" . ($g !== null ? ' (got: ' . (is_string($g) ? $g : json_encode($g)) . ')' : '') . "\n"; } }

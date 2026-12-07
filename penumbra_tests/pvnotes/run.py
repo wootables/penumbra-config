@@ -422,7 +422,8 @@ def hook(src):
     i = src.find(anchor)
     if i < 0 or i > 400: raise SystemExit('closure anchor not found')
     names = ['buildStateObject', 'getPivotDataAsArray', 'getPivotCsvForCopy', 'generateWysiwygHtml', 'togglePivotGroup',
-             'rebuildGroupedView', 'removeGrouping', 'runTableSearch', 'renderReportSnippet']
+             'rebuildGroupedView', 'removeGrouping', 'runTableSearch', 'renderReportSnippet',
+             'penumbraCloneForExport']   # (2026-12-06) V-sw-mail runs it
     # setPivot(s): draws a pivot the way a report load does (pivotsortkeep's hook), on the loaded rows.
     set_pivot = ('(function (s) { currentPivotSettings = s; var rows = currentPivotSourceData;'
                  ' var cur = penumbraPivotCurrencyFlags(s.vals, s.aggColOverrides, s.agg);'

@@ -168,3 +168,8 @@ apiTokenDismiss, apiAddrApply, saveApiTokenManage; apifix / apitok / apiremote) 
 the Copy dialog's API option and the Save dialog's Security & Access card (one panel, two homes), so ENTRY_SKIP_RULES names them one
 by one: a NEW button of the panel still needs a row or a reason. Proven without a browser (the rules lifted from run.py): red with
 the old rules, green now, red again for an added apiTokenRevokeAll, apiTokenCreateX or zzEntryProbe button.
+
+**mackeys (2026-12-06).** The key's name is js/penumbra_keys.js's now (the stub's keyLabel / relabel went): the three pages load it
+(stage: `penumbra_keys.js` and `js/penumbra_keys.js`), setPlatform turns the Quick actions controls' titles as the page's own load
+does, and labelMac reads Cmd+K in a title and the symbol in the "?" sheet. The whole page on a Mac is the `mackeys` suite's.
+

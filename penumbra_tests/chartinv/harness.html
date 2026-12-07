@@ -1171,6 +1171,64 @@
     });
   }
 
+  // ---- M (menumark, 2026-12-06; the user: "ok, now mark the right-click menus too"): the chart menu's markers ----
+  // A View Option takes rows out of a viewer's chart menu (main.css, body.restrict-*); an editor with its box unticked has
+  // them all, the same ones in amber with the EDITORS ONLY tooltip: no more, no fewer, from the right-click and from the cog.
+  async function runM() {
+    await asection('M', async function () {
+      var $menu = $('#chartContextMenu'), V = window.penumbra_vars, B = document.body, made = [], NOTE = 'EDITORS ONLY: View Options hide this from this report\'s viewers.';
+      var OPT = { viz: ['viewOptionViz', 'restrict-viz'], clipboard: ['viewOptionClipboard', 'restrict-clipboard'], 'export': ['viewOptionExport', 'restrict-export'] }, KEYS = Object.keys(OPT);
+      KEYS.forEach(function (k) { if (!document.getElementById(OPT[k][0])) { var c = document.createElement('input'); c.type = 'checkbox'; c.id = OPT[k][0]; c.checked = true; B.appendChild(c); made.push(c); } });
+      var boxes0 = KEYS.map(function (k) { return document.getElementById(OPT[k][0]).checked; }), admin0 = V.isAdmin;
+      // who: 'viewer' (the page's classes), 'editor' (the boxes), 'boxes' (a viewer's page, every box unticked, nothing closed)
+      function as(who, off) {
+        V.isAdmin = who === 'editor';
+        KEYS.forEach(function (k) { document.getElementById(OPT[k][0]).checked = who === 'viewer' ? true : who === 'boxes' ? false : off.indexOf(k) < 0; B.classList.toggle(OPT[k][1], who === 'viewer' && off.indexOf(k) >= 0); });
+      }
+      function name(li) { return li.getAttribute('data-action') + ' ' + Array.prototype.filter.call(li.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.nodeValue; }).join('').replace(/\s+/g, ' ').trim(); }
+      // the rows a person can reach: shown, and so is the row whose list they are in (a list itself opens on hover)
+      function rows() {
+        return $menu.find('li[data-action]').get().filter(function (li) {
+          for (var x = li; x && x !== $menu[0]; x = x.parentNode) { if (x.tagName === 'LI' && getComputedStyle(x).display === 'none') return false; }
+          return true;
+        }).map(function (li) { return { n: name(li), m: li.classList.contains('pnb-user-hidden'), t: li.getAttribute('title') || $(li).data('ui-tooltip-title') || '', c: getComputedStyle(li).color }; });
+      }
+      function minus(a, b) { return a.filter(function (x) { return b.indexOf(x) < 0; }).sort(); }
+      function names(l) { return l.map(function (x) { return x.n; }); }
+      function marked(l) { return names(l.filter(function (x) { return x.m; })).sort(); }
+      openBuilder(); setv('#vizXAxis', 'DEPT'); clickType('bar'); setv('#vizYAxis', 'AMOUNT'); setv('#vizAggregation', 'sum'); setv('#vizLimit', '6');
+      var rr = await renderReport(window.vizBuildCodeFromForm());
+      assert('M the report draws the chart', !!rr.chart, rr.text || '');
+      if (!rr.chart) return;
+      var cog = $(rr.canvas).closest('.penumbra-chart-filter-wrapper').find('.chart-settings-cog')[0];
+      assert('M ...with its cog', !!cog);
+      var DOORS = [['right-click', function () { $menu.hide(); $(rr.canvas).trigger($.Event('contextmenu', { clientX: 20, clientY: 20 })); }], ['cog', function () { $menu.hide(); $(cog).trigger('click'); }]];
+      try {
+        DOORS.forEach(function (d) {
+          if (d[0] === 'cog' && !cog) return;
+          function open(who, off) { as(who, off || []); d[1](); var r = rows(); $menu.hide(); return r; }
+          var v0 = open('viewer'), e0 = open('editor');
+          assert('M ' + d[0] + ': a viewer has the chart\'s own rows (Copy Image, Copy Data, Chart Configuration)', ['copyImage Copy Image', 'copyData Copy Data (CSV)', 'editChart Chart Configuration'].every(function (n) { return names(v0).indexOf(n) >= 0; }), names(v0).join(' | ').slice(0, 300));
+          eq('M ' + d[0] + ': nothing is marked with every option on', marked(e0), []);
+          eq('M ' + d[0] + ': nothing is marked on a viewer\'s page', marked(open('boxes')), []);
+          [['viz'], ['clipboard'], ['export'], ['clipboard', 'export'], ['viz', 'clipboard', 'export']].forEach(function (off) {
+            var v = open('viewer', off), e = open('editor', off), lost = minus(names(v0), names(v)), tag = 'M ' + d[0] + ', ' + off.join(' + ') + ' off: ';
+            assert(tag + 'a viewer loses something', lost.length > 0, lost.join(' | '));
+            eq(tag + 'an editor sees those rows marked, and no others', marked(e), lost);
+            eq(tag + '...and keeps every row', names(e), names(e0));
+            var bad = e.filter(function (x, i) { var y = e0[i]; return x.m ? (x.t !== (y.t ? y.t + ' -- ' + NOTE : NOTE) || x.c === y.c) : (x.t !== y.t || x.c !== y.c); }).map(function (x) { return x.n + ' ' + JSON.stringify(x.t) + ' ' + x.c; });
+            eq(tag + 'the marked rows are amber with the note, the others as they were', bad, []);
+          });
+          eq('M ' + d[0] + ': on again, nothing is marked', marked(open('editor')), []);
+        });
+      } finally {
+        as('editor', []); V.isAdmin = admin0; $menu.hide();
+        KEYS.forEach(function (k, i) { document.getElementById(OPT[k][0]).checked = boxes0[i]; });
+        made.forEach(function (c) { c.remove(); });
+      }
+    });
+  }
+
   async function runK() {
     var F = window.__CI, P = window.Penumbra || {};
     var saved = { active: P.chartNotesActive, count: P.chartNoteCount, open: P.openChartNote };
@@ -1324,6 +1382,7 @@
     if (!ONLY || ONLY === 'F') await runF();
     if (!ONLY || ONLY === 'D') await runD();
     if (!ONLY || ONLY === 'K') await runK();
+    if (!ONLY || ONLY === 'M') await runM();   // (menumark)
     if (!ONLY || ONLY === 'T') runT();   // (gtl)
     if (!ONLY || ONLY === 'Q') runQ();   // (dtpick)
     if (!ONLY || ONLY === 'B') runB();   // (dtpick B)

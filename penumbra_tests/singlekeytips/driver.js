@@ -223,6 +223,20 @@
     var c3 = COUNT.pivotBtn, c4 = COUNT.nextPageBtn;
     var pz = key(document.body, 'Z');
     rec('K8 an unmapped capital (Z) does nothing and is not swallowed', !pz && COUNT.pivotBtn === c3 && COUNT.nextPageBtn === c4, 'prevented=' + pz);
+
+    // (emailnine, 2026-12-06) a HELD key sends its keydown again and again (repeat set), a letter typed with an input method comes as one
+    // it is composing: jQuery's own event has neither, so the handler must read the browser's
+    var c5 = COUNT.nextPageBtn;
+    key(document.body, 'j');
+    for (var q = 0; q < 5; q++) key(document.body, 'j', { repeat: true });
+    rec('K9 a held j turns one page, not one for every repeat', COUNT.nextPageBtn === c5 + 1, 'count ' + c5 + '->' + COUNT.nextPageBtn);
+    key(document.body, '?');
+    for (q = 0; q < 5; q++) key(document.body, '?', { repeat: true });
+    var held = $('#pnbShortcutsLightbox').is(':visible');
+    if (held) key(document.body, '?');
+    rec('K10 a held ? opens the cheat sheet and leaves it open', held && !$('#pnbShortcutsLightbox').is(':visible'), 'open after 5 repeats=' + held);
+    var c6 = COUNT.nextPageBtn, pc = key(document.body, 'j', { isComposing: true });
+    rec('K11 a key an input method is composing does nothing', COUNT.nextPageBtn === c6 && !pc, 'count ' + c6 + '->' + COUNT.nextPageBtn + ' prevented=' + pc);
   }
 
   // ------------------------------------------------------------------ S

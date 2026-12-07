@@ -21,7 +21,7 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_tiles.js',
-        'penumbra_a11y.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js']
+        'penumbra_a11y.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js', 'penumbra_groupcap.js', 'penumbra_presets.js']
 SCN = ['mflat', 'mkbd', 'mopts', 'mcalc', 'mgroupby', 'gmenu', 'mrestr', 'mexcl', 'mcopy', 'mjournal', 'mmore', 'mfitnest', 'mfitnote', 'mcell', 'mnest', 'mload', 'msubs', 'mbucket', 'mnum',   # (round 33) mreset retired: Reset all columns left the menu
        'mauto', 'mauto2', 'ggmenu', 'gglist', 'ggfmt', 'mautostale', 'mhl']   # (2026-10-24, hlhead) mhl
 SCN = SCN + ['mnestgb', 'ggnest']   # (2026-10-25, nestgb) Group by on a nested-table column
@@ -322,11 +322,11 @@ MUTANTS = {
     'ns-tick': ([('menu', "checked: mine,\n                title: 'A row joins", "checked: false,\n                title: 'A row joins")], ['L-mnestgb-nsGroupedTick', 'L-ggnest-gnTick'], ['mnestgb', 'ggnest']),
     'ns-instead': ([('menu', "label: 'Group by ' + label + (grouped && !mine ? ' instead' : ''),", "label: 'Group by ' + label,")],
                    ['L-mnestgb-nsGroupedTick', 'L-ggnest-gnSection', 'L-ggnest-gnKbdOpens'], ['mnestgb', 'ggnest']),
-    'ns-run': ([('menu', "                run: function () { if (!mine) { window.Penumbra.groupByColumn(e.g); } } });", "                run: function () { } });")],
+    'ns-run': ([('menu', "                run: function () { if (!mine) { window.Penumbra.groupByColumn(e.g); } } }", "                run: function () { } }")],
                ['L-mnestgb-nsGroups'], ['mnestgb']),
     'ns-flatonly': ([('menu', "if (!mine) { window.Penumbra.groupByColumn(e.g); }", "if (!gcol) { window.Penumbra.groupByColumn(e.g); }")],
                     ['L-mnestgb-nsRegroup', 'L-ggnest-gnKbdPick'], ['mnestgb', 'ggnest']),
-    'ns-again': ([('menu', "                run: function () { if (!mine) { window.Penumbra.groupByColumn(e.g); } } });", "                run: function () { window.Penumbra.groupByColumn(e.g); } });"),
+    'ns-again': ([('menu', "                run: function () { if (!mine) { window.Penumbra.groupByColumn(e.g); } } }", "                run: function () { window.Penumbra.groupByColumn(e.g); } }"),
                   ('main', "            if ($(document.body).hasClass('group-mode-active') && actualCol === String(currentGroupingColumn)) return;", "")],   # (2026-11-17) $(document.body): 68221c5
                  ['L-ggnest-gnTickNoop'], ['ggnest']),
     'ns-copyplain': ([('main', "        var $opt = $('<option></option>').attr({ value: name, 'data-nested-parent': String(col), 'data-nested-sub': String(sub), 'data-nested-colid': th.getAttribute('data-column'), 'data-nested-mapkey': String(col).toUpperCase() }).text(name);",
@@ -367,16 +367,17 @@ MUTANTS = {
     # (v3, the second review) nested names read from a snapshot comparison's rows; the cell's lookup taking a nested table's
     # inner @@JSON copy (the first in document order)
     'ns-cmp': ([('main', " || document.body.classList.contains('snapshot-comparison-active')) return out;", ") return out;")], ['L-mnestgb-nsCmpNone'], ['mnestgb']),
-    'ns-inner': ([('main', "        const div = _pnbOwnRawJson(cell);\n", "        const div = cell.querySelector('.raw-json-data');\n")], ['L-mnestgb-nsInnerOwn'], ['mnestgb']),
+    'ns-inner': ([('main', "        const div = _pnbExportRawJson(cell);   // (jsonsweep N11) a comparison cell: its now value\n", "        const div = cell.querySelector('.raw-json-data');\n")], ['L-mnestgb-nsInnerOwn'], ['mnestgb']),   # (re-anchored 2026-12-06: jsonsweep)
     # --- (2026-10-25, nestgb) main.js: every column taken for a nested table (a plain one loses its items); every nested table's
     # columns on each; sorted by name; the picker's five rows; its list throwing out of the menu; ArrowRight opening nothing
-    # (the catch line goes along: "return any ? out : null;" is main.js's idiom, seven times over)
-    'ng-allnested': ([('main', "the plain item, as before)\n        return any ? out : null;\n", "the plain item, as before)\n        return out;\n")], ['L-mnestgb-nsPlain'], ['mnestgb']),
-    'ng-own': ([('main', "                getVirtualColumnsForRow(new Map([[C, v]])).forEach(function (vals, k) {", "                getVirtualColumnsForRow(r).forEach(function (vals, k) {")],
+    # (ng-allnested, -own, -order, -five re-anchored 2026-12-06: since jsonsweep, 2026-11-19, the list is read from _pnbNestedScan - its jsonCols say which
+    # columns hold a nested table, its byCol their names in the tables' order - and it no longer stops at the tenth row)
+    'ng-allnested': ([('main', "        if (!scan.jsonCols.has(C)) return null;\n", "")], ['L-mnestgb-nsPlain'], ['mnestgb']),
+    'ng-own': ([('main', "        (scan.byCol[C] || []).forEach(function (k) {\n", "        Object.keys(scan.byCol).reduce(function (a, c) { return a.concat(scan.byCol[c]); }, []).forEach(function (k) {\n")],
                ['L-mnestgb-nsSection'], ['mnestgb']),
-    'ng-order': ([('main', "the plain item, as before)\n        return any ? out : null;\n", "the plain item, as before)\n        return any ? out.sort() : null;\n")], ['L-mnestgb-nsSection'], ['mnestgb']),
-    'ng-five': ([('main', "            for (var i = 0; i < Math.min(masterRowData.length, 10); i++) {\n                var r = masterRowData[i], v =",
-                  "            for (var i = 0; i < Math.min(masterRowData.length, 5); i++) {\n                var r = masterRowData[i], v =")],
+    'ng-order': ([('main', "            if (offer[k] !== undefined) { out.push(offer[k]); delete offer[k]; }\n        });\n        return out;\n",
+                   "            if (offer[k] !== undefined) { out.push(offer[k]); delete offer[k]; }\n        });\n        return out.sort();\n")], ['L-mnestgb-nsSection'], ['mnestgb']),
+    'ng-five': ([('main', "        var cap = Math.min(rows.length, 5000), i = 0;\n", "        var cap = Math.min(rows.length, 5), i = 0;\n")],
                 ['L-mnestgb-nsOwnOnly'], ['mnestgb']),
     'ng-nocatch': ([('main', "        } catch (e) { return null; }   // (the picker's own list throws while a column is named in digits: the plain item, as before)\n",
                      "        } catch (e) { throw e; }\n")],
@@ -429,7 +430,10 @@ MUTANTS = {
     'm-dialogchooses': ([('main', "        else if (_groupLayoutPicked) _groupLayoutChosen = true;\n        else if (currentGroupLayout !== _layoutWas) _groupLayoutChosen = (currentGroupLayout !== 'stacked');\n",   # (re-anchored, bdlay)
                           "        else _groupLayoutChosen = true;\n")], ['L-mauto2-dialogKeepsAuto'], ['mauto2']),
     # --- (2026-10-20, grpsweep 2)
-    'm-autoreset': ([('main', "        if (_auto) _groupLayoutChosen = false;\n", "        if (_auto) { }\n")], ['L-mautostale-staleChoice'], ['mautostale']),
+    # (2026-12-06: both places at once. Since f5ee476, 2026-11-26, a grouping dropped because its column is gone forgets the choice itself)
+    'm-autoreset': ([('main', "        if (_auto) _groupLayoutChosen = false;\n", "        if (_auto) { }\n"),
+                     ('main', "                                _groupLayoutChosen = false;\n                                currentGroupLimit = null;\n                                $(document.body).removeClass('group-mode-active');\n",
+                      "                                currentGroupLimit = null;\n                                $(document.body).removeClass('group-mode-active');\n")], ['L-mautostale-staleChoice'], ['mautostale']),
     'm-implicit': ([('main', "            _groupLayoutChosen = _groupLayoutPicked || currentGroupLayout !== 'stacked'; _groupLayoutPicked = false;", "            _groupLayoutChosen = true; _groupLayoutPicked = false;")],   # (re-anchored, bdlay)
                    ['L-mauto2-implicitStacked'], ['mauto2']),
     'm-onlyfirst': ([('main', "            for (var i = 0; i < trs.length; i++) {\n                var idx = _pnbLazyRowIndex(trs[i]), m = (idx >= 0 && masterRowData) ? masterRowData[idx] : null;",
@@ -462,7 +466,8 @@ MUTANTS = {
     # --- (2026-10-20, grpmenu) the module
     'j-gmband': ([('menu', "        var gb = bandOf(e.target);\n", "        var gb = null;\n")], ['L-ggmenu-gmOpens'], ['ggmenu']),
     'j-gmrow': ([('menu', "            var row = target.closest('.pnb-gl-item')", "            var row = null")], ['L-gglist-glRowOpens'], ['gglist']),
-    'j-gmkbdlist': ([('menu', "((target === list || target.closest('.pnb-gl-head')) ? list.querySelector('.pnb-gl-item.is-active') : null)", "(null)")], ['L-gglist-glKbd'], ['gglist']),
+    # (re-anchored 2026-12-06: cmpListBand has the same words since menufix2, 2026-11-19; this line is bandOf's)
+    'j-gmkbdlist': ([('menu', "                || ((target === list || target.closest('.pnb-gl-head')) ? list.querySelector('.pnb-gl-item.is-active') : null);\n", "                || null;\n")], ['L-gglist-glKbd'], ['gglist']),
     'j-gmtoggle': ([('menu', "        if (!lo) { items.push({ act: 'gToggle'", "        if (true) { items.push({ act: 'gToggle'")], ['L-gglist-glRowItems'], ['gglist']),
     'j-gmrestricted': ([('menu', "        if (!info.restricted && A) {", "        if (A) {")], ['L-ggmenu-gmRestricted'], ['ggmenu']),
     'j-hdrrestrict': ([('menu', "        if (grpRestricted()) { gi = []; ungrp = null; }\n", "")], ['L-ggmenu-gmHdrRestricted'], ['ggmenu']),
@@ -524,7 +529,7 @@ MUTANTS = {
     'm-opener': ([('main', "        _all('.pnb-hm-opener.is-open').removeClass('is-open pnb-hm-opener');\n", "")], ['L-mopts-optsCloses'], ['mopts']),
     # --- the calculated column module, the width module
     'j-calcafter': ([('calc', "                    if (after) { try { after(name); } catch (e) { } }\n", "")], ['L-mcalc-placedRight', 'L-mcalc-calcStart'], ['mcalc']),
-    'j-calcseed': ([('calc', "esc(d ? d.formula : (opts.seed || ''))", "esc(d ? d.formula : '')")], ['L-mcalc-seeded'], ['mcalc']),
+    'j-calcseed': ([('calc', "esc(d && !d.groups ? d.formula : (opts.seed || ''))", "esc(d && !d.groups ? d.formula : '')")], ['L-mcalc-seeded'], ['mcalc']),   # (re-anchored 2026-12-06: cgroups, 2026-11-25)
     # (re-anchored 2026-10-20 d, jrnhidden: fitOne gained the dn line before offerUndo; the setWidth line alone)
     'j-fit': ([('colw', "        setWidth(c, clampW(Math.min(w, fitCap(c)), c));\n", "")], ['L-mopts-fits', 'L-mopts-fitsLong', 'L-mopts-fitsLongCut'], ['mopts']),
     # --- (round 2) the measuring Fit, the counts
@@ -533,8 +538,8 @@ MUTANTS = {
     'j-fitcap': ([('colw', "        setWidth(c, clampW(Math.min(w, fitCap(c)), c));", "        setWidth(c, clampW(w, c));")], ['L-mopts-fitCapped'], ['mopts']),
     'm-statsjournal': ([('main', "        var jrn = !!(P.journalFriendlyCol && P.journalSearchColumnValue && P.journalFriendlyCol(String(col)));",
                          "        var jrn = false;")], ['L-mflat-statsToggle', 'L-mflat-statsNotes'], ['mflat']),
-    'm-quickdelim': ([('main', "                const delimiter = (_pnbQuick && typeof _pnbQuick.delim === 'string') ? _pnbQuick.delim : ($('#copyDelimiterInput').val() || ';');",
-                       "                const delimiter = $('#copyDelimiterInput').val() || ';';")], ['L-mcopy-copyComma', 'L-mcopy-copyNewline', 'L-mcopy-copyTab'], ['mcopy']),
+    'm-quickdelim': ([('main', "                const delimiter = (_pnbQuick && typeof _pnbQuick.delim === 'string') ? _pnbQuick.delim : _pnbCopyDelim($('#copyDelimiterInput').val() || ';');",
+                       "                const delimiter = _pnbCopyDelim($('#copyDelimiterInput').val() || ';');")], ['L-mcopy-copyComma', 'L-mcopy-copyNewline', 'L-mcopy-copyTab'], ['mcopy']),   # (re-anchored 2026-12-06: copyfix, 2026-11-19)
     'm-quickkeep': ([('main', "        if (_pnbQuick) return;\n        lastCopySettings = {", "        lastCopySettings = {")], ['L-mcopy-copyKeeps'], ['mcopy']),
     'j-copyother': ([('menu', "            run: function () { A.copyDistinct(col, null); } });", "            run: function () { A.copyDistinct(col, ';'); } });")],
                     ['L-mcopy-copyOther'], ['mcopy']),
@@ -580,7 +585,7 @@ MUTANTS = {
     # 'm-resetpos': ([('main', "        if (to !== i) penumbraApplyHeaderLayout(lay);\n", "")], ['L-mmore-resetCol'], ['mmore']),
     'j-resetwidthrun': ([('menu', "                run: function () { W.resetOne(th); } });", "                run: function () { } });")], ['L-mmore-resetCol'], ['mmore']),
     'j-resetwidthoff': ([('menu', "disabled: typeof W.resizedOne === 'function' && !W.resizedOne(th),", "disabled: false,")], ['L-mmore-resetCol'], ['mmore']),
-    'j-copyname': ([('menu', "            navigator.clipboard.writeText(name).then(", "            navigator.clipboard.writeText(String(name).toLowerCase()).then(")],
+    'j-copyname': ([('menu', "            clip().writeText(name).then(", "            clip().writeText(String(name).toLowerCase()).then(")],   # (re-anchored 2026-12-06: menufix B6, 2026-11-19)
                    ['L-mmore-copyName'], ['mmore']),
     # (j-toolon dropped 2026-10-20, mutfix: toolOn() has had no caller since round 13 took Pivot by / Chart out of the menu)
     'm-blankoffer': ([('main', "return e.v !== '' || e.all > 0 || e.on;", "return true;")], ['L-mmore-filterList', 'L-mmore-filterApply'], ['mmore']),
@@ -636,8 +641,9 @@ MUTANTS = {
     'd-extra': ([('main', "        freq.forEach(function (c) { if (c > 1) { dupRows += c; dupExtra += c - 1; dupValues++; } });", "        freq.forEach(function (c) { if (c > 1) { dupRows += c; dupExtra += c; dupValues++; } });")], ['L-mflat-statsDup'], ['mflat']),
     'd-noline': ([('menu', "        if (p.dup) {\n            items.push({ info: 'Duplicates',", "        if (false) {\n            items.push({ info: 'Duplicates',")], ['L-mflat-statsDup', 'L-mflat-statsAllUnique'], ['mflat']),
     # --- (round 25) the way to the browser's menu
-    's-shift': ([('menu', "        if (e.shiftKey && e.button === 2) { if (cur) { close(false); } lastClosed = null; return; }\n", "")], ['L-mnest-nativeShift'], ['mnest']),
-    's-second': ([('menu', "            lastClosed = (e.button === 2 && cur.spot && cur.spot === spotOf(e.target)) ? { spot: cur.spot, t: Date.now() } : null;", "            lastClosed = null;")], ['L-mnest-nativeSecond', 'L-mnest-nativeSecondCell'], ['mnest']),
+    # (both re-anchored 2026-12-06: delsweep L3, 2026-12-05, a Mac's Control-click is a right press too)
+    's-shift': ([('menu', "        if (e.shiftKey && rp) { if (cur) { close(false); } lastClosed = null; return; }\n", "")], ['L-mnest-nativeShift'], ['mnest']),
+    's-second': ([('menu', "            lastClosed = (rightPress(e) && cur.spot && cur.spot === spotOf(e.target)) ? { spot: cur.spot, t: Date.now() } : null;", "            lastClosed = null;")], ['L-mnest-nativeSecond', 'L-mnest-nativeSecondCell'], ['mnest']),
     'f-foot': ([('menu', "        footNote = !!(e.target && e.target.closest && e.target.closest('a[href]'));", "        footNote = false;")], ['L-mnest-nestLinkFoot'], ['mnest']),
     # --- (round 24) a linked sub-cell
     'n-link': ([('menu', "        if (!onNotes && !onNestLink && target.closest('a, button", "        if (!onNotes && target.closest('a, button")], ['L-mnest-nestLinkOpens'], ['mnest']),
@@ -753,7 +759,7 @@ MUTANTS.update({
     'fm-cfon': ([('menu', "            A.setClickFilter(col, !st.on);", "            A.setClickFilter(col, true);")], ['L-mfltm-fmClick'], ['mfltm']),
     'fm-cfforced': ([('menu', "        if (st.forced) { return { act: 'clickFilter'", "        if (false) { return { act: 'clickFilter'")], ['L-mfltm-fmForced'], ['mfltm']),
     'fm-cfmain': ([('main', "forced: document.body.classList.contains('pnb-click-filter') };", "forced: false };")], ['L-mfltm-fmForced'], ['mfltm']),
-    'fm-nocf': ([('menu', "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = clickFilterItem(col, name, isNum, optsLk);", "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = null;")],   # (2026-12-04, optsplit) optsLk
+    'fm-nocf': ([('menu', "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = uhMark(clickFilterItem(col, name, isNum, optsLk), 'opts');", "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = null;")],   # (2026-12-04, optsplit) optsLk
                 ['L-mfltm-fmList', 'L-mfltm-fmClick', 'L-mfltm-fmForced', 'L-mfltm-fmNestLists'], ['mfltm']),
     # Copy: the name after This entire row; named Column name; no This nested table; its text, not its rows
     'fm-nameafter': ([('menu', "        var cpList = (cpRowAt < 0 ? cellCps.concat(cpNm)", "        var cpList = (true ? cellCps.concat(cpNm)")], ['L-mfltm-fmCopyOrder', 'L-mcopym-cmList', 'L-ggcopym-gcList'], ['mfltm', 'mcopym', 'ggcopym']),
@@ -792,7 +798,9 @@ NEW = NEW | {'L-mcell-cellRaw'}   # (cfmt2, 2026-10-30: Filter to names the valu
 MUTANTS.update({
     # the menu: never the selection's; the cell's own Filter to kept; any selection (a cell outside it too); a value twice;
     # no cap; Exclude writing Filter to; the value's copy kept; the copy given no cells
-    'sl-nosel': ([('menu', "            var sel = selPicks(cell);\n", "            var sel = null;\n")], ['L-msel-selMenu', 'L-msel-selCopyList', 'L-ggsel-gsMenu'], ['msel', 'ggsel']),
+    # (2026-12-06: two of them, as the selection has a menu of its own since cselmenu: sl-nosel is the column's menu, sl-noselm the selection's)
+    'sl-nosel': ([('menu', "            var sel = selPicks(cell);\n", "            var sel = null;\n")], ['L-msel-selMenu', 'L-msel-selCopyList'], ['msel']),
+    'sl-noselm': ([('menu', "        var sel = A ? selPicks(null) : null;\n", "        var sel = null;\n")], ['L-msel-selMenu', 'L-ggsel-gsMenu'], ['msel', 'ggsel']),
     'sl-keepown': ([('menu', "            if (sel) { cv = null; selFilterItems", "            if (sel) { selFilterItems")], ['L-msel-selMenu'], ['msel']),
     'sl-outside': ([('menu', "        if (base.tds.length < 2 || (cell && base.tds.indexOf(cell.td) < 0)) { return null; }", "        if (base.tds.length < 2) { return null; }")], ['L-msel-selOutside'], ['msel']),
     'sl-dupes': ([('menu', "                if (e.low[v.toLowerCase()]) { continue; }\n", "")], ['L-msel-selOne'], ['msel']),
@@ -801,11 +809,13 @@ MUTANTS.update({
     'sl-nomemo': ([('menu', "        var base = (selMemo && ver !== null && selMemo.ver === ver) ? selMemo.base : null;", "        var base = null;")], ['L-msel-selMemo'], ['msel']),
     'sl-nostop': ([('menu', "                if (pairs.length > SEL_MAX) { over = true; }\n", "")], ['L-msel-selCap', 'L-msel-capStops'], ['msel']),
     'sl-altdbl': ([('menu', "        if (e.detail > 1) { return; }\n", "")], ['L-msel-altDouble'], ['msel']),
-    'sl-macctrl': ([('csel', "        if (e.ctrlKey && !e.metaKey && /Mac|iPhone|iPad/.test(String(navigator.platform || ''))) { return; }\n", "")], ['L-msel-macCtrl'], ['msel']),
+    'sl-macctrl': ([('csel', "        if (e.ctrlKey && !e.metaKey && window.PenumbraKeys && window.PenumbraKeys.isMac()) { return; }\n", "")], ['L-msel-macCtrl'], ['msel']),
     'sl-nocap': ([('menu', "        var many = sel.n > SEL_MAX,", "        var many = false,")], ['L-msel-selCap'], ['msel']),
     'sl-exclude': ([('menu', "run: function () { A.filterAddMany(sel.pairs, true); } }", "run: function () { A.filterAddMany(sel.pairs, false); } }")], ['L-msel-selExcludeRuns'], ['msel']),
     'sl-valcopy': ([('menu', "            if (!sel && !isNum && !isJournal(col)) { var cvt", "            if (!isNum && !isJournal(col)) { var cvt")], ['L-msel-selCopyList'], ['msel']),
-    'sl-copynone': ([('menu', "run: function () { if (!S.copy(sel.tds)) {", "run: function () { if (!S.copy([])) {")], ['L-msel-selCopyRuns', 'L-msel-selCopyFallback'], ['msel']),
+    # (2026-12-06: likewise, the selection's own menu and the Copy list of the column's)
+    'sl-copynone': ([('menu', "run: function () { if (!S.copy(hit.tds)) {", "run: function () { if (!S.copy([])) {")], ['L-msel-selCopyRuns'], ['msel']),
+    'sl-copylist': ([('menu', "run: function () { if (!S.copy(sel.tds)) {", "run: function () { if (!S.copy([])) {")], ['L-msel-selCopyFallback'], ['msel']),
     # main.js: a column's first value alone; the box's other conditions dropped
     'sl-onevalue': ([('main', "            if (!byCol[K]) { byCol[K] = []; order.push(K); }", "            if (!byCol[K]) { byCol[K] = []; order.push(K); } else return;")], ['L-msel-selFilterRuns'], ['msel']),
     'sl-droprest': ([('main', "        var state = _pnbFsState(String($('#tableSearch').val() || ''), flds);", "        var state = _pnbFsState('', flds);")], ['L-msel-selKeepsBox'], ['msel']),
@@ -821,7 +831,8 @@ MUTANTS.update({
                 ('csel', "            if (!ours) { return; }\n", "\n")], ['L-mselm-smEscKeeps'], ['mselm']),
     'sm-role': ([('menu', "(it.stay ? 'menuitemcheckbox' : 'menuitemradio')", "'menuitemradio'")], ['L-mselm-smTickRole'], ['mselm']),
     'sm-closesel': ([('csel', "if (CM && typeof CM.closeSel === 'function') { CM.closeSel(); }", "")], ['L-mselm-smClosesWithSel'], ['mselm']),
-    'sm-row': ([('csel', "        selectRow: function (td) { return selectLine(td, 'row'); },", "        selectRow: function (td) { return selectLine(td, 'col'); },")], ['L-mselm-smRow'], ['mselm']),
+    # (2026-12-06: the item runs selectFrom since selline, 2026-12-04; selectRow is left to Quick actions)
+    'sm-row': ([('menu', "var n = el.isConnected ? S.selectFrom(el, isRow ? 'row' : 'col') : 0;", "var n = el.isConnected ? S.selectFrom(el, 'col') : 0;")], ['L-mselm-smRow'], ['mselm']),
     # cell selection: cells() empty; the copy event's table left out; no readout button; one for numbers too; a button that runs nothing
     'sl-nocells': ([('csel', "        cells: function () { return rects.length ? selectedCells().map(function (x) { return x.td; }) : []; },", "        cells: function () { return []; },")],
                    ['L-msel-selCells', 'L-msel-selMenu', 'L-msel-roButton'], ['msel']),
@@ -902,7 +913,7 @@ MUTANTS.update({
 MUTANTS.update({
     # the menu: no item; shown while Click to filter is off; above it; its separator unnamed; never ticked; only ever ticking;
     # no toast
-    'cs-noitem': ([('menu', "            var cs = cf ? clickSplitItem(col, name) : null;", "            var cs = null;")],
+    'cs-noitem': ([('menu', "            var cs = cf ? uhMark(clickSplitItem(col, name), 'opts') : null;", "            var cs = null;")],
                   ['L-msplit-underFilter', 'L-msplit-ticks', 'L-msplit-unticks', 'L-msplit-forced'], ['msplit']),
     'cs-always': ([('menu', "        if (!st || !st.filterOn) { return null; }", "        if (!st) { return null; }")], ['L-msplit-hiddenOff', 'L-msplit-goneWithFilter'], ['msplit']),
     'cs-order': ([('menu', "            if (cs) { fl.push(cs); }", "            if (cs) { fl.unshift(cs); }")], ['L-msplit-underFilter'], ['msplit']),
@@ -1071,6 +1082,211 @@ MUTANTS.update({
     'wc-topname': ([('menu', "aria: shown + ', ' + n(t.n) + (t.n === 1 ? ' row' : ' rows'), title: t.v === ''", "title: t.v === ''")], ['L-mwcag-wsTopName'], ['mwcag']),
 })
 
+# (2026-12-05, delhide) Delete (or Backspace) with a whole column selected offers to hide it: cellsel's key on to colmenu's
+# offerHide, end to end - the menu "Hide NAME?" (Hide this column, Enter; Cancel, Esc), Esc keeps, Enter hides with Undo and
+# the focus on the cell taking its place (a grouped view's too, after the redraw), the last column's notice, no offer for a
+# viewer who may not arrange the columns / in a snapshot comparison / outside the table and its groups / for '#', a hidden or
+# an unknown column, and the editor's marker while Column Organization is kept from viewers. LIVE as ca8f873: old checks for
+# --control (not in NEW).
+SCN = SCN + ['mdelhide']
+CHK['mdelhide'] = ['dhMenu', 'dhTaken', 'dhEscKeeps', 'dhEnterHides', 'dhFocusNext', 'dhUndo', 'dhLast', 'dhRestricted', 'dhCompare',
+                   'dhGuards', 'dhMarker', 'dhGrouped']
+MUTANTS.update({
+    'dh-csel': ([('csel', "        if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey", "        if (false && (e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey")],
+                ['L-mdelhide-dhMenu', 'L-mdelhide-dhTaken'], ['mdelhide']),
+    'dh-restr': ([('menu', "typeof A.restricted !== 'function' || A.restricted()) { return false; }\n        if (!T || !T.closest", "typeof A.restricted !== 'function') { return false; }\n        if (!T || !T.closest")],
+                 ['L-mdelhide-dhRestricted'], ['mdelhide']),
+    'dh-cmp': ([('menu', "        if (document.body.classList.contains('snapshot-comparison-active')) { return false; }\n        var box = T.parentNode;", "        var box = T.parentNode;")],
+               ['L-mdelhide-dhCompare'], ['mdelhide']),
+    'dh-table': ([('menu', "        if (T.id !== 'resultsTable' && !(box && box.classList && box.classList.contains('group-content') && T.closest('#groupedResultsContainer'))) { return false; }\n", "")],
+                 ['L-mdelhide-dhGuards'], ['mdelhide']),
+    'dh-last': ([('menu', "        if (l.cols.filter(function (c) { return c.visible; }).length < 2) { toast(LAST_SHOWN, 5000); return true; }\n        var q = (window.CSS", "        var q = (window.CSS")],
+                ['L-mdelhide-dhLast'], ['mdelhide']),
+    # (both re-anchored 2026-12-06: delsweep G1 keeps the row where it was before the focus goes, glkeep finds it again with rowAt)
+    'dh-focus': ([('menu', " if (y0 !== null) { keepRow(nx, y0); } S.activate(nx); }\n", " if (y0 !== null) { keepRow(nx, y0); } }\n")], ['L-mdelhide-dhFocusNext', 'L-mdelhide-dhGrouped'], ['mdelhide']),
+    'dh-refind': ([('menu', "        if (!tr || !tr.isConnected) { tr = rowAt(path, ri); }\n", "")], ['L-mdelhide-dhGrouped'], ['mdelhide']),
+    'dh-uh': ([('menu', "run: function () { hideSel(id, name, at); } }, 'columns'),", "run: function () { hideSel(id, name, at); } }, 'nope'),")], ['L-mdelhide-dhMarker'], ['mdelhide']),
+    'dh-clear': ([('menu', "{ focusEl: at, kbd: true, noClear: true, stats: 'Undo or Show column(s) brings it back' }", "{ focusEl: at, kbd: true, stats: 'Undo or Show column(s) brings it back' }")],
+                 ['L-mdelhide-dhMenu'], ['mdelhide']),
+})
+
+# (2026-12-05, delsweep) a Mac (navigator.platform MacIntel): Ctrl+click's press leaves the selection alone and its
+# contextmenu opens the cell menu, whose Select this column keeps the focus on the cell; the delete key (Backspace) and
+# fn+delete (Delete) offer to hide the column; Cmd / Option / Control with the delete key are left alone; Cmd+Space selects
+# the column, Return hides it with the focus on the row's next column; Undo.
+SCN = SCN + ['mdelmac']
+CHK['mdelmac'] = ['macMenuSelects', 'macBackspaceOffers', 'macEscKeeps', 'macFnDelete', 'macModsLeft', 'macCmdSpaceHides', 'macUndo']
+MUTANTS.update({
+    'dm-macctrl': ([('csel', "        if (e.ctrlKey && !e.metaKey && window.PenumbraKeys && window.PenumbraKeys.isMac()) { return; }\n", "")],
+                   ['L-mdelmac-macMenuSelects'], ['mdelmac']),
+    'dm-bs': ([('csel', "        if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey", "        if ((e.key === 'Delete') && !e.ctrlKey")],
+              ['L-mdelmac-macBackspaceOffers', 'L-mdelmac-macCmdSpaceHides'], ['mdelmac']),
+    'dm-meta': ([('csel', "&& !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) {", "&& !e.ctrlKey && !e.shiftKey && !e.isComposing) {")],
+                ['L-mdelmac-macModsLeft'], ['mdelmac']),
+})
+
+# (2026-12-05, delsweep) Delete-to-hide's close-out sweep: mdelsweep (Cancel clicked, closes with its selection, a scroll / blur
+# gives the focus back, no stale footer, a held key says once, a column moved under the selection, the List layout's row stays);
+# mdelmac + a Mac's Control-click is a pointer's menu (macPointer) and the selection's menu shows Cmd+C / Cmd+A (macNotes).
+# NEW until delsweep is live.
+SCN = SCN + ['mdelsweep']
+CHK['mdelsweep'] = ['dsCancelClick', 'dsClosesWithSel', 'dsScrollRefocus', 'dsBlurRefocus', 'dsFootReset', 'dsRepeatOnce', 'dsMoveClears', 'dsRowStays']
+CHK['mdelmac'] = CHK['mdelmac'] + ['macPointer', 'macNotes']
+NEW = NEW | {'L-mdelsweep-' + c for c in CHK['mdelsweep']} | {'L-mdelmac-macPointer', 'L-mdelmac-macNotes'}
+MUTANTS['dh-clear'] = ([('menu', "{ focusEl: at, kbd: true, noClear: true, sel: true, stats: 'Undo or Show column(s) brings it back' }", "{ focusEl: at, kbd: true, sel: true, stats: 'Undo or Show column(s) brings it back' }")],
+                       ['L-mdelhide-dhMenu'], ['mdelhide'])
+MUTANTS.update({
+    'ds-sel': ([('menu', "noClear: true, sel: true, stats:", "noClear: true, stats:")], ['L-mdelsweep-dsCancelClick', 'L-mdelsweep-dsClosesWithSel'], ['mdelsweep']),
+    'ds-scroll': ([('menu', "if (cur && docOf(cur.el) === doc && !inMenu(e.target)) { close(!!cur.kbd); }", "if (cur && docOf(cur.el) === doc && !inMenu(e.target)) { close(false); }")],
+                  ['L-mdelsweep-dsScrollRefocus'], ['mdelsweep']),
+    'ds-blur': ([('menu', "win.addEventListener('blur', function () { if (menuIn(doc)) { close(!!(cur && cur.kbd)); } });", "win.addEventListener('blur', function () { if (menuIn(doc)) { close(false); } });")],
+                ['L-mdelsweep-dsBlurRefocus'], ['mdelsweep']),
+    'ds-foot': ([('menu', "        footNote = false;   // (2026-12-05, delsweep F2)", "        // (2026-12-05, delsweep F2)")], ['L-mdelsweep-dsFootReset'], ['mdelsweep']),
+    'ds-repeat': ([('csel', "                if (e.repeat) { return; }\n", "")], ['L-mdelsweep-dsRepeatOnce'], ['mdelsweep']),
+    'ds-move': ([('csel', "grids = new Map(); if (rects.length) { clear(); } }", "grids = new Map(); }")], ['L-mdelsweep-dsMoveClears'], ['mdelsweep']),
+    # (2026-12-06, glkeep) re-anchored: applyWithUndo keeps the row for every column change now, hideSel's own call went
+    'ds-keeprow': ([('menu', "        keepPlace(p);\n        var undoBtn", "        var undoBtn")], ['L-mdelsweep-dsRowStays'], ['mdelsweep']),
+    'dm-ctx': ([('menu', "(e.button === 2 || (e.button === 0 && e.ctrlKey && !e.metaKey && !!window.PenumbraKeys && window.PenumbraKeys.isMac()))", "(e.button === 2)")],
+               ['L-mdelmac-macPointer'], ['mdelmac']),
+    # (2026-12-06, mackeys) re-aimed: itemHtml turns every note and title (js/penumbra_keys.js); the title's own mutant beside it
+    'dm-notes': ([('menu', "return window.PenumbraKeys ? window.PenumbraKeys.note(s) : s;", "return s;")], ['L-mdelmac-macNotes'], ['mdelmac']),
+    'dm-tips': ([('menu', "return window.PenumbraKeys ? window.PenumbraKeys.text(s) : s;", "return s;")], ['L-mdelmac-macNotes'], ['mdelmac']),
+})
+
+# (2026-12-06, glkeep) a change that draws the grouped view again keeps the reader's place (each: a row within 2 px of where it
+# was on screen): ggkeep - a heading's Hide and its Undo, Move, Show here / all / only, a cell's Hide, Column Organization's Apply,
+# a box scrolled sideways, a Stacked group's own box and the Undo there; ggkeep2 - a column hidden with a sort on and a search typed
+# and its Undo, a sort order set on the grouping column, Reset all columns, rows of another height (the column that makes them tall
+# hidden, and shown again), a branch drawn as one table; ggkcap - a group shown past its first rows, a search typed too; ggkjrn - the journal's
+# two (the bands ranked by a toggle put in order as the marks land, a toggle column the tables lack); ggkcmp - a snapshot comparison
+# in the List layout, both renderers: Column Organization's Apply, a column's format, a sort on, a search typed.
+# Chrome and Edge hold a scrolled box on their own when what is above the reader's row changes (scroll anchoring; Safari does not),
+# which hides a missing keep: the checks given noAnc switch that off.
+SCN = SCN + ['ggkeep', 'ggkeep2', 'ggkcap', 'ggkjrn', 'ggkcmp']
+CHK['ggkeep'] = ['gkHide', 'gkUndo', 'gkMove', 'gkShowHere', 'gkShowAll', 'gkSide', 'gkOnly', 'gkCell', 'gkOrg', 'gkStacked', 'gkStkUndo']
+CHK['ggkeep2'] = ['gkFlt', 'gkFltUndo', 'gkFltNoAnc', 'gkOrder', 'gkReset', 'gkTall', 'gkTallUndo', 'gkMerged']
+CHK['ggkcap'] = ['gkCap', 'gkCapFlt']
+CHK['ggkjrn'] = ['gkRank', 'gkJrnCol']
+CHK['ggkcmp'] = ['gkCmp', 'gkCmpFmt', 'gkCmpSort', 'gkCmpAb', 'gkCmpAbFlt']
+QS = {'ggkjrn': '&id=gkjr', 'ggkcap': '&groupcap=50'}   # the journal needs a saved report
+NEW = NEW | {'L-%s-%s' % (s, c) for s in ('ggkeep', 'ggkeep2', 'ggkjrn', 'ggkcmp') for c in CHK[s]}
+NEW = NEW - {'L-%s-%s' % (s, c) for s in ('ggkeep', 'ggkeep2', 'ggkjrn', 'ggkcmp') for c in CHK[s]}   # (glkeep is LIVE since 2026-12-06: old checks now)
+MUTANTS.update({
+    # the change's own keep (a heading's and a cell's menus, Stacked); its Undo's and main.js's are their own
+    'gk-keep': ([('menu', "        keepPlace(p);\n        var undoBtn", "        var undoBtn")],
+                ['L-ggkeep-' + c for c in ('gkHide', 'gkMove', 'gkShowHere', 'gkShowAll', 'gkSide', 'gkOnly', 'gkCell', 'gkStacked')], ['ggkeep']),
+    'gk-undo': ([('menu', "var q = rowPlace({ bpath: p ? p.bpath : null }); A.applyLayout(before); keepPlace(q);", "A.applyLayout(before);")], ['L-ggkeep-gkUndo'], ['ggkeep']),
+    'gk-org': ([('main', "        _pnbPlacePut(_glkAt);\n        return _glkRet;\n", "        return _glkRet;\n")], ['L-ggkeep-gkOrg'], ['ggkeep']),
+    'gk-side': ([('menu', "dx = (typeof x0 === 'number') ? td.getBoundingClientRect().left - x0 : 0;", "dx = 0;")], ['L-ggkeep-gkSide'], ['ggkeep']),
+    # what the item runs from (the menu is closed by then): a Stacked group's box is found by it alone
+    'gk-from': ([('menu', "setTimeout(function () { runFrom = from; try { it.run(); }", "setTimeout(function () { try { it.run(); }")], ['L-ggkeep-gkStacked'], ['ggkeep']),
+    # the List layout laid out before the row is measured (it sizes its box a frame later)
+    'gk-sync': ([('menu', "            if (GL && typeof GL.sync === 'function') { GL.sync(); }\n", "")], ['L-ggkeep-gkHide'], ['ggkeep']),
+    # the width rules not brought forward: a column shown again measured at its share of the table
+    'gk-widths': ([('menu', "            if (CW && typeof CW.apply === 'function') { CW.apply(); }\n", "")], ['L-ggkeep-gkStkUndo', 'L-ggkeep2-gkTallUndo'], ['ggkeep', 'ggkeep2']),
+    # a search typed: kept once more when it has run again
+    'gk-flt': ([('menu', "if (p.flt && !searched() && $) {", "if (false) {")], ['L-ggkeep2-gkFltNoAnc'], ['ggkeep2']),
+    'gk-order': ([('main', "            _pnbPlacePut(_glkAt);\n            return;\n", "            return;\n")], ['L-ggkeep2-gkOrder'], ['ggkeep2']),
+    'gk-reset': ([('main', "        _pnbColumnsChangedNow();\n        _pnbPlacePut(_glkAt);\n", "        _pnbColumnsChangedNow();\n")], ['L-ggkeep2-gkReset'], ['ggkeep2']),
+    # the first row in sight is under the heading's cells (they stick; the thead itself goes with the rows)
+    'gk-sight': ([('menu', "if (k < hs.length) { t = Math.max(t, hs[k].getBoundingClientRect().bottom); }", "")], ['L-ggkeep2-gkTall'], ['ggkeep2']),
+    # a branch drawn as one table: its box's rows are its groups', a row found again in its own group
+    'gk-leafrow': ([('menu', "var t = (td && td.isConnected && gb.contains(td))", "if (sel && sel.parentNode.classList.contains('pnb-gl-merge')) { return false; } var t = (td && td.isConnected && gb.contains(td))"),
+                    ('menu', "rows = box.querySelectorAll(PLACE_ROWS);", "rows = box.querySelectorAll(':scope > table > tbody > tr[data-row-index]');")], ['L-ggkeep2-gkMerged'], ['ggkeep2']),
+    'gk-rank': ([('main', "                _pnbPlacePut(_glkAt);\n            };\n", "            };\n")], ['L-ggkjrn-gkRank'], ['ggkjrn']),
+    'gk-jrncol': ([('main', "                _pnbPlacePut(_glkAt);\n                return;\n", "                return;\n")], ['L-ggkjrn-gkJrnCol'], ['ggkjrn']),
+    # a comparison: each renderer's own end; its groups drawn closed; its rows told by their place as first drawn
+    'gk-cmp': ([('main', "                    _pnbPlacePut(_glkAt);\n                } catch (e) {\n                    console.error(\"Comparison failed:\", e);", "                } catch (e) {\n                    console.error(\"Comparison failed:\", e);")],
+               ['L-ggkcmp-gkCmp', 'L-ggkcmp-gkCmpFmt', 'L-ggkcmp-gkCmpSort'], ['ggkcmp']),
+    'gk-cmpab': ([('main', "                    _pnbPlacePut(_glkAt);\n                } catch (e) {\n                    console.error(\"A-vs-B comparison failed:\", e);", "                } catch (e) {\n                    console.error(\"A-vs-B comparison failed:\", e);")],
+                 ['L-ggkcmp-gkCmpAb', 'L-ggkcmp-gkCmpAbFlt'], ['ggkcmp']),
+    'gk-cmpopen': ([('menu', "            if (tr && !tr.getClientRects().length && GL && typeof GL.sync === 'function') { GL.sync(); }\n", "")], ['L-ggkcmp-gkCmp', 'L-ggkcmp-gkCmpAb'], ['ggkcmp']),
+    'gk-cmprow': ([('menu', "call((o && o.length) ? o : tb.rows,", "call(tb.rows,")], ['L-ggkcmp-gkCmpSort'], ['ggkcmp']),
+})
+
+# (2026-12-06, menumark; the user: "ok, now mark the right-click menus too") The editor's "hidden from viewers" markers in
+# every menu, against what a viewer is left with: muhid - the flat table's (headings, cells, a summary row, a selection, the
+# page's own items), gguhid - a grouped view's (a heading, a cell, the bands of two levels, the page, the List layout). Each
+# menu is opened as a viewer with every option on, as a viewer with one off and as an editor with that option's box unticked:
+# what the viewer lost must be what the editor sees marked, no more and no less, and the rest of the menu unchanged. A menu
+# item a viewer is kept from that has no mark turns these red. uhRest: Snapshots, Export, Search and Email take nothing from
+# these menus. Red on the build before it: NEW_MENUMARK (Column Organization's, Calculated Columns' and Column Options' marks were there).
+SCN = SCN + ['muhid', 'gguhid']
+UH = ['uhPlain', 'uhColumns', 'uhCalc', 'uhOpts', 'uhGrouping', 'uhClipboard', 'uhViz', 'uhPivot', 'uhRest']
+CHK['muhid'] = UH
+CHK['gguhid'] = UH
+NEW_MENUMARK = {'L-muhid-' + c for c in ('uhGrouping', 'uhClipboard', 'uhViz', 'uhPivot')} | {'L-gguhid-' + c for c in ('uhGrouping', 'uhClipboard', 'uhViz')}
+NEW = NEW - NEW_MENUMARK   # (menumark is LIVE since 4eb83fd, 2026-12-06: old checks now)
+MUTANTS.update({
+    # a mark left out, one gate at a time
+    'uhm-copy': ([('menu', "return uhDeep(shortCopy(u, 'Distinct column values'), 'clipboard'); }),", "return shortCopy(u, 'Distinct column values'); }),")], ['L-muhid-uhClipboard'], ['muhid']),
+    'uhm-group': ([('menu', "uhDeep(gi, 'grouping'); uhDeep(ungrp, 'grouping');", "uhDeep(ungrp, 'grouping');")], ['L-muhid-uhGrouping', 'L-gguhid-uhGrouping'], ['muhid', 'gguhid']),
+    'uhm-ungroup': ([('menu', "uhDeep(gi, 'grouping'); uhDeep(ungrp, 'grouping');", "uhDeep(gi, 'grouping');")], ['L-gguhid-uhGrouping'], ['gguhid']),
+    'uhm-viz': ([('menu', "        uhDeep(use.slice(chAt), 'viz');", "")], ['L-muhid-uhViz', 'L-gguhid-uhViz'], ['muhid', 'gguhid']),
+    'uhm-pivot': ([('menu', "        uhDeep(use.slice(paAt), 'pivot');", "")], ['L-muhid-uhPivot'], ['muhid']),
+    'uhm-nestcol': ([('menu', "out.push(e.c ? nc : uhDeep(nc, 'grouping'));", "out.push(nc);")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-nestgb': ([('menu', "if (!mine) { window.Penumbra.groupByColumn(e.g); } } }, 'grouping'));", "if (!mine) { window.Penumbra.groupByColumn(e.g); } } }, ''));")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-nestcp': ([('menu', "            } }, 'clipboard'));", "            } }, ''));")], ['L-muhid-uhClipboard'], ['muhid']),
+    'uhm-band': ([('menu', "            uhDeep(items.slice(gAt), 'grouping');   // (menumark) not", "            // (menumark) not")], ['L-gguhid-uhGrouping'], ['gguhid']),
+    'uhm-bandend': ([('menu', "run: function () { A.ungroup(); } });\n            uhDeep(items.slice(gAt), 'grouping');\n", "run: function () { A.ungroup(); } });\n")], ['L-gguhid-uhGrouping'], ['gguhid']),
+    'uhm-pagesort': ([('menu', "items: function () { return gmSorts(sInfo); } }, 'grouping'));", "items: function () { return gmSorts(sInfo); } }, ''));")], ['L-gguhid-uhGrouping'], ['gguhid']),
+    'uhm-pageconf': ([('menu', "out.push(uhDeep({ act: 'gConfigure', label: 'Configure grouping...', run: function () { clickId('configureGroupingBtn'); } }, 'grouping'));",
+                       "out.push({ act: 'gConfigure', label: 'Configure grouping...', run: function () { clickId('configureGroupingBtn'); } });")], ['L-gguhid-uhGrouping'], ['gguhid']),
+    'uhm-pageungroup': ([('menu', "out.push(uhDeep({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }, 'grouping'));", "out.push({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } });")],
+                        ['L-gguhid-uhGrouping'], ['gguhid']),
+    'uhm-restore': ([('menu', "run: function () { clickId('sbGroupRestoreDefault'); } }, 'grouping');", "run: function () { clickId('sbGroupRestoreDefault'); } }, '');")], ['L-muhid-uhGrouping', 'L-gguhid-uhGrouping'], ['muhid', 'gguhid']),
+    # a mark on what a viewer keeps: the group tools under Visualizations, every nested column, the layout switches
+    'uhm-vizwide': ([('menu', "        var chAt = use.length;\n", "        var chAt = 0;\n")], ['L-muhid-uhViz'], ['muhid']),
+    'uhm-nestall': ([('menu', "out.push(e.c ? nc : uhDeep(nc, 'grouping'));", "out.push(uhDeep(nc, 'grouping'));")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-bandwide': ([('menu', "            sw = [];\n            gAt = items.length;\n", "            sw = [];\n")], ['L-gguhid-uhGrouping'], ['gguhid']),
+    # the lists an item opens left plain; a second note where two marks meet; a viewer shown the marks
+    'uhm-deep': ([('menu', "        if (typeof it.items === 'function') { var f = it.items; it.items = function () { return uhDeep(f.apply(this, arguments), which); }; }\n", "")],
+                 ['L-muhid-' + c for c in ('uhColumns', 'uhGrouping', 'uhClipboard', 'uhViz', 'uhPivot')], ['muhid']),
+    'uhm-twice': ([('menu', "!uhOn(which) || uhMarked(it)) { return it; }", "!uhOn(which)) { return it; }")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-viewer': ([('main', "        if (!id || !penumbra_vars.isAdmin || isNoAdmView) return false;\n", "        if (!id) return false;\n")], ['L-muhid-uhPlain'], ['muhid']),
+    # its parts: the options main.js knows, the note (on a greyed item after its reason), the name, the look
+    'uhm-table': ([('main', "grouping: 'viewOptionGrouping', pivot: 'viewOptionPivot', viz: 'viewOptionViz', clipboard: 'viewOptionClipboard',", "")], ['L-muhid-' + c for c in ('uhGrouping', 'uhClipboard', 'uhViz', 'uhPivot')], ['muhid']),
+    'uhm-note': ([('menu', " else { it.title = (it.title ? it.title + ' -- ' : '') + uhNote(); }\n", "\n")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-why': ([('menu', "it.why = (it.why ? it.why + ' -- ' : '') + uhNote(); }", "}")], ['L-muhid-uhColumns'], ['muhid']),
+    # ...after ' -- ', as on the toolbar: the app's tooltip draws a line break as a space, and the two read as one sentence
+    'uhm-sep': ([('menu', "it.title = (it.title ? it.title + ' -- ' : '') + uhNote();", "it.title = (it.title ? it.title + '\\n\\n' : '') + uhNote();")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-whysep': ([('menu', "it.why = (it.why ? it.why + ' -- ' : '') + uhNote(); }", "it.why = (it.why ? it.why + '\\n\\n' : '') + uhNote(); }")], ['L-muhid-uhColumns'], ['muhid']),
+    'uhm-aria': ([('menu', "        it.aria = (it.aria || it.label) + ' (hidden from viewers)';\n", "")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-css': ([('mcss', "    text-decoration: underline dashed;\n", "")], ['L-muhid-uhGrouping'], ['muhid']),
+})
+
+# (2026-12-06, presetgate; the user, of the presets an author shared with the report: "Hide them all") The Presets list
+# follows View Options > Pivot / Crosstab and Grouping: mpre - a flat report's table, ggpre - the report's own grouped view.
+# preKit (driver.js) has this person's presets, the shared ones and their server; the page has the preset engine (&pre=1). Red on the
+# build before it: NEW_PRESETGATE. The rest hold what stays: a viewer with both options on, Restore the report's default view.
+SCN = SCN + ['mpre', 'ggpre']
+PRE_CHK = ['bothOn', 'pivotOff', 'groupingOff', 'bothOff', 'noneOfIt', 'editorBoth', 'uhPlain', 'uhPivot', 'uhGrouping', 'uhRest']
+CHK['mpre'] = PRE_CHK + ['sharedName']
+CHK['ggpre'] = PRE_CHK + ['noneAtAll', 'restore']
+QS.update({'mpre': '&id=lrfix&pre=1', 'ggpre': '&id=lrfix&pre=1'})
+PRE_TAG = '<script>if (/[?&]pre=1(?:&|$)/.test(location.search)) document.write(\'<script src="penumbra_presets.js"></scr\' + \'ipt>\');</script>\n'
+NEW_PRESETGATE = {'L-mpre-pivotOff', 'L-mpre-groupingOff', 'L-mpre-bothOff', 'L-mpre-noneOfIt', 'L-mpre-editorBoth', 'L-mpre-uhPivot', 'L-mpre-uhGrouping', 'L-mpre-uhRest', 'L-mpre-sharedName', 'L-ggpre-pivotOff', 'L-ggpre-groupingOff', 'L-ggpre-bothOff', 'L-ggpre-noneOfIt', 'L-ggpre-editorBoth', 'L-ggpre-uhPivot', 'L-ggpre-uhGrouping', 'L-ggpre-uhRest', 'L-ggpre-restore', 'S-helpPresets'}
+NEW = NEW - NEW_PRESETGATE   # (presetgate is LIVE since 630cc56, 2026-12-06: old checks now)
+MUTANTS.update({
+    'prg-class': ([('main', 'function openHere() { return KINDS.filter(function (k) { return !document.body.classList.contains(k.cls); }); }', 'function openHere() { return KINDS; }')], ['L-mpre-pivotOff', 'L-mpre-groupingOff', 'L-mpre-bothOff', 'L-mpre-noneOfIt', 'L-mpre-uhPivot', 'L-mpre-uhGrouping', 'L-mpre-uhRest', 'L-ggpre-pivotOff', 'L-ggpre-groupingOff', 'L-ggpre-bothOff', 'L-ggpre-restore'], ['mpre', 'ggpre']),
+    'prg-flat': ([('main', "if (mayLeave(open)) tail.push({ act: 'presetsFlat'", "if (kindNow() !== 'flat') tail.push({ act: 'presetsFlat'")], ['L-ggpre-groupingOff', 'L-ggpre-bothOff', 'L-ggpre-editorBoth', 'L-ggpre-uhGrouping', 'L-ggpre-uhRest', 'L-ggpre-restore'], ['ggpre']),
+    'prg-ask': ([('main', "if (open.length && id !== '__adhoc__' && p.shared) {", "if (id !== '__adhoc__' && p.shared) {")], ['L-ggpre-bothOff', 'L-ggpre-restore'], ['ggpre']),
+    'prg-gone': ([('main', "if (open.length && id !== '__adhoc__' && p.shared && !p.shared.state(id).ts) return true;", "if (id !== '__adhoc__' && p.shared && !p.shared.state(id).ts) return true;")], ['L-mpre-bothOff'], ['mpre']),
+    'prg-restore': ([('main', '                if (restoreOffered()) {\n                    var d = kindDefault();', '                if (open.length && restoreOffered()) {\n                    var d = kindDefault();')], ['L-ggpre-bothOff', 'L-ggpre-restore'], ['ggpre']),
+    'prg-title': ([('main', 'title: about(open), items:', 'title: about(KINDS), items:')], ['L-mpre-pivotOff', 'L-mpre-groupingOff', 'L-ggpre-pivotOff', 'L-ggpre-groupingOff', 'L-ggpre-bothOff'], ['mpre', 'ggpre']),
+    'prg-none': ([('main', "(open.length < KINDS.length ? words(open) + ' ' : '') + 'presets'", "'presets'")], ['L-mpre-noneOfIt', 'L-ggpre-noneOfIt'], ['mpre', 'ggpre']),
+    'prg-why': ([('main', "why: 'Save one with the Presets chip of the ' + words(open, ' or ') + ' dialog'", "why: 'Save one with the Presets chip of the pivot or grouping dialog'")], ['L-mpre-noneOfIt', 'L-ggpre-noneOfIt'], ['mpre', 'ggpre']),
+    'prg-sep': ([('main', "return out.concat((out.length && tail.length) ? ['-'] : [], tail);", "return out.concat(tail.length ? ['-'] : [], tail);")], ['L-ggpre-bothOff', 'L-ggpre-restore'], ['ggpre']),
+    'prg-mark': ([('main', 'if (it.act && keep.indexOf(it.act) < 0) mark(it);', '')], ['L-mpre-editorBoth', 'L-mpre-uhPivot', 'L-mpre-uhGrouping', 'L-mpre-uhRest', 'L-ggpre-editorBoth', 'L-ggpre-uhPivot', 'L-ggpre-uhGrouping', 'L-ggpre-uhRest'], ['mpre', 'ggpre']),
+    'prg-markentry': ([('main', 'if (theirs.length < KINDS.length && !offered(theirs)) mark(it);', '')], ['L-mpre-editorBoth', 'L-mpre-uhRest'], ['mpre']),
+    'prg-markall': ([('main', 'if (it.act && keep.indexOf(it.act) < 0) mark(it);', 'if (it.act) mark(it);')], ['L-ggpre-editorBoth', 'L-ggpre-uhPivot', 'L-ggpre-uhGrouping', 'L-ggpre-uhRest'], ['ggpre']),
+    'prg-markitem': ([('main', 'function openToViewers() { return KINDS.filter(function (k) { return !_pnbUserHiddenFor(k.opt); }); }', 'function openToViewers() { return KINDS; }')], ['L-mpre-editorBoth', 'L-mpre-uhPivot', 'L-mpre-uhGrouping', 'L-mpre-uhRest'], ['mpre']),
+    'prg-edask': ([('main', "if (open.length && id !== '__adhoc__' && p.shared) {", "if (theirs.length && id !== '__adhoc__' && p.shared) {")], ['L-mpre-editorBoth'], ['mpre']),
+    'prg-shname': ([('main', "note: 'Shared', aria: r.name + ', shared', checked:", "note: 'Shared', checked:")], ['L-mpre-sharedName'], ['mpre']),
+    'prg-again': ([('menu', "LP.entry(function () { reopenSub('presets'); })", 'LP.entry(null)')], ['L-mpre-bothOn', 'L-mpre-pivotOff', 'L-mpre-groupingOff', 'L-mpre-noneOfIt', 'L-mpre-editorBoth'], ['mpre']),
+    'prg-expose': ([('menu', '        markItem: uhMark,', '        markItemX: uhMark,')], ['L-mpre-editorBoth', 'L-mpre-uhPivot', 'L-mpre-uhGrouping', 'L-mpre-uhRest'], ['mpre']),
+})
+
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -1099,6 +1315,9 @@ RELS = {'main': os.path.join('js', 'main.js'), 'mod': os.path.join('js', 'penumb
 # (2026-10-30, selflt) cell selection under test too (its cells() / copy(), the readout's Filter to selection): the stage's
 # copy, written over the live one LIBS put there
 RELS.update({'csel': os.path.join('js', 'penumbra_cellsel.js'), 'cselcss': os.path.join('css', 'penumbra_cellsel.css')})
+# (2026-12-06, mackeys) the names of keys on a Mac, and the one test for a Mac (a Control-click is a right-click there)
+RELS.update({'keys': os.path.join('js', 'penumbra_keys.js')})
+RELS.update({'vtopic': os.path.join('help', 'topics', 'viewoptionsHelpLightbox.php')})   # (2026-12-06, presetgate) the View Options topic
 sys.path.insert(0, HERE)
 import mk_harness
 cand = {k: pick(v) for k, v in RELS.items()}
@@ -1111,7 +1330,10 @@ def hook(src):
     anchor = '$(document).ready(function () {'
     i = src.find(anchor)
     if i < 0 or i > 400: raise SystemExit('closure anchor not found')
-    out = src[:i] + ';(function () {\r\n' + src[i + len(anchor):]
+    # (2026-12-06, glkeep) ggkcmp opens a snapshot comparison: both renderers, the packer and the live rows
+    gkx = ('try { window.__GKX = { run: runComparisonAndDisplayGrouped, ab: runComparisonTwoSnapshots, pack: compressString, '
+           'rows: function () { return masterRowData; } }; } catch (e) { window.__GKX_ERR = String(e); }\r\n')
+    out = src[:i] + ';(function () {\r\n' + gkx + src[i + len(anchor):]
     j = out.rfind('});')
     out = out[:j] + '})();' + out[j + 3:]
     hl = '    function hideLoading() {'
@@ -1134,7 +1356,7 @@ def mutate(texts, name):
 
 stage = tempfile.mkdtemp(prefix='pnb_cm_')
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
-for f in ('density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_cellsel.css'): shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
+for f in ('density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_cellsel.css', 'penumbra_groupcap.css'): shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 open(os.path.join(stage, 'help_stub.js'), 'wb').write(b'window.__HELP_STUB = "";\n')
 shutil.copyfile(os.path.join(HERE, 'driver.js'), os.path.join(stage, 'driver.js'))
 def free_port():
@@ -1212,7 +1434,11 @@ def help_stub(help_src):
 
 def write_stage(texts):
     def w(name, s): open(os.path.join(stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape'))
-    w('harness.html', mk_harness.build(texts['index']))
+    # (2026-12-06, mackeys) the names of keys first, as index.php loads them; here, not in the builder: other suites build on it
+    page = mk_harness.build(texts['index'])
+    if page.count('<script src="main_hc.js"></script>\n') != 1: raise SystemExit('mackeys: the main.js tag moved')
+    w('harness.html', page.replace('<script src="main_hc.js"></script>\n', '<script src="penumbra_keys.js"></script>\n' + PRE_TAG + '<script src="main_hc.js"></script>\n'))
+    w('penumbra_keys.js', texts['keys'])
     w('help_stub.js', help_stub(texts['help']))
     w('main_hc.js', hook(texts['main']))
     w('penumbra_colfmt.js', texts['mod'])
@@ -1300,7 +1526,7 @@ def static_checks(texts):
     t = texts['topic']
     return _static_checks_before_sel(texts) + [
         ('S-helpSelFilter', 'and the menu works on the selection: <em>Filter</em> lists <em>Filter to the selected values</em> and <em>Exclude the selected values</em>' in t
-         and 'the status bar offers <strong>Filter to selection</strong> after Count' in t and '<kbd>Alt</kbd>+click a cell (<kbd>Option</kbd> on a Mac) to add its value to the filter' in t
+         and 'the status bar offers <strong>Filter to selection</strong> after Count' in t and '<kbd>Alt</kbd>+click a cell to add its value to the filter: a value in another column' in t   # (2026-12-06, mackeys) (no "on a Mac" aside: the help is turned)
          and '<kbd>Alt</kbd>+click a cell to add its value to the filter without the menu.' in t and chr(0x2014) not in t, ''),
     ]
 
@@ -1331,10 +1557,20 @@ def static_checks(texts):
          and 'On a card, right-click its chip, there or in the details window.</p>' in t and chr(0x2014) not in t, ''),
     ]
 
+# (2026-12-06, presetgate) the View Options topic: Presets follow the two options, Restore stays (no em dash)
+_static_checks_before_pg = static_checks
+def static_checks(texts):
+    t = texts['vtopic']
+    return _static_checks_before_pg(texts) + [
+        ('S-helpPresets', '<strong>Presets follow Pivot / Crosstab and Grouping.</strong>' in t and 'neither their own nor the ones shared with the report' in t
+         and 'in <em>Presets</em>, the grouping presets, and <em>Flat table</em> on a grouped view' in t and 'in <em>Presets</em>, the pivot presets, and <em>Flat table</em> on a pivot' in t
+         and 'always stays' in t and chr(0x2014) not in t, ''),
+    ]
+
 def run_browser(scns):
     out = []
     for s in scns:
-        r = run_page('harness.html?scn=%s%s' % (s, ('&rows=' + os.environ['PNB_ROWS']) if (s in ('mperf', 'mrerun') and os.environ.get('PNB_ROWS')) else ''))
+        r = run_page('harness.html?scn=%s%s' % (s, ('&rows=' + os.environ['PNB_ROWS']) if (s in ('mperf', 'mrerun') and os.environ.get('PNB_ROWS')) else QS.get(s, '')))
         if r.get('fatal'):
             out.append(('F-' + s, False, (r.get('fatal') or '')[:600])); continue
         out.append(('E-' + s, not r.get('errors'), 'errors %s' % r.get('errors')))

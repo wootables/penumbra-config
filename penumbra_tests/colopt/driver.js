@@ -836,15 +836,43 @@
       var h2 = box(tsec).h;
       R.chk.hintUnder = near(HB.l, TS.l) && HB.t >= TS.b - 0.5 && h1 > h0 + 8;
       R.chk.emptyHintNoRoom = near(h0, TS.h, 0.5) && near(h2, TS.h, 0.5);
-      // the notes that come and go: Freeze paused, resized widths and the admin note UNDER
-      // the Columns row, over the list (no pivot notice: an unplaced note would take its row)
-      var fh = q('#spFreezeHint'), cw = q('#spColwNote'), an = q('#spColumnsAdminNote'), pm = q('.sp-columns-pivot-msg');
-      var shown = [fh, cw, an].filter(Boolean);
+      // the notes that come and go: Freeze paused and resized widths UNDER the Columns row, over the list (no pivot
+      // notice: an unplaced note would take its row). (2026-12-05, colswarn) The editors' two legends that sat here too
+      // (#spColumnsAdminNote, #spColOptsAdminNote) are gone: one warning sign on the quick-find row says it (warnPlaced)
+      var fh = q('#spFreezeHint'), cw = q('#spColwNote'), pm = q('.sp-columns-pivot-msg');
+      var shown = [fh, cw].filter(Boolean);
       shown.forEach(function (n) { n.style.display = ''; });
       var RW = box(row), CT = box(cont), NB = shown.map(box), C2 = box(cl);
-      R.chk.notesPlaced = shown.length >= 2 && near(C2.cy, box(cs).cy, 2) && NB.every(function (b, i) {
-        return b.h > 0 && b.t >= RW.b - 0.5 && b.b <= CT.t + 0.5 && (i === 0 || b.t >= NB[i - 1].b - 0.5);
-      });
+      R.chk.notesPlaced = shown.length === 2 && !q('#spColumnsAdminNote') && !q('#spColOptsAdminNote') && near(C2.cy, box(cs).cy, 2)
+        && NB.every(function (b, i) {
+          return b.h > 0 && b.t >= RW.b - 0.5 && b.b <= CT.t + 0.5 && (i === 0 || b.t >= NB[i - 1].b - 0.5);
+        });
+      // (2026-12-05, colswarn) the editors' warning sign: hidden, it takes no room; shown, it sits at the END of the quick-find
+      // row - centred on it like the row's buttons (within 1px), after the copy button, ending on the list's container edge
+      // (over the move buttons' lane) - and moves nothing: the row, the quick find and the list stay where they were
+      var wb = q('#spColsViewerWarn');
+      var W0 = { row: box(row), cs: box(cs), ct: box(cont) };
+      var wHidNone = !!wb && wb.hidden && getComputedStyle(wb).display === 'none' && wb.getClientRects().length === 0;
+      if (wb) wb.hidden = false;
+      var WB = wb ? box(wb) : null, CPw = box(cp), RWw = box(row), CSw = box(cs), CTw = box(cont);
+      R.chk.warnPlaced = !!wb && wHidNone && WB.h > 0 && near(WB.cy, CPw.cy, 1) && WB.l >= CPw.r - 0.5 && near(WB.r, CTw.r, 1.5)
+        && near(RWw.t, W0.row.t, 0.5) && near(RWw.h, W0.row.h, 0.5) && near(CSw.r, W0.cs.r, 0.5) && near(CTw.t, W0.ct.t, 0.5);
+      var WI = WB ? { wb: rnd(WB), cp: rnd(CPw), ct: rnd(CTw), hidNone: wHidNone } : null;
+      if (wb) wb.hidden = true;
+      // (2026-12-05, colsweep) ...and with all of them up on a short panel the section's floor counts them: the section grows
+      // past the panel (.sp-body scrolls), the list keeps ~140px and scrolls inside, the calculated columns block stays under
+      // it and above Save Column Layout / Reset (at 753px the editors' three legends crushed the list to 0 and ran the block
+      // over the buttons). (2026-12-05, colswarn) Without the legends 560px may fit: the panel comes down until it scrolls.
+      var spb = q('.sp-body'), acts0 = q('.sp-actions'), calc0 = q('#pnbCalcSec'), oldH = P.style.height, oldBt = P.style.bottom;
+      var nsAt = 0;
+      P.style.bottom = 'auto';
+      [560, 500, 440, 380, 320].some(function (hh) { P.style.height = hh + 'px'; nsAt = hh; return spb.scrollHeight > spb.clientHeight; });
+      var CT0 = box(cont), AC0 = acts0 ? box(acts0) : null, CA0 = calc0 ? box(calc0) : null;
+      var NS = { at: nsAt, list: Math.round(CT0.h), listSH: li.scrollHeight, listCH: li.clientHeight, calcT: CA0 && Math.round(CA0.t), calcB: CA0 && Math.round(CA0.b),
+                 actsT: AC0 && Math.round(AC0.t), sh: spb.scrollHeight, ch: spb.clientHeight };
+      R.chk.noSpill = CT0.h >= 130 && CT0.h <= 200 && !!AC0 && CT0.b <= (CA0 ? CA0.t : AC0.t) + 0.5 && (!CA0 || CA0.b <= AC0.t + 0.5)
+        && spb.scrollHeight > spb.clientHeight;
+      P.style.height = oldH; P.style.bottom = oldBt;
       shown.forEach(function (n) { n.style.display = 'none'; });
       // the pivot notice sits ABOVE the Columns row (2026-10-01)
       pm.innerHTML = '<p>Currently viewing a pivot table.</p>'; pm.style.display = '';
@@ -885,7 +913,7 @@
       $('#spPrefsToggle').trigger('click');
       R.info = { T: rnd(T), TS: rnd(TS), D: rnd(D), DS: rnd(DS), C: rnd(C), CS: rnd(CS), CP: rnd(CP), LI: rnd(LI), SW: SW && rnd(SW),
                  h: [h0, h1, h2], notes: NB.map(rnd), RW: rnd(RW), CT: rnd(CT), PM: rnd(PM), DM: rnd(DM), FW: rnd(FW),
-                 SEC: rnd(SEC), CT6: rnd(CT6), CT6s: rnd(CT6s), shownN: shownN, calc: [calcH, calcNat, calcHs], collapsed: collapsed };
+                 SEC: rnd(SEC), CT6: rnd(CT6), CT6s: rnd(CT6s), shownN: shownN, calc: [calcH, calcNat, calcHs], collapsed: collapsed, NS: NS, WARN: WI };
     },
     ffilter: async function () {
       window.Penumbra.setColOpt('V_STATUS', 'filter', true);

@@ -100,6 +100,7 @@ $mutantDefs = [ordered]@{
   # main.js: keys
   'nocaps'      = @{ file = 'main'; edits = @(,@("e.key !== '/' && PNB_SINGLE_KEYS[e.key.toLowerCase()]) {", "e.key !== '/' && PNB_SINGLE_KEYS[e.key]) {")); red = @('K2','K3') }
   'notyping'    = @{ file = 'main'; edits = @(,@('            if (_pnbIsTypingTarget(e.target)) return;                                   // the caret owns the key', '')); red = @('K4') }
+  'heldkeys'    = @{ file = 'main'; edits = @(,@('        const _keyEv = e.originalEvent || e;', '        const _keyEv = e;')); red = @('K9','K10','K11') }   # (emailnine) jQuery's event has no repeat
   # main.js: the cheat sheet and the two switches
   'sheetintro'  = @{ file = 'main'; edits = @(,@(' While single keys are on, each toolbar button names its single key in its tooltip, and Caps Lock makes no difference.', '')); red = @('S1') }
   'sheetrow'    = @{ file = 'main'; edits = @(,@("'Dashboards: refresh, help, kiosk, edit, add a tile, settings, pause (single keys)'", "'Dashboards: refresh, home, kiosk, edit, access, settings, pause (single keys)'")); red = @('S2') }

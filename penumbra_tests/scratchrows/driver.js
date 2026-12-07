@@ -374,6 +374,57 @@
       R.chk.added = scratchTrs().length === 2 && window.__queryDone === q0 && window.__imports.filter(function (b) { return b.action !== 'list'; }).length === saves;
     },
 
+    // (2026-12-06, viewermark; the user: "what about the add rows button") an editor with View Options > Add Rows off:
+    // the Data card's button wears the "hidden from viewers" marker (its class and ring, the EDITORS ONLY tooltip, the
+    // suffix on its name), follows the box while the card is up and is there again in a redrawn card; the dialog marks
+    // "Added to this view only" and no other choice. Ticked: nothing marked. A reader never sees the marker, and gets no
+    // button while Add Rows is off.
+    armark: async function () {
+      var box = $1('#viewOptionAddRows'), V = window.penumbra_vars, NOTE = 'EDITORS ONLY: View Options hide this from this report\'s viewers.';
+      function set(on) { box.checked = on; $(box).trigger('change'); }
+      function btn() { return $1('#sbDataPop .pnb-scratch-open'); }
+      function look() { var b = btn(); return b ? [b.classList.contains('pnb-user-hidden'), b.getAttribute('title') === NOTE, b.getAttribute('aria-label'), b.textContent].join('|') : 'no button'; }
+      function lab(v) { var r = $1('#pnbPasteOverlay input[name="pnbPasteMode"][value="' + v + '"]'); return r ? r.closest('label') : null; }
+      // the status bar redraws the card when one of its sources changes (its observer on #importTimestamps)
+      async function redraw() { var old = $1('#sbDataPop').firstChild; $1('#importTimestamps').appendChild(document.createComment('zz')); await until(function () { return $1('#sbDataPop').firstChild !== old; }, 3000); await sleep(60); return $1('#sbDataPop').firstChild !== old; }
+      async function dlg() { btn().click(); await until(function () { return !!ov(); }, 2000); await sleep(60); }
+      async function shut() { var at = ov() && (ov().querySelector('.pnb-grid-in') || $1('#pnbScratchText') || ov()); if (at) at.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await until(function () { return !ov(); }, 2000); await sleep(60); }
+      var PLAIN = 'false|false|Add rows...|Add rows...', MARKED = 'true|true|Add rows... (hidden from viewers)|Add rows...';
+      await openCard(); await until(function () { return !!btn(); }, 2000);
+      R.info.on = look();
+      R.chk.plainOn = !!box && look() === PLAIN;
+      if (!btn() || !box) return;
+      set(false); await sleep(40);
+      R.info.off = look();
+      var ring = getComputedStyle(btn());
+      R.info.ring = [ring.outlineStyle, ring.borderTopStyle];
+      R.chk.offMarks = look() === MARKED && (ring.outlineStyle === 'dashed' || ring.borderTopStyle === 'dashed');
+      R.info.redrawn = await redraw();
+      R.chk.redrawMarked = R.info.redrawn && look() === MARKED;
+      await dlg();
+      var v = lab('view'), n = lab('new'), vs = v ? getComputedStyle(v) : {};
+      R.info.dlg = v ? [v.className, v.getAttribute('title') === NOTE, v.textContent.replace(/\s+/g, ' ').trim(), vs.textDecorationStyle, document.querySelectorAll('#pnbPasteOverlay .pnb-user-hidden').length, !!n] : 'no choice';
+      R.chk.dialogMarked = !!v && v.classList.contains('pnb-user-hidden') && v.getAttribute('title') === NOTE && /\(hidden from viewers\)\s*$/.test(v.textContent) && vs.textDecorationStyle === 'dashed' &&
+        !!v.querySelector('.sr-only') && document.querySelectorAll('#pnbPasteOverlay .pnb-user-hidden').length === 1 && !!n && !n.classList.contains('pnb-user-hidden');
+      await shut();
+      await openCard(); set(true); await sleep(40);
+      R.info.back = look();
+      R.chk.onClears = look() === PLAIN;
+      await dlg();
+      R.chk.dialogPlain = !!lab('view') && document.querySelectorAll('#pnbPasteOverlay .pnb-user-hidden').length === 0 && !/hidden from viewers/.test(ov().textContent);
+      await shut();
+      // a reader: the box left unticked on purpose (their page has none), Add Rows on, then off
+      var was = { a: V.isAdmin, g: V.isGlobalAdmin, e: V.canEditReport };
+      V.isAdmin = false; V.isGlobalAdmin = false; V.canEditReport = false;
+      box.checked = false; window._penumbraHideAddRows = false;
+      await redraw();
+      R.info.reader = [look(), document.querySelectorAll('.pnb-user-hidden').length];
+      R.chk.readerPlain = look() === PLAIN && document.querySelectorAll('.pnb-user-hidden').length === 0;
+      window._penumbraHideAddRows = true;
+      R.chk.readerNoButton = (await redraw()) && !btn() && !!$1('#sbDataPop').textContent;
+      V.isAdmin = was.a; V.isGlobalAdmin = was.g; V.canEditReport = was.e; window._penumbraHideAddRows = false; box.checked = true;
+    },
+
     // ---- (2026-12-04, impfix7) #1: added rows a run drops WITHOUT an answer to merge them into ----------------------
     // a run that FAILS (query.php answers 500) empties the table and took the added rows with it, without a word: now
     // kept for Add them back and said once; the next good run says nothing more; the Data card puts them back (a replay)
