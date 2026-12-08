@@ -13,7 +13,7 @@ APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_tiles.js', 'penumbra_colwidths.js', 'penumbra_presets.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_tiles.js', 'penumbra_colwidths.js', 'penumbra_presets.js']
 SCN = ['pmhead', 'pmfield', 'pmcell', 'pmbreak', 'pmmulti', 'pmnotool']
 CHK = {
     'pmhead': ['opens', 'nativeShift', 'nativeSecond', 'headItems', 'sortDesc', 'thenOffered', 'thenSort', 'sortClear', 'copyCol', 'shadeList', 'shadeBar', 'shadeUndo', 'shadeHover', 'fmtList', 'fmtCurrency', 'fmtDp', 'fmtUndo', 'fmtAuto', 'colsItems', 'colsDesc', 'colsAsc', 'colExclude'],
@@ -314,6 +314,7 @@ MUTANTS.update({
 # takes from the viewer must be what the editor sees marked, no more and no less.
 SCN = SCN + ['pmuhid']
 CHK['pmuhid'] = ['uhPlain', 'uhColumns', 'uhCalc', 'uhOpts', 'uhGrouping', 'uhClipboard', 'uhViz', 'uhPivot', 'uhRest']
+CHK['pmuhid'] = CHK['pmuhid'] + ['bdLabelNone']   # (2026-12-07, marksweep) a breakdown's TOTALS label with Column Options off
 NEW_MENUMARK = {'L-pmuhid-uhPivot'}
 NEW = NEW - NEW_MENUMARK   # (menumark is LIVE since 4eb83fd, 2026-12-06: old checks now)
 MUTANTS.update({
@@ -326,6 +327,10 @@ MUTANTS.update({
     'uhp-restore': ([('menu', "run: function () { clickId('sbPivotRestoreDefault'); } }, 'pivot');", "run: function () { clickId('sbPivotRestoreDefault'); } }, '');")], ['L-pmuhid-uhPivot'], ['pmuhid']),
     # a mark on what a viewer keeps: a row field's sorts and its Expand all / Collapse all
     'uhp-fieldwide': ([('menu', "                var rfAt = items.length;\n", "                var rfAt = 0;\n")], ['L-pmuhid-uhPivot'], ['pmuhid']),
+})
+MUTANTS.update({
+    'uhp-bdlabel': ([('menu', "            if (isBd && optsLocked(A)) { return null; }", "            if (false) { return null; }")], ['L-pmuhid-bdLabelNone'], ['pmuhid']),
+    'uhp-listnote': ([('menu', "        else if (it.title || !(it.sub && it.items)) { it.title", "        else { it.title")], ['L-pmuhid-uhPivot'], ['pmuhid']),
 })
 
 # (2026-12-06, presetgate; the user, of the presets an author shared with the report: "Hide them all") pmpre: the Presets list
@@ -350,6 +355,11 @@ MUTANTS.update({
     'prg-markall': ([('main', 'if (it.act && keep.indexOf(it.act) < 0) mark(it);', 'if (it.act) mark(it);')], ['L-pmpre-editorBoth', 'L-pmpre-uhPivot', 'L-pmpre-uhGrouping', 'L-pmpre-uhRest'], ['pmpre']),
     'prg-exit': ([('main', "if ($('#pivot-output-container').is(':visible') && $('#exitPivotModeBtn').length) $('#exitPivotModeBtn').click();", "if ($('#exitPivotModeBtn').is(':visible')) $('#exitPivotModeBtn').click();")], ['L-pmpre-restoreFlat'], ['pmpre']),
 })
+
+# (2026-12-07, marksweep) what the build before it answers with red (uhKit asks for the marks' new rules)
+NEW_MARKSWEEP = {'L-pmuhid-uhOpts', 'L-pmuhid-uhPivot', 'L-pmuhid-bdLabelNone', 'L-pmpre-uhPivot', 'L-pmpre-uhRest'}
+NEW = NEW | NEW_MARKSWEEP
+NEW = NEW - NEW_MARKSWEEP   # (marksweep is LIVE since ac56cc0, 2026-12-07: old checks now)
 
 args = sys.argv[1:]
 def opt(name, default=None):

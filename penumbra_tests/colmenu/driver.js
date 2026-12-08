@@ -351,7 +351,7 @@
       var l = e.querySelector('.pnb-hm-label'), cs = l ? getComputedStyle(l) : null;
       // (the item a list opens on has the focus: jQuery UI's tooltip holds its title, and it is filled, its label in the row's colour)
       return { p: path + e.getAttribute('data-act'), m: e.classList.contains('pnb-user-hidden'), t: e.getAttribute('title') || jQuery(e).data('ui-tooltip-title') || '', a: e.getAttribute('aria-label') || '',
-               l: l ? l.textContent : '', off: e.getAttribute('aria-disabled') === 'true', dash: !!cs && /underline/.test(cs.textDecorationLine) && cs.textDecorationStyle === 'dashed',
+               l: l ? l.textContent : '', n: ((e.querySelector('.pnb-hm-note') || {}).textContent || '').trim(), sub: e.hasAttribute('aria-expanded'), off: e.getAttribute('aria-disabled') === 'true', dash: !!cs && /underline/.test(cs.textDecorationLine) && cs.textDecorationStyle === 'dashed',
                c: (cs && document.activeElement !== e) ? cs.color : null };
     };
     // the table's rows past the first few go (the menus read the data, not them): a walk lays the page out again at each list
@@ -408,10 +408,14 @@
           if (!y || y.p !== x.p) { return; }
           if (!x.m) { if (x.t !== y.t || x.a !== y.a || x.dash) { b.push('plain but changed: ' + x.p); } return; }
           if (BUNDLE.test(x.p)) { b.push('a list marked that viewers keep an item of: ' + x.p); }
-          if (x.t.indexOf(y.t ? y.t + ' -- ' + NOTE : NOTE) !== 0) { b.push('tooltip: ' + x.p + ' ' + JSON.stringify(x.t)); }
-          if (x.t.split(NOTE).length !== 2) { b.push('the note more than once: ' + x.p); }
-          if (x.a !== (y.a || y.l) + SUF) { b.push('name: ' + x.p + ' ' + JSON.stringify(x.a)); }
-          if (!x.dash || (x.c !== null && x.c === y.c)) { b.push('look: ' + x.p + ' ' + x.c); }
+          // (2026-12-07, marksweep) an item that only opens a list has no tooltip, marked or not: the note lay over that list, whose items
+          // carry it. And a marked item's name keeps what stands beside its label ("Show column(s), 14 hidden")
+          var none = x.sub && !x.off && !y.t;
+          if (none ? x.t !== '' : x.t.indexOf(y.t ? y.t + ' -- ' + NOTE : NOTE) !== 0) { b.push('tooltip: ' + x.p + ' ' + JSON.stringify(x.t)); }
+          if (!none && x.t.split(NOTE).length !== 2) { b.push('the note more than once: ' + x.p); }
+          if (x.a !== (y.a || y.l + (y.n ? ', ' + y.n : '')) + SUF) { b.push('name: ' + x.p + ' ' + JSON.stringify(x.a)); }
+          // (marksweep) amber and dashes; a greyed one keeps its grey, with the dashes
+          if (!x.dash || (x.c !== null && (x.off ? x.c !== y.c : x.c === y.c))) { b.push('look: ' + x.p + ' ' + x.c); }
         });
         if (mk.length) { K.marks[w] = (K.marks[w] || []).concat(mk.map(function (k) { return name + ':' + k; })); }
         info[w] = mk.join(' ');
@@ -5047,6 +5051,24 @@
       await sleep(1200);
       R.chk.linkAll = !!al && document.getElementById('rowsPerPageSelector').value === 'all' && document.querySelector('#resultsTable tfoot tr.total-row-data').style.display !== 'none';
     },
+    // (2026-12-07, marksweep) ...and its two ways to the summary while Pagination Controls is off: a viewer has every row on one page
+    // then, so an editor sees them marked, the rest of that menu plain, and nothing marked while the option is on
+    mpgmark: async function () {
+      var H = A(), box = document.getElementById('viewOptionPagination'), made = !box, K = uhKit(R);
+      if (made) { box = document.createElement('input'); box.type = 'checkbox'; box.id = 'viewOptionPagination'; box.style.display = 'none'; document.body.appendChild(box); }
+      if (typeof H.sumPick === 'function') { H.sumPick('V_AMOUNT', 'sum'); await sleep(900); }
+      var td = document.querySelector('#resultsTable tfoot tr.total-row-link td');
+      function seen(who, on) { K.as(who, null); box.checked = on; return K.walk(function () { rclick(td); }); }
+      function marks(w) { return w.filter(function (x) { return x.m; }).map(function (x) { return x.p; }).join(); }
+      try {
+        var on = seen('editor', true), off = seen('editor', false), vw = seen('viewer', false);
+        R.info.pg = { acts: on.map(function (x) { return x.p; }), off: off.map(function (x) { return x.p + (x.m ? '*' : ''); }), t: off.slice(0, 2).map(function (x) { return x.t; }), a: off.slice(0, 2).map(function (x) { return x.a; }) };
+        R.chk.pgOn = on.length >= 4 && on[0].p === 'sumLastPage' && on[1].p === 'sumAllRows' && marks(on) === '';
+        R.chk.pgOff = marks(off) === 'sumLastPage,sumAllRows' && off.map(function (x) { return x.p + x.l; }).join() === on.map(function (x) { return x.p + x.l; }).join();
+        R.chk.pgSays = off.slice(0, 2).every(function (x, i) { return on[i].t !== '' && x.t.indexOf(on[i].t + ' -- EDITORS ONLY') === 0 && x.a === on[i].l + ' (hidden from viewers)' && x.dash; });
+        R.chk.pgViewer = marks(vw) === '';
+      } finally { K.restore(); if (made) { box.parentNode.removeChild(box); } }
+    },
     // (2026-11-03, pgflt; the user) Filter to this page: in a cell's Filter list (after At least / At most, before Click to
     // filter), on the '#' heading, in the last-page row's menu; it writes the page's row numbers (a range on an unsorted
     // page, the set of them once sorted) in place of a # condition already there; greyed with one page and with All
@@ -5456,7 +5478,7 @@
     // ...and the grouped view's: a column's heading and cell, a group's band (and one a level below), the page's own items
     // (penumbra_wsmenu.js lists groupViewItems), then the List layout's list, band and page
     gguhid: async function () {
-      var CM = window.Penumbra.colMenu, sbr = document.getElementById('sbGroupRestoreDefault'), made = !sbr, gd = window._reportDefaultGroup;
+      var CM = window.Penumbra.colMenu, sbr = document.getElementById('sbGroupRestoreDefault'), made = !sbr, gd = window._reportDefaultGroup, pd = window._reportDefaultPivot, spr = null;
       await chooseIn(bandEl('North'), 'gAdd', 'gadd:V_STATUS');
       await until(function () { return levelsNow() === 'H_GROUP,V_STATUS'; }, 10000);
       $('#expandAllGroups').trigger('click'); await sleep(500);
@@ -5473,20 +5495,33 @@
         await K.place('band', function () { rclick(bandEl('North')); });
         await K.place('level2', function () { rclick(inner()); });
         await K.place('page', function () { CM.openItems('Page', CM.groupViewItems(), 300, 200, {}); });
+        // (2026-12-07, marksweep) the same band while the report's saved view is a PIVOT: Restore default pivot view stays for a viewer
+        // without Grouping, as on a column's heading (the band had it with the grouping tools alone)
+        window._reportDefaultGroup = null; window._reportDefaultPivot = { rows: ['H_GROUP'] };
+        if (!document.getElementById('sbPivotRestoreDefault')) { spr = document.createElement('button'); spr.id = 'sbPivotRestoreDefault'; spr.style.display = 'none'; document.body.appendChild(spr); }
+        await K.place('headPv', function () { rclick(th()); });
+        await K.place('bandPv', function () { rclick(bandEl('North')); });
+        await K.place('level2Pv', function () { rclick(inner()); });
+        function bandNow() { return K.walk(function () { rclick(bandEl('North')); }).map(function (x) { return x.p; }); }
+        function backs(a) { return a.filter(function (p) { return p === 'restoreDefault'; }).length; }
+        K.as('viewer', 'grouping'); var bp = bandNow();
+        K.as('viewer', null); var bw = bandNow();
+        R.info.bandPv = [bp, bw]; R.chk.bandPivotBack = backs(bp) === 1 && bp.indexOf('gUngroup') < 0 && backs(bw) === 1 && bw.indexOf('gUngroup') >= 0;
+        window._reportDefaultPivot = pd; window._reportDefaultGroup = { groupBy: 'H_GROUP' };
         K.as('editor', null);
         await choose(bandEl('South'), 'gList');
         await until(glOn, 5000); await sleep(400);
         R.info.list = glOn();
         await K.place('listRow', function () { rclick(listRow('East')); });
         await K.place('listPage', function () { CM.openItems('Page', CM.groupViewItems(), 300, 200, {}); });
-      } finally { K.restore(); window._reportDefaultGroup = gd; if (made) { sbr.parentNode.removeChild(sbr); } }
+      } finally { K.restore(); window._reportDefaultGroup = gd; window._reportDefaultPivot = pd; if (made) { sbr.parentNode.removeChild(sbr); } if (spr) { spr.parentNode.removeChild(spr); } }
       K.tally({
         columns: ['head:hide', 'head:move', 'cell:hide'], calc: ['head:calc'], opts: ['head:options'], clipboard: ['head:copy>copy-comma'],
         grouping: ['head:groupByList>groupAs-fy', 'head:gSort', 'head:gConfigure', 'head:restoreDefault', 'head:ungroup', 'cell:ungroup',
                    'band:gBy', 'band:gAdd', 'band:gSort', 'band:gConfigure', 'band:restoreDefault', 'band:gUngroup',
                    'level2:gBy', 'level2:gRemoveLevel', 'level2:gUngroup', 'page:gSort', 'page:gConfigure', 'page:restoreDefault', 'page:ungroup',
-                   'listRow:gBy', 'listRow:gUngroup', 'listPage:gConfigure', 'listPage:ungroup'],
-        viz: ['head:chartByList']
+                   'listRow:gBy', 'listRow:gUngroup', 'listPage:gConfigure', 'listPage:ungroup', 'bandPv:gUngroup'],
+        viz: ['head:chartByList'], pivot: ['headPv:restoreDefault', 'bandPv:restoreDefault', 'level2Pv:restoreDefault']
       });
     },
     // (2026-12-06, presetgate; the user, of the presets an author shared with the report: "Hide them all") the Presets list on a

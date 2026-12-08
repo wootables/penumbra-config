@@ -26,7 +26,7 @@ MBSTRING = '//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/ext/php_mbstring.dll
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 def q(*vals): return '&' + '&'.join('calc=' + urllib.parse.quote(v, safe='') for v in vals)
 SCN = ['rload', 'rsave', 'rnolist', 'radj']
 SCN_Q = {'rload': q('MINE|{H_NUM} + 1'), 'rsave': q('A|{H_NUM} + 1', 'B|{H_NUM} * 2', 'C|{B} + 1'), 'rnolist': q('MINE|{H_NUM} + 1'),

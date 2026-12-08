@@ -20,7 +20,7 @@ PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_tiles.js',
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_tiles.js',
         'penumbra_a11y.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js', 'penumbra_colfmt.js', 'penumbra_calc.js',
         'penumbra_colwidths.js', 'penumbra_colmenu.js', 'jspdf-2.5.1.umd.min.js', 'jspdf-autotable-3.5.23.min.js']
 CSS = ['density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_cellsel.css', 'penumbra_colmenu.css', 'penumbra_find.css']
@@ -57,6 +57,7 @@ RELS = {'main': os.path.join('js', 'main.js'), 'index': 'index.php', 'pal': os.p
         'grptopic': os.path.join('help', 'topics', 'groupingHelpLightbox.php'), 'grptip': os.path.join('help', 'tips', 'pivot-tips-storage.php')}   # (bdlay) the grouping's Layout help
 RELS['emtopic'] = os.path.join('help', 'topics', 'emailHelpLightbox.php')
 RELS['wsmenu'] = os.path.join('js', 'penumbra_wsmenu.js')
+RELS['mcss'] = os.path.join('css', 'penumbra_colmenu.css')   # (2026-12-07, marksweep) the menus' looks under test: the page had live's, whatever --stage said
 RELS['calc'] = os.path.join('js', 'penumbra_calc.js')   # (viewstrict) the calculated columns under test (a visit's are the link's)   # (cardlink) Alt+Shift+L lives in the page menu   # (cmsize) the Email Report help's card sizes
 def read_b(p):
     if not os.path.exists(p): return ''
@@ -1216,7 +1217,7 @@ MUTANTS = {
                    ['L-pcoff-switchShownInPivot', 'L-pcoff-tilesCount'], ['pcoff']),
     'm-pvbigfirst': ([('cards', "            if (td.classList.contains('pivot-grand-total') && !td.hasAttribute('data-row-field') &&", "            if (false &&")], ['L-pcoff-tileBig', 'L-pcoff-totalTile'], ['pcoff']),
     'm-pvtextoff': ([('cards', "        if (pvv && hostApi() && H.inPivot() && onText(pvv, clickPt(e))) {", "        if (pvv && hostApi() && H.inPivot()) {")], ['L-pcoff-drillWhiteCard'], ['pcoff']),   # (pvtext) the whole value drills again
-    'm-pvnofollow': ([('cards', "                clearTimeout(pvTimer); pvTimer = setTimeout(function () { if (H.inPivot()) { sync(); if (on()) draw(); } }, 60);", "                clearTimeout(pvTimer); pvTimer = setTimeout(function () { }, 60);")], ['L-pcoff-foldFollowed'], ['pcoff']),   # (a sync() left in would still schedule the draw)
+    'm-pvnofollow': ([('cards', "                clearTimeout(pvTimer); pvTimer = setTimeout(function () { if (H.inPivot()) { sync(); if (on()) redrawNow(); } }, 60);", "                clearTimeout(pvTimer); pvTimer = setTimeout(function () { }, 60);")], ['L-pcoff-foldFollowed'], ['pcoff']),   # (a sync() left in would still schedule the draw)
     # the viewer's pick never kept
     'm-noprefs': ([('cards', "        try { if (H.prefSet) H.prefSet(v); } catch (e) { }\n", "")], ['L-cauto-prefSaved'], ['cauto']),
     # the guess ignores money columns (cguess: a plain number column shown before the money column)
@@ -2086,7 +2087,17 @@ MUTANTS.update({
     'uk-board': ([('menu', "            if (!grpRestricted() && typeof A.ungroup === 'function') { out.push(uhDeep({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }, 'grouping')); }",
                    "            if (!grpRestricted() && typeof A.ungroup === 'function') { out.push({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }); }")], ['L-ggmark-uhGrouping'], ['ggmark']),
     'uk-pivot': ([('menu', "            uhDeep(items, 'pivot');   // (menumark) all of them so far\n", "")], ['L-pmark-uhPivot'], ['pmark']),
+    # (2026-12-07, marksweep) a greyed item (Move field down on the last one) in amber, paler than its greyed neighbours
+    'uk-greyed': ([('mcss', '.pnb-hm-item.pnb-user-hidden[aria-disabled="true"] .pnb-hm-label { color: inherit; }\n', '')], ['L-cmark-uhColumns'], ['cmark']),
 })
+# (2026-12-07, marksweep) what the build before it answers with red (uhKit asks for the marks' new rules)
+NEW_MARKSWEEP = {'L-cmark-uhColumns', 'L-cmark-uhCalc', 'L-cmark-uhGrouping', 'L-cmark-uhClipboard',
+                 'L-ggmark-uhColumns', 'L-ggmark-uhCalc', 'L-ggmark-uhGrouping', 'L-ggmark-uhClipboard', 'L-pmark-uhPivot'}
+NEW = NEW | NEW_MARKSWEEP
+NEW = NEW - NEW_MARKSWEEP   # (marksweep is LIVE since ac56cc0, 2026-12-07: old checks now)
+# (2026-12-07, pvonce) a fold, a sort, a filter in the pivot: its tiles are drawn once, not again in the next frame
+CHK['pcoff'] = CHK['pcoff'] + ['foldOnce']
+MUTANTS['pv-twice'] = ([('cards', "if (H.inPivot()) { sync(); if (on()) redrawNow(); } }, 60);", "if (H.inPivot()) { sync(); if (on()) draw(); } }, 60);")], ['L-pcoff-foldOnce'], ['pcoff'])
 
 def mutate(texts, name):
     t = dict(texts)
@@ -2205,6 +2216,7 @@ def write_stage(texts):
     w('penumbra_cards.css', texts['cardscss'])
     w('main.css', texts['maincss'])
     w('penumbra_colmenu.js', texts['menu'])   # (cmenu) the engine under test (the LIBS copy above is live's)
+    w('penumbra_colmenu.css', texts['mcss'])   # (marksweep) ...and its stylesheet
     w('penumbra_find.js', texts['find'])   # (round K) Find under test (cfind / gfind load it)
     w('penumbra_presets.js', texts['presets']); w('penumbra_presets.css', texts['presetscss'])   # (clay) the preset engine under test (clay1)
 

@@ -206,7 +206,7 @@ function Invoke-Browser([string]$mainText, [string]$cssText, [string]$tag, [stri
   $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js',
             'codemirror.min.js','sql.min.js','show-hint.js','foldcode.js','foldgutter.js',
             'brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
-            'purify.min.js','penumbra_template.js','penumbra_userseg.js')
+            'purify.min.js','penumbra_template.js','penumbra_userseg.js','penumbra_people.js')
   foreach ($f in $libs) { Copy-Item "$js\$f" "$run\$f" -Force }
   [IO.File]::WriteAllText("$run\main.css", $cssText, $utf8)
   Copy-Item "$here\driver.js" "$run\driver.js" -Force

@@ -20,7 +20,7 @@ APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 SCN = ['add', 'rerun', 'remove', 'more', 'guard', 'nomatch', 'xss', 'adminview', 'stale', 'drop', 'dropadmin', 'gview', 'pview',
        # (2026-12-04, impfix7) #1 rows a failed / stopped / overtaken run dropped, an add whose request failed or errored;
        # #2 the report's own rows type its columns, a typed amount is written like its money column

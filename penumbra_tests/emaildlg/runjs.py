@@ -35,6 +35,24 @@ def edge(work, page, *args, query=''):
                 raise
 
 
+def rows(page, vt, query='', what=''):
+    """[(name, ok, info)] of a page whose test leaves { R: [{ name, ok, info }], errs } in <pre id="out">"""
+    work = tempfile.mkdtemp(prefix='pnb_emaildlg_')
+    try:
+        hp = os.path.join(work, 'p.html')
+        with open(hp, 'w', encoding='utf-8', newline='') as f:
+            f.write(page)
+        r = edge(work, hp, '--window-size=1400,1000', '--virtual-time-budget=%d' % vt, query=query)
+        out = r.stdout.decode('utf-8', 'replace')
+        m = re.search(r'<pre id="out">(.*?)</pre>', out, re.S)
+        if not m or m.group(1) == 'NOTRUN':
+            return [(what + 'the page ran', False, (r.stderr.decode('utf-8', 'replace') + out)[:700])]
+        res = json.loads(m.group(1).replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&amp;', '&'))
+        return [(what + x['name'], bool(x['ok']), x.get('info')) for x in res['R']] + [(what + 'no page errors', not res.get('errs'), res.get('errs'))]
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main(argv):
     vt = None
     body = ''

@@ -31,6 +31,8 @@
 #   M  MARKERS (2026-12-06, menumark). What a View Option (Visualizations, Clipboard, Export) takes out of a viewer's
 #      chart menu is what an editor sees marked "hidden from viewers", from the right-click and from the cog. Live main.js
 #      before menumark: 4 FAIL (the Data row, with Clipboard and Export both off).
+#      (2026-12-07, marksweep) ...with dashes under its words and "(hidden from viewers)" in its spoken name; the Presets list
+#      (the share row's mark, the keyboard's way in); a breakdown's "View in table" while a pivot shows.
 #   E  (export) writes vischarts/fixture_alltypes_*; vischarts section T then
 #      renders every type in an email (run test_vischarts.php after this).
 #

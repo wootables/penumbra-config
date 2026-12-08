@@ -55,7 +55,7 @@ sys.path.insert(0, r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_te
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 ORIG_SCN = ['flat', 'grouped', 'hashshown', 'ungroup', 'stale', 'clickgrp', 'notegrp', 'regroup', 'cfg', 'keychg', 'postbtn', 'dropnote',
             'cfggrp', 'footer', 'ccpill']
 # Round 2 (2026-10-02): grouped BY the toggle. A report saved grouped by it opened flat ("column

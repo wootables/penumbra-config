@@ -6,10 +6,13 @@
 # runs the include on its own (the runner is NEVER required: Oracle and mail) with the runner's delimiter split lifted,
 # the real theme registry, and checks the runner's wiring by source; the theme roles' parity with the browser's.
 #
+# test_tilestyle.php (2026-12-06, emailtwo): a report's own <style> on its scheduled tiles. Edge reads what it hides, as the render
+# worker does on the server, and the mail has to be the browser's own of the same pivot, letter for letter (half a minute).
+#
 #   py -3 run.py                  candidate = LIVE (penumbra_cards_email.php, schedule_runner.php, js/penumbra_cards.js)
 #   py -3 run.py --stage DIR      a stage in the app layout (each file from DIR when there, else live)
 #   py -3 run.py --control        live: expects every new check red (no include there yet)
-#   py -3 run.py --mutants | --mutant NAME     (with --stage DIR: mutate the stage)
+#   py -3 run.py --mutants | --mutant NAME | --mutant 'ts-*'     (with --stage DIR: mutate the stage)
 # Writes nothing to the webroot (mutants run on copies in %TEMP%).
 # =============================================================================
 import os, re, shutil, subprocess, sys, tempfile
@@ -57,6 +60,10 @@ NEW_PDFGAPS = {'S-pvDropCtx', 'P-pvPdfHid', 'P-pdfLogTable'}   # (pdfgaps: a dro
 NEW = NEW | NEW_PDFGAPS   # (pdfgaps) add, never replace
 NEW = NEW - NEW_PDFGAPS   # (pdfgaps is LIVE since 0b11424: the control expects every check green)
 NEW = NEW - NEW_TILEGAP   # (tilegap is LIVE since 31fc7e8: the control expects every check green)
+NEW_EMAILTWO = {'T-have'} | {'T-' + x for x in ('style cfg askNoData askSheets askMarkup askArgs askTheme askStyleEnds lineHidden lineJoined lineBlank aroundText lineHighlight lineNoLabels topParts '
+                'barWords tileHidden tileAllHidden cut sameWhenNothing askNoStyle fail capCounted cap tooMany noSheet once onceBound asBrowser asBrowserHides noWarnings').split()} | {'S-tsClient'}
+NEW = NEW | NEW_EMAILTWO   # (emailtwo) a report's own <style> on the scheduled tiles: add, never replace
+NEW = NEW - NEW_EMAILTWO   # (emailtwo is LIVE since 4a3a8c5: the control expects every check green)
 EITHER = {'P-budget'}
 MUTANTS = {
     'm-open': ([('inc', "    if (!$c || empty($c['open']) || !isset($c['sent']) || !is_array($c['sent'])) return null;", "    if (!$c || !isset($c['sent']) || !is_array($c['sent'])) return null;")], ['P-cfgNoOpen']),
@@ -160,6 +167,68 @@ MUTANTS.update({
     'pg-log': ([('pdf', "        if (function_exists('log_scheduler') && empty($options['card_pages'])) {", "        if (function_exists('log_scheduler')) {")], ['P-pdfLogTable']),
 })
 
+# (emailtwo, 2026-12-06) a report's own <style> on its scheduled tiles (test_tilestyle.php; these run that test alone)
+MUTANTS.update({
+    # the style: what is picked out of the Custom Code and the subtitle
+    'ts-comment': ([('inc', "        $t = (string)preg_replace('#/\\*.*?\\*/#s', '', $t);", "        // off")], ['T-style']),
+    'ts-slashes': ([('inc', "return isset($m[1]) ? $m[1] : ''; }, $t);", "return $m[0]; }, $t);")], ['T-style']),
+    'ts-quotes': ([('inc', "return isset($m[1]) ? $m[1] : ''; }, $t);", "return ''; }, $t);")], ['T-style']),
+    'ts-print': ([('inc', "foreach ($m[2] as $i => $css) if (!preg_match(", "foreach ($m[2] as $i => $css) if (true || !preg_match(")], ['T-style']),
+    'ts-subtitle': ([('inc', "foreach (array('reportSnippet', 'reportSubtitle') as $k) {", "foreach (array('reportSnippet') as $k) {")], ['T-style']),
+    'ts-long': ([('inc', "strlen($out) <= 200000) ? $out : '';", "true) ? $out : '';")], ['T-style']),
+    'ts-cfg': ([('inc', "    if ($css !== '') $o['style'] = $css;", "    $o['style'] = $css;")], ['T-cfg']),
+    # the question: data in it / an empty cell not empty / the report's style under the app's / no size / the theme's name as it came
+    'ts-data': ([('inc', "    $x = function ($s) { return (string)$s !== '' ? 'x' : ''; };", "    $x = function ($s) { return _pnb_cm_h($s); };")], ['T-askNoData']),
+    'ts-empty': ([('inc', "    $x = function ($s) { return (string)$s !== '' ? 'x' : ''; };", "    $x = function ($s) { return 'x'; };")], ['T-askMarkup', 'T-asBrowser']),
+    'ts-sheets': ([('inc', "'<style>' . $sheet . '</style><style>' . str_replace('</', '<\\\\/', $cfg['style']) . '</style></head>", "'<style>' . str_replace('</', '<\\\\/', $cfg['style']) . '</style><style>' . $sheet . '</style></head>")], ['T-askSheets']),
+    'ts-ends': ([('inc', "str_replace('</', '<\\\\/', $cfg['style'])", "$cfg['style']")], ['T-askStyleEnds']),
+    'ts-size': ([('inc', "array('compact', 'large', 'xl'), true) ? ' is-' . $cfg['size'] : '';", "array('compact', 'large', 'xl'), true) ? '' : '';")], ['T-askMarkup', 'T-asBrowser']),
+    'ts-theme': ([('inc', "    $th = preg_match('/^theme-[a-z0-9-]+$/', (string)$themeName) ? (string)$themeName : 'theme-default';", "    $th = (string)$themeName;")], ['T-askTheme']),
+    'ts-wait': ([('inc', "defined('PENUMBRA_VIS_TIMEOUT_SEC') ? PENUMBRA_VIS_TIMEOUT_SEC : 75);", "45);")], ['T-askArgs']),
+    'ts-csp': ([('inc', "default-src \\'none\\'; ", "")], ['T-askSheets']),
+    # the answer: hidden read as anything else / a part inside a hidden box / the text around a value
+    'ts-none': ([('inc', "return !e || getComputedStyle(e).display === 'none' ? 1 : 0; }", "return !e || getComputedStyle(e).visibility === 'hidden' ? 1 : 0; }")], ['T-asBrowser']),
+    'ts-inside': ([('inc', "e && e !== t; e = e.parentElement) if (none(e)) return 1; return 0; }", "e && e !== t; e = null) if (none(e)) return 1; return 0; }")], ['T-asBrowser']),
+    'ts-words': ([('inc', "return m ? m[1].replace(/\\\\(.)/g, '$1') : ''; }", "return m ? m[1] : ''; }")], ['T-asBrowser']),
+    'ts-utf': ([('inc', "btoa(unescape(encodeURIComponent(JSON.stringify(out))))", "btoa(JSON.stringify(out).replace(/[^ -~]/g, '?'))")], ['T-asBrowser']),
+    # the browser's own email drifts away from it
+    'ts-drift': ([('cjs', "var more = nol && !nl && lines.length;", "var more = nol && !nl && lines.length > 1;")], ['T-asBrowser']),
+    'ts-drift2': ([('cjs', "if (trimmed) ts.forEach(function (c) { most = Math.max(most, c.lines.length); });", "")], ['T-asBrowser']),
+    # the failures: no rest / an answer for other tiles, other lines / the caps / a huge pivot / no card sheet
+    'ts-rest': ([('inc', "        if ($rest) $GLOBALS['penumbra_cards_seen_rest'] = time() + $rest;", "        //")], ['T-fail']),
+    'ts-alive': ([('inc', "    if (!penumbra_render_worker_alive()) return $no(", "    if (false) return $no(")], ['T-fail']),
+    'ts-other': ([('inc', "    $fits = is_array($got) && count($got) === count($tiles);", "    $fits = is_array($got);")], ['T-fail']),
+    'ts-otherlines': ([('inc', "|| count($got[$i][7]) !== count($t['fields'])) { $fits = false;", ") { $fits = false;")], ['T-fail']),
+    'ts-cap': ([('inc', "        if (defined($c) && isset($GLOBALS[$g]) && $GLOBALS[$g] >= constant($c)) return", "        if (false) return")], ['T-cap']),
+    'ts-count': ([('inc', "$GLOBALS[$g] = (isset($GLOBALS[$g]) ? $GLOBALS[$g] : 0) + 1;", "$GLOBALS[$g] = 0;")], ['T-capCounted']),
+    'ts-many': ([('inc', "    if ($n > PENUMBRA_TILES_MAX_LINES) return", "    if (false) return")], ['T-tooMany']),
+    'ts-nosheet': ([('inc', "    if ($sheet === false || !function_exists(", "    if (!function_exists(")], ['T-noSheet']),
+    # asked once / a bound on what is kept
+    'ts-once': ([('inc', "    if (isset($GLOBALS['penumbra_cards_seen_memo'][$key])) return $GLOBALS['penumbra_cards_seen_memo'][$key];", "    //")], ['T-once']),
+    'ts-onceall': ([('inc', "    $key = md5($page);", "    $key = 'x';")], ['T-once']),
+    'ts-bound': ([('inc', "    while (count($GLOBALS['penumbra_cards_seen_memo']) >= 12) array_shift($GLOBALS['penumbra_cards_seen_memo']);", "    //")], ['T-onceBound']),
+    # the mail: each thing the answer says, not done
+    'ts-line': ([('inc', "            if ($f[1] || ($fv === '' && $f[0])) { $trimmed = true; continue; }", "            //")], ['T-lineHidden', 'T-asBrowser']),
+    'ts-join': ([('inc', "            $more = $f[0] && !$nol && $fl;", "            $more = false;")], ['T-lineJoined', 'T-asBrowser']),
+    'ts-first': ([('inc', "_pnb_cm_h($f[0] ? '' : $fd['label'])", "_pnb_cm_h($fd['label'])")], ['T-lineJoined']),
+    'ts-around': ([('inc', "_pnb_cm_h($fv !== '' ? $f[2] . $fv . $f[3] : $fv)", "_pnb_cm_h($fv)")], ['T-lineJoined', 'T-asBrowser']),
+    'ts-aroundblank': ([('inc', "_pnb_cm_h($fv !== '' ? $f[2] . $fv . $f[3] : $fv)", "_pnb_cm_h($f[2] . $fv . $f[3])")], ['T-lineBlank']),
+    'ts-aroundraw': ([('inc', "_pnb_cm_h($fv !== '' ? $f[2] . $fv . $f[3] : $fv)", "$f[2] . _pnb_cm_h($fv) . $f[3]")], ['T-aroundText']),
+    'ts-fill': ([('inc', "            for ($n = count($c['lines']); $n < $most; $n++)", "            for ($n = 0; $n < 0; $n++)")], ['T-lineHidden', 'T-asBrowser']),
+    'ts-fillall': ([('inc', "        if ($trimmed) foreach ($ts as $c) $most", "        foreach ($ts as $c) $most")], ['T-asBrowser']),
+    'ts-nolabels': ([('inc', "            $more = $f[0] && !$nol && $fl;", "            $more = $f[0] && $fl;")], ['T-lineNoLabels']),
+    'ts-tile': ([('inc', "        if ($s[0]) continue;\n        $total++;", "        $total++;\n        if ($s[0]) continue;")], ['T-tileHidden', 'T-cut']),
+    'ts-sub': ([('inc', "        if ($t['sub'] !== '' && !$s[1])", "        if ($t['sub'] !== '')")], ['T-topParts']),
+    'ts-pill': ([('inc', "        if ($t['pill'] && !$s[2]) {", "        if ($t['pill']) {")], ['T-topParts']),
+    'ts-big': ([('inc', "        $bt = ($t['big'] && !$s[3]) ?", "        $bt = $t['big'] ?")], ['T-topParts']),
+    'ts-biglabel': ([('inc', "($t['big']['label'] !== '' && !$s[4] ?", "($t['big']['label'] !== '' ?")], ['T-topParts']),
+    'ts-bar': ([('inc', "        if ($t['bar'] && !$compact && !$s[5]) {", "        if ($t['bar'] && !$compact) {")], ['T-topParts']),
+    'ts-fields': ([('inc', "        $fds = $s[6] ? array() : $t['fields'];", "        $fds = $t['fields'];")], ['T-topParts']),
+    'ts-barwords': ([('inc', "if (!isset($s[7][$fi]) || (!$s[7][$fi][0] && !$s[7][$fi][1])) $lines[]", "$lines[]")], ['T-barWords']),
+    'ts-barbig': ([('inc', "!($bt !== '' && $bt === $t['bar']['text'])", "!($t['big'] && _pnb_pv_txt($t['big']['html']) === $t['bar']['text'])")], ['T-barWords']),
+    'ts-cut': ([('inc', "        if (count($row) === $per) { $bytes += $add;", "        if (count($row) === $per) {")], ['T-cut']),
+})
+
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -180,9 +249,19 @@ cand = {'inc': pick('penumbra_cards_email.php'), 'run': pick('schedule_runner.ph
 cand['pdf'] = pick(os.path.join('plugins', 'pdf_generator.php'))   # (cpdf) the PDF plugin under test (its cards mode)
 TCPDF = os.path.join(APP, 'plugins', 'lib', 'tcpdf', 'tcpdf.php')   # (cpdf) live's TCPDF behind it
 THM = os.path.join(APP, 'themes_config.php'); SRCH = os.path.join(APP, 'penumbra_search.php')
+cand['sheet'] = pick(os.path.join('css', 'penumbra_cards.css')); CLIENT = pick('penumbra_render_client.php')   # (emailtwo)
+EDGE = next((p for p in (os.environ.get('PNB_EDGE', ''), r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if p and os.path.exists(p)), '')
 MAINCSS = pick(os.path.join('css', 'main.css'))   # (2026-11-29) for the mirror: see run_pvtiles
 
-def run_test(paths):
+def lines_of(out, none):
+    res = []
+    for line in (out.stdout or '').splitlines():
+        m = re.match(r'\s+(PASS|FAIL)\s+(\S+)\s*(.*)', line)
+        if m: res.append((m.group(2), m.group(1) == 'PASS', m.group(3)))
+    return res or [(none, False, ((out.stdout or '') + (out.stderr or ''))[-600:])]
+
+def run_test(paths, styles_only=False):
+    if styles_only: return run_pvtiles(paths, True)   # (emailtwo) its breakages need that one test
     # (cpdf) TCPDF on PHP 8 reads curl's constants: the extension loaded for the render (production's php82 has it)
     out = subprocess.run([PHP, '-n', '-d', 'extension_dir=' + os.path.dirname(PHP).replace(chr(92), '/') + '/ext', '-d', 'extension=curl', os.path.join(HERE, 'test_csched.php'), paths['inc'], paths['run'], THM, SRCH, paths['cjs'], paths['pdf'], TCPDF], capture_output=True, text=True, encoding='utf-8', errors='replace')
     res = []
@@ -197,7 +276,7 @@ def run_test(paths):
 # runner itself - Oracle, mail), in its own PHP (its stand-ins are not test_csched.php's)
 EXTRACT = os.path.join(os.path.dirname(HERE), 'pivotparity', 'extract_mirror.php')
 if not os.path.exists(EXTRACT): EXTRACT = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\pivotparity\extract_mirror.php'   # (a kit's copy of the suite)
-def run_pvtiles(paths):
+def run_pvtiles(paths, styles_only=False):
     d = tempfile.mkdtemp(prefix='pnb_pvt_')
     try:
         os.makedirs(os.path.join(d, 'log'), exist_ok=True)   # the mirror's log_scheduler writes beside itself
@@ -209,6 +288,12 @@ def run_pvtiles(paths):
         mir = os.path.join(d, 'mirror.php')
         e = subprocess.run([PHP, '-n', EXTRACT, paths['run'], mir], capture_output=True, text=True, encoding='utf-8', errors='replace')
         if not os.path.exists(mir): return [('F-pvmirror', False, ((e.stdout or '') + (e.stderr or ''))[-400:])]
+        # (emailtwo) test_tilestyle.php: the include reads the card sheet beside itself, so it stands in a folder of its own with it
+        app = os.path.join(d, 'app'); os.makedirs(os.path.join(app, 'css')); os.makedirs(os.path.join(d, 'w'))
+        shutil.copyfile(paths['inc'], os.path.join(app, 'penumbra_cards_email.php')); shutil.copyfile(paths['sheet'], os.path.join(app, 'css', 'penumbra_cards.css'))
+        styles = lines_of(subprocess.run([PHP, '-n', os.path.join(HERE, 'test_tilestyle.php'), mir, os.path.join(app, 'penumbra_cards_email.php'), THM, SRCH, paths['cjs'], CLIENT, EDGE, os.path.join(d, 'w').replace(chr(92), '/')],
+                                         capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900), 'F-tsrun')
+        if styles_only: return styles
         out = subprocess.run([PHP, '-n', '-d', 'extension_dir=' + os.path.dirname(PHP).replace(chr(92), '/') + '/ext', '-d', 'extension=curl', os.path.join(HERE, 'test_pvtiles.php'),
                               mir, paths['inc'], THM, SRCH, paths['run'], paths['pdf'], TCPDF, paths['cjs']], capture_output=True, text=True, encoding='utf-8', errors='replace')
         res = []
@@ -216,7 +301,7 @@ def run_pvtiles(paths):
             m = re.match(r'\s+(PASS|FAIL)\s+(\S+)\s*(.*)', line)
             if m: res.append((m.group(2), m.group(1) == 'PASS', m.group(3)))
         if not res: res.append(('F-pvrun', False, ((out.stdout or '') + (out.stderr or ''))[-600:]))
-        return res
+        return res + styles
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -236,9 +321,9 @@ def mutated(name):
 print('candidate: %s' % cand)
 if all_mutants or one_mutant:
     okc = bad = 0
-    for m in ([one_mutant] if one_mutant else list(MUTANTS)):
+    for m in ([x for x in MUTANTS if x == one_mutant or (one_mutant.endswith('*') and x.startswith(one_mutant[:-1]))] if one_mutant else list(MUTANTS)):   # (emailtwo) --mutant ts-* : a family
         d, paths = mutated(m)
-        try: res = run_test(paths)
+        try: res = run_test(paths, m.startswith('ts-'))
         finally: shutil.rmtree(d, ignore_errors=True)
         red = [a for a, p, _ in res if not p]
         must = MUTANTS[m][1]

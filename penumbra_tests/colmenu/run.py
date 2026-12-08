@@ -20,7 +20,7 @@ APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_tiles.js',
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_tiles.js',
         'penumbra_a11y.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js', 'penumbra_groupcap.js', 'penumbra_presets.js']
 SCN = ['mflat', 'mkbd', 'mopts', 'mcalc', 'mgroupby', 'gmenu', 'mrestr', 'mexcl', 'mcopy', 'mjournal', 'mmore', 'mfitnest', 'mfitnote', 'mcell', 'mnest', 'mload', 'msubs', 'mbucket', 'mnum',   # (round 33) mreset retired: Reset all columns left the menu
        'mauto', 'mauto2', 'ggmenu', 'gglist', 'ggfmt', 'mautostale', 'mhl']   # (2026-10-24, hlhead) mhl
@@ -980,8 +980,8 @@ MUTANTS.update({
     'mf-noneTick': ([('menu', "checked: !now, title: 'No summary for this column'", "checked: false, title: 'No summary for this column'")], ['L-mfix-sumNoneTick'], ['mfix']),
     'mf-tick': ([('menu', "note: ty.badge, checked: now === ty.key,", "note: ty.badge, checked: false,")], ['L-mfix-sumMenu'], ['mfix']),
     # (2026-11-17) mf-label, mf-clear re-anchored: a breakdown's first cell is a label too (bd), and a menu can say noClear
-    'mf-label': ([('menu', "if (td.classList.contains('pnb-sum-label') || (isBd && td.cellIndex === 0 && !td.hasAttribute('data-sum-col'))) { return { td: td, label: true, bd: isBd }; }",
-                   "if (td.classList.contains('pnb-sum-label') || (isBd && td.cellIndex === 0 && !td.hasAttribute('data-sum-col'))) { return null; }")], ['L-mfix-sumLabel'], ['mfix']),
+    # (2026-12-07, marksweep) mf-label once more: a breakdown's label is asked about Column Options first, on a line of its own
+    'mf-label': ([('menu', "            return { td: td, label: true, bd: isBd };\n", "            return null;\n")], ['L-mfix-sumLabel'], ['mfix']),
     'mf-restr': ([('menu', "        if (info && !restricted) {\n            var keep", "        if (info) {\n            var keep")], ['L-mfix-sumRestr'], ['mfix']),
     'mf-nocopy': ([('menu', "        if (v) { items.push({ act: 'sumCopy',", "        if (false) { items.push({ act: 'sumCopy',")], ['L-mfix-sumTail'], ['mfix']),
     # main.js: a pick never made; the badges never switched; None not the badge's (no Undo)
@@ -1246,13 +1246,32 @@ MUTANTS.update({
     'uhm-viewer': ([('main', "        if (!id || !penumbra_vars.isAdmin || isNoAdmView) return false;\n", "        if (!id) return false;\n")], ['L-muhid-uhPlain'], ['muhid']),
     # its parts: the options main.js knows, the note (on a greyed item after its reason), the name, the look
     'uhm-table': ([('main', "grouping: 'viewOptionGrouping', pivot: 'viewOptionPivot', viz: 'viewOptionViz', clipboard: 'viewOptionClipboard',", "")], ['L-muhid-' + c for c in ('uhGrouping', 'uhClipboard', 'uhViz', 'uhPivot')], ['muhid']),
-    'uhm-note': ([('menu', " else { it.title = (it.title ? it.title + ' -- ' : '') + uhNote(); }\n", "\n")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-note': ([('menu', "        else if (it.title || !(it.sub && it.items)) { it.title = (it.title ? it.title + ' -- ' : '') + uhNote(); }\n", "")], ['L-muhid-uhGrouping'], ['muhid']),
     'uhm-why': ([('menu', "it.why = (it.why ? it.why + ' -- ' : '') + uhNote(); }", "}")], ['L-muhid-uhColumns'], ['muhid']),
     # ...after ' -- ', as on the toolbar: the app's tooltip draws a line break as a space, and the two read as one sentence
     'uhm-sep': ([('menu', "it.title = (it.title ? it.title + ' -- ' : '') + uhNote();", "it.title = (it.title ? it.title + '\\n\\n' : '') + uhNote();")], ['L-muhid-uhGrouping'], ['muhid']),
     'uhm-whysep': ([('menu', "it.why = (it.why ? it.why + ' -- ' : '') + uhNote(); }", "it.why = (it.why ? it.why + '\\n\\n' : '') + uhNote(); }")], ['L-muhid-uhColumns'], ['muhid']),
-    'uhm-aria': ([('menu', "        it.aria = (it.aria || it.label) + ' (hidden from viewers)';\n", "")], ['L-muhid-uhGrouping'], ['muhid']),
+    'uhm-aria': ([('menu', "        it.aria = (it.aria || it.label + (it.note ? ', ' + keyTip(it.note) : '')) + ' (hidden from viewers)';\n", "")], ['L-muhid-uhGrouping'], ['muhid']),
+    # (2026-12-07, marksweep) the note on an item that only opens a list (it lay over that list); its name without what stands beside its label
+    'uhm-listnote': ([('menu', "        else if (it.title || !(it.sub && it.items)) { it.title", "        else { it.title")], ['L-muhid-uhColumns', 'L-muhid-uhGrouping', 'L-gguhid-uhGrouping'], ['muhid', 'gguhid']),
+    'uhm-greyed': ([('mcss', '.pnb-hm-item.pnb-user-hidden[aria-disabled="true"] .pnb-hm-label { color: inherit; }\n', '')], ['L-muhid-uhColumns'], ['muhid']),
+    'uhm-listname': ([('menu', "it.aria = (it.aria || it.label + (it.note ? ', ' + keyTip(it.note) : ''))", "it.aria = (it.aria || it.label)")], ['L-muhid-uhColumns'], ['muhid']),
     'uhm-css': ([('mcss', "    text-decoration: underline dashed;\n", "")], ['L-muhid-uhGrouping'], ['muhid']),
+})
+
+# (2026-12-07, marksweep; the user: "lets do a final bugsweep on the menu markers") mpgmark: the row that stands in for the summary on a
+# page before the last, Pagination Controls off. gguhid: the group's band while the report's saved view is a pivot. uhKit itself: an item
+# that only opens a list has no note of its own, and a marked item's name keeps what stands beside its label.
+SCN = SCN + ['mpgmark']
+CHK['mpgmark'] = ['pgOn', 'pgOff', 'pgSays', 'pgViewer']
+CHK['gguhid'] = UH + ['bandPivotBack']
+MUTANTS.update({
+    'pgm-last': ([('menu', "(l2 && l2.isConnected ? l2 : lk).click(); } }, 'pager'));", "(l2 && l2.isConnected ? l2 : lk).click(); } }, ''));")], ['L-mpgmark-pgOff', 'L-mpgmark-pgSays'], ['mpgmark']),
+    'pgm-all': ([('menu', "                } }, 'pager'));", "                } }, ''));")], ['L-mpgmark-pgOff', 'L-mpgmark-pgSays'], ['mpgmark']),
+    'pgm-table': ([('main', ", pager: 'viewOptionPagination' }[which]", " }[which]")], ['L-mpgmark-pgOff', 'L-mpgmark-pgSays'], ['mpgmark']),
+    'pgm-viewer': ([('main', "        if (!id || !penumbra_vars.isAdmin || isNoAdmView) return false;\n", "        if (!id) return false;\n")], ['L-mpgmark-pgViewer'], ['mpgmark']),
+    'uhm-bandback': ([('menu', "        if (rdr) { view.push(rdr); }\n", "")], ['L-gguhid-uhGrouping', 'L-gguhid-bandPivotBack'], ['gguhid']),
+    'uhm-bandtwice': ([('menu', "var rdr = info.restricted ? dvRestoreItem() : null;", "var rdr = dvRestoreItem();")], ['L-gguhid-bandPivotBack'], ['gguhid']),
 })
 
 # (2026-12-06, presetgate; the user, of the presets an author shared with the report: "Hide them all") The Presets list
@@ -1286,6 +1305,12 @@ MUTANTS.update({
     'prg-again': ([('menu', "LP.entry(function () { reopenSub('presets'); })", 'LP.entry(null)')], ['L-mpre-bothOn', 'L-mpre-pivotOff', 'L-mpre-groupingOff', 'L-mpre-noneOfIt', 'L-mpre-editorBoth'], ['mpre']),
     'prg-expose': ([('menu', '        markItem: uhMark,', '        markItemX: uhMark,')], ['L-mpre-editorBoth', 'L-mpre-uhPivot', 'L-mpre-uhGrouping', 'L-mpre-uhRest'], ['mpre']),
 })
+
+# (2026-12-07, marksweep) what the build before it answers with red (uhKit asks for the marks' new rules)
+NEW_MARKSWEEP = {'L-mpgmark-pgOff', 'L-mpgmark-pgSays', 'L-muhid-uhColumns', 'L-muhid-uhCalc', 'L-muhid-uhOpts', 'L-muhid-uhGrouping', 'L-muhid-uhClipboard',
+                 'L-gguhid-uhColumns', 'L-gguhid-uhCalc', 'L-gguhid-uhGrouping', 'L-gguhid-uhClipboard', 'L-gguhid-bandPivotBack', 'L-ggpre-uhGrouping', 'L-ggpre-uhRest'}
+NEW = NEW | NEW_MARKSWEEP
+NEW = NEW - NEW_MARKSWEEP   # (marksweep is LIVE since ac56cc0, 2026-12-07: old checks now)
 
 args = sys.argv[1:]
 def opt(name, default=None):

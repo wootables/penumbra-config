@@ -73,7 +73,7 @@ PHP_EXT = r'\\\\oitras\d$\Utilities\PHP_penumbra\ext'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 ALL_SCN = ['parity', 'stack', 'single', 'prevgroup', 'prevpivot', 'overwrite', 'legacy', 'cap', 'savefail']
 EXPECT = {
     'parity': ['P-boot-parity', 'J-three', 'J-meta', 'J-single', 'J-onetab', 'J-collide', 'J-hiddenfirst', 'J-legacy', 'J-case', 'J-ods', 'J-errors'],

@@ -9,10 +9,11 @@
  *     col BETWEEN [PROMPT;type=date-range;...]    ->  col BETWEEN 'A' AND 'B'
  *     template="AND col >= :from AND col <= :to"  ->  explicit placement
  *
- * Three engines resolve prompts in this app (js/main.js in the browser, index.php
- * for ?json=1, schedule_runner.php for scheduled tasks) and their history is one
- * of drifting apart. The two PHP engines therefore share ONE set of helpers in
- * shared_logic.php, and this suite pins three things:
+ * Three engines resolve prompts in this app (js/main.js in the browser,
+ * penumbra_saved_sql.php for ?json=1 and saved runs, schedule_runner.php for
+ * scheduled tasks) and their history is one of drifting apart. The two PHP
+ * engines therefore share ONE set of helpers in shared_logic.php, and this suite
+ * pins three things:
  *
  *   1. the helpers themselves (split / parse / format / resolve / emit / splice);
  *   2. each PHP engine's own wiring around them;
@@ -24,11 +25,14 @@
  *     'db_connection.php'), and schedule_runner.php claims tasks and SENDS EMAIL
  *     on include. Neither may be require()d. Named functions are lifted out of
  *     both with PHP's own tokenizer instead.
- *   - index.php's prompt pass is top-level code, not a function. Its date-range
- *     branch is cut out by its literal first and last lines and compiled into a
- *     small loop that mirrors the pass's own loop. ONE textual change is made to
- *     that fragment: `exit;` becomes a throw, so a refusal can be asserted on
- *     instead of ending the test run. Nothing else is touched.
+ *   - The ?json=1 prompt pass is top-level code, not a function: the fragment
+ *     penumbra_saved_sql.php, which index.php and query.php run (4c6f4f3,
+ *     2026-11-30; in an app directory from before that it is still part of
+ *     index.php itself). Its date-range branch is cut out by its literal first and
+ *     last lines and compiled into a small loop that mirrors the pass's own loop.
+ *     ONE textual change is made to that piece: `exit;` becomes a throw, so a
+ *     refusal can be asserted on instead of ending the test run. Nothing else is
+ *     touched.
  *
  *   php.exe -n test_daterange.php [<app dir> [<fixture.js> [--control]]]
  *
@@ -42,8 +46,8 @@
 
 date_default_timezone_set('America/New_York');
 
-// index.php's refusals call header(). On the CLI any output at all counts as
-// "headers already sent", and the resulting warning would land inside the JSON
+// The ?json=1 engine's refusals call header(). On the CLI any output at all counts
+// as "headers already sent", and the resulting warning would land inside the JSON
 // body this suite captures. Hold the suite's own output back until the end so
 // header() stays the silent no-op it is in a real request. (PHP flushes this
 // buffer on shutdown, so a fatal still shows everything printed before it.)
@@ -52,7 +56,9 @@ ob_start();
 $APP = isset($argv[1]) ? rtrim($argv[1], "\\/") : 'C:\\inetpub\\wwwroot\\sponsor_migration\\penumbra';
 $F_SHARED = $APP . DIRECTORY_SEPARATOR . 'shared_logic.php';
 $F_RUNNER = $APP . DIRECTORY_SEPARATOR . 'schedule_runner.php';
-$F_INDEX  = $APP . DIRECTORY_SEPARATOR . 'index.php';
+// (2026-11-30, savedsql 4c6f4f3) the ?json=1 prompt passes moved, unchanged, from index.php to penumbra_saved_sql.php
+$F_JSON   = $APP . DIRECTORY_SEPARATOR . 'penumbra_saved_sql.php';
+if (!is_file($F_JSON)) $F_JSON = $APP . DIRECTORY_SEPARATOR . 'index.php';
 $F_SEARCH = $APP . DIRECTORY_SEPARATOR . 'penumbra_search.php';
 
 $pass = 0; $fail = 0;
@@ -185,14 +191,14 @@ foreach (array('penumbra_parse_per_option_templates', 'penumbra_split_options_va
 eval(lift($F_RUNNER, $runnerNames));
 
 // ---------------------------------------------------------------------------
-// the ?json=1 engine: index.php's date-range branch, as shipped.
+// the ?json=1 engine: its date-range branch, as shipped.
 // ---------------------------------------------------------------------------
-$idx = str_replace("\r\n", "\n", (string)file_get_contents($F_INDEX));
+$idx = str_replace("\r\n", "\n", (string)file_get_contents($F_JSON));
 $fragStartMark = "                if (penumbraDateRangeIsType(isset(\$params['type']) ? \$params['type'] : '')) {\n                    \$drLabel =";
 $fragEndMark   = "                        penumbraDateRangeEmit(\$drTemplate, \"'\" . \$drRange['from'] . \"'\", \"'\" . \$drRange['to'] . \"'\"));\n                    continue;\n                }\n";
 $fs = strpos($idx, $fragStartMark);
 $fe = ($fs === false) ? false : strpos($idx, $fragEndMark, $fs);
-if ($fs === false || $fe === false) { fwrite(STDERR, "could not locate index.php's date-range branch in $F_INDEX\n"); exit(2); }
+if ($fs === false || $fe === false) { fwrite(STDERR, "could not locate the ?json=1 engine's date-range branch in $F_JSON\n"); exit(2); }
 $jsonFrag = substr($idx, $fs, $fe + strlen($fragEndMark) - $fs);
 $exitCount = substr_count($jsonFrag, 'exit;');
 // The ONE change: a refusal throws instead of ending the process.
@@ -200,12 +206,12 @@ $jsonFrag = str_replace('exit;', "throw new DrExit(ob_get_clean());", $jsonFrag)
 
 // The pass's own parameter parsing, lifted verbatim - from its "Re-parse params"
 // comment to the RESULTIF banner - so the harness reads a tag exactly the way
-// index.php does. Since 2026-09-21 that includes the template= unquote step; a
+// the engine does. Since 2026-09-21 that includes the template= unquote step; a
 // hand-made copy of the loop here missed it the day it was added.
 $pm0 = strrpos(substr($idx, 0, $fs), '// Re-parse params for this specific tag');
 $pm1 = ($pm0 === false) ? false : strpos($idx, '// --- RESULTIF LOGIC ---', $pm0);
 if ($pm0 === false || $pm1 === false || $pm1 > $fs) {
-    fwrite(STDERR, "could not locate index.php's Pass 2 parameter parsing\n"); exit(2);
+    fwrite(STDERR, "could not locate the Pass 2 parameter parsing in $F_JSON\n"); exit(2);
 }
 $jsonParamBlock = substr($idx, $pm0, $pm1 - $pm0);
 
@@ -493,15 +499,14 @@ check('an unanswered TEXT prompt still becomes NULL (the old rule, unchanged)',
       runner_run('WHERE c = [PROMPT;type=text;name=t]', array()), 'WHERE c = NULL');
 
 // ===========================================================================
-echo "\n=== 7. ?json=1 engine (index.php's branch, as shipped) ===\n";
+echo "\n=== 7. ?json=1 engine (" . basename($F_JSON) . ", its branch as shipped) ===\n";
 check('the fragment carries the refusals we expect to have redirected', $exitCount, 2);
 check('bare BETWEEN, answer from the URL',
       json_run("SELECT * FROM t WHERE d BETWEEN $T", array('awd' => '01-JUL-25..30-JUN-26')),
       "SELECT * FROM t WHERE d BETWEEN '01-JUL-25' AND '30-JUN-26'");
 check('a non-range prompt falls through to the generic path',
       json_run('WHERE d > [PROMPT;type=date;name=x;default=01-JUL-22]', array()), 'WHERE d > <<not-a-date-range>>');
-// index.php never strips the quotes off template="..." for the other types; the
-// browser and the runner do. For this type all three must agree.
+// All three engines strip the quotes off template="..." (this one only since 2026-09-21).
 check('template quotes are stripped here too',
       json_run('WHERE 1=1 [PROMPT;type=date-range;name=awd;template="AND d >= :from AND d < :to"]', array('awd' => '01-JUL-25..30-JUN-26')),
       "WHERE 1=1 AND d >= '01-JUL-25' AND d < '30-JUN-26'");
@@ -512,6 +517,8 @@ check_contains('no value at all is a refusal, not an empty literal',
       json_run("WHERE d BETWEEN $T", array()), "REFUSED: Prompt 'Award date': A date range needs both");
 check_contains('noquote is refused',
       json_run('WHERE d BETWEEN [PROMPT;type=date-range;name=awd;noquote]', array('awd' => '01-JUL-25..30-JUN-26')), 'REFUSED: ');
+check('an unanswered control prompt (template="") is not an error here either',
+      json_run('WHERE 1=1 [PROMPT;type=date-range;name=awd;template=""]', array()), 'WHERE 1=1 ');
 
 // ===========================================================================
 echo "\n=== 8. PARITY: same tag + same answer => the same SQL from both engines ===\n";

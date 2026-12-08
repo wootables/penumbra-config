@@ -32,7 +32,7 @@ sys.path.insert(0, r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_te
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 SCN = [('saved', ''), ('savedtext', ''), ('rpp25', ''), ('presearch', '&search=H_FLAG%20%3D%20N'),
        ('url', '&sort=H_MONEY%7Cdesc'), ('nosort', '')]
 SORTED = {'saved': 'sortedHnumDesc', 'rpp25': 'sortedHnumDesc', 'presearch': 'sortedHnumDesc', 'url': 'sortedHmoneyDesc'}

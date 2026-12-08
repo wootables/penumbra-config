@@ -1,6 +1,6 @@
 """emaildlg: the Email dialog (recipients, Send, Make this recurring, the email-safe pass, its colours) and share.php. See README.md.
 
-    py -3 run.py [--app FOLDER] [--part send,recip,safe,php,look] [--mutants [PATTERN]] [-v]
+    py -3 run.py [--app FOLDER] [--part send,recip,est,safe,php,look] [--mutants [PATTERN]] [-v]
 
 FOLDER is an app folder (default: the live site, read only). Nothing is served and nothing is sent. --mutants also breaks one
 line at a time and expects the named checks to go red (about 6 minutes). Exit code 0 = green."""
@@ -16,7 +16,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), '_lib'))
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
-PARTS = ['send', 'recip', 'safe', 'php', 'look']
+PARTS = ['send', 'recip', 'est', 'safe', 'php', 'look']
 MAIN, SHARE = 'js/main.js', 'share.php'
 
 # (part, file, what breaks, old text (once), new text, a pattern one failing check's name must match)
@@ -28,10 +28,6 @@ MUTANTS = [
     ('send', MAIN, 'the send id forgets who it goes to', "_pnbEmailHash(list.slice().sort().join(',') + '|' +", "_pnbEmailHash('' + '|' +", r'.'),
     ('send', MAIN, 'the hourly limit stops a repeat whose answer was lost', 'if (_quota && _quota.used >= _quota.limit && _sendId !== _pnbEmailUnsure) {',
      'if (_quota && _quota.used >= _quota.limit) {', r'.'),
-    ('recip', MAIN, 'an alias is searched by the whole last name', "words[words.length - 1].replace(/[^a-z]/g, '').slice(-4);", 'words[words.length - 1];', r'^alias: .*(O.Connor|Cruz|Jones)'),
-    ('recip', MAIN, 'a full list without the person reads as not found', "else if (Array.isArray(byName) && byName.length >= 15) finish('unknown');", '', r'^alias: a full list'),
-    ('recip', MAIN, 'once seen, the directory is up for good', 'if (Date.now() - _pnbRecipDirSeen < 60000) {', 'if (_pnbRecipDirSeen) {', r'^outage check'),
-    ('recip', MAIN, 'an empty directory means not found', "finish(Array.isArray(data) && data.length ? 'notfound' : null);", "finish('notfound');", r'^outage check: an empty'),
     ('recip', MAIN, 'only a comma ends a bracketed address', r"replace(/(<[^<>]*@[^<>]*>)\s*,?\s*(?=[^\s,])/g, '$1\n')", r"replace(/(<[^<>]*@[^<>]*>)\s*,\s*(?=[^\s,])/g, '$1\n')", r'^(paste|splitter):'),
     ('recip', MAIN, 'the filter is not read for own columns', 'if (own.length && _pnbRecurNames(f, own).some(', 'if (false && _pnbRecurNames(f, own).some(', r'^R4: left out and named: MARGIN'),
     ('recip', MAIN, 'a bucket of a column is not that column', 'out.push(String(p.bucket ? p.bucket.base : p.column).toUpperCase());', 'out.push(String(p.column).toUpperCase());', r'^R4: left out and named: \{PAID ON:fy\}'),
@@ -48,6 +44,19 @@ MUTANTS = [
     ('recip', MAIN, 'the second build goes whatever it weighs', 'if (wire <= room) return more;', 'return more;', r'^room: (heavier rows|what was built first)'),
     ('recip', MAIN, 'cards are built again as a table', 'if (_cdBody === null && lastWysiwygRun().truncated) _cutAt = _bodyBudget;', 'if (lastWysiwygRun().truncated) _cutAt = _bodyBudget;', r'^room: cards'),
     ('recip', MAIN, 'the estimate counts the columns not shown', 'for (var j = 0; j < parts.length; j++) if (parts[j].offsetParent !== null) n++;', 'n += parts.length;', r'^estimate: 200 a cell'),
+    ('est', MAIN, 'the sample draws every row', "if (format !== 'html' && !isPivotMode && !isGrouped && !opts.sample) _pnbFillSearchVisibleRows();", "if (format !== 'html' && !isPivotMode && !isGrouped) _pnbFillSearchVisibleRows();", r'^sample: no totals line'),
+    ('est', MAIN, 'the sample is the first rows', '_few.push($sourceRows[Math.floor(i * rowCount / opts.sample)]);', '_few.push($sourceRows[i]);', r'^(sample: 40 rows|CSV: within)'),
+    ('est', MAIN, 'the sample has the totals line', 'if (!isGrouped && !opts.sample && $("#resultsTable tfoot").length > 0) {', 'if (!isGrouped && $("#resultsTable tfoot").length > 0) {', r'^(sample: no totals line|CSV: within)'),
+    ('est', MAIN, 'the sample\'s rows are not drawn', 'if (opts.sample && !isGrouped) _pnbFillRows($sourceRows.get());', '', r'^sample: no totals line'),
+    ('est', MAIN, 'a file is weighed in letters', 'new Blob([s.content.slice(head)]).size * s.rowCount', 's.content.slice(head).length * s.rowCount', r'^CSV: weighed in bytes'),
+    ('est', MAIN, 'a short table is weighed as if it had 40 rows', 's.rowCount / Math.min(few, s.rowCount);', 's.rowCount / few;', r'^CSV: a table of fewer rows'),
+    ('est', MAIN, 'the files take no room', 'const _budget = _emailBodyBudgetBytes([], _files ? _files.bytes * 4 / 3 * 77 / 76 : 0);', 'const _budget = _emailBodyBudgetBytes([], 0);', r'^notice: a file (ticked|too big)'),
+    ('est', MAIN, 'the files are weighed as they are on disk', '_files.bytes * 4 / 3 * 77 / 76 : 0', '_files.bytes : 0', r'^notice: a file ticked'),
+    ('est', MAIN, 'a file too big is not said', 'if (_filesOver) {', 'if (false) {', r'^notice: a file too big'),
+    ('est', MAIN, 'a file is too big only when nothing else would fit', '_filesOver = !!_files && _files.bytes > _filesMax;', '_filesOver = !!_files && !_emailBodyBudgetBytes([], _files.bytes * 4 / 3 * 77 / 76);', r'^notice: (\.\.\.from the size|two files)'),
+    ('est', MAIN, 'ticking a file leaves the notices as they were', "$(document).on('change', '#emailAttachCSV, #emailAttachPDF, #emailAttachXLS', updateEmailWarnings);", '', r'^notice: ticking any'),
+    ('est', MAIN, 'cards have no PDF to weigh', 'const n = _pnbEmailPdfCells(true);', 'const n = _pnbEmailPdfCells();', r'^(cards on screen|the test run)'),
+    ('est', MAIN, 'the check before Send weighs a PDF of cards as a table', "if (!roughly && window.Penumbra && window.Penumbra.cards && window.Penumbra.cards.on && window.Penumbra.cards.on()) return null;", '', r'^cards on screen'),
     ('safe', MAIN, 'the pass runs over a body with its own styles', 'if (_pnbEshStyled(doc)) { st.styled = 1;', 'if (false) { st.styled = 1;', r'.'),
     ('safe', MAIN, 'a solid colour goes behind a data bar', 'return fills ? first : null;', 'return first;', r'.'),
     ('safe', MAIN, 'text on a gradient is judged by its first colour', 'const bgVaries = bgImg ? true :', 'const bgVaries = bgImg ? false :', r'.'),

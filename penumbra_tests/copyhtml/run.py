@@ -53,7 +53,7 @@ sys.path.insert(0, r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_te
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 SCN = [('p1', ''), ('p2', ''), ('rpp25', ''), ('search', '&search=H_FLAG%20%3D%20N'), ('fmt', ''),
        ('none', ''), ('all', ''), ('group', ''), ('gcap', '&groupcap=50')]
 PAGED = ['p1', 'p2', 'rpp25', 'search', 'fmt', 'none']      # more than one page: the old copy fell short

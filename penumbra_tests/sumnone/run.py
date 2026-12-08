@@ -39,7 +39,7 @@ sys.path.insert(0, r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_te
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_a11y.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_a11y.js']
 ALL_SCN = ['panel', 'footer', 'kbd', 'theme', 'calc', 'calcint']
 EXPECT = {
     'panel': ['N-rows', 'N-align', 'N-menu', 'N-on', 'N-off', 'N-apply', 'N-reload', 'N-reset', 'N-sort', 'N-toggle'],

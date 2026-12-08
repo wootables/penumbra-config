@@ -3301,97 +3301,32 @@
     }
 
     // ---------------- Access-list pillbox ----------------
-    // The SAME classification rules as the report save dialog's pill system
-    // (main.js parseAccessEntry / isPillAccessType), re-hosted because main.js
-    // isn't loaded on this page. main.css styles the .access-capsule classes,
-    // so the pills look identical to the report editor's.
-    function dashParseAccessEntry(raw) {
-        raw = $.trim(raw);
-        if (!raw) { return null; }
-        var m = raw.match(/^(.+?)\s*<([^>]+)>$/);   // "Firstname Lastname <email>"
-        if (m) {
-            return { type: m[2].toLowerCase().indexOf('@ncsu.edu') > -1 ? 'ncsu' : 'external',
-                     value: raw, display: $.trim(m[1]) };
-        }
-        if (raw.indexOf('@ncsu.edu') > -1 && raw.indexOf('@') > -1) { return { type: 'ncsu', value: raw, display: raw.split('@')[0] }; }
-        if (raw.indexOf('@') > -1 && raw.indexOf('.') > -1) { return { type: 'external', value: raw, display: raw }; }
-        // 2/4/6-digit tokens act as OUC rules (checkAuthorization matches those
-        // prefixes exactly); other lengths stay plain text.
-        if (/^(\d{2}|\d{4}|\d{6})$/.test(raw)) { return { type: 'ouc', value: raw, display: raw }; }
-        if (/^public$/i.test(raw)) { return { type: 'public', value: raw, display: raw }; }
-        if (/^adminonly$/i.test(raw)) { return { type: 'adminonly', value: raw, display: raw }; }
-        return { type: 'text', value: raw, display: raw };
-    }
-    var DASH_PILL_CLASS = { ncsu: 'ncsu-user', external: 'external-email', ouc: 'ouc-code',
-                            'public': 'keyword-public', adminonly: 'keyword-adminonly' };
-    // Hover details, from the SAME endpoints the report dialog's pills use:
-    // people via get_email_recipients.php, OUC meaning via get_ouc_info.php.
-    var _dashPersonCache = {};   // email -> title string | 'pending'
+    // What an entry is, the suggestions, the pills and the marks on them are js/penumbra_people.js's, as in the report
+    // editor's Access List. Here: what an OUC code or a keyword means, as a pill's tooltip (a person's is the helper's).
+    var PP = window.PenumbraPeople;
     var _dashOucCache = {};      // code  -> title string | 'pending'
-    function dashPersonTitle(ud, fallback) {
-        var bits = [];
-        var nm = $.trim((ud.fname || '') + ' ' + (ud.lname || ''));
-        if (nm) { bits.push(nm); }
-        if (ud.username) { bits.push('Unity: ' + ud.username); }
-        if (ud.email || ud.value) { bits.push(ud.email || ud.value); }
-        if (ud.dept) { bits.push(ud.dept + (ud.ouc ? ' (' + ud.ouc + ')' : '')); }
-        return bits.join('\n') || fallback;
-    }
-    function dashKeywordTitle(type, value) {
-        if (type === 'public') { return 'public - anyone who can sign in to Penumbra can view this dashboard'; }
-        if (type === 'adminonly') { return 'adminonly - matches no one; only administrators can view'; }
-        return value;
-    }
-    function dashResolvePillTitle($pill, entry) {
-        if (entry.type === 'public' || entry.type === 'adminonly') {
-            $pill.attr('title', dashKeywordTitle(entry.type, entry.value));
+    function dashRuleTitle($pill, entry) {
+        if (entry.type === 'public') { $pill.attr('title', 'public - anyone who can sign in to Penumbra can view this dashboard'); return; }
+        if (entry.type === 'adminonly') { $pill.attr('title', 'adminonly - matches no one; only administrators can view'); return; }
+        if (entry.type !== 'ouc') { return; }
+        var code = entry.value;
+        if (typeof _dashOucCache[code] === 'string' && _dashOucCache[code] !== 'pending') {
+            $pill.attr('title', _dashOucCache[code]);
             return;
         }
-        if (entry.type === 'ouc') {
-            var code = entry.value;
-            if (typeof _dashOucCache[code] === 'string' && _dashOucCache[code] !== 'pending') {
-                $pill.attr('title', _dashOucCache[code]);
-                return;
-            }
-            if (_dashOucCache[code] === 'pending') { return; }
-            _dashOucCache[code] = 'pending';
-            $.getJSON('get_ouc_info.php', { ouc: code }).done(function (info) {
-                if (!info || (!info.label && !info.college && !info.deptCount)) { delete _dashOucCache[code]; return; }
-                var bits = [];
-                if (info.label) { bits.push(info.label); }
-                if (info.college && info.college !== info.label) { bits.push(info.college); }
-                if (info.deptCount) { bits.push(info.deptCount + ' department' + (info.deptCount === 1 ? '' : 's')); }
-                _dashOucCache[code] = code + ' - ' + bits.join('\n');
-                $pill.closest('.dash-access-box').find('.access-capsule.ouc-code').each(function () {
-                    if (String($(this).attr('data-value')) === code) { $(this).attr('title', _dashOucCache[code]); }
-                });
-            }).fail(function () { delete _dashOucCache[code]; });
-            return;
-        }
-        if (entry.type === 'ncsu' || entry.type === 'external') {
-            var m = entry.value.match(/<([^>]+)>/);
-            var email = $.trim((m ? m[1] : entry.value)).toLowerCase();
-            if (email.indexOf('@') === -1) { return; }
-            if (typeof _dashPersonCache[email] === 'string' && _dashPersonCache[email] !== 'pending') {
-                $pill.attr('title', _dashPersonCache[email]);
-                return;
-            }
-            if (_dashPersonCache[email] === 'pending') { return; }
-            _dashPersonCache[email] = 'pending';
-            $.getJSON('get_email_recipients.php', { term: email }).done(function (items) {
-                var hit = null;
-                (items || []).forEach(function (it) {
-                    if (String(it.value || '').toLowerCase() === email) { hit = it; }
-                });
-                if (!hit) { delete _dashPersonCache[email]; return; }
-                _dashPersonCache[email] = dashPersonTitle(hit, entry.value);
-                $pill.closest('.dash-access-box').find('.access-capsule').each(function () {
-                    var rv = String($(this).attr('data-value'));
-                    var mm = rv.match(/<([^>]+)>/);
-                    if ($.trim(mm ? mm[1] : rv).toLowerCase() === email) { $(this).attr('title', _dashPersonCache[email]); }
-                });
-            }).fail(function () { delete _dashPersonCache[email]; });
-        }
+        if (_dashOucCache[code] === 'pending') { return; }
+        _dashOucCache[code] = 'pending';
+        $.getJSON('get_ouc_info.php', { ouc: code }).done(function (info) {
+            if (!info || (!info.label && !info.college && !info.deptCount)) { delete _dashOucCache[code]; return; }
+            var bits = [];
+            if (info.label) { bits.push(info.label); }
+            if (info.college && info.college !== info.label) { bits.push(info.college); }
+            if (info.deptCount) { bits.push(info.deptCount + ' department' + (info.deptCount === 1 ? '' : 's')); }
+            _dashOucCache[code] = code + ' - ' + bits.join('\n');
+            $pill.closest('.dash-access-box').find('.access-capsule.ouc-code').each(function () {
+                if (String($(this).attr('data-value')) === code) { $(this).attr('title', _dashOucCache[code]); }
+            });
+        }).fail(function () { delete _dashOucCache[code]; });
     }
     // Turns a container (holding one text input) into a capsule editor. Pill
     // types render as capsules; plain unityids stay as free text in the input -
@@ -3445,7 +3380,7 @@
         (initial || []).forEach(function (t) { addPill(normalize(t)); });
         $box.on('keydown', 'input', function (ev) {
             if (ev.key === 'Enter' || ev.key === ',') { ev.preventDefault(); commit(); }
-            else if (ev.key === 'Backspace' && !this.value) { $box.find('.access-capsule:not(.locked)').last().remove(); }
+            else if (ev.key === 'Backspace' && !this.value && !(ev.originalEvent && ev.originalEvent.repeat)) { $box.find('.access-capsule:not(.locked)').last().remove(); }   // (emailnine) a held key stops at the pills
         });
         $box.on('change', 'input', commit);
         $box.on('focusout', 'input', function () { setTimeout(commit, 150); });
@@ -3456,37 +3391,52 @@
 
     function buildAccessPillbox($box, initial) {
         var $input = $box.find('input');
-        function addPill(entry, ud) {
-            var dup = false;
-            $box.find('.access-capsule').each(function () {
-                // .attr, not .data: jQuery .data coerces numeric OUCs to Numbers.
-                if (String($(this).attr('data-value') || '').toLowerCase() === entry.value.toLowerCase()) { dup = true; }
+        var pills = PP.box({
+            el: $box[0], input: $input[0], use: 'access', pill: '.access-capsule', addr: PP.accessAddr,
+            many: 'entries', already: 'is already on the list',
+            add: function (fixed, old) { return addPill(PP.accessFixed(old, fixed), 'fixed'); }   // "Did you mean"
+        });
+        // src: how it came ('typed', 'picked', 'saved'). A saved list keeps every entry it has; someone being added is compared
+        // by address too.
+        function addPill(entry, src) {
+            var $pill = $(PP.accessPill(entry)), addr = PP.accessAddr($pill[0]), value = entry.value.toLowerCase();
+            if (pills.pills().some(function (p) {
+                return String(p.getAttribute('data-value') || '').toLowerCase() === value || (addr && src !== 'saved' && PP.accessAddr(p) === addr);
+            })) { return null; }
+            $pill.insertBefore($input);
+            dashRuleTitle($pill, entry);
+            pills.added($pill[0], src, entry.display);
+            return $pill[0];
+        }
+        // What is typed or pasted becomes pills; a plain Unity ID stays text. parts: the entries, when they are not the box's text.
+        function commit(parts) {
+            var rest = [];
+            (parts || PP.accessParts($input.val())).forEach(function (part) {
+                var e = PP.accessEntry(part);
+                if (PP.isAccessPill(e.type)) { addPill(e, 'typed'); } else { rest.push(e.value); }
             });
-            if (dup) { return; }
-            var $pill = $('<div class="access-capsule ' + DASH_PILL_CLASS[entry.type] + '" data-value="' + escapeHtml(entry.value) + '" title="' + escapeHtml(entry.value) + '">' +
-              '<span>' + escapeHtml(entry.display) + '</span><button type="button" class="remove-access" aria-label="Remove ' + escapeHtml(entry.display) + '">&times;</button></div>').insertBefore($input);
-            if (ud) { $pill.attr('title', dashPersonTitle(ud, entry.value)); }
-            else { dashResolvePillTitle($pill, entry); }
+            $input.val(rest.join(', '));
         }
-        function commit() {
-            var parts = String($input.val()).split(','), leftover = [], i, e;
-            for (i = 0; i < parts.length; i++) {
-                e = dashParseAccessEntry(parts[i]);
-                if (!e) { continue; }
-                if (DASH_PILL_CLASS[e.type]) { addPill(e); } else { leftover.push(e.value); }
-            }
-            $input.val(leftover.join(', '));
-        }
-        String(initial || '').split(',').forEach(function (p) {
-            var e = dashParseAccessEntry(p);
-            if (!e) { return; }
-            if (DASH_PILL_CLASS[e.type]) { addPill(e); }
-            else { $input.val(($input.val() ? $input.val() + ', ' : '') + e.value); }
+        (function () {
+            var rest = [];
+            String(initial || '').split(',').forEach(function (part) {
+                var e = PP.accessEntry(part);
+                if (!e) { return; }
+                if (PP.isAccessPill(e.type)) { addPill(e, 'saved'); } else { rest.push(e.value); }
+            });
+            $input.val(rest.join(', '));
+        })();
+        $box.on('paste', 'input', function (ev) {
+            var parts = PP.accessPaste(this, ev.originalEvent);
+            if (!parts) { return; }   // one Unity ID, or part of a name: as typed
+            ev.preventDefault();
+            hideResults();
+            commit(parts);
         });
         $box.on('keydown', 'input', function (ev) {
-            if (ev.key === 'Enter' || ev.key === ',') { ev.preventDefault(); hideResults(); commit(); }
-            else if (ev.key === 'Escape') { hideResults(); }
-            else if (ev.key === 'Backspace' && !this.value) { $box.find('.access-capsule').last().remove(); }
+            if (ev.key === 'Enter' || ev.key === ',' || ev.key === ';') { ev.preventDefault(); hideResults(); commit(); }
+            else if (ev.key === 'Escape') { if ($box.find('.dash-ac-item').length) { ev.stopPropagation(); } hideResults(); }   // over an open list it closes the list, not the panel
+            else if (ev.key === 'Backspace' && !this.value && !(ev.originalEvent && ev.originalEvent.repeat)) { pills.remove(pills.pills().pop()); }   // (emailnine) a held key stops at the pills
             // WCAG 2.1.1: Down moves into the directory matches (they are buttons).
             else if (ev.key === 'ArrowDown') { var $first = $box.find('.dash-ac-item').first(); if ($first.length) { ev.preventDefault(); $first.trigger('focus'); } }
         });
@@ -3504,16 +3454,16 @@
             var $items = $box.find('.dash-ac-item'), i = $items.index(this);
             if (ev.key === 'ArrowDown') { ev.preventDefault(); $items.eq(Math.min(i + 1, $items.length - 1)).trigger('focus'); }
             else if (ev.key === 'ArrowUp') { ev.preventDefault(); if (i <= 0) { $input.trigger('focus'); } else { $items.eq(i - 1).trigger('focus'); } }
-            else if (ev.key === 'Escape') { ev.preventDefault(); hideResults(); $input.trigger('focus'); }
+            else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); hideResults(); $input.trigger('focus'); }
         });
-        $box.on('click', '.remove-access', function () { $(this).closest('.access-capsule').remove(); $input.trigger('focus'); });
+        $box.on('click', '.remove-access', function () { pills.remove($(this).closest('.access-capsule')[0]); $input.trigger('focus'); });
         $box.on('click', function (e) { if (e.target === this) { $input.trigger('focus'); } });
 
-        // Directory autocomplete: same endpoint + item layout as the report
-        // dialog's access list. The term is whatever follows the last comma;
-        // OUC digits and full emails don't hit the directory.
-        function hideResults() { $box.find('.dash-access-results').remove(); }
-        var acTimer = null;
+        // Directory autocomplete: the report dialog's search and rows. The term
+        // is whatever follows the last comma; OUC digits and full emails don't
+        // hit the directory.
+        var acTimer = null, acSeq = 0;
+        function hideResults() { clearTimeout(acTimer); acSeq++; $box.find('.dash-access-results').remove(); }   // ...and a search still on its way shows nothing
         $box.on('input', 'input', function () {
             var full = String($input.val());
             var lastComma = full.lastIndexOf(',');
@@ -3521,30 +3471,26 @@
             clearTimeout(acTimer);
             if (term.length < 3 || term.indexOf('@') > -1 || /^\d+$/.test(term) || !/[a-z]/i.test(term)) { hideResults(); return; }
             acTimer = setTimeout(function () {
-                $.getJSON('get_email_recipients.php', { term: term })
-                    .done(function (items) {
-                        hideResults();
-                        if (!items || !items.length) { return; }
-                        var html = '<div class="dash-access-results" role="group" aria-label="Directory matches">' + items.slice(0, 10).map(function (it) {
-                            return '<button type="button" class="dash-ac-item"><div class="email-item-row">' +
-                                   '<span class="email-item-name">' + escapeHtml(it.name || '') + '</span>' +
-                                   '<span class="email-item-addr">' + escapeHtml(it.value || '') + '</span></div></button>';
-                        }).join('') + '</div>';
-                        $box.append(html);
-                        $box.find('.dash-ac-item').each(function (i) { $(this).data('ac-item', items[i]); });
-                    });
+                var mine = ++acSeq;
+                PP.search(term, function (items) {
+                    if (mine !== acSeq) { return; }   // an older answer, or the box was left
+                    $box.find('.dash-access-results').remove();   // (a newer search may be waiting)
+                    if (!items.length) { return; }
+                    var row = { use: 'access' };
+                    $box.append('<div class="dash-access-results" role="group" aria-label="Directory matches">' + items.slice(0, 10).map(function (it) {
+                        return '<button type="button" class="dash-ac-item" aria-label="' + escapeHtml(PP.rowLabel(it, row)) + '">' + PP.rowHtml(it, row) + '</button>';
+                    }).join('') + '</div>');
+                    $box.find('.dash-ac-item').each(function (i) { $(this).data('ac-item', items[i]); });
+                });
             }, 300);
         });
         function pickItem($item) {
-            var it = $item.data('ac-item') || {};
-            var email = String(it.value || '');
-            var fullValue = it.name ? (it.name + ' <' + email + '>') : email;
-            var type = email.toLowerCase().indexOf('@ncsu.edu') > -1 ? 'ncsu' : 'external';
+            var it = $item.data('ac-item');
             // Preserve anything before the last comma (OUCs mid-typing etc.).
             var cur = String($input.val());
             var lastComma = cur.lastIndexOf(',');
             $input.val(lastComma >= 0 ? cur.substring(0, lastComma) : '');
-            addPill({ type: type, value: fullValue, display: it.name || email }, it);
+            if (it) { addPill(PP.accessPerson(it), 'picked'); }
             hideResults();
             commit();   // pill-ize any preserved preceding entries too
             $input.trigger('focus');
@@ -3559,8 +3505,7 @@
         return {
             value: function () {
                 commit();
-                var parts = [];
-                $box.find('.access-capsule').each(function () { parts.push(String($(this).attr('data-value'))); });
+                var parts = pills.pills().map(function (p) { return String(p.getAttribute('data-value')); });
                 String($input.val()).split(',').forEach(function (t) { t = $.trim(t); if (t) { parts.push(t); } });
                 return parts.join(',');
             }

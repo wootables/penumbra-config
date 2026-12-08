@@ -44,7 +44,7 @@ sys.path.insert(0, r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_te
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 ALL_SCN = ['unit', 'render', 'nested', 'menu', 'snippet', 'bucket', 'json', 'detect', 'chart', 'lists', 'copy']
 ALL_SCN = ALL_SCN + ['active']   # (dtpick C, 2026-11-05) Group by a start/end pair's active grouping
 ALL_SCN = ALL_SCN + ['pvactive']   # (dtpick D2, 2026-11-05) the pivot builder's Active per period

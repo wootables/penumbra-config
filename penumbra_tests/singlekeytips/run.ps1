@@ -193,7 +193,7 @@ function Stage-Report([hashtable]$files, [string]$mainPath, [string]$a11yText, [
   $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js',
             'codemirror.min.js','sql.min.js','show-hint.js','foldcode.js','foldgutter.js',
             'brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
-            'purify.min.js','penumbra_template.js','penumbra_userseg.js')
+            'purify.min.js','penumbra_template.js','penumbra_userseg.js','penumbra_people.js')
   foreach ($f in $libs) { Copy-Item "$js\$f" "$run\$f" -Force }
   [IO.File]::WriteAllText("$run\main.css", $files.css, $utf8)
   [IO.File]::WriteAllText("$run\penumbra_a11y.js", $a11yText, $utf8)

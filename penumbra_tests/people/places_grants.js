@@ -1,0 +1,34 @@
+// Grants: add a person (people_places.py).
+finish(async function () {
+    const PP = PenumbraPeople, inp = q('#newUser'), list = q('#auList'), add = q('#addUserBtn'), log = window.__log, live = function () { return q('.pnb-people-live').textContent; };
+    const rows = function () { return qa('li', list); };
+    typeIn(inp, 'do'); await sleep(350);
+    const n = rows().length;
+    typeIn(inp, 'doe'); await sleep(350);
+    ok('the suggestions are the helper\'s rows, with the Unity ID; the first is chosen', n > 0 && !drawn(rows().map(function (l) { return l.firstElementChild; }), ['jdoe', 'jdoe2'], { id: 'uid', use: 'access' }) && rows()[0].getAttribute('aria-label') === PP.rowLabel(person('jdoe'), { id: 'uid', use: 'access' }) && rows()[0].className === 'on' && inp.getAttribute('aria-expanded') === 'true' && !list.hidden, [n, rows().map(function (l) { return l.outerHTML; })[0]]);
+    press(inp, 'ArrowDown'); press(inp, 'Enter'); await sleep(250);
+    const p = q('#auBox .pnb-pill');
+    ok('a pick is a pill with the name and the Unity ID, said aloud; the box steps aside', p && q('.pnb-pill-name', p).textContent === 'Janet Doe' && q('.pnb-pill-id', p).textContent === 'jdoe2' && inp.hidden && document.activeElement === add && live() === 'Added Janet Doe.' && list.hidden, [p && p.outerHTML, live()]);
+    ok('the tooltip says who it is', p && p.title === 'Janet Doe <jdoe2@ncsu.edu>\nDepartment: OUC 060501', p && p.title);
+    q('.pnb-pill-x', p).click(); await sleep(250);
+    ok('its x brings the box back', !q('#auBox .pnb-pill') && !inp.hidden && document.activeElement === inp && live() === 'Removed Janet Doe.', [inp.hidden, live()]);
+    typeIn(inp, 'gone'); await sleep(350);
+    rows()[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); await sleep(250);
+    const z = q('#auBox .pnb-pill');
+    ok('an inactive account is marked, as everywhere', z && z.getAttribute('data-pnb-flag') === 'inactive' && /they may not be able to sign in/.test(z.title) && /^Added Zed Gone\. zed@ncsu\.edu: this account is inactive/.test(live()), [z && z.outerHTML, live()]);
+    add.click();
+    ok('Add takes the Unity ID', same(window.__model.zed, []) && !q('#auBox .pnb-pill') && same(log.slice(-3), ['dirty', 'render', 'focus zed .gtype']), [window.__model, log]);
+    typeIn(inp, 'quill'); await sleep(350); press(inp, 'Enter'); await sleep(250);
+    const u7 = q('#auBox .pnb-pill');
+    ok('HR\'s other address for someone is no mark here: the grant is their Unity ID\'s', u7 && !u7.hasAttribute('data-pnb-flag') && q('.pnb-pill-id', u7).textContent === 'qquill' && /^Quentin Quill <quentin_quill@ncsu\.edu>\n/.test(u7.title), u7 && u7.outerHTML);
+    add.click(); ok('...and it is', same(window.__model.qquill, []), window.__model);
+    typeIn(inp, 'vera'); await sleep(350); ok('without a Unity ID nobody is offered', rows().length === 0, rows().length); inp.value = '';
+    typeIn(inp, 'kpark'); press(inp, 'Enter'); await sleep(400);
+    ok('a Unity ID typed whole still works, whatever its case; the search it began opens no list', !window.__model.kpark && log[log.length - 1] === 'focus KPark .gtype' && list.hidden && rows().length === 0, [window.__model, log, rows().length]);
+    window.__lag = 300; typeIn(inp, 'doe'); await sleep(250); press(inp, 'Escape'); await sleep(500); window.__lag = 20;
+    ok('nor does an answer that comes after Escape', list.hidden && rows().length === 0, rows().length);
+    typeIn(inp, 'root1'); press(inp, 'Enter');
+    ok('an administrator is turned away', /^alert root1 is already an administrator/.test(log[log.length - 1]), log[log.length - 1]);
+    inp.value = ''; typeIn(inp, 'x'); await sleep(300);
+    ok('one letter asks nothing', window.__ask.every(function (a) { return a.term !== 'x'; }), window.__ask);
+});

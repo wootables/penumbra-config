@@ -91,19 +91,26 @@ $.getJSON = function (url, params) {
           { name: 'secret', type: 'text', label: 'Hidden one', 'default': '', forcedefault: null, options: [], autofill: false, hidden: true }
         ] });
       } else { d.resolve({ status: 'success', data: [] }); }
-    } else if (url === 'get_email_recipients.php') {
-      var trm = String((params && params.term) || '').toLowerCase();
-      if (trm.indexOf('@') > -1) {
-        d.resolve(trm === 'jdoe@ncsu.edu' ? [{ value: 'jdoe@ncsu.edu', name: 'Jane Doe', fname: 'Jane', lname: 'Doe', username: 'jdoe', dept: 'Testing', ouc: '120101' }] : []);
-      } else if (trm.indexOf('harv') > -1) {
-        d.resolve([{ value: 'hpots@ncsu.edu', name: 'Harvey Potts', fname: 'Harvey', lname: 'Potts', username: 'hpots', dept: 'Testing Dept', ouc: '120102' }]);
-      } else { d.resolve([]); }
     } else if (url === 'get_ouc_info.php') {
       d.resolve({ label: 'College of Testing', deptCount: 3 });
     } else { d.reject({ status: 404 }); }
   });
 };
-$.ajax = function () { CALLS.push('ajax'); return deferred(function (d) { d.resolve({ status: 'success' }); }); };
+// (2026-12-06) the directory as js/penumbra_people.js asks it: a search (term), and everyone on a list at once (who)
+var PEOPLE = [{ value: 'jdoe@ncsu.edu', name: 'Jane Doe', fname: 'Jane', lname: 'Doe', username: 'jdoe', dept: 'Testing', ouc: '120101' },
+              { value: 'hpots@ncsu.edu', name: 'Harvey Potts', fname: 'Harvey', lname: 'Potts', username: 'hpots', dept: 'Testing Dept', ouc: '120102' }];
+$.ajax = function (o) {
+  if (o && o.url === 'get_email_recipients.php') {
+    var q = o.data || {}; CALLS.push('people?' + $.param(q));
+    setTimeout(function () {
+      if (q.who !== undefined) { o.success({ ok: true, people: PEOPLE.filter(function (p) { return String(q.who).split(',').indexOf(p.value) > -1; }) }); return; }
+      var t = String(q.term || '').toLowerCase();
+      o.success(PEOPLE.filter(function (p) { return p.value === t || p.name.toLowerCase().indexOf(t) > -1; }));
+    }, 10);
+    return deferred(function () {});
+  }
+  CALLS.push('ajax'); return deferred(function (d) { d.resolve({ status: 'success' }); });
+};
 
 const penumbra_dash_vars = {
   currentUserKey: 'tester', isAdmin: true, canCreate: true, reportGrantPatterns: [],
@@ -141,7 +148,7 @@ const penumbra_dash_vars = {
   themes: [{ id: 'theme-default', label: 'Default Light', isDark: false }]
 };
 </script>
-<script src="purify.min.js"></script><script src="penumbra_tiles.js"></script><script src="dash.js"></script>
+<script src="purify.min.js"></script><script src="penumbra_people.js"></script><script src="penumbra_tiles.js"></script><script src="dash.js"></script>
 <script>
 var L = [];
 function ok(n, c, x) { L.push((c ? 'PASS ' : 'FAIL ') + n + (x ? '  [' + x + ']' : '')); }
@@ -574,7 +581,7 @@ setTimeout(function () {
           // Lazy hover details from the same endpoints the report dialog uses.
           ok('OUC pill resolves hover details', ($('#dsAuthBox .access-capsule.ouc-code').attr('title') || '').indexOf('College of Testing') > -1,
              $('#dsAuthBox .access-capsule.ouc-code').attr('title'));
-          ok('person pill resolves hover details', ($('#dsAuthBox .access-capsule.ncsu-user').attr('title') || '').indexOf('Unity: jdoe') > -1,
+          ok('person pill resolves hover details', /^Jane Doe <jdoe@ncsu\.edu>\s+Department: Testing$/.test($('#dsAuthBox .access-capsule.ncsu-user').attr('title') || ''),
              $('#dsAuthBox .access-capsule.ncsu-user').attr('title'));
           ok('keyword pill explains itself', ($('#dsAuthBox .access-capsule.keyword-public').attr('title') || '').toLowerCase().indexOf('anyone') > -1,
              $('#dsAuthBox .access-capsule.keyword-public').attr('title'));

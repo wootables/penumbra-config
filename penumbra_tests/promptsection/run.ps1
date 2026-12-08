@@ -166,7 +166,7 @@ function Invoke-SectionSuite([string]$AppDir, [bool]$AsControl, [string]$RefMain
             New-Item -ItemType Directory -Force -Path $b | Out-Null
             foreach ($lib in 'jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js', 'show-hint.js',
                              'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js', 'penumbra_snippet_help.js',
-                             'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js') { Copy-Item (Join-Path $live "js\$lib") (Join-Path $b $lib) -Force }
+                             'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js') { Copy-Item (Join-Path $live "js\$lib") (Join-Path $b $lib) -Force }
             Copy-Item (Join-Path $AppDir 'css\main.css') (Join-Path $b 'main.css') -Force
             Copy-Item (Join-Path $here 'promptsection_builder_tests.js') (Join-Path $b 'builder_tests.js') -Force
             $page = [IO.File]::ReadAllText((Join-Path $here 'builder_harness.html'), $utf8)

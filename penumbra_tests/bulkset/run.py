@@ -3,26 +3,32 @@
 #
 # Management Mode's "Bulk settings..." dialog: js/penumbra_bulkset.js works out each
 # report's change in the browser and saves it through save_server_state.php;
-# bulk_settings_read.php feeds it. Two halves:
+# bulk_settings_read.php feeds it. Three parts:
 #
-#   BROWSER  harness.html + tests.js run the module under test in headless Edge,
-#            with main.js's OWN encryptState/decryptState lifted verbatim (crypto
-#            parity) and a mocked $.ajax (the dialog driven end to end).
+#   BROWSER  a page + tests.js run the module under test in headless Edge, with jQuery UI,
+#            js/penumbra_people.js and a mocked $.ajax (the dialog driven end to end).
 #            A-* access rules  T-* tags  S-* state edits  G-* password gates
-#            X-* crypto parity  P-* per-report plans + payloads  D-* the dialog
+#            X-* crypto parity  P-* per-report plans + payloads  N-* the preview's notes
+#            D-* the dialog  Q-* the access box  K-* Escape, Cancel and late answers
+#            THE MODULE KEEPS COPIES of rules that live elsewhere, so the originals are read from the app each time
+#            (twins(), into window.__twin): main.js's crypto, access check, tag name rule and _PNB_SC_VO, the Save
+#            dialog's sealed envelope, the View Options tab's cards (index.php), and the server's two access rules, RUN
+#            on the lists in LISTS / ENTRIES. A new View Option, or a rule that moved, turns A12, A13, S13, S14, T5, X5 or P31 red.
+#   LOOK     look.py + look.js: the dialog on index.php's own stylesheets, every text in every theme (L2) and nothing cut
+#            off at three widths (L3).
 #   PHP      test_bulkset.php: the read endpoint's pure helpers and admin gate,
 #            the save endpoint's bulk_batch / owner_id / [via] changes (source pins
-#            + lifted functions), the repository button + loader, index.php assets.
+#            + lifted functions), the repository button + loader + report card, index.php assets.
 #
 #   py -3 run.py                  candidate = the live webroot
 #   py -3 run.py --app DIR        candidate = DIR (app layout; a file DIR lacks comes from live)
-#   py -3 run.py --mutants | --mutant NAME   single-point edits of the module; each
+#   py -3 run.py --mutants | --mutant NAME[,NAME...]   single-point edits of the module; each
 #                                 must turn EXACTLY its listed asserts red
-#   --keep  keep the staging dir
+#   --only browser | look | php   one part; --keep  keep the staging dir
 #
 # Stages into %TEMP%; writes nothing to the webroot. Needs Python 3 + websocket-client.
 # =============================================================================
-import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+import html, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
@@ -31,14 +37,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
+sys.path.insert(0, r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib')
+import pnblift
+sys.path.insert(0, HERE)
+import look
+
+# Access lists and entries, judged by the server's own functions and by the module's copies (A12, A13)
+LISTS = ['public', 'Public', ' PUBLIC ', 'jdoe,public', 'public,jdoe', 'jdoe, Public ,06', 'jdoe', '', 'adminonly', 'publicity', 'public@x.org',
+         'The public <pub@x.org>', 'adminonly,public', ',,public,,']
+ENTRIES = ['jdoe', 'JDoe@NCSU.edu', 'Mary Smith <MSmith@ncsu.edu>', 'Pat <Pat@Gmail.com>', 'pat@gmail.com', '1102', ' Public ', 'adminonly', '',
+           'Doe <jdoe@ncsu.edu.org>', 'a <b> <c@ncsu.edu>', 'x@mail.ncsu.edu']
 
 # name -> ([(old, new), ...] applied to penumbra_bulkset.js, [asserts that must go red])
 MUTANTS = {
-    'adddupes':   ([("            out = dedupeAccess(cur.concat(items));", "            out = cur.concat(items);")],
-                   ['A5', 'P11']),
-    'removeexact': ([("            items.forEach(function (x) { drop[authKey(x)] = true; });\n            out = cur.filter(function (x) { return !drop[authKey(x)]; });",
-                      "            items.forEach(function (x) { drop[x] = true; });\n            out = cur.filter(function (x) { return !drop[x]; });")],
-                    ['A6']),
+    'adddupes':   ([("            items = items.filter(function (x) { return !have[authKey(x)]; });\n", "")],
+                   ['A5', 'A18', 'N7', 'P11']),
+    'removeexact': ([("            var drop = accessKeys(items);\n            out = cur.filter(function (x) { return !drop[authKey(x)]; });",
+                      "            out = cur.filter(function (x) { return items.indexOf(x) < 0; });")],
+                    ['A6', 'A19', 'Q23']),
     'notagsbase': ([("            body.tags_base = r.tags.slice();   // only this run's adds and removes move\n", "")],
                    ['P7']),
     # every report opened, even when only the access list / tags change: a protected
@@ -50,21 +66,21 @@ MUTANTS = {
                     ['P13b']),
     'gatesnaps':  ([("        if (r.enc_snaps > 0) {", "        if (false) {")],
                    ['G5', 'P28']),
-    'gatescan':   ([("        if (!scan || !scan.snaps || !scan.tasks) {", "        if (!scan) {")],
+    'gatescan':   ([("        if (!r.encrypted) { return 'has no password'; }\n        if (!scan || !scan.snaps || !scan.tasks) {", "        if (!r.encrypted) { return 'has no password'; }\n        if (!scan) {")],
                    ['G7']),
     'gatetasks':  ([("            if (r.tasks > 0) {", "            if (false) {")],
                    ['G2']),
-    'viewinvert': ([("                var on = (o.kind === 'hide') ? (v === 'hide') : (v === 'on');", "                var on = (o.kind === 'hide') ? (v === 'show') : (v === 'on');")],
-                   ['S8', 'S10', 'B6', 'D10', 'D13', 'D17', 'D18', 'D19', 'D21']),   # the dialog run hides Export: inverted, 'second' matches already
+    'viewinvert': ([("                if (v === (o.kind === 'hide' ? 'on' : 'off')) { delete vo[o.key]; }", "                if (v === 'off') { delete vo[o.key]; }")],
+                   ['D10', 'D13', 'D17', 'D18', 'D19', 'D21', 'P72', 'S8', 'S10', 'S17']),   # the dialog run hides Export: inverted, 'second' matches already
     'noclearkey': ([("            else if (op.mode === 'clear') { delete s[k]; }", "            else if (op.mode === 'clear') { s[k] = ''; }")],
                    ['S2']),
     'escleak':    ([("        if (e.key !== 'Escape') { return; }\n        e.stopImmediatePropagation();\n", "        if (e.key !== 'Escape') { return; }\n")],
-                   ['D15']),
+                   ['D15', 'K5', 'K9']),
     'noscope':    ([("        body.scope_source_query = typeof plan.newState.query === 'string' ? plan.newState.query : '';\n", "")],
                    ['P24', 'P29']),
     'samepwseal': ([("                plan.finalEncrypted = true; plan.finalPassword = spec.password.value;\n                plan.changes.push({ label: 'Password', before: 'set', after: 'changed' });",
                      "                plan.finalEncrypted = true; plan.finalPassword = ctx.currentPassword;\n                plan.changes.push({ label: 'Password', before: 'set', after: 'changed' });")],
-                   ['P25']),
+                   ['P25', 'P31']),
     'savealways': ([("            plan.status = plan.changes.length ? 'update' : 'same';", "            plan.status = 'update';")],
                    ['P6', 'P11', 'B2', 'B3', 'B5']),
     'nobatch':    ([("            bulk_batch: batch,\n", "")],
@@ -84,7 +100,7 @@ MUTANTS = {
     'dropscope':  ([("            if (plan.scopeTables) { w.scope_tables = plan.scopeTables; }\n", "")],
                    ['B7']),
     'notabtrap':  ([("        if (e.key === 'Tab') {", "        if (false) {")],
-                   ['B9', 'B10', 'B11']),
+                   ['B9', 'B10', 'B11', 'K8']),
     'nostop403':  ([("                        while (i < plans.length) {\n                            results.push({ p: plans[i++], ok: false, msg: 'not attempted: the run stopped when the session ended' });\n                        }\n                        return finishRun(results, batch);\n", "")],
                    ['B12', 'B13']),
     'noreplaceword': ([("            if (m === 'replace' && $.trim($r.find('.pbs-replace-word').val()) !== 'REPLACE') {", "            if (false) {")],
@@ -117,6 +133,128 @@ MUTANTS = {
     # ...an aborted read treated as an expired sign-in
     'abortexpired': ([("            if (xhr.statusText === 'abort' || xhr.statusText === 'canceled') { return; }\n", "")],
                      ['E5']),
+    # --- bulksync 2026-12-07: each fix reverted, or done half, must go red ---
+    # a protected report
+    'nocheck':    ([("            w.access_salt = sealed[1].access_salt;\n            w.access_check = sealed[1].access_check;\n", "")],
+                   ['P31']),
+    'checkother': ([("{ name: 'PBKDF2', salt: salt, iterations: 100000, hash: 'SHA-256' }, km, 256)", "{ name: 'PBKDF2', salt: salt, iterations: 1000, hash: 'SHA-256' }, km, 256)")],
+                   ['P31', 'X5']),
+    'onesalt':    ([("    function accessFields(password) {\n        var salt = window.crypto.getRandomValues(new Uint8Array(16));", "    function accessFields(password) {\n        var salt = new Uint8Array(16);")],
+                   ['X6']),
+    'nojournal':  ([("            w.journal = !!(plan.newState && plan.newState.viewOptions && plan.newState.viewOptions.journalEnabled);\n", "")],
+                   ['P31']),
+    'addnoscan':  ([("            if (!scan || !scan.snaps || !scan.tasks) { return 'could not check its snapshots and scheduled tasks'; }\n            if (r.tasks > 0)", "            if (r.tasks > 0)")],
+                   ['G10']),
+    # who a list lets in
+    'publicalone': ([("        return splitStoredAccess(stored).some(function (x) { return isWord(x, 'public'); });", "        var e = splitStoredAccess(stored);\n        return e.length === 1 && isWord(e[0], 'public');")],
+                    ['A12', 'N6', 'P10', 'P40', 'P41', 'Q25']),
+    'publicdrops': ([("            out = (items.length && cur.length === 1 && isWord(cur[0], 'adminonly') ? [] : cur).concat(items);",
+                      "            out = accessIsPublic(stored) ? ['public'] : (items.length && cur.length === 1 && isWord(cur[0], 'adminonly') ? [] : cur).concat(items);")],
+                    ['A14', 'N6', 'N7', 'P40']),
+    'admindrops': ([("(items.length && cur.length === 1 && isWord(cur[0], 'adminonly') ? [] : cur)", "cur.filter(function (x) { return !isWord(x, 'adminonly'); })")],
+                   ['A16']),
+    'adminstays': ([("(items.length && cur.length === 1 && isWord(cur[0], 'adminonly') ? [] : cur)", "cur")],
+                   ['A9']),
+    'nopublicoff': ([("                } else if (wasPublic && !plan.publicAnyway) {", "                } else if (false) {")],
+                    ['P41']),
+    'longlist':   ([("                if (plan.newAuth.length > 2000) {", "                if (false) {")],
+                   ['P43']),
+    # the options
+    'nowatermark': ([("        { key: 'bareHeader',      label: 'Bare Header',         kind: 'flag' },\n        { key: 'hideWatermark',   label: 'Watermark',           kind: 'hide' }\n",
+                      "        { key: 'bareHeader',      label: 'Bare Header',         kind: 'flag' }\n")],
+                    ['D3c', 'P72', 'S13', 'S14', 'S17']),
+    'emptytrue':  ([("                vo[o.key] = o.kind === 'empty' ? v : true;", "                vo[o.key] = true;")],
+                   ['P72', 'S15']),
+    'rewriteflag': ([("                if (!v || v === viewValue(o, vo[o.key])) { return; }   // as it is: left as it was stored", "                if (!v) { return; }")],
+                    ['S16', 'S18']),
+    'limitinvert': ([("{ s.noLimit = spec.rowLimit === 'off'; }", "{ s.noLimit = spec.rowLimit === 'on'; }")],
+                    ['P70', 'P71', 'S19']),
+    'limitrewrites': ([("        if (spec.rowLimit && (spec.rowLimit === 'off') !== rowLimitOff(s.noLimit)) {", "        if (spec.rowLimit) {")],
+                      ['S20']),
+    'badgeskey':  ([("        if (spec.footerBadges === 'on' && s.summaryBadges === false) { delete s.summaryBadges; }", "        if (spec.footerBadges === 'on') { s.summaryBadges = true; }")],
+                   ['S21']),
+    'oldthemes':  ([("        return Object.prototype.hasOwnProperty.call(now, v) ? now[v] : v;", "        return v;")],
+                   ['P76', 'S22']),
+    'nolimitwarn': ([("            if (rowLimitOff(state.noLimit) && !rowLimitOff(ns.noLimit)) {", "            if (false) {")],
+                    ['P70']),
+    'nopagewarn': ([("            if (avo.hidePagination && JSON.stringify(state.rowsPerPage) !== JSON.stringify(ns.rowsPerPage)) {", "            if (false) {")],
+                   ['P73']),
+    'nosharewarn': ([("            if (plan.finalEncrypted && avo.presetSharing && !bvo.presetSharing) {", "            if (false) {")],
+                    ['P74']),
+    'tagastyped': ([("        return /^[A-Z][A-Z0-9_]{0,59}$/.test(t) ? t : '';\n    }", "        return String(raw == null ? '' : raw).toUpperCase().trim();\n    }")],
+                   ['T5', 'T6']),
+    # titles and subtitles
+    'titleoneline': ([("                stSpec.title = next;", "                stSpec.title = plan.newTitle;")],
+                     ['P50', 'P51']),
+    'titlemarkup': ([("                if (plainText(raw) !== raw.replace(/\\r\\n?/g, '\\n') || (", "                if ((")],
+                     ['P53']),
+    'titleacross': ([(" || (oneLine(raw) === oneLine(r.title) && oneLine(next) !== plan.newTitle)) {", ") {")],
+                    ['P52']),
+    'longtitle':  ([("                if (plan.newTitle.length > 500) {", "                if (false) {")],
+                   ['P55']),
+    'cutatstart': ([("            var from = Math.max(0, at - AROUND), to = at + len + AROUND;", "            var from = 0, to = 2 * AROUND;")],
+                   ['P56']),
+    # the preview's notes
+    'nogonename': ([("            if (gone.length) { none(quoted(gone) + ' on its access list'); }\n", "")],
+                   ['N1', 'N2', 'Q17']),
+    'nogonetag':  ([("            if (off.length) { none('the tag ' + quoted(off)); }\n", "")],
+                   ['N3']),
+    'nogonetitle': ([("            none('\"' + spec.titleReplace.find + '\" in its title');\n", "")],
+                    ['N3']),
+    'nogonesub':  ([("            if (!shut) { none('\"' + spec.subtitle.find + '\" in its subtitle'); }\n            else if (shut < n)", "            if (shut && shut < n)")],
+                   ['N4']),
+    'shutcounts': ([("            var shut = plans.filter(function (p) { return p.inSubtitle === undefined; }).length;", "            var shut = 0;")],
+                   ['N5']),
+    'nomarks':    ([("        if (marks) { out.push('Check the names you typed: ' + marks + '.'); }\n", "")],
+                   ['N8', 'Q14']),
+    'nopublicnote': ([("        if (open) {\n            out.push((n === 1 ? 'The report is'", "        if (false) {\n            out.push((n === 1 ? 'The report is'")],
+                     ['N6', 'Q25']),
+    'notesonce':  ([("            changed: showNotes\n", "            changed: function () { }\n")],
+                   ['Q14']),
+    # the box for the names
+    'oddnames':   ([("                if (odd.length) {", "                if (false) {")],
+                   ['Q4', 'Q5', 'Q6']),
+    'adminbeside': ([("                if (items.some(function (x) { return isWord(x, 'adminonly'); }) && (m === 'add' || items.length > 1)) {", "                if (false) {")],
+                    ['Q6']),
+    'enterends':  ([("                if (nameIn(text)) {\n", "                if (false) {\n")],
+                   ['Q9', 'Q10', 'Q12']),
+    'removeasks': ([("                if (mode === 'remove') { answer(onLists(", "                if (false) { answer(onLists(")],
+                   ['Q18', 'Z']),
+    'removemarks': ([("            addr: function (p) { return mode === 'remove' ? '' : PP.accessAddr(p); },", "            addr: PP.accessAddr,")],
+                    ['Q16', 'Q17']),
+    'emptyopens': ([("                var go = mode === 'remove' ? !typed || !!last($in.val()) : nameIn($in.val());", "                var go = mode === 'remove' || nameIn($in.val());")],
+                   ['Q22']),
+    'onlistsall': ([("        return Object.keys(by).filter(function (k) { return !got[k] && by[k]", "        return Object.keys(by).filter(function (k) { return by[k]")],
+                   ['Q20']),
+    # Escape, Cancel, late answers
+    'escform':    ([("        if (n && !window.confirm(", "        if (false && !window.confirm(")],
+                   ['K3', 'K4', 'K5']),
+    'escrepeat':  ([("        if (_dlg.running || e.repeat) { return; }   // one press, one step", "        if (_dlg.running) { return; }")],
+                   ['K2', 'K3', 'K5']),
+    'esclist':    ([("        if (_dlg.access && _dlg.access.closeList()) { return; }\n", "")],
+                   ['K1', 'K2', 'K3', 'K5']),
+    'escpreview': ([("        if (_dlg.step === 'preview') { showStep('edit'); return; }\n", "")],
+                   ['D14', 'D16', 'D17', 'D18', 'D19', 'D21', 'D26', 'D27', 'D28', 'D29', 'D31']),
+    'loadingkeys': ([("        $('body').append($loading);\n        window.addEventListener('keydown', onKey, true);\n", "        $('body').append($loading);\n"),
+                     ("            syncRowVisibility(me.$root);\n            showStep('edit');\n", "            window.addEventListener('keydown', onKey, true);\n            syncRowVisibility(me.$root);\n            showStep('edit');\n")],
+                    ['K8', 'K9', 'Z']),
+    'loadingfocus': ([("        $loading.find('.pbs-dlg')[0].focus();   // the box, not its button", "        $loading.find('.pbs-cancel-btn')[0].focus();   // the box, not its button")],
+                     ['K7']),
+    'noabort':    ([("        if (xhr && xhr.abort) { xhr.abort(); }   // closed while it was reading\n", "")],
+                   ['K9', 'K10']),
+    'latepreview': ([("            if (_dlg !== me) { return; }   // closed meanwhile; a dialog opened since is for other reports\n", "            if (!_dlg) { return; }\n")],
+                    ['K12']),
+    'nohelper':   ([("        if (!window.PenumbraPeople) { window.alert(", "        if (false) { window.alert(")],
+                   ['E1', 'E2', 'E3', 'E4', 'E5', 'K15']),
+    'dblapply':   ([("        if (e.originalEvent && e.originalEvent.detail > 1) { return; }   // a double click on Preview changes, which stood here: nobody has read it yet\n", "")],
+                   ['D14', 'D17', 'D26', 'D32']),
+    # the report open behind the dialog, the password's hints
+    'nohere':     ([("        if (here && ok.some(function (x) { return x.p.r.short_id === here; })) {", "        if (false) {")],
+                   ['D29']),
+    'herealways': ([("        if (here && ok.some(function (x) { return x.p.r.short_id === here; })) {", "        if (here) {")],
+                   ['D30']),
+    'onehint':    ([("            $row.find('.pbs-pwhint').text(PW_HINTS[mode] || '');", "            $row.find('.pbs-pwhint').text(PW_HINTS.add);")],
+                   ['K13']),
 }
 
 args = sys.argv[1:]
@@ -131,6 +269,7 @@ app = opt('--app', LIVE)
 one_mutant = opt('--mutant', None)
 all_mutants = flag('--mutants')
 keep = flag('--keep')
+only = opt('--only', '')
 
 def pick(rel):
     p = os.path.join(app, rel)
@@ -146,6 +285,32 @@ def lift_main_crypto():
     return ('try { window.__mainCrypto = (function () {\n' + body +
             '\nreturn { deriveGcmKey: deriveGcmKey, encryptState: encryptState, decryptState: decryptState }; })(); }'
             ' catch (e) { window.__mainCryptoErr = String(e); }\n')
+
+def twins():
+    main_js = read(os.path.join(LIVE, 'js', 'main.js'))
+    out = ['window.__twin = {};', '(function () {']
+    for name, kind in (('_pnbAccessKeyB64', 'fn'), ('_pnbAccessFields', 'fn'), ('_tagNormalize', 'fn'), ('_PNB_SC_VO', 'var')):
+        out += [pnblift.lift(main_js, name, lang='js', kind=kind), 'window.__twin.%s = %s;' % (name, name)]
+    # how the report card and the list of reports name a theme (C1)
+    out += [pnblift.lift(read(pick(os.path.join('js', 'penumbra_repository.js'))), 'dTheme', lang='js', kind='fn'), 'window.__twin.dTheme = dTheme;']
+    out.append('})();')
+    # what the Save dialog writes for a report with a password
+    m = re.search(r'stateDataJson = JSON\.stringify\(\{(.*?)\}\);\s*savedPassword = pass;', main_js, re.S)
+    out.append('window.__twin.envelope = %s;' % json.dumps(re.findall(r'^\s*(\w+):', m.group(1), re.M) if m else []))
+    # the View Options tab: its cards, in order, under their names
+    cards = re.findall(r'<input type="checkbox" id="viewOption\w+"[^>]*>\s*<div class="view-option-text">\s*<strong>(.*?)</strong>', read(pick('index.php')), re.S)
+    out.append('window.__twin.cards = %s;' % json.dumps([re.sub(r'\s*/\s*', ' / ', html.unescape(re.sub(r'<[^>]+>', '', c))).strip() for c in cards]))
+    # who a list lets in, as the server says
+    php = '<?php\n%s\n%s\necho json_encode(array("lists" => array_map("penumbraAuthListIsPublic", %s), "keys" => array_map("extractAuthIdentifier", %s)));' % (
+        pnblift.lift_file(pick('db_connection.php'), 'penumbraAuthListIsPublic'), pnblift.lift_file(pick('report_auth.php'), 'extractAuthIdentifier'),
+        'json_decode(%s)' % php_str(json.dumps(LISTS)), 'json_decode(%s)' % php_str(json.dumps(ENTRIES)))
+    f = os.path.join(tempfile.gettempdir(), 'pnb_bulkset_%d.php' % os.getpid())
+    open(f, 'w', encoding='utf-8').write(php)
+    try: said = subprocess.run([PHP, '-n', f], capture_output=True, text=True).stdout
+    finally: os.remove(f)
+    out.append('window.__twin.lists = %s; window.__twin.entries = %s; window.__twin.php = %s;' % (json.dumps(LISTS), json.dumps(ENTRIES), said if said.startswith('{') else json.dumps(said[:200])))
+    return '\n'.join(out)
+def php_str(s): return "'" + s.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
@@ -184,23 +349,31 @@ class Edge:
         self.errors = []
         self.cmd('Page.navigate', {'url': 'http://127.0.0.1:%d/%s' % (self.hp, name)})
         for _ in range(100):
-            r = self.cmd('Runtime.evaluate', {'expression': 'typeof window.__run', 'returnByValue': True})
+            # its own address: the page of the run before still answers for a moment
+            r = self.cmd('Runtime.evaluate', {'expression': "location.pathname === '/%s' && typeof window.__run" % name, 'returnByValue': True})
             if r.get('result', {}).get('result', {}).get('value') == 'function': break
             time.sleep(0.1)
         r = self.cmd('Runtime.evaluate', {'expression': 'window.__run()', 'awaitPromise': True, 'returnByValue': True})
         return r.get('result', {}).get('result', {}).get('value') or [{'id': 'Z no result', 'ok': False, 'info': json.dumps(r)[:400]}]
     def close(self):
-        try: self.ws.close()
-        except Exception: pass
-        for p in (self.edge, self.srv):
-            try: p.kill()
+        # asked to close: a killed Edge leaves its helpers for a moment, and they hold files in the stage folder
+        for f in (lambda: self.cmd('Browser.close'), lambda: self.edge.wait(15), self.ws.close, self.edge.kill, self.srv.kill, lambda: self.srv.wait(5)):
+            try: f()
             except Exception: pass
+
+def clear(folder):
+    for _ in range(50):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not os.path.isdir(folder): return
+        time.sleep(0.1)
+    print('left behind: ' + folder)
 
 def stage_page(stage, name, module_src):
     open(os.path.join(stage, name + '_bulkset.js'), 'wb').write(module_src.encode('utf-8'))
     html = ('<!doctype html><html><head><meta charset="utf-8"><title>bulkset</title>'
-            '<link rel="stylesheet" href="penumbra_bulkset.css"></head><body>'
-            '<script src="jquery.js"></script><script src="crypto_main.js"></script>'
+            '<link rel="stylesheet" href="jquery-ui.css"><link rel="stylesheet" href="penumbra_people.css"><link rel="stylesheet" href="penumbra_bulkset.css"></head><body>'
+            '<script src="jquery.js"></script><script src="jquery-ui.js"></script><script src="penumbra_people.js"></script>'
+            '<script src="crypto_main.js"></script><script src="twins.js"></script>'
             '<script src="%s_bulkset.js"></script><script src="tests.js"></script></body></html>') % name
     open(os.path.join(stage, name + '.html'), 'w', encoding='utf-8').write(html)
     return name + '.html'
@@ -208,12 +381,14 @@ def stage_page(stage, name, module_src):
 def php_half():
     out = []
     cmd = [PHP, '-n', '-d', 'date.timezone=America/New_York', os.path.join(HERE, 'test_bulkset.php'),
-           pick('bulk_settings_read.php'), pick('save_server_state.php'), pick(os.path.join('js', 'penumbra_repository.js')), pick('index.php')]
+           pick('bulk_settings_read.php'), pick('save_server_state.php'), pick(os.path.join('js', 'penumbra_repository.js')), pick('index.php'),
+           pick(os.path.join('js', 'penumbra_bulkset.js'))]
     p = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
     for line in p.stdout.splitlines():
         m = re.match(r'\s*(PASS|FAIL)\s+(\S+)\s*(.*)', line)
         if m: out.append(('H-' + m.group(2), m.group(1) == 'PASS', m.group(3)))
-    if not out: out.append(('H-none', False, (p.stdout + p.stderr)[:400]))
+    # it ends with its own count: a script that died on the way would leave its last checks out, and the run green
+    if not re.search(r'^PASS: \d+ +FAIL: \d+', p.stdout, re.M): out.append(('H-died', False, (p.stdout + p.stderr)[-400:]))
     for f in ('bulk_settings_read.php', 'save_server_state.php', 'index.php'):
         l = subprocess.run([PHP, '-n', '-l', pick(f)], capture_output=True, text=True).stdout
         out.append(('H-lint-' + f, 'No syntax errors' in l, l.strip()[:200]))
@@ -222,11 +397,16 @@ def php_half():
 def main():
     stage = tempfile.mkdtemp(prefix='pnb_bulkset_')
     shutil.copy(os.path.join(LIVE, 'js', 'jquery-3.7.1.min.js'), os.path.join(stage, 'jquery.js'))
+    shutil.copy(os.path.join(LIVE, 'js', 'jquery-ui.min.js'), os.path.join(stage, 'jquery-ui.js'))
+    shutil.copy(os.path.join(LIVE, 'css', 'jquery-ui.css'), os.path.join(stage, 'jquery-ui.css'))
+    shutil.copy(pick(os.path.join('js', 'penumbra_people.js')), os.path.join(stage, 'penumbra_people.js'))
+    shutil.copy(pick(os.path.join('css', 'penumbra_people.css')), os.path.join(stage, 'penumbra_people.css'))
     # A candidate without the module (live before the deploy) must come out RED, not crash.
     css = pick(os.path.join('css', 'penumbra_bulkset.css'))
     open(os.path.join(stage, 'penumbra_bulkset.css'), 'wb').write(open(css, 'rb').read() if os.path.isfile(css) else b'')
     shutil.copy(os.path.join(HERE, 'tests.js'), os.path.join(stage, 'tests.js'))
     open(os.path.join(stage, 'crypto_main.js'), 'w', encoding='utf-8').write(lift_main_crypto())
+    open(os.path.join(stage, 'twins.js'), 'w', encoding='utf-8').write(twins())
     mod = pick(os.path.join('js', 'penumbra_bulkset.js'))
     module = read(mod) if os.path.isfile(mod) else ''
     print('candidate: %s' % app)
@@ -234,7 +414,7 @@ def main():
     rc = 0
     try:
         if one_mutant or all_mutants:
-            names = [one_mutant] if one_mutant else list(MUTANTS)
+            names = one_mutant.split(',') if one_mutant else list(MUTANTS)
             bad = 0
             for nm in names:
                 edits, want = MUTANTS[nm]
@@ -250,10 +430,12 @@ def main():
             print('MUTANTS: %d of %d as expected' % (len(names) - bad, len(names)))
             rc = 1 if bad else 0
         else:
-            res = edge.run_page(stage_page(stage, 'cand', module))
-            rows = [(r['id'], r['ok'], r.get('info', '')) for r in res]
-            rows.append(('E-page-errors', not edge.errors, '; '.join(map(str, edge.errors))[:400]))
-            rows += php_half()
+            page, rows = stage_page(stage, 'cand', module), []
+            if only in ('', 'browser'):
+                rows += [(r['id'], r['ok'], r.get('info', '')) for r in edge.run_page(page)]
+                rows.append(('E-page-errors', not edge.errors, '; '.join(map(str, edge.errors))[:400]))
+            if only in ('', 'look'): rows += look.run(edge, stage, read, pick, PHP)
+            if only in ('', 'php'): rows += php_half()
             p = sum(1 for r in rows if r[1]); f = len(rows) - p
             for rid, okk, info in rows:
                 if not okk: print('  FAIL  %s   %s' % (rid, info))
@@ -262,7 +444,7 @@ def main():
             rc = 0 if f == 0 else 1
     finally:
         edge.close()
-        if not keep: shutil.rmtree(stage, ignore_errors=True)
+        if not keep: clear(stage)
         else: print('kept ' + stage)
     sys.exit(rc)
 

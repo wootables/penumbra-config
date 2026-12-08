@@ -1,17 +1,21 @@
 # =============================================================================
 # pagerview - rows per page for people who can only view a report, 2026-12-06
-#   py -3 run.py [--stage DIR] [--control] [--mutants | --mutant NAME] [--scn S,S] [--show]
+#   py -3 run.py [--stage DIR] [--control | --control1] [--mutants | --mutant NAME] [--scn S,S] [--show]
 # (A) View Options > Pagination Controls off promises every row: a viewer's own kept pick put 10 of 60 rows on screen,
 #     with no pager to reach the rest.
 # (B) The big-report guard (_pnbRowsCapCheck, rowsguard: Rows = All on a big result opens at 200 with a notice and Load all
 #     anyway) asked the View Options' box, which a viewer's page does not have: it never ran for them.
+# (C) 2026-12-07, capkeep: the cap's record went at the next build of the table, so an editor's save after it wrote 200 over the report's
+#     All. (D) ...and a snapshot link's Compare to Live Data stayed with View Options > Snapshots off.
 # Headless Edge over CDP on the viewlink harness (the REAL main.js, unhooked) with the pager, the pivot's buttons and the
 # Pagination Controls box lifted from index.php. Two kinds of viewer: 'reader' (cannot edit the report) and 'noadm' (an
-# editor's preview, &noadm=1). They differ in timing: only the preview gets applyUserViewRestrictions before the rows are built.
+# editor's preview, &noadm=1). They differed in timing: only the preview got applyUserViewRestrictions before the rows were built
+# (until marksweep, 2026-12-07: both do now).
 # Stages into %TEMP%\pnb_pgv_*; writes nothing to the webroot. --stage DIR: the files under test (js\main.js ...), the rest
-# from live. --control = the files BEFORE the fix: every NEW check must be red there and every other one green. The fix is
-# live since 9895f11, so give it those files with --stage: a folder with js/main.js, js/penumbra_palette.js and
-# js/penumbra_groupcap.js of d082fe6 (git show). --show prints every page's whole state.
+# from live. --control = the files BEFORE the fix: every NEW check must be red there and every other one green. Both fixes are live, so
+# give it the old files with --stage (git show into a folder): --control = before capkeep (new = 2): js/main.js and css/main.css of
+# 929c785. --control1 = before pagerview (new = True; sections A, B and Quick actions alone): js/main.js, js/penumbra_palette.js and
+# js/penumbra_groupcap.js of d082fe6. --show prints every page's whole state.
 # =============================================================================
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zlib
 import websocket
@@ -34,7 +38,7 @@ def flag(name):
 stage_dir = opt('--stage')
 one_mutant = opt('--mutant')
 all_mutants = flag('--mutants')
-control = flag('--control')
+control = 2 if flag('--control') else 1 if flag('--control1') else 0
 show = flag('--show')
 scn_only = opt('--scn')
 if args: raise SystemExit('unknown arguments: %s' % ' '.join(args))
@@ -44,6 +48,7 @@ def pick(rel):
     return p if os.path.exists(p) else os.path.join(APP, rel)
 def read_t(rel): return open(pick(rel), 'rb').read().decode('utf-8', 'surrogateescape')
 MAIN, PAL, GCAP = os.path.join('js', 'main.js'), os.path.join('js', 'penumbra_palette.js'), os.path.join('js', 'penumbra_groupcap.js')
+CSS = os.path.join('css', 'main.css')
 
 def tok(obj): return base64.urlsafe_b64encode(zlib.compress(json.dumps(obj).encode('utf-8'), 9)).decode().rstrip('=')
 
@@ -70,7 +75,7 @@ SHUT = 'Paging is closed to you on this report: every row shows'
 
 CASES, ORDER = {}, []
 # A case: the page's setup, then its steps. A step = (check, new, what to do, what must then be true).
-#   new  True: red on the app before this fix (--control); False: the same before and after
+#   new  True: red on the app before pagerview (--control1); 2: red before capkeep (--control); False: the same before and after
 #   do   None (read the page as it opened) | JavaScript | ('value', js) compares what js gives | ('open', cfg, query string)
 #        a second page in the same tab, with what this browser kept | ('reload', js, js2) js reloads the page, js2 is compared
 def case(name, role, steps, n=N, state=None, ls=None, qs='', body=''):
@@ -156,6 +161,69 @@ case('box-off', 'editor', [('every', False, None, paged(BIG, BIG, 'all', marked=
 case('box-popped', 'editor', [('popped', False, ('value', 'PVT.popOut()'), True),
                               ('every', False, 'PVT.run()', paged(BIG, BIG, 'all'))], n=BIG, state=st(ALL, OFF))
 
+# ---- C. Rows = All outlives the cap: what an editor saves after a later run (2026-12-07, capkeep) -------------------------------
+# The cap's record (the 200 on screen stands for All) went at the next build, so a save after it wrote 200 over the report's All.
+QUIET = dict(CAP, notice=0, loadAll=0)      # the same 200 rows, no second notice
+SAVE = ('value', 'PVT.save()')
+PREF = 'localStorage.setItem("penumbra_report_preferences", JSON.stringify({ lrfix: "%s" }))'
+case('keep-first', 'editor', [('save', False, SAVE, 'all')], n=BIG, state=ALL)      # (as before: without another run)
+case('keep-run', 'editor', [('same', False, 'PVT.again()', dict(QUIET, kept=None)),
+                            ('chip', 2, ('value', 'PVT.unsaved()'), []),      # Run alone lit "Unsaved changes": Rows per page
+                            ('save', 2, SAVE, 'all'),
+                            ('thirdRun', False, 'PVT.again()', dict(QUIET, kept=None)),
+                            ('saveAgain', 2, SAVE, 'all')], n=BIG, state=ALL)
+case('keep-copy', 'editor', [('run', False, 'PVT.again()', QUIET), ('save', 2, ('value', 'PVT.save("lrfix-copy")'), 'all')], n=BIG, state=ALL)
+# a replay of the last answer is a build too, and stays on its page
+case('keep-calc', 'editor', [('page', False, 'PVT.page(3)', {'info': 'Page 3 of 21', 'sel': '200'}),
+                             ('same', False, 'PVT.calc()', dict(QUIET, info='Page 3 of 21')), ('save', 2, SAVE, 'all')], n=BIG, state=ALL)
+# a run without rows, then one with
+case('keep-empty', 'editor', [('run', False, '(async () => { var r = window.__queryResponse; window.__queryResponse = { data: r.data.slice(0, 3) }; await PVT.again(); window.__queryResponse = r; return PVT.again(); })()', QUIET),
+                              ('save', 2, SAVE, 'all')], n=BIG, state=ALL)
+# left a pivot or a grouping (the cap comes then), and one put on over the cap
+case('keep-pivot', 'editor', [('left', False, 'PVT.click("#exitPivotModeBtn")', CAP), ('run', False, 'PVT.again()', QUIET), ('save', 2, SAVE, 'all')], n=BIG, state=st(ALL, PIVOT))
+case('keep-group', 'editor', [('grouped', False, 'PVT.group("H_GROUP")', {'view': 'grouped', 'sel': '200'}),
+                              ('run', False, 'PVT.again()', {'view': 'grouped', 'sel': '200', 'notice': 0}),
+                              ('save', 2, SAVE, 'all'),
+                              ('left', False, 'PVT.click("#removeGroupingLink")', QUIET)], n=BIG, state=ALL)
+# the person's own pick is theirs, run again or not
+case('keep-pick', 'editor', [('picked', False, 'PVT.rows("100")', {'sel': '100', 'shown': 100}), ('run', False, 'PVT.again()', {'sel': '100', 'shown': 100}), ('save', False, SAVE, '100')], n=BIG, state=ALL)
+case('keep-use200', 'editor', [('picked', False, '(function () { var b = document.createElement("button"); b.className = "pnb-rows-savefix"; b.setAttribute("data-fix", "rows"); document.body.appendChild(b); b.click(); b.remove(); })()', {'sel': '200', 'kept': '200'}),
+                               ('run', False, 'PVT.again()', dict(QUIET, kept='200')), ('save', False, SAVE, '200')], n=BIG, state=ALL)
+case('keep-loadall', 'editor', [('every', False, 'PVT.click(".pnb-rows-showall")', paged(BIG, BIG, 'all', kept='all')), ('run', False, 'PVT.again()', paged(BIG, BIG, 'all', kept='all')), ('save', False, SAVE, 'all')], n=BIG, state=ALL)
+for pick_, shown_ in (('200', 200), ('100', 100)):      # picked in another tab of this browser since
+    case('keep-tab' + pick_, 'editor', [('run', False, '(%s, PVT.again())' % (PREF % pick_), {'sel': pick_, 'shown': shown_, 'notice': 0}), ('save', False, SAVE, pick_)], n=BIG, state=ALL)
+# a table opened from the console (or an import) has its own 200
+case('keep-explore', 'editor', [('table', False, 'PVT.explore()', dict(QUIET, kept=None)), ('save', False, ('value', 'PVT.save("zz-table")'), '200'),], n=BIG, state=ALL)
+# ...All picked over the cap there counts for the page, after a second capped run too
+case('keep-waive', 'editor', [('every', False, '(async () => { await PVT.explore(); PVT.rows("all"); return PVT.settled(); })()', paged(BIG, BIG, 'all')),
+                              ('capped', False, 'PVT.again()', CAP), ('run', False, 'PVT.again()', QUIET),
+                              ('stays', 2, '(async () => { PVT.rows("all"); await PVT.settled(); return PVT.again(); })()', paged(BIG, BIG, 'all'))], n=BIG, state=ALL)
+# someone who only views it: the same 200 rows, run again or not
+for who in ('reader', 'noadm'):
+    case('keep-' + who, who, [('same', False, 'PVT.again()', dict(QUIET, kept=None))], n=BIG, state=ALL)
+# a view link's Keep as my view under the cap: no pick of one's own (it kept All, and every later visit loaded every row)
+KEEPVIEW = '(window.__pnbVlNav = function (u) { window.__nav = u; }, PVT.click(".pnb-vl-keep"))'
+NOROWS = '&view=' + tok({'v': 1, 'm': 'flat', 'o': 'V_AMOUNT|desc'})
+for who in ('reader', 'editor'):
+    case('keep-link-' + who, who, [('capped', False, None, {'sel': '200', 'shown': 200}), ('keep', 2, KEEPVIEW, {'kept': None}),
+                                   ('didKeep', False, ('value', 'typeof window.__nav === "string"'), True)], n=BIG, state=ALL, qs=NOROWS)
+case('keep-link-again', 'reader', [('run', False, 'PVT.again()', {'sel': '200', 'shown': 200}), ('keep', 2, KEEPVIEW.replace('PVT.click(".pnb-vl-keep")', 'PVT.keepSp()'), {'kept': None}),
+                                   ('didKeep', False, ('value', 'typeof window.__nav === "string"'), True)], n=BIG, state=ALL, qs=NOROWS)
+case('keep-link-all', 'editor', [('keep', False, KEEPVIEW, {'kept': 'all'})], n=BIG, state=ALL, qs=LINKALL)      # the link's own All
+case('keep-link-pick', 'reader', [('keep', False, '(PVT.rows("100"), %s)' % KEEPVIEW, {'kept': '100'})], n=BIG, state=ALL, qs=NOROWS)
+
+# ---- D. a snapshot link's header: Snapshots off ("Allow comparing current data to a past snapshot") takes Compare to Live Data ---------
+SNAPOFF = {'viewOptions': {'hideSnapshots': True}}
+HEAD = ('value', 'PVT.snapHead()')
+for who in ('reader', 'noadm'):
+    case('snaphead-off-' + who, who, [('head', 2, HEAD, {'compare': 'hidden', 'live': 'shown', 'note': False})], state=st(SAVED25, SNAPOFF), qs='&snap=7')
+case('snaphead-off-editor', 'editor', [('head', 2, HEAD, {'compare': 'marked', 'live': 'shown', 'note': True, 'ring': True})], state=st(SAVED25, SNAPOFF), qs='&snap=7')
+for who in ('reader', 'editor'):
+    case('snaphead-on-' + who, who, [('head', False, HEAD, {'compare': 'shown', 'live': 'shown', 'note': False, 'ring': False})], state=SAVED25, qs='&snap=7')
+# ...and an editor who turns the option off and on again with the header on screen
+case('snaphead-toggle-editor', 'editor', [('off', 2, ('value', 'PVT.box("viewOptionSnapshots", false)'), {'compare': 'marked', 'live': 'shown', 'note': True, 'ring': True}),
+                                          ('on', False, ('value', 'PVT.box("viewOptionSnapshots", true)'), {'compare': 'shown', 'live': 'shown', 'note': False, 'ring': False})], state=SAVED25, qs='&snap=7')
+
 # ---- Quick actions -------------------------------------------------------------------------------------------------------
 QROWS = [('next', 'next page', 'nextpage'), ('prev', 'previous page', 'prevpage'), ('first', 'first page', 'firstpage'), ('last', 'last page', 'lastpage'),
          ('rows', 'rows per page 50', 'combo:rows:50'), ('typed', 'page 2', '~Go to page 2')]
@@ -170,6 +238,8 @@ case('qa-editor', 'editor', [(k, False, q(w, i), {'off': k in ('prev', 'first'),
 # ---- mutants: one part of the fix undone; the checks named must turn red --------------------------------------------------
 # name: ([(file, text, instead)], [checks that must be red])
 GUARD = "if (viewer ? !_pnbPaginationShown() : !$('#viewOptionPagination').is(':checked')) return;"
+EARLY = (MAIN, 'if (!penumbra_vars.isAdmin || isNoAdmView) {\r\n                    applyUserViewRestrictions(decodedState.viewOptions);',
+         'if (isNoAdmView) {\r\n                    applyUserViewRestrictions(decodedState.viewOptions);')
 MUTANTS = {
     'prefpass': ([(MAIN, '&& !_pnbRowsCap && !_pnbPagerClosed()) {', '&& !_pnbRowsCap) {')], ['hid-kept-reader.every', 'hid-kept-noadm.every', 'hid-big-kept.every', 'hid-keptnone.every']),
     'prefbuild': ([(MAIN, 'if (!currentLoadedStateName || _pnbPagerClosed()) return;', 'if (!currentLoadedStateName) return;')], ['hid-kept-reader.neverUsed', 'hid-kept-noadm.neverUsed']),
@@ -179,9 +249,10 @@ MUTANTS = {
     'guardaddr-all': ([(MAIN, "if (viewer && (_penumbraRowsOverride() === 'all'", "if ((_penumbraRowsOverride() === 'all'")], ['big-url-all-editor.capped', 'big-link-all-editor.capped']),
     'guardtile': ([(MAIN, 'if (viewer && _penumbraTablelessEmbed()) return;', '')], ['tile-header.quiet']),
     'guardtile-all': ([(MAIN, 'if (viewer && _penumbraTablelessEmbed()) return;', 'if (_penumbraTablelessEmbed()) return;')], ['tile-header-editor.asBefore']),
-    'shown-early': ([(MAIN, '        if (_pnbPagerClosed()) return false;\r\n', '')], ['hid-big-reader.every']),
+    # (marksweep, 2026-12-07) a reader gets applyUserViewRestrictions before the rows too, as the preview did: for these two either path is enough, so both go
+    'shown-early': ([(MAIN, '        if (_pnbPagerClosed()) return false;\r\n', ''), EARLY], ['hid-big-reader.every']),
     'flags-late': ([(MAIN, "                    window._penumbraHidePagination = !!(_pnbLockVo && _pnbLockVo.hidePagination);", "                    "),
-                    (MAIN, "                window._penumbraHidePagination = !penumbra_vars.isAdmin && !!(decodedState && decodedState.viewOptions && decodedState.viewOptions.hidePagination);", "                ")],
+                    (MAIN, "                window._penumbraHidePagination = !penumbra_vars.isAdmin && !!(decodedState && decodedState.viewOptions && decodedState.viewOptions.hidePagination);", "                "), EARLY],
                    ['hid-big-reader.every', 'hid-kept-reader.neverUsed', 'hid-snap-reader.every']),
     # an editor is kept out twice (the flag is never set for them, and the helper asks who it is): either is enough, so both go
     'editor-closed': ([(MAIN, 'return !!window._penumbraHidePagination && (!penumbra_vars.isAdmin || !!isNoAdmView);', 'return !!window._penumbraHidePagination;'),
@@ -189,7 +260,7 @@ MUTANTS = {
     'never-closed': ([(MAIN, 'return !!window._penumbraHidePagination && (!penumbra_vars.isAdmin || !!isNoAdmView);', 'return false;')], ['hid-kept-reader.every', 'hid-group.noPerGroup', 'hid-snap-reader.every', 'qa-reader-hid.next']),
     'move': ([(MAIN, "        if (_pgShut) $(this).val('all');\r\n", '')], ['hid-nokept.moved']),
     'movestore': ([(MAIN, '&& !_pnbViewLink && !_pgShut) {', '&& !_pnbViewLink) {')], ['hid-nokept.moved', 'hid-moved-kept.moved']),
-    'keepview': ([(MAIN, 'var rpp = _pnbPagerClosed() ? null : _pnbRowsSaveValue();', 'var rpp = _pnbRowsSaveValue();')], ['hid-keepview.untouched']),
+    'keepview': ([(MAIN, 'var rpp = (_pnbPagerClosed() || (_pnbRowsCap && !_pnbViewLink.r)) ? null', 'var rpp = (_pnbRowsCap && !_pnbViewLink.r) ? null')], ['hid-keepview.untouched']),
     'reset': ([(MAIN, 'drop(REPORT_PREFS_KEY, !_pnbPagerClosed());', 'drop(REPORT_PREFS_KEY, true);')], ['hid-reset.untouched']),
     'snap': ([(MAIN, 'if (_penumbraUrlOverrides && _penumbraUrlOverrides.snap && _pnbPagerClosed()) {', 'if (false) {')], ['hid-snap-reader.every', 'hid-snap-noadm.every']),
     'pergroup': ([(GCAP, " || !!(hm && typeof hm.pagerClosed === 'function' && hm.pagerClosed())", '')], ['hid-group.noPerGroup']),
@@ -201,6 +272,19 @@ MUTANTS = {
     'qa-markrows': ([(PAL, "if (e.id.indexOf('combo:rows:') === 0) { return 'paginationControls'; }", '')], ['qa-editor-hid.rows']),
     'qa-marktyped': ([(PAL, "uhTool: kind === 'page' ? 'paginationControls' : ''", "uhTool: ''")], ['qa-editor-hid.typed']),
     'qa-markall': ([(PAL, "uhTool: kind === 'page' ? 'paginationControls' : ''", "uhTool: 'paginationControls'")], ['qa-editor-hid.row']),
+    # (capkeep) the record of the cap, and where it ends
+    'cap-stays': ([(MAIN, 'if (_pnbRowsCap && $s.val() === _pnbRowsCap.to) return;', '')],
+                  ['keep-run.chip', 'keep-run.save', 'keep-run.saveAgain', 'keep-copy.save', 'keep-calc.save', 'keep-empty.save', 'keep-pivot.save', 'keep-group.save', 'keep-waive.stays']),
+    'cap-pref': ([(MAIN, "            _pnbRowsCap = null;   // (2026-12-07, capkeep) their own pick", '            // their own pick')], ['keep-tab200.save']),
+    'cap-explore': ([(MAIN, "        _pnbRowsCap = null;   // (2026-12-07, capkeep) this table's own 200", "        // this table's own 200")], ['keep-explore.save']),
+    'cap-keepview': ([(MAIN, '(_pnbPagerClosed() || (_pnbRowsCap && !_pnbViewLink.r)) ? null', '_pnbPagerClosed() ? null')], ['keep-link-reader.keep', 'keep-link-editor.keep', 'keep-link-again.keep']),
+    'cap-keepview-all': ([(MAIN, '(_pnbRowsCap && !_pnbViewLink.r)) ? null', '_pnbRowsCap) ? null')], ['keep-link-all.keep']),
+    'snaphead-css': ([(CSS, 'body.restrict-snapshots #pnbSnapHdrCompare,', '')], ['snaphead-off-reader.head', 'snaphead-off-noadm.head']),
+    # marked as the header is drawn and again by the markers' pass: either is enough, so both go
+    'snaphead-mark': ([(MAIN, "penumbraMarkUserHiddenFor('viewOptionSnapshots', $panel.find('#pnbSnapHdrCompare'));", ''), (MAIN, '#snapAnalysisDock .snap-modify-link, #pnbSnapHdrCompare', '#snapAnalysisDock .snap-modify-link')],
+                      ['snaphead-off-editor.head', 'snaphead-toggle-editor.off']),
+    'snaphead-target': ([(MAIN, '#snapAnalysisDock .snap-modify-link, #pnbSnapHdrCompare', '#snapAnalysisDock .snap-modify-link')], ['snaphead-toggle-editor.off']),
+    'snaphead-ring': ([(CSS, '#snapshotHeaderPanel #pnbSnapHdrCompare.pnb-user-hidden,', '')], ['snaphead-off-editor.head', 'snaphead-toggle-editor.off']),
 }
 
 # ---- the stage, its server and the browser --------------------------------------------------------------------------------
@@ -338,15 +422,15 @@ try:
         rc = 0 if not bad else 1
     else:
         res = []
-        for name in (scn_only.split(',') if scn_only else ORDER):
+        for name in (scn_only.split(',') if scn_only else [n for n in ORDER if control != 1 or not n.startswith(('keep-', 'snaphead-'))]):
             t0 = time.time(); r = run_case(name); res += r
             for a, p, new, d in r: print('  %s  %-32s %s' % ('PASS' if p else 'FAIL', a, d[:900]), flush=True)
             if show: print('   (%s %.1f s)' % (name, time.time() - t0))
         failed = [a for a, p, _, _ in res if not p]
         print('TOTAL pass=%d fail=%d   failed: %s' % (len(res) - len(failed), len(failed), ' '.join(failed)))
         if control:
-            green = [a for a, p, new, _ in res if new and p]
-            red = [a for a, p, new, _ in res if not new and not p]
+            green = [a for a, p, new, _ in res if new == control and p]
+            red = [a for a, p, new, _ in res if new != control and not p]
             print('CONTROL: new checks green without the fix (unexpected): %s' % (' '.join(green) or 'none'))
             print('CONTROL: other checks red without the fix (unexpected): %s' % (' '.join(red) or 'none'))
             rc = 0 if not green and not red else 1

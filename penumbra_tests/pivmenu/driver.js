@@ -142,7 +142,7 @@
       var l = e.querySelector('.pnb-hm-label'), cs = l ? getComputedStyle(l) : null;
       // (the item a list opens on has the focus: jQuery UI's tooltip holds its title, and it is filled, its label in the row's colour)
       return { p: path + e.getAttribute('data-act'), m: e.classList.contains('pnb-user-hidden'), t: e.getAttribute('title') || jQuery(e).data('ui-tooltip-title') || '', a: e.getAttribute('aria-label') || '',
-               l: l ? l.textContent : '', off: e.getAttribute('aria-disabled') === 'true', dash: !!cs && /underline/.test(cs.textDecorationLine) && cs.textDecorationStyle === 'dashed',
+               l: l ? l.textContent : '', n: ((e.querySelector('.pnb-hm-note') || {}).textContent || '').trim(), sub: e.hasAttribute('aria-expanded'), off: e.getAttribute('aria-disabled') === 'true', dash: !!cs && /underline/.test(cs.textDecorationLine) && cs.textDecorationStyle === 'dashed',
                c: (cs && document.activeElement !== e) ? cs.color : null };
     };
     // the table's rows past the first few go (the menus read the data, not them): a walk lays the page out again at each list
@@ -199,10 +199,14 @@
           if (!y || y.p !== x.p) { return; }
           if (!x.m) { if (x.t !== y.t || x.a !== y.a || x.dash) { b.push('plain but changed: ' + x.p); } return; }
           if (BUNDLE.test(x.p)) { b.push('a list marked that viewers keep an item of: ' + x.p); }
-          if (x.t.indexOf(y.t ? y.t + ' -- ' + NOTE : NOTE) !== 0) { b.push('tooltip: ' + x.p + ' ' + JSON.stringify(x.t)); }
-          if (x.t.split(NOTE).length !== 2) { b.push('the note more than once: ' + x.p); }
-          if (x.a !== (y.a || y.l) + SUF) { b.push('name: ' + x.p + ' ' + JSON.stringify(x.a)); }
-          if (!x.dash || (x.c !== null && x.c === y.c)) { b.push('look: ' + x.p + ' ' + x.c); }
+          // (2026-12-07, marksweep) an item that only opens a list has no tooltip, marked or not: the note lay over that list, whose items
+          // carry it. And a marked item's name keeps what stands beside its label ("Show column(s), 14 hidden")
+          var none = x.sub && !x.off && !y.t;
+          if (none ? x.t !== '' : x.t.indexOf(y.t ? y.t + ' -- ' + NOTE : NOTE) !== 0) { b.push('tooltip: ' + x.p + ' ' + JSON.stringify(x.t)); }
+          if (!none && x.t.split(NOTE).length !== 2) { b.push('the note more than once: ' + x.p); }
+          if (x.a !== (y.a || y.l + (y.n ? ', ' + y.n : '')) + SUF) { b.push('name: ' + x.p + ' ' + JSON.stringify(x.a)); }
+          // (marksweep) amber and dashes; a greyed one keeps its grey, with the dashes
+          if (!x.dash || (x.c !== null && (x.off ? x.c !== y.c : x.c === y.c))) { b.push('look: ' + x.p + ' ' + x.c); }
         });
         if (mk.length) { K.marks[w] = (K.marks[w] || []).concat(mk.map(function (k) { return name + ':' + k; })); }
         info[w] = mk.join(' ');
@@ -901,6 +905,8 @@
     // page's own items (penumbra_wsmenu.js lists groupViewItems), a breakdown's heading and cell
     pmuhid: async function () {
       var CM = window.Penumbra.colMenu, T = document.getElementById('pivotResultTable'), made = [], pre = window._pivotUserPresetActive, def = window._reportDefaultPivot;
+      var H = window.Penumbra.headerMenu, col = null;
+      Array.prototype.forEach.call(document.querySelectorAll('#tableHeader th[data-colname]'), function (th) { if (!col && /AMOUNT/i.test(th.getAttribute('data-colname'))) col = th.getAttribute('data-colname'); });
       // the page's buttons this harness has not: the status bar's Restore and the way back to the table
       function need(id, hidden) { if (document.getElementById(id)) { return; } var b = document.createElement('button'); b.id = id; b.type = 'button'; b.textContent = 'x'; if (hidden) { b.style.display = 'none'; } document.body.appendChild(b); made.push(b); }
       need('sbPivotRestoreDefault', true); need('exitPivotModeBtn');
@@ -930,6 +936,19 @@
         R.info.bd = !!bh;
         await K.place('bdHead', function () { rclick(bh); });
         await K.place('bdCell', function () { rclick(bt.tBodies[0].rows[0].cells[bh.cellIndex]); });
+        // (2026-12-07, marksweep) its summary row: a value, and the label, whose one item is Column Options' - without them a viewer has
+        // no menu there (it opened empty)
+        if (typeof H.sumPick === 'function') { H.sumPick(bh.getAttribute('data-colname') || col, 'sum'); await sleep(900); }
+        bt = document.querySelector('table.pnb-breakdown');
+        function bdTotal() { return bt.querySelector('tfoot td[data-sum-col]'); }
+        function bdLabel() { return bt.querySelector('tfoot td:first-child'); }
+        R.info.bdFoot = [!!bdTotal(), !!bdLabel(), bdLabel() ? bdLabel().hasAttribute('data-sum-col') : null];
+        await K.place('bdTotal', function () { rclick(bdTotal()); });
+        await K.place('bdLabel', function () { rclick(bdLabel()); });
+        K.as('viewer', null); closeMenu(); var had = rclick(bdLabel()) && !!menu() && panelsAll()[0].querySelectorAll('.pnb-hm-item').length; closeMenu();
+        K.as('viewer', 'opts'); var took = rclick(bdLabel()), empty = !!menu(); closeMenu();
+        R.info.bdLabel = { had: had, took: took, empty: empty };
+        R.chk.bdLabelNone = had > 0 && !took && !empty;
       } finally {
         K.restore(); window._pivotUserPresetActive = pre; window._reportDefaultPivot = def;
         if (xs === null) { xb.removeAttribute('style'); } else { xb.setAttribute('style', xs); }
@@ -939,7 +958,8 @@
       K.tally({
         pivot: ['head:pvColFieldUp', 'head:pvSwap', 'head:pvColFieldRemove', 'head:pvShade', 'head:pvFormat', 'head:pvLayout', 'head:pvFreeze', 'head:pvEdit', 'head:restoreDefault', 'head:pvExit',
                 'field:pvFieldUp', 'field:pvFieldDown', 'field:pvSwap', 'field:pvFieldRemove', 'field2:pvEdit', 'group:pvLayout', 'group:pvExit', 'label:pvEdit',
-                'cell:pvExpandAll', 'cell:pvShade', 'cell:pvFormat', 'cell:pvSwap', 'rowTotal:pvEdit', 'totals:pvEdit', 'totalsLabel:pvEdit', 'page:pvExpandAll', 'page:pvEdit', 'page:restoreDefault', 'page:pvExit']
+                'cell:pvExpandAll', 'cell:pvShade', 'cell:pvFormat', 'cell:pvSwap', 'rowTotal:pvEdit', 'totals:pvEdit', 'totalsLabel:pvEdit', 'page:pvExpandAll', 'page:pvEdit', 'page:restoreDefault', 'page:pvExit'],
+        opts: ['bdTotal:sum-sum', 'bdTotal:sumBadges', 'bdLabel:sumBadges']
       });
     },
     // (2026-12-06, presetgate; the user, of the presets an author shared with the report: "Hide them all") the Presets list on the

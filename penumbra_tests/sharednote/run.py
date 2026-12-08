@@ -27,7 +27,7 @@ PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 SCN = ['cell', 'card', 'cancel', 'blank', 'mention', 'files', 'filesonly', 'paste', 'layout', 'smallcard', 'conflict', 'clear', 'export', 'setup', 'restore', 'inline', 'discussion']
 SH = '&mode=shared'
 QS = {'cell': SH, 'card': SH + '&me=kim', 'cancel': SH + '&me=kim', 'blank': SH + '&me=kim', 'mention': SH + '&me=kim', 'files': SH + '&me=kim', 'filesonly': SH + '&me=kim', 'paste': SH + '&me=kim', 'layout': '&me=kim', 'smallcard': SH + '&me=kim', 'conflict': SH + '&me=kim', 'clear': SH + '&me=kim',

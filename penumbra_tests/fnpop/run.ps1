@@ -156,6 +156,8 @@ function Stage($set, [string]$tag) {
     Copy-Item (Src "js\$f") "$run\$f" -Force
   }
   foreach ($f in @('jquery-ui.css','codemirror.min.css','show-hint.css','main.css')) { Copy-Item (Src "css\$f") "$run\$f" -Force }
+  # (2026-12-06) main.js draws everyone picked from the directory with these two; a build from before them gets empty ones
+  foreach ($f in @('js\penumbra_people.js','css\penumbra_people.css')) { $p = Src $f; $to = "$run\" + (Split-Path $f -Leaf); if (Test-Path $p) { Copy-Item $p $to -Force } else { [IO.File]::WriteAllText($to, '', $utf8) } }
   [IO.File]::WriteAllText("$run\penumbra_snippet_help.js", $set.module, $utf8)
   [IO.File]::WriteAllText("$run\penumbra_snippet_help.css", $set.css, $utf8)
   $h = [IO.File]::ReadAllText("$here\harness.html", $utf8).Replace('__ANCHORS_JSON__', $anchorsJson).Replace('__HELPIDS_JSON__', $helpIdsJson)

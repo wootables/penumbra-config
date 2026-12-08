@@ -92,7 +92,7 @@ New-Item -ItemType Directory -Force $run | Out-Null
 $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js',
           'codemirror.min.js','sql.min.js','show-hint.js','foldcode.js','foldgutter.js',
           'brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
-          'purify.min.js','penumbra_template.js')
+          'purify.min.js','penumbra_template.js','penumbra_people.js')
 foreach ($f in $libs) { Copy-Item "$js\$f" "$run\$f" -Force }
 Copy-Item "$here\harness.html" "$run\harness.html" -Force
 Copy-Item "$here\driver.js" "$run\driver.js" -Force

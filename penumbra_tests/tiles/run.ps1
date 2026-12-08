@@ -20,7 +20,7 @@
 # to a .bak before running and the suite MUST go red.
 # =============================================================================
 $ErrorActionPreference = 'Stop'
-$here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\tiles'
+$here = if ($env:PNB_TILES_HERE) { $env:PNB_TILES_HERE } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\tiles' }   # (2026-12-06) PNB_TILES_HERE: a copy of this folder
 $app  = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if (-not (Test-Path $edge)) { $edge = 'C:\Program Files\Microsoft\Edge\Application\msedge.exe' }
@@ -32,6 +32,8 @@ $mainSrc  = if ($env:PNB_MAIN_SRC)  { $env:PNB_MAIN_SRC }  else { "$app\js\main.
 # was written, and the three dialog-card assertions silently went red the day it
 # was extracted. Staged like any other dependency so they bite again.
 $chartsSrc = if ($env:PNB_CHARTS_SRC) { $env:PNB_CHARTS_SRC } else { "$app\js\penumbra_charts.js" }
+# (2026-12-06) the dashboard's access list is js/penumbra_people.js's: suggestions, pills, marks (its own suite: people)
+$peopleSrc = if ($env:PNB_PEOPLE_SRC) { $env:PNB_PEOPLE_SRC } else { "$app\js\penumbra_people.js" }
 
 Write-Host "[1/3] staging from the live app ..."
 $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js','codemirror.min.js','sql.min.js',
@@ -51,6 +53,7 @@ foreach ($f in $lazy) {
 Copy-Item $chartsSrc "$here\js\penumbra_charts.js" -Force                     # main.js lazy-loads 'js/penumbra_charts.js'
 Copy-Item $tilesSrc "$here\penumbra_tiles.js" -Force
 Copy-Item $dashSrc  "$here\dash.js" -Force
+Copy-Item $peopleSrc "$here\penumbra_people.js" -Force
 Copy-Item "$app\css\penumbra_tiles.css" "$here\penumbra_tiles.css" -Force
 Copy-Item "$app\css\penumbra_dashboard.css" "$here\penumbra_dashboard.css" -Force
 

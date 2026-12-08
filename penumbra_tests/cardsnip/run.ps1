@@ -73,7 +73,7 @@ function Invoke-Browser([string]$mainText, [string]$cardsText, [string]$tag, [st
   New-Item -ItemType Directory -Force $run | Out-Null
   $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js','codemirror.min.js','sql.min.js','show-hint.js',
             'foldcode.js','foldgutter.js','brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
-            'purify.min.js','penumbra_template.js','penumbra_userseg.js')
+            'purify.min.js','penumbra_template.js','penumbra_userseg.js','penumbra_people.js')
   foreach ($f in $libs) { $p = "$App\js\$f"; if (-not (Test-Path $p)) { $p = "$live\js\$f" }; Copy-Item $p "$run\$f" -Force }
   Copy-Item "$live\css\main.css" "$run\main.css" -Force
   Copy-Item "$here\driver.js" "$run\driver.js" -Force

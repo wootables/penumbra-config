@@ -33,7 +33,7 @@ SUITES = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 FAM = {'xlsx': 'b', 'dup': 'b', 'appendnote': 'b', 'gorder': 's', 'keptorder': 's', 'glimit': 's', 'plimit': 's', 'flimit': 's'}
 SCN = list(FAM)
 # (check, kind): 'fix' = impfix8's own (red without it), 'base' = holds with or without it (the scenario's footing)

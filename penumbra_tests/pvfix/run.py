@@ -18,7 +18,7 @@ PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
 MIRROR = os.path.join(HERE, '..', 'pivotparity', 'extract_mirror.php')
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_tiles.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_tiles.js']
 SCN = ['pfmenu', 'pfneg']
 CHK = {
     'pfmenu': ['pvAi', 'chgItems', 'spanItems', 'amtItems', 'hlOpens', 'hlStored', 'hlDebounced', 'hlDrawn', 'hlStaysOpen', 'hlReset', 'chgShade',

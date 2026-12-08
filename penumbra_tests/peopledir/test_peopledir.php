@@ -417,6 +417,8 @@ if ($missing) {
     if (strpos($r, 'function _sr_entry_address(') !== false) $lifted2 .= liftFns($r, array('_sr_entry_address'));
     // (2026-11-30, grantfix6) ...and tests the access list through _sr_auth_list_has (an entry of the list, any case)
     if (strpos($r, 'function _sr_auth_list_has(') !== false) $lifted2 .= liftFns($r, array('_sr_auth_list_has'));
+    // (2026-12-06, people) ...and looks behind an alias HR has on file (_sr_alias_unity; its own cases are in the suite people)
+    if (strpos($r, 'function _sr_alias_unity(') !== false) $lifted2 .= liftFns($r, array('_sr_alias_unity'));
     $tmpf2 = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pnb_peopledir_lift2_' . getmypid() . '.php';
     file_put_contents($tmpf2, "<?php\n" . $lifted2);
     require $tmpf2; @unlink($tmpf2);

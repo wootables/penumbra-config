@@ -84,7 +84,10 @@ $mClass   = "            $($BODY).addClass('restrict-search');" + $C
 # (2026-11-15) the 2026-11-14 readerrows work put _pnbPaginationShown between the re-anchor's close and the old comment: anchor on what follows today.
 $mReTail  = $(if ($src0.js.Contains('    }' + $C + '    // (2026-11-14, readerrows) Does this report show its pager?')) { '    // (2026-11-14, readerrows) Does this report show its pager?' } else { '    // Every control-bar option unchecked' })
 $mReanchor = '        updateStickyHeaderOffset();' + $C + '        updateContainerHeight();' + $C + '    }' + $C + $mReTail
-$mMarker  = "        viewOptionSearch:     '#tableSearchContainer .search-wrapper'," + $C
+# (2026-12-07, marksweep) the entry names the Copy / Download / Email dialogs' link to the builder too; older builds have the box alone.
+$mMarker  = $(if ($src0.js.Contains("viewOptionSearch:     '#tableSearchContainer .search-wrapper, #copyActionsLightbox")) {
+    "        viewOptionSearch:     '#tableSearchContainer .search-wrapper, #copyActionsLightbox .pnb-subset-tip-link, ' +" + $C + "            '#downloadActionsLightbox .pnb-subset-tip-link, #emailLightbox .pnb-subset-tip-link'," + $C
+  } else { "        viewOptionSearch:     '#tableSearchContainer .search-wrapper'," + $C })
 $mSlash   = "            if ($($BODY).hasClass('restrict-search') && !`$('#tableSearchContainer').hasClass('has-text')) return;" + $C
 $mSave    = "        if (!`$('#viewOptionSearch').is(':checked')) {" + $C + '            viewOptions.hideSearch = true;' + $C + '        }' + $C
 $mRing    = '#tableSearchContainer .search-wrapper.pnb-user-hidden {' + $CC + '    outline: 1px dashed var(--pnb-user-hidden);' + $CC + '    outline-offset: 3px;' + $CC + '    border-radius: 4px;' + $CC + '}' + $CC
@@ -136,7 +139,7 @@ function Get-Static($s) {
   $sv = $js.Contains("if (!`$('#viewOptionSearch').is(':checked')) {" + $C + '            viewOptions.hideSearch = true;')
   $ld = $js.Contains("`$('#viewOptionSearch').prop('checked', !vo.hideSearch);")
   $out += [pscustomobject]@{ id = 'S2'; name = 'saved as viewOptions.hideSearch (absent = on) and restored from it'; pass = $sv -and $ld; detail = "save=$sv load=$ld" }
-  $mk = $js.Contains("viewOptionSearch:     '#tableSearchContainer .search-wrapper',")
+  $mk = $js.Contains("viewOptionSearch:     '#tableSearchContainer .search-wrapper',") -or $js.Contains("viewOptionSearch:     '#tableSearchContainer .search-wrapper, #copyActionsLightbox")
   $tg = $js.Contains("            case 'viewOptionSearch':" + $C + "            case 'viewOptionSnapshots':")
   $out += [pscustomobject]@{ id = 'S3'; name = 'admins: the "hidden from users" marker covers the box, and the live toggle paints it'; pass = $mk -and $tg; detail = "marker=$mk toggle=$tg" }
   $sl = $js.Contains("            if ($($BODY).hasClass('restrict-search') && !`$('#tableSearchContainer').hasClass('has-text')) return;" + $C + "            const searchInput = `$('#tableSearch');")

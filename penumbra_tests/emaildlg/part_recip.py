@@ -1,12 +1,9 @@
 """Recipients and Make this recurring: the chips, the suggestion list, the marks, the hover card, the splitter and the Scheduler
 form filled in, lifted from main.js with the dialog's own markup from index.php and run against stubs in headless Edge.
 The filter's column names are read by the app's own parser (parseAdvancedQuery). Called by run.py."""
-import json
 import os
 import re
-import shutil
 import sys
-import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '_lib'))
 import pnblift
@@ -43,8 +40,8 @@ def run(app, m):
     """[(name, ok, info)] for the app folder, with m as main.js's text (a mutant's, or the file's own)"""
     ix = read(os.path.join(app, 'index.php'))
     # updateEmailWarnings is a stub here: the line it draws for the marks, in its place
-    hook = ("        const _pnbRecipLine = _pnbRecipFlagSummary();" + CRLF +
-            "        if (_pnbRecipLine) messages.push({ kind: 'warn', text: _pnbRecipLine });" + CRLF + CRLF +
+    hook = ("        const _pnbToBox = _pnbPeopleBox('#emailRecipientContainer'), _pnbToMarks = _pnbToBox ? _pnbToBox.summary() : '';" + CRLF +
+            "        if (_pnbToMarks) messages.push({ kind: 'warn', text: _pnbToMarks + ': check the marked recipients before you send.' });" + CRLF + CRLF +
             "        // 6. PDF disabled")
     rows = [('updateEmailWarnings reads the flag line once, before "6. PDF disabled"', m.count(hook) == 1, m.count(hook))]
 
@@ -112,8 +109,8 @@ function checkSchedulerExternalWarning() { window.__ext = (window.__ext || 0) + 
              + ' function _pnbAsOfActive() { return window.__asof === true; }\n'
              + ' function _pnbMailAppliedSearch() { return window.__filter || ""; }\n'
              + ' function confirmLeaveScheduler() { window.__confirms = (window.__confirms || 0) + 1; return window.__confirmAns !== false; }\n'
-             + ' function updateEmailWarnings() { window.__uew++; if (!$("#emailLightbox").is(":visible")) return; var l = _pnbRecipFlagSummary();'
-             + ' if (l) $("#emailWarnings").text(l).show(); else $("#emailWarnings").empty().hide(); }\n'
+             + ' function updateEmailWarnings() { window.__uew++; if (!$("#emailLightbox").is(":visible")) return; var l = _pnbPeopleBox("#emailRecipientContainer").summary();'
+             + ' if (l) $("#emailWarnings").text(l + ": check the marked recipients before you send.").show(); else $("#emailWarnings").empty().hide(); }\n'
              + ' function openSchedulerForm(task, type) { window.__osf = (window.__osf || []).concat([[task, type]]);\n'
              + forget
              + '  window.__noteAtOpen = $("#schedMsgContainer").text() + "|" + $("#schedMsgContainer").is(":visible");\n'
@@ -140,21 +137,5 @@ function checkSchedulerExternalWarning() { window.__ext = (window.__ext || 0) + 
             'window.addEventListener("unhandledrejection", function (e) { window.__errs.push("unhandled " + String(e.reason && e.reason.stack || e.reason)); });</script>'
             '<script>' + safe(jq) + '</script><script>' + safe(jui) + '</script>'
             '<script>const penumbra_vars = { currentUserKey: "jsmith", canScheduleReport: true, shibboleth: { fname: "Jan", lname: "Smith", email: "jsmith@ncsu.edu", dept: "Research Admin", unityid: "jsmith" } };</script>'
-            '<script>' + safe(stubs) + '</script><script>' + safe(scope) + '</script><script>' + safe(tests) + '</script></body></html>')
-    work = tempfile.mkdtemp(prefix='pnb_emaildlg_')
-    try:
-        hp = os.path.join(work, 'r.html')
-        with open(hp, 'w', encoding='utf-8', newline='') as f:
-            f.write(page)
-        r = runjs.edge(work, hp, '--window-size=1400,1000', '--virtual-time-budget=240000', query='?id=zzconf')
-        out = r.stdout.decode('utf-8', 'replace')
-        mm = re.search(r'<pre id="out">(.*?)</pre>', out, re.S)
-        if not mm or mm.group(1) == 'NOTRUN':
-            return rows + [('the page ran', False, (out + r.stderr.decode('utf-8', 'replace'))[:600])]
-        raw = mm.group(1).replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&amp;', '&')
-        res = json.loads(raw)
-        rows += [(x['name'], bool(x['ok']), x.get('info')) for x in res['R']]
-        rows.append(('no page errors', not res.get('errs'), res.get('errs')))
-        return rows
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+            '<script>' + safe(stubs) + '</script><script>' + safe(read(os.path.join(app, 'js', 'penumbra_people.js'))) + '</script><script>' + safe(scope) + '</script><script>' + safe(tests) + '</script></body></html>')
+    return rows + runjs.rows(page, 240000, query='?id=zzconf')

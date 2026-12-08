@@ -287,7 +287,7 @@ $summary.Add("files: " + $(if ($Stage) { $Stage + ' (missing ones from LIVE)' } 
 Write-Host "[1/17] staging ..."
 $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js','codemirror.min.js','sql.min.js',
           'show-hint.js','foldcode.js','foldgutter.js','brace-fold.js','comment-fold.js','placeholder.js',
-          'penumbra_snippet_help.js','purify.min.js','penumbra_template.js','chart-4.5.1.min.js','penumbra_a11y.js')
+          'penumbra_snippet_help.js','purify.min.js','penumbra_template.js','chart-4.5.1.min.js','penumbra_a11y.js','penumbra_people.js')
 foreach ($f in $libs) { Copy-Item "$app\js\$f" "$here\$f" -Force }
 Copy-Item $files.mcss "$here\main.css" -Force
 Copy-Item "$app\css\penumbra_tiles.css" "$here\penumbra_tiles.css" -Force

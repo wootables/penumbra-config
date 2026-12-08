@@ -1185,13 +1185,20 @@
         V.isAdmin = who === 'editor';
         KEYS.forEach(function (k) { document.getElementById(OPT[k][0]).checked = who === 'viewer' ? true : who === 'boxes' ? false : off.indexOf(k) < 0; B.classList.toggle(OPT[k][1], who === 'viewer' && off.indexOf(k) >= 0); });
       }
-      function name(li) { return li.getAttribute('data-action') + ' ' + Array.prototype.filter.call(li.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.nodeValue; }).join('').replace(/\s+/g, ' ').trim(); }
+      // (2026-12-07, marksweep) a row a marker can land on has its words in .ctx-txt, for the dashes
+      function words(li) { var t = $(li).children('.ctx-txt')[0]; return (t ? t.textContent : Array.prototype.filter.call(li.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.nodeValue; }).join('')).replace(/\s+/g, ' ').trim(); }
+      function name(li) { return li.getAttribute('data-action') + ' ' + words(li); }
+      function look(li) {
+        var t = $(li).children('.ctx-txt')[0], s = t ? getComputedStyle(t) : null;
+        return { n: name(li), w: words(li), m: li.classList.contains('pnb-user-hidden'), t: li.getAttribute('title') || $(li).data('ui-tooltip-title') || '', c: getComputedStyle(li).color,
+          a: li.getAttribute('aria-label'), d: s ? s.textDecorationLine + ' ' + s.textDecorationStyle : '', sub: li.classList.contains('ctx-has-submenu') };
+      }
       // the rows a person can reach: shown, and so is the row whose list they are in (a list itself opens on hover)
       function rows() {
         return $menu.find('li[data-action]').get().filter(function (li) {
           for (var x = li; x && x !== $menu[0]; x = x.parentNode) { if (x.tagName === 'LI' && getComputedStyle(x).display === 'none') return false; }
           return true;
-        }).map(function (li) { return { n: name(li), m: li.classList.contains('pnb-user-hidden'), t: li.getAttribute('title') || $(li).data('ui-tooltip-title') || '', c: getComputedStyle(li).color }; });
+        }).map(look);
       }
       function minus(a, b) { return a.filter(function (x) { return b.indexOf(x) < 0; }).sort(); }
       function names(l) { return l.map(function (x) { return x.n; }); }
@@ -1202,6 +1209,62 @@
       if (!rr.chart) return;
       var cog = $(rr.canvas).closest('.penumbra-chart-filter-wrapper').find('.chart-settings-cog')[0];
       assert('M ...with its cog', !!cog);
+      // (2026-12-07, marksweep) The Presets list: "Share current chart with everyone..." is marked for an author while the report's Preset
+      // Sharing is off; opened by keyboard it asks for the shared presets too (the pointer's hover did), and what the answer draws can be
+      // reached with the arrow keys. The presets engine is a stand-in here: ST is what the server said, ASK who waits for it.
+      async function presetsList(openMenuNow) {
+        var P0 = window.PenumbraPresets, edit0 = V.canEditReport, ST = { ts: 0, loading: false, error: '', canWrite: true, canManage: true, sharing: false }, ASK = [];
+        window.PenumbraPresets = { NS: { VIZ: 'viz' }, reportId: function () { return 'zz1'; }, getPin: function () { return null; }, setPin: function () { return false; }, list: function () { return []; }, get: function () { return null; },
+          exists: function () { return false; }, shared: { state: function () { return ST; }, rows: function () { return ST.ts ? [{ name: 'By college', data: {}, createdBy: 'zz' }] : []; }, fetch: function (id, force, cb) { ASK.push(cb); }, mayEdit: function () { return true; } } };
+        V.canEditReport = true;
+        function root() { return $menu.find('.ctx-presets-root')[0]; }
+        function share() { return $menu.find('.ctx-presets-share')[0]; }
+        function said() { var s = share(), l = s && look(s); return l ? { m: l.m, t: l.t, a: l.a, d: l.d } : null; }
+        function plain(x) { return !!x && !x.m && x.t === '' && x.a === null && !/dashed/.test(x.d); }
+        try {
+          as('editor', []); openMenuNow();
+          assert('M presets: before the server has answered the share row is there, unmarked', plain(said()), JSON.stringify(said()));
+          root().focus(); $(root()).trigger($.Event('keydown', { which: 39, keyCode: 39, key: 'ArrowRight' }));
+          eq('M presets: opened by the Right arrow, the list asks for the shared presets', ASK.length, 1);
+          var at = document.activeElement, first = at && at.className;
+          assert('M presets: ...with the focus on its first row', !!at && root().contains(at) && at !== root(), first);
+          ST.ts = 1; ASK.forEach(function (cb) { cb(); });
+          var sh = $menu.find('.ctx-presets-load-shared')[0];
+          assert('M presets: the answer is drawn in the open list', !!sh && /By college/.test(sh.textContent) && !/Loading shared/.test(root().textContent) && $(root()).hasClass('ctx-kbd-open'), root().textContent.slice(0, 160));
+          assert('M presets: ...its rows are menu items the arrow keys reach', !!sh && sh.getAttribute('role') === 'menuitem' && sh.getAttribute('tabindex') === '-1', sh ? sh.getAttribute('role') + ' ' + sh.getAttribute('tabindex') : 'none');
+          assert('M presets: ...and the focus is on the row it was on', !!document.activeElement && root().contains(document.activeElement) && document.activeElement.className === first, document.activeElement && document.activeElement.className);
+          eq('M presets: Preset Sharing off: an author sees the share row marked', said(), { m: true, t: NOTE, a: share().querySelector('.ctx-txt') ? 'Share current chart with everyone… (hidden from viewers)' : '', d: 'underline dashed' });
+          ST.sharing = true; openMenuNow(); assert('M presets: Preset Sharing on: not marked', plain(said()), JSON.stringify(said()));
+          ST.sharing = false; ST.canManage = false; openMenuNow(); assert('M presets: a reader who may share: not marked', plain(said()), JSON.stringify(said()));
+          ST.canManage = true; ST.error = 'down'; openMenuNow(); assert('M presets: the server did not answer: not marked', plain(said()), JSON.stringify(said()));
+          ST.error = ''; ASK.length = 0; openMenuNow(); $(root()).trigger('mouseenter'); eq('M presets: the pointer still asks for them', ASK.length, 1);
+        } finally { window.PenumbraPresets = P0; V.canEditReport = edit0; $menu.hide(); }
+      }
+      // (2026-12-07, marksweep) A chart's breakdown while a pivot shows: "View in table" would leave the pivot, which a viewer without the
+      // pivot's controls cannot undo, so the click only said no. Not offered to them now; marked for an editor whose Pivot / Crosstab is off.
+      async function viewInTable() {
+        var pv = document.getElementById('pivot-output-container'), disp = pv.style.display, box = document.getElementById('viewOptionPivot'), own = null;
+        if (!box) { own = box = document.createElement('input'); box.type = 'checkbox'; box.id = 'viewOptionPivot'; box.checked = true; B.appendChild(box); }
+        async function link(o) {
+          V.isAdmin = !!o.editor; box.checked = !o.boxOff; B.classList.toggle('restrict-pivot', !!o.closed);
+          pv.style.display = o.pivot ? 'block' : 'none'; if (o.pivot && !pv.innerHTML) pv.innerHTML = '<p id="zzPv">a pivot</p>';
+          $menu.hide(); $(rr.canvas).trigger($.Event('contextmenu', { clientX: 20, clientY: 20 }));
+          var n = $('.infobox-overlay').length;
+          $menu.find('.ctx-submenu-x').children('li.ctx-drill-cat').first().find('.ctx-drill-show-rows').trigger('click');
+          var $o = $('.infobox-overlay').last(), a = $o.find('.infobox-drill-to-table')[0];
+          var r = $('.infobox-overlay').length !== n + 1 ? 'no breakdown' : !a ? 'none' : a.classList.contains('pnb-user-hidden') ? 'marked' + (/EDITORS ONLY/.test(a.getAttribute('title') || '') ? '' : ' without the note') : 'plain';
+          $o.remove(); $menu.hide(); return r;
+        }
+        try {
+          eq('M View in table: a chart alone, for anybody', [await link({}), await link({ closed: true }), await link({ editor: true, boxOff: true })], ['plain', 'plain', 'plain']);
+          eq('M View in table: a pivot shows: a viewer, an editor', [await link({ pivot: true }), await link({ pivot: true, editor: true })], ['plain', 'plain']);
+          eq('M View in table: a pivot shows, Pivot / Crosstab off: not for a viewer', await link({ pivot: true, closed: true }), 'none');
+          eq('M View in table: ...marked for an editor', await link({ pivot: true, editor: true, boxOff: true }), 'marked');
+        } finally {
+          pv.style.display = disp; var z = document.getElementById('zzPv'); if (z) z.remove();
+          B.classList.remove('restrict-pivot'); if (own) own.remove(); else box.checked = true;
+        }
+      }
       var DOORS = [['right-click', function () { $menu.hide(); $(rr.canvas).trigger($.Event('contextmenu', { clientX: 20, clientY: 20 })); }], ['cog', function () { $menu.hide(); $(cog).trigger('click'); }]];
       try {
         DOORS.forEach(function (d) {
@@ -1216,11 +1279,19 @@
             assert(tag + 'a viewer loses something', lost.length > 0, lost.join(' | '));
             eq(tag + 'an editor sees those rows marked, and no others', marked(e), lost);
             eq(tag + '...and keeps every row', names(e), names(e0));
-            var bad = e.filter(function (x, i) { var y = e0[i]; return x.m ? (x.t !== (y.t ? y.t + ' -- ' + NOTE : NOTE) || x.c === y.c) : (x.t !== y.t || x.c !== y.c); }).map(function (x) { return x.n + ' ' + JSON.stringify(x.t) + ' ' + x.c; });
+            // (2026-12-07, marksweep) ...with dashes under the words and "(hidden from viewers)" read after them; a row that only opens a list
+            // (Data) has no note of its own: the tooltip lay over that list, whose rows carry it
+            function note(x, y) { return y.t ? y.t + ' -- ' + NOTE : (x.sub ? '' : NOTE); }
+            var bad = e.filter(function (x, i) { var y = e0[i]; return x.m ? (x.t !== note(x, y) || x.c === y.c) : (x.t !== y.t || x.c !== y.c); }).map(function (x) { return x.n + ' ' + JSON.stringify(x.t) + ' ' + x.c; });
             eq(tag + 'the marked rows are amber with the note, the others as they were', bad, []);
+            var bad2 = e.filter(function (x, i) { var y = e0[i]; return x.m ? (x.a !== x.w + ' (hidden from viewers)' || x.d !== 'underline dashed') : (x.a !== y.a || x.d !== y.d || /dashed/.test(x.d)); }).map(function (x) { return x.n + ' ' + JSON.stringify(x.a) + ' ' + x.d; });
+            eq(tag + '...with dashes and the suffix in their spoken name, the others without', bad2, []);
           });
           eq('M ' + d[0] + ': on again, nothing is marked', marked(open('editor')), []);
+          eq('M ' + d[0] + ': ...and the rows are as they were, names and all', open('editor'), e0);
         });
+        await presetsList(DOORS[0][1]);
+        await viewInTable();
       } finally {
         as('editor', []); V.isAdmin = admin0; $menu.hide();
         KEYS.forEach(function (k, i) { document.getElementById(OPT[k][0]).checked = boxes0[i]; });

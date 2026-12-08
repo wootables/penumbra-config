@@ -117,7 +117,7 @@ function Stage($set, [string]$tag) {
   New-Item -ItemType Directory -Force $run | Out-Null
   foreach ($f in @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js','codemirror.min.js','sql.min.js',
                    'show-hint.js','foldcode.js','foldgutter.js','brace-fold.js','comment-fold.js','placeholder.js',
-                   'purify.min.js','penumbra_template.js','penumbra_a11y.js','penumbra_userseg.js')) {
+                   'purify.min.js','penumbra_template.js','penumbra_a11y.js','penumbra_userseg.js','penumbra_people.js')) {
     Copy-Item (Src "js\$f") "$run\$f" -Force
   }
   foreach ($f in @('jquery-ui.css','codemirror.min.css','show-hint.css','main.css','penumbra_colmenu.css')) { Copy-Item (Src "css\$f") "$run\$f" -Force }

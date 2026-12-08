@@ -39,7 +39,7 @@ EXTRACT = os.path.join(os.path.dirname(HERE), 'pivotparity', 'extract_mirror.php
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 # (2026-11-29) + penumbra_api.php: index.php's saved-sort block calls its helpers since apifix d88af6c (a mutant's copy needs it)
 UNDER_TEST = ['js/main.js', 'js/penumbra_colmenu.js', 'schedule_runner.php', 'penumbra_search.php', 'index.php',
               'help/topics/userSettingsHelpLightbox.php', 'help/topics/powerFeaturesHelpLightbox.php', 'penumbra_api.php']

@@ -1,12 +1,13 @@
 <?php
 // bulkset suite - PHP half (2026-10-13).
-//   php -n test_bulkset.php <bulk_settings_read.php> <save_server_state.php> <js/penumbra_repository.js> <index.php>
+//   php -n test_bulkset.php <bulk_settings_read.php> <save_server_state.php> <js/penumbra_repository.js> <index.php> <js/penumbra_bulkset.js>
 // Neither endpoint can be required (they read the request and open Oracle): their
 // pure helpers are LIFTED and run, the rest are source pins on order and shape.
 $rd = isset($argv[1]) ? $argv[1] : '';
 $ss = isset($argv[2]) ? $argv[2] : '';
 $rp = isset($argv[3]) ? $argv[3] : '';
 $ix = isset($argv[4]) ? $argv[4] : '';
+$bs = isset($argv[5]) ? $argv[5] : '';
 $pass = 0; $fail = 0;
 function ok($c, $name) { global $pass, $fail; if ($c) { $pass++; echo "  PASS  $name\n"; } else { $fail++; echo "  FAIL  $name\n"; } }
 function lift($src, $fn) {
@@ -19,7 +20,8 @@ $r = is_file($rd) ? file_get_contents($rd) : '';
 $s = is_file($ss) ? file_get_contents($ss) : '';
 $j = is_file($rp) ? file_get_contents($rp) : '';
 $i = is_file($ix) ? file_get_contents($ix) : '';
-ok($r !== '' && $s !== '' && $j !== '' && $i !== '', 'R0 all four files read');
+$mod = is_file($bs) ? file_get_contents($bs) : '';
+ok($r !== '' && $s !== '' && $j !== '' && $i !== '' && $mod !== '', 'R0 all five files read');
 
 // ---------------- the read endpoint ----------------
 ok(lift($r, 'pnbBulkIsEncrypted') && lift($r, 'pnbBulkTaskHasPassword'), 'R1 helpers lifted');
@@ -95,5 +97,14 @@ ok(strpos($j, 'if (found < total) {') !== false && strpos($j, ' not in the list 
 $pIx = strpos($i, 'window.PENUMBRA_BULKSET_ASSETS');
 $pIf = strrpos(substr($i, 0, $pIx === false ? 0 : $pIx), '<?php if ($isAdmin) { ?>');
 ok($pIx !== false && $pIf !== false && $pIx - $pIf < 120, 'J6 index.php hands the module URL to admins only');
+
+// The report card (2026-12-07, bulksync): every option that can be off is on its Disabled list, and a theme has its name
+preg_match_all("/\{ key: '(hide\w+)',\s+label: '[^']+',\s+kind: 'hide' \}/", $mod, $hk);
+$out = array();
+foreach ($hk[1] as $k) { if (strpos($j, "if (vo.$k) disabledList.push(") === false) { $out[] = $k; } }
+ok(count($hk[1]) > 10 && !$out, 'J9 the report card lists every option that can be off' . ($out ? ', not ' . implode(', ', $out) : ''));
+ok(strpos($j, "if (_jvo.hideEmptyCols) { configRows.push(['Empty Columns'") !== false, 'J10 ...and Hide Empty Columns when it is on');
+ok(strpos($j, 'var themeDisplay = dTheme(stateData);') !== false && strpos($j, "['Theme',           escapeHtml(themeDisplay)]") !== false,
+   'J11 ...and the theme under its name (C1), escaped');
 
 echo "PASS: $pass   FAIL: $fail\n";

@@ -6,8 +6,9 @@
 #     state   what the stored report says over the fixture's own (rowsPerPage, viewOptions, groupBy, pivot ...)
 #     ls      what this browser keeps before the page opens (localStorage key -> value)
 #     body    classes index.php puts on the body (a dashboard tile: embed-view, embed-only-header)
-#   the pager and the pivot's buttons, LIFTED from the index.php under test; the View Options' Pagination Controls box, lifted
-#   too, on an editor's page only (index.php renders View Options for editors alone)
+#   the pager and the pivot's buttons, LIFTED from the index.php under test; the View Options' Pagination Controls and Snapshots
+#   boxes, lifted too, on an editor's page only (index.php renders View Options for editors alone)
+#   the stored report is the one the page opened (reportVersion.id = lrfix): Save to Server writes over it
 #   js/penumbra_groupcap.js (the grouped view's Rows per group list) and js/penumbra_palette.js (Quick actions)
 # main.js is served as it is (no hook): it does its work at ready, after every module, as on the real page.
 import importlib.util, os, re
@@ -51,7 +52,9 @@ def build(index_src):
         + lift(index_src, r'<button id="modifyPivotBtn"[^\n]*?</button>', 'Modify Pivot') + '\n  '
         + lift(index_src, r'<button id="exitPivotModeBtn"[^\n]*?</button>', 'Restore Transaction List') + '\n')
     # View Options: an editor's page has the box, a viewer's has none at all
-    box = lift(index_src, r'<div class="view-option-item"><label><input type="checkbox" id="viewOptionPagination"[^\n]*?</label></div>', 'the Pagination Controls box')
+    box = ''.join(lift(index_src, r'<div class="view-option-item"><label><input type="checkbox" id="%s"[^\n]*?</label></div>' % i, 'the %s box' % i)
+                  for i in ('viewOptionPagination', 'viewOptionSnapshots'))
+    box = '<div class="view-options-grid">' + box + '</div>'   # main.js listens to the boxes in here
     rep('<input type="checkbox" id="viewOptionExport" checked></div>\n',
         '<input type="checkbox" id="viewOptionExport" checked>' + box + '</div>\n'
         '<script>if (window.__PV.role !== "editor") { var zv = document.getElementById("zzViewOptions"); zv.parentNode.removeChild(zv); }</script>\n')
@@ -63,6 +66,7 @@ def build(index_src):
     rep('    window.__queryResponse = { data: rows };\n',
         '    if (window.__PV.role !== "editor") { penumbra_vars.isAdmin = false; penumbra_vars.isGlobalAdmin = false; penumbra_vars.canEditReport = false; }\n'
         '    penumbra_vars.noadm = window.__PV.role === "noadm";\n'
+        '    if (penumbra_vars.reportVersion) penumbra_vars.reportVersion.id = "lrfix";\n'
         '    window.__queryResponse = { data: rows };\n')
     rep('<script src="main_hc.js"></script>\n', '<script src="main.js"></script>\n')
     rep('<script src="driver.js"></script>\n',

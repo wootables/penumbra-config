@@ -67,8 +67,74 @@
   }
   function quickClose() { if (window.PenumbraPalette && window.PenumbraPalette.isOpen()) window.PenumbraPalette.close(); }
 
+  // A run of the page: what starts it, then the rows it draws. (clear: the notice of the run before is closed first)
+  async function again(start) {
+    Array.prototype.forEach.call(document.querySelectorAll('.pnb-toast-card .pnb-toast-x'), function (x) { x.click(); });
+    await until(function () { return !document.querySelector('.pnb-rows-showall'); }, 3000);
+    var q = window.__queryDone, r = window.__pvBuilds;
+    await start();
+    if (!(await until(function () { return window.__queryDone > q || window.__pvBuilds > r; }, 30000))) return false;
+    return settled();
+  }
+  // each build of the table gives #tableHeader its cells: a replay of the last answer asks the server nothing
+  window.__pvBuilds = 0;
+  new MutationObserver(function (l) { if (l.some(function (m) { return m.addedNodes.length; })) window.__pvBuilds++; }).observe(one('#tableHeader'), { childList: true });
+
   window.PVT = {
     state: state, settled: settled, until: until, sleep: sleep, quickRow: quickRow, quickClose: quickClose,
+    // Run again, with no notice left over from the run before
+    again: function () { return again(function () { window.jQuery('#executeQuery').trigger('click'); }); },
+    // A calculated column of one's own, through its dialog: the last answer is drawn again, nothing is asked
+    calc: function () {
+      return again(async function () {
+        window.PenumbraCalc.openDialog(null);
+        await until(function () { return one('#pnbCalcFormula'); }, 3000);
+        window.jQuery('#pnbCalcName').val('HALF').trigger('input'); window.jQuery('#pnbCalcFormula').val('{H_NUM} / 2').trigger('input');
+        await sleep(400);
+        one('#pnbCalcGo').click();
+      });
+    },
+    // A table opened from the console or an import shown: the report is left, the page is that table's
+    explore: function () {
+      return again(function () {
+        var a = document.createElement('a'); a.className = 'pnb-paste-show'; a.setAttribute('data-name', 'ZZT'); a.href = '#';
+        document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
+      });
+    },
+    // Group by a column, as its heading's menu does
+    group: async function (c) { window.Penumbra.groupByColumn(c); await sleep(300); return settled(); },
+    // Save to Server, the real one (the harness keeps what it sends): the rows per page it writes
+    save: async function (id) {
+      var n = window.__saves.length;
+      window.jQuery('#serverSaveIdInput').val(id || 'lrfix');
+      window.jQuery('#confirmServerSaveBtn').prop('disabled', false).trigger('click');
+      if (!(await until(function () { return window.__saves.length > n; }, 10000))) return 'no save: ' + text(one('#serverSaveStatus'));
+      var s = window.__saves[window.__saves.length - 1].state_data;
+      await sleep(300);
+      return String((typeof s === 'string' ? JSON.parse(s) : s).rowsPerPage);
+    },
+    // What the Unsaved changes chip counts as changed this visit (it starts to count once the page has settled)
+    unsaved: async function () {
+      var c = function () { return window.PenumbraSaveChanges.chip(); };
+      if (!(await until(function () { return c().armed; }, 8000))) return 'not counting';
+      return c().rows.map(function (r) { return r.key; });
+    },
+    // A page of the table
+    page: async function (n) { for (var i = 1; i < n; i++) { one('#nextPageBtn').click(); await sleep(60); } return settled(); },
+    // The snapshot link's header: the two buttons, as the page shows them
+    snapHead: function () {
+      var b = function (s) { var e = one(s); return e ? (vis(e) ? (e.classList.contains('pnb-user-hidden') ? 'marked' : 'shown') : 'hidden') : 'none'; };
+      var c = one('#pnbSnapHdrCompare') || document.body;
+      return { compare: b('#pnbSnapHdrCompare'), live: b('#pnbSnapHdrLive'), note: /hide this from this report's viewers/.test(c.title || ''), ring: getComputedStyle(c).outlineStyle === 'dashed' };
+    },
+    // Keep as my view, the settings panel's button (a view link's card has one too, but the card is closed by now)
+    keepSp: function () {
+      var b = one('#spKeepView'), mine = !b;
+      if (mine) { b = document.createElement('button'); b.id = 'spKeepView'; document.body.appendChild(b); }
+      b.click(); if (mine) b.parentNode.removeChild(b);
+    },
+    // An editor's View Options box, ticked or not, and that header after it
+    box: async function (id, on) { window.jQuery('#' + id).prop('checked', on).trigger('change'); await sleep(300); return window.PVT.snapHead(); },
     errors: function () { return (window.__errors || []).concat((window.__rejections || []).map(function (x) { return 'rejected: ' + x; })); },
     // the Rows list moved, as any control that stands in for it does
     rows: function (v) { window.jQuery('#rowsPerPageSelector').val(v).trigger('change'); },

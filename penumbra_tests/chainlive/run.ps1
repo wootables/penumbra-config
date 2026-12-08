@@ -60,7 +60,7 @@ function Invoke-Browser([string]$mainText, [string]$tag) {
   New-Item -ItemType Directory -Force "$run\js" | Out-Null
   $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js','codemirror.min.js','sql.min.js','show-hint.js',
             'foldcode.js','foldgutter.js','brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
-            'purify.min.js','penumbra_template.js','penumbra_userseg.js','penumbra_cards.js')
+            'purify.min.js','penumbra_template.js','penumbra_userseg.js','penumbra_people.js','penumbra_cards.js')
   foreach ($f in $libs) { $p = "$App\js\$f"; if (-not (Test-Path $p)) { $p = "$live\js\$f" }; Copy-Item $p "$run\$f" -Force }
   # vis() lazy-loads the chart libraries + the chart module by relative path (js/...)
   foreach ($f in @('chart-4.5.1.min.js','chartjs-plugin-datalabels-2.0.0.min.js','chartjs-chart-treemap-3.1.0.min.js','chartjs-chart-sankey-0.19.1.min.js','penumbra_charts.js','penumbra_geo_us.js')) {

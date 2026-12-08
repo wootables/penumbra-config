@@ -81,7 +81,7 @@ function Stage([string]$mainText, [string]$tag) {
   New-Item -ItemType Directory -Force $run | Out-Null
   foreach ($f in @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js','codemirror.min.js','sql.min.js',
                    'show-hint.js','foldcode.js','foldgutter.js','brace-fold.js','comment-fold.js','placeholder.js',
-                   'purify.min.js','penumbra_template.js','penumbra_a11y.js','penumbra_userseg.js','penumbra_snippet_help.js')) {
+                   'purify.min.js','penumbra_template.js','penumbra_a11y.js','penumbra_userseg.js','penumbra_people.js','penumbra_snippet_help.js')) {
     $sf = if ($StageDir -and (Test-Path -LiteralPath "$StageDir\js\$f")) { "$StageDir\js\$f" } else { "$js\$f" }; Copy-Item $sf "$run\$f" -Force
   }
   foreach ($f in @('jquery-ui.css','codemirror.min.css','show-hint.css','main.css','penumbra_snippet_help.css')) { $sf = if ($StageDir -and (Test-Path -LiteralPath "$StageDir\css\$f")) { "$StageDir\css\$f" } else { "$css\$f" }; Copy-Item $sf "$run\$f" -Force }

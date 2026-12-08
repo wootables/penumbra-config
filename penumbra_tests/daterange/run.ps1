@@ -7,15 +7,16 @@
 #   powershell -File run.ps1 -Control      # one deliberately FALSE assertion in
 #                                          # each of the three halves; each must
 #                                          # report FAIL 1
-#   powershell -File run.ps1 -Mutant       # thirteen targeted mutants; each MUST go
+#   powershell -File run.ps1 -Mutant       # fifteen targeted mutants; each MUST go
 #                                          # red with the exact counts named below
 #
 # WHAT IS UNDER TEST. One prompt, two dates. The answer is a single raw string
 # "<from>..<to>"; the author writes the SQL operator and the engine supplies the
 # two values (`col BETWEEN [PROMPT;type=date-range;...]`, or template= with
 # :from / :to). Three engines resolve prompts in this app - js/main.js in the
-# browser, index.php for ?json=1, schedule_runner.php for scheduled tasks - and
-# their history is one of drifting apart. Three halves, tied together:
+# browser, penumbra_saved_sql.php for ?json=1 and saved runs (index.php itself until
+# 2026-11-30), schedule_runner.php for scheduled tasks - and their history is one of
+# drifting apart. Three halves, tied together:
 #
 #   1. test_daterange.php           the shared PHP helpers (shared_logic.php), each
 #                                   PHP engine's wiring around them, and PHP-to-PHP
@@ -43,8 +44,8 @@
 # database or send mail, and nothing is a pasted copy.
 #
 # EXPECTED TAIL:
-#   php     | PASS: 147   FAIL: 0
-#   browser | PASS: 160   FAIL: 0
+#   php     | PASS: 148   FAIL: 0
+#   browser | PASS: 165   FAIL: 0
 #   builder | PASS: 53   FAIL: 0
 #   RESULT: GREEN
 # (match on the FAIL counts - the totals move as coverage lands.)
@@ -87,6 +88,17 @@ function Copy-AppInto([string]$dest) {
         $src = Join-Path $App $f
         if (-not (Test-Path -LiteralPath $src)) { $src = Join-Path $live $f; $fromLive += $f }
         Copy-Item -LiteralPath $src -Destination (Join-Path $dest $f) -Force
+    }
+    # (2026-11-30, savedsql 4c6f4f3) index.php's ?json=1 prompt passes moved, unchanged, into penumbra_saved_sql.php,
+    # which index.php now require()s. Copied only when the index.php just copied asks for it: an app directory from
+    # before the move still carries the passes itself and must not be handed live's file. (As in promptparity.)
+    $opt = 'penumbra_saved_sql.php'
+    $optDest = Join-Path $dest $opt
+    if (Test-Path -LiteralPath $optDest) { [IO.File]::Delete($optDest) }
+    if ([IO.File]::ReadAllText((Join-Path $dest 'index.php')).Contains("/penumbra_saved_sql.php'")) {
+        $src = Join-Path $App $opt
+        if (-not (Test-Path -LiteralPath $src)) { $src = Join-Path $live $opt; $fromLive += $opt }
+        Copy-Item -LiteralPath $src -Destination $optDest -Force
     }
     return ,$fromLive
 }
@@ -198,7 +210,7 @@ function Invoke-DateRangeSuite([string]$AppDir, [bool]$AsControl) {
             New-Item -ItemType Directory -Force -Path $b | Out-Null
             foreach ($lib in 'jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js', 'show-hint.js',
                              'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js', 'penumbra_snippet_help.js',
-                             'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js') { Copy-Item (Join-Path $live "js\$lib") (Join-Path $b $lib) -Force }
+                             'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js') { Copy-Item (Join-Path $live "js\$lib") (Join-Path $b $lib) -Force }
             Copy-Item (Join-Path $here 'daterange_builder_tests.js') (Join-Path $b 'builder_tests.js') -Force
             $page = [IO.File]::ReadAllText((Join-Path $here 'builder_harness.html'), $utf8)
             $page = [regex]::Replace($page, '<!-- BUILDER_MARKUP:.*?-->', [System.Text.RegularExpressions.MatchEvaluator]{ param($x) $markup })
@@ -284,8 +296,8 @@ $mutants = @(
        to   = "                let resultObj;" }
     @{ name = 'I: the browser gives a range ONE data(promptN) slot again ("A to B")'
        file = 'js\main.js'; php = 0; browser = 3; builder = 0
-       from = "                    allResolvedPrompts.push(drRange.from, drRange.to);"
-       to   = "                    allResolvedPrompts.push(drRange.from + ' to ' + drRange.to);" },
+       from = "                    _ppSlots.push(drRange.from, drRange.to);"
+       to   = "                    _ppSlots.push(drRange.from + ' to ' + drRange.to);" },
     @{ name = 'J: the browser pushes a slot per OCCURRENCE again (a tag written twice = two prompts)'
        file = 'js\main.js'; php = 0; browser = 4; builder = 0
        from = "            if (!_seenPromptKeys.has(storageKey)) {"
@@ -301,7 +313,15 @@ $mutants = @(
     @{ name = 'M: the scheduler folds repeats by the RAW tag again (a copy with section= = a second slot)'
        file = 'schedule_runner.php'; php = 2; browser = 1; builder = 0
        from = '$ltKey = preg_replace(''/;\s*section=[^;\]]*?[ \t]*(?=\s*(?:;|\]|\z))/i'', '''', (string)$ltTag);'
-       to   = '$ltKey = (string)$ltTag;' }
+       to   = '$ltKey = (string)$ltTag;' },
+    @{ name = 'N: the ?json=1 engine runs a range it should refuse (reversed, one date, not a date)'
+       file = 'penumbra_saved_sql.php'; php = 5; browser = 1; builder = 0
+       from = '                    if (isset($drRange[''error''])) {'
+       to   = '                    if (false) {' },
+    @{ name = 'O: the ?json=1 engine refuses a control prompt (template="") that nobody answered'
+       file = 'penumbra_saved_sql.php'; php = 1; browser = 1; builder = 0
+       from = '                    if ($drTemplate === '''') {'
+       to   = '                    if (false) {' }
 )
 
 $bad = 0
@@ -309,6 +329,7 @@ if ($Only) { $mutants = @($mutants | Where-Object { $Only.ToUpper().Contains($_.
 foreach ($m in $mutants) {
     [void](Copy-AppInto $mutApp)
     $target = Join-Path $mutApp $m.file
+    if (-not (Test-Path -LiteralPath $target)) { $target = Join-Path $mutApp 'index.php' }   # an app directory from before 2026-11-30: see Copy-AppInto
     $text = [IO.File]::ReadAllText($target)
     $eol  = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
     $from = $m.from.Replace("`r`n", "`n").Replace("`n", $eol)
