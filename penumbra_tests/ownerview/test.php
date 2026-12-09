@@ -275,7 +275,8 @@ $pv1 = strpos($idx, 'isAdmin: <?php echo json_encode($canEditLoadedReport); ?>,'
 $pv2 = strpos($idx, 'canEditReport: <?php echo json_encode($canEditLoadedReport); ?>,') !== false;
 $pv3 = strpos($idx, 'noadm: <?php echo json_encode((bool)$noadm); ?>,') !== false;
 $con = strpos($idx, "<?php if (\$canEditLoadedReport): ?>\n  <div id=\"admWrapper\"") !== false;
-$asof = strpos($idx, 'if ($pnbAsOfId > 0 && !$canEditLoadedReport) {');
+$asof = strpos($idx, 'if ($pnbAsOfAsked && !$canEditLoadedReport) {');   // (2026-12-07, linkfix #16) a damaged version number asks for a version too
+if ($asof === false) $asof = strpos($idx, 'if ($pnbAsOfId > 0 && !$canEditLoadedReport) {');   // a build before that
 T('S2', 'the console, penumbra_vars.isAdmin / canEditReport and ?asof= all key on the editor flag, after the promotion',
   $pv1 && $pv2 && $pv3 && $con && $asof !== false && $asof > $gate,
   "isAdmin=$pv1 canEditReport=$pv2 noadm=$pv3 console=$con asofAfterGate=" . var_export($asof !== false && $asof > $gate, true));
@@ -331,7 +332,8 @@ T('S7', 'penumbra_vars.journalAccess carries $pnbJrnAccess, defaulted to false b
 // audience gate is off (every topic reaches every viewer), so S8 (v1 $isAdmin gating) retired; $help below is every fragment.
 $s9 = array(
     'persist' => strpos($help, 'Viewers who cannot edit the report see the restricted UI automatically.') !== false && strpos($help, 'Non-admin viewers see the restricted UI') === false,
-    'share'   => strpos($help, 'the same View Options the report\'s editor configured.') !== false && strpos($help, 'View Options the admin configured') === false,
+    // (2026-12-07, linkfix) the Share Link row names a link to a saved report, not ?state=: the same promise in its new words
+    'share'   => (strpos($help, 'The recipient sees what the report\'s editor configured.') !== false || strpos($help, 'the same View Options the report\'s editor configured.') !== false) && strpos($help, 'View Options the admin configured') === false,
     // 'badges' (2026-10-19): the v2 Save Preferences wording differs; the pin retired with the v1 help
     'asuser'  => strpos($help, 'A report you own still opens there; whether a viewer can open it at all is up to its access list.') !== false,
 );

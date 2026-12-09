@@ -10,10 +10,13 @@
 #            A-* access rules  T-* tags  S-* state edits  G-* password gates
 #            X-* crypto parity  P-* per-report plans + payloads  N-* the preview's notes
 #            D-* the dialog  Q-* the access box  K-* Escape, Cancel and late answers
+#            R-* leaving the page during a run
 #            THE MODULE KEEPS COPIES of rules that live elsewhere, so the originals are read from the app each time
-#            (twins(), into window.__twin): main.js's crypto, access check, tag name rule and _PNB_SC_VO, the Save
-#            dialog's sealed envelope, the View Options tab's cards (index.php), and the server's two access rules, RUN
-#            on the lists in LISTS / ENTRIES. A new View Option, or a rule that moved, turns A12, A13, S13, S14, T5, X5 or P31 red.
+#            (twins(), into window.__twin): main.js's crypto, access check, tag name rule, what a save writes and its names for
+#            View Options, densities and rows, the Save dialog's sealed envelope, index.php's View Options cards and its choices
+#            (rows per page, header layout, Hide Empty Columns), and the server's two access rules, RUN on the lists in
+#            LISTS / ENTRIES. A rule that moved turns A12, A13, T5, X5 or P31 red. Something NEW in the app that the dialog
+#            neither offers nor leaves out on purpose turns S13, S14, S26-S31, D3c or D3d red: APP_MUTANTS prove it.
 #   LOOK     look.py + look.js: the dialog on index.php's own stylesheets, every text in every theme (L2) and nothing cut
 #            off at three widths (L3).
 #   PHP      test_bulkset.php: the read endpoint's pure helpers and admin gate,
@@ -22,8 +25,8 @@
 #
 #   py -3 run.py                  candidate = the live webroot
 #   py -3 run.py --app DIR        candidate = DIR (app layout; a file DIR lacks comes from live)
-#   py -3 run.py --mutants | --mutant NAME[,NAME...]   single-point edits of the module; each
-#                                 must turn EXACTLY its listed asserts red
+#   py -3 run.py --mutants | --mutant NAME[,NAME...]   single-point edits of the module (MUTANTS) and
+#                                 of the app around it (APP_MUTANTS); each must turn EXACTLY its listed asserts red
 #   --only browser | look | php   one part; --keep  keep the staging dir
 #
 # Stages into %TEMP%; writes nothing to the webroot. Needs Python 3 + websocket-client.
@@ -72,8 +75,8 @@ MUTANTS = {
                    ['G2']),
     'viewinvert': ([("                if (v === (o.kind === 'hide' ? 'on' : 'off')) { delete vo[o.key]; }", "                if (v === 'off') { delete vo[o.key]; }")],
                    ['D10', 'D13', 'D17', 'D18', 'D19', 'D21', 'P72', 'S8', 'S10', 'S17']),   # the dialog run hides Export: inverted, 'second' matches already
-    'noclearkey': ([("            else if (op.mode === 'clear') { delete s[k]; }", "            else if (op.mode === 'clear') { s[k] = ''; }")],
-                   ['S2']),
+    'noclearkey': ([("            if (op.mode === 'clear') { delete s[k]; }", "            if (op.mode === 'clear') { s[k] = ''; }")],
+                   ['S2', 'S24']),
     'escleak':    ([("        if (e.key !== 'Escape') { return; }\n        e.stopImmediatePropagation();\n", "        if (e.key !== 'Escape') { return; }\n")],
                    ['D15', 'K5', 'K9']),
     'noscope':    ([("        body.scope_source_query = typeof plan.newState.query === 'string' ? plan.newState.query : '';\n", "")],
@@ -82,7 +85,7 @@ MUTANTS = {
                      "                plan.finalEncrypted = true; plan.finalPassword = ctx.currentPassword;\n                plan.changes.push({ label: 'Password', before: 'set', after: 'changed' });")],
                    ['P25', 'P31']),
     'savealways': ([("            plan.status = plan.changes.length ? 'update' : 'same';", "            plan.status = 'update';")],
-                   ['P6', 'P11', 'B2', 'B3', 'B5']),
+                   ['P6', 'P11', 'P77', 'B2', 'B3', 'B5']),
     'nobatch':    ([("            bulk_batch: batch,\n", "")],
                    ['P2', 'D18']),
     # --- bug sweep 2026-10-13: each fix reverted must go red ---
@@ -102,7 +105,7 @@ MUTANTS = {
     'notabtrap':  ([("        if (e.key === 'Tab') {", "        if (false) {")],
                    ['B9', 'B10', 'B11', 'K8']),
     'nostop403':  ([("                        while (i < plans.length) {\n                            results.push({ p: plans[i++], ok: false, msg: 'not attempted: the run stopped when the session ended' });\n                        }\n                        return finishRun(results, batch);\n", "")],
-                   ['B12', 'B13']),
+                   ['B12', 'B13', 'R2']),
     'noreplaceword': ([("            if (m === 'replace' && $.trim($r.find('.pbs-replace-word').val()) !== 'REPLACE') {", "            if (false) {")],
                       ['D6']),
     # --- WCAG names 2026-10-15: each fix reverted must go red ---
@@ -162,7 +165,7 @@ MUTANTS = {
     # the options
     'nowatermark': ([("        { key: 'bareHeader',      label: 'Bare Header',         kind: 'flag' },\n        { key: 'hideWatermark',   label: 'Watermark',           kind: 'hide' }\n",
                       "        { key: 'bareHeader',      label: 'Bare Header',         kind: 'flag' }\n")],
-                    ['D3c', 'P72', 'S13', 'S14', 'S17']),
+                    ['D3c', 'P72', 'S13', 'S14', 'S17', 'S31']),
     'emptytrue':  ([("                vo[o.key] = o.kind === 'empty' ? v : true;", "                vo[o.key] = true;")],
                    ['P72', 'S15']),
     'rewriteflag': ([("                if (!v || v === viewValue(o, vo[o.key])) { return; }   // as it is: left as it was stored", "                if (!v) { return; }")],
@@ -245,7 +248,7 @@ MUTANTS = {
     'latepreview': ([("            if (_dlg !== me) { return; }   // closed meanwhile; a dialog opened since is for other reports\n", "            if (!_dlg) { return; }\n")],
                     ['K12']),
     'nohelper':   ([("        if (!window.PenumbraPeople) { window.alert(", "        if (false) { window.alert(")],
-                   ['E1', 'E2', 'E3', 'E4', 'E5', 'K15']),
+                   ['K15']),
     'dblapply':   ([("        if (e.originalEvent && e.originalEvent.detail > 1) { return; }   // a double click on Preview changes, which stood here: nobody has read it yet\n", "")],
                    ['D14', 'D17', 'D26', 'D32']),
     # the report open behind the dialog, the password's hints
@@ -255,6 +258,52 @@ MUTANTS = {
                    ['D30']),
     'onehint':    ([("            $row.find('.pbs-pwhint').text(PW_HINTS[mode] || '');", "            $row.find('.pbs-pwhint').text(PW_HINTS.add);")],
                    ['K13']),
+    # --- bulksync2 2026-12-08: each fix reverted, or done half, must go red ---
+    # saves that change nothing
+    'storedlook': ([("            if (!op || lookValue(k, s[k]) === lookValue(k, op.value)) { return; }", "            if (!op || s[k] === op.value) { return; }")],
+                   ['P77', 'S22', 'S23']),
+    'clearalways': ([("            if (!op || lookValue(k, s[k]) === lookValue(k, op.value)) { return; }", "            if (!op || (op.value && lookValue(k, s[k]) === lookValue(k, op.value))) { return; }")],
+                    ['P77', 'S23']),
+    'sortrewrites': ([("        if (spec.sort === 'clear' && Object.keys(s.sortCriteria || {}).length) {", "        if (spec.sort === 'clear') {")],
+                     ['P77', 'S25']),
+    'sortlist':   ([("        if (spec.sort === 'clear' && Object.keys(s.sortCriteria || {}).length) {", "        if (spec.sort === 'clear' && (s.sortCriteria || []).length) {")],
+                   ['P79', 'S25']),
+    'sortwords':  ([("return Object.keys(v).length ? Object.keys(v).length + '-column sort' : 'none';", "return v.length ? v.length + '-column sort' : 'none';")],
+                   ['P79']),
+    'storedwords': ([("        if (key === 'theme' || key === 'density') { v = lookValue(key, v); }\n", "")],
+                    ['P76', 'P78']),
+    'otherdefault': ([("var LOOK_DEFAULT = { theme: 'theme-default', density: 'standard' };", "var LOOK_DEFAULT = { theme: 'theme-default', density: 'compact' };")],
+                     ['P77', 'P78', 'S2', 'S23', 'S24', 'S29']),
+    # leaving the page during a run
+    'noleave':    ([("        window.addEventListener('beforeunload', onLeave);\n", "")],
+                   ['R1', 'R2']),
+    'leavestays': ([("        window.removeEventListener('beforeunload', onLeave);\n", "")],
+                   ['R1', 'R2']),
+    'leaveearly': ([("                showStep('preview');\n                return;\n", "                showStep('preview');\n                window.addEventListener('beforeunload', onLeave);\n                return;\n")],
+                   ['R1', 'R2']),
+    # left out on purpose
+    'nostatekey': ([("'layoutColumnNames', 'frozenCols', 'columnWidths',", "'layoutColumnNames', 'columnWidths',")],
+                   ['S30']),
+    'oldstatekey': ([("'layoutColumnNames', 'frozenCols', 'columnWidths',", "'layoutColumnNames', 'frozenCols', 'columnWidths', 'resolverLinksDefault',")],
+                    ['S30']),
+}
+
+# Something new in the APP, which the dialog does not know yet: name -> (file, old, new, [asserts that must go red]). The module
+# stays as it is. Until 2026-12-08 only a new View Option was noticed; a new choice or setting left the suite green.
+APP_MUTANTS = {
+    'app-rows':    ('index.php', '<option value="500">500</option>', '<option value="500">500</option><option value="1000">1000</option>', ['S26']),
+    'app-rowsword': ('js/main.js', "'None (table hidden)'", "'None'", ['S26']),
+    'app-density': ('js/main.js', "    var _spDensityLabels = {", "    var _spDensityLabels = { 'roomy': 'Roomy',", ['S27']),
+    'app-layout':  ('index.php', '<input type="radio" name="headerLayout" value="split">', '<input type="radio" name="headerLayout" value="stacked"> <strong>Stacked</strong></label><label><input type="radio" name="headerLayout" value="split">', ['S28']),
+    'app-default': ('js/main.js', "let currentReportDensity = 'standard';", "let currentReportDensity = 'compact';", ['S29']),
+    'app-setting': ('js/main.js', "state.frozenCols = _frozenCols;", "state.frozenCols = _frozenCols; state.pageTint = 'sand';", ['S30']),
+    'app-setting2': ('js/main.js', "            rowExpandDefault: isRowExpandActive,", "            rowExpandDefault: isRowExpandActive, pageTint: 'sand',\n            rowTint: 'sand',", ['S30']),
+    'app-setting3': ('js/main.js', "stateObject.density = _saveLook.density;", "stateObject.density = _saveLook.density; stateObject.pageTint = 'sand';", ['S30']),
+    'app-setting4': ('js/main.js', "    var _PNB_SC_KEYS = {", "    var _PNB_SC_KEYS = { pageTint: ['look', 'Page tint'],", ['S30']),
+    'app-view':    ('js/main.js', "viewOptions.bareHeader = true;", "viewOptions.bareHeader = true; viewOptions.hideFooter = true;", ['S31']),
+    'app-viewname': ('js/main.js', "    var _PNB_SC_VO = {", "    var _PNB_SC_VO = { hideFooter: 'Footer',", ['S13']),
+    'app-card':    ('index.php', '<input type="checkbox" id="viewOptionWatermark"', '<input type="checkbox" id="viewOptionFooter"><div class="view-option-text"><strong>Footer</strong></div></label></div><div><label><input type="checkbox" id="viewOptionWatermark"', ['D3c', 'S14']),
+    'app-empty':   ('index.php', '<option value="na">the N/A marker only</option>', '<option value="na">the N/A marker only</option><option value="zero">a zero</option>', ['D3d']),
 }
 
 args = sys.argv[1:]
@@ -276,8 +325,14 @@ def pick(rel):
     return p if os.path.isfile(p) else os.path.join(LIVE, rel)
 def read(p): return open(p, 'rb').read().decode('utf-8')
 
+def edited(name, src, edits):
+    for old, new in edits:
+        if src.count(old) != 1: raise SystemExit('mutant %s: anchor count %d: %r' % (name, src.count(old), old[:80]))
+        src = src.replace(old, new)
+    return src
+
 def lift_main_crypto():
-    src = read(os.path.join(LIVE, 'js', 'main.js'))
+    src = read(pick('js/main.js'))
     a = src.find('    async function deriveGcmKey(')
     b = src.find('    // --- Snapshot-at-rest codec')
     if a < 0 or b < 0 or b < a: raise SystemExit('main.js crypto anchors not found')
@@ -286,21 +341,48 @@ def lift_main_crypto():
             '\nreturn { deriveGcmKey: deriveGcmKey, encryptState: encryptState, decryptState: decryptState }; })(); }'
             ' catch (e) { window.__mainCryptoErr = String(e); }\n')
 
-def twins():
-    main_js = read(os.path.join(LIVE, 'js', 'main.js'))
+def twins(changed=None):
+    """changed: {file: its text}, in place of the app's own (APP_MUTANTS)."""
+    of = lambda rel: (changed or {}).get(rel) or read(pick(rel))
+    main_js, index = of('js/main.js'), of('index.php')
     out = ['window.__twin = {};', '(function () {']
-    for name, kind in (('_pnbAccessKeyB64', 'fn'), ('_pnbAccessFields', 'fn'), ('_tagNormalize', 'fn'), ('_PNB_SC_VO', 'var')):
+    for name, kind in (('_pnbAccessKeyB64', 'fn'), ('_pnbAccessFields', 'fn'), ('_tagNormalize', 'fn'), ('_PNB_SC_VO', 'var'), ('_PNB_SC_KEYS', 'var'),
+                       ('_spDensityLabels', 'var'), ('_pnbLookRowsWord', 'fn')):
         out += [pnblift.lift(main_js, name, lang='js', kind=kind), 'window.__twin.%s = %s;' % (name, name)]
     # how the report card and the list of reports name a theme (C1)
-    out += [pnblift.lift(read(pick(os.path.join('js', 'penumbra_repository.js'))), 'dTheme', lang='js', kind='fn'), 'window.__twin.dTheme = dTheme;']
+    out += [pnblift.lift(of('js/penumbra_repository.js'), 'dTheme', lang='js', kind='fn'), 'window.__twin.dTheme = dTheme;']
     out.append('})();')
+    tell = lambda name, v: out.append('window.__twin.%s = %s;' % (name, json.dumps(v)))
+    # what a save writes: the settings buildStateObject() gives a report and its View Options, and what the Save dialog sets on top
+    save = re.sub(r'//.*', '', pnblift.lift(main_js, 'buildStateObject', lang='js', kind='fn'))   # without its comments
+    first = re.search(r'\bconst state = \{(.*?)^\s*\};', save, re.S | re.M)
+    tell('saved', sorted(set(re.findall(r'(?:^|, )\s*(\w+)(?=\s*(?::|,\s*$))', first.group(1) if first else '', re.M) +
+                             re.findall(r'\bstate\.(\w+) = ', save) + re.findall(r'\bstateObject\.(\w+) = ', main_js))))
+    tell('savedView', sorted(set(re.findall(r'\bviewOptions\.(\w+) = ', save))))
+    # what stands in for a theme or a density that is not stored, everywhere in main.js
+    none = re.findall(r"\bcurrentReport(Theme|Density) (?:=|\|\|) '([^']+)'", main_js)
+    tell('none', dict((k.lower(), sorted(set(v for w, v in none if w == k))) for k in ('Density', 'Theme')))
+    # the choices, as the page has them
+    def options(select):
+        m = re.search(r'<select id="%s"[^>]*>(.*?)</select>' % select, index, re.S)
+        return re.findall(r'<option value="([^"]*)"', m.group(1)) if m else []
+    tell('rows', options('rowsPerPageSelector'))
+    tell('emptyCols', options('viewOptionHideEmptyMode'))
+    tell('layouts', re.findall(r'<input type="radio" name="headerLayout" value="([^"]*)"[^>]*>\s*<strong>(.*?)</strong>', index, re.S))
     # what the Save dialog writes for a report with a password
     m = re.search(r'stateDataJson = JSON\.stringify\(\{(.*?)\}\);\s*savedPassword = pass;', main_js, re.S)
     out.append('window.__twin.envelope = %s;' % json.dumps(re.findall(r'^\s*(\w+):', m.group(1), re.M) if m else []))
     # the View Options tab: its cards, in order, under their names
-    cards = re.findall(r'<input type="checkbox" id="viewOption\w+"[^>]*>\s*<div class="view-option-text">\s*<strong>(.*?)</strong>', read(pick('index.php')), re.S)
-    out.append('window.__twin.cards = %s;' % json.dumps([re.sub(r'\s*/\s*', ' / ', html.unescape(re.sub(r'<[^>]+>', '', c))).strip() for c in cards]))
-    # who a list lets in, as the server says
+    cards = re.findall(r'<input type="checkbox" id="viewOption\w+"[^>]*>\s*<div class="view-option-text">\s*<strong>(.*?)</strong>', index, re.S)
+    tell('cards', [re.sub(r'\s*/\s*', ' / ', html.unescape(re.sub(r'<[^>]+>', '', c))).strip() for c in cards])
+    tell('lists', LISTS); tell('entries', ENTRIES)
+    tell('php', server_says())
+    return '\n'.join(out)
+
+SAID = []
+def server_says():
+    """Who a list lets in, and which identifier an entry is (LISTS, ENTRIES), by the server's own functions. Asked once."""
+    if SAID: return SAID[0]
     php = '<?php\n%s\n%s\necho json_encode(array("lists" => array_map("penumbraAuthListIsPublic", %s), "keys" => array_map("extractAuthIdentifier", %s)));' % (
         pnblift.lift_file(pick('db_connection.php'), 'penumbraAuthListIsPublic'), pnblift.lift_file(pick('report_auth.php'), 'extractAuthIdentifier'),
         'json_decode(%s)' % php_str(json.dumps(LISTS)), 'json_decode(%s)' % php_str(json.dumps(ENTRIES)))
@@ -308,8 +390,8 @@ def twins():
     open(f, 'w', encoding='utf-8').write(php)
     try: said = subprocess.run([PHP, '-n', f], capture_output=True, text=True).stdout
     finally: os.remove(f)
-    out.append('window.__twin.lists = %s; window.__twin.entries = %s; window.__twin.php = %s;' % (json.dumps(LISTS), json.dumps(ENTRIES), said if said.startswith('{') else json.dumps(said[:200])))
-    return '\n'.join(out)
+    SAID.append(json.loads(said) if said.startswith('{') else said[:200])
+    return SAID[0]
 def php_str(s): return "'" + s.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 def free_port():
@@ -368,13 +450,13 @@ def clear(folder):
         time.sleep(0.1)
     print('left behind: ' + folder)
 
-def stage_page(stage, name, module_src):
+def stage_page(stage, name, module_src, twin='twins.js'):
     open(os.path.join(stage, name + '_bulkset.js'), 'wb').write(module_src.encode('utf-8'))
     html = ('<!doctype html><html><head><meta charset="utf-8"><title>bulkset</title>'
             '<link rel="stylesheet" href="jquery-ui.css"><link rel="stylesheet" href="penumbra_people.css"><link rel="stylesheet" href="penumbra_bulkset.css"></head><body>'
             '<script src="jquery.js"></script><script src="jquery-ui.js"></script><script src="penumbra_people.js"></script>'
-            '<script src="crypto_main.js"></script><script src="twins.js"></script>'
-            '<script src="%s_bulkset.js"></script><script src="tests.js"></script></body></html>') % name
+            '<script src="crypto_main.js"></script><script src="%s"></script>'
+            '<script src="%s_bulkset.js"></script><script src="tests.js"></script></body></html>') % (twin, name)
     open(os.path.join(stage, name + '.html'), 'w', encoding='utf-8').write(html)
     return name + '.html'
 
@@ -414,15 +496,17 @@ def main():
     rc = 0
     try:
         if one_mutant or all_mutants:
-            names = one_mutant.split(',') if one_mutant else list(MUTANTS)
+            names = one_mutant.split(',') if one_mutant else list(MUTANTS) + list(APP_MUTANTS)
             bad = 0
             for nm in names:
-                edits, want = MUTANTS[nm]
-                src = module
-                for old, new in edits:
-                    if src.count(old) != 1: raise SystemExit('mutant %s: anchor count %d: %r' % (nm, src.count(old), old[:80]))
-                    src = src.replace(old, new)
-                res = edge.run_page(stage_page(stage, 'm_' + nm, src))
+                if nm in APP_MUTANTS:
+                    rel, old, new, want = APP_MUTANTS[nm]
+                    src, twin = module, 't_%s.js' % nm
+                    open(os.path.join(stage, twin), 'w', encoding='utf-8').write(twins({rel: edited(nm, read(pick(rel)), [(old, new)])}))
+                else:
+                    edits, want = MUTANTS[nm]
+                    src, twin = edited(nm, module, edits), 'twins.js'
+                res = edge.run_page(stage_page(stage, 'm_' + nm, src, twin))
                 red = sorted(set(r['id'].split(' ')[0] for r in res if not r['ok']))
                 good = red == sorted(want)
                 bad += 0 if good else 1

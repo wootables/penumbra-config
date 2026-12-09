@@ -175,10 +175,10 @@ MUTANTS = {
     'm-novalidate': ([('main', "            return _pnbViewLinkClean(JSON.parse(txt));", "            return JSON.parse(txt);")],
                      ['L-vbad-unknownDropped'], ['vbad']),
     # the viewer's saved prefs overwritten (the session layer's write half gone)
-    'm-prefswrite': ([('main', "        if (_pnbViewLink && _pnbViewLinkKey) {\n            var k = _pnbViewLinkKey, disk = {}, own", "        if (false) {\n            var k = _pnbViewLinkKey, disk = {}, own")],
+    'm-prefswrite': ([('main', "        if (_pnbSessKey()) {   // (linkfix #4) a download link's visit too\n            var k = _pnbSessKey(), disk = {}, own", "        if (false) {\n            var k = _pnbSessKey(), disk = {}, own")],
                      ['L-vwins-savedUntouched'], ['vwins']),
     # the viewer's saved prefs read over the link (the read half gone)
-    'm-prefsread': ([('main', "        if (lsKey === 'penumbra_column_prefs' && _pnbViewLink && _pnbViewLinkKey) {", "        if (false) {")],
+    'm-prefsread': ([('main', "        var sk = (lsKey === 'penumbra_column_prefs') ? _pnbSessKey() : '';", "        var sk = '';")],
                     ['L-vwins-linkWins'], ['vwins']),
     # a key dropped from the round trip (frozen columns never captured)
     'm-dropfz': ([('main', "        if (st.frozenCols) v.fz = st.frozenCols;\n", "")], ['L-vcapA-carries', 'L-vcapB-rtFrozen'], ['vcapA', 'vcapB']),

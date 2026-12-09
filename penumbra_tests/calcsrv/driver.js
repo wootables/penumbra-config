@@ -29,6 +29,13 @@
   function toast() { var t = document.getElementById('action_overlay'); return t ? t.textContent.replace(/\s+/g, ' ') : ''; }
   function num(v) { return parseFloat(String(v).replace(/[$,]/g, '')); }
   var F = function () { return window.__rowsFixture[0]; };
+  // (2026-12-07, linkfix #2) A column the link brought (calc=) starts unticked in the list: a save leaves out what the link set. The
+  // scenarios bring theirs in that way and mean someone's own: ticked by hand here, which changes nothing on a build before linkfix.
+  function tickLinks() {
+    Array.prototype.forEach.call(document.querySelectorAll('#pnbCalcSaveRow input[data-calc-save]'), function (b) {
+      if (!b.checked && /from this link/.test(b.parentNode.textContent)) { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+  }
   async function save() {
     window.__SAVE_ANSWER = function (b) { return { ok: true, json: { success: true, new_id: b.short_id, numeric_id: 7, is_new: false, updated_at: '2026-10-11 10:00:00.000000' } }; };
     var n = window.__saves.length;
@@ -57,7 +64,7 @@
       var m = map();
       R.chk.before = m.REP1 === 20 && m.REP2 === 21 && m.A === 22 && m.B === 23 && m.C === 24;
       // the Save dialog opening (main.js calls this from the #saveQuery handler)
-      window.PenumbraCalc.renderSaveList();
+      window.PenumbraCalc.renderSaveList(); tickLinks();
       var boxes = Array.prototype.slice.call(document.querySelectorAll('#pnbCalcSaveRow input[data-calc-save]'));
       // (2026-11-16, savechg C) the list sits in "What this save changes" (#pnbSaveChgLists) with no collapsed hint to count
       // it; the old main.js still lists it under Last Stop Changes (--control)
@@ -91,7 +98,7 @@
       C.setInput('R', 4);
       await until(function () { return window.__queryDone > q0 && cell('D') === String(num(f.H_NUM) * 4); }, 15000); await sleep(300);
       R.chk.moved = cell('D') === String(num(f.H_NUM) * 4) && C.inputs().R.value === 4 && C.inputs().R.def === 3;
-      C.renderSaveList();
+      C.renderSaveList(); tickLinks();
       // (calcfix #5) the moved value is listed, unticked: a save keeps the default and the move stays the viewer's
       var pv = document.querySelector('#pnbCalcSaveRow input[data-calc-pubval="R"]');
       R.chk.listed = !!pv && !pv.checked && /R 3 .* 4 as the default/.test(pv.parentNode.textContent);
@@ -101,7 +108,7 @@
       await sleep(200);
       R.chk.stays = C.inputs().R.value === 4 && C.inputs().R.def === 3 && C.active().some(function (d) { return d.name === 'D' && d.src === 'report'; });
       // ...ticked, the save publishes it and the viewer's override is spent
-      C.renderSaveList();
+      C.renderSaveList(); tickLinks();
       var pv2 = document.querySelector('#pnbCalcSaveRow input[data-calc-pubval="R"]');
       if (pv2) pv2.checked = true;
       var sd2 = await save();

@@ -88,6 +88,15 @@
         return end < 0 ? null : src.substring(at + 1, end + 9);
     }
 
+    // (2026-12-07) linkfix: how a link's names and answers are read, and where they are held, are two parts of main.js. Each is lifted
+    // whole when the main.js under test has it, up to the line that names its end, and brings its own _pnbPromptStored / Write / Remove.
+    function grabPart(src, from, to) { var a = src.indexOf(from), b = (a < 0) ? -1 : src.indexOf(to, a); return (b < 0) ? '' : src.substring(a, b + 1); }
+    function linkParts(src) {
+        var s = grabPart(src, '\n    var _pnbLinkAnswers = ', '\n    // ---- (linkfix #10) the end of the answers held')
+            + grabPart(src, '\n    // ==== (2026-12-07, linkfix) The parameters of a link =', '\n    // ==== (linkfix) The end of the parameters of a link');
+        return s ? 'var _penumbraUrlOverrides = {};\nfunction _pnbDashHosted() { return false; }\nfunction getReportSubtitle() { return ""; }\n' + s : '';
+    }
+
     var NAMES = [
         'escapeHtml', 'decodeHtmlEntities', 'stripWrappingQuotePair',
         'resolveDynamicValues', 'resolveKeywordDate', 'resolveDynamicDate',
@@ -136,6 +145,7 @@
             // (2026-11-19, promptfix2 E8-E10/C10) the reserved-name list (closure vars) and the URL / label / default-mark helpers
             + ((/\n    var _PNB_URL_RESERVED = [^;]*;\n/.exec(src) || [''])[0]) + ((/\n    var _pnbReservedWarned = [^\n]+\n/.exec(src) || [''])[0])
             + ((/\n    var _pnbLsFullTold = [^\n]+\n/.exec(src) || [''])[0])   // (2026-12-06) _pnbLsSet's once-per-page flag (tabsync), lifted as in promptreopen
+            + linkParts(src)
             + names.map(function (n) { return grabFn(src, n); }).join('\n');
         var found = { bar: false, section: false };
         if (withHandlers) {

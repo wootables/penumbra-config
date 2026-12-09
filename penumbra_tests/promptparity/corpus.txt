@@ -345,7 +345,7 @@ ans:  m=A,B
 all:  SELECT 1 FROM t WHERE (t.c NOT LIKE 'A' AND t.c NOT LIKE 'B')
 
 case: an apostrophe in a value, !=
-sql:  SELECT 1 FROM t WHERE c != [PROMPT;type=multi-select;name=m;options=A,B,C]
+sql:  SELECT 1 FROM t WHERE c != [PROMPT;type=multi-select;name=m;options="O'Brien",B,C]
 ans:  m=O'Brien,B
 all:  SELECT 1 FROM t WHERE (c != 'O''Brien' AND c != 'B')
 
@@ -612,7 +612,7 @@ ans:  ok=1
 all:  SELECT 1 FROM t WHERE c = 1 AND z = 1
 
 case: a multi-select value with a comma in it (&#44;) stays one value
-sql:  SELECT 1 FROM t WHERE c IN [PROMPT;type=multi-select;name=m;options=A,B,C] AND z = 1
+sql:  SELECT 1 FROM t WHERE c IN [PROMPT;type=multi-select;name=m;options="Smith, John",Doe,C] AND z = 1
 ans:  m=Smith%26#44; John,Doe
 all:  SELECT 1 FROM t WHERE c IN ('Smith, John', 'Doe') AND z = 1
 

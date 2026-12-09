@@ -453,7 +453,8 @@ if (-not $txt.main.Substring(0, 200).Contains($anchor)) { throw "main.js closure
 $hooks = @(
   'try { window.__DSM = { route: penumbraRouteDashSearch, onLoad: _getOnLoadSearchQuery, loadText: _pnbDashLoadText,',
   '  get: function () { return { ds: _pnbDashSearch, key: _pnbDashAppliedKey, routed: _pnbDashRouted, retry: _pnbDashRetry }; },',
-  '  set: function (ds) { _pnbDashSearch = ds; _pnbDashAppliedKey = null; _pnbDashRouted = null; },',
+  # (2026-12-07) linkfix #14: a link's ?search= is for the first run of a load, and set() stands for a load. Nothing to do on a main.js without the flag.
+  '  set: function (ds) { _pnbDashSearch = ds; _pnbDashAppliedKey = null; _pnbDashRouted = null; if (typeof _pnbLinkSearchUsed !== "undefined") _pnbLinkSearchUsed = false; },',
   '  applied: function (v) { _flatSearchAppliedFor = v; },',
   '  tableless: _penumbraTablelessEmbed, overrides: function () { return _penumbraUrlOverrides; },',
   '  resv: function () { return [_DL_RESERVED_PARAMS.dsearch, _CMP_RESERVED_PARAMS.dsearch]; },',

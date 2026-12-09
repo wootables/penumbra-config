@@ -52,6 +52,14 @@
         var start = m.index + 1, end = code.indexOf('\n    }\n', start);
         return code.substring(start, end + 7);
     }
+    // (2026-12-07) linkfix: how a link's names and answers are read, and where they are held, are two parts of main.js. Each is lifted
+    // whole when the main.js under test has it, up to the line that names its end, and brings its own _pnbPromptStored / Write / Remove.
+    function grabPart(src, from, to) { var a = src.indexOf(from), b = (a < 0) ? -1 : src.indexOf(to, a); return (b < 0) ? '' : src.substring(a, b + 1); }
+    function linkParts(src) {
+        var s = grabPart(src, '\n    var _pnbLinkAnswers = ', '\n    // ---- (linkfix #10) the end of the answers held')
+            + grabPart(src, '\n    // ==== (2026-12-07, linkfix) The parameters of a link =', '\n    // ==== (linkfix) The end of the parameters of a link');
+        return s ? 'var _penumbraUrlOverrides = {};\nfunction _pnbDashHosted() { return false; }\nfunction getReportSubtitle() { return ""; }\nfunction getQuery() { return ""; }\nfunction getSnippet() { return ""; }\nfunction show_text() {}\nfunction updatePromptDisplay() {}\n' + s : '';
+    }
     var env;
     try {
         var names = ['escapeHtml', 'decodeHtmlEntities', 'stripWrappingQuotePair', 'resolveDynamicValues', 'resolveKeywordDate', 'resolveDynamicDate',
@@ -90,9 +98,10 @@
             'var _pnbPromptSqlPass = { n: 0, keys: new Set(), names: new Set() };\n' + 'var _pnbLsFullTold = false;\n' +   // what each prompt ran with (a const at the top of main.js's closure)
             // (2026-11-19, promptfix2 E8-E10/C10) the reserved-name list (closure vars) and the URL / label / default-mark helpers
             ((/\n    var _PNB_URL_RESERVED = [^;]*;\n/.exec(code) || [''])[0]) + ((/\n    var _pnbReservedWarned = [^\n]+\n/.exec(code) || [''])[0]) +
-            viewLinkLines +
+            viewLinkLines + linkParts(code) +
             names.map(grabFn).join('\n') +
-            '\nreturn { processPrompts: processPrompts, forced: _forceDefaultApplied };';
+            // (2026-12-07) linkfix #10: the answers of the last case's link are not this one's
+            '\nreturn { processPrompts: processPrompts, forced: _forceDefaultApplied, newVisit: function () { if (typeof _pnbLinkAnswers !== "undefined") Object.keys(_pnbLinkAnswers).forEach(function (k) { delete _pnbLinkAnswers[k]; }); } };';
         var dialogOpened = function () { return Promise.reject(new Error('a DIALOG opened - the case was not answered through the URL')); };
         env = new Function('penumbra_vars', 'renderReportSnippet', 'resolvePromptDateRange', 'showPromptDialog', src)(
             { shibboleth: {} }, function () { }, function () { return Promise.resolve(); }, dialogOpened);
@@ -106,6 +115,7 @@
     async function run(c) {
         try { localStorage.clear(); } catch (e) { }
         env.forced.clear();
+        env.newVisit();
         var qs = c.answers.map(function (a) { return encodeURIComponent(a[0]) + '=' + encodeURIComponent(a[1]); }).join('&');
         history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
         try { return await env.processPrompts(c.sql, c.mode === 'dialogs', true); }

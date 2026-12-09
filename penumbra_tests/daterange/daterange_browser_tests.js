@@ -58,6 +58,15 @@
         return m[0];
     }
 
+    // (2026-12-07) linkfix: how a link's names and answers are read, and where they are held, are two parts of main.js. Each is lifted
+    // whole when the main.js under test has it, up to the line that names its end, and brings its own _pnbPromptStored / Write / Remove.
+    function grabPart(src, from, to) { var a = src.indexOf(from), b = (a < 0) ? -1 : src.indexOf(to, a); return (b < 0) ? '' : src.substring(a, b + 1); }
+    function linkParts(src) {
+        var s = grabPart(src, '\n    var _pnbLinkAnswers = ', '\n    // ---- (linkfix #10) the end of the answers held')
+            + grabPart(src, '\n    // ==== (2026-12-07, linkfix) The parameters of a link =', '\n    // ==== (linkfix) The end of the parameters of a link');
+        return s ? 'var _penumbraUrlOverrides = {};\nfunction _pnbDashHosted() { return false; }\nfunction getReportSubtitle() { return ""; }\n' + s : '';
+    }
+
     var env;
     try {
         var names = [
@@ -106,10 +115,13 @@
             + 'var _pnbLsFullTold = false;\n'   // _pnbLsSet's once-per-page flag (tabsync)
             // (2026-11-19, promptfix2 E8-E10/C10) the reserved-name list (closure vars) and the URL / label / default-mark helpers
             + ((/\n    var _PNB_URL_RESERVED = [^;]*;\n/.exec(code) || [''])[0]) + ((/\n    var _pnbReservedWarned = [^\n]+\n/.exec(code) || [''])[0])
+            + linkParts(code)
             + names.map(grabFn).join('\n')
             + '\nreturn {'
             + names.map(function (n) { return n + ':' + n; }).join(',')
             + ', _forceDefaultApplied: _forceDefaultApplied, _promptRangeCache: _promptRangeCache'
+            // (2026-12-07) linkfix #10: a link's answer is held for the visit, not stored. held: an answer as the page reads it, newVisit: none held
+            + ', held: function (k) { return _pnbPromptStored(k); }, newVisit: function () { if (typeof _pnbLinkAnswers !== "undefined") Object.keys(_pnbLinkAnswers).forEach(function (k) { delete _pnbLinkAnswers[k]; }); }'
             + ', getResolved: function () { return allResolvedPrompts; } };';
 
         // The stubs main.js would otherwise supply. `calls` records what the
@@ -141,7 +153,7 @@
 
     function lit(m) { return m.format('DD-MMM-YY').toUpperCase(); }
     function setUrl(q) { history.replaceState(null, '', location.pathname + (q ? '?' + q : '')); }
-    function clearAll() { localStorage.clear(); env._forceDefaultApplied.clear(); env._promptRangeCache.clear(); setUrl(''); }
+    function clearAll() { localStorage.clear(); env.newVisit(); env._forceDefaultApplied.clear(); env._promptRangeCache.clear(); setUrl(''); }
     // Writes the binds back into the template as quoted literals - the SQL the
     // database finally sees, and the form the two PHP engines emit directly.
     function inline(res) {
@@ -151,7 +163,7 @@
         });
     }
     function stored(tag) {
-        var s = localStorage.getItem(env.getPromptStorageKey(tag));
+        var s = env.held(env.getPromptStorageKey(tag));
         return s ? JSON.parse(s) : null;
     }
     async function run(sql, showPrompts, secure) {
@@ -252,7 +264,7 @@
             check('a ROLLING URL answer is sent resolved...', res.params,
                 [lit(moment().subtract(1, 'month').startOf('month')), lit(moment().subtract(1, 'month').endOf('month'))]);
             var st = stored(T);
-            check('...and STORED RAW, labelled - not two dates frozen today', [st.value, st.display],
+            check('...and HELD RAW, labelled - not two dates frozen today', [st.value, st.display],
                 ['first day of last month..last day of last month', 'Last month']);
 
             clearAll(); setUrl('awd=30-JUN-26..01-JUL-25');

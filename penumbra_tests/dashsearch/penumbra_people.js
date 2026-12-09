@@ -6,6 +6,7 @@
  *   main.js               the Email dialog's To, the Scheduler's Recipients, the Save dialog's Access List, @mentions in notes
  *   penumbra_dashboard.js a dashboard's access list
  *   penumbra_repository.js  a report's new owner
+ *   penumbra_bulkset.js   the access list of Bulk settings
  *   grants_admin.php, tags_admin.php
  * Change it here and every one of them follows.
  *

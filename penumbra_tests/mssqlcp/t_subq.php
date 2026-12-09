@@ -20,7 +20,8 @@ $HELPERS = array('PenumbraClobBind', 'extractSubqueryTags', 'penumbraTagCloseAt'
     'penumbraOracleLiteralBody', 'penumbraUtf8SafeCut', 'penumbraBuildOracleJsonRowset', 'resolveParamDateExpression');
 foreach (array('penumbraOracleDateLiteral', 'penumbraOracleRRYear', 'penumbraDateRangeParseEnd') as $f) { if (pnb_has_def($SL, $f)) $HELPERS[] = $f; }
 $sd = pnb_lift_defs($SL, $HELPERS); $bd = pnb_lift_defs($LIVE . 'shared_logic.php', $HELPERS);
-$changed = array(); foreach ($HELPERS as $h) { if (!isset($sd[$h]) || !isset($bd[$h]) || $sd[$h] !== $bd[$h]) $changed[] = $h; }
+// (2026-12-07) linkfix #9 changed resolveParamDateExpression for the YYYY-MM-DD answer of a type=date prompt, after that base; nothing here asks one
+$changed = array(); foreach (array_diff($HELPERS, array('resolveParamDateExpression')) as $h) { if (!isset($sd[$h]) || !isset($bd[$h]) || $sd[$h] !== $bd[$h]) $changed[] = $h; }
 ok(!$changed, 'every helper executeSubqueryLogic calls is the same in stage and base (only executeSubqueryLogic differs)', $changed);
 pnb_lift_load($SL, $HELPERS);
 pnb_lift_load($SL, array('executeSubqueryLogic'));

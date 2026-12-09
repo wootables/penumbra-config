@@ -81,7 +81,7 @@
         eq('T6 splitTags: post-award is POST_AWARD; a name no tag can have stays as typed', C.splitTags('post-award, 9x;POST_AWARD'), ['POST_AWARD', '9X']);
 
         // ---------------- S: state edits ("absent means default")
-        var s0 = F.baseState, s0copy = JSON.stringify(s0);
+        var s0 = $.extend({}, F.baseState, { density: 'compact' }), s0copy = JSON.stringify(s0);
         var s1 = C.applyState(s0, { theme: { mode: 'set', value: 'theme-dark-blue' }, density: { mode: 'clear' }, rowsPerPage: { mode: 'set', value: 500 },
             rowExpandDefault: 'on', resolverLinksDefault: 'off', sort: 'clear' });   // resolverLinksDefault: not an edit any more (ignored)
         eq('S1 theme set', s1.theme, 'theme-dark-blue');
@@ -103,7 +103,7 @@
         // A View Option the app has and this dialog does not know is red here: it goes into VIEW_OPTS, or into VIEW_NOT_HERE with the reason
         var VO = W._PNB_SC_VO, mine = { headerLayout: 'Header layout' };
         (C.VIEW_OPTS || []).forEach(function (o) { mine[o.key] = o.label; });
-        (C.VIEW_NOT_HERE || []).forEach(function (k) { mine[k] = VO[k] || 'NOT IN MAIN.JS'; });
+        (C.VIEW_NOT_HERE || []).forEach(function (k) { if (k !== 'cards') { mine[k] = VO[k] || 'NOT IN MAIN.JS'; } });   // cards has no name there; S31 knows it
         eq('S13 every View Option of the app is offered here under its name, or left out on purpose (main.js _PNB_SC_VO)', sortKeys(mine), sortKeys(VO));
         eq('S14 ...in the order of the View Options tab (index.php)', C.VIEW_OPTS.map(function (o) { return o.label; }), W.cards.filter(function (c) { return c !== VO.journalEnabled; }));
         var he = function (stored, v) { return C.applyState({ viewOptions: stored === undefined ? {} : { hideEmptyCols: stored } }, { view: { hideEmptyCols: v } }).viewOptions; };
@@ -124,6 +124,35 @@
         window.PENUMBRA_THEME_ALIASES = { 'theme-charcoal-gold': 'theme-graphite-brass' };
         var th = function (v) { return C.applyState({ theme: 'theme-charcoal-gold' }, { theme: { mode: 'set', value: v } }).theme; };
         eq('S22 a retired theme id is the theme that took its place: no change to that one', [th('theme-graphite-brass'), th('theme-default')], ['theme-charcoal-gold', 'theme-default']);
+
+        // A report that has it already is left as it was stored (2026-12-08, bulksync2)
+        var SET = function (v) { return { mode: 'set', value: v }; }, CLEAR = { mode: 'clear' };
+        var look = function (stored, theme, density) { return C.applyState(stored, { theme: theme, density: density }); };
+        var light = { theme: 'theme-default', density: 'standard' }, dark = { theme: 'theme-dark-blue', density: 'compact' };
+        eq('S23 no stored theme is Default Light and no stored density Standard: set to those, or cleared, a report stays as it is',
+            [look({}, SET(light.theme), SET(light.density)), look({}, CLEAR, CLEAR), look(light, SET(light.theme), SET(light.density)), look(light, CLEAR, CLEAR)], [{}, {}, light, light]);
+        eq('S24 ...and others are set, or cleared', [look({}, SET(dark.theme), SET(dark.density)), look(light, SET(dark.theme), SET(dark.density)), look(dark, SET(light.theme), SET(light.density)), look(dark, CLEAR, CLEAR)],
+            [dark, dark, light, {}]);
+        var one = { colIdentifier: 'AMT', direction: 'desc' };
+        eq('S25 Default sort: cleared where there is one (the server takes a list with keys for one too), and left as it is where there is none',
+            [[one], { 0: one }, [], {}, null, undefined].map(function (v) { return C.applyState({ sortCriteria: v }, { sort: 'clear' }); }),
+            [{ sortCriteria: [] }, { sortCriteria: [] }, { sortCriteria: [] }, { sortCriteria: {} }, { sortCriteria: null }, {}]);
+
+        // What the app has and this dialog does not know is red here, as a View Option is in S13: a choice goes into its list, a
+        // setting into STATE_FIELDS (with a row in the form) or into STATE_NOT_HERE with the reason
+        var pairs = function (list) { return (list || []).map(function (o) { return [o.id, o.label]; }); };
+        eq('S26 Rows / page: the choices under the table (index.php), in the Save dialog\'s words', pairs(C.ROWS_PER_PAGE), W.rows.map(function (v) { return [v, W._pnbLookRowsWord(v)]; }));
+        eq('S27 Density: the choices of the app (main.js _spDensityLabels)', pairs(C.DENSITIES), Object.keys(W._spDensityLabels).map(function (k) { return [k, W._spDensityLabels[k]]; }));
+        eq('S28 Header layout: the choices of the View Options tab (index.php)', pairs(C.HEADER_LAYOUTS), W.layouts);
+        eq('S29 a report without a theme or a density has what main.js gives it', [[(C.LOOK_DEFAULT || {}).theme], [(C.LOOK_DEFAULT || {}).density]], [W.none.theme, W.none.density]);
+        var apart = function (here, app) {
+            var not = function (list) { return function (k, i, all) { return list.indexOf(k) < 0 || all.indexOf(k) !== i; }; };
+            return { 'in the app only': app.filter(function (k) { return here.indexOf(k) < 0; }), 'here only, or twice': here.filter(not(app)) };
+        };
+        var names = function (list) { return (list || []).map(function (o) { return o.key; }); };
+        eq('S30 every setting a save writes is offered here, or left out on purpose (main.js buildStateObject, _PNB_SC_KEYS)',
+            apart(names(C.STATE_FIELDS).concat(C.STATE_NOT_HERE || [], ['reportTitle', 'viewOptions']), W.saved.concat(Object.keys(W._PNB_SC_KEYS))), apart([], []));
+        eq('S31 ...and so is every View Option it writes', apart(names(C.VIEW_OPTS).concat(C.VIEW_NOT_HERE || [], ['headerLayout']), W.savedView), apart([], []));
 
         // ---------------- G: password gates
         var scanOk = { snaps: true, tasks: true };
@@ -316,6 +345,18 @@
         eq('P75 ...and not without one', p.warnings, []);
         p = await C.planReport(withState({ theme: 'theme-charcoal-gold' }), ctx0({ theme: { mode: 'set', value: 'theme-default' } }, { themeLabels: { 'theme-default': 'Default Light', 'theme-graphite-brass': 'Graphite & Brass' } }));
         eq('P76 a retired theme is named as the theme that took its place', say(p), ['Theme: Graphite & Brass > Default Light']);
+        var bare = $.extend({}, F.baseState);
+        delete bare.theme; delete bare.density; delete bare.sortCriteria;
+        bare = F.plain({ state_data: JSON.stringify(bare) });
+        var idle = [[bare, { theme: SET('theme-default'), density: SET('standard'), sort: 'clear' }], [bare, { theme: CLEAR, density: CLEAR }], [F.plain(), { theme: CLEAR, density: CLEAR }], [withState({ sortCriteria: [] }), { sort: 'clear' }]], got = [];
+        for (var i = 0; i < idle.length; i++) { p = await C.planReport(idle[i][0], ctx0(idle[i][1])); got.push([p.status, say(p)]); }
+        eq('P77 a report that has it already is not saved', got, idle.map(function () { return ['same', []]; }));
+        got = [];
+        for (var j = 0; j < 2; j++) { p = await C.planReport(j ? bare : withState({ theme: 'theme-dark-blue', density: 'compact' }), ctx0(j ? { density: SET('compact'), theme: SET('theme-dark-blue') } : { theme: CLEAR, density: CLEAR })); got.push(say(p)); }
+        eq('P78 the preview names the default, cleared to or not stored', got, [['Theme: Dark Blue > Default Light', 'Density: Compact > Standard'], ['Theme: Default Light > Dark Blue', 'Density: Standard > Compact']]);
+        got = [];
+        for (var n = 0; n < 2; n++) { p = await C.planReport(withState({ sortCriteria: n ? { 0: one, 1: one } : [one] }), ctx0({ sort: 'clear' })); got.push(say(p)); }
+        eq('P79 ...and the sort it clears', got, [['Default sort: 1-column sort > none'], ['Default sort: 2-column sort > none']]);
         var realThemes = window.PENUMBRA_THEMES;
         window.PENUMBRA_THEMES = { 'theme-graphite-brass': { label: 'Graphite & Brass' } };
         eq('C1 the report card and the list of reports name a theme as the pickers do (penumbra_repository.js dTheme)', ['theme-charcoal-gold', 'theme-graphite-brass', 'theme-of-nobody', 'theme-default', ''].map(function (t) { return W.dTheme({ theme: t }); }),
@@ -374,6 +415,7 @@
         await dialogSweepTests();
         await accessBoxTests();
         await escapeTests();
+        await leaveTests();
         // ---------------- E: the read failing (2026-10-21)
         await readFailTests();
         return R;
@@ -428,8 +470,8 @@
         { value: 'jdoe@ncsu.edu', username: 'jdoe', name: 'Jane Doe', fname: 'Jane', lname: 'Doe', dept: 'Physics', title: 'Professor', active: 1 },
         { value: 'rroe@ncsu.edu', username: 'rroe', name: 'Rick Roe', fname: 'Rick', lname: 'Roe', dept: 'Chemistry', title: '', active: 1 }
     ];
-    // Mock $.ajax: bulk_settings_read.php returns fixtures (o.reports, after o.readMs), save_server_state.php records, and the
-    // directory (get_email_recipients.php, which penumbra_people.js asks) knows PEOPLE and answers after o.dirMs.
+    // Mock $.ajax: bulk_settings_read.php returns fixtures (o.reports, after o.readMs), save_server_state.php records (and answers
+    // after o.saveMs), and the directory (get_email_recipients.php, which penumbra_people.js asks) knows PEOPLE and answers after o.dirMs.
     function installAjax(saveResponder, o) {
         o = o || {};
         var calls = [], F = fixtures();
@@ -456,7 +498,7 @@
                     var r = saveResponder(body);
                     if (r.status === 200) { d.resolve(r.json); } else { d.reject({ status: r.status, responseJSON: r.json }); }
                 }
-            }, (dir ? o.dirMs : read ? o.readMs : 0) || 5);
+            }, (dir ? o.dirMs : read ? o.readMs : o.saveMs) || 5);
             p.abort = function () { call.aborted = true; clearTimeout(t); d.reject({ status: 0, statusText: 'abort' }); };
             return p;
         };
@@ -490,6 +532,7 @@
         ok('D3b no Deep Link Vendor Codes row (set per column since 10-13)', !$d.find('.pbs-mode[data-field="resolverLinksDefault"]').length && !/Deep link/i.test($d.text()));
         eq('D3c a row for every View Option, named as in the tab', $d.find('.pbs-viewgrid .pbs-label-text').map(function () { return $(this).text(); }).get(),
             W.cards.filter(function (c) { return c !== 'Report Journal'; }).concat(['Header layout']));
+        eq('D3d Hide Empty Columns: what counts as empty, as in the tab (index.php)', $d.find('.pbs-mode[data-field="view:hideEmptyCols"] option').map(function () { return this.value; }).get(), [''].concat(W.emptyCols, ['off']));
         eq('D4b a protected one among them: how many, and what needs its password', $d.find('#pbsHint-curpw').text(), '1 of the 3 reports has a password. Anything but the access list and the tags can only change with it.');
         ok('D4 protected selection shows the current-password row', !$d.find('.pbs-curpw-row').prop('hidden'));
 
@@ -632,10 +675,10 @@
         eq('B14 all of them stay ticked (two failed or not attempted, the protected one skipped)', done && done.keepTicked.slice().sort(), ['awards26', 'locked', 'second']);
     }
 
-    // A dialog up over the three fixture reports (or o.reports), and hands on it
+    // A dialog up over the three fixture reports (or o.reports), and hands on it; o.save answers the saves
     async function up(o) {
         var h = { confirms: [], answer: true, docEsc: 0 };
-        h.calls = installAjax(function () { return { status: 200, json: { success: true } }; }, o);
+        h.calls = installAjax((o && o.save) || function () { return { status: 200, json: { success: true } }; }, o);
         window.confirm = function (m) { h.confirms.push(String(m)); return h.answer; };
         $(document).off('keydown.bsup').on('keydown.bsup', function (e) { if (e.key === 'Escape') { h.docEsc++; } });
         window.PenumbraBulkSet.open({ targets: ((o && o.reports) || [1, 2, 3]).map(function (x, i) { return { numericId: 11 + i }; }) });
@@ -814,6 +857,32 @@
         try { window.PenumbraBulkSet.open({ targets: [{ numericId: 11 }] }); } catch (e) { said.push(String(e)); }
         window.PenumbraPeople = helper; window.alert = realAlert;
         ok('K15 a page without the people helper: asks for a reload and opens nothing', said.length === 1 && /Reload it/.test(said[0]) && !$('.pbs-overlay').length, said);
+    }
+
+    // Leaving the page while reports are being saved (2026-12-08, bulksync2)
+    async function leaveTests() {
+        // what the browser sends before a page goes: it asks when a listener holds that up
+        var asks = function () { var e = document.createEvent('BeforeUnloadEvent'); e.initEvent('beforeunload', false, true); window.dispatchEvent(e); return e.defaultPrevented; };
+        var run = async function (save) {
+            var h = await up({ saveMs: 120, save: save }), seen = [];
+            var saves = function () { return h.calls.filter(function (c) { return c.url === 'save_server_state.php'; }).length; };
+            h.mode('rowsPerPage', 'set');
+            h.$d.find('.pbs-row[data-row="rowsPerPage"] .pbs-value').val('500');
+            seen.push('form ' + asks());
+            await h.preview();
+            seen.push('preview ' + asks());
+            h.$d.find('.pbs-apply-btn').trigger('click');
+            await wait(function () { return saves() === 1; });
+            seen.push('save 1 ' + asks());
+            await wait(function () { return saves() === 2 || !h.$d.find('.pbs-close-btn').prop('hidden'); });
+            if (saves() === 2) { seen.push('save 2 ' + asks()); }
+            await wait(function () { return !h.$d.find('.pbs-close-btn').prop('hidden'); });
+            seen.push('done ' + asks());
+            h.$d.find('.pbs-close-btn').trigger('click');
+            return seen;
+        };
+        eq('R1 the browser asks before the page is left while reports are being saved, and at no other time', await run(), ['form false', 'preview false', 'save 1 true', 'save 2 true', 'done false']);
+        eq('R2 ...nor after a run that was stopped by a sign-out', await run(function () { return { status: 403, json: {} }; }), ['form false', 'preview false', 'save 1 true', 'done false']);
     }
 
     window.__run = function () { return run().catch(function (e) { R.push({ id: 'Z fatal', ok: false, info: String(e && e.stack || e) }); return R; }); };
