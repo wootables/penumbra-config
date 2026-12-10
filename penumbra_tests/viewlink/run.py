@@ -239,7 +239,7 @@ MUTANTS = {
     'm-nogo': ([('main', "            if (gst) { v.go = gst.go; if (gst.ga) v.ga = true; if (gst.gb) v.gb = gst.gb; if (gst.gt) v.gt = gst.gt; }", "            if (gst) { }")], ['L-ggsA-carriesOpen', 'L-ggsB-rtOpen'], ['ggsA', 'ggsB']),
     'm-nostackapply': ([('main', "                else if (vlg.go || vlg.ga || vlg.gb || vlg.gt) setTimeout(function () { _pnbViewLinkStackTo(vlg); }, 300);\n", "")], ['L-vcmpT-rtOpen'], ['vcmpS', 'vcmpT']),
     # (round 3) a link's calculated columns never handed to the calc module
-    'm-noccapply': ([('main', "                    window.PenumbraCalc.fromState(_pnbViewLink.cc, 'state');\n", "")], ['L-vccB-calcApplied'], ['vccA', 'vccB']),
+    'm-noccapply': ([('main', "        if (_pnbViewLink && _pnbViewLink.cc) window.PenumbraCalc.fromState(_pnbViewLink.cc, 'state');\n", "")], ['L-vccB-calcApplied'], ['vccA', 'vccB']),
     # the report's own calculated columns repeated in the link
     'm-ccdupe': ([('main', "return x && !rep[_pnbViewCalcKey(x)];", "return !!x;")], ['L-vccA-reportNotRepeated'], ['vccA']),
     # (p2 sweep) a formula's "<letter" spaced; the key counts the format

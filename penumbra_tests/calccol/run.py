@@ -197,7 +197,7 @@ MUTANTS = {
     'm-ingest': ([('main', "                        try { data = window.PenumbraCalc.applyRows(data) || data; } catch (_calcErr) { console.warn('calculated columns:', _calcErr); }\r\n", "")],
                  ['L-curl-halfShown', 'L-cstate-stateShown'], ['curl', 'cstate']),
     'm-visible': ([('main', '                                    if (d.groups && d.hide) visibleColumnsSet.delete(raw); else visibleColumnsSet.add(raw);\r\n', '                                    if (d.groups && d.hide) visibleColumnsSet.delete(raw);\r\n')], ['L-curl-halfShown', 'L-cstate-stateShown'], ['curl', 'cstate']),
-    'm-state': ([('main', "                    window.PenumbraCalc.fromState(decodedState.calcColumns, penumbra_vars.preloadedState ? 'report' : 'state');\r\n", "")], ['L-cstate-stateShown'], ['cstate']),
+    'm-state': ([('main', "        if (Array.isArray(st.calcColumns)) window.PenumbraCalc.fromState(st.calcColumns, penumbra_vars.preloadedState ? 'report' : 'state');\r\n", "")], ['L-cstate-stateShown'], ['cstate']),
     'm-bso': ([('main', "            if (_calc.length) state.calcColumns = _calc;\r\n", "")], ['L-cstate-viewStateCarries'], ['cstate']),
     'e-chiprefresh': ([('calc', "        if (t.closest('#pnbCalcCols code, #pnbCalcAdjTok')) { setTimeout(preview, 0); return; }   // main.js puts it at the cursor\n", "")], ['L-cadd-preview'], ['cadd']),
     'e-chipfield': ([('calc', "<textarea id=\"pnbCalcFormula\" class=\"pnb-tpl-field\" spellcheck", "<textarea id=\"pnbCalcFormula\" spellcheck")], ['L-cadd-chips'], ['cadd']),

@@ -114,15 +114,18 @@ case('ans-bad-own', 'id=lrfix', [('mine', False, MINE, {'chips': ['Pick a colleg
 case('ans-part', 'id=lrfix&colleges=Sciences,99', [('asked', True, None, {'askNote': rx('"99" is not one of the choices'), 'askHas': '11'}), ('ok', True, 'LK.press("ok")', {'chips': ['Colleges: Sciences'], 'runs': 1})], state=sql(MUL))
 case('ans-union', 'id=lrfix&College=Physics', [('once', True, '(async () => { await LK.type("14"); await LK.press("ok"); })()', {'ask': None, 'chips': ['Pick a college: Engineering'], 'runs': 1})],
      state={'query': sql(COL)['query'] + ' UNION ' + sql(COL)['query']})
-case('ans-forced', 'id=lrfix&College=99', [('default', True, None, {'chips': ['Pick a college: 11'], 'ask': None, 'runs': 1}), ('why', True, NOTE, rx(r"This link's College=99 was not used: .*The report's own answer was used\."))],
+# (linkfix3) ...asked too where the report has an answer of its own, which Cancel takes; a hidden question takes it at once and says so
+case('ans-forced', 'id=lrfix&College=99', [('asked', 3, None, {'askNote': rx('could not be used: "99" is not one of the choices'), 'askHas': '11', 'runs': 0}), ('default', False, 'LK.press("cancel")', {'chips': ['Pick a college: 11'], 'ask': None, 'runs': 1})],
      state=sql(COL.replace('type=select', 'type=select; forcedefault=11')))
+case('ans-forced-hidden', 'id=lrfix&College=99', [('default', False, None, {'ask': None, 'runs': 1}), ('why', False, NOTE, rx(r"This link's College=99 was not used: .*The report's own answer was used\."))],
+     state=sql(COL.replace('type=select', 'type=select; hidden; forcedefault=11')))
 case('ans-hidden', 'id=lrfix&College=99', [('error', True, None, {'err': rx(r'(?i)College'), 'runs': 0, 'ask': None})], state=sql(COL.replace('type=select', 'type=select; hidden')))
 case('ans-frame', 'id=lrfix&College=99', [('error', True, None, {'err': rx(r'"99" is not one of its choices: 11 \(Sciences\), 12 \(Design\), 14 \(Engineering\)'), 'runs': 0, 'ask': None})], state=sql(COL), body='embed-view')
 case('ans-yes', 'id=lrfix&closed=yes', [('value', True, None, {'chips': ['Closed ones too: Include [link]'], 'ask': None}), ('sent', True, V('JSON.stringify(LK.sent())'), rx(r'"1"|\b1\b'))], state=sql(YN))
 case('ans-yes-label', 'id=lrfix&closed=leave%20out', [('value', True, None, {'chips': ['Closed ones too: Leave out [link]'], 'ask': None})], state=sql(YN))
 case('ans-yes-bad', 'id=lrfix&closed=maybe', [('asked', True, None, {'askNote': rx('"maybe" is not one of the choices'), 'ask': rx('Closed ones too')})], state=sql(YN))
 case('ans-text', 'id=lrfix&person=O%27Brien%20%26%20Co', [('asis', False, None, {'chips': ["Who: O'Brien & Co [link]"], 'ask': None})], state=sql(TXT))
-case('ans-empty', 'id=lrfix&person=', [('asis', False, None, {'ask': None, 'runs': 1})], state=sql(TXT))
+case('ans-empty', 'id=lrfix&person=', [('asked', 3, None, {'ask': rx('Who'), 'askNote': None, 'runs': 0})], state=sql(TXT))   # (linkfix3 #13) more in cases_two.py
 
 # ---- 9. dates ------------------------------------------------------------------------------------------------------------------------
 case('date-iso', 'id=lrfix&from_date=2023-07-01', [('picker', True, None, {'chips': ['Starts on: 01-JUL-23 [link]'], 'addr': '?id=lrfix&from_date=01-JUL-23', 'ask': None}), ('sent', True, V('JSON.stringify(LK.sent())'), rx('01-JUL-23'))], state=sql(DAT))
@@ -134,8 +137,8 @@ case('date-none', 'id=lrfix&from_date=soon', [('asked', True, None, {'askNote': 
 
 # ...a link's answer that is no date, where the report's own is the first date of the data
 MIN = '[PROMPT; name=from_date; type=date; message=Starts on; autofill=LR_FIXTURE.V_DATE; forcedefault=min]'
-case('date-min', 'id=lrfix&from_date=soon', [('own', True, None, {'chips': ['Starts on: 01-JUL-19'], 'ask': None, 'runs': 1}), ('sent', True, V('JSON.stringify(LK.sent())'), rx('01-JUL-19')),
-                                             ('why', True, NOTE, rx(r'^This link\'s from_date=soon was not used: "soon" is not a date\..*The report\'s own answer was used\.'))], state=sql(MIN), range={'min': '2019-07-01', 'max': '2026-06-30'})
+case('date-min', 'id=lrfix&from_date=soon', [('asked', 3, None, {'askNote': rx('"soon" is not a date'), 'askHas': '01-JUL-19', 'runs': 0}), ('own', False, 'LK.press("cancel")', {'chips': ['Starts on: 01-JUL-19'], 'ask': None, 'runs': 1}),
+                                             ('sent', False, V('JSON.stringify(LK.sent())'), rx('01-JUL-19'))], state=sql(MIN), range={'min': '2019-07-01', 'max': '2026-06-30'})
 case('date-min-own', 'id=lrfix', [('own', False, None, {'chips': ['Starts on: 01-JUL-19'], 'ask': None, 'runs': 1})], state=sql(MIN), range={'min': '2019-07-01', 'max': '2026-06-30'})
 
 # ---- 2. a save leaves out what the link set ---------------------------------------------------------------------------------------------
@@ -358,3 +361,5 @@ TILE = '''(async () => {
   return { rows: f.contentWindow.LK.state().shown, notes: (await f.contentWindow.LK.note(4000)).length }; })()'''
 case('tile', 'id=lrfix', [('quiet', False, V(TILE % 'dashboard%205'), {'rows': 60, 'notes': 0})])
 case('tile-not', 'id=lrfix', [('said', True, V(TILE % 'mail'), {'rows': 60, 'notes': 1})])
+
+import cases_two, cases_three   # the second round's cases (linkfix3), in the same lists

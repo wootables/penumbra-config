@@ -92,8 +92,10 @@ case('hid-nokept', 'reader', [('every', False, None, every(N, kept=None)),
                               # the Rows list moved by a script (a snippet, an old bookmarklet): no pager to page with, and nothing kept
                               ('moved', True, 'PVT.rows("25")', every(N, kept=None))], state=st(SAVED25, OFF))
 case('hid-moved-kept', 'noadm', [('moved', True, 'PVT.rows("25")', every(N, kept='10'))], state=st(SAVED25, OFF), ls=kept('10'))
-case('hid-urlrows', 'reader', [('every', False, None, every(N))], state=st(SAVED25, OFF), qs='&rows=10')
-case('hid-link', 'reader', [('every', False, None, every(N))], state=st(SAVED25, OFF), qs='&view=' + tok({'v': 1, 'm': 'flat', 'o': 'none', 'r': '25', 'pg': 2}))
+# (2026-12-08, linkfix3 #9) a link's own rows per page count there too, and the pager shows for that visit: until then they did nothing and said nothing
+case('hid-urlrows', 'reader', [('counts', False, None, paged(N, 10, '10', info='Page 1 of 6', kept=None)),
+                               ('plain', False, ('open', {'role': 'reader', 'n': N, 'state': st(SAVED25, OFF)}, ''), every(N, kept=None))], state=st(SAVED25, OFF), qs='&rows=10')
+case('hid-link', 'reader', [('counts', False, None, paged(N, 25, '25', info='Page 2 of 3', kept=None))], state=st(SAVED25, OFF), qs='&view=' + tok({'v': 1, 'm': 'flat', 'o': 'none', 'r': '25', 'pg': 2}))
 # not erased: the author shows the pager again and the pick counts again
 case('hid-back', 'reader', [('closed', True, None, every(N, kept='10')),
                             ('open', False, ('open', {'role': 'reader', 'n': N, 'state': SAVED25}, ''), paged(N, 10, '10', info='Page 1 of 6', kept='10'))], state=st(SAVED25, OFF), ls=kept('10'))
@@ -260,7 +262,7 @@ MUTANTS = {
     'never-closed': ([(MAIN, 'return !!window._penumbraHidePagination && (!penumbra_vars.isAdmin || !!isNoAdmView);', 'return false;')], ['hid-kept-reader.every', 'hid-group.noPerGroup', 'hid-snap-reader.every', 'qa-reader-hid.next']),
     'move': ([(MAIN, "        if (_pgShut) $(this).val('all');\r\n", '')], ['hid-nokept.moved']),
     'movestore': ([(MAIN, '&& !_pnbViewLink && !_pgShut) {', '&& !_pnbViewLink) {')], ['hid-nokept.moved', 'hid-moved-kept.moved']),
-    'keepview': ([(MAIN, 'var rpp = (_pnbPagerClosed() || (_pnbRowsCap && !_pnbViewLink.r)) ? null', 'var rpp = (_pnbRowsCap && !_pnbViewLink.r) ? null')], ['hid-keepview.untouched']),
+    'keepview': ([(MAIN, 'var rpp = (_pnbPagerClosed(true) || (_pnbRowsCap && !_pnbViewLink.r)) ? null', 'var rpp = (_pnbRowsCap && !_pnbViewLink.r) ? null')], ['hid-keepview.untouched']),
     'reset': ([(MAIN, 'drop(REPORT_PREFS_KEY, !_pnbPagerClosed());', 'drop(REPORT_PREFS_KEY, true);')], ['hid-reset.untouched']),
     'snap': ([(MAIN, 'if (_penumbraUrlOverrides && _penumbraUrlOverrides.snap && _pnbPagerClosed()) {', 'if (false) {')], ['hid-snap-reader.every', 'hid-snap-noadm.every']),
     'pergroup': ([(GCAP, " || !!(hm && typeof hm.pagerClosed === 'function' && hm.pagerClosed())", '')], ['hid-group.noPerGroup']),

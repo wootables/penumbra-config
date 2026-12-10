@@ -87,6 +87,8 @@
         ['_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment'].forEach(function (n) { if (has(n)) names.push(n); });
         // (2026-11-28) tabsync d92ef51 (2026-11-27): prompt answers are saved through _pnbLsSet (a full store cannot throw); lifted when present.
         if (has('_pnbLsSet')) names.push('_pnbLsSet');
+        // (2026-12-08) linkfix3 #1 #4: a link's range is put together again, and its choices are found without accents; lifted when present.
+        ['penumbraJoinDateRange', '_pnbFoldWalk', '_pnbFoldLow', '_pnbFold'].forEach(function (n) { if (has(n)) names.push(n); });
         var viewLinkLines = ['_pnbViewPromptReset', '_pnbPromptStored', '_pnbPromptWrite', '_pnbPromptRemove'].map(function (n) {
             var m1 = new RegExp(BS + 'n    function ' + n + BS + '([^' + BS + 'n]*' + BS + '}' + BS + 'n').exec(code);
             return m1 ? m1[0] : '';
@@ -98,6 +100,7 @@
             'var _pnbPromptSqlPass = { n: 0, keys: new Set(), names: new Set() };\n' + 'var _pnbLsFullTold = false;\n' +   // what each prompt ran with (a const at the top of main.js's closure)
             // (2026-11-19, promptfix2 E8-E10/C10) the reserved-name list (closure vars) and the URL / label / default-mark helpers
             ((/\n    var _PNB_URL_RESERVED = [^;]*;\n/.exec(code) || [''])[0]) + ((/\n    var _pnbReservedWarned = [^\n]+\n/.exec(code) || [''])[0]) +
+            ((/\n    var _PNB_FOLD_PAIRS = [^\n]*\n/.exec(code) || [''])[0]) + 'var _pnbFoldMap = null;\n' +
             viewLinkLines + linkParts(code) +
             names.map(grabFn).join('\n') +
             // (2026-12-07) linkfix #10: the answers of the last case's link are not this one's

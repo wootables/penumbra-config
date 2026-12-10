@@ -108,7 +108,7 @@ MUTANTS = {
     # 'j-hint' retired 2026-11-16 (savechg C): the collapsed hint it counted went with Last Stop Changes
     'j-keepmine': ([('calc', "            if (!mine.some(function (x) { return x.name === d.name; })) mine.push(plain(d));\n", "")], ['L-rsave-untickedKept'], ['rsave']),
     # main.js (CRLF)
-    'm-src': ([('main', "window.PenumbraCalc.fromState(decodedState.calcColumns, penumbra_vars.preloadedState ? 'report' : 'state');", "window.PenumbraCalc.fromState(decodedState.calcColumns);")],
+    'm-src': ([('main', "window.PenumbraCalc.fromState(st.calcColumns, penumbra_vars.preloadedState ? 'report' : 'state');", "window.PenumbraCalc.fromState(st.calcColumns);")],
               ['L-rload-source'], ['rload']),
     'm-savedto': ([('main', "            if (window.PenumbraCalc && window.PenumbraCalc.savedToReport) {\r\n", "            if (false) {\r\n")], ['L-rsave-nowReport'], ['rsave']),
     'm-opencall': ([('main', "        if (window.PenumbraCalc && window.PenumbraCalc.renderSaveList) window.PenumbraCalc.renderSaveList();\r\n", "")], ['S-openCall'], []),

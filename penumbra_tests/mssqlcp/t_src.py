@@ -84,8 +84,14 @@ ok(db.count('$infoEdConn = penumbraNewMssqlOdbc($infoed_dsn, ') == 1, 'connectIn
 ok(db.count('$infoEdConn = new PDO($infoed_sqlsrv_dsn, $infoed_db_user, $infoed_db_pass, $sqlsrv_options);') == 1, 'connectInfoEd: the pdo_sqlsrv rung unchanged (UTF-16 already: LEN(\'é\') = 1 there)')
 ok('function penumbraNewMssqlOdbc(' in db and db.index('function penumbraNewMssqlOdbc(') < db.index('function connectPins()'),
    'the block sits before connectPins')
-ok(sorted(re.findall(r'new PDO\((\$\w+)', db)) == ['$dsn', '$infoed_sqlsrv_dsn'],
-   'db_connection.php builds a plain PDO only for pdo_sqlsrv and behind the off switch', re.findall(r'new PDO\((\$\w+)', db))
+# (occsrc, 2026-12-09) penumbraConnectSubquerySource() builds the MySQL subquery source's PDO (pdo_mysql, no SQL Server
+# rung): it is taken out before the count below, and checked on its own to be that one MySQL PDO
+occ = re.search(r'\nfunction penumbraConnectSubquerySource\(.*?\n\}\n', db, re.S)
+db_ms = db.replace(occ.group(0), '\n') if occ else db
+ok(occ is None or (occ.group(0).count('new PDO(') == 1 and "'mysql:host='" in occ.group(0)),
+   'the one other plain PDO is the MySQL subquery source (occsrc)', occ.group(0).count('new PDO(') if occ else None)
+ok(sorted(re.findall(r'new PDO\((\$\w+)', db_ms)) == ['$dsn', '$infoed_sqlsrv_dsn'],
+   'db_connection.php builds a plain PDO only for pdo_sqlsrv and behind the off switch', re.findall(r'new PDO\((\$\w+)', db_ms))
 sl = open(APP + 'shared_logic.php', encoding='utf-8', errors='replace').read()
 ok("$value = function_exists('penumbraCp1252ToUtf8') ? penumbraCp1252ToUtf8($value)" in sl,
    'query.php\'s cell reading is Windows-1252 (ISO-8859-1 stays only as the fallback where db_connection.php is not loaded)')

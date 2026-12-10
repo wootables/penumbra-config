@@ -21,7 +21,22 @@ $HELPERS = array('PenumbraClobBind', 'extractSubqueryTags', 'penumbraTagCloseAt'
 foreach (array('penumbraOracleDateLiteral', 'penumbraOracleRRYear', 'penumbraDateRangeParseEnd') as $f) { if (pnb_has_def($SL, $f)) $HELPERS[] = $f; }
 $sd = pnb_lift_defs($SL, $HELPERS); $bd = pnb_lift_defs($LIVE . 'shared_logic.php', $HELPERS);
 // (2026-12-07) linkfix #9 changed resolveParamDateExpression for the YYYY-MM-DD answer of a type=date prompt, after that base; nothing here asks one
-$changed = array(); foreach (array_diff($HELPERS, array('resolveParamDateExpression')) as $h) { if (!isset($sd[$h]) || !isset($bd[$h]) || $sd[$h] !== $bd[$h]) $changed[] = $h; }
+// (2026-12-08) linkfix3 #1 changed penumbraDateRangeParseEnd in the same way: dates with hyphens, a weekday or a time in front
+// (2026-12-09) occsrc added a subquery-only source (db=occ, MySQL) to three of them, as whole blocks of ADDED lines that
+// open with an "(occsrc)" line, behind penumbraSubquerySource() / $sourceDbType === 'mysql', which nothing here defines
+// or runs. Such a helper is still the same when every base line is there, in order, and every other line is in such a block.
+$pnbOccAddedOnly = function ($base, $stage) {
+    $a = explode("\n", str_replace("\r", '', (string)$base));
+    $b = explode("\n", str_replace("\r", '', (string)$stage));
+    $i = 0; $na = count($a); $open = false; $blocks = 0;
+    foreach ($b as $line) {
+        if ($i < $na && $line === $a[$i]) { $i++; $open = false; continue; }
+        if (!$open) { if (strpos($line, '(occsrc)') === false) return false; $open = true; $blocks++; }
+    }
+    return $i === $na && $blocks > 0;
+};
+$pnbOccHelpers = array('penumbraOffsetInMssqlTag', 'penumbraSubqueryErrorMessage', 'penumbraPrepareSubqueryStmt');
+$changed = array(); foreach (array_diff($HELPERS, array('resolveParamDateExpression', 'penumbraDateRangeParseEnd')) as $h) { if (!isset($sd[$h]) || !isset($bd[$h]) || ($sd[$h] !== $bd[$h] && !(in_array($h, $pnbOccHelpers, true) && $pnbOccAddedOnly($bd[$h], $sd[$h])))) $changed[] = $h; }
 ok(!$changed, 'every helper executeSubqueryLogic calls is the same in stage and base (only executeSubqueryLogic differs)', $changed);
 pnb_lift_load($SL, $HELPERS);
 pnb_lift_load($SL, array('executeSubqueryLogic'));

@@ -20,7 +20,7 @@ TARGETED MUTANTS of the module are each run and must each be caught (every ancho
 must hit exactly once). There is no OLD-build arm: before groupcap the files did
 not exist. --control adds one false assertion (must FAIL).
 
-EXPECTED TAIL: "PASS 150   FAIL 0" (fewer passes is a failure too; about 3 minutes,
+EXPECTED TAIL: "PASS 157   FAIL 0" (fewer passes is a failure too; about 3 minutes,
 nearly all of it Edge start-ups).
 """
 import json, os, re, shutil, subprocess, sys, time
@@ -298,6 +298,30 @@ function setSearch(v) { document.getElementById('tableSearch').value = v; }
         setRows('500', true);
         R.rowsBack = attr(gWide);
 
+        // (2026-12-08, linkfix3) a snapshot comparison is capped like any other view. What a reader raised there is forgotten when it closes: the
+        // groups of the next comparison have the same names
+        function compare() {
+            var cls = document.body.classList, g1, wait = function (f) { setTimeout(function () { try { f(); } catch (e3) { errs.push('compare: ' + e3.message); done(); } }, 60); };
+            cls.add('snapshot-comparison-active');
+            g1 = mk('Unchanged Rows', 1500, { prep: true });
+            wait(function () {
+                fire('groupedRendered');
+                R.cmp = snap(g1); R.cmpMir = mir().hidden;
+                btn(g1, 'all').click();
+                R.cmpAll = snap(g1);
+                g1.parentNode.removeChild(g1);
+                g1 = mk('Unchanged Rows', 1500, { prep: true });   // the same comparison drawn again
+                R.cmpAgain = attr(g1);
+                g1.parentNode.removeChild(g1);
+                cls.remove('snapshot-comparison-active');
+                wait(function () {
+                    cls.add('snapshot-comparison-active');
+                    g1 = mk('Unchanged Rows', 1500, { prep: true });
+                    R.cmpNext = attr(g1);
+                    done();
+                });
+            });
+        }
         // the card view pages its own bands: no caps while it is on (a body class, seen by an observer)
         document.body.classList.add('pnb-cards-on');
         setTimeout(function () {
@@ -306,7 +330,7 @@ function setSearch(v) { document.getElementById('tableSearch').value = v; }
                 document.body.classList.remove('pnb-cards-on');
                 setTimeout(function () {
                     try { R.cardsBack = attr(gWide); R.cardsBackBar = !!bar(gWide); R.cardsBackMir = mir().hidden; } catch (e2) { errs.push('late2: ' + e2.message); }
-                    done();
+                    compare();
                 }, 60);
             } catch (e1) { errs.push('late1: ' + e1.message); done(); }
         }, 60);
@@ -412,6 +436,9 @@ def checks(R):
         ('card view on: no caps, no bars', R.get('cardsAttrs') == 0 and R.get('cardsBars') == 0),
         ('card view on: no toolbar list; back with the table', R.get('cardsMir') is True and R.get('cardsBackMir') is False),
         ('card view off: capped again', R.get('cardsBack') == '500' and R.get('cardsBackBar') is True),
+        ('a snapshot comparison: capped at 500, with the bar and the toolbar list', g('cmp').get('attr') == '500' and g('cmp').get('drawn') == 500 and g('cmp').get('more') == 'Show 500 more' and R.get('cmpMir') is False),
+        ('a snapshot comparison: Show all shows every row, also drawn again', g('cmpAll').get('drawn') == 1500 and R.get('cmpAgain') is None),
+        ('the next comparison starts anew', R.get('cmpNext') == '500'),
     ]
 
 
@@ -432,7 +459,7 @@ MUTANTS = [
     ('no-floor', 'js', "        return (n > 0) ? Math.max(FLOOR, n) : DEFAULT;", "        return (n > 0) ? n : DEFAULT;", 'Rows 25: never fewer than 100 in a group'),
     ('all-is-default', 'js', "        if (v === 'all') { return Infinity; }\n", "", 'Rows All: no caps, no bars, every row drawn'),
     ('none-is-floor', 'js', "        return (n > 0) ? Math.max(FLOOR, n) : DEFAULT;", "        return (n > 0) ? Math.max(FLOOR, n) : FLOOR;", 'Rows None: counts as 200'),
-    ('rows-unheard', 'js', "        $(document).on('change.pnbgcap', '#rowsPerPageSelector, #viewOptionPagination', function () { sync(); });\n", "", 'Rows 200: capped at 200'),
+    ('rows-unheard', 'js', "        $(document).on('change.pnbgcap', '#rowsPerPageSelector, #viewOptionPagination', function () { if (this.id === 'rowsPerPageSelector') { cmpStep = 0; } sync(); });   // (Quick actions sets Rows in a comparison too)\n", "", 'Rows 200: capped at 200'),
     ('stale-step', 'js', "    function fresh() {\n        STEP = stepWanted();", "    function fresh() {\n        if (capsStep === null) { STEP = stepWanted(); }", 'Rows set without an event: seen at the next read'),
     ('pick-not-written', 'js', "        real.value = v;\n", "", 'toolbar list pick: written to the Rows setting'),
     ('pick-not-announced', 'js', "        if (window.jQuery) { window.jQuery(real).trigger('change'); } else { real.dispatchEvent(new Event('change', { bubbles: true })); }\n", "",
@@ -442,7 +469,10 @@ MUTANTS = [
     ('caps-forgotten', 'js', "        caps.set(pathOf(w), want);\n", "", 'rebuild: the build hook puts the raised cap back'),
     ('all-is-more', 'js', "        raise(box, all ? Infinity : now + STEP);", "        raise(box, now + STEP);", 'Show all from the first step: every row'),
     ('scroll-lost', 'js', "        if (box.scrollTop !== top) { box.scrollTop = top; }", "        box.scrollTop = 0;", "Show more: the reader's place kept"),
-    ('cards-capped', 'js', "        return c.contains('pnb-cards-on') || c.contains('snapshot-comparison-active');", "        return false;", 'card view on: no caps, no bars'),
+    ('cards-capped', 'js', "    function skipView() { return document.body.classList.contains('pnb-cards-on'); }", "    function skipView() { return false; }", 'card view on: no caps, no bars'),
+    ('comparison-whole', 'js', "    function skipView() { return document.body.classList.contains('pnb-cards-on'); }", "    function skipView() { return document.body.classList.contains('pnb-cards-on') || comparing(); }",
+     'a snapshot comparison: capped at 500, with the bar and the toolbar list'),
+    ('comparison-remembered', 'js', "            if (c !== cmp) { cmpStep = 0; ['New Rows', 'Removed Rows', 'Modified Rows', 'Unchanged Rows'].forEach(function (k) { caps['delete'](k); }); }\n", "", 'the next comparison starts anew'),
     ('prep-no-slack', 'js', "        if (!(n > STEP * SLACK) || skipView()) { return false; }", "        if (!(n > STEP) || skipView()) { return false; }", 'prep: 600 rows left alone'),
     ('stale-kept', 'js', "            if (!sw || !sw.classList.contains('group-leaf')) { clearBox(stale[j]); }", "", 'a stale cap on a box that is no leaf is removed'),
     ('no-slide', 'js', "        if (inn.style.transform !== t) { inn.style.transform = t; }", "", 'sideways scroll: the bar text follows'),

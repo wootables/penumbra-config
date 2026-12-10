@@ -1,0 +1,412 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>jlazy</title>
+<link rel="stylesheet" href="main.css">
+<link rel="stylesheet" href="density.css">
+<link rel="stylesheet" href="penumbra_journal.css">
+<link rel="stylesheet" href="penumbra_fields.css">
+<link rel="stylesheet" href="penumbra_cards.css">
+<link rel="stylesheet" href="penumbra_cellsel.css">
+<link rel="stylesheet" href="penumbra_find.css">
+<link rel="stylesheet" href="penumbra_colwidths.css">
+<link rel="stylesheet" href="penumbra_grouplist.css">
+</head>
+<body class="theme-default">
+<!-- jlazy suite (2026-12-09) - Report Journal cells of rows off the page wait (EMPTY, data-pnb-lazy; the row marked
+     data-pnb-jlz) until something shows or reads them. The REAL main.js (+ the REAL penumbra_find.js of the same build)
+     through the REAL run path: a stubbed query.php and a stubbed manage_journal.php (the jrowfeat / picklist plumbing).
+     The fixture is bigger than one page (?n=, default 180 rows, 25 a page) and its journal has two toggles (Done,
+     Flagged), a pick list (Progress) and a date column (Due), each with its who / when columns, and Notes: 13 journal
+     columns, Flagged's who / when hidden, every shown one summarised in the totals footer. 180 rows keeps every DATA
+     cell drawn up front (lazy rows start at row 200): the only cells that wait are the journal's; ?n=320 mixes in lazy
+     data rows. ?scn= picks the stored report; driver.js runs the scenario. Every answer of the fake server waits for
+     DOMContentLoaded, as main.js's own ready handler does on the real page: the modules loaded after it (fields,
+     cards, find) are in place before any data lands. -->
+<div id="reportHeaderContainer"><div id="defaultTitleView"></div><div id="reportInfoPanel" style="display:none"></div></div>
+<input id="reportTitle" value=""><input id="reportSubtitle" value=""><div id="admWrapper"></div><button id="toggleAdminViewBtn"></button>
+<div id="editorTabs"></div><div id="reportSnippetOutput"></div><div id="mainReportSubtitle"></div><div id="mainReportTitle"></div>
+<textarea id="sqlQuery"></textarea><textarea id="reportSnippet"></textarea><textarea id="subquerySql"></textarea>
+<button id="executeQuery">Run</button><button id="stopQueryBtn">Stop</button>
+<div id="loadingOverlay" style="display:none"><p id="execution-timer"></p><p id="loadingMessage"></p><div id="loadingTip"></div></div>
+<div id="importTimestamps"></div>
+<div id="resultsHeader" style="height:20px">controls</div>
+<div id="tableSearchContainer"><input id="tableSearch" value=""></div>
+<div id="resultCount"></div>
+<div id="paginatorContainer">
+  <div id="paginationControls"><span id="pageInfo"></span><select id="rowsPerPageSelector"><option value="25">25</option><option value="50">50</option><option value="200">200</option><option value="all">All</option><option value="none">None</option></select></div>
+  <div id="groupActionsContainer" style="display:none">
+    <a href="#" id="expandAllGroups">Expand All</a> <a href="#" id="collapseAllGroups">Collapse All</a>
+    <span id="removeGroupingSep">&bull;</span> <a href="#" id="configureGroupingBtn" role="button">Configure Grouping</a> <a href="#" id="removeGroupingLink">Remove Grouping</a>
+  </div>
+</div>
+<button id="groupTableBtn" type="button">Group</button>
+<div id="table-view-container"><div id="container-parent"><div id="results-wrapper" style="width:1400px;height:700px;overflow:auto"><table id="resultsTable" class="data-grid-table"><caption class="sr-only">Report results table</caption><thead><tr id="tableHeader"></tr></thead><tbody></tbody></table></div></div>
+<div id="pnbCardsHost" class="pnb-cards-host" role="region" aria-label="Report rows as cards" hidden></div>
+</div>
+<div id="errorBox"></div><div id="undo_text_container"></div>
+<div id="action_overlay"></div>
+<div id="pivot-output-container" style="display:none"></div>
+<div id="groupedResultsContainer" style="display:none"></div>
+<div id="pnbNoSearchMatches" style="display:none"></div>
+<div id="settingsPanelOverlay"></div>
+<div id="settingsPanel">
+  <select id="spThemeSelector"><option value="report-default">Report Default</option><option value="theme-default">Default</option></select>
+  <select id="spDensitySelector"><option value="report-default">Report Default</option><option value="standard">Standard</option></select>
+  <input type="checkbox" id="spRowExpandToggle"><input type="checkbox" id="spResolverToggle">
+  <div class="sp-section sp-columns-section"><div class="sp-column-container"><div id="spColumnList" class="sp-column-list"></div></div></div>
+  <div class="sp-actions"><button id="spApply">Save Column Layout</button><button id="spReset">Reset</button><span id="spPendingCount"></span></div>
+</div>
+<div id="view-options-tab">
+  <div class="view-options-eu"><div class="view-options-grid">
+    <div class="view-option-item"><label><input type="checkbox" id="viewOptionJournal"><div class="view-option-text"><strong>Report Journal</strong><small>Opt-in shared notes.</small></div></label></div>
+  </div></div>
+</div>
+<!-- the journal setup's who / when switch (index.php #journalRowConfig): the whoflip scenario turns it off and on -->
+<div id="jzWhoSwitch" style="display:none"><input type="checkbox" id="journalToggleWhoEnable"></div>
+<!-- The Copy dialog: the fields the copy paths read (the lazyrows harness's). -->
+<div id="copyActionsLightbox" style="display:none">
+  <input type="radio" name="copyFormat" value="html">
+  <input type="radio" name="copyFormat" value="csv">
+  <input type="radio" name="copyFormat" value="tsv">
+  <input type="radio" name="copyFormat" value="json">
+  <input type="radio" name="copyFormat" value="custom">
+  <input type="radio" name="copyFormat" value="single_col" checked>
+  <select id="copyColumnSelector"></select>
+  <input id="copyDelimiterInput" value=";">
+  <input id="sqlTableNameInput" value="JZ_T"><textarea id="customTemplateInput"></textarea>
+  <input type="checkbox" id="customTemplateNewline" checked><select id="apiSnippetLanguage"><option value="python">python</option></select>
+  <button id="confirmCopyBtn">Copy</button>
+</div>
+<!-- The grouping dialog, as index.php ships it (the jrowfeat / jsongroup harnesses' copy). -->
+<div id="groupingLightbox" class="help-lightbox">
+    <div class="lightbox-content pnb-dlg">
+        <div class="pnb-dlg-head">
+            <div class="pnb-dlg-tt"><h3 class="pnb-dlg-title">Group Table by Column</h3></div>
+            <span class="pnb-dlg-action" id="groupPresetMount"></span>
+            <button type="button" class="close-lightbox" aria-label="Close" title="Close (Esc)">&times;</button>
+        </div>
+        <p id="pivotWarningForGrouping" style="display: none;">Note, you are viewing a pivot table.</p>
+        <div class="grp-lb-body">
+          <div class="grp-lb-left">
+            <div id="groupingColumnSelector" class="penumbra-custom-select" style="width: 100%; margin-bottom: 15px;">
+                <div class="pcs-selected" data-value="" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-label="Column to group by">-- Select a Column to Group By --</div>
+                <div class="pcs-dropdown" role="listbox" aria-label="Columns to group by"></div>
+            </div>
+            <div id="groupLevel2Row" style="display: none; margin-bottom: 15px;">
+                <div id="groupingColumnSelector2" class="penumbra-custom-select" style="width: 100%;">
+                    <div class="pcs-selected" data-value="" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-label="Second grouping level">-- None --</div>
+                    <div class="pcs-dropdown" role="listbox" aria-label="Second grouping level"></div>
+                </div>
+            </div>
+            <div id="groupLevel3Row" style="display: none; margin-bottom: 15px;">
+                <div id="groupingColumnSelector3" class="penumbra-custom-select" style="width: 100%;">
+                    <div class="pcs-selected" data-value="" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-label="Third grouping level">-- None --</div>
+                    <div class="pcs-dropdown" role="listbox" aria-label="Third grouping level"></div>
+                </div>
+            </div>
+            <div id="groupBinOptions" style="display: none; margin-bottom: 15px;">
+                <span id="groupBinColName"></span>
+                <input type="number" id="groupBinWidth" min="1" step="1" autocomplete="off" aria-label="Fixed bin width">
+                <input type="text" id="groupBinEdges" autocomplete="off" aria-label="Custom range cut points">
+            </div>
+            <div style="margin-bottom: 15px;">
+                <label><input type="checkbox" id="groupAggCheckbox"> Include additional summary in each group header</label>
+                <div id="groupAggOptions" style="display: none;">
+                    <div id="groupAggColumn" class="penumbra-custom-select" style="flex: 1;">
+                        <div class="pcs-selected" data-value="" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-label="Column to aggregate">-- Column --</div>
+                        <div class="pcs-dropdown" role="listbox" aria-label="Columns to aggregate"></div>
+                    </div>
+                    <select id="groupAggType">
+                        <option value="sum">Sum</option><option value="avg">Average</option><option value="median">Median</option>
+                        <option value="min">Min</option><option value="max">Max</option><option value="range">Range (max - min)</option>
+                        <option value="stddev">Std Deviation</option><option value="count">Count (non-blank)</option>
+                        <option value="count_blank">Count (blank)</option><option value="count_distinct">Count (distinct)</option>
+                        <option value="mode">Mode (most common)</option><option value="antimode">Antimode (least common)</option>
+                    </select>
+                    <div id="groupSummaryFilterHint"></div>
+                </div>
+            </div>
+          </div>
+          <div class="grp-lb-right">
+            <select id="groupSortSelect">
+                <option value="label|asc">Label A&ndash;Z</option><option value="label|desc">Label Z&ndash;A</option>
+                <option value="count|asc">Fewest items</option><option value="count|desc">Most items</option>
+            </select>
+            <div id="groupLimitRow"><select id="groupLimitDir"><option value="top">Top</option><option value="bottom">Bottom</option></select>
+                <input type="number" id="groupLimitN" min="0" step="1" placeholder="all"></div>
+            <label><input type="checkbox" id="groupLimitOther" checked> Roll the rest into &ldquo;(Other)&rdquo;</label>
+            <div id="groupLimitMinRow"><input type="number" id="groupLimitMinRows" min="0" step="1" placeholder="0"></div>
+            <div id="groupStartDepthRow"><select id="groupStartDepth">
+                <option value="0">Nothing (all collapsed)</option><option value="1">Level 1</option><option value="2">Level 2</option><option value="3" selected>All levels</option>
+            </select></div>
+          </div>
+        </div>
+        <div>
+            <button id="resetGroupingBtn">Reset</button>
+            <button id="ungroupBtn" style="display: none;">Remove Grouping</button>
+            <button id="confirmGroupingBtn">Apply Grouping</button>
+        </div>
+    </div>
+</div>
+<div id="pnbStatusBar">
+  <div class="sb-seg" id="sbColsSeg"><span id="sbCols"></span>
+    <span class="sb-chip" id="sbCustomCols" style="display:none;">custom layout</span>
+    <div class="sb-pop" id="sbCustomColsPop"><div id="sbCustomColsDiff"></div><button id="sbCustomColsReset">Reset</button><button id="sbCustomColsSave" style="display:none;">Save</button></div>
+  </div>
+  <div class="sb-seg" id="sbUserSeg"></div>
+</div>
+<pre id="out">running</pre>
+
+<script>
+  (function () { try { localStorage.clear(); } catch (e) {} })();
+  window.PENUMBRA_THEMES = { 'theme-default': { label: 'Default' } };
+  window.PENUMBRA_THEME_IDS = ['theme-default'];
+  window.PENUMBRA_THEME_ALIASES = {};
+  window.PENUMBRA_LANDING_DEFAULT_THEME = 'theme-default';
+  window.penumbraResolveTheme = window.penumbraResolveTheme || function (t) { return t; };
+  (function () {
+    var P = new URLSearchParams(location.search);
+    var S = window.__SCN = P.get('scn') || 'boot';
+    var NROWS = window.__NROWS = parseInt(P.get('n'), 10) || 180;
+    // --- the fixture ----------------------------------------------------------------------------------------------
+    var COLS = window.__COLS = ['V_ID', 'V_NAME', 'V_AMOUNT', 'V_DATE', 'V_STATUS', 'V_TEAM'];
+    var seed = 20261209;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    function pick(a) { return a[Math.floor(rnd() * a.length)]; }
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    var W = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima'];
+    function money() { return '$' + (rnd() * 90000 + 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    function date() { var d = new Date(2021, 0, 1 + Math.floor(rnd() * 1500)); return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear(); }
+    var rows = [];
+    for (var i = 1; i <= NROWS; i++) {
+      rows.push({ V_ID: 'ID-' + String(1000 + i), V_NAME: pick(W) + ' ' + pick(W), V_AMOUNT: money(), V_DATE: date(),
+                  V_STATUS: pick(['Open', 'Closed', 'Pending']), V_TEAM: pick(['North', 'South', 'East', 'West']) });
+    }
+    window.__rowsFixture = rows;
+    window.__keyOf = function (r) { return r.V_ID; };
+    // --- the journal "server": marks with who / when, pick-list and date values, notes ------------------------------
+    var BY = ['pat', 'lee', 'kim', 'sam', 'ana'];
+    function at(n) { return '2026-' + pad(9 + (n % 3)) + '-' + pad(1 + (n * 7) % 28) + ' ' + pad(8 + n % 10) + ':' + pad((n * 13) % 60) + ':00'; }
+    function day(n) { var d = new Date(2026, 9, 1 + (n * 11) % 140); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    var NOTE_TEXTS = ['Called the PI', 'Sent to sponsor', 'Waiting on signature', 'Asked for the budget', 'Checked the dates'];
+    var NEWEST = ['Budget revised', 'Sent to sponsor', 'Follow-up call set', 'Budget revised', 'Needs a second look'];
+    var J = window.__J = { toggles: { k1: {}, k2: {} }, fields: { status: {}, due: {} }, counts: {}, notes: {}, posts: [] };
+    var noteId = 5000;
+    rows.forEach(function (r, i) {
+      var k = r.V_ID;
+      if (rnd() < 0.35) J.toggles.k1[k] = { by: pick(BY), at: at(i) };
+      if (rnd() < 0.18) J.toggles.k2[k] = { by: pick(BY), at: at(i + 5) };
+      if (rnd() < 0.6) J.fields.status[k] = { v: pick(['o1', 'o2', 'o2', 'o3', 'o4']), by: pick(BY), at: at(i + 2) };
+      if (rnd() < 0.45) J.fields.due[k] = { v: day(i), by: pick(BY), at: at(i + 3) };
+      if (rnd() < 0.24) {
+        var n = 1 + Math.floor(rnd() * 3), list = [];
+        for (var j = 0; j < n; j++) {
+          list.push({ ID: ++noteId, REPORT_ID: 7, SCOPE: 'row', ROW_KEY: k, NOTE_TEXT: (j === n - 1 ? pick(NEWEST) : pick(NOTE_TEXTS)) + ' #' + (i + 1),
+                      CREATED_BY: pick(BY), CREATED_AT: at(i + j * 4), PARENT_ID: null });
+        }
+        J.counts[k] = n; J.notes[k] = list;
+      }
+    });
+    // two odd values: an option the list no longer has, a day that is not one
+    if (rows[41]) J.fields.status[rows[41].V_ID] = { v: 'o9', by: 'pat', at: at(41) };
+    if (rows[57]) J.fields.due[rows[57].V_ID] = { v: '2026-02-30', by: 'lee', at: at(57) };
+    // --- the stored report ------------------------------------------------------------------------------------------
+    var T1 = '__JOURNAL_TOGGLE__k1', B1 = '__JOURNAL_BY__k1', O1 = '__JOURNAL_ON__k1';
+    var T2 = '__JOURNAL_TOGGLE__k2', B2 = '__JOURNAL_BY__k2', O2 = '__JOURNAL_ON__k2';
+    var F1 = '__JOURNAL_FIELD__status', FB1 = '__JOURNAL_BY__status', FO1 = '__JOURNAL_ON__status';
+    var F2 = '__JOURNAL_FIELD__due', FB2 = '__JOURNAL_BY__due', FO2 = '__JOURNAL_ON__due', NN = '__JOURNAL_NOTES';
+    window.__JCOLS = [T1, B1, O1, T2, B2, O2, F1, FB1, FO1, F2, FB2, FO2, NN];
+    window.__JHIDDEN = [B2, O2];
+    // the default: every journal column together after '#' (one template a row), Flagged's who / when hidden
+    var order = window.__JCOLS.concat([0, 1, 2, 3, 4, 5]);
+    // split: the journal's columns among the data's - no template, each cell made and placed on its own
+    if (S === 'split') order = [T1, B1, O1, T2, B2, O2, 0, 1, F1, FB1, FO1, 2, 3, F2, FB2, FO2, 4, 5, NN];
+    var vis = ['#'].concat(order.filter(function (c) { return window.__JHIDDEN.indexOf(c) < 0; }));
+    var vo = { journalEnabled: true, journalKeyColumns: ['V_ID'],
+               journalToggles: [{ key: 'k1', label: 'Done' }, { key: 'k2', label: 'Flagged' }],
+               journalToggleWho: true, journalRowNotes: true, journalNotesExport: true,
+               journalFields: [
+                 { key: 'status', type: 'pick', label: 'Progress', options: [
+                   { id: 'o1', label: 'Not started', color: 'grey' }, { id: 'o2', label: 'Waiting on PI', color: 'amber', oldLabels: ['Waiting'] },
+                   { id: 'o3', label: 'Complete', color: 'green' }, { id: 'o4', label: 'Withdrawn', retired: true }] },
+                 { key: 'due', type: 'date', label: 'Due' }] };
+    // the totals footer: every shown journal column summarised (keyed by the heading's UPPER-cased name)
+    var sums = { '__JOURNAL_TOGGLE__K1': 'sum', '__JOURNAL_TOGGLE__K2': 'count_filled', '__JOURNAL_BY__K1': 'count_unique', '__JOURNAL_ON__K1': 'max',
+                 '__JOURNAL_FIELD__STATUS': 'mode', '__JOURNAL_BY__STATUS': 'count_filled', '__JOURNAL_ON__STATUS': 'min',
+                 '__JOURNAL_FIELD__DUE': 'max', '__JOURNAL_BY__DUE': 'antimode', '__JOURNAL_ON__DUE': 'count_blank', '__JOURNAL_NOTES': 'count_filled',
+                 'V_AMOUNT': 'sum' };
+    var st = {
+      name: 'jzfix', query: 'SELECT * FROM JZ_FIXTURE', reportTitle: 'Journal cells off the page',
+      theme: 'theme-default', density: 'standard',
+      visibleColumns: vis, columnOrder: order, layoutColumnNames: COLS.slice(),
+      sortCriteria: [], noLimit: true, rowExpandDefault: false, resolverLinksDefault: true,
+      rowsPerPage: '25', reportSnippet: '', viewOptions: vo, columnSummaries: sums
+    };
+    if (S === 'savedgroup') st.groupBy = 'V_TEAM';                // saved grouped by a data column
+    if (S === 'savedjgroup') st.groupBy = 'Progress';             // ...by the pick list: the groups wait for the journal
+    if (S === 'fmt') st.reportSnippet = "format(row, Progress = 'Waiting on PI', 'background-color:#fff3cd')";
+    window.__STORED = st;
+    window.penumbra_vars = {
+      isAdmin: true, isGlobalAdmin: true, canEditReport: true, currentUserKey: 'harness', shibboleth: { ouc: '', dept: '' },
+      tables: { oracle: [], pins: [], infoed: [], hr: [], fin: [] },
+      imports: [], reports: [], themes: {}, prompts: {}, grants: [],
+      totalExemptions: [],
+      journal: { installed: true, enabled: true, total: 0, unseen: 0 },
+      journalAccess: true,
+      preloadedState: st
+    };
+    window.__queryResponse = { data: rows };
+  })();
+  window.__T = {};
+  window.__queryDone = 0;
+  window.__ajaxLog = [];
+</script>
+<script src="jquery-3.7.1.min.js"></script>
+<script src="jquery-ui.min.js"></script>
+<script src="moment.min.js"></script>
+<script src="pako.min.js"></script>
+<script src="codemirror.min.js"></script>
+<script src="sql.min.js"></script>
+<script src="show-hint.js"></script>
+<script src="foldcode.js"></script>
+<script src="foldgutter.js"></script>
+<script src="brace-fold.js"></script>
+<script src="comment-fold.js"></script>
+<script src="placeholder.js"></script>
+<script src="penumbra_snippet_help.js"></script>
+<script src="purify.min.js"></script>
+<script src="penumbra_template.js"></script>
+<script>
+  // Fake server: query.php -> the fixture; manage_journal.php -> window.__J. Read-only: a write is recorded and refused,
+  // so nothing a scenario does can change the journal under the fingerprints.
+  function __jzJournal(url, opts) {
+    var m = /[?&]action=([a-z_]+)/.exec(url);
+    var action = m ? m[1] : null, body = null;
+    if (opts.data && typeof opts.data === 'string') { try { body = JSON.parse(opts.data); if (!action) action = body.action; } catch (e) { } }
+    var J = window.__J;
+    if (action === 'toggles') return { status: 'success', installed: true, toggles: JSON.parse(JSON.stringify(J.toggles)),
+                                       fields: JSON.parse(JSON.stringify(J.fields)), field_ready: true };
+    if (action === 'row_notes') return { status: 'success', counts: JSON.parse(JSON.stringify(J.counts)), notes: JSON.parse(JSON.stringify(J.notes)) };
+    if (action === 'summary') return { status: 'success', installed: true, total: 0, unseen: 0 };
+    if (action === 'toggle_history' || action === 'field_history') return { status: 'success', events: [] };
+    if (action === 'field_status') return { status: 'success', ready: true, known: true, can_install: true };
+    if (body) { J.posts.push(body); return { status: 'error', message: 'jlazy harness: read-only journal' }; }
+    return { status: 'success' };
+  }
+  // Every answer lands after DOMContentLoaded (main.js's ready handler runs there on the real page).
+  var __jzReady = new Promise(function (res) {
+    if (document.readyState !== 'loading') res(); else document.addEventListener('DOMContentLoaded', function () { res(); });
+  });
+  // The journal's state reads (toggles, row_notes) land in a fixed order, the same on both builds:
+  //  - asked together, they land together, in one task. Answered on timers of their own, a footer build (put on a
+  //    frame) could fall between them: the totals worked out with the marks in and the note counts not yet, and on a
+  //    load nothing builds the footer again once its summary cells are there (the Notes total read 0 in one page of
+  //    some 400, on either build);
+  //  - after the report has drawn (its first hideLoading) and two frames more: the state lands after the table and
+  //    after a report saved grouped has built its groups. Landing first, it had the groups' widths measured from the
+  //    marks and notes (on one build, in one page of some 600). At most 5 s.
+  //  - ?scn=latenotes (notesum, 2026-12-09) forces the other order on purpose: the toggles' answer first, the note
+  //    counts two frames and 400 ms later (the toggles' pass, the footer and the derived views' 250 ms timer are done
+  //    by then). The Notes total just before the counts land is kept in window.__jNotesFootBefore; driver.js reads it
+  //    again once the page has settled: it must have followed the counts.
+  var __jHeld = [];
+  function __jNotesFoot() {
+    var td = document.querySelector('#resultsTable > tfoot td[data-column="__JOURNAL_NOTES"]');
+    if (!td) return null;
+    var c = td.cloneNode(true);
+    c.querySelectorAll('.pnb-sum-badge').forEach(function (b) { b.remove(); });
+    return { text: c.textContent.trim(), type: td.getAttribute('data-sum-type') };
+  }
+  window.__jNotesFoot = __jNotesFoot;
+  function __jRelease() {
+    var list = __jHeld; __jHeld = [];
+    if (window.__SCN !== 'latenotes') { list.forEach(function (h) { h.f(); }); return; }
+    list.forEach(function (h) { if (!h.notes) h.f(); });
+    var late = list.filter(function (h) { return h.notes; });
+    if (!late.length) return;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () {
+      window.__jNotesFootBefore = __jNotesFoot();
+      late.forEach(function (h) { h.f(); });
+    }, 400); }); });
+  }
+  function __jHold(deliver, notes) {
+    __jHeld.push({ f: deliver, notes: !!notes });
+    if (__jHeld.length < (window.__jPending || 0)) return;   // a read asked with it is not due yet
+    var t0 = Date.now();
+    (function wait() {
+      if ((window.__HC_HIDES || 0) >= 1 || Date.now() - t0 > 5000) {
+        requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(__jRelease, 0); }); });
+      } else setTimeout(wait, 20);
+    })();
+  }
+  jQuery.ajax = function (a, b) {
+    var opts = (typeof a === 'string') ? jQuery.extend({ url: a }, b || {}) : (a || {});
+    var url = String(opts.url || '');
+    window.__ajaxLog.push(url);
+    var d = jQuery.Deferred();
+    var isQuery = /query\.php/.test(url);
+    var isJournal = /manage_journal\.php/.test(url);
+    var jState = isJournal && /[?&]action=(toggles|row_notes)/.test(url);
+    if (jState) window.__jPending = (window.__jPending || 0) + 1;
+    var isPeople = /get_email_recipients\.php/.test(url);
+    var resp = isQuery ? window.__queryResponse : (isJournal ? __jzJournal(url, opts) : (isPeople ? [{ username: 'pat', name: 'Pat Doe' }] : {}));
+    function deliver() {
+      try { if (opts.success) opts.success(resp, 'success', { status: 200 }); } catch (e) { window.__errors.push('ajax success threw: ' + String(e) + ' (' + url.slice(0, 60) + ')'); }
+      try { if (opts.complete) opts.complete({ status: 200 }, 'success'); } catch (e) { window.__errors.push('ajax complete threw: ' + String(e)); }
+      d.resolve(resp, 'success', { status: 200 });
+      if (isQuery) window.__queryDone++;
+      if (jState) window.__jPending--;
+    }
+    __jzReady.then(function () {
+      setTimeout(function () { if (jState) __jHold(deliver, /[?&]action=row_notes/.test(url)); else deliver(); }, isJournal ? 30 : 0);
+    });
+    var p = d.promise(); p.abort = function () {}; return p;
+  };
+  jQuery.getJSON = function (u, x, cb) { return jQuery.ajax({ url: u, success: (typeof x === 'function') ? x : cb }); };
+  jQuery.post = function (u, x, cb) { return jQuery.ajax({ url: u, success: (typeof x === 'function') ? x : cb }); };
+  jQuery.get = jQuery.post;
+  jQuery.fx.off = true;
+  // Clipboard: what the copy paths write - a rich write's text/html too (the lazyrows harness's capture).
+  window.__clip = [];
+  try {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: function (t) { window.__clip.push(String(t)); return Promise.resolve(); },
+      write: function (items) {
+        try {
+          var it = items && items[0];
+          if (it && it.getType && it.types && Array.prototype.indexOf.call(it.types, 'text/html') < 0 && Array.prototype.indexOf.call(it.types, 'text/plain') > -1) {
+            it.getType('text/plain').then(function (b) { return b.text(); })
+              .then(function (t) { window.__clip.push(String(t)); }, function (e) { window.__clipErr = String(e); });
+          } else if (it && it.getType) {
+            it.getType('text/html').then(function (b) { return b.text(); })
+              .then(function (t) { window.__clip.push('[html]' + t); }, function (e) { window.__clipErr = String(e); });
+          }
+        } catch (e) { window.__clipErr = String(e); }
+        return Promise.resolve();
+      }
+    } });
+  } catch (e) { window.__clipErr = String(e); }
+  window.__errors = [];
+  window.__rejections = [];
+  window.onerror = function (m, src, line) { window.__errors.push(String(m) + ' @' + String(src).split('/').pop() + ':' + line); return true; };
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason;
+    window.__rejections.push(String((r && r.message) || r) + ' @' + String((r && r.stack) || '').split('\n').slice(1, 2).join('').trim());
+    e.preventDefault();
+  });
+  window.confirm = function () { return true; };
+  window.alert = function (m) { window.__errors.push('alert: ' + m); };
+  window.prompt = function () { return null; };
+  if (typeof window.stackHeaders !== 'function') window.stackHeaders = function () {};
+</script>
+<script src="penumbra_userseg.js"></script>
+<script src="penumbra_tiles.js"></script>
+<script src="penumbra_people.js"></script>
+<script src="main_hc.js"></script>
+<script src="penumbra_colwidths.js"></script>
+<script src="penumbra_grouplist.js"></script>
+<script src="penumbra_cellsel.js"></script>
+<script src="penumbra_cards.js"></script>
+<script src="penumbra_fields.js"></script>
+<script src="penumbra_find.js"></script>
+<script src="driver.js"></script>
+</body></html>

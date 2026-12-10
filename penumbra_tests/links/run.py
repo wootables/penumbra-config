@@ -1,20 +1,25 @@
 # =============================================================================
-# links - the parameters of a link, 2026-12-07 (linkfix: the twenty link bugs)
-#   py -3 run.py [--app DIR] [--control] [--mutants | --mutant NAME,NAME] [--scn S,S] [--show] [--php-only | --page-only]
+# links - the parameters of a link, 2026-12-07 (linkfix: the twenty link bugs), 2026-12-08 (linkfix3: twenty more)
+#   py -3 run.py [--app DIR] [--control] [--mutants | --mutant NAME,NAME [--wide PREFIX,PREFIX]] [--scn S,S] [--show] [--php-only | --page-only]
 # 1. test_links.php: the address put right on the server (penumbra_link.php), the one list of the app's own names, the API's answers, dates.
+#    dates.py: about 100 ways to write a date, read by the page's own reader and by the server's: the same day, or asked for.
 # 2. The page: headless Edge over CDP on the pagerview harness (the REAL main.js, unhooked, its server stubbed). A link is opened as it
 #    stands: /CASE/harness.html?<the link>, with penumbraLinkHead()'s answer for that address first in the head, as index.php has it.
+#    dash.py (its cases y3-*): a dashboard's page, the answers in its address.
 # Stages into %TEMP%\pnb_lnk_*; writes nothing to the webroot. --app DIR: the app under test (default: live).
-# --control = the files BEFORE the fix (--app with the app of git 33d00f0): every NEW check must be red there and every other one green.
+# --control = the files BEFORE the newest round (--app with the app of git 9caaaef): every check of that round (new = 3) must be red there and
+#   every other one green.
 # --mutants: one part of the fix undone at a time (mutants.py); the checks named there must turn red. --show prints every page's whole state.
+# --wide: a breakage runs every case whose name starts so, not only those it names: which checks catch it.
 # =============================================================================
 import base64, http.server, json, os, re, shutil, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, zlib
 import websocket
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import mk_harness
+import dash, dates, mk_harness
 from cases import CASES, ORDER
+CASES.update(dash.CASES); ORDER += dash.ORDER
 from mutants import MUTANTS
 
 APP = r'R:\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -31,6 +36,7 @@ def flag(name):
     return False
 app = os.path.abspath(opt('--app', APP))
 one_mutant = opt('--mutant')
+wide = opt('--wide')
 all_mutants = flag('--mutants')
 control = flag('--control')
 show = flag('--show')
@@ -44,18 +50,31 @@ stage = tempfile.mkdtemp(prefix='pnb_lnk_')
 def put(name, s): open(os.path.join(stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape') if isinstance(s, str) else s)
 def php(*a):
     return subprocess.run([PHP, '-n'] + list(a), stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode('utf-8', 'replace')
+php_app = app      # where the pages' own PHP is taken from: the app, or its copy with one breakage in it
+def php_copy():
+    d = os.path.join(stage, 'app')
+    if not os.path.isdir(d):
+        os.makedirs(os.path.join(d, 'js')); shutil.copytree(os.path.join(app, 'help'), os.path.join(d, 'help'))
+        for f in [f for f in os.listdir(app) if f.endswith('.php')] + ['js/main.js', 'js/penumbra_tiles.js', 'js/penumbra_dashboard.js'] + ['js/' + f for f in os.listdir(os.path.join(app, 'js')) if f.startswith('moment')]:
+            shutil.copyfile(os.path.join(app, f), os.path.join(d, f))
+    return d
 heads = {}
 def link_head(qs):      # what index.php prints first in the head for this address
     if qs not in heads:
-        if not os.path.exists(os.path.join(app, 'penumbra_link.php')): return ''
-        o = php(os.path.join(HERE, 'test_links.php'), app, '--call', base64.b64encode(json.dumps({'qs': qs, 'fn': 'penumbraLinkHead', 'args': [], 'api': False}).encode()).decode())
+        if not os.path.exists(os.path.join(php_app, 'penumbra_link.php')): return ''
+        o = php(os.path.join(HERE, 'test_links.php'), php_app, '--call', base64.b64encode(json.dumps({'qs': qs, 'fn': 'penumbraLinkHead', 'args': [], 'api': False}).encode()).decode())
         heads[qs] = json.loads(o)['out']
     return heads[qs]
 def fill_stage():
     html = mk_harness.build(read_t('index.php'))
+    # the Settings panel's theme list as index.php prints it (the fixture's own has two)
+    put('themes_list.php', "<?php require $argv[1]; echo penumbra_render_theme_options('', true, true);")
+    html, n = re.subn(r'(<select id="spThemeSelector"[^>]*>).*?(</select>)', lambda m: m.group(1) + php(os.path.join(stage, 'themes_list.php'), os.path.join(app, 'themes_config.php')) + m.group(2), html, flags=re.S)
+    if n != 1 or 'theme-ember' not in html: raise SystemExit('the theme list of the Settings panel: %d' % n)
     put('harness.html', html)
     put('help_stub.js', 'window.__HELP_STUB = "";\n')
     for f in ('seed.js', 'page.js'): shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
+    put('penumbra_journal.js', 'window.PenumbraJournal = { open: function () { window.__journal = (window.__journal || 0) + 1; } };'); put('penumbra_journal.css', '')   # (linkfix3 #17) a stand-in that counts
     put('themes_print.php', "<?php require $argv[1]; penumbra_emit_themes_js();")
     put('themes.js', php(os.path.join(stage, 'themes_print.php'), os.path.join(app, 'themes_config.php')))
     if 'PENUMBRA_THEME_IDS' not in open(os.path.join(stage, 'themes.js'), encoding='utf-8').read(): raise SystemExit('themes.js: ' + open(os.path.join(stage, 'themes.js'), encoding='utf-8').read()[:600])
@@ -65,6 +84,11 @@ def fill_stage():
             if isinstance(s[2], tuple) and s[2][0] == 'open' and s[2][1]: extra['%s~%d' % (name, i)] = s[2][1]
     put('cfg.js', 'window.__PVALL = %s;\n' % json.dumps(dict({k: v['cfg'] for k, v in CASES.items()}, **extra)))
     for f in set(re.findall(r"loadScript\('js/(chart[\w.\-]+\.js)'", read_t('js/main.js'))) | {'penumbra_charts.js', 'penumbra_geo_us.js'}: shutil.copyfile(os.path.join(app, 'js', f), os.path.join(stage, f))   # full screen loads them
+    for f in os.listdir(os.path.join(app, 'js')):      # ...and these for an Excel or a PDF file
+        if re.match(r'(exceljs|jspdf|xlsx|pako|purify)', f): shutil.copyfile(os.path.join(app, 'js', f), os.path.join(stage, f))
+    for f in ('js/penumbra_palette.js', 'css/penumbra_palette.css'): shutil.copyfile(os.path.join(app, f), os.path.join(stage, os.path.basename(f)))   # its stub loads them
+    for d in dash.FILES:
+        for f in dash.FILES[d]: shutil.copyfile(os.path.join(app, d, f), os.path.join(stage, f))
     for f in sorted(set(re.findall(r'(?:src|href)="([\w.\-]+\.(?:js|css))"', html))):
         if not os.path.exists(os.path.join(stage, f)):
             shutil.copyfile(os.path.join(app, 'css' if f.endswith('.css') else 'js', f), os.path.join(stage, f))
@@ -74,10 +98,16 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
-        f = os.path.join(stage, os.path.basename(u.path))
+        f = os.path.join(stage, os.path.basename(u.path)); name = u.path.strip('/').split('/')[0]
+        if name in dash.CASES and f.endswith('.php'):
+            code, b, ctype = dash.answer(name, os.path.basename(f), u.query, link_head(u.query) if f.endswith('dashboard.php') else '', php_app, php, HERE)
+            b = b.encode('utf-8')
+            self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(b); return
         if not os.path.isfile(f):
             self.send_response(404); self.send_header('Content-Length', '0'); self.end_headers(); return
         b = open(f, 'rb').read()
+        late = CASES[name]['cfg'].get('late') if name in CASES else None      # a script that takes its time: [a part of its name, seconds]
+        if late and late[0] in os.path.basename(f): time.sleep(late[1])
         if f.endswith('harness.html'): b = b.replace(b'<!--LINKHEAD-->', link_head(u.query).encode('utf-8'))
         self.send_response(200)
         self.send_header('Content-Type', {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8'}.get(f.rsplit('.', 1)[-1], 'application/octet-stream'))
@@ -133,6 +163,10 @@ class Tab:
             time.sleep(0.1)
         return False
     def go(self, cfg, qs):
+        if cfg in dash.CASES:
+            self.call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s/dashboard.php?%s' % (hp, cfg, qs)}); time.sleep(0.3)
+            if not self.wait('document.readyState === "complete" && location.pathname.indexOf(%s) === 0 && %s' % (json.dumps('/' + cfg + '/'), dash.READY), 40): raise RuntimeError('the dashboard did not load: ' + json.dumps(self.js(dash.SEE))[:900])
+            time.sleep(0.3); return
         self.call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s/harness.html%s' % (hp, cfg, ('?' + qs) if qs else '')})
         if not self.wait('document.readyState === "complete" && !!window.LK && location.pathname.indexOf(%s) === 0' % json.dumps('/' + cfg + '/')): raise RuntimeError('the page did not load')
         for _ in range(5):   # a link that goes on to another address takes the page away under the question
@@ -163,20 +197,25 @@ def differs(got, want):
 
 def run_case(name):
     c, out, tab = CASES[name], [], Tab()
+    see = dash.SEE if 'dash' in c else 'LK.state()'
     try:
         tab.go(name, c['qs'])
-        if show: print('   %s opened %s' % (name, json.dumps(tab.js('LK.state()'))))
+        if show: print('   %s opened %s' % (name, json.dumps(tab.js(see))))
         for i, (check, new, do, want) in enumerate(c['steps']):
             if isinstance(do, tuple) and do[0] == 'value': got = tab.js(do[1])
             elif isinstance(do, tuple) and do[0] == 'open':
                 tab.go(('%s~%d' % (name, i)) if do[1] else name, do[2]); got = tab.js('LK.state()')
+            elif isinstance(do, tuple) and do[0] == 'made':      # the link that a button of the page has copied, opened by somebody else (nothing kept in their browser)
+                link = tab.js('window.__clip') or ''
+                tab.js('[localStorage.clear(), sessionStorage.clear()].length')
+                tab.go(name, link.split('?', 1)[-1]); got = tab.js('LK.state()')
             else:
-                if do: tab.js('(async () => { await (%s); await LK.sleep(250); return LK.settled(); })()' % do)
-                got = tab.js('LK.state()')
+                if do: tab.js(do if 'dash' in c else '(async () => { await (%s); await LK.sleep(250); return LK.settled(); })()' % do)
+                got = tab.js(see)
             d = differs(got, want)
             if show: print('   %s.%s %s' % (name, check, json.dumps(got)))
             out.append(('%s.%s' % (name, check), not d, new, 'got / wanted %s%s' % (json.dumps(d), ('   ' + json.dumps(got)[:700]) if '' not in d else '') if d else ''))
-        err = tab.js('LK.errors()')
+        err = tab.js('window.__err' if 'dash' in c else 'LK.errors()')
         out.append((name + '.noErrors', not err, c['cfg'].get('alerted', False), json.dumps(err)[:600] if err else ''))
     except Exception as e:
         if control: out += [('%s.%s' % (name, c['steps'][i][0]), False, c['steps'][i][1], str(e)[:700]) for i in range(len(out), len(c['steps']))]   # the old page never got there
@@ -195,18 +234,18 @@ def apply_mutant(name):
         else: raise SystemExit('mutant %s: its text is there x%d: %r' % (name, s.count(old), old[:90]))
         texts[rel] = s
     return texts, must
-def server_red(texts, must):      # test_links.php on a copy of the app's PHP with the one file changed: which of its checks are red
-    d = os.path.join(stage, 'app')
-    if not os.path.isdir(d):
-        os.makedirs(os.path.join(d, 'js')); shutil.copytree(os.path.join(app, 'help'), os.path.join(d, 'help'))
-        for f in [f for f in os.listdir(app) if f.endswith('.php')] + ['js/main.js', 'js/penumbra_tiles.js']: shutil.copyfile(os.path.join(app, f), os.path.join(d, f))
+def server_red(texts, must):      # test_links.php, or the table of dates.py, on a copy of the app's PHP with the one file changed: which of its checks are red
+    d = php_copy()
     for rel, t in texts.items(): open(os.path.join(d, rel), 'wb').write(t.encode('utf-8', 'surrogateescape'))
-    o = php(os.path.join(HERE, 'test_links.php'), d)
-    for rel in texts: shutil.copyfile(os.path.join(app, rel), os.path.join(d, rel))
+    try:
+        if must[0].startswith('dates.'): return [a for a, good, _, _ in dates.check(d) if not good]
+        o = php(os.path.join(HERE, 'test_links.php'), d)
+    finally:
+        for rel in texts: shutil.copyfile(os.path.join(app, rel), os.path.join(d, rel))
     if 'TOTAL pass=' not in o: return ['server.ran']
     said = [l[8:].split('   got ')[0] for l in o.splitlines() if l.startswith('  FAIL  ')]
     return [x for x in must if x[8:] in said]
-def is_server(name): return MUTANTS[name][1][0].startswith('server: ')
+def is_server(name): return MUTANTS[name][1][0].startswith(('server: ', 'dates.'))
 
 rc = 1
 try:
@@ -223,6 +262,12 @@ try:
             else: n_fail += 1; print(o[-1500:])
             if not m or int(m.group(2)): failed.append('server')
             print('server half: pass=%s fail=%s' % (m.group(1), m.group(2)) if m else 'server half: did not finish', flush=True)
+    if not page_only and not (all_mutants or one_mutant):      # every spelling of a date, read by the page and by the server (dates.py)
+        ds = dates.check(app)
+        res += [(a, good, 3 if new else None, d) for a, good, new, d in ds]
+        for a, good, new, d in ds:
+            if not good and not control: print('  FAIL  %s   %s' % (a, d[:260]))
+        print('dates: pass=%d fail=%d' % (len([1 for x in ds if x[1]]), len([1 for x in ds if not x[1]])), flush=True)
     if not php_only and not (one_mutant and all(is_server(m) for m in one_mutant.split(','))):
         fill_stage(); start()
     if all_mutants or one_mutant:
@@ -231,9 +276,12 @@ try:
             texts, must = apply_mutant(m); res = []
             if is_server(m): red = server_red(texts, must)
             else:
-                for rel, s in texts.items(): put(os.path.basename(rel), s)
-                res = [r for c in sorted({x.split('.')[0] for x in must}, key=ORDER.index) for r in run_case(c)]
-                for rel in texts: shutil.copyfile(os.path.join(app, rel), os.path.join(stage, os.path.basename(rel)))
+                at = {rel: os.path.join(php_copy(), rel) if rel.endswith('.php') else os.path.join(stage, os.path.basename(rel)) for rel in texts}
+                if any(rel.endswith('.php') for rel in texts): php_app = php_copy(); heads.clear()
+                for rel, s in texts.items(): open(at[rel], 'wb').write(s.encode('utf-8', 'surrogateescape'))
+                res = [r for c in ([c for c in ORDER if c.startswith(tuple(wide.split(',')))] if wide else sorted({x.split('.')[0] for x in must}, key=ORDER.index)) for r in run_case(c)]
+                for rel in texts: shutil.copyfile(os.path.join(app, rel), at[rel])
+                if php_app != app: php_app = app; heads.clear()
                 red = [a for a, p, _, _ in res if not p]
             dead = [a for a in red if a.endswith('.noErrors') and a not in must]      # red for another reason than the one meant
             good = not dead and all(x in red for x in must)
@@ -251,8 +299,8 @@ try:
         n_fail += len([1 for _, p, _, _ in res if not p]); n_pass += len([1 for _, p, _, _ in res if p])
         print('TOTAL pass=%d fail=%d   failed: %s' % (n_pass, n_fail, ' '.join(failed)))
         if control:
-            green = [a for a, p, new, _ in res if new and p]
-            red = [a for a, p, new, _ in res if not new and not p]
+            green = [a for a, p, new, _ in res if new == 3 and p]
+            red = [a for a, p, new, _ in res if new != 3 and new is not None and not p]
             print('CONTROL: new checks green without the fix (unexpected): %s' % (' '.join(green) or 'none'))
             print('CONTROL: other checks red without the fix (unexpected): %s' % (' '.join(red) or 'none'))
             rc = 0 if res and not green and not red else 1

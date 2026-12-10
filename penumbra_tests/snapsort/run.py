@@ -99,8 +99,8 @@ MUTANTS = {
                ['L8'], ['lzcase']),
     # a pivot's sort applied to the snapshot's rows (its row field is a column there too) - on screen, or armed in a
     # ?snap= tab of a pivot report
-    's-pivot': ([("            ((k && !k.pivot && !foreign) ? k.sort : []).forEach(function (c) {\n",
-                  "            ((k && !foreign) ? k.sort : []).forEach(function (c) {\n")], ['P1', 'P3'], ['ovp', 'lzp']),
+    's-pivot': ([("us.criteria : (k && !k.pivot && !foreign) ? k.sort : []).forEach(function (c) {\n",
+                  "us.criteria : (k && !foreign) ? k.sort : []).forEach(function (c) {\n")], ['P1', 'P3'], ['ovp', 'lzp']),
     # a ?snap= tab of a pivot report: the armed pivot's sort taken for a flat one (the view sorted by it; Compare to
     # Live Data's flat table too)
     's-lazypivot': ([("            pivot: $('#pivot-output-container').is(':visible') || (!originalDataBeforeSnapshot && !!pendingPivotSettings)\n",

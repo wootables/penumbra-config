@@ -125,6 +125,8 @@ lift_present($F_SHARED, array('penumbraUrlReservedNames', 'penumbraUrlNameReserv
 if (is_file($APP . '/penumbra_api.php')) lift_present($APP . '/penumbra_api.php', array('penumbraApiRawParams', 'penumbraApiPromptAnswer', 'penumbraApiIsoDate', 'penumbraApiLooksLikeDate'));
 // (2026-11-20, promptfix4 Z1) every Oracle date literal goes through these (four digits only when RR would misread two).
 lift_present($F_SHARED, array('penumbraOracleDateLiteral', 'penumbraOracleRRYear'));
+// (2026-12-08, linkfix3 #1) a date prompt's text without its weekday and time, read before strtotime. Lifted when present.
+lift_present($F_SHARED, array('penumbraDateOnly'));
 // (2026-11-19) subqsweep (41364e4 / 26e5cba): both PHP engines ask penumbraOffsetInMssqlTag whether a tag sits inside an
 // MS-SQL [SUBQUERY]; it and the subquery tag readers it leans on, lifted when present.
 lift_present($F_SHARED, array('penumbraOffsetInMssqlTag', 'penumbraFindSubqueryTags', 'penumbraSubqueryTagFields', 'penumbraTagCloseAt',

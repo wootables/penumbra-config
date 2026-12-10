@@ -817,9 +817,7 @@ case: typed 1/5/1926 binds 05-JAN-1926 (it was 05-JAN-26, which RR reads as 2026
 sql:  SELECT 1 FROM t WHERE d >= TO_DATE('[PROMPT;type=date;name=d]', 'DD-MON-YY')
 ans:  d=1/5/1926
 all:  SELECT 1 FROM t WHERE d >= TO_DATE('05-JAN-1926', 'DD-MON-YY')
-# The browser sends a typed date as typed (:p1 = the answer); query.php's resolveParamDateExpression writes the Oracle
-# literal from it, the same function ?json=1 uses. This harness writes binds back as sent, so browser: is the raw answer.
-browser: SELECT 1 FROM t WHERE d >= TO_DATE('1/5/1926', 'DD-MON-YY')
+# (2026-12-08, linkfix3 #1) The page reads a link's date itself and sends the day, as its calendar writes one. Until then it sent the typed text.
 
 case: typed 01-JAN-1926 passes through unchanged
 sql:  SELECT 1 FROM t WHERE d >= TO_DATE('[PROMPT;type=date;name=d]', 'DD-MON-YY')
@@ -830,9 +828,8 @@ case: a year typed in two digits keeps two (01/05/55 -> 05-JAN-55, as before)
 sql:  SELECT 1 FROM t WHERE d >= TO_DATE('[PROMPT;type=date;name=d]', 'DD-MON-YY')
 ans:  d=01/05/55
 all:  SELECT 1 FROM t WHERE d >= TO_DATE('05-JAN-55', 'DD-MON-YY')
-# The browser sends a typed date as typed (:p1 = the answer); query.php's resolveParamDateExpression writes the Oracle
-# literal from it, the same function ?json=1 uses. This harness writes binds back as sent, so browser: is the raw answer.
-browser: SELECT 1 FROM t WHERE d >= TO_DATE('01/05/55', 'DD-MON-YY')
+# (2026-12-08, linkfix3 #1) The page sends 1950 to 1969 with four digits: the SQL Server side reads 05-JAN-55 as 2055.
+browser: SELECT 1 FROM t WHERE d >= TO_DATE('05-JAN-1955', 'DD-MON-YY')
 
 case: a date range from 1926 keeps the four-digit end and the two-digit one as typed
 sql:  SELECT 1 FROM t WHERE d BETWEEN [PROMPT;type=date-range;name=r] AND z = 1

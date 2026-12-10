@@ -85,8 +85,8 @@ NEW = ['L-front-layout', 'L-moved-layout', 'L-gone-layout', 'L-gonenew-layout', 
 CR = '\r\n'
 MUTANTS = {
     # the load reads the saved lists by place again
-    'lo-off': ('main', [('const _ldLay = _pnbLayoutByName(decodedState, newColumnNames, _pnbNotSaved) || decodedState;',
-                         'const _ldLay = decodedState;')],
+    'lo-off': ('main', [('const _ldLay = _pnbLayoutByName(decodedState, newColumnNames, _pnbNotSaved) ||',
+                         'const _ldLay = decodedState ||')],
                ['L-front-layout', 'L-moved-layout', 'L-gone-layout', 'L-numname-layout', 'L-saveload-layout', 'L-group-flatByName'],
                ['front', 'moved', 'gone', 'numname', 'save', 'saveload', 'group']),
     # a save writes no names

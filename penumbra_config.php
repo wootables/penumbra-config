@@ -81,6 +81,29 @@ return [
 				"PS_NC_PROJ_ATTR_VW", "PS_NC_PROJECT", "PS_NC_PROJECT_GR", "PS_NC_PROJECT_PI"
 			],
     ],
+
+	// Subquery-only sources (occsrc, 2026-12-09). A database here is read ONLY inside a
+	// [CTE_SUBQUERY;db=<name>;query=...] / [SUBQUERY;db=<name>;query=...] tag, and only the tables on
+	// its own 'tables' list, written with their database in the SQL (occhealth.unit). It is NOT one of
+	// 'allowed_tables' above: no table picker, dictionary, DDL cache, schema browser or Ask AI lists it.
+	// driver: mysql only (pdo_mysql, switched on in php.ini 2026-12-09). The session is read-only
+	// (SET SESSION TRANSACTION READ ONLY) whatever the login may do. Code: db_connection.php
+	// penumbraLoadSubquerySources() / penumbraConnectSubquerySource() / penumbraSubquerySourceGate().
+	'subquery_sources' => [
+		// OCC: the Occupational Health MySQL database on this server (the old /occ pages' data, typed
+		// in through occ_health.php on oitpins). The login is that app's own (SELECT, INSERT, UPDATE,
+		// DELETE on occhealth.*); swap in a SELECT-only login on these three tables when one exists.
+		'occ' => [
+			'label'    => 'OCC MySQL',
+			'driver'   => 'mysql',
+			'host'     => 'oitras.oit.ncsu.edu',
+			'port'     => 3306,
+			'database' => 'occhealth',
+			'user'     => $dec('enc:v1:1K1YSv/xeIBsrEHDrK/aLfrvzSApWOP8gfBDY1JAp23R2U/7M9E='),
+			'pass'     => $dec('enc:v1:pUdyLDISaDp4kgOInF+88IKaD7Zjs/PBtlxkRl2gkJDGEdboYapBjg=='),
+			'tables'   => ['ANIMAL_CONTACT', 'PERSONAL_INFO', 'UNIT'],
+		],
+	],
 	'anthropic_api_key' => $dec('enc:v1:pyNPMi0UG1AXflKlOcW6U4ZPREeEoLsGjb9OP6cES/E+ipVaT6zUzDGsAlr20HsjUmC+/38qz9Fnshn1JcYFqIiOlbIRP/sjwrlGQLwf6GfFbLs4G1riodEJwPXvwiBMopJqovGl0lmDSGLBO5hTUPESJkTItJQ8iWbPWIapBpQUZ8x6Img='),
 	'google_api_key' => $dec('enc:v1:dc7l4DKzUUo3IMXgfx/i/dSuxnzLPJGn8ux9FECJPAiV5BiEqBUrZBe6Ziu0WtjFMXli0uHRLytKF6yMQJO3BO3ezU8vP6dpDJtTHDH7Xr8e'),
     // Aggregates allowed for total rows (rows that are currency types or cast as currency or 2 decimal places will automatically total)
