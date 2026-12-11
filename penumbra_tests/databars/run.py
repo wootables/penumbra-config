@@ -13,6 +13,8 @@
 #   - (barfix2, the same day) A data bar takes the wash's place on a pasted row, in every theme: the rest of its cell showed no tint.
 #   - (barfix3, the same day) On paper a pasted row's flat tint took its data bars and its fills (impfix4's print rule).
 #   - (barfix4, the same day) On paper the rest of EVERY data-bar cell showed its row's own colour: a dark theme's, under black text.
+#   - (barfix5, the same day) On paper a dark theme's bar kept its screen colour, picked for the theme's LIGHT text: the black print
+#     number on it read at 2.3 to 3.8:1. And barfix4's white made a hole in a row a rule painted (its bar cell printed white).
 # Checks:
 #   bars    B-<theme>-<view>  the bar's colour runs from the cell's left edge to its share of the cell (3 px either way), along its top and
 #                         bottom lines: flat, grouped and pivot tables, small (the cells carry the theme's picture) and big (they do not)
@@ -33,10 +35,19 @@
 #                         R-grouped, R-pivot (no fill: every value cell has a bar), R-big, R-big-amber. R-both: a cell with a fill AND
 #                         a bar keeps both, untinted, as on screen. And the bar cell two rows down prints white behind its bar
 #                         (barfix4), as every plain cell does. R-pdf-midnight, R-pdf-amber: Chrome's own PDF (background graphics
-#                         off), its filled shapes replayed in order: the rows' own colours cover nothing on paper, the pasted tint does
+#                         off), its filled shapes replayed in order: the rows' own colours cover nothing on paper, the pasted tint does.
+#                         (barfix5) In a dark theme each R- check wants the bars washed on paper, their colour * 0.6 + the cell's ground
+#                         * 0.4 (3 levels; the pasted tint, white), the number at 4.5:1 or better on them; in a light one, as they are
+#   wash    W-band-<theme>  a bar in the pivot's total band (#eee): washed with the band in a dark theme, as it is in a light one.
+#                         W-row-<theme>: a row a highlight rule painted (blue): its bar cell prints the row's colour behind its bar,
+#                         and a dark theme washes the bar with it; W-row-custom: a row painted in a colour of its own keeps its bar as
+#                         it is; W-row-pasted: such a row, pasted, takes the tint, its bar the tint's wash. W-heat-<theme>: a
+#                         heatmap(row) row in its paper colour (heatprint): the same, its bar washed with that colour. W-pdf-<theme>:
+#                         Chrome's own PDF: every bar lies under its ground at 40% in a dark theme (the pasted row's under the tint),
+#                         under nothing in a light one
 # Edge headless, the real main.js on the links suite's harness (its server stubbed). Stages into %TEMP%\pnb_dbr_* and removes it; writes
 # nothing to the webroot. --app DIR: the app under test (default: live). --mutants undoes one part of the fix at a time: the checks
-# named there must turn red. Ten minutes; the mutants fifteen.
+# named there must turn red. Eleven minutes; the mutants twenty.
 # =============================================================================
 import base64, collections, json, os, re, sys, time
 sys.dont_write_bytecode = True
@@ -157,10 +168,10 @@ def move(t, x, y):
 
 
 rig_ref, CUR, NAME = [None], [''], [0]
-def page(theme, view, bars=True):
+def page(theme, view, bars=True, state=None):
     """a page of that view in that theme, its helper loaded; the table's selector"""
     NAME[0] += 1; rig = rig_ref[0]; nm = 'p%d' % NAME[0]
-    if view == 'flat': t = rig.open(nm, theme=theme, qs=SHADE if bars else '', n=40, cols=8)
+    if view == 'flat': t = rig.open(nm, theme=theme, qs=SHADE if bars else '', n=40, cols=8, state=state)
     elif view == 'big': t = rig.open(nm, theme=theme, qs=SHADE if bars else '', n=600, cols=8)
     elif view == 'grouped': t = rig.open(nm, theme=theme, qs=SHADE if bars else '', n=40, cols=8, state=GROUPED)
     elif view == 'pivot': t = rig.open(nm, theme=theme, n=200, cols=8, state=BARPIVOT if bars else PIVOT, answer={'data': PVDATA})
@@ -233,6 +244,20 @@ def theme_ids():
 
 
 THEMES = theme_ids()
+# (barfix5) the registry's dark themes: on paper their bars are washed with the cell's ground
+DARK = set(_t for _t, _d in re.findall(r"'id' => '(theme-[\w-]+)'[^\n]*?'isDark' => (true|false)", open(os.path.join(app, 'themes_config.php'), encoding='utf-8').read()) if _d == 'true')
+if len(DARK) < 10 or MIDNIGHT not in DARK or 'theme-default' in DARK: raise SystemExit('the dark themes were not read: %s' % sorted(DARK))
+def paper_wash(c, g): return tuple(int(round(0.6 * x + 0.4 * y)) for x, y in zip(c, g))
+
+
+def on_bar(im, c, want, what, text=True):
+    """(barfix5) what a bar prints along its top and bottom lines, and its number on it"""
+    got = median(im, c['bl'] + 3, bar_end(c) - 3)
+    if got is None: return ['%s is too short to measure' % what]
+    out = []
+    if not near(got, want, 3): out.append('%s prints %s; want %s' % (what, got, want))
+    if text and contrast(rgb(c['color']), got) < 4.5: out.append('the number reads at %.2f:1 on %s (%s)' % (contrast(rgb(c['color']), got), what, got))
+    return out
 for _th in THEMES: check('H-' + _th[6:])(hover(_th, 'flat'))
 check('H-grouped')(hover(MIDNIGHT, 'grouped'))
 check('H-pivot')(hover(MIDNIGHT, 'pivot'))
@@ -298,13 +323,13 @@ check('N-chalk')(pins(CHALK))
 
 # (barfix2) a data-bar cell of a pasted row: its bar takes the wash's place, so the rest of the cell takes the wash as a colour
 TINT = 'rgba(240, 180, 0, 0.18)'
-PAIR = r"""(function (sel, lim, frozenOnly) {
+PAIR = r"""(function (sel, lim, frozenOnly, least) {
   var tb = document.querySelector(sel), rows = tb.tBodies[0].rows;
   for (var i = 0; i < rows.length - 2 && i < 60; i++) {
     for (var j = 1; j < rows[i].cells.length; j++) {
       var ca = rows[i].cells[j], cb = rows[i + 2].cells[j]; if (!cb) continue;
       var ma = /transparent ([\d.]+)%/.exec(ca.getAttribute('style') || ''), mb = /transparent ([\d.]+)%/.exec(cb.getAttribute('style') || '');
-      if (!ma || !mb || +ma[1] > lim || +mb[1] > lim) continue;
+      if (!ma || !mb || +ma[1] > lim || +mb[1] > lim || +ma[1] < (least || 0) || +mb[1] < (least || 0)) continue;
       if (frozenOnly && getComputedStyle(ca).position !== 'sticky') continue;
       var r = rows[i].getBoundingClientRect(), rb = rows[i + 2].getBoundingClientRect(), bc = ca.getBoundingClientRect();
       if (r.top < 110 || rb.bottom > innerHeight - 150 || bc.right > innerWidth - 4) continue;
@@ -450,7 +475,7 @@ def printed(theme, view, both=False):
         t, sel = page(theme, view)
         try:
             sj = json.dumps(sel)
-            p = t.js(PAIR + '(%s, 80, false)' % sj)
+            p = t.js(PAIR + '(%s, 80, false, 12)' % sj)
             if not p: return 'no data-bar cell with another two rows down in view', ''
             i, j, k = p
             q = -1 if both else t.js(FREE + '(%s, %d, %d, %d)' % (sj, i, j, k))
@@ -471,12 +496,17 @@ def printed(theme, view, both=False):
             ima = grab(t, a); ea = bar_end(a)
             ra = median(ima, ea + 4, a['w'] - 4)
             if ra is None: return 'nothing to measure right of the bar', ''
+            dark = theme in DARK
+            wa = paper_wash(rgb(a['bar']), rgb(PAPER)) if dark and not both else rgb(a['bar'])     # (barfix5) what its bar prints
             if '90deg' not in a['img']: wrong.append('its bar is gone on paper (%s)' % a['img'][:60])
-            elif not all(s and s[0] <= a['bl'] + 2 and abs(s[1] - ea) <= 3 for s in span(ima, rgb(a['bar']))): wrong.append('the bar is not where it was')
+            elif not all(s and s[0] <= a['bl'] + 2 and abs(s[1] - ea) <= 3 for s in span(ima, wa)): wrong.append('the bar is not where it was (looked for %s)' % (wa,))
+            else: wrong += on_bar(ima, a, wa, 'its bar', text=not both)     # a fill AND a bar: as painted (barfix5 leaves it alone)
             if '90deg' not in b['img']: wrong.append('the bar two rows down is gone (%s)' % b['img'][:60])
             elif not both and 'total' not in t.js("document.querySelector(%s).tBodies[0].rows[%d].cells[%d].className" % (sj, i + 2, j)):
-                rb = median(grab(t, b), bar_end(b) + 4, b['w'] - 4)
+                imb = grab(t, b)
+                rb = median(imb, bar_end(b) + 4, b['w'] - 4)
                 if b['bg'] != 'rgb(255, 255, 255)' or not near(rb, (255, 255, 255), 3): wrong.append('the bar cell two rows down prints %s behind its bar (%s); want white' % (b['bg'], rb))
+                wrong += on_bar(imb, b, paper_wash(rgb(b['bar']), (255, 255, 255)) if dark else rgb(b['bar']), 'the bar two rows down')
             pca = t.js(PCA + '(%s, %d, %s)' % (sj, i, json.dumps([j, k, q])))
             if both:
                 if a['bg'] != fillc: wrong.append('behind its bar the cell is %s on paper; want its own fill, %s' % (a['bg'], fillc))
@@ -510,20 +540,27 @@ check('R-both')(printed(MIDNIGHT, 'flat', both=True))
 
 
 # (barfix4) Chrome's own PDF: its filled shapes replayed in order (no text, gradients or clips: a shape fills its bounding box), so
-# a colour painted and then covered counts for nothing. A data bar is a gradient (a /Pattern fill), left out.
+# a colour painted and then covered counts for nothing. A data bar is a gradient (a /Pattern fill), left out, its box listed. (barfix5)
+# A see-through fill (its graphics state's /ca under 1: the dark themes' wash) covers nothing either; it is listed, with its alpha.
 PDFTOK = re.compile(rb'\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]*>|\[|\]|/[^\s/\[\]()<>]+|[-+]?\d*\.?\d+|[A-Za-z\'"*]+')
 
 
 def paper(pdf, W=620, H=800):
+    """what each opaque colour still covers (pt2); the bars' boxes; the see-through fills: (colour, alpha, box)"""
     import zlib
-    total = collections.Counter()
+    total, bars_, washes = collections.Counter(), [], []
+    objs = dict((int(m.group(1)), m.group(2)) for m in re.finditer(rb'(\d+) 0 obj\s*(.*?)\s*endobj', pdf, re.S))
+    ca = {}
+    for m in re.finditer(rb'/([A-Za-z]+\d+)\s+(\d+) 0 R', pdf):
+        a = re.search(rb'/ca\s+([\d.]+)', objs.get(int(m.group(2)), b''))
+        if a: ca[m.group(1)] = float(a.group(1))
     for m in re.finditer(rb'stream\r?\n', pdf):
         end = pdf.find(b'endstream', m.end())
         try: data = zlib.decompress(pdf[m.end():end])
         except Exception: continue
         if b' re' not in data or b'BT' not in data: continue
         grid, pal, ids = [bytearray(W) for _ in range(H)], [None], {}
-        ctm, stack, fill, path, nums, last = [1, 0, 0, 1, 0, 0], [], (0, 0, 0), [], [], b''
+        ctm, stack, fill, alpha, path, nums, last = [1, 0, 0, 1, 0, 0], [], (0, 0, 0), 1.0, [], [], b''
         def dev(x, y): return (x * ctm[0] + y * ctm[2] + ctm[4], x * ctm[1] + y * ctm[3] + ctm[5])
         for tk in PDFTOK.finditer(data):
             t = tk.group()
@@ -532,28 +569,30 @@ def paper(pdf, W=620, H=800):
             try: nums.append(float(t)); continue
             except ValueError: pass
             op = t.decode('latin-1')
-            if op == 'q': stack.append((ctm[:], fill))
+            if op == 'q': stack.append((ctm[:], fill, alpha))
             elif op == 'Q':
-                if stack: ctm, fill = stack.pop()
+                if stack: ctm, fill, alpha = stack.pop()
             elif op == 'cm' and len(nums) >= 6:
                 a, b = nums[-6:], ctm
                 ctm = [a[0]*b[0] + a[1]*b[2], a[0]*b[1] + a[1]*b[3], a[2]*b[0] + a[3]*b[2], a[2]*b[1] + a[3]*b[3], a[4]*b[0] + a[5]*b[2] + b[4], a[4]*b[1] + a[5]*b[3] + b[5]]
             elif op == 'rg' and len(nums) >= 3: fill = tuple(int(round(v * 255)) for v in nums[-3:])
             elif op == 'g' and nums: fill = (int(round(nums[-1] * 255)),) * 3
             elif op == 'cs': fill = 'pattern' if last == b'/Pattern' else fill
+            elif op == 'gs': alpha = ca.get(last[1:], 1.0)
             elif op == 're' and len(nums) >= 4:
                 x, y, w, h = nums[-4:]; path.append([dev(x, y), dev(x + w, y + h)])
             elif op == 'm' and len(nums) >= 2: path.append([dev(nums[-2], nums[-1])])
             elif op in ('l', 'c', 'v', 'y') and len(nums) >= 2 and path:
                 for k in range(0, len(nums) - 1, 2): path[-1].append(dev(nums[k], nums[k + 1]))
             elif op in ('f', 'F', 'f*', 'B', 'B*', 'b', 'b*'):
-                if fill != 'pattern':
+                boxes = [(min(p[0] for p in sp), min(p[1] for p in sp), max(p[0] for p in sp), max(p[1] for p in sp)) for sp in path if len(sp) >= 2]
+                if fill == 'pattern': bars_.extend(boxes)
+                elif alpha < 0.999: washes.extend((fill, alpha, bx) for bx in boxes)
+                else:
                     if fill not in ids: ids[fill] = len(pal); pal.append(fill)
                     cid = ids[fill]
-                    for sp in path:
-                        if len(sp) < 2: continue
-                        xs, ys = [p[0] for p in sp], [p[1] for p in sp]
-                        xa, xb, ya, yb = max(0, int(round(min(xs)))), min(W, int(round(max(xs)))), max(0, int(round(min(ys)))), min(H, int(round(max(ys))))
+                    for bx in boxes:
+                        xa, xb, ya, yb = max(0, int(round(bx[0]))), min(W, int(round(bx[2]))), max(0, int(round(bx[1]))), min(H, int(round(bx[3])))
                         if xb > xa:
                             for yy in range(ya, yb): grid[yy][xa:xb] = bytes([cid]) * (xb - xa)
                 path = []
@@ -562,7 +601,7 @@ def paper(pdf, W=620, H=800):
         for row in grid:
             for k, v in collections.Counter(row).items():
                 if k: total[pal[k]] += v
-    return total
+    return total, bars_, washes
 
 
 def on_paper(theme):
@@ -576,7 +615,7 @@ def on_paper(theme):
                           if not c.startswith('rgba(0, 0, 0, 0)'))
             t.call('Emulation.setEmulatedMedia', {'media': ''})
             pdf = base64.b64decode(t.call('Page.printToPDF', {'printBackground': False})['data'])
-            got = paper(pdf)
+            got = paper(pdf)[0]
             wrong = []
             left = dict((g, got.get(g, 0)) for g in grounds if g != (255, 255, 255))
             if not left: wrong.append('no row colour of its own to look for (%s)' % grounds)
@@ -590,6 +629,161 @@ def on_paper(theme):
 
 check('R-pdf-midnight')(on_paper(MIDNIGHT))
 check('R-pdf-amber')(on_paper(AMBER))
+
+
+# (barfix5) the wash where the ground is not white, a painted row, and the wash in Chrome's own PDF
+BAND = r"""(function () {
+  var rows = document.querySelector('#pivotResultTable').tBodies[0].rows, src = null, dst = null;
+  for (var i = 0; i < rows.length && !(src && dst); i++) for (var j = 0; j < rows[i].cells.length; j++) {
+    var c = rows[i].cells[j], m = /transparent ([\d.]+)%/.exec(c.getAttribute('style') || '');
+    if (!src && m && +m[1] >= 30 && +m[1] <= 70) src = c;
+    if (!dst && /pivot-grand-total/.test(c.className) && !/90deg/.test(c.getAttribute('style') || '')) dst = c;
+  }
+  if (!src || !dst) return null;
+  dst.setAttribute('style', src.getAttribute('style'));
+  dst.scrollIntoView({block: 'center', inline: 'center'});
+  return [Array.prototype.indexOf.call(rows, dst.parentNode), dst.cellIndex];
+})()"""
+HLROW = 'background-color: var(--pnb-hl-blue, #d6e5fa); color: var(--accent-info, #0b5cad);'     # what a Whole row highlight rule writes
+OWNROW = 'background-color: rgb(200, 230, 201); color: rgb(0, 0, 0);'     # a row painted in a colour of its own, no paper twin
+HEATSNIP = 'heatmap(row, X_COL06)'     # heatprint: in a dark theme the row carries its paper colour (--pnb-paper) and ink beside its fill
+
+
+def band(theme):
+    def f():
+        t, sel = page(theme, 'pivot')
+        try:
+            t.call('Emulation.setEmulatedMedia', {'media': 'print'})
+            ij = t.js(BAND)
+            if not ij: return 'no bar to copy into the total band', ''
+            t.js('new Promise(function (r) { setTimeout(r, 300); })')
+            move(t, 3, 3)
+            c = t.js("DB.cell(%s, %d, %d)" % (json.dumps(sel), ij[0], ij[1]))
+            im = grab(t, c)
+            rest = median(im, bar_end(c) + 4, c['w'] - 4)
+            wrong = on_bar(im, c, paper_wash(rgb(c['bar']), (238, 238, 238)) if theme in DARK else rgb(c['bar']), 'its bar')
+            if c['bg'] != 'rgb(238, 238, 238)' or rest is None or not near(rest, (238, 238, 238), 3): wrong.append('behind its bar the band prints %s (%s); want #eee' % (c['bg'], rest))
+            return '; '.join(wrong), 'bar %s, band %s' % (median(im, c['bl'] + 3, bar_end(c) - 3), rest)
+        finally: t.close()
+    return f
+
+
+def painted_row(theme, style, pasted=False):
+    def f():
+        t, sel = page(theme, 'flat')
+        try:
+            sj = json.dumps(sel)
+            p = t.js(PAIR + '(%s, 80, false, 12)' % sj)
+            if not p: return 'no data-bar cell with another two rows down in view', ''
+            i, j, k = p
+            t.js("document.querySelector(%s).tBodies[0].rows[%d].setAttribute('style', %s)" % (sj, i, json.dumps(style)))
+            if pasted: paste(t, sj, 'flat', i, j)
+            t.call('Emulation.setEmulatedMedia', {'media': 'print'})
+            t.js("(function (sel, i) { document.querySelector(sel).tBodies[0].rows[i].scrollIntoView({block: 'center'}); return new Promise(function (r) { setTimeout(r, 300); }); })(%s, %d)" % (sj, i))
+            move(t, 3, 3)
+            row = rgb(t.js("getComputedStyle(document.querySelector(%s).tBodies[0].rows[%d]).backgroundColor" % (sj, i)))
+            a, n = (t.js("DB.cell(%s, %d, %d)" % (sj, i, c)) for c in (j, k))
+            im = grab(t, a)
+            rest, rn = median(im, bar_end(a) + 4, a['w'] - 4), median(grab(t, n), 6, n['w'] - 6)
+            ground = rgb(PAPER) if pasted else row
+            if near(row, (255, 255, 255), 3): return 'the painted row prints white: nothing to tell its colour from', ''
+            # the number keeps the rule's colour (printfix), chosen for the row's fill, not for a bar: not measured here
+            washed = theme in DARK and (pasted or '--pnb-hl-' in style)
+            wrong = on_bar(im, a, paper_wash(rgb(a['bar']), ground) if washed else rgb(a['bar']), 'its bar', text=False)
+            if rest is None or not near(rest, ground, 3): wrong.append('behind its bar the cell prints %s; want %s' % (rest, ground))
+            if rn is None or not near(rn, ground, 3): wrong.append('its plain neighbour prints %s; want %s' % (rn, ground))
+            return '; '.join(wrong), 'row %s, rest %s, neighbour %s' % (row, rest, rn)
+        finally: t.close()
+    return f
+
+
+HEATPICK = r"""(function (sel, lim, least) {
+  // the heatmap row in view with the deepest paper colour and a data bar wide enough to measure: its bar column and a plain
+  // neighbour (the page never scrolls: a cell's clip is taken in page coordinates)
+  var rows = document.querySelector(sel).tBodies[0].rows, best = null;
+  for (var i = 0; i < rows.length; i++) {
+    var m = /--pnb-paper:\s*#([0-9a-f]{6})/i.exec(rows[i].getAttribute('style') || '');
+    if (!m) continue;
+    for (var j = 1; j < rows[i].cells.length; j++) {
+      var mb = /transparent ([\d.]+)%/.exec(rows[i].cells[j].getAttribute('style') || '');
+      if (!mb || +mb[1] > lim || +mb[1] < least) continue;
+      var k = j + 1 < rows[i].cells.length && !/gradient/.test(rows[i].cells[j + 1].getAttribute('style') || '') ? j + 1 : j - 1;
+      var r = rows[i].getBoundingClientRect(), ra = rows[i].cells[j].getBoundingClientRect(), rn = rows[i].cells[k].getBoundingClientRect();
+      if (r.top < 110 || r.bottom > innerHeight - 150 || Math.max(ra.right, rn.right) > innerWidth - 4) break;
+      var h = m[1], sum = parseInt(h.slice(0, 2), 16) + parseInt(h.slice(2, 4), 16) + parseInt(h.slice(4, 6), 16);
+      if (!best || sum < best[3]) best = [i, j, k, sum];
+      break;
+    }
+  }
+  return best && best.slice(0, 3);
+})"""
+
+
+def heat_row(theme):
+    def f():
+        t, sel = page(theme, 'flat', state={'reportSnippet': HEATSNIP})
+        try:
+            sj = json.dumps(sel)
+            t.call('Emulation.setEmulatedMedia', {'media': 'print'})
+            t.js("(function () { window.scrollTo(0, 0); return new Promise(function (r) { setTimeout(r, 300); }); })()")
+            move(t, 3, 3)
+            p = t.js(HEATPICK + '(%s, 80, 12)' % sj)
+            if not p: return 'no heatmap row in view with its paper colour and a data bar to measure', ''
+            i, j, k = p
+            if t.js('window.scrollY') != 0: return 'the page scrolled: its cells cannot be grabbed where they are', ''
+            row = rgb(t.js("getComputedStyle(document.querySelector(%s).tBodies[0].rows[%d]).backgroundColor" % (sj, i)))
+            ink = rgb(t.js("getComputedStyle(document.querySelector(%s).tBodies[0].rows[%d].cells[%d]).color" % (sj, i, j)))
+            a, n = (t.js("DB.cell(%s, %d, %d)" % (sj, i, c)) for c in (j, k))
+            im = grab(t, a)
+            rest, rn = median(im, bar_end(a) + 4, a['w'] - 4), median(grab(t, n), 6, n['w'] - 6)
+            if near(row, (255, 255, 255), 24): return 'the deepest heatmap row prints %s: too near white to tell its wash from white' % (row,), ''
+            want = paper_wash(rgb(a['bar']), row)
+            # the ink is heatprint's, chosen for the row's paper colour: reported, not held to 4.5:1 over the bar
+            wrong = on_bar(im, a, want, 'its bar', text=False)
+            if rest is None or not near(rest, row, 3): wrong.append('behind its bar the cell prints %s; want the row\'s paper colour %s' % (rest, row))
+            if rn is None or not near(rn, row, 3): wrong.append('its plain neighbour prints %s; want %s' % (rn, row))
+            return '; '.join(wrong), 'row %s, rest %s, neighbour %s; ink %s on its bar %.2f:1 (unwashed %.2f:1)' % (
+                row, rest, rn, ink, contrast(ink, want), contrast(ink, rgb(a['bar'])))
+        finally: t.close()
+    return f
+
+
+def pdf_wash(theme):
+    def f():
+        t, sel = page(theme, 'flat')
+        try:
+            t.js("document.querySelector(%s).tBodies[0].rows[5].classList.add('pnb-scratch-row')" % json.dumps(sel))
+            pdf = base64.b64decode(t.call('Page.printToPDF', {'printBackground': False})['data'])
+        finally: t.close()
+        got, bars_, washes = paper(pdf)
+        def cover(w, b):
+            ix, iy = min(w[2], b[2]) - max(w[0], b[0]), min(w[3], b[3]) - max(w[1], b[1])
+            return max(0, ix) * max(0, iy) / max(1e-6, (b[2] - b[0]) * (b[3] - b[1]))
+        washed = tinted = 0
+        for b in bars_:
+            ok = [w for w in washes if cover(w[2], b) >= 0.9 and abs(w[1] - 0.4) <= 0.02 and w[0] in ((255, 255, 255), (251, 239, 201))]
+            washed += bool(ok); tinted += any(w[0] == (251, 239, 201) for w in ok)
+        seen = '%d bars, %d washed (%d by the tint); see-through fills %s' % (len(bars_), washed, tinted, sorted(set((w[0], round(w[1], 2)) for w in washes)))
+        if len(bars_) < 10: return 'only %d bars in the PDF: %s' % (len(bars_), seen), ''
+        if theme not in DARK: return ('a light theme washes its bars on paper: ' + seen) if washed else '', seen
+        wrong = []
+        if washed != len(bars_): wrong.append('%d of %d bars print unwashed' % (len(bars_) - washed, len(bars_)))
+        if not tinted: wrong.append("the pasted row's bars are not washed with its tint")
+        return '; '.join(wrong) + (' (%s)' % seen if wrong else ''), seen
+    return f
+
+
+check('W-band-midnight')(band(MIDNIGHT))
+check('W-band-default')(band('theme-default'))
+check('W-row-midnight')(painted_row(MIDNIGHT, HLROW))
+check('W-row-default')(painted_row('theme-default', HLROW))
+check('W-row-custom')(painted_row(MIDNIGHT, OWNROW))
+check('W-row-pasted')(painted_row(MIDNIGHT, OWNROW, pasted=True))
+check('W-heat-midnight')(heat_row(MIDNIGHT))
+check('W-heat-matrix')(heat_row('theme-matrix'))
+check('W-pdf-midnight')(pdf_wash(MIDNIGHT))
+check('W-pdf-amber')(pdf_wash(AMBER))
+check('W-pdf-default')(pdf_wash('theme-default'))
 
 # what each mutant takes out of css\main.css, and the checks that must turn red without it
 MUTANTS = collections.OrderedDict([
@@ -623,12 +817,26 @@ MUTANTS = collections.OrderedDict([
     # (barfix3) a pasted row on paper
     ('printplain', (re.compile(r'((?:tr\.pnb-scratch-row > td|td\[data-pnb-scratch\]):not\(#pnb-print\):not\(#pnb-print-2\)):not\(\[style\*="background-color"\]\):not\(\[style\*="background-image"\]\)'), r'\1',
                     ['R-' + _th[6:] for _th in THEMES] + ['R-grouped', 'R-pivot', 'R-big', 'R-big-amber', 'R-both'])),
-    ('printbar', (re.compile(r'(?:    [^\n]*:not\(#pnb-print-2\)\[style\*="background-image"\]:not\(\[style\*="background-color"\]\)(?:,| \{)\n){3}        background-color: #fbefc9 !important;\n        -webkit-print-color-adjust: exact; print-color-adjust: exact;\n    \}\n'), '',
+    ('printbar', (re.compile(r'(?:    [^\n]*:not\(#pnb-print-2\)\[style\*="background-image"\]:not\(\[style\*="background-color"\]\)(?:,| \{)\n){3}        background-color: #fbefc9 !important;\n(?:        --pnb-print-ground: [^\n]*\n)?        -webkit-print-color-adjust: exact; print-color-adjust: exact;\n    \}\n'), '',
                   ['R-' + _th[6:] for _th in THEMES] + ['R-grouped', 'R-pivot', 'R-big', 'R-big-amber'])),
     ('printboth', (re.compile(r'(:not\(#pnb-print-2\)\[style\*="background-image"\]):not\(\[style\*="background-color"\]\)'), r'\1', ['R-both'])),
     # (barfix4) the rest of a bar's cell on paper
     ('printground', (re.compile(r'    td:not\(#pnb-print\):not\(#pnb-print-2\)\[style\*="background-image"\]:not\(\[style\*="background-color"\]\) \{\n        background-color: #fff !important;\n    \}\n'), '',
                      ['R-' + _th[6:] for _th in THEMES] + ['R-grouped', 'R-big', 'R-big-amber', 'R-pdf-midnight', 'R-pdf-amber'])),
+    # (barfix5) a dark theme's bars washed on paper, with their ground; a painted row's bar cell
+    ('printwash', (re.compile(r'    body\.is-dark td:not\(#pnb-print\):not\(#pnb-print-2\)\[style\*="background-image"\]:not\(\[style\*="background-color"\]\) \{\n        box-shadow: inset [^\n]*\n    \}\n'), '',
+                   ['R-' + _th[6:] for _th in THEMES if _th in DARK] + ['R-grouped', 'R-pivot', 'R-big', 'R-big-amber', 'W-band-midnight', 'W-row-midnight', 'W-row-pasted', 'W-pdf-midnight', 'W-pdf-amber'])),
+    ('washtint', ("        --pnb-print-ground: #fbefc9;  /* (barfix5) the colour a dark theme's data bar is washed with, below */\n", '',
+                  ['R-' + _th[6:] for _th in THEMES if _th in DARK] + ['R-grouped', 'R-pivot', 'R-big', 'R-big-amber', 'W-row-pasted', 'W-pdf-midnight', 'W-pdf-amber'])),
+    ('washband', ("        --pnb-print-ground: #eee;     /* (barfix5) the colour a dark theme's data bar is washed with, below */\n", '', ['W-band-midnight'])),
+    ('rowhole', (re.compile(r'    tr\[style\*="background"\] > td:not\(#pnb-print\):not\(#pnb-print-2\)\[style\*="background-image"\]:not\(\[style\*="background-color"\]\) \{\n        background-color: transparent !important;\n    \}\n'), '',
+                 ['W-row-midnight', 'W-row-default', 'W-row-custom'])),
+    ('rowkeep', (re.compile(r'    body\.is-dark tr\[style\*="background"\][^{]*\{\n        box-shadow: none !important;\n    \}\n'), '', ['W-row-custom'])),
+    ('rowpasted', (':not(.pnb-scratch-row):not([style*="--pnb-paper:"]) > td', ':not([style*="--pnb-paper:"]) > td', ['W-row-pasted'])),
+    ('rowheat', ('    tr[style*="--pnb-paper:"] { --pnb-print-ground: var(--pnb-paper); }\n', '', ['W-heat-midnight', 'W-heat-matrix'])),
+    ('rowheatnone', (':not(.pnb-scratch-row):not([style*="--pnb-paper:"]) > td', ':not(.pnb-scratch-row) > td', ['W-heat-midnight', 'W-heat-matrix'])),
+    ('rowhl', (re.compile(r'    tr\[style\*="--pnb-hl-[a-z]+"\] \{ --pnb-print-ground: var\(--pnb-hl-[a-z]+\); \}\n'), '', ['W-row-midnight'])),
+    ('rowhlnone', ('tr[style*="background"]:not([style*="--pnb-hl-"]):not(.pnb-scratch-row)', 'tr[style*="background"]:not(.pnb-scratch-row)', ['W-row-midnight'])),
 ])
 
 
