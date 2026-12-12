@@ -103,7 +103,10 @@
     // control (the embed reserved list: theme, fspages, via...) is a PROMPT
     // ANSWER for every tile at once. The URL wins over a tile's own stored value
     // - the rule ?theme= already follows. A name no report asks for is ignored by
-    // that report, so nothing here needs to know which tiles it applies to.
+    // that report.
+    // (2026-12-08, linkfix3 #12) Each tile gets an answer under its report's own name for it, as a report's page reads its address (FY,
+    // fiscal-year: js/main.js _pnbLinkPrompts), and the lines under the title say how many tiles use it, and what nothing used. Names
+    // had to match exactly, and "applied to every tile" stood there for an answer no report asked for.
     // ?search= is the one view control that rides too: it pre-filters every
     // framed report AND every data tile - index.php's ?json=1 path runs the same
     // search engine on the server (penumbra_search.php, since 2026-09-05). The
@@ -111,7 +114,9 @@
     // kiosk keeps them.
     // V.urlSearchOverride exists for the harness (a page cannot fake its URL).
     // -------------------------------------------------------------------------
-    var URL_PROMPTS = {}, URL_SEARCH = '', URL_SEARCH_SET = false;   // URL_SEARCH_SET: the address carried search= (even empty)
+    var URL_ANSWERS = [], URL_SEARCH = '', URL_SEARCH_SET = false;   // URL_SEARCH_SET: the address carried search= (even empty)
+    var URL_IDLE = [];   // the app's own parameters in the address that a dashboard does not read (theme, rows, download)
+    var DASH_READS = /^(?:id|kiosk|noadm|asgrant|console|debug|via|token|pnbdash)$/;
     (function () {
         var qs = (V.urlSearchOverride != null) ? String(V.urlSearchOverride) : String(window.location.search || '');
         var reserved = $.extend({ id: 1, kiosk: 1 }, T.EMBED_RESERVED || {});
@@ -122,18 +127,19 @@
             try { v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e2) {}
             if (!k) { return; }
             if (k.toLowerCase() === 'search') { URL_SEARCH = v; URL_SEARCH_SET = true; return; }
-            if (reserved[k.toLowerCase()]) { return; }
-            URL_PROMPTS[k] = v;
+            if (reserved[k.toLowerCase()]) {
+                if (!DASH_READS.test(k.toLowerCase()) && (i === -1 || v.trim() !== '') && URL_IDLE.indexOf(k) === -1) { URL_IDLE.push(k); }
+                return;
+            }
+            URL_ANSWERS.push({ k: k, v: v });
         });
     })();
-    // The address note lists prompt answers; the dashboard filter box shows ?search= (2026-09-29).
-    function urlParamCount() { return Object.keys(URL_PROMPTS).length; }
     // The page's own URL for a dashboard, the parameters carried forward.
     function dashPageUrl(shortId, kiosk) {
         var parts = [];
         if (shortId) { parts.push('id=' + encodeURIComponent(shortId)); }
         if (kiosk) { parts.push('kiosk=1'); }
-        for (var k in URL_PROMPTS) { if (Object.prototype.hasOwnProperty.call(URL_PROMPTS, k)) { parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(URL_PROMPTS[k])); } }
+        URL_ANSWERS.forEach(function (p) { parts.push(encodeURIComponent(p.k) + '=' + encodeURIComponent(p.v)); });
         // The address IS the filter - except the dashboard's own default filter
         // (2026-09-30), which a clean address applies for each viewer (its me()
         // words resolve per viewer, so a shared link must not carry one viewer's
@@ -148,16 +154,103 @@
     // itself: PenumbraTiles.fetchRows sends them as &pnbdash= (spec.dashParams), so a report whose prompt is spelt
     // otherwise (FY in the address, fy in the report) ignores the answer instead of refusing the tile's call.
     function dashParamNames(tile) {
-        var own = (tile && tile.prompts) || {}, out = [];
-        for (var k in URL_PROMPTS) {
-            if (Object.prototype.hasOwnProperty.call(URL_PROMPTS, k) && !Object.prototype.hasOwnProperty.call(own, k)) { out.push(k); }
-        }
-        return out;
+        var own = (tile && tile.prompts) || {};
+        return addressAnswers(tile).map(function (a) { return a.name; }).filter(function (n) { return !Object.prototype.hasOwnProperty.call(own, n); });
+    }
+    // (2026-12-08, linkfix3 #12) What the tiles' reports ask for, from the server when the address has answers (report_auth.php
+    // penumbraDashAsks): report ID -> [{ n: name, l: takes several answers, b: takes an empty one, h: hidden, c: the custom code's }], null when it cannot be told
+    var ASKS = V.asks || {}, _asksHad = {};   // _asksHad: those a kiosk has had, by dashboard, for an hour
+    if (V.asks) { _asksHad[V.shortId] = { at: Date.now(), asks: V.asks }; }
+    function tileAsks(tile) {
+        if (tile.type === 'note' || tile.type === 'controls' || tileStaticReach(tile)) { return []; }   // nothing an answer could reach
+        var id = String(tile.report || '').trim();
+        return (Object.prototype.hasOwnProperty.call(ASKS, id) && Array.isArray(ASKS[id])) ? ASKS[id] : null;
+    }
+    function nameKey(n) { return String(n).trim().toLowerCase().replace(/[\s._-]+/g, '_'); }   // js/main.js _pnbLinkNameKey
+    // The address's answers as this tile's report takes them: [{ name, value, got: the parts of the address that count, ask: the question }].
+    // A name as written, then in another case or with other separators, then without any; a multi-select takes every copy, any other
+    // question its first; an empty one is none, unless the question takes it. What fits no question goes along as it is
+    // written (custom code may read it), and so does all of it while the questions are not known, but for the names the tile itself sets.
+    function addressAnswers(tile) {
+        var asks = tileAsks(tile), names = asks ? asks.map(function (q) { return q.n; }) : Object.keys((tile && tile.prompts) || {}), slots = [];
+        var flat = function (n) { return nameKey(n).replace(/_/g, ''); };
+        URL_ANSWERS.forEach(function (p) {
+            var bare = p.k.replace(/\[\d*\]$/, ''), hit = [], slot;
+            [function (n) { return n === p.k; }, function (n) { return n === bare; }, function (n) { return nameKey(n) === nameKey(bare); }, function (n) { return flat(n) === flat(bare); }]
+                .forEach(function (same, i) { if (!hit.length) { hit = names.filter(same); if (i < 3) { hit = hit.slice(0, 1); } } });
+            var name = (hit.length === 1) ? hit[0] : p.k;   // two questions it could be: neither
+            slot = slots.filter(function (s) { return s.name === name; })[0];
+            if (!slot) { slot = { name: name, got: [], ask: (asks || []).filter(function (q) { return q.n === name; })[0] || null }; slots.push(slot); }
+            slot.got.push(p);
+        });
+        return slots.filter(function (s) {
+            var full = s.got.filter(function (p) { return p.v.trim() !== ''; }), own = function (p) { return p.k === s.name; };
+            s.got = full.length ? full : (s.ask && s.ask.b) ? s.got : [];
+            s.got = s.got.filter(own).concat(s.got.filter(function (p) { return !own(p); }));   // the question's own spelling before a near one
+            if (!s.got.length) { return false; }
+            if (s.ask && s.ask.l) {
+                s.value = s.got.map(function (p) { return /\[\d*\]$/.test(p.k) ? p.v.replace(/,/g, '&#44;') : p.v; })
+                    .filter(function (v, i, all) { return all.indexOf(v) === i; }).join(',');
+            } else { s.got = s.got.slice(0, 1); s.value = s.got[0].v; }
+            return true;
+        });
     }
     // A tile's effective prompt answers: its own, with the URL's on top.
     function effPrompts(tile) {
-        if (!Object.keys(URL_PROMPTS).length) { return tile.prompts || {}; }
-        return $.extend({}, tile.prompts || {}, URL_PROMPTS);
+        if (!URL_ANSWERS.length) { return tile.prompts || {}; }
+        var out = $.extend({}, tile.prompts || {});
+        addressAnswers(tile).forEach(function (a) { out[a.name] = a.value; });
+        return out;
+    }
+    // What data(NAME) or a bare name stands for in a label: the tile's answers; in the title and the subtitle (no tile): the address's, under
+    // the reports' names for them. Both as the address spells them too.
+    function labelAnswers(tile) {
+        var out = Object.create(null);
+        URL_ANSWERS.forEach(function (p) { if (!(p.k in out) && p.v.trim() !== '') { out[p.k] = p.v.replace(/&#44;/g, ','); } });
+        (tile ? [tile] : DASH.tiles).forEach(function (t) { addressAnswers(t).forEach(function (a) { out[a.name] = a.value.replace(/&#44;/g, ','); }); });
+        return tile ? $.extend({}, tile.prompts || {}, out) : out;
+    }
+    // (linkfix3 #12) Names nobody answers a question with: what mail and tracking add, and a time that only makes the browser fetch the page
+    // anew (js/main.js _PNB_LINK_QUIET and _PNB_LINK_STAMP; the suite compares them)
+    var LINK_QUIET = /^(?:_|cb|scn|pv|bom|qt_ms|asperson|cellsel|colwidths|find|nestcols|railfade|savedsql|routecheck|lcp_.*|utm_.*|fbclid|gclid|dclid|msclkid|yclid|mc_.*|_ga|_gl|_hs.*|mkt_tok|ref|source|sourceid)$/i;
+    var LINK_STAMP = /^(?:t|ts|r|v|x|rnd|rand|time|timestamp|nocache|cachebust)=\d{9,}$/i;
+    // The lines under the title: what of the address is in force and on how many tiles, and what did nothing. A viewer must be able to tell a
+    // filtered dashboard from the plain one.
+    function addressNote() {
+        if (!URL_ANSWERS.length && !URL_IDLE.length) { return ''; }
+        var tiles = DASH.tiles.filter(function (t) { return t.type !== 'note' && t.type !== 'controls'; }), used = [], idle = [], asked = [];
+        var text = [META.title, DASH.subtitle].concat(DASH.tiles.map(function (t) { return t.label; })).join('\n');
+        var shown = function (k) {   // in the title, the subtitle or a label: a bare name or data(NAME), as resolveLabel reads them
+            return new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(text) ||
+                (text.match(/\bdata\([^)]*\)/gi) || []).some(function (m) { return nameKey(m.slice(5, -1).replace(/['"]/g, '')) === nameKey(k); });
+        };
+        var unsure = !tiles.length || tiles.some(function (t) { return tileAsks(t) === null; });   // a report whose questions are not known may use it
+        var mine = function (t, q) { return t.type === 'embed' || !q.c; };   // a data tile runs the SQL alone
+        var reach = tiles.map(function (t) { return addressAnswers(t).filter(function (a) { return a.ask && mine(t, a.ask); }); });
+        var line = function (html) { return '<p class="dash-subtitle dash-url-note">' + html + '</p>'; };
+        var and = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
+        URL_ANSWERS.forEach(function (p) {
+            var on = tiles.filter(function (t, i) { return reach[i].some(function (a) { return a.got.indexOf(p) !== -1; }); }), says = escapeHtml(p.k + ' = ' + p.v.replace(/&#44;/g, ','));
+            if (on.length) {
+                used.push([says, (on.length === tiles.length) ? 'every tile' : '<span title="' + escapeHtml('Used by ' + and(on.map(tileLabel))) + '">' + on.length + ' of ' + tiles.length + ' tiles</span>']);
+            } else if (p.v.trim() === '' || LINK_QUIET.test(p.k) || LINK_STAMP.test(p.k + '=' + p.v)) {
+                return;
+            } else if (unsure) { used.push([says, '']); }
+            else if (shown(p.k)) { used.push([says, 'in the text only, no report asks for it']); }
+            else { idle.push(says); }
+        });
+        tiles.forEach(function (t) {
+            (tileAsks(t) || []).forEach(function (q) {
+                if (!q.h && mine(t, q) && !asked.some(function (n) { return nameKey(n) === nameKey(q.n); })) { asked.push(q.n); }
+            });
+        });
+        var every = used.every(function (u) { return u[1] === 'every tile'; });
+        return (used.length ? line('From the address' + (every ? ', applied to every tile' : '') + ': ' +
+                used.map(function (u) { return u[0] + ((every || !u[1]) ? '' : ' (' + u[1] + ')'); }).join(' &middot; ')) : '') +
+            (idle.length ? line('Not used: ' + idle.join(' &middot; ') + '. ' + (asked.length
+                ? 'The reports on this dashboard ask for ' + escapeHtml(asked.length > 8 ? asked.slice(0, 8).join(', ') + ', ...' : and(asked) + '.')
+                : 'The reports on this dashboard have no prompts.')) : '') +
+            (URL_IDLE.length ? line('Not used: ' + escapeHtml(and(URL_IDLE)) + '. ' + (URL_IDLE.length > 1 ? 'They work' : 'It works') + ' in the link of a report only.') : '');
     }
     // A shallow copy of the tile as the engine should see it: effective prompts,
     // the URL search on a framed report, and the label with its tokens resolved.
@@ -1913,9 +2006,9 @@
             var a = String(arg || '').trim().replace(/^['"]|['"]$/g, '').toLowerCase();
             if (a === 'search') { return (tile && (URL_SEARCH || tile.search)) || ''; }
             if (a === 'report') { return (tile && tile.report) || ''; }
-            var p = tile ? effPrompts(tile) : URL_PROMPTS;
+            var p = labelAnswers(tile);
             for (var pk in p) {
-                if (Object.prototype.hasOwnProperty.call(p, pk) && pk.toLowerCase() === a) { return (p[pk] == null) ? '' : String(p[pk]); }
+                if (Object.prototype.hasOwnProperty.call(p, pk) && nameKey(pk) === nameKey(a)) { return (p[pk] == null) ? '' : String(p[pk]); }
             }
             return '';
         });
@@ -1925,15 +2018,15 @@
         // unanswered name stays visible as the placeholder it is; longest names
         // first so "pi_name" is never eaten by a shorter "pi". data(NAME) remains
         // for a name that is also an ordinary word in the title.
-        var bare = tile ? effPrompts(tile) : URL_PROMPTS;
+        var bare = labelAnswers(tile), say = Object.create(null);
         var keys = Object.keys(bare).filter(function (k) { return k && bare[k] != null && String(bare[k]) !== ''; })
                          .sort(function (a, b) { return b.length - a.length; });
-        for (var bi = 0; bi < keys.length; bi++) {
-            var bk = keys[bi];
-            var re = new RegExp('\\b' + bk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi');
-            s = s.replace(re, function () { return String(bare[bk]); });
-        }
-        return s;
+        if (!keys.length) { return s; }
+        // (2026-12-08, linkfix3 #12) All at once: one after the other, the second found its name in what the first had put there (the address's
+        // "college" and the report's COLLEGE are both here: "Awards for College of Engineering of Engineering")
+        keys.forEach(function (k) { say[k.toLowerCase()] = String(bare[k]); });
+        return s.replace(new RegExp('\\b(?:' + keys.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\\b', 'gi'),
+            function (m) { return (m.toLowerCase() in say) ? say[m.toLowerCase()] : m; });
     }
     function tileLabel(tile) {
         var raw = tile.label || (tile.type === 'note' || tile.type === 'controls' ? '' : (tile.report || (tile.url ? 'JSON URL' : 'Inline data')));
@@ -2953,15 +3046,8 @@
         // matched regardless of case. The tab title follows so a bookmark reads right.
         var title = resolveLabel(META.title || META.short_id || V.shortId, null);
         try { document.title = title + ' · Penumbra Dashboards'; } catch (eT) { }
-        // URL parameters in force are SAID, not silent: a viewer must be able to
-        // tell a filtered dashboard from the plain one.
-        var urlNote = '';
-        if (urlParamCount()) {
-            var uparts = [];
-            for (var uk in URL_PROMPTS) { if (Object.prototype.hasOwnProperty.call(URL_PROMPTS, uk)) { uparts.push(uk + ' = ' + URL_PROMPTS[uk]); } }
-            urlNote = '<p class="dash-subtitle dash-url-note" title="Applied to every tile from this page\'s address. Tiles whose report has no such prompt ignore it.">' +
-                      'From the address, applied to every tile: ' + escapeHtml(uparts.join(' · ')) + '</p>';
-        }
+        // URL parameters in force are SAID, not silent, and so are those that do nothing.
+        var urlNote = addressNote();
         $t.html('<h1>' + escapeHtml(title) + '</h1>' +
                 (DASH.subtitle ? '<p class="dash-subtitle">' + escapeHtml(resolveLabel(DASH.subtitle, null)) + '</p>' : '') + urlNote);
         if (KIOSK) { $a.empty(); return; }   // header is hidden anyway; render nothing interactive
@@ -5119,6 +5205,8 @@
         // the list rides on the same answer, for an admin or a tag-grant holder (the page's own rule, dashboard.php)
         var _hopQ = { action: 'get', id: sid, cycle: 1 };
         if (!(V.tagVocabulary || []).length && !penumbra_dash_vars.noadm && (V.isAdmin || (V.tagGrants || []).length)) { _hopQ.vocab = 1; }
+        var _hopAsks = _asksHad[sid];
+        if (URL_ANSWERS.length && !(_hopAsks && Date.now() - _hopAsks.at < 3600000)) { _hopQ.asks = 1; }   // (2026-12-08, linkfix3 #12) what its reports ask for
         $.getJSON('manage_dashboard.php', _hopQ)   // cycle: a kiosk hop is logged as an open (2026-11-17)
             .done(function (r) {
                 // A response landing after the user left kiosk (or after a
@@ -5141,6 +5229,8 @@
                 dataCache = {};
                 _tileLastRefresh = {};
                 DASH = normalizeGridUnits(st);
+                if (r.asks) { _asksHad[sid] = { at: Date.now(), asks: r.asks }; }
+                ASKS = r.asks || (_hopAsks && _hopAsks.asks) || {};
                 applyDefaultFilter();   // its own default, unless the address carried a filter (2026-09-30)
                 META = { short_id: r.short_id, title: r.title, authorized: r.authorized, owner_id: r.owner_id, tags: Array.isArray(r.tags) ? r.tags.slice() : [] };   // the tags too (2026-10-09): a Save after a hop used to post an empty list
                 META.tagsBase = META.tags.slice();

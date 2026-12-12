@@ -99,6 +99,8 @@
       await step('pivot', async function () {
         // the report's table is left alone: its hidden columns' empty (lazy) cells are not filled for a breakdown
         function lazy() { return document.querySelectorAll('#resultsTable td[data-pnb-lazy]').length; }
+        // (2026-12-11, thinrows) a run opening in a pivot builds its rows short of cells; a key adds them, so the count below is the fills' alone
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
         var lz0 = lazy();
         T = read(await open(function () { pivotCell().click(); }));
         R.info.mainLazy = [lz0, lazy()];

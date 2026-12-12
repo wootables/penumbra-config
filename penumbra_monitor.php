@@ -151,6 +151,9 @@ function mon_sync_notice($degraded, $problems, $msg = null) {
             'message' => $st['maintenance']['message'],
             'until'   => $st['maintenance']['until'],
             'set_by'  => $st['maintenance']['set_by'],
+            // (2026-12-11, whoscope sweep) save() writes what is live when it writes, not this copy: a window an admin
+            // ended (or that ran out) since the read above stays off (rule 3), with its scope and people as they are
+            'carry'   => true,
         );
     }
     if ($degraded) {

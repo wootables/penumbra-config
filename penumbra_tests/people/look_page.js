@@ -48,6 +48,11 @@
             function (n, a) { return PP.pillHtml({ label: n, id: a.split('@')[0], title: n, attrs: { 'data-email': a } }); });
         add('<ul class="au-list" id="auList" style="position:static">' + list('', function (h, on) { return '<li role="option"' + on + '>' + h + '</li>'; }, ' class="on"', { id: 'uid' }) + '</ul>');
         lists.add = document.getElementById('auList');
+    } else if (page === 'system_notice.php') {   // (2026-12-11, whoscope) Notice & Maintenance: People, the Access List's pills with an OUC
+        boxes.who = box('maintWhoBox', '<div class="nm-who"><div class="nm-who-box" id="maintWhoBox" style="width:700px"><input type="text" class="nm-who-in"></div></div>', '.access-capsule', '', 'access', accessPill);
+        boxes.who.querySelector('input').insertAdjacentHTML('beforebegin', PP.accessPill(PP.accessEntry('1401')));
+        boxes.who.parentNode.insertAdjacentHTML('beforeend', '<ul class="au-list" id="nmList" style="position:static">' + list('', function (h, on) { return '<li role="option"' + on + '>' + h + '</li>'; }, ' class="on"', { id: 'uid', use: 'access' }) + '</ul>');
+        lists.who = document.getElementById('nmList');
     } else {
         add('<div class="results" id="res">' + list('', function (h) { return '<label class="hit person"><input type="checkbox">' + h + '</label>'; }, '', { id: 'uid' }) + '</div>');
         lists.tags = document.getElementById('res');

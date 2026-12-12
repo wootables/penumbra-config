@@ -15,7 +15,8 @@ PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
 BS = chr(92)
 # stylesheets a page loads later, after its own links (the repository and the journal panel)
 LATER = {'index.php': ['css/penumbra_repository.css', 'css/penumbra_journal.css']}
-PAGES = {'index.php': '', 'dashboard.php': 'pnb-dash', 'grants_admin.php': 'pnb-adm pnb-adm-dz', 'tags_admin.php': 'pnb-adm pnb-adm-dz'}
+PAGES = {'index.php': '', 'dashboard.php': 'pnb-dash', 'grants_admin.php': 'pnb-adm pnb-adm-dz', 'tags_admin.php': 'pnb-adm pnb-adm-dz',
+         'system_notice.php': 'pnb-adm pnb-adm-dz'}   # (2026-12-11, whoscope) Notice & Maintenance: People
 
 
 def sheets(app, page, theme_css):
@@ -24,7 +25,7 @@ def sheets(app, page, theme_css):
     t = app.read(page)
     if page == 'index.php':   # (its error pages are documents of their own)
         t = t[t.index('href="css/jquery-ui.css"'):]
-    if page.endswith('_admin.php'):   # penumbra_admin_head() comes first
+    if page.endswith('_admin.php') or 'penumbra_admin_head(' in t:   # penumbra_admin_head() comes first
         head = app.read('penumbra_admin_chrome.php')
         head = head[head.index('href="css/main.css'):head.index('penumbra_emit_theme_css();') + 30]
         t = '<link ' + head + t
@@ -93,11 +94,11 @@ def run(app):
         # a list of suggestions (jQuery UI's four, the notes', a dashboard's, Grants'), then a person's pill: one look in every place, theme by theme
         first = sorted(lists)[0] if lists else ''
         bad = ['%s, %s: %s, not %s' % (k, t, v[t], lists[first][t]) for k, v in lists.items() for t in v if v[t] != lists[first][t]]
-        rows.append(('a list of suggestions has one panel, one row and one highlight, theme by theme (%s)' % '; '.join(sorted(lists)), len(lists) == 4 and not bad, bad[:6] or len(lists)))
+        rows.append(('a list of suggestions has one panel, one row and one highlight, theme by theme (%s)' % '; '.join(sorted(lists)), len(lists) == 5 and not bad, bad[:6] or len(lists)))
         for what, some in (('a person\'s pill', {k: v for k, v in pill.items() if not k.endswith('marked')}), ('a marked one', {k: v for k, v in pill.items() if k.endswith('marked')})):
             first = sorted(some)[0] if some else ''
             bad = ['%s, %s: %s, not %s' % (k, t, v[t], some[first][t]) for k, v in some.items() for t in v if v[t] != some[first][t]]
-            rows.append(('%s has one look in all %d places, theme by theme (%s)' % (what, len(some), '; '.join(sorted(some))), len(some) == 5 and not bad, bad[:8] or len(some)))
+            rows.append(('%s has one look in all %d places, theme by theme (%s)' % (what, len(some), '; '.join(sorted(some))), len(some) == 6 and not bad, bad[:8] or len(some)))
         return rows
     finally:
         shutil.rmtree(work, ignore_errors=True)

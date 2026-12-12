@@ -37,7 +37,8 @@ def tag(html, start):
 def static(app):
     rows = []
     # (page, what must come after the helper there)
-    for p, user in (('index.php', 'js/main.js'), ('dashboard.php', 'js/penumbra_dashboard.js'), ('grants_admin.php', 'window.PenumbraPeople'), ('tags_admin.php', 'window.PenumbraPeople')):
+    for p, user in (('index.php', 'js/main.js'), ('dashboard.php', 'js/penumbra_dashboard.js'), ('grants_admin.php', 'window.PenumbraPeople'), ('tags_admin.php', 'window.PenumbraPeople'),
+                    ('system_notice.php', 'window.PenumbraPeople')):   # (2026-12-11, whoscope) its People box
         t = app.read(p)
         js = re.search(r'<script[^>]* src="js/penumbra_people\.js\?v=<\?php echo @?filemtime\(\'js/penumbra_people\.js\'\); \?>"></script>', t)
         css = re.search(r'<link rel="stylesheet" href="css/penumbra_people\.css\?v=<\?php echo @?filemtime\(\'css/penumbra_people\.css\'\); \?>">', t)
@@ -49,12 +50,12 @@ def static(app):
         rows.append((p + ': its stylesheet comes after main.css', bool(css) and all(css.start() > x for x in main), [css and css.start(), main]))
     # nobody but the helper asks the directory for a list (the card on a report's author asks for one name)
     ask = []
-    for f in ('js/main.js', 'js/penumbra_dashboard.js', 'js/penumbra_repository.js', 'js/penumbra_journal.js', 'js/penumbra_palette.js', 'grants_admin.php', 'tags_admin.php', 'dashboard.php', 'index.php'):
+    for f in ('js/main.js', 'js/penumbra_dashboard.js', 'js/penumbra_repository.js', 'js/penumbra_journal.js', 'js/penumbra_palette.js', 'grants_admin.php', 'tags_admin.php', 'dashboard.php', 'index.php', 'system_notice.php'):
         code = re.sub(r'//[^\r\n]*', '', re.sub(r'(?s)/\*.*?\*/', '', app.read(f)))
         ask += [f + ': ' + m.group(0).strip()[:90] for m in re.finditer(r'[^\r\n]*get_email_recipients\.php[^\r\n]*', code) if 'settings.url' not in m.group(0)]
     rows.append(('no page searches the directory past the helper', ask == [], ask))
     old = []
-    for f in ('js/main.js', 'js/penumbra_dashboard.js', 'js/penumbra_repository.js', 'css/main.css', 'css/penumbra_dashboard.css', 'css/penumbra_journal.css', 'grants_admin.php', 'tags_admin.php'):
+    for f in ('js/main.js', 'js/penumbra_dashboard.js', 'js/penumbra_repository.js', 'css/main.css', 'css/penumbra_dashboard.css', 'css/penumbra_journal.css', 'grants_admin.php', 'tags_admin.php', 'system_notice.php'):
         old += [f + ': ' + x for x in re.findall(r'\b(?:pnb-recip-[a-z-]+|email-item-[a-z]+|pnb-email-ac|dash-ac-name|dash-ac-email|au-pill|au-name|journal-mention-dd-[a-z]+)\b', app.read(f))]
     rows.append(('no look of an earlier kind is left', old == [], old[:8]))
     # no other stylesheet has a say in a person's pill or suggestion (a tag's pill and where a list stands are theirs)

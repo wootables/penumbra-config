@@ -30,6 +30,8 @@
  *   php -n -d extension_dir=ext -d extension=php_mbstring.dll test_noticescope.php --app=<dir> [--control] [--mutant=N]
  *     --mutant=1  the early gate ignores scope (any window locks the whole app)
  *     --mutant=2  save() forgets the live scope when none is passed (watchdog widens)
+ *                 (2026-12-11, whoscope sweep: 2 RED, was 5 - the watchdog's copy is a 'carry' now, written
+ *                 from the live window, not through this branch; the whoscope suite's mutant 9 covers that)
  *     --mutant=3  a scoped half with no values matches everything
  *     --mutant=4  tags compared case-sensitively
  *     --mutant=5  posted scope reads every list, not just the chosen type's
@@ -309,7 +311,8 @@ $qConn = $qRes;   // (2026-11-28) the RESOLVED connection's block: 41364e4's tag
 $qExec = strpos($q, '// --- END: NEW LAZY LOADING LOGIC ---');
 ok($qEarly !== false && $qConn !== false && $qConn < $qExec, 'query.php: the connection check sits before execution');
 $ch = file_get_contents($APP . DIRECTORY_SEPARATOR . 'penumbra_admin_chrome.php');
-ok(strpos($ch, "penumbra_notice_scope_label(\$maint['scope'])") !== false, 'admin pages: the maintenance bar names the scope');
+// (2026-12-11, whoscope) the bar's line is penumbra_maint_admin_msg_html() now: it names the scope, and the people (whoscope suite, G)
+ok(strpos($ch, "penumbra_maint_admin_msg_html(\$maint)") !== false, 'admin pages: the maintenance bar names the scope');
 
 // ---------------------------------------------------------------------------
 section('K. penumbra_notice_retag(): a tag renamed or deleted in the Tags tool (tagfix 3, R12, T18)');
