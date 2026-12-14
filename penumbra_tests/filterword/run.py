@@ -50,6 +50,9 @@ KEEP_HELP = [
     ('repositoryHelpLightbox.php', "with the cursor in the search box"),
     ('repositoryHelpLightbox.php', "The button at the left of the search box"),
     ('searchHelpLightbox.php', "It used to be called the search box."),
+    ('repositoryHelpLightbox.php', "work in the home page's search box"),
+    ('snapshotsHelpLightbox.php', "and its search box finds them"),
+    ('snapshotsHelpLightbox.php', "with a search box and click-to-sort"),
     ('userSettingsHelpLightbox.php', "leave the filter and search boxes"),
     ('pivot-tips-storage.php', "Use the search box below to filter long field lists"),
 ]

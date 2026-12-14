@@ -786,6 +786,12 @@
     rec('C27b the only group shown offers no Show only this group or Hide this group', k27b === J(['Unchanged Rows']) && a27b.indexOf('cmpGroupOnly') < 0 && a27b.indexOf('cmpGroupHide') < 0 && a27b.indexOf('cmpGroupCopyName') >= 0,
       'keys=' + k27b + ' acts=' + J(a27b));
 
+    // C40 (2026-12-12, copies) NOTE:copies > 1: each side's rows counted on their own side (x x / v v live, x x / t t then)
+    await search('NOTE:copies > 1');
+    var s40 = J([keys(), idsOf('New Rows'), idsOf('Removed Rows'), idsOf('Unchanged Rows')]);
+    await search('');
+    rec('C40 a copies condition filters a comparison, each side counted over its own rows', s40 === J([['New Rows', 'Removed Rows', 'Unchanged Rows'], ['5', '6'], ['7', '8'], ['1', '2']]), 'got ' + s40);
+
     // C21 Hide this group: the band's x - the group leaves, its condition in the filter box
     var ran21 = await chooseRerun(bandOf('New Rows'), 'cmpGroupHide');
     var k21 = J(keys()), q21 = box().value;

@@ -48,7 +48,10 @@
   function subActs() { var p = subPanel(); return p ? Array.prototype.map.call(p.querySelectorAll('.pnb-hm-item' + (PG_HIDE ? ':not([data-act="pageFilter"])' : '')), function (e) { return e.getAttribute('data-act'); }) : []; }
   function subLabels() { var p = subPanel(); return p ? Array.prototype.map.call(p.querySelectorAll('.pnb-hm-item' + (PG_HIDE ? ':not([data-act="pageFilter"])' : '') + ' .pnb-hm-label'), function (e) { return e.textContent; }) : []; }
   // (round 21) the Column stats list's facts, label -> value
-  function infoMap() { var p = subPanel(), o = {}; if (p) Array.prototype.forEach.call(p.querySelectorAll('.pnb-hm-info'), function (d) { o[d.querySelector('.pnb-hm-info-k').textContent] = d.querySelector('.pnb-hm-info-v').textContent; }); return o; }
+  function infoMap() { var p = subPanel(), o = {}; if (p) Array.prototype.forEach.call(p.querySelectorAll('.pnb-hm-info'), function (d) { o[d.querySelector('.pnb-hm-info-k').textContent] = d.querySelector('.pnb-hm-info-v').textContent; });
+    // (2026-12-12, dupclick, statclick) the lines that filter
+    if (p) Array.prototype.forEach.call(p.querySelectorAll('.pnb-hm-item[data-act^="stats-"]:not([data-act^="stats-top-"])'), function (e) { o[e.querySelector('.pnb-hm-label').textContent] = e.querySelector('.pnb-hm-note').textContent; });
+    return o; }
   function anyHead() { var ps = panelsAll(); for (var i = ps.length - 1; i >= 0; i--) { var h = ps[i].querySelector('.pnb-hm-head'); if (h) return h; } return null; }
   function allItems() { var out = []; panelsAll().forEach(function (p) { out = out.concat(Array.prototype.slice.call(p.querySelectorAll('.pnb-hm-item'))); }); return out; }
   function acts() { var m = menu(); return m ? Array.prototype.map.call(m.querySelectorAll('.pnb-hm-item' + (PG_HIDE ? ':not([data-act="pageFilter"])' : '')), function (e) { return e.getAttribute('data-act'); }) : []; }
@@ -102,6 +105,77 @@
       var r = window.__rowsFixture[parseInt(tr.cells[0].textContent, 10) - 1];
       return r && tr.children[i] && tr.children[i].textContent.trim() === String(r[name]);
     });
+  }
+  // (2026-12-12, copies) the copies scenarios' reading of the page
+  function copiesKit() {
+    var rows = window.__rowsFixture;
+    function key(v) { return String(v).trim().toLowerCase(); }
+    return {
+      search: function (t) { var a = document.createElement('a'); a.className = 'snippet-action'; a.setAttribute('data-action-name', 'search'); a.setAttribute('data-action-value', t); document.getElementById('reportSnippetOutput').appendChild(a); $(a).trigger('click'); a.parentNode.removeChild(a); },
+      flat: function () { return Array.prototype.filter.call(document.querySelectorAll('#resultsTable > tbody > tr'), function (tr) { return !tr.classList.contains('search-hidden'); }).map(function (tr) { return rows[parseInt(tr.cells[0].textContent, 10) - 1]; }); },
+      want: function (of, ok, col) { var c = Object.create(null), k = col || 'V_NAME'; of.forEach(function (r) { var v = key(r[k]); if (v) c[v] = (c[v] || 0) + 1; }); return of.filter(function (r) { var v = key(r[k]); return ok(v ? c[v] : 0); }); },
+      count: function (q) { var r = window._penumbraSearchAPI.countMatchingRows(q); return r ? r.matching : null; }
+    };
+  }
+  async function statRun(view) {
+    var rows = window.__rowsFixture, K = copiesKit();
+    function th(c) { return view === 'flat' ? fth(c) : gth(c); }
+    function text(v) { return String(v).replace(/^@@HTML/, '').replace(/<[^>]*>/g, '').trim(); }
+    function num(v) { var s = text(v).replace(/[$,%]/g, ''); return /^\(/.test(s) ? -parseFloat(s.slice(1)) : parseFloat(s); }
+    function shownIdx() {
+      var sel = view === 'flat' ? '#resultsTable > tbody > tr' : '#groupedResultsContainer tbody tr', out = {};
+      Array.prototype.forEach.call(document.querySelectorAll(sel), function (tr) {
+        if (tr.classList.contains('search-hidden') || !tr.cells[0]) return;
+        var i = parseInt(tr.cells[0].textContent, 10); if (i) out[i - 1] = 1;
+      });
+      return Object.keys(out).map(Number).sort(function (a, b) { return a - b; });
+    }
+    function idx(ok, base) { var o = []; rows.forEach(function (r, i) { if ((!base || base(r, i)) && ok(r, i)) o.push(i); }); return o; }
+    var bad = [], done = {};
+    async function go(col, act, label, figure, want, start, keep) {
+      K.search(start || ''); await sleep(900);
+      closeMenu(); rclick(th(col)); sub('stats');
+      var it = item(act), v = infoMap()[label], tip = it && it.getAttribute('title'), aria = it && it.getAttribute('aria-label');
+      if (it) it.click();
+      await sleep(900);
+      var got = shownIdx(), ok = !!it && v === figure && JSON.stringify(got) === JSON.stringify(want) && !!tip && aria === label + ': ' + v && (!keep || searchVal().indexOf(keep) >= 0);
+      done[col + ' ' + label + (start ? ' beside' : '')] = { v: v, n: got.length, want: want.length, box: searchVal() };
+      if (!ok) bad.push(col + ' ' + label + (start ? ' beside ' + start : ''));
+      return ok;
+    }
+    var blank = function (r) { return text(r.V_NAME) === ''; }, counts = {};
+    rows.forEach(function (r) { var k = text(r.V_NAME).toLowerCase(); counts[k] = (counts[k] || 0) + 1; });
+    var blanks = idx(blank), once = idx(function (r) { return !blank(r) && counts[text(r.V_NAME).toLowerCase()] === 1; });
+    R.chk.statEmpty = await go('V_NAME', 'stats-empty', 'Empty', String(blanks.length), blanks);
+    R.chk.statFilled = await go('V_NAME', 'stats-filled', 'With a value', String(300 - blanks.length), idx(function (r) { return !blank(r); }));
+    R.chk.statOnce = await go('V_NAME', 'stats-once', 'Appear once', String(once.length), once);
+    var lo = -2500.125, lo2 = -2500.13, hi = 9999999.999;
+    var low = idx(function (r) { return num(r.V_AMOUNT) === lo2; }), top = idx(function (r) { return num(r.V_AMOUNT) === hi; });
+    R.chk.statMin = await go('V_AMOUNT', 'stats-min', 'Smallest', '-2,500.13', low);
+    R.chk.statMax = (await go('V_AMOUNT', 'stats-max', 'Largest', '10,000,000', top)) && top.length === 2;
+    // the same rounded figure, another number: with row 10 out, the three texts of -2500.125
+    var b10 = function (r, i) { return i !== 9; };
+    R.chk.statTies = await go('V_AMOUNT', 'stats-min', 'Smallest', num('-2500.125').toLocaleString(undefined, { maximumFractionDigits: 2 }), idx(function (r) { return num(r.V_AMOUNT) === lo; }, b10), '# != 10', '# != 10');
+    R.chk.statPct = (await go('V_STATUS', 'stats-min', 'Smallest', '-3.46', [4, 90])) && (await go('V_STATUS', 'stats-max', 'Largest', '112.5', [6]));
+    R.chk.statDates = (await go('V_DATE', 'stats-min', 'Earliest', view === 'flat' ? '2001-01-05' : '01/05/2001', [2, 140])) && (await go('V_DATE', 'stats-max', 'Latest', '2031-12-31', [11]));
+    // beside the rest of the box: an "or" in parentheses, the column's own condition as Duplicates leaves it
+    var orq = 'V_AMOUNT = "$1007.50" or V_AMOUNT = "$1030.50"', base = function (r) { return r.V_AMOUNT === '$1007.50' || r.V_AMOUNT === '$1030.50'; };
+    R.chk.statBeside = (await go('V_NAME', 'stats-filled', 'With a value', '1', [30], orq, '(' + orq + ')')) && (await go('V_NAME', 'stats-empty', 'Empty', '1', [7], orq, '(' + orq + ')'))
+      && (await go('V_NAME', 'stats-once', 'Appear once', '6', [4, 5, 6, 8, 9, 10], '# < 15 and # > 1', '# < 15'));
+    R.info.stat = { bad: bad, done: done };
+    // lines to read: a count of 0, a click that keeps every row, a copies condition in the box
+    K.search(''); await sleep(900);
+    closeMenu(); rclick(th('V_ID')); sub('stats');
+    var t1 = !item('stats-empty') && !item('stats-filled') && !item('stats-once') && infoMap()['Appear once'] === undefined && infoMap()['Unique'] === 'all';
+    K.search('V_STATUS = "-3.456%"'); await sleep(900);
+    closeMenu(); rclick(th('V_STATUS')); sub('stats');
+    var t2 = !item('stats-min') && !item('stats-max') && !item('stats-once') && infoMap()['Appear once'] === 'none' && infoMap()['Smallest'] === '-3.46';
+    K.search('V_NAME:copies > 1'); await sleep(900);
+    closeMenu(); rclick(th('V_AMOUNT')); sub('stats');
+    var t3 = !item('stats-min') && infoMap()['Smallest'] !== undefined;
+    closeMenu();
+    R.info.read = [t1, t2, t3];
+    R.chk.statRead = t1 && t2 && t3;
   }
   // the line boxes a cell's text lays out in
   function lines(el) {
@@ -5608,6 +5682,138 @@
         grouping: ['band:presets>preset-group-0', 'band:presets>presetsFlat', 'head:presets>preset-group-shared-0', 'head:presets>presetsFlat', 'cell:presets>presetsFlat'],
         rest: ['band:presets>preset-pivot-0', 'band:presets>preset-group-0', 'band:presets>presetsFlat']
       });
+    },
+    // (2026-12-12, dupclick) Column stats' Duplicates line filters to the rows sharing a value, every copy kept
+    mdup: async function () {
+      var rows = window.__rowsFixture;
+      function shown() { return Array.prototype.filter.call(document.querySelectorAll('#resultsTable > tbody > tr'), function (tr) { return !tr.classList.contains('search-hidden'); }).map(function (tr) { return rows[parseInt(tr.cells[0].textContent, 10) - 1]; }); }
+      function search(t) { var a = document.createElement('a'); a.className = 'snippet-action'; a.setAttribute('data-action-name', 'search'); a.setAttribute('data-action-value', t); document.getElementById('reportSnippetOutput').appendChild(a); $(a).trigger('click'); a.remove(); }
+      function want(of) { var c = {}; of.forEach(function (r) { c[r.V_NAME] = (c[r.V_NAME] || 0) + 1; }); return of.filter(function (r) { return c[r.V_NAME] > 1; }); }
+      function same(a, b) { return a.length === b.length && a.every(function (r, i) { return r === b[i]; }); }
+      rclick(fth('V_NAME')); sub('stats');
+      var it = item('stats-dup');
+      R.chk.dupLine = !!it && it.querySelector('.pnb-hm-note').textContent === '10 (20 rows share 10 values)' && it.getAttribute('aria-label') === 'Duplicates: 10 (20 rows share 10 values)';
+      R.info.line = it && it.outerHTML;
+      if (it) it.click();
+      await sleep(900);
+      var got = shown();
+      R.chk.dupFilters = !menu() && got.length === 20 && same(got, want(rows));
+      R.info.filters = { n: got.length, search: searchVal() };
+      // on the filtered rows the line still says the same, and runs to the same rows
+      rclick(fth('V_NAME')); sub('stats'); it = item('stats-dup');
+      if (it) it.click();
+      await sleep(900);
+      R.chk.dupAgain = !!it && same(shown(), want(rows)) && searchVal().split('V_NAME').length === 2;
+      // beside another condition: counted over the rows it keeps, which stay the ones filtered
+      search('# 1-13'); await sleep(900);
+      var base = shown();
+      rclick(fth('V_NAME')); sub('stats'); it = item('stats-dup');
+      var n2 = it && it.querySelector('.pnb-hm-note').textContent;
+      if (it) it.click();
+      await sleep(900);
+      R.chk.dupBeside = base.length === 13 && n2 === '3 (6 rows share 3 values)' && same(shown(), want(base)) && searchVal().indexOf('# 1-13') >= 0;
+      R.info.beside = { base: base.length, note: n2, n: shown().length, search: searchVal() };
+      search(''); await sleep(900);
+      // nothing repeats: a line to read
+      rclick(fth('V_ID')); sub('stats');
+      R.chk.dupNone = !!subPanel() && !item('stats-dup') && infoMap()['Duplicates'] === 'none';
+      closeMenu();
+      // an "or" in the box goes in parentheses beside it: the rows it keeps, then those of them sharing a value
+      search('# 1-13 or V_NAME = "50%"'); await sleep(900);
+      var before = searchVal(), orBase = shown();
+      rclick(fth('V_NAME')); sub('stats'); it = item('stats-dup');
+      if (it) it.click();
+      await sleep(900);
+      R.chk.dupOr = !!it && orBase.length === 14 && want(orBase).length === 8 && same(shown(), want(orBase)) && searchVal().indexOf('(' + before + ')') > 0;
+      R.info.or = [orBase.length, shown().length, searchVal()];
+    },
+    // (2026-12-12, copies) COLUMN:copies typed in the filter box: every view counts the rows the other conditions keep
+    mcopies: async function () {
+      var rows = window.__rowsFixture, K = copiesKit();
+      async function same(name, q, want) {
+        K.search(q); await sleep(900);
+        var got = K.flat();
+        R.chk[name] = got.length === want.length && got.every(function (r, i) { return r === want[i]; });
+        R.info[name] = { q: searchVal(), got: got.length, want: want.length, counted: K.count(q) };
+        R.chk.copiesPreview = R.chk.copiesPreview !== false && K.count(q) === want.length;
+      }
+      await same('copiesDup', 'V_NAME:copies > 1', K.want(rows, function (n) { return n > 1; }));
+      await same('copiesOnce', 'V_NAME:copies = 1', K.want(rows, function (n) { return n === 1; }));
+      var g = rows[0].H_GROUP, base = rows.filter(function (r) { return r.H_GROUP === g; });
+      await same('copiesKept', 'H_GROUP = "' + g + '" and V_NAME:copies = 1', K.want(base, function (n) { return n === 1; }));
+      await same('copiesNumber', '# < 14 and V_NAME:copies > 1', K.want(rows.slice(0, 13), function (n) { return n > 1; }));
+      var all = K.want(rows, function (n) { return n > 1; });
+      await same('copiesOr', 'V_NAME:copies > 1 or V_ID = ' + rows[200].V_ID, rows.filter(function (r, i) { return all.indexOf(r) >= 0 || i === 200; }));
+      // the action behind Column stats and the command palette: beside an "or", in parentheses
+      K.search('V_NAME = "Smith, Jo" or V_NAME = "50%"'); await sleep(900);
+      var ran = !!A().filterDuplicates && A().filterDuplicates('V_NAME'); await sleep(900);
+      R.chk.copiesAct = ran === true && searchVal() === '(V_NAME = "Smith, Jo" or V_NAME = "50%") and V_NAME:copies > 1' && K.flat().length === 4;
+      R.info.act = { ran: ran, box: searchVal(), n: K.flat().length };
+      // Column stats under a copies condition: the line is only read (its click would change the rows the condition counts)
+      K.search('V_NAME:copies > 1'); await sleep(900);
+      rclick(fth('V_NAME')); sub('stats');
+      R.chk.copiesStatsRead = !item('stats-dup') && infoMap()['Duplicates'] === '11 (22 rows share 11 values)'; closeMenu();
+      // ...and capitals are no second value, as the filter reads them: V_NAME's fixture holds "Solo 20" and "SOLO 20" here
+      K.search(''); await sleep(900);
+      rclick(fth('V_NAME')); sub('stats'); var fi = item('stats-dup'), ft = infoMap()['Duplicates']; if (fi) fi.click(); await sleep(900);
+      R.info.fold = { line: ft, n: K.flat().length };
+      R.chk.copiesStatsFold = ft === '11 (22 rows share 11 values)' && K.flat().length === 22;
+    },
+    // (2026-12-12, statclick) each fact a filter can show: the line's figure, the rows after its click, every other condition kept
+    mstat: async function () { await statRun('flat'); },
+    gstat: async function () { await statRun('grouped'); },
+    mstatcalc: async function () {
+      // a calculated column is a column: its blanks and its values
+      await choose(fth('V_NAME'), 'calc-right');
+      document.getElementById('pnbCalcName').value = 'CX';
+      var fx = document.getElementById('pnbCalcFormula'); fx.value = 'IF({V_STATUS} = "Open", "", {V_STATUS})';
+      ['input', 'change'].forEach(function (ty) { fx.dispatchEvent(new Event(ty, { bubbles: true })); });
+      document.getElementById('pnbCalcGo').click();
+      await until(function () { return !!fth('CX'); }, 20000); await sleep(1200);
+      var rows = window.__rowsFixture, K = copiesKit(), open = rows.filter(function (r) { return r.V_STATUS === 'Open'; }).length;
+      rclick(fth('CX')); sub('stats');
+      var inf = infoMap(), it = item('stats-empty'); if (it) it.click(); await sleep(900);
+      R.info.calc = { inf: inf, n: K.flat().length, open: open, box: searchVal() };
+      R.chk.statCalc = !!it && open > 0 && inf['Empty'] === String(open) && K.flat().length === open && K.flat().every(function (r) { return r.V_STATUS === 'Open'; });
+    },
+    // ...as the page loads (?search=): the rows hidden from the start
+    mcopyload: async function () {
+      var rows = window.__rowsFixture, K = copiesKit(), got = K.flat(), want = K.want(rows, function (n) { return n > 1; });
+      R.chk.copiesLoad = searchVal() === 'V_NAME:copies > 1' && got.length === 20 && got.every(function (r, i) { return r === want[i]; }) && (window.__COPIES_FIRST || 20) === 20;
+      R.info.load = { box: searchVal(), got: got.length };
+    },
+    // ...in the grouped view: over the report's rows, not group by group
+    gcopies: async function () {
+      var rows = window.__rowsFixture, K = copiesKit();
+      function ids() { return Array.prototype.filter.call(document.querySelectorAll('#groupedResultsContainer tbody tr'), function (tr) { return !tr.classList.contains('search-hidden') && tr.querySelector('td') && !(tr.closest('.group-wrapper') || tr).classList.contains('search-hidden'); }).length; }
+      var cut = {}; rows.slice(0, 20).forEach(function (r) { cut[r.H_GROUP] = 1; });
+      K.search('V_NAME:copies > 1'); await sleep(1200);
+      var n1 = ids(), g1 = topKeys().length;
+      K.search('# < 14 and V_NAME:copies > 1'); await sleep(1200);
+      var n2 = ids();
+      R.info.grouped = { dup: n1, groups: g1, want: Object.keys(cut).length, beside: n2, counted: K.count('V_NAME:copies > 1') };
+      R.chk.copiesGrouped = n1 === 20 && g1 === Object.keys(cut).length && n2 === 6 && K.count('V_NAME:copies > 1') === 20;
+      // a condition on the groups' summary takes whole groups after the copies are counted: the line is only read then
+      snipAction('trigger', 'group_by|H_GROUP|H_AMT|sum');
+      await until(function () { return !!document.querySelector('#groupedResultsContainer > .group-grand-total'); }, 15000); await sleep(400);
+      K.search(''); await sleep(1200);
+      rclick(gth('V_NAME')); sub('stats'); var l0 = !!item('stats-dup'); closeMenu();
+      K.search('Sum of H_AMT > 1'); await sleep(1200);
+      rclick(gth('V_NAME')); sub('stats'); var l1 = !item('stats-dup') && infoMap()['Duplicates'] !== undefined; closeMenu();
+      R.info.sumRead = [l0, l1, topKeys().length];
+      R.chk.copiesSumRead = l0 && l1;
+    },
+    mdupbig: async function () {
+      var big = {};
+      ['V_NAME', 'V_STATUS'].forEach(function (c) { rclick(fth(c)); sub('stats'); big[c] = [!!item('stats-dup'), infoMap()['Duplicates']]; closeMenu(); });
+      R.chk.dupCapCount = big.V_NAME[0] === true && big.V_NAME[1] === '210 (420 rows share 210 values)';
+      R.chk.dupCapLength = big.V_STATUS[0] === true && big.V_STATUS[1] === '100 (200 rows share 100 values)';
+      // (2026-12-12, copies) past the cap the line runs the filter's own count of copies
+      var K = copiesKit();
+      rclick(fth('V_STATUS')); sub('stats'); var bi = item('stats-dup'); if (bi) bi.click(); await sleep(1200);
+      R.chk.dupCapFilters = !menu() && searchVal() === 'V_STATUS:copies > 1' && K.flat().length === 200;
+      R.info.capClick = { box: searchVal(), n: K.flat().length };
+      R.info.big = big;
     },
     mexcl: async function () {
       var td = document.querySelector('#resultsTable tbody tr td a');

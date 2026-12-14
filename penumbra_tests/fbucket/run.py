@@ -70,6 +70,18 @@ ALLB = ['B-' + s for s in BKT]
 ALLQ = ['Q-' + s for s in BKT]
 ALLK = ['K-' + s for s in BKT]
 MUTANTS = {
+    # ---- (2026-12-12, copies)
+    'cp-js-all':    ('main', "            if (rest.length && !evaluateParsedQuery(r, rest, cols, rowMatch)) continue;", "", None),
+    'cp-js-blank2': ('main', "            var n = ks[i] === '' ? 0 : (counts.get(ks[i]) || 1);", "            var n = counts.get(ks[i]) || 1;", None),
+    'cp-js-case':   ('main', "    function penumbraCopiesKey(text) { return _pnbFold(String(text == null ? '' : text).trim()).trim(); }", "    function penumbraCopiesKey(text) { return String(text == null ? '' : text).trim(); }", None),
+    'cp-js-or':     ('main', "        var near = or ? [] : top.filter(isC);", "        var near = top.filter(isC);", None),
+    'cp-php-all':   ('search', "($rest && !php_evaluate_search_row($row, $rest, $columns, $requireRowMatch))", "false", None),
+    'cp-php-blank': ('search', "        $n = ($k === '') ? 0 : (isset($counts[$k]) ? $counts[$k] : 1);", "        $n = isset($counts[$k]) ? $counts[$k] : 1;", None),
+    'cp-php-case':  ('search', "_search_js_trim(penumbra_fold(_search_js_trim((string)$text)))", "_search_js_trim((string)$text)", None),
+    'cp-php-or':    ('search', "    $nearBases = $or ? array() : _search_copies_bases($parsed, false);", "    $or = false; $nearBases = _search_copies_bases($parsed, false);", None),
+    'cp-php-prep':  ('search', "        $parsedQuery = _search_copies_prep($parsedQuery, $cpRows, $columns, $requireRowMatch);", "", None),
+    'cp-sb-read':   ('sb', "            if (preset.column) preset = dupPreset(preset);", "", None),
+    'cp-sb-off':    ('sb', "        if (!ok && DUP_OPERATORS[was]) {", "        if (false) {", None),
     # ---- the browser engine (js/main.js) ----
     'js-parse':   ('main', "            const _sbk = penumbraSearchBucketOf(currentTokens[0], columnMap);",
                            "            const _sbk = null;", None),
@@ -258,6 +270,7 @@ def other_headless_edge():
 HOOKS = ('try { window.__FB = { parseQ: parseAdvancedQuery, evalQ: evaluateParsedQuery, flatCols: penumbraFlatSearchColumns, '
          'setRows: function (r) { masterRowData = r; }, '
          "bucketOf: (typeof penumbraSearchBucketOf === 'function') ? penumbraSearchBucketOf : null, "
+         "copiesPrep: (typeof penumbraCopiesPrep === 'function') ? penumbraCopiesPrep : null, copiesWords: (typeof penumbraCopiesWords === 'function') ? penumbraCopiesWords : null, "
          "bucketLabels: (typeof penumbraSearchBucketLabels === 'function') ? penumbraSearchBucketLabels : null }; } "
          'catch (e) { window.__FB_ERR = String(e); }')
 
@@ -552,6 +565,46 @@ def builder_checks(pg):
     pg.ev('if (window.__gbv) window._penumbraSearchAPI.getBucketVariants = window.__gbv; true')
     rec('U19', "a host whose engine reads no bucket (the dashboard's filter): no second dropdown, the calendar as before",
         s and not s['bucketShown'] and s['datepicker'], s)
+    # U23-U29 (2026-12-12, copies): is duplicated / is not duplicated
+    pg.ev("T.open('')"); pg.wait('T.isOpen()', 5000); settle(0.4)
+    pg.ev("T.setCol(0, 'D')"); settle(); pg.ev("T.setBucket(0, ':fy')"); settle(); pg.ev('T.hideAc()')
+    pg.ev("T.setOp(0, 'is_dup')"); settle(); a = pg.ev('T.dup(0)'); p1 = pg.ev('T.preview()')
+    pg.ev("T.setOp(0, 'is_unique')"); settle(); p2 = pg.ev('T.preview()')
+    pg.ev("T.setOp(0, 'equals')"); settle(); b = pg.ev('T.dup(0)'); pg.ev('T.hideAc()')
+    rec('U23', 'is duplicated writes D:copies > 1, is not duplicated D:copies = 1: no value box, the bucket As is and resting; another operator wakes it',
+        p1 == 'D:copies > 1' and p2 == 'D:copies = 1' and a == {'valueShown': False, 'bucket': '', 'bucketOff': True, 'off': [False, False]} and b['valueShown'] and not b['bucketOff'],
+        {'p': [p1, p2], 'dup': a, 'equals': b})
+    pg.ev("T.setCol(0, 'AWARD DATE')"); settle(); pg.ev('T.hideAc()'); pg.ev("T.setOp(0, 'is_dup')"); settle(); pg.ev('T.submit()'); settle(0.6); x = pg.ev('T.box()')
+    pg.ev("T.open(%s)" % J(x)); pg.wait('T.isOpen()', 5000); settle(0.4); pg.ev('T.hideAc()'); s = st()
+    rec('U24', 'a name with a space is braced, and the filter reopens as AWARD DATE is duplicated', x == '{AWARD DATE:copies} > 1' and s['col'] == 'AWARD DATE' and s['op'] == 'is_dup' and s['val'] == '', {'box': x, 'row': s})
+    rt = {}
+    for t in ('N = beta and D:copies = 1', 'D:copies >= 3', 'D:copies = 2', "D:copies > 1 or N = beta", '(D:copies > 1 and N = beta) or N = eps'):
+        pg.ev('T.open(%s)' % J(t)); pg.wait('T.isOpen()', 5000); settle(0.5); pg.ev('T.hideAc()')
+        rt[t] = [pg.ev('T.preview()'), [[(st(i) or {}).get(k) for k in ('col', 'bucket', 'op', 'val')] for i in range(pg.ev('T.rows()'))]]
+    rec('U25', 'every copies filter reopens and writes back as typed (any other number: Number of copies)', all(v[0] == k for k, v in rt.items())
+        and rt['N = beta and D:copies = 1'][1][1] == ['D', '', 'is_unique', ''] and rt['D:copies >= 3'][1][0][:2] == ['D', ':copies'] and rt['D:copies = 2'][1][0] == ['D', ':copies', 'equals', '2'], rt)
+    pg.ev("T.open('')"); pg.wait('T.isOpen()', 5000); settle(0.4); d0 = pg.ev('T.dup(0)')
+    pg.ev("T.setCol(0, 'D')"); settle(); pg.ev('T.hideAc()'); pg.ev("T.setOp(0, 'is_dup')"); settle()
+    pg.ev("T.setCol(0, '#')"); settle(); pg.ev('T.hideAc()'); d1 = pg.ev('T.dup(0)'); s = st()
+    rec('U26', 'no column, or #: both operators greyed, and a picked one falls back to contains', d0['off'] == [True, True] and d1['off'] == [True, True] and s['op'] == 'contains', {'none': d0, 'hash': d1, 'op': s['op']})
+    pg.ev("T.open('D:copies > 1')"); pg.wait('T.isOpen()', 5000); settle(0.4); g = pg.ev('T.getState()')
+    pg.ev("T.open('')"); pg.wait('T.isOpen()', 5000); settle(0.3); pg.ev('T.applyState(%s)' % J(g)); settle(0.5); pg.ev('T.hideAc()'); s = st()
+    rec('U27', 'a preset keeps the operator', s['col'] == 'D' and s['op'] == 'is_dup' and pg.ev('T.preview()') == 'D:copies > 1', {'state': g, 'row': s})
+    pg.ev("window.__gbv = window._penumbraSearchAPI.getBucketVariants; delete window._penumbraSearchAPI.getBucketVariants; T.open('')")
+    pg.wait('T.isOpen()', 5000); settle(0.3); pg.ev("T.setCol(0, 'D')"); settle(); pg.ev('T.hideAc()'); d2 = pg.ev('T.dup(0)')
+    pg.ev('window._penumbraSearchAPI.getBucketVariants = window.__gbv; true')
+    rec('U28', "a host whose engine reads no bucket greys both", d2['off'] == [True, True], d2)
+    pg.ev("$('#searchBuilderLightbox').hide(); T.openSched('D:copies > 1')"); pg.wait('T.isOpen()', 5000); settle(0.4); pg.ev('T.hideAc()'); s = st(); pg.ev('T.submit()'); settle(0.5)
+    # 20,000 rows, as the flat search reads them: no slower to speak of with the condition (a real clock: not the engine page)
+    perf = pg.ev('''(function () {
+      var S = window.__FB, big = [], cols = ['ID', 'V', 'G', 'N'], t;
+      for (var i = 0; i < 20000; i++) big.push(new Map([['ID', String(i)], ['V', 'Award ' + (i % 7000)], ['G', i % 2 ? 'x' : 'y'], ['N', '@@HTML<b>' + i + '</b>']]));
+      function time(q) { var best = 1e9; for (var k = 0; k < 5; k++) { t = performance.now(); var p = S.parseQ(q, cols); if (S.copiesPrep) S.copiesPrep(p, big, cols, false); big.forEach(function (m) { S.evalQ(m, p, cols, false); }); best = Math.min(best, performance.now() - t); } return Math.round(best); }
+      return { plain: time('G = x'), copies: time('V:copies > 1'), beside: time('G = x and V:copies > 1'), html: time('N:copies > 1'), or: time('G = x or V:copies > 1') };
+    })()''')
+    log('      20,000 rows, ms: %s' % json.dumps(perf))
+    rec('U30', '20,000 rows: a copies search stays under half a second', max(perf.values()) < 500, perf)
+    rec('U29', "the Scheduler's builder reads and writes it", s['op'] == 'is_dup' and pg.ev('T.schedBox()') == 'D:copies > 1', [s, pg.ev('T.schedBox()')])
     # U21: a filter's bucket the column's list does not offer (Hour on a date-only column) reopens picked and named
     pg.ev("T.open(\"D:hour = '00:00'\")"); pg.wait('T.isOpen()', 5000); settle(0.4); pg.ev('T.hideAc()')
     s = st()
@@ -826,6 +879,17 @@ def checks(E, S):
         rec('B-' + s, 'browser: ' + qq['q'], b == want, {'want': want, 'got': b})
         rec('Q-' + s, 'server: ' + qq['q'], qv == want, {'want': want, 'got': qv})
         rec('K-' + s, 'the same bucket token in both engines: ' + qq['q'], E['tok'].get(s) == S['tok'].get(s), {'browser': E['tok'].get(s), 'server': S['tok'].get(s)})
+    # (2026-12-12, copies)
+    GRP = {'cp-hash'}
+    for qq in CORPUS['copies']['queries']:
+        s = qq['slug']; want = qq['ids']
+        b = (E.get('cp') or {}).get(s); p = (S.get('cp') or {}).get(s); g = (S.get('cpg') or {}).get(s); u = (E.get('cpu') or {}).get(s)
+        rec('B-' + s, 'browser: ' + qq['q'], b == want, {'want': want, 'got': b})
+        rec('Q-' + s, 'server: ' + qq['q'], p == want, {'want': want, 'got': p})
+        rec('G-' + s, 'server, grouped rows: ' + qq['q'], g == want, {'want': want, 'got': g})
+        if 'kept' not in s and s not in ('cp-two', 'cp-paren-one', 'cp-paren-all'): rec('N-' + s, "browser, no set given (over the report's rows): " + qq['q'], u == want, {'want': want, 'got': u})
+    rec('W1', 'a copies condition in words', E.get('words') == ['AWARD is duplicated: another row holds the same value', 'AWARD NO is not duplicated: no other row holds the value',
+        'The number of rows sharing this row\u2019s AWARD is >= 3', ''], E.get('words'))
     bad = [i for i, c in enumerate(CORPUS['labels']) if E['lbl'][i] != S['lbl'][i] or E['lbl'][i] is None]
     rec('L-parity', 'label parity over %d texts x buckets: browser == server' % len(CORPUS['labels']), not bad,
         [{'tok': CORPUS['labels'][i]['tok'], 'text': CORPUS['labels'][i]['text'], 'browser': E['lbl'][i], 'server': S['lbl'][i]} for i in bad[:6]])

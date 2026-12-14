@@ -220,6 +220,9 @@ function pnb_build_core($srcFile, $destFile) {
             // resolved from the app, not from the temp folder the patched core sits in
             $ln = str_replace("require_once 'penumbra_report_tags.php';", "require_once '" . $appDir . "/penumbra_report_tags.php';", $ln);
         }
+        if (strpos($t, "require_once 'penumbra_verified.php';") === 0) {   // the Verified hooks, from the app as well
+            $ln = str_replace("require_once 'penumbra_verified.php';", "require_once '" . $appDir . "/penumbra_verified.php';", $ln);
+        }
         if (strpos($t, "require_once 'db_connection.php';") === 0) {
             $hit['require']++; $out[] = "// [harness] require stripped\n"; continue;
         }

@@ -135,6 +135,11 @@ window.T = (function () {
         warn: $r.find('.sb-range-warning').css('display') !== 'none'
       };
     },
+    dup: function (i) {   // (2026-12-12, copies)
+      var $r = T.row(i), $b = $r.find('.sb-bucket-select'), v = $r.find('.sb-value-input').not('.sb-value-input-secondary')[0];
+      return { valueShown: !!(v && v.getClientRects().length), bucket: $b.val() || '', bucketOff: $b.prop('disabled') === true,
+               off: ['is_dup', 'is_unique'].map(function (o) { return $r.find('.sb-op-select option[value="' + o + '"]').prop('disabled') !== false; }) };
+    },
     preview: function () { return $('#sbQueryPreview').text(); },
     wide: function () { return $('#searchBuilderLightbox .sb-lightbox-content').hasClass('sb-wide'); },
     submit: function () { $('#sbSubmitBtn').trigger('click'); return true; },

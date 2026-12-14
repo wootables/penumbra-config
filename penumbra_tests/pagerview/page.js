@@ -125,7 +125,8 @@
     snapHead: function () {
       var b = function (s) { var e = one(s); return e ? (vis(e) ? (e.classList.contains('pnb-user-hidden') ? 'marked' : 'shown') : 'hidden') : 'none'; };
       var c = one('#pnbSnapHdrCompare') || document.body;
-      return { compare: b('#pnbSnapHdrCompare'), live: b('#pnbSnapHdrLive'), note: /hide this from this report's viewers/.test(c.title || ''), ring: getComputedStyle(c).outlineStyle === 'dashed' };
+      return { compare: b('#pnbSnapHdrCompare'), live: b('#snapshotHeaderPanel a.pnb-snaphdr-live'),   // (snaphdr3) the name is the way to the live report
+        note: /hide this from this report's viewers/.test(c.title || ''), ring: getComputedStyle(c).outlineStyle === 'dashed' };
     },
     // Keep as my view, the settings panel's button (a view link's card has one too, but the card is closed by now)
     keepSp: function () {

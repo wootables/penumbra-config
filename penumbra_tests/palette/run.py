@@ -794,6 +794,14 @@ MUTANTS.update({
     'nc-palpick': ([('pal', "sub: (cm ? 'pick the X axis: ' : 'pick the grouping: as is, ')", "sub: ('pick the grouping: as is, ')")], ['L-pnchart-pncRow'], ['pnchart']),
 })
 
+# (2026-12-12, copies) Show duplicates in COLUMN
+SCN = SCN + ['pcopies']
+CHK['pcopies'] = ['cpRow', 'cpRuns', 'cpHand']
+NEW_COPIES = {'L-pcopies-' + c for c in CHK['pcopies']}
+NEW = NEW | NEW_COPIES
+NEW = NEW - NEW_COPIES   # (live since 2026-12-12: old checks now)
+MUTANTS.update({'cp-norow': ([('pal', "            if (fbOn && a && typeof a.filterDuplicates === 'function' && nestedOf(col) === null) {", "            if (false) {")], ['L-pcopies-cpRow', 'L-pcopies-cpRuns'], ['pcopies'])})
+
 # (fbucket 2, 2026-11-06) Filter COLUMN by...: a column's buckets in place (the Visual Filter Builder's second dropdown), a
 # pick opens the builder on a new row for it; "filter X by fiscal" selects it and narrows the list; a typed bucket condition
 # (V_DATE:fy = FY26) is a condition on the column. Red on live (no row, no reading of the token).

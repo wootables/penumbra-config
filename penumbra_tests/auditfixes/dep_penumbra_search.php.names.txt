@@ -93,3 +93,10 @@ _search_bucket_part
 _search_bucket_nice_width
 _search_bucket_auto_width
 _search_bucket_auto_widths
+_search_copies_key
+_search_copies_keys
+_search_copies_in
+_search_copies_bases
+_search_copies_put
+_search_copies_prep
+_search_copies_part

@@ -493,7 +493,9 @@ case('s2-hash-empty', 'id=lrfix&search=#table-view-container', [('no text', Fals
 case('s2-hash-amp', 'id=lrfix#rows=10&sort=V_NAME', [('both', N, None, {'sel': '10', 'sort': ['V_NAME'], 'hash': ''})])
 # a snapshot without the link's sort column: the live table takes the sort when the snapshot is left, and the address keeps it
 NONAME = {'9': {'js': 'return R.map(r => { const c = Object.assign({}, r); delete c.V_NAME; return c; })', 'name': 'Without names', 'at': '2026-11-02 10:00:00', 'by': 'jdoe'}}
-GOLIVE = '(async () => { document.querySelector("#pnbSnapHdrLive").click(); await LK.until(() => window.__queries.length, 8000); await LK.sleep(900); await LK.settled(); })()'
+# (snaphdr3, 2026-12-12: the header's View live data is gone - its name opens the live report in a fresh load. The status bar's
+# Return to live data still leaves in place, which is what these cases are about.)
+GOLIVE = '(async () => { (document.querySelector("#sbSnapRestore") || document.querySelector("#snapshotCautionIcon")).click(); await LK.until(() => window.__queries.length, 8000); await LK.sleep(900); await LK.settled(); })()'
 case('u3-snap-sort', 'id=lrfix&snap=9&sort=V_NAME%7Cdesc', [('left', False, GOLIVE, {'sort': ['V_NAME desc']}), ('stays', False, ADDR, '?id=lrfix&sort=V_NAME|desc'), ('sorted', False, "LK.sortBy('V_AMOUNT')", {}), ('gone', N, ADDR, '?id=lrfix')], snaps=NONAME)
 # the new tab of Load As View does not take the shared view along
 TAB = V('(async () => { window._pnbOpenTabOrNotice = (e, u) => { window.__tab = u; return true; }; document.querySelector("#snapOpenInNewTab").checked = true; await LK.loadSnap(7); return decodeURIComponent((window.__tab || "none").replace(/^[^?]*/, "")); })()')

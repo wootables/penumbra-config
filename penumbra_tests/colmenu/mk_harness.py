@@ -81,6 +81,27 @@ def build(index_src):
         '      r.V_NAME = i === 1 ? "Smith, Jo;Smith, Jo" : (i === 2 ? "Kim, Min ; Lund, Ola" : l.join(";"));\n'
         '    });\n'
         '    window.__rowsFixture = rows;\n')
+    # (2026-12-12, dupclick) mdup: V_NAME repeats for the first 20 rows (ten pairs, with the characters a filter condition must
+    # escape), then once each. mdupbig: 420 rows, V_NAME 210 pairs (past the 200 values the line lists), V_STATUS 100 long
+    # pairs (past its 4,000 characters)
+    rep('    window.__rowsFixture = rows;\n',
+        '    if (/^(mdup|mcopies|mcopyload|gcopies)$/.test(window.__SCN)) rows.forEach(function (r, i) {\n'
+        '      var D = ["O\'Neil (A|B)", "a/b.c*d", "Smith, Jo", "x+y?", "[z]", "50%", "c^d$", "e\\\\f", "one two", "say \\"hi\\""];\n'
+        '      r.V_NAME = i < 20 ? D[i % 10] : "Solo " + i;\n'
+        '    });\n'
+        '    if (/^(mstat|gstat)$/.test(window.__SCN)) rows.forEach(function (r, i) {\n'
+        '      r.V_NAME = i % 50 === 7 ? "" : (i === 107 ? "@@HTML<b> </b>" : (i < 20 ? "Pair " + (i % 10) : (i === 21 ? "SOLO 20" : "Solo " + i)));\n'
+        '      r.V_AMOUNT = ({ 3: "(2,500.125)", 120: "-2500.125", 200: "($2,500.125)", 5: "$9,999,999.999", 150: "9999999.999", 9: "-2500.13" })[i] || "$" + (1000 + i) + ".50";\n'
+        '      r.V_STATUS = i === 4 || i === 90 ? "-3.456%" : (i === 6 ? "112.5%" : (i % 90) + "%");\n'
+        '      r.V_DATE = ({ 2: "2001-01-05", 140: "01/05/2001", 11: "2031-12-31" })[i] || "2024-03-" + ("0" + (1 + i % 28)).slice(-2);\n'
+        '    });\n'
+        '    if (window.__SCN === "mcopies") rows[21].V_NAME = "SOLO 20";\n'
+        '    if (window.__SCN === "mdupbig") { while (rows.length < 420) rows.push(Object.assign({}, rows[rows.length - 300])); }\n'
+        '    if (window.__SCN === "mdupbig") rows.forEach(function (r, i) {\n'
+        '      r.V_NAME = "Pair " + (i % 210);\n'
+        '      r.V_STATUS = i < 200 ? "A long status, sixty characters or so, to pass the cap, n. " + (i % 100) : "Solo " + i;\n'
+        '    });\n'
+        '    window.__rowsFixture = rows;\n')
     # (2026-12-06, glkeep) ggkjrn: the report journal on, as View Options saves it - a toggle column keyed by V_ID, the bands
     # ranked by its marks; the page is opened with &id= (run.py QS: the journal needs a saved report) and its server answers here:
     # the marks (window.__jrnMarks) once the driver lets them land (window.__jrnGo), no row notes, an empty summary

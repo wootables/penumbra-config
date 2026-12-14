@@ -83,6 +83,26 @@
       out.q[qq.slug] = ids;
       out.tok[qq.slug] = (parsed || []).filter(function (p) { return p && p.type === 'condition'; }).map(function (p) { return p.bucket ? p.bucket.token : null; });
     });
+    // (2026-12-12, copies) COLUMN:copies over its own rows: counted first, then each row read, as the page's searches do;
+    // and with no counting first (a highlight rule, a snippet's condition): over the report's rows
+    out.cp = {}; out.cpu = {};
+    if (S.copiesPrep) {
+      var K = C.copies, kb = K.columns;
+      var krows = K.rows.map(function (o) { var m = new Map(); kb.forEach(function (c) { m.set(c.toUpperCase(), o[c] == null ? '' : String(o[c])); }); return m; });
+      S.setRows(krows);
+      var kc = S.flatCols(kb);
+      K.queries.forEach(function (qq) {
+        var read = function (prep) {
+          var parsed = S.parseQ(qq.q, kc), ids = [];
+          if (prep) S.copiesPrep(parsed, krows, kc, false, { row: function (r, i) { r.set('#', String(i + 1)); return r; } });
+          krows.forEach(function (m, i) { m.set('#', String(i + 1)); if (S.evalQ(m, parsed, kc, false)) ids.push(+K.rows[i].ID); });
+          return ids;
+        };
+        out.cp[qq.slug] = read(true); out.cpu[qq.slug] = read(false);
+      });
+      out.words = ['AWARD:copies > 1', '{AWARD NO:copies} = 1', 'AWARD:copies >= 3', 'AWARD = 1'].map(S.copiesWords);
+      S.setRows(rows);
+    }
     var map = Object.create(null); map.D = 'D'; map.A = 'A'; map.L = 'L';
     C.labels.forEach(function (c) {
       var b = S.bucketOf ? S.bucketOf(c.tok, map) : null;

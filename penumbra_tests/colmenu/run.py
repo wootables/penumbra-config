@@ -1312,6 +1312,60 @@ NEW_MARKSWEEP = {'L-mpgmark-pgOff', 'L-mpgmark-pgSays', 'L-muhid-uhColumns', 'L-
 NEW = NEW | NEW_MARKSWEEP
 NEW = NEW - NEW_MARKSWEEP   # (marksweep is LIVE since ac56cc0, 2026-12-07: old checks now)
 
+# (2026-12-12, dupclick) Column stats' Duplicates line filters to the rows sharing a value (mdup), up to 200 values and 4,000
+# characters of them (mdupbig)
+SCN = SCN + ['mdup', 'mdupbig']
+CHK.update({'mdup': ['dupLine', 'dupFilters', 'dupAgain', 'dupBeside', 'dupNone', 'dupOr'], 'mdupbig': ['dupCapCount', 'dupCapLength']})
+NEW_DUPCLICK = {'L-mdup-dupLine', 'L-mdup-dupFilters', 'L-mdup-dupAgain', 'L-mdup-dupBeside', 'L-mdup-dupOr', 'S-helpDupClick'}
+NEW = NEW | NEW_DUPCLICK
+NEW = NEW - NEW_DUPCLICK   # (dupclick is LIVE since ecd5912, 2026-12-12: old checks now)
+MUTANTS.update({
+    'dc-info': ([('menu', "if (p.dup.list && !given", "if (false && !given")], ['L-mdup-dupLine', 'L-mdup-dupFilters'], ['mdup']),
+    'dc-one': ([('menu', "A.filterApply(col, p.dup.list);", "A.filterApply(col, p.dup.list.slice(0, 1));")], ['L-mdup-dupFilters', 'L-mdup-dupBeside'], ['mdup']),
+    'dc-all': ([('main', "freq.forEach(function (c, v) { if (c > 1) { dupList.push(v);", "freq.forEach(function (c, v) { if (c > 0) { dupList.push(v);")], ['L-mdup-dupFilters'], ['mdup']),
+    'dc-cap': ([('main', "if (dupValues && dupValues <= 200) {", "if (dupValues) {")], ['L-mdupbig-dupCapCount'], ['mdupbig']),
+    'dc-len': ([('main', "if (dupLen <= 4000) out.dup.list", "out.dup.list")], ['L-mdupbig-dupCapLength'], ['mdupbig']),
+})
+
+# (2026-12-12, copies) COLUMN:copies in the filter: flat, on load, grouped; Column stats' Duplicates past the value list
+SCN = SCN + ['mcopies', 'mcopyload', 'gcopies']
+CHK.update({'mcopies': ['copiesDup', 'copiesOnce', 'copiesKept', 'copiesNumber', 'copiesOr', 'copiesPreview', 'copiesAct', 'copiesStatsFold', 'copiesStatsRead'],
+            'mcopyload': ['copiesLoad'], 'gcopies': ['copiesGrouped', 'copiesSumRead'], 'mdupbig': ['dupCapCount', 'dupCapLength', 'dupCapFilters']})
+QS.update({'mcopyload': '&search=V_NAME%3Acopies%20%3E%201'})
+NEW_COPIES = {'L-mcopies-' + k for k in CHK['mcopies']} | {'L-mcopyload-copiesLoad', 'L-gcopies-copiesGrouped', 'L-gcopies-copiesSumRead'} | {'L-mdupbig-' + k for k in CHK['mdupbig']}
+NEW = NEW | NEW_COPIES
+NEW = NEW - NEW_COPIES   # (live since 2026-12-12: old checks now)
+MUTANTS.update({
+    'dc-cap': ([('menu', "A.filterDuplicates(col); } });", "} });")], ['L-mdupbig-dupCapFilters'], ['mdupbig']),
+    'cp-flat': ([('main', "penumbraCopiesPrep(parsedQuery, masterRowData, allColumns, normalRequireRowMatch, { row: _pnbCopiesNumbered });", "")], ['L-mcopies-copiesKept', 'L-mcopies-copiesNumber'], ['mcopies']),
+    'cp-preview': ([('main', "penumbraCopiesPrep(parsed, masterRowData, _p3Cols, requireRowMatch, {", "(function () {})({")], ['L-mcopies-copiesPreview'], ['mcopies']),
+    'cp-grouped': ([('main', "penumbraCopiesPrep(_rowQuery, masterRowData, allGroupedColumns, groupedRequireRowMatch, { row: _pnbCopiesNumbered });", "")], ['L-gcopies-copiesGrouped'], ['gcopies']),
+    'cp-kept': ([('main', "            if (rest.length && !evaluateParsedQuery(r, rest, cols, rowMatch)) continue;", "")], ['L-mcopies-copiesKept', 'L-mcopies-copiesNumber', 'L-mcopies-copiesPreview'], ['mcopies']),
+    'cp-load': ([('main', "penumbraCopiesPrep(parsed, masterRowData, cols, rowMatch, { row: _pnbCopiesNumbered });   // (2026-12-12, copies) on load", "parsed.forEach(function (p) { if (p.bucket) p.bucket.counts = new Map(); });")], ['L-mcopyload-copiesLoad'], ['mcopyload']),
+})
+MUTANTS['dc-all'] = ([('main', "if (foldN.get(penumbraCopiesKey(v)) > 1) { dupList.push(v);", "if (foldN.get(penumbraCopiesKey(v)) > 0) { dupList.push(v);")], ['L-mdup-dupFilters'], ['mdup'])
+MUTANTS['cp-fold'] = ([('main', "var fk = penumbraCopiesKey(v); foldN", "var fk = v; foldN")], ['L-mcopies-copiesStatsFold'], ['mcopies'])
+MUTANTS['cp-sumread'] = ([('main', "return !!sum && q.toUpperCase()", "return false && q.toUpperCase()")], ['L-gcopies-copiesSumRead'], ['gcopies'])
+MUTANTS['cp-read'] = ([('menu', "&& !given && !dupRead && typeof A.filterApply", "&& !given && typeof A.filterApply")], ['L-mcopies-copiesStatsRead'], ['mcopies'])
+del MUTANTS['dc-len']   # past the cap the line is clickable either way now: the cap itself is read by dupCapFilters' box
+
+# (2026-12-12, statclick) the other facts a filter can show, flat, grouped and on a calculated column
+SCN = SCN + ['mstat', 'gstat', 'mstatcalc']
+_ST = ['statEmpty', 'statFilled', 'statOnce', 'statMin', 'statMax', 'statTies', 'statPct', 'statDates', 'statBeside', 'statRead']
+CHK.update({'mstat': _ST, 'gstat': _ST, 'mstatcalc': ['statCalc']})
+NEW_STATCLICK = {'L-%s-%s' % (s, c) for s in ('mstat', 'gstat') for c in _ST} | {'L-mstatcalc-statCalc'}
+NEW = NEW | NEW_STATCLICK
+NEW = NEW - NEW_STATCLICK   # (live since 2026-12-12: old checks now)
+MUTANTS.update({
+    'st-empty': ([('menu', "A.filterApply(col, ['']);", "A.filterDuplicates(col, 'filled');")], ['L-mstat-statEmpty'], ['mstat']),
+    'st-round': ([('main', "if (x === lo) a.push(v); if (x === hi) z.push(v);", "if (x !== null && x.toLocaleString('en-US', { maximumFractionDigits: 2 }) === lo.toLocaleString('en-US', { maximumFractionDigits: 2 })) a.push(v); if (x === hi) z.push(v);")], ['L-mstat-statMin'], ['mstat']),
+    'st-tie': ([('main', "if (x === lo) a.push(v);", "if (x === lo && !a.length) a.push(v);")], ['L-mstat-statTies', 'L-mstat-statDates'], ['mstat']),
+    'st-zero': ([('menu', "if (p.values && p.empty) {", "if (true) {")], ['L-mstat-statRead'], ['mstat']),
+    'st-all': ([('menu', "!(list.length === ends.texts && !p.empty)", "true")], ['L-mstat-statRead'], ['mstat']),
+    'st-once': ([('main', "foldN.forEach(function (c) { if (c === 1) out.once++; });", "out.once = freq.size;")], ['L-mstat-statOnce'], ['mstat']),
+    'st-read': ([('menu', " || (A.filterCopiesOn && A.filterCopiesOn())) { return items; }", ") { return items; }")], ['L-mstat-statRead'], ['mstat']),
+})
+
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -1591,6 +1645,11 @@ def static_checks(texts):
          and 'in <em>Presets</em>, the grouping presets, and <em>Flat table</em> on a grouped view' in t and 'in <em>Presets</em>, the pivot presets, and <em>Flat table</em> on a pivot' in t
          and 'always stays' in t and chr(0x2014) not in t, ''),
     ]
+
+# (2026-12-12, dupclick) the settings topic names the click
+_static_checks_before_dc = static_checks
+def static_checks(texts):
+    return _static_checks_before_dc(texts) + [('S-helpDupClick', 'Click <em>Duplicates</em> to filter to the rows that share a value' in texts['topic'] and chr(0x2014) not in texts['topic'], '')]
 
 def run_browser(scns):
     out = []

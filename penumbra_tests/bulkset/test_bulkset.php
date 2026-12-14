@@ -103,7 +103,8 @@ preg_match_all("/\{ key: '(hide\w+)',\s+label: '[^']+',\s+kind: 'hide' \}/", $mo
 $out = array();
 foreach ($hk[1] as $k) { if (strpos($j, "if (vo.$k) disabledList.push(") === false) { $out[] = $k; } }
 ok(count($hk[1]) > 10 && !$out, 'J9 the report card lists every option that can be off' . ($out ? ', not ' . implode(', ', $out) : ''));
-ok(strpos($j, "if (_jvo.hideEmptyCols) { configRows.push(['Empty Columns'") !== false, 'J10 ...and Hide Empty Columns when it is on');
+// (2026-12-13, onoff e42def4) it is an entry of the pane's "Turned On" row now, no longer a row of its own
+ok(strpos($j, "if (_jvo.hideEmptyCols) { onList.push('Hide Empty Columns (") !== false && strpos($j, "['Turned On', escapeHtml(onList") !== false, 'J10 ...and Hide Empty Columns when it is on');
 ok(strpos($j, 'var themeDisplay = dTheme(stateData);') !== false && strpos($j, "['Theme',           escapeHtml(themeDisplay)]") !== false,
    'J11 ...and the theme under its name (C1), escaped');
 

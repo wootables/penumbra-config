@@ -551,7 +551,7 @@
                     {
                         "name":  "registry: filter_strip is a known snippet function",
                         "pass":  true,
-                        "detail":  "[\"info\",\"layout_switch\",\"toggle_switch\",\"filter_strip\"]"
+                        "detail":  "[\"layout_switch\",\"toggle_switch\",\"filter_strip\",\"panel_switch\"]"
                     },
                     {
                         "name":  "render: a fresh render with an empty box shows nothing pressed",
@@ -1367,6 +1367,16 @@
                         "name":  "counts: a blank field on a column with no empty cells still gets the chip, count 0 (found on the live demo: STATUS)",
                         "pass":  true,
                         "detail":  "got [\"\",0,false] want [\"\",0,false]"
+                    },
+                    {
+                        "name":  "counts: COLLEGE:copies \u003e 1 is counted under each year chip",
+                        "pass":  true,
+                        "detail":  "got [[\"2023\",0,false],[\"2024\",2,false],[\"2025\",3,false]] want [[\"2023\",0,false],[\"2024\",2,false],[\"2025\",3,false]]"
+                    },
+                    {
+                        "name":  "counts: ...and under a pressed one",
+                        "pass":  true,
+                        "detail":  "got [[\"2023\",2,false],[\"2024\",2,false],[\"2025\",3,true]] want [[\"2023\",2,false],[\"2024\",2,false],[\"2025\",3,true]]"
                     },
                     {
                         "name":  "counts: az keeps the blank chip last too",

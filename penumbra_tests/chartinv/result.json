@@ -1650,6 +1650,391 @@
         "detail":  "[\"[[\\\"DEPT\\\",\\\"Agriculture\\\"]]\"]"
     },
     {
+        "name":  "M the report draws the chart",
+        "pass":  true,
+        "detail":  ""
+    },
+    {
+        "name":  "M ...with its cog",
+        "pass":  true,
+        "detail":  ""
+    },
+    {
+        "name":  "M right-click: a viewer has the chart\u0027s own rows (Copy Image, Copy Data, Chart Configuration)",
+        "pass":  true,
+        "detail":  "sorting Sorting | sort Sort by Value (high → low) | sort Sort by Value (low → high) | sort Sort by Label (A → Z) | sort Sort by Label (Z → A) | filtering Filtering | filterX Filter DEPT | toggleBackfill Backfill filtered items | drill Drill into | image Image | openNewTab Open Image in New Tab | cop"
+    },
+    {
+        "name":  "M right-click: nothing is marked with every option on",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click: nothing is marked on a viewer\u0027s page",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, viz off: a viewer loses something",
+        "pass":  true,
+        "detail":  "editChart Chart Configuration"
+    },
+    {
+        "name":  "M right-click, viz off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"editChart Chart Configuration\"] | want [\"editChart Chart Configuration\"]"
+    },
+    {
+        "name":  "M right-click, viz off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M right-click, viz off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, viz off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, clipboard off: a viewer loses something",
+        "pass":  true,
+        "detail":  "copyData Copy Data (CSV) | copyImage Copy Image"
+    },
+    {
+        "name":  "M right-click, clipboard off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\"] | want [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\"]"
+    },
+    {
+        "name":  "M right-click, clipboard off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M right-click, clipboard off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, clipboard off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, export off: a viewer loses something",
+        "pass":  true,
+        "detail":  "downloadCsv Download CSV | downloadPng Download PNG"
+    },
+    {
+        "name":  "M right-click, export off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"downloadCsv Download CSV\",\"downloadPng Download PNG\"] | want [\"downloadCsv Download CSV\",\"downloadPng Download PNG\"]"
+    },
+    {
+        "name":  "M right-click, export off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M right-click, export off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, export off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, clipboard + export off: a viewer loses something",
+        "pass":  true,
+        "detail":  "copyData Copy Data (CSV) | copyImage Copy Image | dataExport Data | downloadCsv Download CSV | downloadPng Download PNG"
+    },
+    {
+        "name":  "M right-click, clipboard + export off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\",\"dataExport Data\",\"downloadCsv Download CSV\",\"downloadPng Download PNG\"] | want [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\",\"dataExport Data\",\"downloadCsv Download CSV\",\"downloadPng Download PNG\"]"
+    },
+    {
+        "name":  "M right-click, clipboard + export off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M right-click, clipboard + export off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, clipboard + export off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, viz + clipboard + export off: a viewer loses something",
+        "pass":  true,
+        "detail":  "copyData Copy Data (CSV) | copyImage Copy Image | dataExport Data | downloadCsv Download CSV | downloadPng Download PNG | editChart Chart Configuration"
+    },
+    {
+        "name":  "M right-click, viz + clipboard + export off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\",\"dataExport Data\",\"downloadCsv Download CSV\",\"downloadPng Download PNG\",\"editChart Chart Configuration\"] | want [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\",\"dataExport Data\",\"downloadCsv Download CSV\",\"downloadPng Download PNG\",\"editChart Chart Configuration\"]"
+    },
+    {
+        "name":  "M right-click, viz + clipboard + export off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M right-click, viz + clipboard + export off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click, viz + clipboard + export off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click: on again, nothing is marked",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M right-click: ...and the rows are as they were, names and all",
+        "pass":  true,
+        "detail":  "got [{\"n\":\"sorting Sorting\",\"w\":\"Sorting\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"sort Sort by Value (high → low)\",\"w\":\"Sort by Value (high → low)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Value (low → high)\",\"w\":\"Sort by Value (low → high)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Label (A → Z)\",\"w\":\"Sort by Label (A → Z)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Label (Z → A)\",\"w\":\"Sort by Label (Z → A)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"filtering Filtering\",\"w\":\"Filtering\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"filterX Filter DEPT\",\"w\":\"Filter DEPT\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"toggleBackfill Backfill filtered items\",\"w\":\"Backfill filtered items\",\"m\":false,\"t\":\"When items are filtered out, bring in the next-ranked items so the chart\u0027s limit stays filled.\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"drill Drill into\",\"w\":\"Drill into\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"image Image\",\"w\":\"Image\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"openNewTab Open Image in New Tab\",\"w\":\"Open Image in New Tab\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"copyImage Copy Image\",\"w\":\"Copy Image\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"downloadPng Download PNG\",\"w\":\"Download PNG\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"dataExport Data\",\"w\":\"Data\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":true},{\"n\":\"copyData Copy Data (CSV)\",\"w\":\"Copy Data (CSV)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"downloadCsv Download CSV\",\"w\":\"Download CSV\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"fullscreen Full Screen\",\"w\":\"Full Screen\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"directLink Copy Direct Link\",\"w\":\"Copy Direct Link\",\"m\":false,\"t\":\"Copy a direct link that opens this chart in fullscreen - includes the current prompt answers, filter and snapshot\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"minimizeChart Minimize\",\"w\":\"Minimize\",\"m\":false,\"t\":\"Shrink this chart to a small chip in the report. Click the chip to show it again. Kept for you on this report, in this browser (my view).\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"presets Presets\",\"w\":\"Presets\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"editChart Chart Configuration\",\"w\":\"Chart Configuration\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"editSnippet Edit in Custom Code\",\"w\":\"Edit in Custom Code\",\"m\":false,\"t\":\"Open the Custom Code tab with this chart\u0027s vis() call selected\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false}] | want [{\"n\":\"sorting Sorting\",\"w\":\"Sorting\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"sort Sort by Value (high → low)\",\"w\":\"Sort by Value (high → low)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Value (low → high)\",\"w\":\"Sort by Value (low → high)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Label (A → Z)\",\"w\":\"Sort by Label (A → Z)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Label (Z → A)\",\"w\":\"Sort by Label (Z → A)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"filtering Filtering\",\"w\":\"Filtering\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"filterX Filter DEPT\",\"w\":\"Filter DEPT\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"toggleBackfill Backfill filtered items\",\"w\":\"Backfill filtered items\",\"m\":false,\"t\":\"When items are filtered out, bring in the next-ranked items so the chart\u0027s limit stays filled.\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"drill Drill into\",\"w\":\"Drill into\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"image Image\",\"w\":\"Image\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"openNewTab Open Image in New Tab\",\"w\":\"Open Image in New Tab\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"copyImage Copy Image\",\"w\":\"Copy Image\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"downloadPng Download PNG\",\"w\":\"Download PNG\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"dataExport Data\",\"w\":\"Data\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":true},{\"n\":\"copyData Copy Data (CSV)\",\"w\":\"Copy Data (CSV)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"downloadCsv Download CSV\",\"w\":\"Download CSV\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"fullscreen Full Screen\",\"w\":\"Full Screen\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"directLink Copy Direct Link\",\"w\":\"Copy Direct Link\",\"m\":false,\"t\":\"Copy a direct link that opens this chart in fullscreen - includes the current prompt answers, filter and snapshot\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"minimizeChart Minimize\",\"w\":\"Minimize\",\"m\":false,\"t\":\"Shrink this chart to a small chip in the report. Click the chip to show it again. Kept for you on this report, in this browser (my view).\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"presets Presets\",\"w\":\"Presets\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"editChart Chart Configuration\",\"w\":\"Chart Configuration\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"editSnippet Edit in Custom Code\",\"w\":\"Edit in Custom Code\",\"m\":false,\"t\":\"Open the Custom Code tab with this chart\u0027s vis() call selected\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false}]"
+    },
+    {
+        "name":  "M cog: a viewer has the chart\u0027s own rows (Copy Image, Copy Data, Chart Configuration)",
+        "pass":  true,
+        "detail":  "sorting Sorting | sort Sort by Value (high → low) | sort Sort by Value (low → high) | sort Sort by Label (A → Z) | sort Sort by Label (Z → A) | filtering Filtering | filterX Filter DEPT | toggleBackfill Backfill filtered items | drill Drill into | image Image | openNewTab Open Image in New Tab | cop"
+    },
+    {
+        "name":  "M cog: nothing is marked with every option on",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog: nothing is marked on a viewer\u0027s page",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, viz off: a viewer loses something",
+        "pass":  true,
+        "detail":  "editChart Chart Configuration"
+    },
+    {
+        "name":  "M cog, viz off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"editChart Chart Configuration\"] | want [\"editChart Chart Configuration\"]"
+    },
+    {
+        "name":  "M cog, viz off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M cog, viz off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, viz off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, clipboard off: a viewer loses something",
+        "pass":  true,
+        "detail":  "copyData Copy Data (CSV) | copyImage Copy Image"
+    },
+    {
+        "name":  "M cog, clipboard off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\"] | want [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\"]"
+    },
+    {
+        "name":  "M cog, clipboard off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M cog, clipboard off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, clipboard off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, export off: a viewer loses something",
+        "pass":  true,
+        "detail":  "downloadCsv Download CSV | downloadPng Download PNG"
+    },
+    {
+        "name":  "M cog, export off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"downloadCsv Download CSV\",\"downloadPng Download PNG\"] | want [\"downloadCsv Download CSV\",\"downloadPng Download PNG\"]"
+    },
+    {
+        "name":  "M cog, export off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M cog, export off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, export off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, clipboard + export off: a viewer loses something",
+        "pass":  true,
+        "detail":  "copyData Copy Data (CSV) | copyImage Copy Image | dataExport Data | downloadCsv Download CSV | downloadPng Download PNG"
+    },
+    {
+        "name":  "M cog, clipboard + export off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\",\"dataExport Data\",\"downloadCsv Download CSV\",\"downloadPng Download PNG\"] | want [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\",\"dataExport Data\",\"downloadCsv Download CSV\",\"downloadPng Download PNG\"]"
+    },
+    {
+        "name":  "M cog, clipboard + export off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M cog, clipboard + export off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, clipboard + export off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, viz + clipboard + export off: a viewer loses something",
+        "pass":  true,
+        "detail":  "copyData Copy Data (CSV) | copyImage Copy Image | dataExport Data | downloadCsv Download CSV | downloadPng Download PNG | editChart Chart Configuration"
+    },
+    {
+        "name":  "M cog, viz + clipboard + export off: an editor sees those rows marked, and no others",
+        "pass":  true,
+        "detail":  "got [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\",\"dataExport Data\",\"downloadCsv Download CSV\",\"downloadPng Download PNG\",\"editChart Chart Configuration\"] | want [\"copyData Copy Data (CSV)\",\"copyImage Copy Image\",\"dataExport Data\",\"downloadCsv Download CSV\",\"downloadPng Download PNG\",\"editChart Chart Configuration\"]"
+    },
+    {
+        "name":  "M cog, viz + clipboard + export off: ...and keeps every row",
+        "pass":  true,
+        "detail":  "got [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"] | want [\"sorting Sorting\",\"sort Sort by Value (high → low)\",\"sort Sort by Value (low → high)\",\"sort Sort by Label (A → Z)\",\"sort Sort by Label (Z → A)\",\"filtering Filtering\",\"filterX Filter DEPT\",\"toggleBackfill Backfill filtered items\",\"drill Drill into\",\"image Image\",\"openNewTab Open Image in New Tab\",\"copyImage Copy Image\",\"downloadPng Download PNG\",\"dataExport Data\",\"copyData Copy Data (CSV)\",\"downloadCsv Download CSV\",\"fullscreen Full Screen\",\"directLink Copy Direct Link\",\"minimizeChart Minimize\",\"presets Presets\",\"editChart Chart Configuration\",\"editSnippet Edit in Custom Code\"]"
+    },
+    {
+        "name":  "M cog, viz + clipboard + export off: the marked rows are amber with the note, the others as they were",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog, viz + clipboard + export off: ...with dashes and the suffix in their spoken name, the others without",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog: on again, nothing is marked",
+        "pass":  true,
+        "detail":  "got [] | want []"
+    },
+    {
+        "name":  "M cog: ...and the rows are as they were, names and all",
+        "pass":  true,
+        "detail":  "got [{\"n\":\"sorting Sorting\",\"w\":\"Sorting\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"sort Sort by Value (high → low)\",\"w\":\"Sort by Value (high → low)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Value (low → high)\",\"w\":\"Sort by Value (low → high)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Label (A → Z)\",\"w\":\"Sort by Label (A → Z)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Label (Z → A)\",\"w\":\"Sort by Label (Z → A)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"filtering Filtering\",\"w\":\"Filtering\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"filterX Filter DEPT\",\"w\":\"Filter DEPT\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"toggleBackfill Backfill filtered items\",\"w\":\"Backfill filtered items\",\"m\":false,\"t\":\"When items are filtered out, bring in the next-ranked items so the chart\u0027s limit stays filled.\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"drill Drill into\",\"w\":\"Drill into\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"image Image\",\"w\":\"Image\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"openNewTab Open Image in New Tab\",\"w\":\"Open Image in New Tab\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"copyImage Copy Image\",\"w\":\"Copy Image\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"downloadPng Download PNG\",\"w\":\"Download PNG\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"dataExport Data\",\"w\":\"Data\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":true},{\"n\":\"copyData Copy Data (CSV)\",\"w\":\"Copy Data (CSV)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"downloadCsv Download CSV\",\"w\":\"Download CSV\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"fullscreen Full Screen\",\"w\":\"Full Screen\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"directLink Copy Direct Link\",\"w\":\"Copy Direct Link\",\"m\":false,\"t\":\"Copy a direct link that opens this chart in fullscreen - includes the current prompt answers, filter and snapshot\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"minimizeChart Minimize\",\"w\":\"Minimize\",\"m\":false,\"t\":\"Shrink this chart to a small chip in the report. Click the chip to show it again. Kept for you on this report, in this browser (my view).\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"presets Presets\",\"w\":\"Presets\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"editChart Chart Configuration\",\"w\":\"Chart Configuration\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"editSnippet Edit in Custom Code\",\"w\":\"Edit in Custom Code\",\"m\":false,\"t\":\"Open the Custom Code tab with this chart\u0027s vis() call selected\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false}] | want [{\"n\":\"sorting Sorting\",\"w\":\"Sorting\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"sort Sort by Value (high → low)\",\"w\":\"Sort by Value (high → low)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Value (low → high)\",\"w\":\"Sort by Value (low → high)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Label (A → Z)\",\"w\":\"Sort by Label (A → Z)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"sort Sort by Label (Z → A)\",\"w\":\"Sort by Label (Z → A)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"filtering Filtering\",\"w\":\"Filtering\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"filterX Filter DEPT\",\"w\":\"Filter DEPT\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"toggleBackfill Backfill filtered items\",\"w\":\"Backfill filtered items\",\"m\":false,\"t\":\"When items are filtered out, bring in the next-ranked items so the chart\u0027s limit stays filled.\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"drill Drill into\",\"w\":\"Drill into\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"image Image\",\"w\":\"Image\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"openNewTab Open Image in New Tab\",\"w\":\"Open Image in New Tab\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"copyImage Copy Image\",\"w\":\"Copy Image\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"downloadPng Download PNG\",\"w\":\"Download PNG\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"dataExport Data\",\"w\":\"Data\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":true},{\"n\":\"copyData Copy Data (CSV)\",\"w\":\"Copy Data (CSV)\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"downloadCsv Download CSV\",\"w\":\"Download CSV\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"fullscreen Full Screen\",\"w\":\"Full Screen\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"directLink Copy Direct Link\",\"w\":\"Copy Direct Link\",\"m\":false,\"t\":\"Copy a direct link that opens this chart in fullscreen - includes the current prompt answers, filter and snapshot\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"minimizeChart Minimize\",\"w\":\"Minimize\",\"m\":false,\"t\":\"Shrink this chart to a small chip in the report. Click the chip to show it again. Kept for you on this report, in this browser (my view).\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false},{\"n\":\"presets Presets\",\"w\":\"Presets\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":true},{\"n\":\"editChart Chart Configuration\",\"w\":\"Chart Configuration\",\"m\":false,\"t\":\"\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"none solid\",\"sub\":false},{\"n\":\"editSnippet Edit in Custom Code\",\"w\":\"Edit in Custom Code\",\"m\":false,\"t\":\"Open the Custom Code tab with this chart\u0027s vis() call selected\",\"c\":\"rgb(34, 34, 34)\",\"a\":null,\"d\":\"\",\"sub\":false}]"
+    },
+    {
+        "name":  "M presets: before the server has answered the share row is there, unmarked",
+        "pass":  true,
+        "detail":  "{\"m\":false,\"t\":\"\",\"a\":null,\"d\":\"none solid\"}"
+    },
+    {
+        "name":  "M presets: opened by the Right arrow, the list asks for the shared presets",
+        "pass":  true,
+        "detail":  "got 1 | want 1"
+    },
+    {
+        "name":  "M presets: ...with the focus on its first row",
+        "pass":  true,
+        "detail":  "ctx-presets-save"
+    },
+    {
+        "name":  "M presets: the answer is drawn in the open list",
+        "pass":  true,
+        "detail":  "★ Presets ▸➕ Save current chart as preset…👥 Share current chart with everyone…No presets saved for this reportShared👥 By college"
+    },
+    {
+        "name":  "M presets: ...its rows are menu items the arrow keys reach",
+        "pass":  true,
+        "detail":  "menuitem -1"
+    },
+    {
+        "name":  "M presets: ...and the focus is on the row it was on",
+        "pass":  true,
+        "detail":  "ctx-presets-save"
+    },
+    {
+        "name":  "M presets: Preset Sharing off: an author sees the share row marked",
+        "pass":  true,
+        "detail":  "got {\"m\":true,\"t\":\"EDITORS ONLY: View Options hide this from this report\u0027s viewers.\",\"a\":\"Share current chart with everyone… (hidden from viewers)\",\"d\":\"underline dashed\"} | want {\"m\":true,\"t\":\"EDITORS ONLY: View Options hide this from this report\u0027s viewers.\",\"a\":\"Share current chart with everyone… (hidden from viewers)\",\"d\":\"underline dashed\"}"
+    },
+    {
+        "name":  "M presets: Preset Sharing on: not marked",
+        "pass":  true,
+        "detail":  "{\"m\":false,\"t\":\"\",\"a\":null,\"d\":\"none solid\"}"
+    },
+    {
+        "name":  "M presets: a reader who may share: not marked",
+        "pass":  true,
+        "detail":  "{\"m\":false,\"t\":\"\",\"a\":null,\"d\":\"none solid\"}"
+    },
+    {
+        "name":  "M presets: the server did not answer: not marked",
+        "pass":  true,
+        "detail":  "{\"m\":false,\"t\":\"\",\"a\":null,\"d\":\"none solid\"}"
+    },
+    {
+        "name":  "M presets: the pointer still asks for them",
+        "pass":  true,
+        "detail":  "got 1 | want 1"
+    },
+    {
+        "name":  "M View in table: a chart alone, for anybody",
+        "pass":  true,
+        "detail":  "got [\"plain\",\"plain\",\"plain\"] | want [\"plain\",\"plain\",\"plain\"]"
+    },
+    {
+        "name":  "M View in table: a pivot shows: a viewer, an editor",
+        "pass":  true,
+        "detail":  "got [\"plain\",\"plain\"] | want [\"plain\",\"plain\"]"
+    },
+    {
+        "name":  "M View in table: a pivot shows, Pivot / Crosstab off: not for a viewer",
+        "pass":  true,
+        "detail":  "got \"none\" | want \"none\""
+    },
+    {
+        "name":  "M View in table: ...marked for an editor",
+        "pass":  true,
+        "detail":  "got \"marked\" | want \"marked\""
+    },
+    {
         "name":  "T the header API has timelineCols and chartTimeline",
         "pass":  true,
         "detail":  ""
@@ -1937,7 +2322,7 @@
     {
         "name":  "B Split by days: the bars add back up to the amounts",
         "pass":  true,
-        "detail":  "847.0000000000001 / 1788"
+        "detail":  "847 / 1788"
     },
     {
         "name":  "B a pie is refused, saying why",
@@ -2092,7 +2477,7 @@
     {
         "name":  "V prorate: the shares add back up to the amounts (X: 832)",
         "pass":  true,
-        "detail":  "832.0000000000001"
+        "detail":  "832"
     },
     {
         "name":  "V collect: the field in Rows works the same",
@@ -2282,7 +2667,7 @@
     {
         "name":  "E @today: every bar ends at the end of today",
         "pass":  true,
-        "detail":  "[{\"label\":\"P-36\",\"start\":1746936000000,\"end\":1796533199999,\"n\":4},{\"label\":\"P-11\",\"start\":1746072000000,\"end\":1796533199999,\"n\":2}]"
+        "detail":  "[{\"label\":\"P-36\",\"start\":1746936000000,\"end\":1797137999999,\"n\":4},{\"label\":\"P-11\",\"start\":1746072000000,\"end\":1797137999999,\"n\":2}]"
     },
     {
         "name":  "E @today rides the groupBy slot of vis()",
@@ -2292,7 +2677,7 @@
     {
         "name":  "E A fixed date: the calendar field shows, prefilled",
         "pass":  true,
-        "detail":  "block / 2026-12-05"
+        "detail":  "block / 2026-12-12"
     },
     {
         "name":  "E a picked date: every bar ends on it",

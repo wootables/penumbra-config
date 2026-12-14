@@ -137,6 +137,64 @@ for tok, w in (('A:bin1000', 1000), ('A:bin7', 7), ('A:binlog', None), ('A:bins1
 for d in ('dsemi', 'dcomma', 'dpipe', 'dtab', 'dnl', 'dspace'):
     for t in LIST_T: LBL.append({'tok': 'L:' + d, 'text': t, 'kind': 'list', 'split': d})
 
-json.dump({'columns': COLS, 'rows': ROWS, 'queries': Q, 'labels': LBL}, open(os.path.join(HERE, 'corpus.json'), 'w', encoding='utf-8'),
+# ---- copies (2026-12-12): its own rows. COLUMN:copies = how many rows hold the row's value
+CC = ['ID', 'V', 'G', 'N', 'TWO WORDS', 'J', 'W:copies']
+CR = [
+    (1, 'A100',                     'x', '10',    'p', '@@JSON[{"SUB":"s1"},{"SUB":"s1"}]', '1'),
+    (2, 'a100 ',                    'x', '20',    'p', '@@JSON[{"SUB":"s1"},{"SUB":"s2"}]', '5'),
+    (3, '@@HTML<a href="/x">A100</a>', 'y', '30', 'q', '@@JSON[{"SUB":"s3"}]',              '5'),
+    (4, 'B200',                     'x', '10',    '',  '',                                   '1'),
+    (5, 'B200',                     'y', '10.0',  '',  '',                                   '1'),
+    (6, '',                         'x', '',      '',  '',                                   '1'),
+    (7, '',                         'x', '',      '',  '',                                   '1'),
+    (8, 'José',                'x', '40',    'r', '',                                   '1'),
+    (9, 'JOSE',                     'y', '50',    'r', '',                                   '1'),
+    (10, 'Lee &amp; Co',            'x', '60',    'r', '',                                   '1'),
+    (11, 'solo',                    'x', '70',    'r', '',                                   '1'),
+    (12, '@@HTML<b> </b>',          'y', '80',    'r', '',                                   '1'),
+]
+CROWS = [dict((CC[i], str(r[i])) for i in range(len(CC))) for r in CR]
+CQ = []
+def key(v):
+    import html as H, unicodedata as U
+    v = re.sub(r'<[^>]*>', '', v[6:] if v.startswith('@@HTML') else v)
+    return ''.join(ch for ch in U.normalize('NFD', H.unescape(v).strip().lower()) if U.category(ch) != 'Mn').strip()
+def cnt(ids, col):   # the oracle: each kept row's number of copies among ids
+    k = dict((r['ID'], key(r[col])) for r in CROWS)
+    have = [k[str(i)] for i in ids]
+    return dict((i, 0 if k[str(i)] == '' else have.count(k[str(i)])) for i in ids)
+CALL = [r[0] for r in CR]; XS = [1, 2, 4, 6, 7, 8, 10, 11]
+def c(slug, text, ids, oracle=None):
+    if oracle is not None and sorted(oracle) != sorted(ids): raise SystemExit('ORACLE DISAGREES on copies %s: %s %s' % (slug, ids, sorted(oracle)))
+    CQ.append({'slug': 'cp-' + slug, 'q': text, 'ids': sorted(ids)})
+def w(pred, ids=CALL, col='V'): n = cnt(ids, col); return [i for i in ids if pred(n[i])]
+c('dup', 'V:copies > 1', [1, 2, 3, 4, 5, 8, 9], w(lambda n: n > 1))
+c('once', 'V:copies = 1', [10, 11], w(lambda n: n == 1))
+c('three', 'V:copies >= 3', [1, 2, 3], w(lambda n: n >= 3))
+c('between', 'V:copies >= 2 and V:copies <= 2', [4, 5, 8, 9], w(lambda n: n == 2))
+c('blank', 'V:copies = 0', [6, 7, 12], w(lambda n: n == 0))
+c('ne', 'V:copies != 1', [1, 2, 3, 4, 5, 6, 7, 8, 9, 12], w(lambda n: n != 1))
+c('kept', 'G = x and V:copies > 1', [1, 2], w(lambda n: n > 1, XS))
+c('kept-after', 'V:copies > 1 and G = x', [1, 2], w(lambda n: n > 1, XS))
+c('kept-once', 'G = x and V:copies = 1', [4, 8, 10, 11], w(lambda n: n == 1, XS))
+c('kept-group', '(G = x or N = 10.0) and V:copies > 1', [1, 2, 4, 5], w(lambda n: n > 1, XS + [5]))
+c('or', 'V:copies > 1 or ID = 11', [1, 2, 3, 4, 5, 8, 9, 11])
+c('paren', 'G = x and (V:copies > 1 and ID != 99)', [1, 2, 4, 8])   # in a group with another: over every row
+c('paren-one', 'G = x and (V:copies > 1)', [1, 2])             # parentheses round it alone say nothing
+c('paren-all', '(G = x and V:copies > 1)', [1, 2])
+c('paren-or', 'G = y and (V:copies = 1 or V:copies > 2)', [3])
+c('two-cols', 'V:copies > 1 and TWO:copies > 1', [])   # TWO is no column: the words of a text search
+c('two', 'V:copies > 1 and {TWO WORDS:copies} > 1', [1, 2, 8, 9])
+c('case-token', 'v:COPIES > 1', [1, 2, 3, 4, 5, 8, 9])
+c('quoted', "'TWO WORDS:copies' = 1", [3])
+c('number-text', 'N:copies > 1', [1, 4], w(lambda n: n > 1, CALL, 'N'))   # 10 and 10.0 are two texts
+c('nested', 'SUB:copies > 1', [1, 2])
+c('nested-once', 'SUB:copies = 1', [2, 3])
+c('nested-ne', 'SUB:copies != 1', [1, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+c('own-name', '{W:copies} = 5', [2, 3])   # a column with that very name wins
+c('hash', '# > 3 and V:copies > 1', [4, 5, 8, 9])
+c('empty', 'V:copies = empty', [])
+
+json.dump({'copies': {'columns': CC, 'rows': CROWS, 'queries': CQ}, 'columns': COLS, 'rows': ROWS, 'queries': Q, 'labels': LBL}, open(os.path.join(HERE, 'corpus.json'), 'w', encoding='utf-8'),
           ensure_ascii=True, indent=1)
 print('corpus.json: %d rows, %d queries (%d bucket), %d label cases' % (len(ROWS), len(Q), sum(1 for x in Q if x['bucket']), len(LBL)))

@@ -64,7 +64,7 @@ def run(app, m):
         src = m if f == 'main.js' else read(os.path.join(app, 'js', f))
         chips += [(f + ':' + str(src.count(chr(10), 0, k.start()) + 1), '.repeat' in k.group(0))
                   for k in re.finditer(r"=== 'Backspace' && (?:val === ''|!this[.]value|![$]input[.]val[(][)])[^\r\n]*", src)]
-    rows.append(('every box of chips lets a held Backspace stop at them (7 boxes)', len(chips) == 7 and all(c[1] for c in chips), chips))
+    rows.append(('every box of chips lets a held Backspace stop at them (8 boxes)', len(chips) == 8 and all(c[1] for c in chips), chips))
     lifted = ''.join(' ' + pnblift.lift(m, n, kind='var') + '\n' for n in VARS) + ''.join(' ' + pnblift.lift(m, n) + '\n' for n in FNS)
     dlg = cut(ix, '<div id="emailLightbox" class="help-lightbox">', '<div id="visualizationLightbox"')
     dlg = re.sub(r'(?s)<\?(php|=).*?\?>', '', dlg)

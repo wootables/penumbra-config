@@ -83,22 +83,22 @@
   window.__COLS = ['ID', 'NAME', 'AMOUNT', 'QTY', 'NOTE'];
   window.__LIVE = [
     { ID: '1', NAME: 'Alpha',   AMOUNT: '$100.00', QTY: '1', NOTE: 'x' },
-    { ID: '2', NAME: 'Bravo',   AMOUNT: '$200.00', QTY: '2', NOTE: 'y' },
+    { ID: '2', NAME: 'Bravo',   AMOUNT: '$200.00', QTY: '2', NOTE: 'x' },
     { ID: '3', NAME: 'Charlie', AMOUNT: '$300.00', QTY: '3', NOTE: 'z' },
     { ID: '4', NAME: 'Delta',   AMOUNT: '$400.00', QTY: '4', NOTE: 'w' },
     { ID: '5', NAME: 'Echo',    AMOUNT: '$500.00', QTY: '5', NOTE: 'v' },
-    { ID: '6', NAME: 'Foxtrot', AMOUNT: '$600.00', QTY: '6', NOTE: 'u' }
+    { ID: '6', NAME: 'Foxtrot', AMOUNT: '$600.00', QTY: '6', NOTE: 'v' }
   ];
   // The snapshot: 1-2 identical (Unchanged), 3 had another AMOUNT and 4 another
   // QTY (Modified - one modified cell in each summarized column), 5-6 absent
   // (New), 7-8 gone since (Removed).
   window.__SNAP = [
     { ID: '1', NAME: 'Alpha',   AMOUNT: '$100.00', QTY: '1',  NOTE: 'x' },
-    { ID: '2', NAME: 'Bravo',   AMOUNT: '$200.00', QTY: '2',  NOTE: 'y' },
+    { ID: '2', NAME: 'Bravo',   AMOUNT: '$200.00', QTY: '2',  NOTE: 'x' },
     { ID: '3', NAME: 'Charlie', AMOUNT: '$150.00', QTY: '3',  NOTE: 'z' },
     { ID: '4', NAME: 'Delta',   AMOUNT: '$400.00', QTY: '40', NOTE: 'w' },
     { ID: '7', NAME: 'Golf',    AMOUNT: '$700.00', QTY: '7',  NOTE: 't' },
-    { ID: '8', NAME: 'Hotel',   AMOUNT: '$800.00', QTY: '8',  NOTE: 's' }
+    { ID: '8', NAME: 'Hotel',   AMOUNT: '$800.00', QTY: '8',  NOTE: 't' }
   ];
   window.__QUERY = 'SELECT ID, NAME, AMOUNT, QTY, NOTE FROM CMPFOOT_FIXTURE';
   window.penumbra_vars = {

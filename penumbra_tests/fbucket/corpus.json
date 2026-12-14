@@ -1,4 +1,373 @@
 {
+ "copies": {
+  "columns": [
+   "ID",
+   "V",
+   "G",
+   "N",
+   "TWO WORDS",
+   "J",
+   "W:copies"
+  ],
+  "rows": [
+   {
+    "ID": "1",
+    "V": "A100",
+    "G": "x",
+    "N": "10",
+    "TWO WORDS": "p",
+    "J": "@@JSON[{\"SUB\":\"s1\"},{\"SUB\":\"s1\"}]",
+    "W:copies": "1"
+   },
+   {
+    "ID": "2",
+    "V": "a100 ",
+    "G": "x",
+    "N": "20",
+    "TWO WORDS": "p",
+    "J": "@@JSON[{\"SUB\":\"s1\"},{\"SUB\":\"s2\"}]",
+    "W:copies": "5"
+   },
+   {
+    "ID": "3",
+    "V": "@@HTML<a href=\"/x\">A100</a>",
+    "G": "y",
+    "N": "30",
+    "TWO WORDS": "q",
+    "J": "@@JSON[{\"SUB\":\"s3\"}]",
+    "W:copies": "5"
+   },
+   {
+    "ID": "4",
+    "V": "B200",
+    "G": "x",
+    "N": "10",
+    "TWO WORDS": "",
+    "J": "",
+    "W:copies": "1"
+   },
+   {
+    "ID": "5",
+    "V": "B200",
+    "G": "y",
+    "N": "10.0",
+    "TWO WORDS": "",
+    "J": "",
+    "W:copies": "1"
+   },
+   {
+    "ID": "6",
+    "V": "",
+    "G": "x",
+    "N": "",
+    "TWO WORDS": "",
+    "J": "",
+    "W:copies": "1"
+   },
+   {
+    "ID": "7",
+    "V": "",
+    "G": "x",
+    "N": "",
+    "TWO WORDS": "",
+    "J": "",
+    "W:copies": "1"
+   },
+   {
+    "ID": "8",
+    "V": "Jos\u00e9",
+    "G": "x",
+    "N": "40",
+    "TWO WORDS": "r",
+    "J": "",
+    "W:copies": "1"
+   },
+   {
+    "ID": "9",
+    "V": "JOSE",
+    "G": "y",
+    "N": "50",
+    "TWO WORDS": "r",
+    "J": "",
+    "W:copies": "1"
+   },
+   {
+    "ID": "10",
+    "V": "Lee &amp; Co",
+    "G": "x",
+    "N": "60",
+    "TWO WORDS": "r",
+    "J": "",
+    "W:copies": "1"
+   },
+   {
+    "ID": "11",
+    "V": "solo",
+    "G": "x",
+    "N": "70",
+    "TWO WORDS": "r",
+    "J": "",
+    "W:copies": "1"
+   },
+   {
+    "ID": "12",
+    "V": "@@HTML<b> </b>",
+    "G": "y",
+    "N": "80",
+    "TWO WORDS": "r",
+    "J": "",
+    "W:copies": "1"
+   }
+  ],
+  "queries": [
+   {
+    "slug": "cp-dup",
+    "q": "V:copies > 1",
+    "ids": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     8,
+     9
+    ]
+   },
+   {
+    "slug": "cp-once",
+    "q": "V:copies = 1",
+    "ids": [
+     10,
+     11
+    ]
+   },
+   {
+    "slug": "cp-three",
+    "q": "V:copies >= 3",
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "slug": "cp-between",
+    "q": "V:copies >= 2 and V:copies <= 2",
+    "ids": [
+     4,
+     5,
+     8,
+     9
+    ]
+   },
+   {
+    "slug": "cp-blank",
+    "q": "V:copies = 0",
+    "ids": [
+     6,
+     7,
+     12
+    ]
+   },
+   {
+    "slug": "cp-ne",
+    "q": "V:copies != 1",
+    "ids": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     12
+    ]
+   },
+   {
+    "slug": "cp-kept",
+    "q": "G = x and V:copies > 1",
+    "ids": [
+     1,
+     2
+    ]
+   },
+   {
+    "slug": "cp-kept-after",
+    "q": "V:copies > 1 and G = x",
+    "ids": [
+     1,
+     2
+    ]
+   },
+   {
+    "slug": "cp-kept-once",
+    "q": "G = x and V:copies = 1",
+    "ids": [
+     4,
+     8,
+     10,
+     11
+    ]
+   },
+   {
+    "slug": "cp-kept-group",
+    "q": "(G = x or N = 10.0) and V:copies > 1",
+    "ids": [
+     1,
+     2,
+     4,
+     5
+    ]
+   },
+   {
+    "slug": "cp-or",
+    "q": "V:copies > 1 or ID = 11",
+    "ids": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     8,
+     9,
+     11
+    ]
+   },
+   {
+    "slug": "cp-paren",
+    "q": "G = x and (V:copies > 1 and ID != 99)",
+    "ids": [
+     1,
+     2,
+     4,
+     8
+    ]
+   },
+   {
+    "slug": "cp-paren-one",
+    "q": "G = x and (V:copies > 1)",
+    "ids": [
+     1,
+     2
+    ]
+   },
+   {
+    "slug": "cp-paren-all",
+    "q": "(G = x and V:copies > 1)",
+    "ids": [
+     1,
+     2
+    ]
+   },
+   {
+    "slug": "cp-paren-or",
+    "q": "G = y and (V:copies = 1 or V:copies > 2)",
+    "ids": [
+     3
+    ]
+   },
+   {
+    "slug": "cp-two-cols",
+    "q": "V:copies > 1 and TWO:copies > 1",
+    "ids": []
+   },
+   {
+    "slug": "cp-two",
+    "q": "V:copies > 1 and {TWO WORDS:copies} > 1",
+    "ids": [
+     1,
+     2,
+     8,
+     9
+    ]
+   },
+   {
+    "slug": "cp-case-token",
+    "q": "v:COPIES > 1",
+    "ids": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     8,
+     9
+    ]
+   },
+   {
+    "slug": "cp-quoted",
+    "q": "'TWO WORDS:copies' = 1",
+    "ids": [
+     3
+    ]
+   },
+   {
+    "slug": "cp-number-text",
+    "q": "N:copies > 1",
+    "ids": [
+     1,
+     4
+    ]
+   },
+   {
+    "slug": "cp-nested",
+    "q": "SUB:copies > 1",
+    "ids": [
+     1,
+     2
+    ]
+   },
+   {
+    "slug": "cp-nested-once",
+    "q": "SUB:copies = 1",
+    "ids": [
+     2,
+     3
+    ]
+   },
+   {
+    "slug": "cp-nested-ne",
+    "q": "SUB:copies != 1",
+    "ids": [
+     1,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   {
+    "slug": "cp-own-name",
+    "q": "{W:copies} = 5",
+    "ids": [
+     2,
+     3
+    ]
+   },
+   {
+    "slug": "cp-hash",
+    "q": "# > 3 and V:copies > 1",
+    "ids": [
+     4,
+     5,
+     8,
+     9
+    ]
+   },
+   {
+    "slug": "cp-empty",
+    "q": "V:copies = empty",
+    "ids": []
+   }
+  ]
+ },
  "columns": [
   "ID",
   "D",

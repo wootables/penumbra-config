@@ -516,6 +516,9 @@
     eq('counts: a pressed blank is read back', vals(F.groups(spec, 'COLLEGE = /^(?:)$/'), 'COLLEGE').pop(), ['', 1, true]);
     eq('counts: no blank chip without the option', vals(F.groups({ fields: [NF[0]], mods: [] }, ''), 'COLLEGE').length, 4);
     eq('counts: a blank field on a column with no empty cells still gets the chip, count 0 (found on the live demo: STATUS)', vals(F.groups({ fields: [{ label: 'Status', col: 'STATUS', mode: 'in', top: 12, az: false, range: false, blank: true }], mods: [] }, ''), 'STATUS').pop(), ['', 0, false]);
+    // (2026-12-12, copies) a copies condition beside the chips: a year's count is the copies among that year's rows
+    eq('counts: COLLEGE:copies > 1 is counted under each year chip', vals(F.groups(spec, 'COLLEGE:copies > 1'), 'FY'), [['2023', 0, false], ['2024', 2, false], ['2025', 3, false]]);
+    eq('counts: ...and under a pressed one', vals(F.groups(spec, 'COLLEGE:copies = 1 and FY = /^(?:2025)$/'), 'FY'), [['2023', 2, false], ['2024', 2, false], ['2025', 3, true]]);
     var ga = F.groups({ fields: [{ label: 'College', col: 'COLLEGE', mode: 'in', top: 12, az: true, range: false, blank: true }], mods: [] }, '');
     eq('counts: az keeps the blank chip last too', vals(ga, 'COLLEGE').map(function (e) { return e[0]; }), ['Ag', 'CHASS', 'Eng', 'Sci', '']);
     var gt = F.groups({ fields: [NF[0], spec.fields[1]], mods: [] }, 'COLLEGE = /^(?:)$/');

@@ -23,6 +23,7 @@ send_scheduler_failure_email
 handle_missing_report_task
 send_scheduler_success_email
 _sr_task_answers_shown
+_sr_live_link_answers
 process_scheduler_prompts
 render_json_as_html
 repair_truncated_json
@@ -439,6 +440,13 @@ _custcond_strip_outer_quotes
 _custcond_compare_numbers
 _snippet_strip_line_comments
 _snippet_find_call
+_snippet_psw_opens_quote
+_snippet_psw_call_end
+_snippet_psw_args
+_snippet_psw_quoted
+_snippet_psw_parse
+_snippet_psw_in_arg_string
+_snippet_unwrap_panel_switch
 _snippet_remove_balanced_call
 _snippet_unwrap_balanced_call
 _snippet_protect_backticks
@@ -511,6 +519,7 @@ _sr_me_map_recipient_defaults
 _sr_substitute_me_map_sql
 _cf_apply_group_summary_filter
 lookup_recipient_coi_details
+_sr_alias_unity
 _sr_text_has_dir_token
 _sr_dir_token_fields
 _sr_dir_tokens_used
@@ -528,6 +537,8 @@ db_dump_existing_column_fits
 db_dump_ctas_eligible
 db_dump_build_ctas_select
 db_dump_stream_eligible
+db_dump_sql_limits
+db_dump_rows_report
 db_dump_resolve_column_types
 infer_db_dump_column_types
 _sr_normalize_auth_list

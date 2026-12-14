@@ -12,14 +12,14 @@ function penumbra_get_themes() {
     // ---- Default Light ------------------------------------------------------
     $themes['theme-default'] = array(
         'id' => 'theme-default', 'label' => 'Default Light', 'isDark' => false,
-        'aliases' => array('light', 'default-light'),
+        'aliases' => array('light', 'default-light', 'theme-easy-read', 'easy-read'),
         'vars' => array(
             'bg-body' => '#f8fafc', 'bg-surface' => '#ffffff', 'bg-surface-alt' => '#f8f9fa',
             'text-main' => '#222222', 'text-muted' => '#666666', 'border-color' => '#dee2e6',
             'brand-primary' => '#336699', 'brand-secondary' => '#4a7cb8',
         ),
         'xlsx' => array('headerBg' => '#336699', 'headerGradient' => 'linear-gradient(to top, #4a7cb8, #336699, #2a5588)', 'headerFont' => '#FFFFFF', 'oddBg' => '#FFFFFF', 'evenBg' => '#F2F2F2', 'dataFont' => '#000000', 'borderColor' => '#DDDDDD', 'groupHeaderBg' => '#eeeeee', 'groupHeaderFont' => '#333333', 'fontName' => 'Verdana', 'fontSize' => 9),
-        'emailHeader' => array('blockBg' => '#f9f9f9', 'blockBorder' => '#ddd', 'titleColor' => '#074586', 'titleExtra' => '', 'tsColor' => '#555', 'pillBg' => '#ffffff', 'pillBorder' => '#cbd5e1', 'pillLabel' => '#64748b', 'pillValue' => '#0ea5e9'),
+        'emailHeader' => array('blockBg' => '#f9f9f9', 'blockBorder' => '#ddd', 'titleColor' => '#074586', 'titleExtra' => '', 'tsColor' => '#555', 'pillBg' => '#ffffff', 'pillBorder' => '#cbd5e1', 'pillLabel' => '#64748b', 'pillValue' => '#336699'),   // (emailnine) the prompt value in the brand blue, as on screen: #0ea5e9 read 2.8:1
         'print' => array('headerBg' => '#336699', 'footerBg' => '#e0eaf1'),
         'emailGroup' => array('border' => '#e5e7eb', 'headerBg' => '#fafbfc', 'nameColor' => '#1a1a2e', 'countBg' => '#555555', 'countColor' => '#fff', 'aggLabel' => '#717171', 'aggValue' => '#333'),
         'nestedHeader' => array('bg' => '#e8eef4', 'text' => '#333333', 'border' => '#aaaaaa', 'border_top' => '#aaaaaa', 'header_bg' => '#f5f5f5', 'header_text' => '#000000'),
@@ -108,7 +108,7 @@ function penumbra_get_themes() {
             'brand-primary' => '#cc0000', 'brand-secondary' => '#ff3333',
         ),
         'xlsx' => array('headerBg' => '#990000', 'headerGradient' => 'linear-gradient(to top, #ff3333, #cc0000, #990000)', 'headerFont' => '#FFFFFF', 'oddBg' => '#1A1A1A', 'evenBg' => '#2C2C2C', 'dataFont' => '#E0E0E0', 'borderColor' => '#444444', 'groupHeaderBg' => '#333333', 'groupHeaderFont' => '#E0E0E0', 'fontName' => 'Verdana', 'fontSize' => 9),
-        'emailHeader' => array('blockBg' => '#1a1a1a', 'blockBorder' => '#444', 'titleColor' => '#cc0000', 'titleExtra' => 'text-transform: uppercase;', 'tsColor' => '#999', 'pillBg' => '#2c2c2c', 'pillBorder' => '#444', 'pillLabel' => '#888', 'pillValue' => '#ffb3b3'),
+        'emailHeader' => array('blockBg' => '#1a1a1a', 'blockBorder' => '#444', 'titleColor' => '#ff5c5c', 'titleExtra' => 'text-transform: uppercase;', 'tsColor' => '#999', 'pillBg' => '#2c2c2c', 'pillBorder' => '#444', 'pillLabel' => '#aaaaaa', 'pillValue' => '#ffb3b3'),   // (emailnine) the title and links in the theme's brand-text, as on screen: #cc0000 read 3.0:1; the label #888 3.9:1
         'print' => array('headerBg' => '#cc0000', 'footerBg' => '#333333'),
         'emailGroup' => array('border' => '#444', 'headerBg' => '#2a2a2a', 'nameColor' => '#e0e0e0', 'countBg' => '#990000', 'countColor' => '#fff', 'aggLabel' => '#959595', 'aggValue' => '#e0e0e0'),
         'nestedHeader' => array('bg' => '#2a2a2a', 'text' => '#ffffff', 'border' => '#444444', 'border_top' => '#cc0000', 'header_bg' => '#333333', 'header_text' => '#ffffff'),
@@ -379,7 +379,7 @@ function penumbra_get_themes() {
             'brand-primary' => '#ff5fa2', 'brand-secondary' => '#ff8fbf',
         ),
         'xlsx' => array('headerBg' => '#AD1457', 'headerGradient' => 'linear-gradient(to top, #c2185b, #ad1457, #880e4f)', 'headerFont' => '#FFFFFF', 'oddBg' => '#FFF5F8', 'evenBg' => '#FFE6EF', 'dataFont' => '#6B3A4B', 'borderColor' => '#ffc9dd', 'groupHeaderBg' => '#ffd6e6', 'groupHeaderFont' => '#99304f', 'fontName' => 'Verdana', 'fontSize' => 9),
-        'emailHeader' => array('blockBg' => '#fffafb', 'blockBorder' => '#ffc9dd', 'titleColor' => '#e63e87', 'titleExtra' => '', 'tsColor' => '#b07a8c', 'pillBg' => '#ffffff', 'pillBorder' => '#ffc9dd', 'pillLabel' => '#b07a8c', 'pillValue' => '#ff5fa2'),
+        'emailHeader' => array('blockBg' => '#fffafb', 'blockBorder' => '#ffc9dd', 'titleColor' => '#cf0057', 'titleExtra' => '', 'tsColor' => '#885e6c', 'pillBg' => '#ffffff', 'pillBorder' => '#ffc9dd', 'pillLabel' => '#885e6c', 'pillValue' => '#cf0057'),   // (emailnine) the theme's brand-text and text-muted: the pinks read 3.8:1 (title, links), 3.4:1 (small text), 2.8:1 (prompt values)
         'print' => array('headerBg' => '#ad1457', 'footerBg' => '#ffd6e6'),
         'emailGroup' => array('border' => '#ffc9dd', 'headerBg' => '#fff0f5', 'nameColor' => '#6b3a4b', 'countBg' => '#c2487b', 'countColor' => '#ffffff', 'aggLabel' => '#876570', 'aggValue' => '#99304f'),
         'nestedHeader' => array('bg' => '#ffe6ef', 'text' => '#6b3a4b', 'border' => '#ffb3cf', 'border_top' => '#ff5fa2', 'header_bg' => '#ffd9e7', 'header_text' => '#6b3a4b'),
@@ -482,20 +482,10 @@ function penumbra_get_themes() {
         'cssVars' => array('accent-danger' => '#f2a5a5', 'accent-success' => '#9fd4a8', 'on-brand' => '#2a0f16', 'brand-text' => '#e8b894', 'table-header-bg' => 'linear-gradient(to top, #5a1f2d, #4a1825, #3c121d)','table-header-text' => '#f3dfcc', 'table-header-sorted-bg' => 'linear-gradient(to bottom, #e9bb96, #d9a07a)', 'table-header-sorted-text' => '#2a0f16', 'table-footer-bg' => '#2e131b', 'table-footer-border' => '#d9a07a', 'table-footer-text' => '#f3dfcc', 'zebra-light' => '#25121a', 'zebra-dark' => '#1c0e14', 'table-link-color' => '#e8b894', 'header-card-bg' => 'linear-gradient(135deg, #2c151d, #1f0f15)', 'header-card-border' => '#4a2630', 'header-card-accent' => '#d9a07a', 'title-color' => '#f0d9c4', 'fab-bg' => 'var(--brand-primary)', 'fab-hover' => 'var(--brand-secondary)', 'bg-main' => 'var(--bg-surface)', 'panel-bg' => 'var(--bg-surface)', 'panel-border' => 'var(--border-color)', 'panel-header-bg' => 'var(--bg-surface-alt)', 'selector-group-bg' => 'var(--bg-surface-alt)', 'selector-highlight-bg' => 'var(--bg-surface-alt)', 'selector-hover-bg' => 'var(--bg-surface-alt)', 'toolbar-bg' => 'var(--bg-surface-alt)', 'row-hover' => '#3d1b27'),
     );
 
-    // ---- Easy Read (RETIRED -> density setting) -----------------------------
-    // Kept as a legacy data row ONLY so server-side lookups for old saved
-    // reports whose state still carries theme=theme-easy-read render exactly as
-    // before. Excluded from the picker, the JS active-id list, and dark
-    // detection. Has no nestedHeader (the original $theme_map had no easy-read).
-    $themes['theme-easy-read'] = array(
-        'id' => 'theme-easy-read', 'label' => 'Easy Read', 'isDark' => false, 'legacy' => true,
-        'aliases' => array(),
-        'vars' => array(),
-        'xlsx' => array('headerBg' => '#336699', 'headerGradient' => 'linear-gradient(to top, #4a7cb8, #336699, #2a5588)', 'headerFont' => '#FFFFFF', 'oddBg' => '#FFFFFF', 'evenBg' => '#F2F2F2', 'dataFont' => '#000000', 'borderColor' => '#DDDDDD', 'groupHeaderBg' => '#eeeeee', 'groupHeaderFont' => '#333333', 'fontName' => 'Verdana', 'fontSize' => 12),
-        'emailHeader' => array('blockBg' => '#f9f9f9', 'blockBorder' => '#ddd', 'titleColor' => '#074586', 'titleExtra' => '', 'tsColor' => '#555', 'pillBg' => '#ffffff', 'pillBorder' => '#cbd5e1', 'pillLabel' => '#64748b', 'pillValue' => '#0ea5e9'),
-        'print' => array('headerBg' => '#336699', 'footerBg' => '#e0eaf1'),
-        'emailGroup' => array('border' => '#e5e7eb', 'headerBg' => '#fafbfc', 'nameColor' => '#1a1a2e', 'countBg' => '#555555', 'countColor' => '#fff', 'aggLabel' => '#717171', 'aggValue' => '#333'),
-    );
+    // Easy Read was a theme once and is a density setting now. Its legacy data
+    // row was removed 2026-12-05 (no saved report or scheduled task carried the
+    // id); 'theme-easy-read' is an alias of Default Light above, so a stored
+    // preference or an old link still resolves.
 
     return $themes;
 }
@@ -637,6 +627,25 @@ function penumbra_build_alias_map() {
 }
 }
 
+if (!function_exists('penumbra_theme_named_js')) {
+function penumbra_theme_named_js() {
+    return <<<'JS'
+
+window.penumbraThemeNamed = function (raw, themes, aliases) {
+    var T = themes || window.PENUMBRA_THEMES || {}, A = aliases || window.PENUMBRA_THEME_ALIASES || {}, want, id;
+    function flat(s) { return String(s == null ? '' : s).trim().toLowerCase().replace(/^theme-/, '').replace(/&(?:amp;)?|\band\b/g, ' ').replace(/[^a-z0-9]/g, ''); }
+    function ok(i) { return !!(T[i] && !T[i].legacy); }
+    want = flat(raw);
+    if (!want) return '';
+    for (id in T) { if (T.hasOwnProperty(id) && ok(id) && (flat(id) === want || flat(T[id].label) === want)) return id; }
+    for (id in A) { if (A.hasOwnProperty(id) && ok(A[id]) && flat(id) === want) return A[id]; }
+    return '';
+};
+
+JS;
+}
+}
+
 if (!function_exists('penumbra_emit_themes_js')) {
 function penumbra_emit_themes_js() {
     $payload = penumbra_build_js_payload();
@@ -646,6 +655,7 @@ function penumbra_emit_themes_js() {
     echo 'window.PENUMBRA_THEME_IDS = ' . json_encode($ids) . ';';
     echo 'window.PENUMBRA_THEME_ALIASES = ' . json_encode($aliases) . ';';
     echo 'window.PENUMBRA_LANDING_DEFAULT_THEME = ' . json_encode(PENUMBRA_LANDING_DEFAULT_THEME) . ';';
+    echo penumbra_theme_named_js();   // (2026-12-07, linkfix #20)
     // 'random' ("Surprise Me" in the pickers) is a stored preference, never a
     // rendered theme. Every reader turns it into one real theme id here, the same
     // one for the whole page load. Picks work like a shuffled playlist: every theme

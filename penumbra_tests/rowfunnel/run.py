@@ -53,6 +53,8 @@ CHK = {
     'rxshot': ['opens'],
     'rxshot2': ['opens'],
 }
+SCN = SCN + ['fcopies']   # (2026-12-12, copies)
+CHK['fcopies'] = ['copiesSteps', 'copiesTitle']
 URLX = {'rcapurl': '&rowlimit=true', 'rsaved': '&rowlimit=false'}
 NARROW = {'rnarrow': 480}
 # what live already does (green there too); everything else is new
@@ -70,6 +72,8 @@ NEW = {'L-fsearch-xInChip', 'L-fsearch-xAtTextEnd', 'L-fsearch-numsAligned', 'L-
 NEW = {'L-rcap-savedSentence', 'L-rcap-switchBtn', 'L-rcap-saveFoot', 'L-rcap-limitOff', 'L-rcap-reran', 'L-rcap-closedAfter',
        'L-rsaved-infoBox', 'L-rsaved-saveOpens'}
 MUTANTS = {
+    # (2026-12-12, copies) a copies condition tested on the rows the parts before it kept, not counted again with each part
+    'm-copies': ([('main', "                if (cpAny) {", "                if (false) {")], ['L-fcopies-copiesSteps'], ['fcopies']),
     # the bar never tells the segment there is a count: no button, no card
     'm-nosync': ([('main', "            _sbRowsSync(txt);   // the Rows card: opens while there is a count, repaints while open\n", "")],
                  ['L-fbase-btnShown', 'L-fbase-opens'], ['fbase']),

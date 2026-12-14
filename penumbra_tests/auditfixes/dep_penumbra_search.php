@@ -36,7 +36,13 @@ function _sr_resolve_relative_date($raw, $type = null) {
     // 1a. (2026-11-19, promptfix #10) Already YYYY-MM-DD: left as it is, as resolveParamDateExpression
     // (shared_logic.php step 3) does - it was rewritten to DD-MON-YY, which broke
     // TO_DATE('[PROMPT...]','YYYY-MM-DD') in the email while the browser ran it.
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimVal)) return null;
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $trimVal, $iso)) {
+        // (2026-12-07, linkfix #9) ...and a date question's answer as it goes out there, DD-MON-YYYY (ORA-01861 in the email too)
+        if (strtolower(trim((string)$type)) === 'date' && (int)$iso[1] > 99 && checkdate((int)$iso[2], (int)$iso[3], (int)$iso[1])) {
+            return strtoupper(date('d-M-Y', mktime(0, 0, 0, (int)$iso[2], (int)$iso[3], (int)$iso[1])));
+        }
+        return null;
+    }
 
     // 1b. Fiscal year (NC State: FY runs Jul 1 -> Jun 30, labeled by the calendar
     // year it ENDS). Optional "first|last day of" + a FY reference; with the
@@ -63,6 +69,13 @@ function _sr_resolve_relative_date($raw, $type = null) {
             return _sr_oracle_date(mktime(0, 0, 0, $FY_START_MONTH, 0, $fyStartYear + 1));
         }
         return (string)($fyStartYear + 1);
+    }
+
+    // 1c. (2026-12-08, linkfix3 #1) A date question's fixed date as resolveParamDateExpression reads it (step 3c, shared_logic.php)
+    $dateType = strtolower(trim((string)$type));
+    if (($dateType === 'date' || $dateType === 'date-range') && function_exists('penumbraDateOnly') && !preg_match('/^\d{1,2}-[a-zA-Z]{3}-(\d{2}|\d{4})$/', $trimVal)) {
+        $ymd = penumbraDateRangeParseEnd($dateType === 'date' ? penumbraDateOnly($trimVal) : $trimVal, $shape);
+        if ($ymd !== null) return penumbraDateRangeFormatEnd($ymd);   // any other text (June 30, 31-12-2025): a saved task's, read as it always was
     }
 
     // 2. Natural language. Only apply if it is NOT already a hardcoded DD-MON-YY
@@ -2412,6 +2425,28 @@ function php_apply_search_filter($data, $viewMode, $searchFilter, $recipientVars
     _search_journal_skip($journalNames);
     // An auto-width bin (AMOUNT:bin, 2026-11-06 fbucket): the width these rows give, as the grouping's own
     $parsedQuery = _search_bucket_auto_widths($parsedQuery, $data, $viewMode);
+    // AWARD:copies > 1 (2026-12-12, copies): how many rows share each value, over this filter's own rows
+    if (_search_copies_in($parsedQuery)) {
+        $cpRows = (function () use ($data, $viewMode, $toggleResolver, $notesSearch, $numsIn) {
+            $n = 0;
+            foreach (($viewMode === 'grouped') ? $data : array($data) as $set) {
+                if ($viewMode === 'grouped') {
+                    if (isset($set['rows']) && is_array($set['rows'])) $set = $set['rows'];
+                    elseif (!(is_array($set) && isset($set[0]) && is_array($set[0]))) continue;
+                }
+                foreach ($set as $cpRow) {
+                    $n++;
+                    if (!is_array($cpRow)) continue;
+                    $er = $cpRow;
+                    $er['#'] = (string)(($viewMode !== 'grouped' && is_array($numsIn) && isset($numsIn[$n - 1])) ? (int)$numsIn[$n - 1] : $n);
+                    if ($toggleResolver) { foreach (journalExportToggleRowValues($toggleResolver, $cpRow) as $tn => $tv) $er[$tn] = $tv; }
+                    if ($notesSearch !== null) { foreach (journalExportNotesSearchValues($toggleResolver, $cpRow) as $tn => $tv) $er[$tn] = $tv; }
+                    yield $er;
+                }
+            }
+        })();
+        $parsedQuery = _search_copies_prep($parsedQuery, $cpRows, $columns, $requireRowMatch);
+    }
 
     // Filter based on viewMode
     if ($viewMode === 'grouped') {
@@ -2719,6 +2754,7 @@ function _search_bucket_suffix($sx) {
         $b['sx'] = 'bins' . implode('_', $e); $b['split'] = 'bins'; $b['kind'] = 'bin'; $b['edges'] = $e;
         return $b;
     }
+    if ($sx === 'copies') { $b['split'] = 'copies'; $b['kind'] = 'copies'; $b['counts'] = null; return $b; }   // (2026-12-12, copies)
     if (in_array($sx, $delims, true)) { $b['kind'] = 'list'; $b['delim'] = $sx; return $b; }
     return null;
 }
@@ -2999,6 +3035,7 @@ function _search_bucket_test($b, $op, $value, $text, $row, $columns) {
 
 if (!function_exists('_search_bucket_part')) {
 function _search_bucket_part($part, $rowUpper, $row, $columns, $virtualCols) {
+    if ($part['bucket']['kind'] === 'copies') return _search_copies_part($part, $rowUpper, $row, $columns, $virtualCols);   // (2026-12-12, copies)
     $b = $part['bucket'];
     $up = strtoupper((string)$b['base']);   // a nested sub-column's key (_search_get_virtual_columns)
     $upR = _search_ukey((string)$b['base']);   // (apibatch6 #34c) the row's key
@@ -3096,5 +3133,106 @@ function _search_bucket_auto_widths($parts, $data, $viewMode) {
         $parts[$i]['bucket']['width'] = _search_bucket_auto_width($data, $viewMode, $p['bucket']['base']);
     }
     return $parts;
+}
+}
+
+if (!function_exists('_search_copies_key')) {
+function _search_copies_key($text) { return _search_js_trim(penumbra_fold(_search_js_trim((string)$text))); }
+}
+
+if (!function_exists('_search_copies_keys')) {
+function _search_copies_keys($base, $rowUpper, $virtualCols) {
+    $up = strtoupper((string)$base);
+    if (!empty($virtualCols) && isset($virtualCols[$up])) {
+        $out = array();
+        foreach ($virtualCols[$up] as $v) { $k = _search_copies_key($v); if (!in_array($k, $out, true)) $out[] = $k; }
+        return $out ? $out : array('');
+    }
+    return array(_search_copies_key(_search_get_cell_value($base, $rowUpper)));
+}
+}
+
+if (!function_exists('_search_copies_in')) {
+function _search_copies_in($parts) {
+    foreach ((array)$parts as $p) {
+        if (isset($p['bucket']) && $p['bucket']['kind'] === 'copies') return true;
+        if (isset($p['type']) && $p['type'] === 'group' && _search_copies_in($p['parts'])) return true;
+    }
+    return false;
+}
+}
+
+if (!function_exists('_search_copies_bases')) {
+function _search_copies_bases($parts, $deep) {
+    $out = array();
+    foreach ($parts as $p) {
+        if (isset($p['bucket']) && $p['bucket']['kind'] === 'copies') $out[_search_ukey((string)$p['bucket']['base'])] = $p['bucket']['base'];
+        elseif ($deep && $p['type'] === 'group') $out += _search_copies_bases($p['parts'], true);
+    }
+    return $out;
+}
+}
+
+if (!function_exists('_search_copies_put')) {
+function _search_copies_put($parts, $near, $wide) {
+    foreach ($parts as $i => $p) {
+        if ($p['type'] === 'group') $parts[$i]['parts'] = _search_copies_put($p['parts'], $wide, $wide);
+        elseif (isset($p['bucket']) && $p['bucket']['kind'] === 'copies') {
+            $bu = _search_ukey((string)$p['bucket']['base']);
+            $parts[$i]['bucket']['counts'] = isset($near[$bu]) ? $near[$bu] : array();
+        }
+    }
+    return $parts;
+}
+}
+
+if (!function_exists('_search_copies_prep')) {
+function _search_copies_prep($parsed, $rows, $columns, $requireRowMatch = false) {
+    if (!_search_copies_in($parsed)) return $parsed;
+    if (count($parsed) === 1 && $parsed[0]['type'] === 'group') {   // parentheses round the whole filter say nothing
+        $parsed[0]['parts'] = _search_copies_prep($parsed[0]['parts'], $rows, $columns, $requireRowMatch);
+        return $parsed;
+    }
+    $or = false; $rest = array(); $inGroups = array();
+    foreach ($parsed as $p) {
+        if ($p['type'] === 'logical') { if ($p['op'] === 'or') $or = true; continue; }
+        if (isset($p['bucket']) && $p['bucket']['kind'] === 'copies') continue;
+        if ($p['type'] === 'group' && _search_copies_in($p['parts'])) { $inGroups[] = $p; continue; }
+        if ($rest) $rest[] = array('type' => 'logical', 'op' => 'and');
+        $rest[] = $p;
+    }
+    $nearBases = $or ? array() : _search_copies_bases($parsed, false);   // counted over what the other conditions keep
+    $wideBases = _search_copies_bases($or ? $parsed : $inGroups, true);  // over every row
+    $near = array_fill_keys(array_keys($nearBases), array());
+    $wide = array_fill_keys(array_keys($wideBases), array());
+    foreach ($rows as $row) {
+        $rowUpper = array();
+        foreach ($row as $k => $v) $rowUpper[_search_ukey($k)] = $v;
+        $virtualCols = _search_get_virtual_columns($row);
+        foreach ($wideBases as $bu => $base) {
+            foreach (_search_copies_keys($base, $rowUpper, $virtualCols) as $k) {
+                if ($k !== '') $wide[$bu][$k] = isset($wide[$bu][$k]) ? $wide[$bu][$k] + 1 : 1;
+            }
+        }
+        if (!$nearBases || ($rest && !php_evaluate_search_row($row, $rest, $columns, $requireRowMatch))) continue;
+        foreach ($nearBases as $bu => $base) {
+            foreach (_search_copies_keys($base, $rowUpper, $virtualCols) as $k) {
+                if ($k !== '') $near[$bu][$k] = isset($near[$bu][$k]) ? $near[$bu][$k] + 1 : 1;
+            }
+        }
+    }
+    return _search_copies_put($parsed, $or ? $wide : $near, $wide);
+}
+}
+
+if (!function_exists('_search_copies_part')) {
+function _search_copies_part($part, $rowUpper, $row, $columns, $virtualCols) {
+    $counts = $part['bucket']['counts'];
+    $neg = ($part['op'] === '!=' || $part['op'] === '<>' || $part['op'] === '!/');
+    foreach (_search_copies_keys($part['bucket']['base'], $rowUpper, $virtualCols) as $k) {
+        $n = ($k === '') ? 0 : (isset($counts[$k]) ? $counts[$k] : 1);
+        if ((bool)php_test_search_condition($part['op'], $part['value'], (string)$n, $row, $columns) !== $neg) return !$neg;
+    }
+    return $neg;
 }
 }

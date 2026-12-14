@@ -3308,6 +3308,23 @@
   // Visual Filter Builder's second dropdown) in place; a pick opens the builder on a new row for it (openBucketRow, recorded
   // here); "filter X by fiscal" selects the row and narrows its list; a money column has one, a text column none; a typed
   // bucket condition (V_DATE:fy = FY26) is a condition on the column and runs into the filter box
+  // (2026-12-12, copies) Show duplicates in COLUMN: the filter's count of copies, beside what the box holds
+  S.pcopies = async function () {
+    await boot(); await ready();
+    var tsb = document.getElementById('tableSearch');
+    await open('duplicates v_status');
+    var r = row('Show duplicates in V_STATUS');
+    R.info.dups = { rows: texts().slice(0, 5), sub: r && r.sub };
+    R.chk.cpRow = !!r && !r.off && /share a value/.test(r.sub || '');
+    if (r) { await pickRow('Show duplicates in V_STATUS'); await enter(); await sleep(600); }
+    R.info.box = tsb.value;
+    R.chk.cpRuns = tsb.value === 'V_STATUS:copies > 1' && !box();
+    // a typed copies condition is a condition on the column
+    await open('V_NAME:copies = 1');
+    R.chk.cpHand = !!row('Filter: V_NAME:copies = 1');
+    R.info.hand = texts().slice(0, 4);
+    if (box()) { key('Escape', { target: input() }); await sleep(30); }
+  };
   S.pfbucket = async function () {
     await boot(); await ready();
     var B = window._penumbraSearchBuilder, ob = B ? B.openBucketRow : null, calls = [];

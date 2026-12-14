@@ -48,7 +48,17 @@ foreach ($c['labels'] as $lc) {
     else $one = null;
     $run[] = ($lc['kind'] === 'list') ? penumbra_group_delim_pieces($lc['split'], $lc['text']) : (((string)$one === '') ? array() : array((string)$one));
 }
-$out = json_encode(array('q' => $q, 'tok' => $tok, 'lbl' => $lbl, 'run' => $run));
+// (2026-12-12, copies) COLUMN:copies over its own rows: flat, and the same rows as groups (as a grouped result holds them)
+$cp = array(); $cpg = array();
+if (function_exists('_search_copies_prep')) foreach ($c['copies']['queries'] as $qq) {
+    $ids = array();
+    foreach (php_apply_search_filter($c['copies']['rows'], 'standard', $qq['q']) as $r) $ids[] = (int)$r['ID'];
+    $cp[$qq['slug']] = $ids;
+    $ids = array();
+    foreach (php_apply_search_filter(array(array('rows' => array_slice($c['copies']['rows'], 0, 4)), array('rows' => array_slice($c['copies']['rows'], 4))), 'grouped', $qq['q']) as $g) foreach ($g['rows'] as $r) $ids[] = (int)$r['ID'];
+    $cpg[$qq['slug']] = $ids;
+}
+$out = json_encode(array('cp' => $cp, 'cpg' => $cpg, 'q' => $q, 'tok' => $tok, 'lbl' => $lbl, 'run' => $run));
 if ($out === false) {
     fwrite(STDERR, 'json_encode: ' . json_last_error_msg() . "\n");
     exit(3);

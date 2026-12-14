@@ -863,7 +863,7 @@ if ($rep24 !== '') {
        'repository widths without a mouse: + / - / 0 on a focused header; reset-all is the chooser\'s Reset to defaults, no second reset button (user 2026-10-15) (2.1.1)');
 }
 if ($rcs24 !== '') {
-    $pb24 = preg_match('/#serverReportDetailsPane \.repo-owner-edit, #serverReportDetailsPane \.repo-tag-edit \{([^}]*)\}/', $rcs24, $m24) ? $m24[1] : null;
+    $pb24 = preg_match('/#serverReportDetailsPane \.repo-owner-edit, #serverReportDetailsPane \.repo-tag-edit(?:, #serverReportDetailsPane \.repo-rev-edit)? \{([^}]*)\}/', $rcs24, $m24) ? $m24[1] : null;
     ok($pb24 !== null && strpos($pb24, 'opacity') === false, 'the Edit-tags and owner pencils rest at full opacity (1.4.11)');
 }
 if ($chr24 !== '') {

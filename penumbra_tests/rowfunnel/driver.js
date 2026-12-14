@@ -114,6 +114,24 @@
       R.chk.closes = !isOpen() && !!btn() && btn().getAttribute('aria-expanded') === 'false';
     },
     // three AND parts: one line each, each saying what the real search keeps; x takes one out
+    // (2026-12-12, copies) a copies condition is counted under the conditions beside it: every step is what the search with
+    // the parts so far shows, the condition first or last, and its line says what it means
+    fcopies: async function () {
+      await boot();
+      var CP = 'V_STATUS:copies > 30', orders = [[B, CP, C], [CP, B, C]], ok = [], title = null;
+      for (var k = 0; k < orders.length; k++) {
+        closeCard();
+        var want = await oracle(orders[k], visibleFlat);
+        await openCard();
+        var ls = searchLines();
+        ok.push({ want: want, lines: brief(ls), same: ls.length === 3 && sameNums(ls, want) });
+        var q = Array.prototype.filter.call(pop().querySelectorAll('.sb-rf-q'), function (e) { return e.textContent === CP; })[0];
+        title = q && q.getAttribute('title');
+      }
+      R.info.copies = { orders: ok, title: title };
+      R.chk.copiesSteps = ok.every(function (o) { return o.same; });
+      R.chk.copiesTitle = title === 'The number of rows sharing this row\u2019s V_STATUS is > 30';
+    },
     fsearch: async function () {
       await boot();
       var want = await oracle([A, B, C], visibleFlat);
