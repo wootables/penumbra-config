@@ -25,6 +25,7 @@ $fp = penumbraVerifyFingerprint($base);
 eq('F1 sha256 hex', (bool)preg_match('/^[0-9a-f]{64}$/', $fp), true);
 eq('F2 json string = array', penumbraVerifyFingerprint(json_encode($base)), $fp);
 foreach (penumbraVerifyLookKeys() as $k) {
+    if ($k === 'columnSummaryFormulas') continue;   // (vfyrest) a formula counts: checks R1-R5
     $s = $base; $s[$k] = array('changed' => 1, 'x' => array(3));
     eq("F3 look key $k does not count", penumbraVerifyFingerprint($s), $fp);
 }
@@ -52,7 +53,13 @@ eq('F10 nested key order', penumbraVerifyFingerprint($a), penumbraVerifyFingerpr
 ok('F11 not JSON is hashed raw', penumbraVerifyFingerprint('ENC:abc') !== penumbraVerifyFingerprint('ENC:abd'));
 eq('F12 not JSON is stable', penumbraVerifyFingerprint('ENC:abc'), penumbraVerifyFingerprint('ENC:abc'));
 eq('F13 only look keys = empty', penumbraVerifyFingerprint(array('theme' => 'x')), penumbraVerifyFingerprint(array()));
-ok('F14 false is not missing', penumbraVerifyFingerprint(array('noLimit' => false)) !== penumbraVerifyFingerprint(array()));
+ok('F14 false is not missing (any other switch)', penumbraVerifyFingerprint(array('someSwitch' => false)) !== penumbraVerifyFingerprint(array()));
+// (vfyopen) the row limit switch is hashed as the page reads it: yes or no
+$fpNo = penumbraVerifyFingerprint(array('query' => 'q')); $fpYes = penumbraVerifyFingerprint(array('query' => 'q', 'noLimit' => true));
+eq('F14b no noLimit key = false = 0 = empty', array(penumbraVerifyFingerprint(array('query' => 'q', 'noLimit' => false)), penumbraVerifyFingerprint(array('query' => 'q', 'noLimit' => 0)), penumbraVerifyFingerprint(array('query' => 'q', 'noLimit' => ''))), array($fpNo, $fpNo, $fpNo));
+eq('F14c "0", 1 and "true" are a yes to the page', array(penumbraVerifyFingerprint(array('query' => 'q', 'noLimit' => '0')), penumbraVerifyFingerprint(array('query' => 'q', 'noLimit' => 1)), penumbraVerifyFingerprint(array('query' => 'q', 'noLimit' => 'true'))), array($fpYes, $fpYes, $fpYes));
+ok('F14d yes is not no', $fpYes !== $fpNo);
+eq('F14e an encrypted state is left as it is', penumbraVerifyFingerprint('{"encrypted":true,"data":"x"}'), hash('sha256', json_encode(array('data' => 'x', 'encrypted' => true))));
 $a = $base; $a['query'] = "SELECT 1 FROM DUAL ";
 ok('F15 a space in the SQL counts', penumbraVerifyFingerprint($a) !== $fp);
 $a = $base; $a['deep'] = array('k' => array('z' => null, 'a' => 1));
@@ -255,6 +262,13 @@ $c = penumbraVerifyNoteChange($db, 5, 'own', $st1, $st2, 'Own', $now);
 ok('C6 change on a verified report', is_array($c) && $c['was_verified'] === true && $c['to'] === array('rev') && $c['status']['state'] === 'pending', $c);
 $wrote = null; foreach ($db->log as $l) { if (strpos($l[0], 'SET AUTHOR_ID') !== false) $wrote = $l[1]; }
 eq('C6b author written', $wrote, array(':who' => 'own', ':fp' => penumbraVerifyFingerprint($st2), ':report_id' => 5));
+// (vfysave) the Save dialog asks first: the same answer, nothing written
+$dbD = new FakeDb(); $dbD->revs = $db->revs; $dbD->row = $vrow('own', penumbraVerifyFingerprint($st1));
+$cD = penumbraVerifyNoteChange($dbD, 5, 'own', $st1, $st2, 'Own', $now, true);
+$wroteD = 0; foreach ($dbD->log as $l) { if (preg_match('/^\s*(UPDATE|INSERT|DELETE|MERGE)/i', $l[0])) $wroteD++; }
+eq('C6c asked ahead (dry): same answer, no write', array(is_array($cD) ? array($cD['was_verified'], $cD['to'], $cD['status']['state']) : null, $wroteD), array(array(true, array('rev'), 'pending'), 0));
+eq('C6d asked ahead, a look-only change: nothing', penumbraVerifyNoteChange($dbD, 5, 'own', $st1, $st1look, 'own', $now, true), null);
+ok('C6e asked ahead, a sealed save: a change', is_array(penumbraVerifyNoteChange($dbD, 5, 'own', json_encode($st1), 'sealed:abc', 'own', $now, true)));
 $db->revs[0]['OK_HASH'] = penumbraVerifyFingerprint($st2);
 eq('C7 back on an approved version: no mail', penumbraVerifyNoteChange($db, 5, 'own', $st1, $st2, 'own', $now), null);
 // (vfysweep) a change on top of a change nobody approved, by someone else: nobody is excused, the earlier author is told
@@ -278,7 +292,11 @@ $c = penumbraVerifyNoteChange($db, 5, 'own', $st2, $st1, 'own', $now);
 $wrote = null; foreach ($db->log as $l) { if (strpos($l[0], 'SET AUTHOR_ID') !== false) $wrote = $l[1]; }
 ok('C9d the owner rolls back a reviewer\'s change: verified, the owner on record', $c === null && $wrote[':who'] === 'own', array($c, $wrote));
 $s = $S(array($r('rev', $F, '2026-12-01 09:00')), array(), '', null, 'system');
-eq('S18f an owner that is nobody is not asked', array($s['state'], $s['by'], count($s['people'])), array('verified', array('rev'), 1));
+eq('S18f an owner that is nobody is not asked, and one person alone verifies nothing (vfytop10 #7)', array($s['state'], $s['by'], count($s['people']), $s['lone']), array('pending', array('rev'), 1, true));
+$s = $S(array($r('rev', $F, '2026-12-01 09:00'), $r('r2', $F, '2026-12-01 09:00')), array(), '', null, 'system');
+eq('S18g ...two reviewers do', array($s['state'], $s['lone']), array('verified', false));
+$s = $S(array($r('rev', $F, '2026-12-01 09:00')), array('author_id' => 'own', 'author_hash' => $F));
+eq('S18h owner + one reviewer is two people', array($s['state'], $s['lone']), array('verified', false));
 $tr = -1; $n = penumbraVerifySend(null, array('a'), array('subject' => 's', 'html' => 'h'), function () { return false; }, $tr);
 eq('C8b refused by the relay: tried 1, took 0', array($n, $tr), array(0, 1));
 // (vfysweep) the first reviewer: who made this version is put on record from the audit
@@ -298,6 +316,75 @@ eq('C11e nobody', penumbraVerifyCanOpen(null, 5, '', '', array()), false);
 $sent = array();
 $n = penumbraVerifySend(null, array('a', 'B@ncsu.edu', 'bad id'), array('subject' => 's', 'html' => 'h'), function ($to, $s, $h) use (&$sent) { $sent[] = $to; return true; });
 eq('C8 send', array($n, $sent), array(2, array('a@ncsu.edu', 'b@ncsu.edu')));
+
+// (vfytop10 #10) a reviewer changes the report and puts the approved version back: the owner's authorship holds again
+$db = new FakeDb(); $fp1 = penumbraVerifyFingerprint($st1); $fp2 = penumbraVerifyFingerprint($st2);
+$db->revs = array(array('UNITY_ID' => 'r1', 'OK_HASH' => $fp1, 'OK_AT_TXT' => date('Y-m-d H:i', $now - 86400), 'OK_NOTE' => '', 'ADDED_BY' => 'own', 'ADDED_AT_TXT' => ''));
+$db->row = $vrow('r1', $fp2);
+$db->audit = array(array('A' => json_encode(array('fingerprint' => $fp1, 'author' => 'own'))), array('A' => json_encode(array('fingerprint' => 'other', 'author' => 'zed'))));
+$c = penumbraVerifyNoteChange($db, 5, 'own', $st2, $st1, 'r1', $now);
+$wrote = null; $sqlW = ''; foreach ($db->log as $l) { if (strpos($l[0], 'SET AUTHOR_ID') !== false) { $wrote = $l[1]; $sqlW = $l[0]; } }
+ok('T10a the reviewer rolls back their own change: verified, the owner on record again', $c === null && $wrote[':who'] === 'own', array($c, $wrote));
+ok('T9a a change on a pending report keeps the clock (vfytop10 #9)', strpos($sqlW, 'NVL(AUTHOR_AT, SYSDATE)') !== false, $sqlW);
+$db->audit = array(array('A' => json_encode(array('fingerprint' => $fp1, 'author' => 'own'))), array('A' => json_encode(array('fingerprint' => $fp1, 'author' => 'r1'))));
+eq('T10b two authors on record for one version: none', penumbraVerifyAuthorOf($db, 5, $fp1), '');
+$db->audit = array(array('A' => json_encode(array('fingerprint' => $fp1, 'author' => ''))));
+eq('T10c approved with nobody excused: none', penumbraVerifyAuthorOf($db, 5, $fp1), '');
+// no audit row: a rollback by the reviewer stays pending (nobody is guessed)
+$db = new FakeDb(); $db->revs = array(array('UNITY_ID' => 'r1', 'OK_HASH' => $fp1, 'OK_AT_TXT' => date('Y-m-d H:i', $now - 86400), 'OK_NOTE' => '', 'ADDED_BY' => 'own', 'ADDED_AT_TXT' => ''));
+$db->row = $vrow('r1', $fp2);
+$c = penumbraVerifyNoteChange($db, 5, 'own', $st2, $st1, 'r1', $now);
+ok('T10d no record of the old author: pending', is_array($c) && $c['status']['state'] === 'pending', $c);
+// a change on a VERIFIED report restarts the clock
+$db = new FakeDb(); $db->revs = array(array('UNITY_ID' => 'r1', 'OK_HASH' => $fp1, 'OK_AT_TXT' => date('Y-m-d H:i', $now - 86400), 'OK_NOTE' => '', 'ADDED_BY' => 'own', 'ADDED_AT_TXT' => ''));
+$db->row = $vrow('own', $fp1);
+penumbraVerifyNoteChange($db, 5, 'own', $st1, $st2, 'own', $now);
+$sqlW = ''; foreach ($db->log as $l) { if (strpos($l[0], 'SET AUTHOR_ID') !== false) $sqlW = $l[0]; }
+ok('T9b a change on a verified report starts the clock', strpos($sqlW, 'AUTHOR_AT = SYSDATE') !== false, $sqlW);
+// (vfytop10 #4) content from other reports
+$o = penumbraVerifyOutside(json_encode(array('query' => 'select 1', 'snippet' => "tile|{\"type\":\"stat\",\"report\":\"Rpt-X\"}\nembed|other-one?show=header\ntile|{\"report\": \"self\"}")), 'SELF');
+eq('T4a other reports named by tiles and embeds, not itself', $o, array('reports' => array('rpt-x', 'other-one'), 'url' => false, 'imports' => false));
+$o = penumbraVerifyOutside(json_encode(array('a' => array('b' => 'tile|{"type":"table","url":"data.php?x=1"}'))));
+eq('T4b a tile fed by a web address', $o, array('reports' => array(), 'url' => true, 'imports' => false));
+eq('T4c nothing outside', penumbraVerifyOutside(json_encode(array('query' => 'select report from t'))), array('reports' => array(), 'url' => false, 'imports' => false));
+eq('T4d encrypted or unreadable: nothing claimed', array(penumbraVerifyOutside('{"encrypted":true,"data":"x"}'), penumbraVerifyOutside('nope')), array(array('reports' => array(), 'url' => false, 'imports' => false), array('reports' => array(), 'url' => false, 'imports' => false)));
+$pg = penumbraVerifyForPage($S(array($r('rev', $F, '2026-12-01 09:00')), array(), 'rev', null, 'system'), false);
+eq('T7 the page is told it is one person alone', $pg['lone'], true);
+
+// (vfyopen) a Short ID rename: the owner and reviewers hear of it, not whoever renamed it
+$db = new FakeDb(); $db->revs = array(array('UNITY_ID' => 'r1', 'OK_HASH' => 'x', 'OK_AT_TXT' => '', 'OK_NOTE' => '', 'ADDED_BY' => 'own', 'ADDED_AT_TXT' => ''));
+$got = array();
+$n = function_exists('penumbra_email_open') ? penumbraVerifyNoteRename($db, 5, 'own', 'My <b>report</b>', 'old-id', 'new-id', 'own', function ($to, $sub, $html) use (&$got) { $got[] = array($to, $sub, $html); return true; }) : -1;
+if ($n >= 0) {
+    ok('N1 rename: the reviewer is told, the renamer is not', $n === 1 && count($got) === 1 && strpos($got[0][0], 'r1') === 0, $got ? $got[0][0] : $n);
+    ok('N2 the mail names both IDs and links the new one', strpos($got[0][2], 'old-id') !== false && strpos($got[0][2], 'new-id') !== false && strpos($got[0][2], 'id=new-id') !== false && strpos($got[0][1], 'My report') !== false, $got[0][1]);
+} else echo "(no email shell: rename mail checks skipped)\n";
+$db = new FakeDb();
+eq('N3 no reviewers: nobody is mailed', penumbraVerifyNoteRename($db, 5, 'own', 'T', 'a', 'b', 'x', function () { return true; }), 0);
+
+// (vfyrest) formulas count, though their settings are look-only
+$base = array('query' => 'q', 'columnSummaries' => array('A' => 'sum'), 'pivot' => array('rows' => array('X'), 'aggFormulas' => array(array('label' => 'Net', 'formula' => '{A}-{B}'))));
+$fb = penumbraVerifyFingerprint($base);
+$v = $base; $v['pivot']['rows'] = array('Y'); $v['columnSummaries'] = array('A' => 'avg');
+eq('R1 the pivot\'s layout and the summaries are still a look', penumbraVerifyFingerprint($v), $fb);
+$v = $base; $v['pivot']['aggFormulas'][0]['formula'] = '{A}*2';
+ok('R2 a pivot value formula counts', penumbraVerifyFingerprint($v) !== $fb);
+$v = $base; $v['columnSummaryFormulas'] = array('A' => 'SUM({A})/2');
+ok('R3 a summary formula counts', penumbraVerifyFingerprint($v) !== $fb);
+$v = $base; $v['columnSummaryFormulas'] = array(); $w2 = $base; $w2['columnSummaryFormulas'] = array('A' => '');
+eq('R4 no formula, an empty list and an empty formula are the same', array(penumbraVerifyFingerprint($v), penumbraVerifyFingerprint($w2)), array($fb, $fb));
+$v = array('query' => 'q', 'pivot' => array('settings' => array('aggFormulas' => array(array('label' => 'Net', 'formula' => '{A}-{B}')))));
+ok('R5 a pivot kept under "settings" is read too', penumbraVerifyFingerprint($v) !== penumbraVerifyFingerprint(array('query' => 'q')));
+eq('R6 an imported file is named', penumbraVerifyOutside(json_encode(array('query' => 'select * from [IMPORT; name=budget] b'))), array('reports' => array(), 'url' => false, 'imports' => true));
+eq('R6b the word alone is not one', penumbraVerifyOutside(json_encode(array('query' => 'select IMPORT_DATE from t')))['imports'], false);
+// the hourly ceiling on action mails
+$db = new FakeDb(); $db->audit = array(array('N' => PENUMBRA_VERIFY_MAIL_HOURLY)); $sent = 0;
+eq('R7 over the ceiling: nothing sent', array(penumbraVerifySendLimited($db, 5, 'review', 'rpt', array('a'), array('subject' => 's', 'html' => 'h'), function () use (&$sent) { $sent++; return true; }), $sent), array(-1, 0));
+$db = new FakeDb(); $db->audit = array(array('N' => PENUMBRA_VERIFY_MAIL_HOURLY - 1));
+eq('R8 under it: sent', array(penumbraVerifySendLimited($db, 5, 'review', 'rpt', array('a', 'b'), array('subject' => 's', 'html' => 'h'), function () use (&$sent) { $sent++; return true; }), $sent), array(2, 2));
+$db = new FakeDb(); $db->boom = true; $sent = 0;
+eq('R9 the count fails: sent all the same', array(penumbraVerifySendLimited($db, 5, 'review', 'rpt', array('a'), array('subject' => 's', 'html' => 'h'), function () use (&$sent) { $sent++; return true; }), $sent), array(1, 1));
+eq('R10 nobody to mail: nothing read', array(penumbraVerifySendLimited($db, 5, 'review', 'rpt', array(), array()), count($db->log)), array(0, 1));
 
 echo "verified: $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

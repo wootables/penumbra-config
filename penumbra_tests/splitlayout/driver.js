@@ -478,6 +478,10 @@
     var s = { displayName: 'Quarter close', timestamp: 1785093717300, creator: 'harness', reportTitle: 'Split layout harness',
               prompts: withPrompts ? [{ name: 'From date', value: '01-JUL-25' }, { name: 'To date', value: '30-JUN-26' }] : [] };
     if (!short) { s.notes = 'why this snapshot exists'; s.searchTerm = 'COLLEGE = CoE'; }
+    // (snaphdr2 drift, 2026-12-14) the band keeps its "sub" line only for rows of ANOTHER report than the tab's, so the
+    // fixture is that case: the page gets an id and the snapshot names a different one.
+    try { var u = new URL(location.href); if (!u.searchParams.get('id')) { u.searchParams.set('id', 'slharness'); history.replaceState(null, '', u.toString()); } } catch (e) {}
+    s.reportShortId = 'slother';
     return s;
   }
   function bandPart(c) { return document.querySelector('#snapshotHeaderPanel > .pnb-snaphdr-' + c); }
@@ -522,7 +526,7 @@
       acts.top >= pills.bottom - 1 && acts.bottom <= filt.bottom + 1 && hGrid <= hStacked - 35 &&
       hdr().classList.contains('has-snap-header') && hdr().classList.contains('layout-split'),
       'band=' + r1(hGrid) + ' vs stacked ' + r1(hStacked) + ' pillsMid=' + r1(mid(pills)) + ' nameMid=' + r1(mid(nameRow)) + ' buttons=' + r1(acts.top) + '-' + r1(acts.bottom) + ' textBottom=' + r1(filt.bottom) + ' rights=' + r1(pills.right) + '/' + r1(acts.right) + '/' + r1(pb.right));
-    var tops = ['top', 'meta', 'note', 'sub', 'filter'].map(function (c) { return box(bandPart(c)); });
+    var tops = ['top', 'note', 'meta', 'sub', 'filter'].map(function (c) { return box(bandPart(c)); });
     var ordered = tops.every(function (b, i) { return near(b.left, pb.left, 1.5) && (i === 0 || b.top >= tops[i - 1].bottom - 0.5) && b.right <= pills.left + 0.5; });
     rec('B2 the text rows keep their order in the LEFT column and never run under the pills', ordered,
       tops.map(function (b) { return r1(b.top) + '-' + r1(b.bottom); }).join(' | '));

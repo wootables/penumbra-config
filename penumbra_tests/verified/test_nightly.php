@@ -27,6 +27,27 @@ $v = $S('verified', $ppl(false, array('rev' => true), 'own'));
 $p = $P(array('status' => $v, 'gone' => array(), 'flags' => 'p2,x'));
 ok($p['flags'] === '' && !$p['send'], 'verified: old reminder and expired flags dropped');
 
+// (vfytop10 #5) since when it waits
+$T0 = $now - 240 * $D;
+$ps = penumbraVerifyPendingSince($T0, true, array('first' => false, 'waiting' => array('r2')), array(array('uid' => 'r1', 'added_at' => date('Y-m-d H:i', $T0 - 9 * $D)), array('uid' => 'r2', 'added_at' => date('Y-m-d H:i', $now - 2 * $D))));
+ok(abs($ps['since'] - ($now - 2 * $D)) < 61 && $ps['change'] === false, 'a reviewer added after the change waits from the day they were added');
+$ps = penumbraVerifyPendingSince($T0, true, array('first' => false, 'waiting' => array('r1')), array(array('uid' => 'r1', 'added_at' => date('Y-m-d H:i', $T0 - 9 * $D))));
+ok($ps['since'] === $T0 && $ps['change'] === true, 'a reviewer listed before the change waits from the change');
+$ps = penumbraVerifyPendingSince($T0, false, array('first' => true, 'waiting' => array('own')), array(array('uid' => 'r1', 'added_at' => '')));
+ok($ps['since'] === $T0 && $ps['change'] === false, 'waits on the owner alone: the record\'s date, no "was changed"');
+// (vfytop10 #6) the owner left
+$p = $P(array('status' => $S('verified', $ppl(true, array('rev' => true))), 'gone' => array('own'), 'flags' => ''));
+ok($kinds($p) === 'gone' && $p['send'][0]['to'] === array('rev') && $p['send'][0]['owner'] === 'own' && $p['warn'][0]['owner'] === 'own', 'owner left: the plan says it is the owner');
+$p = $P(array('status' => $S('verified', $ppl(true, array('rev' => true, 'r2' => true))), 'gone' => array('rev'), 'flags' => ''));
+ok($p['send'][0]['owner'] === '' && $p['warn'][0]['owner'] === '', 'reviewer left: not the owner');
+if (function_exists('penumbra_email_open')) {
+    $m = penumbraVerifyMail('gone', 'T', 'rpt', array('gone' => 'Olive Owner', 'owner' => 'Olive Owner', 'others' => ''));
+    ok(strpos($m['subject'], 'The owner has left') !== false && strpos($m['html'], 'new owner') !== false && strpos($m['html'], 'removes') === false && strpos($m['html'], 'is a reviewer') === false, 'owner left: its own mail, no "remove the reviewer"');
+}
+// (vfytop10 #7) one person alone
+$p = $P(array('status' => $S('pending', array(array('uid' => 'rev', 'role' => 'reviewer', 'must' => true, 'ok' => true)), array('lone' => true)), 'gone' => array(), 'flags' => ''));
+ok(count($p['warn']) === 1 && $p['warn'][0]['kind'] === 'lone' && empty($p['send']), 'one person alone: said on Health, nobody mailed');
+
 // gone
 $p = $P(array('status' => $v, 'gone' => array('rev'), 'flags' => ''));
 ok($kinds($p) === 'gone' && $p['send'][0]['to'] === array('own') && $p['send'][0]['gone'] === array('rev') && $p['flags'] === 'g1', 'reviewer left: owner told');

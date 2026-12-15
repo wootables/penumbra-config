@@ -97,7 +97,9 @@ function penumbraPeopleUnityByName($conn, $term, $limit = 50) { return strtolowe
 function enrichReports($conn, $rows) { return $rows; }   // order-preserving, like the real one
 $userGrants = array();
 $_SERVER['HTTP_SHIB_MAIL'] = 'viewer1@ncsu.edu';
-eval(implode("\n", $fns) . "\n" . ($rankFn ? $rankFn : ''));
+// (2026-12-14, vfyfind) the reviewer helpers the match and the two modes call; absent before that day
+$revFns = ''; foreach (array('penumbraReviewersTableThere', 'penumbraReportReviewerNameSql', 'penumbraReportPersonaIdsByName') as $fn) { $x = lift_fn($src, $fn); if ($x) $revFns .= $x . "\n"; }
+eval(implode("\n", $fns) . "\n" . ($rankFn ? $rankFn : '') . "\n" . $revFns);
 $tagsJoinText = eval('return ' . $tagsJoinSrc . ';');
 
 // ---------------------------------------------------------------- SQLite standing in for Oracle
