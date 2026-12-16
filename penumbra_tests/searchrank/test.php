@@ -82,6 +82,7 @@ $joinM = array();
 $tagsJoinSrc = preg_match('/\$tagsJoin = (" LEFT JOIN \(SELECT REPORT_ID.*?t_agg\.REPORT_ID = r\.ID");/s', $src, $joinM) ? $joinM[1] : null;
 $fns = array();
 foreach (array('penumbraKnownReportsSql', 'penumbraReportTextMatchSql', 'buildAuthFilter') as $fn) { $fns[$fn] = lift_fn($src, $fn); }
+if (($awFn = lift_fn($src, 'penumbraReportAlwaysWritten')) !== null) $fns['penumbraReportAlwaysWritten'] = $awFn;   // (2026-12-15, whymatch) the match calls it; absent before
 $rankFn = lift_fn($src, 'penumbraReportSearchRankSql');   // absent before 2026-10-21 (the control)
 $lifted = $blockS !== null && $blockQ !== null && $pre !== null && $tagsJoinSrc !== null && !in_array(null, $fns, true);
 t('P-lift', $lifted, $lifted ? ('search ' . strlen($blockS) . ' B, quicksearch ' . strlen($blockQ) . ' B, helpers ' . implode(' ', array_keys($fns)) . ($rankFn ? ' + penumbraReportSearchRankSql' : ' (no rank helper)'))

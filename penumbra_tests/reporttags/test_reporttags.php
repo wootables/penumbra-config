@@ -397,7 +397,7 @@ if ($idx !== '' && is_file($idx)) {
     // (2026-11-28) f10b5e1 (2026-11-24, "Landing: shorter admin hint") dropped the admin note "tag:NAME means exactly one
     // tag" on purpose. The hint still says the search covers tags: for everyone ("by title, ID and tag.") and in the admin
     // list ("access list, tags,"); both builds say both. The exact tag:NAME search is pinned on get_server_reports.php above.
-    ok(strpos($p, 'by title, ID and tag.') !== false && strpos($p, '(by title, ID, owner, access list, tags,') !== false, 'home: the hint says so');
+    ok(strpos($p, 'by title, ID and tag.') !== false && strpos($p, '(by title, ID, owner, reviewers, access list, tags,') !== false, 'home: the hint says so');
 }
 if ($pin !== '' && is_file($pin)) {
     $p = file_get_contents($pin);

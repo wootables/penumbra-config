@@ -4,6 +4,8 @@
 #               loadSnapshotData (window.__pnbSnap.load), the header's pill / chip clicked.
 #     kloc   a LOCAL snapshot: pill on a change, Discard, Keep writes the record's view,
 #            reopened in it, the x removes it
+#     krow   rows per page: pill, Discard, Keep, reopened; not the report's own setting, which
+#            comes back on the way out and under a second snapshot (2026-12-15)
 #     kgrp   a grouping made on the view: pill, Discard ungroups, Keep writes it, reopened
 #            grouped; a kept grouping on a missing column leaves the table
 #     ksrv   a SERVER snapshot: Keep posts update_view; a reader who may not change it gets
@@ -22,10 +24,12 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_tiles.js',
         'penumbra_a11y.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js']
-SCN = ['kloc', 'kgrp', 'ksrv']
+SCN = ['kloc', 'krow', 'kgrp', 'ksrv', 'kcalc']
 CHK = {
     'kloc': ['setup', 'quietAtOpen', 'pillOnSort', 'discardBack', 'pillOnHide', 'keepWrites', 'chipAfterKeep', 'reopenApplied', 'reopenQuiet', 'unkeepClears'],
+    'krow': ['setup', 'pillOnRows', 'notTheReports', 'discardBack', 'keepWritesRows', 'secondOwn', 'reopenRows', 'liveBack'],
     'kgrp': ['setup', 'pillOnGroup', 'discardUngroups', 'keepWritesGroup', 'chipAfterKeep', 'reopenGrouped', 'missingColumnFlat'],
+    'kcalc': ['setup', 'addAsks', 'noFalseLoss', 'cancelStays', 'removeAsks', 'saysLoss', 'callerTold', 'goOpensOnLive', 'goRemoves'],
     'ksrv': ['setup', 'pillOnSort', 'keepPosts', 'chipAfterKeep', 'readerApplied', 'readerNoControls', 'notReadyNothing', 'refusedStaysUnsaved'],
 }
 NEW = set()
@@ -46,6 +50,18 @@ MUTANTS = {
     'm-nogrpapply': ([("                if (has) window._pnbGmKeep.apply(JSON.parse(JSON.stringify(v.grp)));", "                if (has) { }")], ['L-kgrp-reopenGrouped'], ['kgrp']),
     # (no mutant for missingColumnFlat: with the column check gone the grouping form itself refuses an unknown
     # column, so the table stays either way; the check guards the outcome, whichever of the two holds it)
+    # rows per page is not part of what is kept
+    'm-norows': ([("        if (!_pnbPagerClosed()) out.rows = String(_pnbRowsHere());", "")], ['L-krow-pillOnRows', 'L-krow-keepWritesRows'], ['krow']),
+    # kept rows are not applied on opening
+    'm-norowsapply': ([("        $s.val(r).trigger('change');\n    }\n    function _pnbSnapKeepRowsOk", "    }\n    function _pnbSnapKeepRowsOk")], ['L-krow-reopenRows', 'L-krow-discardBack'], ['krow']),
+    # a pick on a snapshot is written as the report's
+    'm-rowspref': ([(" && !_pgShut && !_pnbSnapReportRows) {", " && !_pgShut) {")], ['L-krow-notTheReports'], ['krow']),
+    # the snapshot's rows stay on the live table
+    'm-rowsstay': ([("        if (k) _pnbSnapRowsPut(k);", "")], ['L-krow-liveBack', 'L-krow-secondOwn'], ['krow']),
+    # (snapcalc) nothing asks: the editor opens over the snapshot, a Remove goes at once
+    'm-noask': ([("        if (!isViewingSnapshot) return false;\n        var back = ", "        return false;\n        var back = ")], ['L-kcalc-addAsks', 'L-kcalc-removeAsks'], ['kcalc']),
+    # (snapcalc) yes opens the editor without leaving the snapshot first
+    'm-noleave': ([("            if (isViewingSnapshot) restoreOriginalData();\n", "")], ['L-kcalc-goOpensOnLive'], ['kcalc']),
     # the pill never shows
     'm-nopill': ([("        var dirty = !!now && JSON.stringify(now) !== _pnbSnapKeepBase;", "        var dirty = false;")], ['L-kloc-pillOnSort', 'L-ksrv-pillOnSort'], ['kloc', 'ksrv']),
 }
@@ -59,6 +75,7 @@ def flag(name):
     if name in args: args.remove(name); return True
     return False
 main_path = opt('--main', None)
+calc_path = opt('--calc', None)   # (snapcalc) js/penumbra_calc.js under test
 one_mutant = opt('--mutant', None)
 all_mutants = flag('--mutants')
 control = flag('--control')
@@ -71,6 +88,7 @@ RELS = {'main': os.path.join('js', 'main.js'), 'mod': os.path.join('js', 'penumb
         'index': 'index.php', 'help': os.path.join('help', 'tips', 'settings-tips-storage.php')}
 cand = {k: os.path.join(APP, v) for k, v in RELS.items()}
 if main_path and not control: cand['main'] = main_path
+if calc_path and not control: cand['calc'] = calc_path
 sys.path.insert(0, os.path.join(HERE, '..', 'snaplayout'))
 import mk_harness
 def read_b(p):

@@ -24,6 +24,7 @@ function lift($src, $name) {
 function penumbraSystemShortIds() { return array('__HOME__', '__HEALTH__'); }
 function penumbraShortIdSqlList($ids) { return implode(',', array_map(function ($x) { return "'" . $x . "'"; }, $ids)); }
 $userGrants = array(); $oracleConn = null;
+function penumbraReviewersTableThere() { return false; }   // (2026-12-15) the match asks it since vfyfind (12-14): no reviewers table here
 $_SERVER['HTTP_SHIB_MAIL'] = 'Viewer.One@ncsu.edu';
 
 $fails = array(); $n = 0;
@@ -35,6 +36,7 @@ if ($gateFile) { require $gateFile; }
 $gate = $gateFile ? (function_exists('penumbraReportDiscoveryAllowed') ? ('// the gate from ' . basename($gateFile)) : null) : lift($src, 'penumbraReportDiscoveryAllowed');
 $known = lift($src, 'penumbraKnownReportsSql');
 $text = lift($src, 'penumbraReportTextMatchSql');
+if ($text && ($always = lift($src, 'penumbraReportAlwaysWritten'))) $text = $always . "\n" . $text;   // (2026-12-15, whymatch) the match calls it; absent before
 $auth = lift($src, 'buildAuthFilter');
 chk('G1', $gate && $known && $text && $auth, 'the gate, the known-set and text-match helpers and buildAuthFilter are in the file');
 if (!($gate && $known && $text && $auth)) { echo "GATE: RED\n"; exit(1); }
@@ -76,7 +78,8 @@ chk('G8', strpos($tu['sql'], 'STATE_DATA') === false && strpos($tu['sql'], 'RECI
 // the modes use them (source level): search and quicksearch build their WHERE from the helper, the owner-by-name
 // reach is behind the gate, and no mode keeps its own STATE_DATA / RECIPIENTS term match outside the helper
 $helperUses = substr_count($src, "penumbraReportTextMatchSql(\$isAdmin, '");   // the call sites (the definition line has no quote)
-$ownOwner = strpos($src, 'penumbraReportDiscoveryAllowed($isAdmin) ? penumbraPeopleUnityByName') !== false;
+// (2026-12-15, homefast) the gate first, then whatever else spares the lookup (a tag: / verified: word, a term no name can hold)
+$ownOwner = preg_match('/\$ownerIdsByName = \(?penumbraReportDiscoveryAllowed\(\$isAdmin\)(?: && [^?;]*\))?\s*\? penumbraPeopleUnityByName/', $src) === 1;
 $strayMatch = substr_count($src, "DBMS_LOB.INSTR(UPPER(t.RECIPIENTS)");   // the helper's admin branch holds the one
 chk('G9', $helperUses === 2 && $ownOwner && $strayMatch === 1, "search + quicksearch use the helper ($helperUses), the owner-name reach is gated, no stray recipient match ($strayMatch)");
 

@@ -304,7 +304,7 @@ $mutants = @(
     @{ File = 'idx'; Name = 'the home hint no longer says the search covers tags';
        From = 'by title, ID and tag.';   To = 'by title and ID.';   Expect = 1 },
     @{ File = 'idx'; Name = "the admin hint's list no longer names tags";
-       From = '(by title, ID, owner, access list, tags, email recipients';   To = '(by title, ID, owner, access list, email recipients';   Expect = 1 }
+       From = '(by title, ID, owner, reviewers, access list, tags, email recipients';   To = '(by title, ID, owner, reviewers, access list, email recipients';   Expect = 1 }
 )
 $leaves = @{ csi = 'check_short_id.php'; gad = 'get_audit_data.php'; rnm = 'rename_report_short_id.php'; lib = 'penumbra_report_tags.php'; dbc = 'db_connection.php'; ga = 'grants_admin.php'; pt = 'tags_admin.php'; ss = 'save_server_state.php'; del = 'delete_server_report.php'; res = 'restore_server_report.php'; idx = 'index.php'; mjs = 'main.js'; gsr = 'get_server_reports.php'; rep = 'penumbra_repository.js'; aa = 'analytics_all.php'; pin = 'pinned_reports.js'; chr = 'penumbra_admin_chrome.php'; mdb = 'manage_dashboard.php'; dsh = 'dashboard.php'; djs = 'penumbra_dashboard.js'; mrt = 'manage_report_tags.php'; mcs = 'main.css'; rcs = 'penumbra_repository.css'; lnd = 'landing.js' }
 $allGood = $true

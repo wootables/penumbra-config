@@ -24,7 +24,7 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'penumbra_a11y.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js']
 SCN = ['snap', 'sbig']
 CHK = {
-    'snap': ['setup', 'restored', 'cellsFollow', 'hiddenFollow', 'restoreMinimal', 'stayAttached', 'noRowsWalk'],
+    'snap': ['setup', 'restored', 'cellsFollow', 'hiddenFollow', 'restoreMinimal', 'stayAttached', 'noRowsWalk', 'allRowsFill'],
     'sbig': ['setup', 'restored', 'cellsFollow', 'fast'],
 }
 # what this change brings (2026-10-17): the rest describe what live already does

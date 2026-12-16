@@ -21,7 +21,7 @@ window.addEventListener("load", function(){
  try {
   var I=window.penumbraIdCard; ok('api', !!I);
   var h=I.html('demoX');
-  ok('author-id-before-fetch', h.indexOf('Authored by</span> <strong>JDoe</strong>')>=0 && window.__fetches.length===0);
+  ok('author-id-before-fetch', /Authored by<\/span> (<span class="pnb-idc-v">)?<strong>JDoe<\/strong>/.test(h) && window.__fetches.length===0);
   ok('created', h.indexOf('Jan 5, 2026, 12:07 AM')>=0 && h.indexOf('yesterday')>=0);
   ok('modified', h.indexOf('Oct 30, 2026, 4:05 PM')>=0 && h.indexOf('just now')>=0);
   ok('lastvisit', h.indexOf('Last visit')>=0 && h.indexOf('first visit')<0);

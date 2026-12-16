@@ -23,7 +23,7 @@
     var hs = heads(), ids = hs.map(function (t) { return t.getAttribute('data-column'); });
     var hid = hs.map(function (t) { return t.style.display === 'none'; });
     var idx = {}; hs.forEach(function (t, i) { idx[t.getAttribute('data-colname')] = i; });
-    var trs = document.querySelectorAll('#resultsTable tbody tr'), bad = { align: 0, vis: 0, text: 0, first: null }, n = 0;
+    var trs = document.querySelectorAll('#resultsTable tbody tr'), bad = { align: 0, vis: 0, text: 0, lazy: 0, first: null }, n = 0;
     for (var r = 0; r < trs.length; r += step) {
       var tr = trs[r], cs = tr.children; n++;
       var a = cs.length === ids.length, v = true, tx = true;
@@ -35,6 +35,8 @@
       if (!fx) tx = false;
       else PLAIN.forEach(function (nm) {
         var c = cs[idx[nm]], want = fx[nm] == null ? '' : String(fx[nm]);
+        // (2026-12-15, snaplazy) a rebuilt row past the first page holds EMPTY cells until it comes on screen
+        if (c && c.hasAttribute('data-pnb-lazy') && c.textContent === '' && (tr.style.display === 'none' || c.style.display === 'none')) { bad.lazy++; return; }
         if (!c || c.textContent.trim() !== want.trim()) tx = false;
       });
       if (!a) bad.align++; if (!v) bad.vis++; if (!tx) bad.text++;
@@ -86,6 +88,12 @@
       R.chk.restoreMinimal = acl.moves > 0 && acl.moves <= o.rows * 4;
       R.chk.stayAttached = acl.detach === 0;
       R.chk.noRowsWalk = acl.rowsGets <= 2;
+      // (2026-12-15, snaplazy) every row on screen: each holds its own values, in the layout put back
+      jQuery('#rowsPerPageSelector').val('all').trigger('change');
+      await sleep(1200);
+      var g = follow(1), off = Array.prototype.filter.call(document.querySelectorAll('#resultsTable tbody tr'), function (x) { return x.style.display === 'none'; }).length;
+      R.info.all = { g: g, off: off };
+      R.chk.allRowsFill = g.n === o.rows && off === 0 && g.align === 0 && g.vis === 0 && g.text === 0;
     },
     sbig: async function () {
       var o = await roundTrip(false), acl = o.acl;

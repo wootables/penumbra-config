@@ -94,7 +94,7 @@ function checkSchedulerExternalWarning() { window.__ext = (window.__ext || 0) + 
              + lifted
              # (emailnine) __build: those steps on a table of o.rows rows (o.row(i)); .builds: [budget, rows] a build
              + ' window.__build = function (o) {\n'
-             + '  var headerHtml = "HEAD", preambleHtml = "", linkHtml = "", attachments = o.attachments || [], _emailAudit = { bodyCards: !!o.cards };\n'
+             + '  var headerHtml = "HEAD", preambleHtml = "", linkHtml = "", attachments = o.attachments || [], _emailAudit = { bodyCards: !!o.cards }, _listMode = false;\n'
              + '  var out = { builds: [], budget: -1, mail: [], err: "", body: "" }, run = { truncated: !!o.ran }, budget = 0;\n'
              + '  var setWysiwygBudget = function (b, mail) { budget = out.budget = b; if (b) out.mail.push(!!mail); };\n'
              + '  var lastWysiwygRun = function () { return run; };\n'

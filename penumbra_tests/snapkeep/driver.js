@@ -81,6 +81,87 @@
       var r2 = rec(TS);
       R.chk.unkeepClears = !!r2 && !('view' in r2) && chip() === false;
     },
+    krow: async function () {
+      await boot();
+      var TS = 1790000000002, PK = 'penumbra_report_preferences';
+      var sel = function () { return $('#rowsPerPageSelector').val(); };
+      var vis = function () { return Array.prototype.filter.call(document.querySelectorAll('#resultsTable tbody tr'), function (r) { return r.style.display !== 'none'; }).length; };
+      var pick = async function (v) { $('#rowsPerPageSelector').val(v).trigger('change'); await sleep(1500); };
+      var $rs = $('#rowsPerPageSelector'), was = $rs.val();   // the page's list holds fewer values than the app's
+      R.info.list = $rs.find('option').map(function () { return this.value; }).get().join(' ');
+      ['10', '25', '50', '100', '200', '500', 'all', 'none'].forEach(function (v) { if (!$rs.find('option[value="' + v + '"]').length) $rs.append($('<option>').val(v).text(v)); });
+      $rs.val(was);
+      await pick('100');   // the reader's own pick for the report
+      var pref0 = localStorage.getItem(PK);
+      localStorage.setItem(KEY, JSON.stringify([{ name: 'zz rows', timestamp: TS, compressedData: JSON.stringify(snapRows()), reportShortId: 'zz' }, { name: 'zz rows 2', timestamp: TS + 1, compressedData: JSON.stringify(snapRows()), reportShortId: 'zz' }]));
+      await open(rec(TS));
+      R.chk.setup = sel() === '100' && vis() === 40 && pill() === false;
+      await pick('10');
+      R.info.picked = { sel: sel(), vis: vis(), pill: pill() };
+      R.chk.pillOnRows = pill() === true && vis() === 10;
+      R.chk.notTheReports = localStorage.getItem(PK) === pref0;
+      panel().querySelector('.pnb-snaphdr-undo').click(); await sleep(1500);
+      R.chk.discardBack = sel() === '100' && vis() === 40 && pill() === false;
+      await pick('10');
+      panel().querySelector('.pnb-snaphdr-keep').click(); await sleep(1300);
+      var r1 = rec(TS);
+      R.chk.keepWritesRows = !!(r1 && r1.view && r1.view.rows === '10') && pill() === false && chip() === true;
+      // another snapshot over this one: the report's rows, not the first one's
+      await open(rec(TS + 1));
+      R.info.second = { sel: sel(), vis: vis() };
+      R.chk.secondOwn = sel() === '100' && vis() === 40 && pill() === false;
+      await open(rec(TS));
+      R.info.reopen = { sel: sel(), vis: vis(), pill: pill(), chip: chip() };
+      R.chk.reopenRows = sel() === '10' && vis() === 10 && pill() === false && chip() === true;
+      await leave();
+      R.info.left = { sel: sel(), vis: vis(), pref: localStorage.getItem(PK), pref0: pref0 };
+      R.chk.liveBack = sel() === '100' && vis() === Math.min(100, R.info.live) && localStorage.getItem(PK) === pref0;
+    },
+    // (2026-12-15, snapcalc) a calculated column on a snapshot asks before the snapshot is left
+    kcalc: async function () {
+      await boot();
+      var TS = 1790000000009, C = window.PenumbraCalc;
+      var ask = function () { return document.getElementById('pnbImportAsk'); }, ed = function () { return document.getElementById('pnbCalcOverlay'); };
+      var band = function () { var p = panel(); return !!p && p.offsetHeight > 0; };
+      var has = function (n) { return !!th(n); };
+      C.openDialog(null, {}); await sleep(200);
+      R.chk.setup = !!ed() && !ask();   // on the live report: the editor at once, no question
+      $('#pnbCalcName').val('zz_calc'); $('#pnbCalcFormula').val('1 + 1');
+      ed().querySelector('.modal-btn-primary').click();
+      await until(function () { return has('ZZ_CALC'); }, 30000); await sleep(800);
+      R.info.added = has('ZZ_CALC');
+      localStorage.setItem(KEY, JSON.stringify([{ name: 'zz calc', timestamp: TS, compressedData: JSON.stringify(snapRows()), reportShortId: 'zz' }]));
+      await open(rec(TS));
+      C.openDialog(null, {}); await sleep(200);
+      R.info.ask = ask() && ask().textContent.replace(/\s+/g, ' ').slice(0, 400);
+      R.chk.addAsks = !!ask() && !ed() && band() && bodyRows() === 40;
+      R.chk.noFalseLoss = !!ask() && ask().textContent.indexOf('will be lost') === -1;
+      ask().querySelector('.modal-btn-secondary').click(); await sleep(900);
+      R.chk.cancelStays = !ask() && !ed() && band() && bodyRows() === 40;
+      await sortBy('V_NAME');
+      var defs = JSON.stringify(C.active());
+      C.remove('ZZ_CALC'); await sleep(200);
+      R.chk.removeAsks = !!ask() && JSON.stringify(C.active()) === defs && band();
+      R.chk.saysLoss = !!ask() && ask().textContent.indexOf('will be lost') > -1;
+      ask().querySelector('.modal-btn-secondary').click(); await sleep(300);
+      var stayed = 0;
+      C.openDialog(null, { onCancel: function () { stayed++; } }); await sleep(200);
+      if (ask()) ask().querySelector('.modal-btn-secondary').click();
+      await sleep(200);
+      R.chk.callerTold = stayed === 1;
+      C.openDialog(null, { seed: '{V_NAME}' }); await sleep(200);
+      ask().querySelector('#pnbImportAskOk').click();
+      await until(ed, 30000);
+      R.info.after = { ed: !!ed(), rows: bodyRows(), band: band(), f: $('#pnbCalcFormula').val() };
+      R.chk.goOpensOnLive = !!ed() && bodyRows() === R.info.live && !band() && $('#pnbCalcFormula').val() === '{V_NAME}';
+      $('#pnbCalcOverlay').remove();
+      await open(rec(TS));
+      C.remove('ZZ_CALC'); await sleep(200);
+      ask().querySelector('#pnbImportAskOk').click();
+      await until(function () { return bodyRows() === R.info.live && !has('ZZ_CALC'); }, 30000); await sleep(500);
+      R.info.removed = { has: has('ZZ_CALC'), rows: bodyRows(), defs: C.active().length };
+      R.chk.goRemoves = !has('ZZ_CALC') && bodyRows() === R.info.live && !C.active().some(function (d) { return d.name === 'ZZ_CALC'; });
+    },
     kgrp: async function () {
       await boot();
       var TS = 1790000000001;

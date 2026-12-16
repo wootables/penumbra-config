@@ -494,28 +494,22 @@ t_ok(strpos($srcBeacon, '?>') === false, 'log_tool_visit.php: no closing tag (no
 t_ok(strpos($srcRepo, "<> '__HOME__'") === false, "get_server_reports.php: the old single-id guard is gone");
 t_ok(strpos($srcIndex, "<> '__HOME__'") === false, "index.php: no single-id __HOME__ guard left");
 $p2c = strpos($srcIndex, '$pnlSysIdSql = penumbraShortIdSqlList(penumbraSystemShortIds());');
-$p2d = strpos($srcIndex, '$pnlToolExcl = penumbraExcludeReportIdsSql(penumbraToolReportIds());');
-$pRecent = strpos($srcIndex, 'AND TRIM(r.SHORT_ID) NOT IN ($pnlSysIdSql)');
-t_ok($p2c !== false && $p2d !== false && $pRecent !== false && $p2c < $pRecent && $p2d < $pRecent, 'index.php: placeholder lists defined before the recents query uses them');
-$kStart = strpos($srcIndex, '$kpi_sql = "');
-$kEnd = ($kStart === false) ? false : strpos($srcIndex, '";', $kStart);
-$kpi = ($kEnd === false) ? '' : substr($srcIndex, $kStart, $kEnd - $kStart);
-// (2026-11-17, metricsweep2/3: 48506de, 5014062, b2de079) The pulse counts report VIEWS now: four audit subqueries,
-// each carrying $pnlViewExcl, which leaves out every system placeholder ($pnlSysIdSql = __HOME__ + the tool
-// placeholders) where $pnlToolExcl left out the tool placeholders only. ACTIVE_REPORTS reads PENUMBRA_REPORTS.
-t_eq(substr_count($kpi, 'FROM PENUMBRA_AUDIT'), 4, 'index.php: pulse KPI block has 4 audit subqueries');
-t_eq(substr_count($kpi, '$pnlViewExcl'), 4, 'index.php: every audit subquery in the pulse excludes the tool placeholders');
-t_ok(preg_match('/\$pnlViewExcl = "AND \(REPORT_ID IS NULL OR REPORT_ID NOT IN \(SELECT ID FROM PENUMBRA_REPORTS WHERE TRIM\(SHORT_ID\) IN \(\$pnlSysIdSql,/', $srcIndex) === 1,
-     'index.php: the pulse view exclusion is built from the system placeholder list');
-t_ok(strpos($kpi, 'NOT IN ($pnlSysIdSql)) AS ACTIVE_REPORTS') !== false, 'index.php: ACTIVE_REPORTS skips placeholders');
-t_ok(strpos($kpi, 'NOT IN ($pnlSysIdSql)) AS NEW_REPORTS_7D') !== false, 'index.php: NEW_REPORTS_7D skips placeholders');
-// (2026-11-17, metricsweep7: 6d552f5) The two shapes are of the VIEWS the band counts: they carry $pnlBandExcl, which
-// is the KPI block's own $pnlViewExcl (every system placeholder, so every tool placeholder; pinned above) plus
-// $pnlNoDash, and falls back to $pnlToolExcl. They carried $pnlToolExcl itself before.
-t_ok(strpos($srcIndex, '$pnlBandExcl = (isset($pnlViewExcl) && isset($pnlNoDash)) ? ($pnlViewExcl . \' \' . $pnlNoDash) : $pnlToolExcl;') !== false,
-     'index.php: the pulse shapes\' exclusion is the view exclusion (tool placeholders included), else the tool exclusion');
-t_ok(preg_match('/\$hr_sql = "[^"]*ACTION = \'OPEN\' AND TIMESTAMP > SYSDATE - 30 \$pnlBandExcl/', $srcIndex) === 1, 'index.php: busiest-hours pulse excludes tool views');
-t_ok(preg_match('/\$day_sql = "[^"]*ACTION = \'OPEN\' AND TIMESTAMP > SYSDATE - 30 \$pnlBandExcl/', $srcIndex) === 1, 'index.php: views-per-day pulse excludes tool views');
+$pRecent = strpos($srcIndex, 'WHERE TRIM(r.SHORT_ID) NOT IN ($pnlSysIdSql)');
+t_ok($p2c !== false && $pRecent !== false && $p2c < $pRecent, 'index.php: the placeholder list is defined before the recents query uses it');
+// (2026-12-15, homefast) The pulse is ONE read of the audit table now (penumbraHomePulseSql), where it was four KPI subqueries
+// and two statements for the shapes, each with its own exclusion text. What is pinned is the same: no placeholder is counted.
+$pulseAt = strpos($srcIndex, 'function penumbraHomePulseSql(');
+$pulseEnd = ($pulseAt === false) ? false : strpos($srcIndex, "\n    }\n}\n", $pulseAt);
+$pulse = ($pulseEnd === false) ? '' : substr($srcIndex, $pulseAt, $pulseEnd - $pulseAt);
+t_eq(substr_count($pulse, 'FROM PENUMBRA_AUDIT'), 1, 'index.php: the pulse statement reads the audit table once');
+t_ok(preg_match('/FROM PENUMBRA_AUDIT\s+WHERE ACTION = \'OPEN\'.*AND \(REPORT_ID IS NULL OR REPORT_ID NOT IN \(SELECT ID FROM PENUMBRA_REPORTS WHERE TRIM\(SHORT_ID\) IN \(\$sysIdSql,\'penumbra_log\'\)\)\)\)\)/s', $pulse) === 1,
+     'index.php: that read leaves out every placeholder in the list it is given');
+$secAt = strpos($srcIndex, '// 5. Platform pulse KPIs'); $secEnd = ($secAt === false) ? false : strpos($srcIndex, '// 5b. ', $secAt);
+$sec = ($secEnd === false) ? '' : substr($srcIndex, $secAt, $secEnd - $secAt);
+t_eq(substr_count($sec, 'penumbraHomePulseSql($safeKey, $pnlSysIdSql, !$isAdmin)'), 1, 'index.php: the page gives it the system placeholder list');
+t_ok($sec !== '' && strpos($sec, 'FROM PENUMBRA_AUDIT') === false, 'index.php: no second read of the audit table beside it');
+t_ok(preg_match('/AS ACTIVE_REPORTS, COUNT\(CASE WHEN CREATED_AT > SYSDATE - 7 THEN 1 END\) AS NEW_REPORTS_7D\s+FROM PENUMBRA_REPORTS WHERE TRIM\(SHORT_ID\) NOT IN \(\$pnlSysIdSql\)"/', $sec) === 1,
+     'index.php: the report counts skip placeholders');
 t_ok(preg_match('/WHERE CREATED_AT > SYSDATE - 7\s+AND TRIM\(SHORT_ID\) NOT IN \(\$pnlSysIdSql\)\s+ORDER BY CREATED_AT DESC/', $srcIndex) === 1, 'index.php: "new in the repository" rail skips placeholders');
 t_ok(strpos($srcAll, "'__HOME__','penumbra_log'") === false, 'analytics_all.php: no hard-coded two-id list left');
 t_ok(strpos($srcAll, "\$sysShortIds   = array_merge(penumbraSystemShortIds(), array('penumbra_log'));") !== false, 'analytics_all.php: system ids from the registry');

@@ -149,6 +149,35 @@
     let r = await send(false);
     ok('U4: checks pass, one quota POST, build starts', r.reached === 1 && r.ajax.length === 1 && r.ajax[0].data.quota_only === '1' && !r.toasts && free(r), JSON.stringify(r));
     ok('Send closes the dialog and takes Send before it asks share.php', r.asks.length === 1 && r.asks[0].cover === 1 && r.asks[0].sending === true && r.asks[0].closing === true, JSON.stringify(r.asks));
+    // ---- (buildlist) "Build a custom list of recipients": Send's checks and build, with nobody in To: and no question about the hour's sends
+    window.penumbraYieldToPaint = function () { return Promise.resolve(); };
+    $('#emailLightbox').append('<a href="#" id="emailBuildList">Build a custom list of recipients</a>');
+    async function buildList() {
+        window.__reached = 0;
+        const a0 = __ajax.length, al = __alerts.length;
+        $('#emailBuildList').trigger('click');
+        await sleep(80);
+        return { reached: window.__reached, ajax: __ajax.length - a0, alerts: __alerts.slice(al), busy: H('_pnbEmailSending'), disabled: $('#sendEmailBtn').prop('disabled') };
+    }
+    setRecips([]);
+    r = await buildList();
+    ok('buildlist: builds with nobody in To:, and share.php is not asked', r.reached === 1 && r.ajax === 0 && !r.alerts.length && free(r), JSON.stringify(r));
+    ok('buildlist: the dialog comes back to its link', H('_pnbEmailPressed') === 'emailBuildList' && $('#emailLightbox').is(':visible') && H('_pnbEmailListNext') === false);
+    setRecips(Array.from({ length: 53 }, function (_, i) { return 'p' + i + '@x.edu'; }));
+    r = await buildList();
+    ok('buildlist: 53 people are no reason to stop', r.reached === 1, JSON.stringify(r));
+    r = await send(false);
+    ok('...and Send after it is Send again', r.reached === 0 && /at most 50 people/.test(r.toasts), JSON.stringify(r));
+    H("_pnbEmailNotes").send = { kind: 'info', stop: true, list: true, html: 'HANDED OVER' };
+    setRecips([]);
+    $('#emailBodyPreamble').trigger('change');
+    await sleep(20);
+    ok('buildlist: the notice with its link stays when the draft changes', /HANDED OVER/.test(H('_pnbEmailNotes').send.html), H('_pnbEmailNotes').send);
+    setRecips(['not-an-address']);
+    r = await buildList();
+    ok('buildlist: a broken address stops it', r.reached === 0 && /not valid email addresses/.test(r.alerts.join()), JSON.stringify(r));
+    $('#emailBuildList').remove();
+    setRecips(['a@x.edu', 'b@x.edu']);
     H('_pnbEmailFreshNext = true');   // as "already went" leaves it
     await send(true);
     const fresh1 = H('_pnbEmailFreshNext');
