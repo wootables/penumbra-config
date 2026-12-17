@@ -254,7 +254,7 @@ $mutants = array(
     'e3bgate'    => array('s_all', "if (\$anReportScope && \$anCanSeePeople) {\n    \$anUserIds", "if (\$anReportScope) {\n    \$anUserIds"),
     'e3bseam'    => array('s_all', "penumbra_an_report_top_ips(\$run, \$anRid, \$anWin, \$anRepSeamCount, \$anRepBinds,", "penumbra_an_report_top_ips(\$run, \$anRid, \$anWin, '', array(),"),   // re-anchored 2026-11-29 (the counting seam)
     'e3b2gate'   => array('s_all', "if (!\$anCalMode && \$anCanSeePeople) {\n    if (\$anReportScope) {\n        \$anFeed = penumbra_an_report_feed(", "if (!\$anCalMode) {\n    if (\$anReportScope) {\n        \$anFeed = penumbra_an_report_feed("),   // re-anchored 2026-11-29 (the feed at both scopes since 2026-10-03)
-    'e3b2scope'  => array('s_all', "penumbra_an_report_feed(\$run, \$anRid, (\$anRepSeam === '' ? '' : ' ' . \$anRepSeam) . \" \$timeFilter \$whenFilter\", \$anRepBinds,", "penumbra_an_report_feed(\$run, \$anRid, \" \$timeFilter \$whenFilter\", array(),"),   // re-anchored 2026-11-29 (the feed runs on the cards' seam since 2026-10-03)
+    'e3b2scope'  => array('s_all', "penumbra_an_report_feed(\$run, \$anRid, (\$anRepSeam === '' ? '' : ' ' . \$anRepSeam) . \" \$timeFilter \$whenFilter\$anFeedPreset\", \$anRepBinds,", "penumbra_an_report_feed(\$run, \$anRid, \" \$timeFilter \$whenFilter\$anFeedPreset\", array(),"),   // re-anchored 2026-11-29 (the feed runs on the cards' seam since 2026-10-03)
     'e3b2target' => array('s_all', "'feed:view'      => array('feed:view',", "'feed:view'      => array('#card-feed',"),
     'e4ipgate'   => array('s_all', "\$ipSearch = (\$anReportScope && \$anCanSeePeople && isset(\$_GET['ip']))", "\$ipSearch = (\$anReportScope && isset(\$_GET['ip']))"),
     'e4ipvalid'  => array('s_all', "if (\$ipSearch !== '' && filter_var(\$ipSearch, FILTER_VALIDATE_IP) === false) \$ipSearch = '';", "if (false) \$ipSearch = '';"),
@@ -1275,12 +1275,12 @@ if (strpos($src['s_all'], 'id="panel-activity"') !== false) {
     // 2026-10-03: the feed rides the report cards' seam ($anRepSeam = the toggles + user /
     // department / IP, with $anRepBinds) - "Hide my own views" was silently ignored by the
     // old user-filter-only call - and Platform has its own feed over every report.
-    t_eq(preg_match('/if \(!\$anCalMode && \$anCanSeePeople\) \{\n    if \(\$anReportScope\) \{\n        \$anFeed = penumbra_an_report_feed\(\$run, \$anRid, \(\$anRepSeam === \'\' \? \'\' : \' \' \. \$anRepSeam\) \. " \$timeFilter \$whenFilter", \$anRepBinds, \$anFeedFetch, \$anRepLog, \$errNoticeAddrs(?:\);|,\n\s+\$anSchedPeople \? null : \(string\)\$currentUserKey\);)/', $e9), 1,
+    t_eq(preg_match('/if \(!\$anCalMode && \$anCanSeePeople\) \{\n(?:    (?:\/\/|if \(\$anFeedPreset)[^\n]*\n)*    if \(\$anReportScope\) \{\n        \$anFeed = penumbra_an_report_feed\(\$run, \$anRid, \(\$anRepSeam === \'\' \? \'\' : \' \' \. \$anRepSeam\) \. " \$timeFilter \$whenFilter\$anFeedPreset", \$anRepBinds, \$anFeedFetch, \$anRepLog, \$errNoticeAddrs(?:\);|,\n\s+\$anSchedPeople \? null : \(string\)\$currentUserKey(?:, \$anFeedFailed)?\);)/', $e9), 1,
          'engine: the feed: the people tier only, the report page\'s builder on the report cards\' seam (toggles + user / department / IP) + the date range and weekday/hour scope, with exactly its binds');
     // (2026-11-29) Platform's feed lists the system placeholders since 2026-11-14 (the page's own comment: "the user's
     // call" - $sysSql is left off, their opens go under a Tools chip) and leaves machine OPENs out since 2026-11-17.
     // The pin accepts the seam as written then or now; the binds are exactly the same four lists either way.
-    t_eq(preg_match('/    \} else \{\n(?:\s+\/\/[^\n]*\n)*        \$anFeed = penumbra_an_report_feed\(\$run, null, " (?:\$sysSql|\$anMachOpenSql) \$exclSql \$userFilter \$reportFilter \$timeFilter \$whenFilter",\n            array_merge\(\$exclBinds, \$userBinds, \$oucBinds, \$reportBinds\), \$anFeedFetch, \'analytics_all.php \(platform\)\', \$errNoticeAddrs\);/', $e9), 1,
+    t_eq(preg_match('/    \} else \{\n(?:\s+\/\/[^\n]*\n)*        \$anFeed = penumbra_an_report_feed\(\$run, null, " (?:\$sysSql|\$anMachOpenSql) \$exclSql \$userFilter \$reportFilter \$timeFilter \$whenFilter\$anFeedPreset",\n            array_merge\(\$exclBinds, \$userBinds, \$oucBinds, \$reportBinds\), \$anFeedFetch, \'analytics_all.php \(platform\)\', \$errNoticeAddrs(?:, null, \$anFeedFailed)?\);/', $e9), 1,
          'engine: Platform\'s feed: every report (null id) on Platform\'s seam - the toggles, user / department, the Report search (system placeholders out until 2026-11-14, machine opens out since 2026-11-17) - with exactly those binds');
     foreach (array('list($anFeedFetch, $anFeedMax) = penumbra_an_feed_fetch_size($_GET);' => 'the feed depth: the page\'s ?feed= rule',
                    "\$anFeedMore = (count(\$anFeed) === \$anFeedFetch && \$anFeedFetch < \$anFeedMax);" => 'Load older reloads only when the fetch came back full',
@@ -1457,7 +1457,17 @@ if (strpos($src['s_all'], "defined('PENUMBRA_AN_REPORT_SCOPE')") !== false) {
     $card13 = cut($src['s_all'], "<div class=\"card scroll\" id=\"card-errors\" data-pnb-table>", "</table>\n", 'errors list');
     if (strpos($card13, '<table class="dt">') === false) { fwrite(STDERR, "errors list: no table\n"); exit(2); }
     $tbl13 = substr($card13, strpos($card13, '<table class="dt">'));
-    $render13 = function ($reportScope) use ($tbl13) {
+    $sysReportIds = array('__home__' => 1);   // (2026-12-16, openicon) the page's own ID cell, when the engine has one
+    $anIdCell = null; $ci13 = strpos($src['s_all'], '$anIdCell = function');
+    if ($ci13 !== false) eval(substr($src['s_all'], $ci13, strpos($src['s_all'], "\n};", $ci13) + 3 - $ci13));
+    if ($anIdCell !== null) {
+        $ic13 = $anIdCell('<i>P</i>', 'a b&c', 'T "q" <b>x</b>');
+        t_ok(strpos($ic13, '<span class="an-idw"><i>P</i><a class="an-open" href="index.php?id=a+b%26c" target="_blank" rel="noopener" title="Open &quot;T &quot;q&quot; x&quot; in a new tab"') === 0, 'the icon stands outside the pill and opens the report in a new tab, title and address escaped');
+        t_ok(trim(strip_tags($ic13)) === 'P', 'and adds no text to the cell (sorting, quick filter, CSV)');
+        t_ok($anIdCell('P', '__HOME__') === 'P' && $anIdCell('P', '-') === 'P' && $anIdCell('P', '') === 'P', 'no icon for the home page, an admin tool or an empty ID');
+        t_eq(substr_count($src['s_all'], '$anIdCell('), 6, 'the three Reports tables, Tables, Errors and Activity use it');
+    }
+    $render13 = function ($reportScope) use ($tbl13, $anIdCell) {
         $anReportScope = $reportScope;
         $errors = array(array('ts' => '2026-10-01 09:00', 'user' => 'abc', 'ip' => '10.0.0.1', 'short' => 'rpt', 'action' => 'ERROR', 'msg' => 'boom'),
                         array('ts' => '2026-10-01 08:00', 'user' => '(unknown)', 'ip' => '-', 'short' => '-', 'action' => 'BADPASS', 'msg' => 'denied'));

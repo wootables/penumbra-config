@@ -4,11 +4,12 @@
 # The home page ran six reads of the whole audit log for its pulse (for viewers too, who see one figure of it), signed in to Oracle
 # twice, asked the repository again on every redraw of the lists, and said "no matches" before the answer was in. The second round
 # (homefast2): the email schedules' long texts came one by one, some 160 round trips; "/" and the arrow keys went under the page header.
-# The third (homefast3): the repository's list read its schedules' texts the same slow way.
+# The third (homefast3): the repository's list read its schedules' texts the same slow way. The fourth (homefast4): its reports' settings
+# too, one report at a time; and a piece of a text never starts inside an emoji any more, which would have failed the list.
 #   test.php + landing.php   the page's OWN code (index.php's landing block and markup, cut out by their first lines) over a made-up
 #                            log in SQLite, old page against new: the same figures, the same html, one read; a schedule's
-#                            texts as slices, at every length around a slice's edge; the repository's list of schedules,
-#                            the old read against the new                                                                   S * L *
+#                            texts at every length around the pieces its row brings; the repository's list, its schedules and
+#                            its reports' settings, the old read against the new                                           S * L *
 #   page.py                  the html that came out of it, with the real landing.js, pinned_reports.js, main.css and density.css, in
 #                            headless Edge over CDP: one request per term, "matched by ...", failures said, 22 themes, phone;
 #                            what the keyboard reaches stands clear of the header and the status bar                     J * V * K *
@@ -55,22 +56,30 @@ SERVER = [   # (what is broken, file, from, to)
  ('any connection taken for it', 'db_connection.php', " && $conn->pnbLabel() === 'ieprd'", ''),
  ('the timings shown to everyone', 'index.php', '<?php if ($isAdmin && !empty($pnl_laps)): ?>', '<?php if (!empty($pnl_laps)): ?>'),
  ('a failed pulse says nothing', 'index.php', 'if ($isAdmin) $pnl_load_error = true;', ''),
- ('a slice starts one late', 'db_connection.php', '($i * 1330 + 1)', '($i * 1330 + 2)'),
- ('a long text cut short', 'db_connection.php', 'strlen($text) === $len) ? $text : false;', 'strlen($text) === $len) ? $text : $text;'),
- ('a text too long taken for whole', 'db_connection.php', '($len <= 1330 * $slices && strlen($text) === $len)', '(strlen($text) === $len)'),
- ('a character cut in two kept', 'db_connection.php', '($len <= 1330 * $slices && strlen($text) === $len)', '($len <= 1330 * $slices)'),
- ('one slice too few', 'index.php', "penumbraClobSlicesSql('t.OPTIONS', 'OPTIONS', 3)", "penumbraClobSlicesSql('t.OPTIONS', 'OPTIONS', 2)"),
- ('a CLOB in the list again', 'index.php', "penumbraClobSlicesSql('t.RECIPIENTS', 'RECIPIENTS') . \"", "penumbraClobSlicesSql('t.RECIPIENTS', 'RECIPIENTS') . \", t.RECIPIENTS AS R0"),
+ ('a text starts one late', 'db_connection.php', "$start = 'DBMS_LOB.SUBSTR(' . $col . ', 1330, 1)';", "$start = 'DBMS_LOB.SUBSTR(' . $col . ', 1330, 2)';"),
+ ('the second piece starts one late', 'db_connection.php', "', 1330, 1331) END AS '", "', 1330, 1332) END AS '"),
+ ('the second piece always asked for', 'db_connection.php', "CASE WHEN LENGTH2(' . $start . ') = 1330 THEN DBMS_LOB.SUBSTR(' . $col . ', 1330, 1331) END AS '", "DBMS_LOB.SUBSTR(' . $col . ', 1330, 1331) AS '"),
+ ('the second piece left out', 'db_connection.php', "elseif ($len > 1330) $rows[$i][$c] .= $more;", "elseif ($len > 1330) ;"),
+ ('an emoji where the pieces meet', 'db_connection.php', "if ($len > 2660 || ($len > 1330 && $more === null)) $long[$i]", "if ($len > 2660) $long[$i]"),
+ ('a long text cut short', 'db_connection.php', "if ($len > 2660 || ", "if ($len > 26600 || "),
+ ('an empty text told as none', 'db_connection.php', "elseif ((string)$row[$c . '_LEN'] === '0') $rows[$i][$c] = '';", ''),
+ ('the lengths sent along', 'db_connection.php', "unset($rows[$i][$c . '_MORE'], $rows[$i][$c . '_LEN']);", "unset($rows[$i][$c . '_MORE']);"),
+ ('a deleted row stays, cut short', 'db_connection.php', "        else unset($rows[$i]);\n", ''),
+ ('the long ones one by one', 'db_connection.php', "$whole = penumbraClobTexts($table, $cols, $long);", "$whole = array(); foreach ($long as $x) $whole += penumbraClobTexts($table, $cols, array($x));"),
+ ('a refusal loses the texts', 'db_connection.php', "        $rows = queryViaOci8('SELECT ID, ' . implode(', ', $cols) . $from);", '        $rows = array();'),
+ ('a refusal says nothing', 'db_connection.php', "        error_log('penumbraClobTexts, ' . $table . ': ' . $e->getMessage());\n", ''),
+ ('a torn text reads as nothing', 'db_connection.php', "if (!is_array($rows)) throw new Exception('its JSON does not read: ' . json_last_error_msg());", 'if (!is_array($rows)) $rows = array();'),
+ ('no rows taken for a refusal', 'db_connection.php', "isset($got[0]['J']) ? json_decode($got[0]['J'], true) : array();", "json_decode((string)$got[0]['J'], true);"),
+ ('the order of the list in the statement', 'db_connection.php', "    sort($ids);", "    "),
+ ('a CLOB in the list again', 'index.php', "penumbraClobTextSql('t.RECIPIENTS', 'RECIPIENTS') . \",", "penumbraClobTextSql('t.RECIPIENTS', 'RECIPIENTS') . \", t.RECIPIENTS AS R0,"),
  ('a thousand rows of buffer', 'index.php', '$pnlFyStmt->setAttribute(PDO::ATTR_PREFETCH, 100);', ''),
  ('the sign-on told as 0', 'index.php', "if (!isset($pnbSignOnMs)) $pnlLap('Oracle sign-on');", "$pnlLap('Oracle sign-on');"),
- ('the list cuts a long text', 'get_server_reports.php', 'if ($recipients === false || $options === false) {', 'if (false) {'),
- ('the list forgets long recipients', 'get_server_reports.php', 'if ($recipients === false || $options === false) {', 'if ($options === false) {'),
- ('the list: one slice too few', 'get_server_reports.php', "penumbraClobSlicesSql('OPTIONS', 'OPTIONS', 3)", "penumbraClobSlicesSql('OPTIONS', 'OPTIONS', 2)"),
- ('the list: a CLOB again', 'get_server_reports.php', "penumbraClobSlicesSql('RECIPIENTS', 'RECIPIENTS') . \",", "penumbraClobSlicesSql('RECIPIENTS', 'RECIPIENTS') . \", OPTIONS AS O0,"),
+ ('the list: a CLOB again', 'get_server_reports.php', "penumbraClobTextSql('RECIPIENTS', 'RECIPIENTS') . \",", "penumbraClobTextSql('RECIPIENTS', 'RECIPIENTS') . \", OPTIONS AS O0,"),
  ('the list: a thousand rows of buffer', 'get_server_reports.php', '$stmt->setAttribute(PDO::ATTR_PREFETCH, 100);', ''),
- ('the list sends the slices along', 'get_server_reports.php', "$row = array('ID' => $row['ID'],", "$row += array('ID' => $row['ID'],"),
- ('the list forgets the last run', 'get_server_reports.php', "                     'LAST_RUN' => $row['LAST_RUN']);", "                     'LAST_RUN' => null);"),
- ('the list trips over a deleted schedule', 'get_server_reports.php', 'if (!$texts) continue;', ''),
+ ('the list forgets the recipients', 'get_server_reports.php', "'PENUMBRA_SCHEDULED_TASKS', array('RECIPIENTS', 'OPTIONS')) as $row)", "'PENUMBRA_SCHEDULED_TASKS', array('OPTIONS')) as $row)"),
+ ('the settings one report at a time again', 'get_server_reports.php', '$clobMap = penumbraReportStates($numericIds);', '$clobMap = array(); foreach ($numericIds as $x) $clobMap += penumbraReportStates(array($x));'),
+ ('the settings of the wrong report', 'get_server_reports.php', '$clobMap = penumbraReportStates($numericIds);', '$clobMap = array_combine($numericIds, array_pad(array_values(penumbraReportStates($numericIds)), count($numericIds), ""));'),
+ ('a table\'s reports: the first hundred only', 'get_server_reports.php', 'foreach (array_chunk(array_keys($byId), 100) as $ids) {', 'foreach (array_slice(array_chunk(array_keys($byId), 100), 0, 1) as $ids) {'),
  ('a failed pulse leaves half the hours', 'index.php', '$pulse_hourly = array_fill(0, 24, 0); $pulse_daily = array();\n                if', 'if'),
 ]
 BROWSER = [

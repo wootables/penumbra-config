@@ -371,6 +371,56 @@
     };
     return K;
   }
+  // (2026-12-16, headsel) Whole columns by their headings: the cell selection module loaded, a drag from one heading to the
+  // last named (names of the flat table's headings, or headings), Ctrl+click, an item run as a click runs it (its press first),
+  // what a copy put on the clipboard (the copy event the browser would send), the menu's title and the line under it.
+  async function hsKit() {
+    if (!(window.Penumbra && window.Penumbra.cellSel)) {
+      var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = 'penumbra_cellsel.css'; document.head.appendChild(lk);
+      var sc = document.createElement('script'); sc.src = 'penumbra_cellsel.js'; document.body.appendChild(sc);
+    }
+    if (!(await until(function () { return !!(window.Penumbra && window.Penumbra.cellSel); }, 8000))) throw new Error('no cell selection module');
+    var CS = window.Penumbra.cellSel, K = { CS: CS, RT: document.getElementById('resultsTable') };
+    function el(x) { return typeof x === 'string' ? fth(x) : x; }
+    function fire(type, x, ctrl) {
+      var r = x.getBoundingClientRect();
+      x.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0, buttons: (type === 'mousedown' || type === 'mousemove') ? 1 : 0, clientX: r.left + 8, clientY: r.top + 8, ctrlKey: !!ctrl }));
+    }
+    function text(sel) { var t = menu() && menu().querySelector(sel); return t ? t.textContent : ''; }
+    K.drag = async function () {
+      closeMenu(); CS.clear();
+      var l = Array.prototype.map.call(arguments, el), z = l[l.length - 1];
+      fire('mousedown', l[0]); l.slice(1).forEach(function (x) { fire('mousemove', x); }); fire('mouseup', z); fire('click', z === l[0] ? z : z.parentNode);
+      await sleep(60); return CS.count();
+    };
+    K.ctrl = async function (x) { x = el(x); fire('mousedown', x, true); fire('mouseup', x, true); fire('click', x, true); await sleep(40); return CS.count(); };
+    K.cols = function () { return A().layout().cols; };
+    K.id = function (name) { var c = K.cols().filter(function (x) { return x.colName === name; })[0]; return c ? String(c.colId) : null; };
+    K.shownIds = function () { return K.cols().filter(function (c) { return c.visible; }).map(function (c) { return String(c.colId); }); };
+    K.shownNames = function () { return K.cols().filter(function (c) { return c.visible; }).map(function (c) { return c.colName; }); };
+    K.trs = function () { return Array.prototype.filter.call(K.RT.tBodies[0].rows, function (tr) { return !tr.classList.contains('search-hidden') && tr.style.display !== 'none' && tr.getClientRects().length; }); };
+    K.cellOf = function (tr, name) { return tr ? tr.querySelector('td[data-column="' + K.id(name) + '"]') : null; };
+    K.cell = function (r, name) { return K.cellOf(K.trs()[r], name); };
+    K.title = function () { return text('.pnb-hm-name'); };
+    K.stats = function () { return text('.pnb-hm-stats'); };
+    K.lab = function (it) { var x = it && it.querySelector('.pnb-hm-label'); return x ? x.textContent : ''; };
+    K.note = function (it) { var x = it && it.querySelector('.pnb-hm-note'); return x ? x.textContent : ''; };
+    K.tip = function (it) { if (!it) return ''; var t = it.getAttribute('title'), d = it.getAttribute('aria-describedby'), n = d ? document.getElementById(d) : null; return t || (n ? n.textContent : ''); };
+    K.run = async function (act) { var it = item(act); if (!it || it.getAttribute('aria-disabled') === 'true') return false; fire('mousedown', it); it.click(); await sleep(400); return true; };
+    K.copied = async function (fn) {
+      var got = { text: '', html: '' }, f = document.execCommand;
+      document.execCommand = function (c) {
+        if (c !== 'copy') return f.apply(document, arguments);
+        var dt = new DataTransfer(), ev = new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true });
+        document.dispatchEvent(ev); got.text = dt.getData('text/plain'); got.html = dt.getData('text/html'); return true;
+      };
+      try { await fn(); } finally { document.execCommand = f; }
+      return got;
+    };
+    K.key = function (k, o) { var ev = new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, o || {})); (document.activeElement || document.body).dispatchEvent(ev); return ev; };
+    K.focusActive = function () { if (CS.active()) CS.active().focus(); };
+    return K;
+  }
 
   // (2026-12-06, menumark) The editor's markers against what a viewer is left with, menu by menu. walk(open): every item of
   // the menu open() draws and of every list it opens (Column stats aside), by its path. place(name, open, o): the same menu
@@ -4062,7 +4112,7 @@
       var a = acts(); sub('copyMenu'); await sleep(100);
       var l = subActs(); closeMenu();
       R.info.grouped = { tables: tabs.length, acts: a, list: l };
-      R.chk.gcList = !!td && a.indexOf('copyMenu') >= 0 && l.join() === 'cellCopy,copyName,copyRow,copy';   // (2026-10-27, fltmenu)
+      R.chk.gcList = !!td && a.indexOf('copyMenu') >= 0 && l.join() === 'cellCopy,copyName,copyRow,copyColumn,copy';   // (2026-10-27, fltmenu; 2026-12-16, headsel: This entire column)
       var want = tr ? rowWant(tr, th.parentNode.children) : [];
       await choose(td, 'copyRow');
       R.info.gRow = { got: lastClip(), want: want.join('\n') };
@@ -4500,9 +4550,13 @@
         CS.clear(); CS.activate(td); await sleep(30); kd(' ', { ctrlKey: true }); await sleep(80);
         closeMenu(); rclick(td); await sleep(80);
         function noteOf(el) { var q = el && el.querySelector('.pnb-hm-note'); return q ? q.textContent : ''; }
-        var cmd = String.fromCharCode(0x2318), cpy = item('selCopy'), tbl = item('selTable'), scl = item('selColumn');
-        R.info.macNotes = { sel: !!(menu() && menu().classList.contains('pnb-hm-sel')), copy: noteOf(cpy), table: noteOf(tbl), col: noteOf(scl), title: cpy ? cpy.getAttribute('title') : null };
-        R.chk.macNotes = !!cpy && noteOf(cpy) === cmd + 'C' && noteOf(tbl) === cmd + 'A' && noteOf(scl) === String.fromCharCode(0x2303) + 'Space' && /^As Cmd\+C copies/.test(cpy.getAttribute('title') || '');
+        // (2026-12-16, headsel) a whole column: Cmd+C is Copy this column's; a block of cells: Copy the selected cells'
+        var cmd = String.fromCharCode(0x2318), cpc = item('selCopyCols'), tbl = item('selTable'), scl = item('selColumn');
+        var okCol = !!cpc && noteOf(cpc) === cmd + 'C' && noteOf(tbl) === cmd + 'A' && noteOf(scl) === String.fromCharCode(0x2303) + 'Space';
+        closeMenu(); CS.select([{ a: td, b: cellOfId(tr, dat) }]); await sleep(60); rclick(td); await sleep(80);
+        var cpy = item('selCopy');
+        R.info.macNotes = { sel: !!(menu() && menu().classList.contains('pnb-hm-sel')), col: okCol, copy: noteOf(cpy), title: cpy ? cpy.getAttribute('title') : null };
+        R.chk.macNotes = okCol && !!cpy && noteOf(cpy) === cmd + 'C' && /^As Cmd\+C copies/.test(cpy.getAttribute('title') || '');
         closeMenu();
       } finally {
         delete navigator.platform;
@@ -4992,6 +5046,197 @@
       CS.clear(); await sleep(50);
       R.chk.smClosesWithSel = open1 && !menu();
       closeMenu(); CS.clear();
+    },
+    // (2026-12-16, headsel) Whole columns selected by their headings (a drag across them, Ctrl+click): the selection's menu, on
+    // those headings too - Copy these columns, Copy the cells on screen, Hide these columns, Show only these columns - the copy of
+    // every row, Delete's one question for them all, a column's own Copy > This entire column; greyed, left out or marked where
+    // a column's own Hide is.
+    mselcols: async function () {
+      var K = await hsKit(), CS = K.CS, CM = window.Penumbra.colMenu, order0 = K.shownIds().join(), admin0 = window.penumbra_vars.isAdmin;
+      var nAll = window.__rowsFixture.length, nPage = K.trs().length;
+      // a right-click on a heading of three columns selected: the selection's menu, what it counts, what it offers
+      var n3 = await K.drag('V_NAME', 'V_DATE');
+      var prevented = rclick(fth('V_AMOUNT'));
+      var a0 = acts(), m = menu();
+      R.info.open = { n: n3, page: nPage, title: K.title(), stats: K.stats(), acts: a0, labels: ['selCopyCols', 'selCopy', 'selHideCols', 'selOnlyCols', 'selOther'].map(function (x) { return K.lab(item(x)) + '|' + K.note(item(x)); }) };
+      R.chk.mcOpens = n3 === 3 * nPage && prevented && !!m && m.classList.contains('pnb-hm-sel') && K.title() === '3 columns selected' && K.stats() === 'The figures cover the rows on screen; a copy takes all ' + nAll + ' rows';
+      R.chk.mcItems = a0.slice(-9).join() === 'selCopyCols,selCopy,selHideCols,selOnlyCols,selRow,selColumn,selTable,selClear,selOther' && a0.indexOf('selFilter') < 0 && a0[0] === 'selStat-sum';
+      R.chk.mcLabels = K.lab(item('selCopyCols')) === 'Copy these columns' && K.note(item('selCopyCols')) === 'Ctrl+C' && K.lab(item('selCopy')) === 'Copy the cells on screen' && K.note(item('selCopy')) === (3 * nPage).toLocaleString('en-US') + ' cells' &&
+        K.lab(item('selHideCols')) === 'Hide these columns' && K.lab(item('selOnlyCols')) === 'Show only these columns' && K.lab(item('selOther')) === 'Column menu: V_AMOUNT...';
+      // ...with the pager on the page (this harness has none): "this page"
+      closeMenu(); var pgr = document.createElement('button'); pgr.id = 'nextPageBtn'; pgr.textContent = '>'; document.body.appendChild(pgr);
+      rclick(fth('V_AMOUNT'));
+      R.chk.mcPage = K.stats() === 'The figures cover this page; a copy takes all ' + nAll + ' rows';
+      closeMenu(); pgr.remove(); rclick(fth('V_AMOUNT'));
+      // Select this row has no row on a heading: greyed, with its reason; on a cell of theirs it has one
+      var rowHead = item('selRow').getAttribute('aria-disabled') === 'true';
+      closeMenu(); rclick(K.cell(3, 'V_AMOUNT'));
+      var a1 = acts();
+      R.chk.mcOnCell = rowHead && a1.join() === a0.join() && menu().classList.contains('pnb-hm-sel') && item('selRow').getAttribute('aria-disabled') !== 'true';
+      closeMenu();
+      // a heading that is none of them: its own menu, the selection left alone
+      rclick(fth('V_STATUS'));
+      R.chk.mcOutside = !!menu() && !menu().classList.contains('pnb-hm-sel') && acts().indexOf('sortAsc') >= 0 && CS.count() === n3;
+      closeMenu();
+      // one column selected: its heading keeps its own menu; a cell of it opens the selection's, in the singular
+      var n1 = await K.drag('V_NAME', 'V_AMOUNT', 'V_NAME');
+      rclick(fth('V_NAME'));
+      var own = !!menu() && !menu().classList.contains('pnb-hm-sel');
+      closeMenu(); rclick(K.cell(2, 'V_NAME'));
+      R.info.single = { n: n1, title: K.title(), acts: acts().slice(-12), labs: ['selCopyCols', 'selHideCols', 'selOnlyCols'].map(function (x) { return K.lab(item(x)); }) };
+      R.chk.mcOne = n1 === nPage && own && K.title() === '1 column selected' && K.lab(item('selCopyCols')) === 'Copy this column' && K.lab(item('selHideCols')) === 'Hide this column' && K.lab(item('selOnlyCols')) === 'Show only this column' && !!item('selFilter');
+      closeMenu();
+      // the last item: the heading's own column menu
+      await K.drag('V_NAME', 'V_DATE'); rclick(fth('V_AMOUNT'));
+      await K.run('selOther'); var a2 = acts();
+      R.chk.mcOther = !!menu() && !menu().classList.contains('pnb-hm-sel') && a2.indexOf('hide') >= 0 && a2.indexOf('sortAsc') >= 0 && a2.indexOf('cellCopy') < 0;
+      closeMenu();
+
+      // the copies: every row with the headings; the cells on screen
+      await K.drag('V_ID', 'V_AMOUNT'); rclick(fth('V_NAME'));
+      var g1 = await K.copied(function () { return K.run('selCopyCols'); });
+      var L = g1.text.split('\r\n'), fx = window.__rowsFixture;
+      R.info.copy = { lines: L.length, head: L[0], last: L[L.length - 1], toast: lastToast(), kept: CS.count() };
+      R.chk.mcCopy = L.length === nAll + 1 && L[0] === 'V_ID\tV_NAME\tV_AMOUNT' && L[nAll] === [fx[nAll - 1].V_ID, fx[nAll - 1].V_NAME, fx[nAll - 1].V_AMOUNT].join('\t') && lastToast() === 'Copied 3 columns with their headings: all ' + nAll + ' rows' && CS.count() === 3 * nPage;
+      rclick(fth('V_NAME'));
+      var g2 = await K.copied(function () { return K.run('selCopy'); });
+      R.chk.mcCells = g2.text.split('\r\n').length === nPage && g2.text.indexOf('V_ID') < 0 && g2.text.split('\r\n')[0].split('\t').length === 3;
+      // a cell's own menu while several are selected: Copy > The selected columns (the press on it ends the selection first)
+      rclick(K.cell(1, 'V_NAME')); await K.run('selOther'); sub('copyMenu'); await sleep(80);
+      var cl = subActs();
+      R.info.cellList = cl;
+      var g3 = await K.copied(function () { return K.run('selCopyCols'); });
+      R.chk.mcCellList = cl[0] === 'selCopyCols' && cl.indexOf('selCopy') < 0 && cl.indexOf('copyColumn') > 0 && g3.text === g1.text;
+      closeMenu(); CS.clear();
+      // a column's own Copy list: This entire column - on a heading, on a cell, with nothing selected; not for the row numbers
+      rclick(fth('V_STATUS')); sub('copyMenu'); await sleep(80);
+      var hl = subActs(), ce = item('copyColumn'), ceL = K.lab(ce);
+      var g4 = await K.copied(function () { return K.run('copyColumn'); });
+      closeMenu(); rclick(K.cell(4, 'V_AMOUNT')); sub('copyMenu'); await sleep(80);
+      var g5 = await K.copied(function () { return K.run('copyColumn'); });
+      closeMenu(); rclick(fth('#')); var hashCol = !!item('copyColumn') || (sub('copyMenu') && subActs().indexOf('copyColumn') >= 0);
+      R.info.entire = { list: hl, label: ceL, lines: [g4.text.split('\r\n').length, g5.text.split('\r\n').length], heads: [g4.text.slice(0, 12), g5.text.slice(0, 12)], toast: lastToast() };
+      R.chk.mcEntire = ceL === 'This entire column' && hl.indexOf('copyColumn') === hl.indexOf('copyName') + 1 && g4.text.split('\r\n').length === nAll + 1 && g4.text.indexOf('V_STATUS\r\n') === 0 &&
+        g5.text.split('\r\n').length === nAll + 1 && g5.text.indexOf('V_AMOUNT\r\n') === 0 && !hashCol && CS.count() === 0;
+      closeMenu();
+
+      // Hide these columns: all of them, one notice, one Undo; the focus on the cell that takes the active one's place (Ctrl+click
+      // last on V_DATE: the active cell is in the last of them)
+      await K.drag('V_NAME', 'V_AMOUNT'); await K.ctrl('V_DATE'); var act = CS.active(), tr = act && act.parentNode;
+      rclick(fth('V_AMOUNT')); await K.run('selHideCols');
+      var ub = undoBtn(/Hid V_NAME, V_AMOUNT and V_DATE\./), nx = CS.active();
+      R.info.hide = { shown: K.shownNames(), toast: lastToast(), undo: !!ub, active: nx && nx.getAttribute('data-column') };
+      R.chk.mcHide = K.shownNames().join() === 'V_ID,V_LINK,V_STATUS' && !!ub && CS.count() === 0 && !document.querySelector('th.pnb-csel-th');
+      R.chk.mcHideFocus = !!nx && nx === K.cellOf(tr, 'V_LINK') && document.activeElement === nx;
+      if (ub) { ub.click(); } await sleep(400);
+      R.chk.mcHideUndo = !!ub && K.shownIds().join() === order0;
+      // Show only these: the others go, and come back with Undo. Past three names, how many
+      await K.drag('V_AMOUNT', 'V_DATE'); rclick(fth('V_DATE')); await K.run('selOnlyCols');
+      ub = undoBtn(/Showing only V_AMOUNT and V_DATE\./);
+      R.info.only = { shown: K.shownNames(), toast: lastToast(), active: CS.active() && CS.active().getAttribute('data-column') };
+      R.chk.mcOnly = K.shownNames().join() === 'V_AMOUNT,V_DATE' && !!ub && !!CS.active() && CS.active().getAttribute('data-column') === K.id('V_AMOUNT');
+      if (ub) { ub.click(); } await sleep(400);
+      var back = K.shownIds().join() === order0;
+      await K.drag('V_ID', 'V_DATE'); rclick(fth('V_ID')); await K.run('selHideCols');
+      ub = undoBtn(/Hid 4 columns\./);
+      R.chk.mcOnlyUndo = back && !!ub && K.shownNames().join() === 'V_LINK,V_STATUS';
+      if (ub) { ub.click(); } await sleep(400);
+      // every column selected: both greyed, with the reason; Delete says it
+      await K.drag('V_ID', 'V_STATUS'); rclick(fth('V_ID'));
+      var gh = item('selHideCols'), go = item('selOnlyCols');
+      R.info.grey = [gh && gh.getAttribute('title'), go && go.getAttribute('title')];
+      R.chk.mcGrey = [gh, go].every(function (x) { return !!x && x.getAttribute('aria-disabled') === 'true'; }) && K.tip(gh) === 'One column at least stays shown' && K.tip(go) === 'They are the only columns shown';
+      closeMenu(); window.__toasts.length = 0;
+      K.focusActive(); var evL = K.key('Delete'); await sleep(100);
+      R.chk.mcDelLast = evL.defaultPrevented && !menu() && /One column at least stays shown\./.test(lastToast()) && K.shownIds().join() === order0;
+
+      // Delete with several: one question, Enter hides them all, the focus goes on along the row
+      await K.drag('V_NAME', 'V_AMOUNT'); await K.ctrl('V_LINK'); tr = CS.active() && CS.active().parentNode;
+      K.focusActive(); var evD = K.key('Delete'); await sleep(100);
+      var q = K.title(), hi = item('hideSel');
+      R.info.del = { title: q, lab: K.lab(hi), tip: K.tip(hi), n: CS.count() };
+      K.key('Enter'); await sleep(400);
+      ub = undoBtn(/Hid V_NAME, V_AMOUNT and V_LINK\./);
+      nx = CS.active();
+      R.info.del2 = { shown: K.shownNames(), active: nx && nx.getAttribute('data-column') };
+      R.chk.mcDel = evD.defaultPrevented && q === 'Hide 3 columns?' && R.info.del.lab === 'Hide these columns' && /^V_NAME, V_AMOUNT, V_LINK\. /.test(R.info.del.tip) && K.shownNames().join() === 'V_ID,V_DATE,V_STATUS' && !!ub && !!nx && nx === K.cellOf(tr, 'V_STATUS');
+      if (ub) { ub.click(); } await sleep(400);
+      // ...Esc keeps them, and the selection
+      await K.drag('V_NAME', 'V_AMOUNT'); K.focusActive(); K.key('Delete'); await sleep(80); K.key('Escape'); await sleep(80);
+      R.chk.mcDelEsc = !menu() && CS.count() === 2 * nPage && K.shownIds().join() === order0;
+
+      // a viewer the report keeps from arranging its columns: the copies, no hiding; the editor's marker while it is kept from them
+      window.penumbra_vars.isAdmin = false; window._penumbraHideColumns = true;
+      rclick(fth('V_NAME')); var ar = acts();
+      R.chk.mcRestricted = ar.indexOf('selCopyCols') >= 0 && ar.indexOf('selHideCols') < 0 && ar.indexOf('selOnlyCols') < 0;
+      window.penumbra_vars.isAdmin = admin0; window._penumbraHideColumns = false; closeMenu();
+      var cb = document.getElementById('viewOptionColumns'), made = !cb;
+      if (made) { cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'viewOptionColumns'; cb.style.display = 'none'; document.body.appendChild(cb); }
+      var was = cb.checked; cb.checked = false;
+      rclick(fth('V_NAME'));
+      R.chk.mcMarker = ['selHideCols', 'selOnlyCols'].every(function (x) { var it = item(x); return !!it && it.classList.contains('pnb-user-hidden') && /\(hidden from viewers\)$/.test(it.getAttribute('aria-label') || ''); }) && !item('selCopyCols').classList.contains('pnb-user-hidden');
+      cb.checked = was; if (made) { cb.remove(); } closeMenu();
+      // a snapshot comparison arranges nothing
+      document.body.classList.add('snapshot-comparison-active');
+      rclick(fth('V_NAME')); var ac = acts(); closeMenu();
+      document.body.classList.remove('snapshot-comparison-active');
+      R.chk.mcCompare = ac.indexOf('selCopyCols') >= 0 && ac.indexOf('selHideCols') < 0;
+      // straight calls: nothing to ask about
+      R.chk.mcGuards = [CM.offerHide({ T: K.RT, col: null, cols: [K.id('V_ID'), 'NO_SUCH'], at: CS.active() }), CM.offerHide({ T: K.RT, cols: [], at: CS.active() }), CM.offerHide({ T: K.RT, cols: ['#', K.id('V_ID')], at: CS.active() })].every(function (x) { return x === false; }) && !menu();
+
+      // the status bar: two columns of text carry no Filter to selection button (their values are only this page's), one does,
+      // and so does a block over the two. Five rows kept, so there are few enough values to filter to
+      var five = K.trs().slice(5); five.forEach(function (tr) { tr.style.display = 'none'; }); await sleep(60);
+      function btn() { return !!document.querySelector('#pnbCellSelReadout .pnb-csel-fltbtn'); }
+      await K.drag('V_ID', 'V_NAME'); await sleep(120);
+      var t2 = document.querySelector('#pnbCellSelReadout'), two = btn(), n2 = CS.count(), twoTxt = t2 ? t2.textContent : '';
+      CS.select([{ a: K.cell(0, 'V_ID'), b: K.cell(3, 'V_NAME') }]); await sleep(120); var blk = btn();
+      CS.clear(); await K.drag('V_STATUS', 'V_LINK', 'V_STATUS'); await sleep(120);
+      var one = btn();
+      R.info.btn = { two: two, n2: n2, blk: blk, one: one, txt: twoTxt.slice(0, 80) };
+      R.chk.mcNoButton = !two && n2 === 10 && blk && one && /Count/.test(twoTxt);
+      CS.clear(); five.forEach(function (tr) { tr.style.display = ''; }); await sleep(60);
+      // the keyboard's menu key on a heading of theirs; Esc gives the heading the focus back, the selection kept
+      await K.drag('V_NAME', 'V_AMOUNT');
+      var th = fth('V_AMOUNT'); th.setAttribute('tabindex', '0'); th.focus();
+      rclick(th, true); await sleep(60);
+      var mk = !!menu() && menu().classList.contains('pnb-hm-sel') && menu().contains(document.activeElement);
+      K.key('Escape'); await sleep(80);
+      R.info.kbd = { open: mk, focus: document.activeElement && (document.activeElement.getAttribute('data-colname') || document.activeElement.tagName), n: CS.count() };
+      R.chk.mcKbd = mk && !menu() && document.activeElement === th && CS.count() === 2 * nPage;
+      closeMenu(); CS.clear();
+    },
+    // ...in a grouped view: a group's columns hidden in every group, the menu's counts, two groups at once, the copy of one group
+    mselgrp: async function () {
+      var K = await hsKit(), CS = K.CS, order0 = K.shownIds().join();
+      var okG = await oneClick('V_STATUS', 3);
+      $('#expandAllGroups').trigger('click'); await sleep(400);
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('#groupedResultsContainer .group-content > table'));
+      function h(t, k) { return t.tHead.querySelector('th[data-colname="' + k + '"]'); }
+      var t0 = tabs[0], n0 = t0.tBodies[0].rows.length, w0 = t0.closest('.group-wrapper'), path = w0.getAttribute('data-group-path') || w0.getAttribute('data-group-key');
+      var n = await K.drag(h(t0, 'V_NAME'), h(t0, 'V_AMOUNT'));
+      rclick(h(t0, 'V_AMOUNT'));
+      R.info.g = { ok: okG, tabs: tabs.length, rows: n0, n: n, title: K.title(), stats: K.stats(), acts: acts().slice(-9) };
+      R.chk.mgOpens = okG && n > 0 && !!menu() && menu().classList.contains('pnb-hm-sel') && K.title() === '2 columns selected' && acts().slice(-9).join() === 'selCopyCols,selCopy,selHideCols,selOnlyCols,selRow,selColumn,selTable,selClear,selOther';
+      var g1 = await K.copied(function () { return K.run('selCopyCols'); });
+      R.info.gc = { lines: g1.text.split('\r\n').length, toast: lastToast() };
+      R.chk.mgCopy = g1.text.split('\r\n').length === n0 + 1 && lastToast() === 'Copied 2 columns with their headings: all ' + n0 + ' rows of this group';
+      // a column's own Copy > This entire column: that group's
+      rclick(h(tabs[1], 'V_ID')); sub('copyMenu'); await sleep(80);
+      var g2 = await K.copied(function () { return K.run('copyColumn'); });
+      R.chk.mgEntire = g2.text.split('\r\n').length === tabs[1].tBodies[0].rows.length + 1 && g2.text.indexOf('V_ID\r\n') === 0;
+      closeMenu();
+      // two groups' columns at once: hidden once each
+      await K.drag(h(t0, 'V_NAME'), h(t0, 'V_AMOUNT')); await K.ctrl(h(tabs[1], 'V_NAME')); await K.ctrl(h(tabs[1], 'V_DATE'));
+      rclick(h(t0, 'V_NAME'));
+      var tt = K.title(); await K.run('selHideCols'); await sleep(700);
+      var ub = undoBtn(/Hid V_NAME, V_AMOUNT and V_DATE\./), ac = CS.active(), aw = ac && ac.closest('.group-wrapper');
+      R.info.hide = { title: tt, shown: K.shownNames(), toast: lastToast(), path: aw && (aw.getAttribute('data-group-path') || aw.getAttribute('data-group-key')), want: path, col: ac && ac.getAttribute('data-column') };
+      R.chk.mgHide = tt === '4 columns selected' && K.shownNames().indexOf('V_NAME') < 0 && K.shownNames().indexOf('V_AMOUNT') < 0 && K.shownNames().indexOf('V_DATE') < 0 && K.shownNames().indexOf('V_ID') >= 0 && !!ub && !!ac;
+      if (ub) { ub.click(); } await sleep(900);
+      R.chk.mgUndo = !!ub && K.shownIds().join() === order0;
+      CS.clear(); closeMenu();
+      await flat();
     },
     // (2026-11-03, menufix) Freeze past the first five greyed with its reason; the '#' heading's Copy (the view link alone);
     // the summary row's menu: the types (None first, the one in force ticked, no Custom Formula), a pick redraws the footer,

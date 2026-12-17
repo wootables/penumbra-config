@@ -71,7 +71,7 @@ $health = lift(file_get_contents($APP . '/penumbra_health.php'), array('penumbra
 eval("?><?php\n" . $health);
 
 $shSrc = file_get_contents($APP . '/analytics_shared.php');
-$feedSrc = lift($shSrc, array('penumbra_an_report_feed', 'penumbra_an_feed_family'));
+$feedSrc = lift($shSrc, array('penumbra_an_report_feed', 'penumbra_an_feed_family', 'penumbra_an_hand_import_actions'));
 if ($opt['mutant'] === 1) { $feedSrc = patch_once($feedSrc, 'WHERE 1=1 $scopeSql', 'WHERE 1=1', 'mutant1'); }
 if ($opt['mutant'] === 2) { $feedSrc = patch_once($feedSrc, "\$row['report'] = (isset(\$r['RSHORT'])", "\$row['report'] = (false && isset(\$r['RSHORT'])", 'mutant2'); }
 if ($opt['mutant'] === 3) { $feedSrc = patch_once($feedSrc, 'FROM PENUMBRA_AUDIT WHERE REPORT_ID = :rid $scopeSql', 'FROM PENUMBRA_AUDIT WHERE REPORT_ID = :rid  $scopeSql', 'mutant3'); }
@@ -145,17 +145,61 @@ ok(strpos($allL, "in_array(\$f['action'], array('UPDATE', 'ROLLBACK'), true) && 
 ok(strpos($allL, "strpos((string)\$f['action'], 'SCHEDULE_') === 0") !== false && strpos($allL, "\$fQ = array('id' => \$fSid, 'openScheduler' => '1');") !== false
    && strpos($allL, "if (!empty(\$f['taskId'])) \$fQ['schedTaskId'] = \$f['taskId'];") !== false, 'SCHEDULE_* -> index.php?id=..&openScheduler=1[&schedTaskId=] (main.js\'s Scheduler deep link)');
 ok(strpos($allL, "\$fSid = \$anReportScope ? trim((string)\$anScope['row']['SHORT_ID']) : (isset(\$f['report']) ? (string)\$f['report'] : '');") !== false && strpos($allL, "if (\$fSid !== '' && in_array(") !== false, 'the report page: the scoped report, or at Platform the row\'s own; none = no link');
-ok(substr_count($allL, 'class="an-row-link" href="\' . htmlspecialchars(') === 2 && substr_count($allL, '" target="_blank" rel="noopener" title="Open this report&rsquo;s') === 2, 'both links escaped, new tab, noopener');
+ok(substr_count($allL, 'class="an-row-link" href="\' . htmlspecialchars(') + substr_count($allL, 'class="an-row-link an-vh-link" href="\' . htmlspecialchars(') === 2   /* vhmod: the history link opens in place */ && substr_count($allL, '" target="_blank" rel="noopener" title="Open this report&rsquo;s') + substr_count($allL, '" target="_blank" rel="noopener" data-vh-sid=') === 2, 'both links escaped, new tab, noopener');
+
+section('B2. the Activity filter and the list (2026-12-16, actfilter)');
+$af = file_get_contents($APP . '/analytics_all.php');
+$pi = strpos($af, '$presetDefs = array('); $pdSrc = substr($af, $pi, strpos($af, ");\nif (!isset(\$presetDefs", $pi) + 2 - $pi);
+$errorCondSql = "ACTION IN ('X_ERR')";
+eval($pdSrc);
+// the Changes filter and the Changes chip must mean the same rows
+preg_match("/ACTION IN \(([^)]*)\)/", $presetDefs['change']['sql'], $pm);
+$inSql = array_map(function ($x) { return trim($x, "' "); }, explode(',', $pm[1]));
+$offs = array();
+foreach (array_merge($inSql, array('SNAPSHOT_CREATE', 'SNAPSHOT_DELETE')) as $act) if (penumbra_an_feed_family($act) !== 'change') $offs[] = $act;
+ok(!$offs && count($inSql) === 9 && strpos($presetDefs['change']['sql'], "ACTION LIKE 'SNAPSHOT%'") !== false, 'every action of the Changes filter is in the Changes family, uploads by hand too', $offs ?: $inSql);
+ok(penumbra_an_feed_family('IMPORT_REFRESHED') === 'sched' && !in_array('IMPORT_REFRESHED', $inSql, true), 'the scheduler\'s own import refresh is no change');
+$seam = function ($scope, $preset) use ($af) {   // the page's own lines
+    $i = strpos($af, '$presetDefault = $anReportScope'); $j = strpos($af, "\n", strpos($af, '$anFeedPreset  =', $i));
+    $anReportScope = $scope; $actionPreset = $preset; $actionFilter = $preset === 'all' ? '' : "AND KIND='$preset'";
+    eval(substr($af, $i, $j - $i)); return $anFeedPreset;
+};
+ok($seam(false, 'change') === " AND KIND='change'" && $seam(false, 'view') === " AND KIND='view'" && $seam(false, 'all') === '', 'Platform: the list takes the filter; All activity = everything', array($seam(false, 'change'), $seam(false, 'all')));
+ok($seam(true, 'view') === '' && $seam(true, 'errors') === " AND KIND='errors'" && $seam(true, 'all') === '', 'a report\'s page: Views is where it starts, so the list stays whole; the others narrow it');
+ok(substr_count($af, '$timeFilter $whenFilter$anFeedPreset"') === 3, 'both lists and the hidden-rows count carry it');
+// (2026-12-16, closesweep) the count itself, run as the page writes it, at both scopes
+$hi = strpos($af, "    if (empty(\$anFeed) && !\$anFeedFailed && \$exclSql !== '') {"); $hj = strpos($af, "    \$anFeedMore = (count(\$anFeed)", $hi);
+$hid = function ($scope, $failed = false, $excl = 'AND X') use ($af, $hi, $hj) {
+    $got = null; $run = function ($sql, $b) use (&$got) { $got = array(trim(preg_replace('/\s+/', ' ', $sql)), array_keys($b)); return array(array('N' => '7')); };
+    $anFeed = array(); $anFeedFailed = $failed; $exclSql = $excl; $anReportScope = $scope; $anMachOpenSql = 'MACH'; $userFilter = 'USR'; $reportFilter = 'REP'; $timeFilter = 'TIME'; $whenFilter = 'WHEN'; $anFeedPreset = ' KIND';
+    $anSchedPeople = false; $userSearch = 'x'; $oucSearch = $ipSearch = ''; $anRid = 5; $userBinds = array(':u' => 1); $oucBinds = array(':o' => 1); $ipBinds = array(':i' => 1); $reportBinds = array(':r' => 1); $anFeedHidden = 0;
+    eval(substr($af, $hi, $hj - $hi)); return array($got, $anFeedHidden);
+};
+if (!function_exists('penumbraSchedPeopleRowFilterSql')) { require_once $APP . '/penumbra_sched_people.php'; }
+$h1 = $hid(true); $h2 = $hid(false);
+ok($h1 === array(array("SELECT COUNT(*) AS N FROM PENUMBRA_AUDIT WHERE REPORT_ID = :rid MACH USR AND ACTION NOT IN ('SUBSCRIBE','UNSUBSCRIBE') TIME WHEN KIND", array(':rid', ':u', ':o', ':i')), 7), 'hidden rows on a report\'s page: that report only, without the boxes, subscriber rows left out for those who may not see them', $h1);
+ok($h2 === array(array('SELECT COUNT(*) AS N FROM PENUMBRA_AUDIT WHERE 1=1 MACH USR REP TIME WHEN KIND', array(':u', ':o', ':r')), 7), 'hidden rows on Platform', $h2);
+$h3 = $hid(false, true); $h4 = $hid(true, false, '');
+ok($h3[0] === null && $h4[0] === null, 'not counted when the list could not be read, nor with no box ticked');
+$ff = null; $bad1 = penumbra_an_report_feed(function () { throw new Exception('down'); }, null, '', array(), 200, 'suite', false, null, $ff);
+ok($bad1 === array() && $ff === true && strpos($af, "if (\$anFeedFailed) echo 'The activity list could not be read just now.") !== false, 'a list that could not be read says so');
+ok(strpos($af, "font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; padding: 6px 10px;") !== false && substr_count($af, 'table.dt th.sorted { color: var(--table-header-sorted-text') === 1, 'the column headings take the theme\'s own ink');
+ok(strpos($af, "if (ae && (ae.tagName === 'BUTTON' || ae.closest('table.dt')) && ae !== refreshToggle) {") !== false && strpos($af, "if (document.querySelector('.vh-say-out.on')) return 'a message is on screen';") !== false, 'auto-refresh: not held by a clicked link in a table, held by a message');
+ok(strpos($af, '|| emptySig(panel) !== emptySig(fresh)') !== false, 'a tab reloaded in place: an empty list that says something else is drawn again');
+ok(strpos($af, 'id="feedShowHidden"') !== false, 'an empty list says how many rows the Visibility boxes hide, with a button');
+ok(substr_count($af, 'keepFeedFam(') === 3 && strpos($af, "keepFeedFam(feedFam);") < strpos($af, "u.searchParams.set('feed'"), 'Fetch older keeps the chip');
+ok(strpos($af, "if (window.jQuery && jQuery.active > 0) return 'a request is running';") !== false, 'the auto-refresh waits for a running restore');
+ok(strpos($af, "'noTaskRestore' => !\$anVhSched") !== false && strpos($af, '$anVhSched = $isAdmin || ($anReportScope && penumbraReportGrantAllowsScheduler(') !== false, 'no task restore for a reader without scheduler rights');
 
 section('C. analytics_all.php wiring');
 $all = file_get_contents($APP . '/analytics_all.php');
-ok(strpos($all, "\$anFeed = penumbra_an_report_feed(\$run, \$anRid, (\$anRepSeam === '' ? '' : ' ' . \$anRepSeam) . \" \$timeFilter \$whenFilter\", \$anRepBinds,") !== false, 'report scope: the cards\' seam (the toggles reach the feed - Hide my own views) + the date range and weekday/hour scope (2026-10-03)');
+ok(strpos($all, "\$anFeed = penumbra_an_report_feed(\$run, \$anRid, (\$anRepSeam === '' ? '' : ' ' . \$anRepSeam) . \" \$timeFilter \$whenFilter\$anFeedPreset\", \$anRepBinds,") !== false, 'report scope: the cards\' seam (the toggles reach the feed - Hide my own views) + the date range and weekday/hour scope (2026-10-03)');
 // (2026-11-29) metricsweep2 5014062 (2026-11-17) put $anMachOpenSql (machine accounts' OPEN rows are not views) first on the seam.
 ok(strpos($all, "\$anRepSeam  = trim(\$anMachOpenSql . ' ' . \$exclSql . ' ' . \$userFilter);") !== false, '... and that seam carries $exclSql, which carries the current user under Hide my own views');
 ok(strpos($all, "if (\$excludeMe && (string)\$currentUserKey !== '') { \$exclNames[] = \$currentUserKey; }") !== false, '... (the toggle puts the current user on the list)');
 // (2026-11-29) $sysSql left off the Platform feed by 3e281b1 (2026-11-14, the user's call: system placeholders under a Tools
 // chip, comment at the call); $anMachOpenSql added by metricsweep2 5014062 (2026-11-17).
-ok(strpos($all, "penumbra_an_report_feed(\$run, null, \" \$anMachOpenSql \$exclSql \$userFilter \$reportFilter \$timeFilter \$whenFilter\",\n            array_merge(\$exclBinds, \$userBinds, \$oucBinds, \$reportBinds),") !== false, 'Platform: every report on its seam + the date range and weekday/hour scope, with exactly its binds (the range is bind-free)');
+ok(strpos($all, "penumbra_an_report_feed(\$run, null, \" \$anMachOpenSql \$exclSql \$userFilter \$reportFilter \$timeFilter \$whenFilter\$anFeedPreset\",\n            array_merge(\$exclBinds, \$userBinds, \$oucBinds, \$reportBinds),") !== false, 'Platform: every report on its seam + the date range and weekday/hour scope, with exactly its binds (the range is bind-free)');
 ok(strpos($all, "<span class=\"feed-range\"><?php echo htmlspecialchars(\$rangeLabelShort); ?></span>") !== false, 'the Activity heading prints the date range it answers to');
 ok(strpos($all, "'No activity on this report in this date range.' : 'No activity in this date range under these filters.'") !== false, 'and an empty list says it is the date range');
 ok(strpos($all, 'if (!$anCalMode && $anCanSeePeople) {') !== false, 'never in calendar mode, people tier only');

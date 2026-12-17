@@ -722,8 +722,17 @@ CHK['phlcol'] = CHK['phlcol'] + ['splitFindsOptions']
 NEW = NEW | {'L-phlcol-splitFindsOptions'}
 NEW = NEW - {'L-phlcol-splitFindsOptions'}   # (cfsplit is LIVE since 37ecd5d, 2026-11-02)
 MUTANTS['pf-splitkw'] = ([('pal', "kw: 'format summary shading links filter split delimiter highlight", "kw: 'format summary shading links filter highlight")], ['L-phlcol-splitFindsOptions'], ['phlcol'])
-MUTANTS['sl-palrows'] = ([('pal', "            if (['selFilter', 'selExclude', 'selCopy'].indexOf(it.act) >= 0 && !it.disabled) {", "            if (false) {")], ['L-prow-rowSel', 'L-prow-rowSelRuns'], ['prow'])
-MUTANTS['sl-palsub'] = ([('pal', "sub: 'the ' + nSel + ' selected cells',", "sub: where,")], ['L-prow-rowSel'], ['prow'])
+MUTANTS['sl-palrows'] = ([('pal', "            if (['selFilter', 'selExclude', 'selCopy', 'selCopyCols'].indexOf(it.act) >= 0 && !it.disabled) {", "            if (false) {")], ['L-prow-rowSel', 'L-prow-rowSelRuns'], ['prow'])
+MUTANTS['sl-palsub'] = ([('pal', "(wc.rows === 1 ? ' row' : ' rows') : 'the ' + nSel + ' selected cells',", "(wc.rows === 1 ? ' row' : ' rows') : where,")], ['L-prow-rowSel'], ['prow'])
+# (2026-12-16, headsel) whole columns: Copy the selected columns on a cell in them, Copy whole column... for any
+NEW_HSP = {'L-prow-rowSelCols', 'L-prow-rowSelColsRuns', 'L-prow-wholeColRuns', 'L-prow-wholeColTop'}
+CHK['prow'] = CHK['prow'] + ['rowSelCols', 'rowSelColsRuns', 'wholeColRuns', 'wholeColTop']
+NEW = NEW | NEW_HSP
+NEW = NEW - NEW_HSP   # (headsel is LIVE since ec25150, 2026-12-16: old checks now)
+MUTANTS['hp-cols'] = ([('pal', "['selFilter', 'selExclude', 'selCopy', 'selCopyCols'].indexOf(it.act)", "['selFilter', 'selExclude', 'selCopy'].indexOf(it.act)")], ['L-prow-rowSelCols', 'L-prow-rowSelColsRuns'], ['prow'])
+MUTANTS['hp-sub'] = ([('pal', "sub: wc ? wc.n + ' columns, ' + wc.rows.toLocaleString('en-US')", "sub: false ? wc.n + ' columns, ' + wc.rows.toLocaleString('en-US')")], ['L-prow-rowSelCols'], ['prow'])
+MUTANTS['hp-top'] = ([('pal', "label: 'Copy whole column...',", "label: 'Copy a whole column...',")], ['L-prow-wholeColTop'], ['prow'])
+MUTANTS['hp-whole'] = ([('pal', "act: 'copyColumn', icon:", "act: 'copyName', icon:")], ['L-prow-wholeColRuns'], ['prow'])
 # (2026-11-24, cselhint) cell selection's discoverability: Quick actions' Sum this column (greyed with no active cell,
 # leads "sum", selects the active cell's column) and Select cells to add them up (the help row)
 CHK['prow'] = CHK['prow'] + ['sumColIdleGrey', 'sumColLeads', 'sumColRuns', 'selCellsHelpRow']

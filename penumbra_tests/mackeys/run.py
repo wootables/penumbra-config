@@ -297,13 +297,13 @@ SHEET_MAC = {'Help Center': ['fn F1'], 'Show or hide the report header': ['fn F2
              'Scroll the table; flips the page at the edge': ['fn \u2193', 'fn \u2191'], 'Top or bottom of the page': [CMD + '\u2191', CMD + '\u2193'],
              "Quick actions: run an action, a column's actions, a report or a help topic": [CMD + 'K'], 'Select the whole table': [CMD + 'A'],
              "Select the active cell's column (its rows on screen)": [CTL + 'Space'], "Select the active cell's row": [SHF + 'Space'],
-             'With a whole column selected (Control+Space, Select this column): ask to hide it; Enter hides it, with Undo': ['Delete'],
+             'With whole columns selected: ask to hide them; Enter hides them, with Undo': ['Delete'], 'On the column headings: select whole columns': ['Drag', CMD + '-click'],   # (2026-12-16, headsel)
              "The selection's menu: every figure, Copy all figures, Select, Filter (or right-click the selection)": ['fn ' + SHF + 'F10'],
              'Select cells: their Sum, Average and Count show in the status bar': ['Drag', SHF + '-click', CMD + '-click'], "Add a cell's value to the filter": [OPT + '-click'],
              'Pressed twice: dock or undock the console': ['Esc', 'Esc'], 'Run the query': ['fn F9'], 'Editor: fold or unfold every block': [CTL + 'Q'], 'Editor: autocomplete': [CTL + 'Space']}
 SHEET_WIN = {'Help Center': ['F1'], 'Settings panel': ['Ctrl+,'], 'Pivot table builder (Firefox keeps Ctrl+Shift+P for a private window)': ['Alt+Shift+P', 'Ctrl+Shift+P'],
              'First or last page': ['Ctrl+Home', 'Ctrl+End'], "Select the active cell's column (its rows on screen)": ['Ctrl+Space'],
-             'With a whole column selected (Ctrl+Space, Select this column): ask to hide it; Enter hides it, with Undo': ['Delete', 'Backspace'],
+             'With whole columns selected: ask to hide them; Enter hides them, with Undo': ['Delete', 'Backspace'], 'On the column headings: select whole columns': ['Drag', 'Ctrl+click'],   # (2026-12-16, headsel)
              "The selection's menu: every figure, Copy all figures, Select, Filter (or right-click the selection)": ['Shift+F10', 'Menu key'],
              'Pressed twice: dock or undock the console': ['Esc', 'Esc'], 'Run the query': ['F9'], 'Editor: fold or unfold every block': ['Ctrl+Q']}
 
@@ -377,9 +377,9 @@ def judge(scn, m, w):
         tm, tw = by(m, 'page'), by(w, 'page')
         t = lambda d, a: (d.get(a) or {}).get('title', '')
         A('M-tips', '(Cmd+K)' in t(tm, 'quick') and '(fn+F2)' in t(tm, 'header') and '(Ctrl+K)' in t(tw, 'quick') and '(F2)' in t(tw, 'header'), [t(tm, 'quick')[-40:], t(tm, 'header')[-40:], t(tw, 'quick')[-40:]])
-        sn = lambda d: {a: i['note'] for a, i in by(d, 'sel').items() if a in ('selCopy', 'selTable', 'selColumn', 'selRow')}
-        A('M-sel', m['count'] > 1 and sn(m) == {'selCopy': CMD + 'C', 'selTable': CMD + 'A', 'selColumn': CTL + 'Space', 'selRow': SHF + 'Space'}
-          and sn(w) == {'selCopy': 'Ctrl+C', 'selTable': 'Ctrl+A', 'selColumn': 'Ctrl+Space', 'selRow': 'Shift+Space'}, [m['count'], sn(m), sn(w)])
+        sn = lambda d: {a: i['note'] for a, i in by(d, 'sel').items() if a in ('selCopyCols', 'selTable', 'selColumn', 'selRow')}   # (2026-12-16, headsel) a whole column is selected: Ctrl+C is Copy this column's
+        A('M-sel', m['count'] > 1 and sn(m) == {'selCopyCols': CMD + 'C', 'selTable': CMD + 'A', 'selColumn': CTL + 'Space', 'selRow': SHF + 'Space'}
+          and sn(w) == {'selCopyCols': 'Ctrl+C', 'selTable': 'Ctrl+A', 'selColumn': 'Ctrl+Space', 'selRow': 'Shift+Space'}, [m['count'], sn(m), sn(w)])
         every = lambda d: [(k, i) for k in ('page', 'head', 'cell', 'sel') for i in (d.get(k) or [])]
         left = [(k, i['act'], i['note'], i['title'][:100]) for k, i in every(m) if win_chip(i['note']) and re.search('Ctrl|Alt|^F', i['note']) or WIN.search(i['title'])]
         A('M-left', not left and all(m.get(k) for k in ('page', 'head', 'cell', 'sel')), [left[:5], [len(m.get(k) or []) for k in ('page', 'head', 'cell', 'sel')]])

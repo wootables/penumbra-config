@@ -125,12 +125,19 @@ if ($ControlMix) {
 }
 $cssPath = if ($MainCss) { $MainCss } else { "$app\css\main.css" }
 $jsPath  = if ($MainJs) { $MainJs } else { "$app\js\main.js" }
+# (2026-12-16, vhmod) the version list, the diffs and the restores moved to js/penumbra_versions.js: staged as one text with main.js
+function Join-Versions([string]$p) {
+  $t = [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)
+  $v = Join-Path (Split-Path $p) 'penumbra_versions.js'
+  if (Test-Path -LiteralPath $v) { $t = ([IO.File]::ReadAllText($v, [Text.Encoding]::UTF8).Replace("`r`n", "`n") + "`n/* END penumbra_versions.js */`n").Replace("`n", "`r`n") + $t }
+  return $t
+}
 $idxPath = if ($IndexPhp) { $IndexPhp } else { "$app\index.php" }
 $logPath = if ($LogPhp) { $LogPhp } else { "$app\log_client_error.php" }
 $audPath = if ($AuditPhp) { $AuditPhp } else { "$app\get_audit_log.php" }
 $dbPath  = if ($DbPhp) { $DbPhp } else { "$app\db_connection.php" }
 $src0 = @{
-  css = [IO.File]::ReadAllText($cssPath, $utf8); js = [IO.File]::ReadAllText($jsPath, $utf8); idx = [IO.File]::ReadAllText($idxPath, $utf8)
+  css = [IO.File]::ReadAllText($cssPath, $utf8); js = (Join-Versions $jsPath); idx = [IO.File]::ReadAllText($idxPath, $utf8)
   log = [IO.File]::ReadAllText($logPath, $utf8); aud = [IO.File]::ReadAllText($audPath, $utf8); db = [IO.File]::ReadAllText($dbPath, $utf8)
 }
 # (2026-11-28) the client-error installer's own file (since 2026-11-17) is a source too, so its mutants (t = 'cerr')

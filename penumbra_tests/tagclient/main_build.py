@@ -223,6 +223,9 @@ var HAS_T7 = (typeof _pnbTagsForCreate === 'function'), HAS_T19 = (typeof _audit
 
 def make(main_js, lib_root, out_html):
     src = open(main_js, 'rb').read().decode('utf-8', errors='replace').replace('\r\n', '\n')
+    # (2026-12-16, vhmod) the version list, the diffs and the restores moved to js/penumbra_versions.js
+    vh = os.path.join(os.path.dirname(main_js), 'penumbra_versions.js')
+    if os.path.isfile(vh): src += '\n' + open(vh, 'rb').read().decode('utf-8').replace('\r\n', '\n')
     makers = cut(src, '    async function generateAndCheckRandomId() {', '    /**\n     * Arm / disarm copy mode')
     grant = cut(src, '    function _grantPatternMatches(pattern, shortId) {', '    function _derivedCopyIds(sourceId) {')
     idbox = cut(src, '    let serverIdCheckTimeout;', '    // --- Enable save button when server overwrite is confirmed ---')
@@ -251,6 +254,7 @@ def make(main_js, lib_root, out_html):
             '<script>\n$(function () {\n'
             '    var penumbra_vars = { isGlobalAdmin: true, tagGrants: [], reportGrantPatterns: [], reportTags: [], tagVocabulary: [] };\n'
             '    var SERVER = {}, STATUS = { cls: "", html: "" };\n'
+            '    var vhTarget = "demo", vhRemote = false; function _auditWhose(sid, remote) { return remote ? "Report " + sid + ": " : ""; }\n'   # (2026-12-16, closesweep) the questions name a report that is not the one on the page
             '    function escapeHtml(s) { return String(s == null ? "" : s).replace(/[&<>"\']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", \'"\': "&quot;", "\'": "&#39;" }[c]; }); }\n'
             '    var RND = [];\n    function generateRandomShortId() { return RND.length ? RND.shift() : "rnd" + Math.random().toString(36).slice(2, 8); }\n'
             '    async function checkServerId(id) { return Object.prototype.hasOwnProperty.call(SERVER, id) ? JSON.parse(JSON.stringify(SERVER[id])) : { exists: false }; }\n'

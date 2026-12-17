@@ -256,7 +256,7 @@
                   'taggen', 'managedata', 'formatsql', 'rowlimit', 'wordwrap', 'editorheight', 'tablelist', 'sharestate', 'popout', 'stopquery', 'firstpage', 'lastpage', 'scrollleft', 'scrollright', 'exitpivot', 'expandgroups', 'collapsegroups', 'restoregroup', 'restorepivot', 'asofexit', 'profile', 'rowscard', 'datacard', 'loadcard',
                   'dictionary', 'gendict', 'cmpevergreen', 'col:about',
                   'viewas-viewer', 'viewas-stranger', 'viewas-self',   /* (2026-12-11, viewas) index.php's pnbViewAs says which are offered; the harness has none */
-                  'cellsum', 'cellselhelp', 'cellrow', 'cellcol',   /* (2026-11-24, cselhint; cellrow: cselmenu; cellcol: 2026-12-05 selsweep) cell selection loads in prow / pjump / pnote / ptop only: prow tests both rows */
+                  'cellsum', 'cellselhelp', 'cellrow', 'cellcol', 'col:copyColumn',   /* (2026-11-24, cselhint; cellrow: cselmenu; cellcol: 2026-12-05 selsweep; col:copyColumn: 2026-12-16 headsel) cell selection loads in prow / pjump / pnote / ptop only: prow tests both rows */
                   'cards', 'cardstable', 'cardsize-compact', 'cardsize-standard', 'cardsize-large', 'cardsize-xl', 'carddetails', 'cardlayout', 'cardconfig', 'cardlayouts', 'board', 'cardsort', 'cardprint', 'cardprintone', 'cardlink'];   /* (2026-10-31, cards round U) Sort the cards...: the cards suite tests it */   /* (2026-10-30, clayout) Settings > Cards (#spCardsSection) is not in this harness either; (round N, ccfg) nor the card view's Configure cards */   /* (2026-10-28, cards + csize) the Table / Cards switch (#pnbCardsSwitch) and the size control (#pnbCardsSize) are not in this harness: the cards suite tests these rows */   /* (2026-10-23) cmpevergreen: no Snapshots button here (pcmplink puts one in) */   // (round 23) index.php's own controls this harness has not got; (2026-10-22) js/penumbra_dict.js is not loaded here (the dict suite tests both rows)
     var reg = pal('registry')(), bad = reg.filter(function (e) { return !e.needs && ABSENT.indexOf(e.id) < 0; }).map(function (e) { return e.id; });
     R.info.regBad = bad; R.info.regN = reg.length;
@@ -819,6 +819,39 @@
     var qs = ts.value;
     R.info.selRun = { picked: pickedSel, q: qs };
     R.chk.rowSelRuns = pickedSel && /V_NAME = \/\^\(\?:[^)]*\|[^)]*\)\$\//.test(qs) && /V_STATUS = \/\^\(\?:/.test(qs);
+    // (2026-12-16, headsel) two whole columns selected (Ctrl+click on their headings), the cell in one of them: the box copies
+    // the columns, named by how many rows; "copy whole column" finds Copy whole column..., which asks for one and copies it
+    ts.value = ''; $(ts).trigger('input'); await sleep(1200);
+    function hpress(th) { ['mousedown', 'mouseup', 'click'].forEach(function (t) { var b = th.getBoundingClientRect(); th.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0, buttons: t === 'mousedown' ? 1 : 0, ctrlKey: true, clientX: b.left + 6, clientY: b.top + 6 })); }); }
+    var got = [], exec0 = document.execCommand;
+    document.execCommand = function (c) {
+      if (c !== 'copy') return exec0.apply(document, arguments);
+      var dt = new DataTransfer(), ev = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: dt });
+      document.dispatchEvent(ev); if (ev.defaultPrevented) got.push(dt.getData('text/plain')); return ev.defaultPrevented;
+    };
+    CS2.clear(); hpress(thn); hpress(ths); await sleep(60);
+    var wcols = CS2.columns && CS2.columns();
+    await open('');
+    var cc2 = row('Copy the selected columns', 'For this report'), fs2 = row('Filter to the selected values', 'For this report');
+    R.info.selCols = { cols: wcols && [wcols.n, wcols.rows], row: cc2 && [cc2.text, cc2.sub, cc2.off], flt: !!fs2, like: texts().filter(function (t) { return /cop/i.test(t); }).slice(0, 6) };
+    R.chk.rowSelCols = !!wcols && wcols.n === 2 && !!cc2 && !cc2.off && cc2.sub === '2 columns, ' + wcols.rows.toLocaleString('en-US') + ' rows' && !fs2;
+    var pk2 = await pickRow('Copy the selected columns', 'For this report');
+    key('Enter', { target: input() }); await sleep(300);
+    var L2 = (got[0] || '').split('\r\n');
+    R.info.selColsRun = { picked: pk2, n: got.length, head: L2[0], lines: L2.length };
+    R.chk.rowSelColsRuns = pk2 && got.length === 1 && L2[0].split('\t').length === 2 && /V_NAME/.test(L2[0]) && /V_STATUS/.test(L2[0]) && L2.length === wcols.rows + 1;
+    CS2.clear(); got = [];
+    await open('copy whole column');
+    var cw = row('Copy whole column...');
+    R.info.whole = { row: cw && [cw.text, cw.off], top: rows()[0] && rows()[0].text };
+    R.chk.wholeColTop = !!rows()[0] && rows()[0].text.indexOf('Copy whole column...') === 0;   // three words, yet no question for Ask Jarvis: the row's own name
+    var pk3 = await pickRow('Copy whole column...'); await enter(); await sleep(100);
+    type('V_STATUS'); await sleep(120); await enter(); await sleep(300);
+    var L3 = (got[0] || '').split('\r\n');
+    R.info.wholeRun = { picked: pk3, n: got.length, head: L3[0], lines: L3.length, box: !!box() };
+    R.chk.wholeColRuns = !!cw && !cw.off && pk3 && got.length === 1 && L3[0] === 'V_STATUS' && L3.length > 10 && !box();
+    document.execCommand = exec0;
+    if (box()) { key('Escape', { target: input() }); await sleep(30); }
     // (2026-11-24, cselhint) a number cell active: "sum" leads with Sum this column, and Enter selects that column's
     // rows on screen (the readout's Sum); "select cells" finds the help row
     ts.value = ''; $(ts).trigger('input'); await sleep(1200);

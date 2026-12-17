@@ -523,8 +523,8 @@ t_ok(strpos($allSrc, "<h3>Recent Activity<?php echo \$ftTagsFeed; ?></h3>") !== 
 // ignored), at Platform so does the Report search, and - later the same day -
 // the date range and the weekday/hour scope too. The range is printed in the
 // feed's heading like every table's, so it is not a tag; the when-scope is.
-t_ok(strpos($allSrc, "\$ftTagsFeed   = penumbra_an_filter_tags(array_merge(\$ftList(array(\$ftByUser('user'), \$ftDept, \$ftIp, \$anReportScope ? null : \$ftReport, \$ftTag, \$ftWhen)), \$ftExcl));") !== false, 'feed: everything applied (scope, weekday/hour, toggles) - nothing listed as NOT applied');
-t_ok(strpos($allSrc, " \$timeFilter \$whenFilter\", \$anRepBinds,") !== false && strpos($allSrc, "\$reportFilter \$timeFilter \$whenFilter\",") !== false, 'feed: the date range and weekday/hour scope reach both scopes\' queries');
+t_ok(strpos($allSrc, "\$ftTagsFeed   = penumbra_an_filter_tags(array_merge(\$ftList(array(\$anFeedPreset !== '' ? array('activity', \$actionLabel) : null, \$ftByUser('user'), \$ftDept, \$ftIp, \$anReportScope ? null : \$ftReport, \$ftTag, \$ftWhen)), \$ftExcl));") !== false, 'feed: everything applied (scope, weekday/hour, toggles) - nothing listed as NOT applied');
+t_ok(strpos($allSrc, " \$timeFilter \$whenFilter\$anFeedPreset\", \$anRepBinds,") !== false && strpos($allSrc, "\$reportFilter \$timeFilter \$whenFilter\$anFeedPreset\",") !== false, 'feed: the Activity filter, the date range and weekday/hour scope reach both scopes\' queries');
 t_ok(strpos($allSrc, "if (\$excludeMe)         \$ftExcl[] = 'not mine';") !== false, 'Hide my own views is tagged like the other two toggles');
 
 // ---- 7. sticky page head ---------------------------------------------------------

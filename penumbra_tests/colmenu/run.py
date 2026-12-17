@@ -836,7 +836,7 @@ MUTANTS.update({
     # cell selection: cells() empty; the copy event's table left out; no readout button; one for numbers too; a button that runs nothing
     'sl-nocells': ([('csel', "        cells: function () { return rects.length ? selectedCells().map(function (x) { return x.td; }) : []; },", "        cells: function () { return []; },")],
                    ['L-msel-selCells', 'L-msel-selMenu', 'L-msel-roButton'], ['msel']),
-    'sl-nohtml': ([('csel', "                e.clipboardData.setData('text/html', p.html);\n                e.preventDefault(); e.stopImmediatePropagation();", "                e.preventDefault(); e.stopImmediatePropagation();")], ['L-msel-selCopyRuns'], ['msel']),
+    'sl-nohtml': ([('csel', "    function putData(dt, p) { dt.setData('text/plain', p.text); if (p.html) { dt.setData('text/html', p.html); } }", "    function putData(dt, p) { dt.setData('text/plain', p.text); }")], ['L-msel-selCopyRuns'], ['msel']),
     'sl-nobtn': ([('csel', "        var sf = st.numbers ? null : selFilter();", "        var sf = null;")], ['L-msel-roButton', 'L-msel-roRuns'], ['msel']),
     'sl-numbtn': ([('csel', "        var sf = st.numbers ? null : selFilter();", "        var sf = selFilter();")], ['L-msel-roNoNumbers'], ['msel']),
     'sl-btnrun': ([('csel', "        if (fb && seg && seg.contains(fb)) { var sf = selFilter(); if (sf) { sf.run(); } return; }", "        if (fb && seg && seg.contains(fb)) { return; }")], ['L-msel-roRuns'], ['msel']),
@@ -1094,20 +1094,52 @@ CHK['mdelhide'] = ['dhMenu', 'dhTaken', 'dhEscKeeps', 'dhEnterHides', 'dhFocusNe
 MUTANTS.update({
     'dh-csel': ([('csel', "        if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey", "        if (false && (e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey")],
                 ['L-mdelhide-dhMenu', 'L-mdelhide-dhTaken'], ['mdelhide']),
-    'dh-restr': ([('menu', "typeof A.restricted !== 'function' || A.restricted()) { return false; }\n        if (!T || !T.closest", "typeof A.restricted !== 'function') { return false; }\n        if (!T || !T.closest")],
+    'dh-restr': ([('menu', "typeof A.restricted !== 'function' || A.restricted()) { return null; }\n        if (document.body", "typeof A.restricted !== 'function') { return null; }\n        if (document.body")],
                  ['L-mdelhide-dhRestricted'], ['mdelhide']),
-    'dh-cmp': ([('menu', "        if (document.body.classList.contains('snapshot-comparison-active')) { return false; }\n        var box = T.parentNode;", "        var box = T.parentNode;")],
+    'dh-cmp': ([('menu', "        if (document.body.classList.contains('snapshot-comparison-active')) { return null; }\n        var l = A.layout();", "        var l = A.layout();")],
                ['L-mdelhide-dhCompare'], ['mdelhide']),
-    'dh-table': ([('menu', "        if (T.id !== 'resultsTable' && !(box && box.classList && box.classList.contains('group-content') && T.closest('#groupedResultsContainer'))) { return false; }\n", "")],
+    'dh-table': ([('menu', "if (!T || !T.closest || (T.id !== 'resultsTable' && !(box && box.classList && box.classList.contains('group-content') && T.closest('#groupedResultsContainer')))) { ok = false; return; }", "if (!T || !T.closest) { ok = false; return; }")],
                  ['L-mdelhide-dhGuards'], ['mdelhide']),
-    'dh-last': ([('menu', "        if (l.cols.filter(function (c) { return c.visible; }).length < 2) { toast(LAST_SHOWN, 5000); return true; }\n        var q = (window.CSS", "        var q = (window.CSS")],
+    'dh-last': ([('menu', "        if (!ar.left) { toast(many ? '<p>' + KEEP_WHY + '.</p>' : LAST_SHOWN, 5000); return true; }\n", "")],
                 ['L-mdelhide-dhLast'], ['mdelhide']),
     # (both re-anchored 2026-12-06: delsweep G1 keeps the row where it was before the focus goes, glkeep finds it again with rowAt)
     'dh-focus': ([('menu', " if (y0 !== null) { keepRow(nx, y0); } S.activate(nx); }\n", " if (y0 !== null) { keepRow(nx, y0); } }\n")], ['L-mdelhide-dhFocusNext', 'L-mdelhide-dhGrouped'], ['mdelhide']),
     'dh-refind': ([('menu', "        if (!tr || !tr.isConnected) { tr = rowAt(path, ri); }\n", "")], ['L-mdelhide-dhGrouped'], ['mdelhide']),
-    'dh-uh': ([('menu', "run: function () { hideSel(id, name, at); } }, 'columns'),", "run: function () { hideSel(id, name, at); } }, 'nope'),")], ['L-mdelhide-dhMarker'], ['mdelhide']),
+    'dh-uh': ([('menu', "run: function () { setCols(ar, false, at); } }, 'columns'),", "run: function () { setCols(ar, false, at); } }, 'nope'),")], ['L-mdelhide-dhMarker'], ['mdelhide']),
     'dh-clear': ([('menu', "{ focusEl: at, kbd: true, noClear: true, stats: 'Undo or Show column(s) brings it back' }", "{ focusEl: at, kbd: true, stats: 'Undo or Show column(s) brings it back' }")],
                  ['L-mdelhide-dhMenu'], ['mdelhide']),
+})
+
+# (2026-12-16, headsel) whole columns selected by their headings: the selection's menu (on a heading of theirs too), its copies,
+# Hide / Show only these columns, Delete's one question for them all, a column's Copy > This entire column; a grouped view
+SCN = SCN + ['mselcols', 'mselgrp']
+CHK['mselcols'] = ['mcOpens', 'mcPage', 'mcItems', 'mcLabels', 'mcOnCell', 'mcOutside', 'mcOne', 'mcOther', 'mcCopy', 'mcCells', 'mcCellList', 'mcEntire', 'mcHide', 'mcHideFocus', 'mcHideUndo',
+                   'mcOnly', 'mcOnlyUndo', 'mcGrey', 'mcDelLast', 'mcDel', 'mcDelEsc', 'mcRestricted', 'mcMarker', 'mcCompare', 'mcGuards', 'mcNoButton', 'mcKbd']
+CHK['mselgrp'] = ['mgOpens', 'mgCopy', 'mgEntire', 'mgHide', 'mgUndo']
+NEW_HS = {'L-mselcols-' + c for c in CHK['mselcols'] if c not in ('mcGuards', 'mcOther', 'mcOutside')} | {'L-mselgrp-' + c for c in CHK['mselgrp']}   # (those three hold without it too)
+NEW = NEW | NEW_HS   # --control: red on the build before them
+NEW = NEW - NEW_HS   # (headsel is LIVE since ec25150, 2026-12-16: old checks now)
+MUTANTS.update({
+    'hc-target': ([('menu', "        var wc = (hth && typeof S.onHead === 'function' && S.onHead(hth)) ? selCols() : null;", "        var wc = null;")], ['L-mselcols-mcOpens', 'L-mselcols-mcKbd', 'L-mselgrp-mgOpens'], ['mselcols', 'mselgrp']),
+    'hc-one': ([('menu', "        if (hth && !(wc && wc.n > 1)) { return null; }", "        if (hth && !wc) { return null; }")], ['L-mselcols-mcOne'], ['mselcols']),
+    'hc-filter': ([('menu', "        if (wc && wc.n > 1) { return null; }   // (headsel)", "        // (headsel)")], ['L-mselcols-mcItems', 'L-mselcols-mcNoButton'], ['mselcols']),
+    'hc-page': ([('menu', "(off.text === 'this page only' ? 'this page' : 'the rows on screen')", "'the rows on screen'")], ['L-mselcols-mcPage'], ['mselcols']),
+    'hc-other': ([('menu', "open(c.th, x, y, kbd, hit.th ? null : c); }", "open(c.th, x, y, kbd, c); }")], ['F-mselcols'], ['mselcols']),
+    'hc-copy': ([('menu', "run: function () { if (!wc.copy()) {", "run: function () { if (!window.Penumbra.cellSel.copy()) {")], ['L-mselcols-mcCopy'], ['mselcols']),
+    'hc-entire': ([('menu', "var cpCol = (!isNum && !th.closest('#snapshotComparisonContainer')) ? colCopyItem(th) : null;", "var cpCol = null;")], ['L-mselcols-mcEntire', 'L-mselgrp-mgEntire'], ['mselcols', 'mselgrp']),
+    'hc-hashcol': ([('menu', "var cpCol = (!isNum && !th", "var cpCol = (!th"), ('csel', "id === null || id === '#' || !A || typeof A.fillCells", "id === null || !A || typeof A.fillCells")], ['L-mselcols-mcEntire'], ['mselcols']),
+    'hc-cell': ([('menu', "            if (wc && wc.n > 1 && wc.has(cell.td)) { cellCps.push(selColsItem(wc, 'The selected columns')); }\n", "")], ['L-mselcols-mcCellList'], ['mselcols']),
+    'hc-onefirst': ([('menu', "else if (picked(c.colId)) { c.visible = false; } });", "else if (String(c.colId) === ar.ids[0]) { c.visible = false; } });")], ['L-mselcols-mcHide', 'L-mselcols-mcDel', 'L-mselgrp-mgHide'], ['mselcols', 'mselgrp']),
+    'hc-only': ([('menu', "if (only) { c.visible = picked(c.colId); }", "if (only) { c.visible = !picked(c.colId); }")], ['L-mselcols-mcOnly'], ['mselcols']),
+    'hc-focus': ([('menu', "        if (k >= 0) { k = was.slice(0, k).filter(function (c) { return picked(c.getAttribute('data-column')) === only; }).length; }   // its place among the cells that stay\n", "")], ['L-mselcols-mcHideFocus', 'L-mselcols-mcOnly'], ['mselcols']),
+    'hc-names': ([('menu', "var said = nm.length > 2 ?", "var said = nm.length > 99 ?")], ['L-mselcols-mcOnlyUndo'], ['mselcols']),
+    'hc-left': ([('menu', "l.cols.filter(function (c) { return c.visible; }).length - ids.length } : null;", "l.cols.filter(function (c) { return c.visible; }).length } : null;")], ['L-mselcols-mcGrey', 'L-mselcols-mcDelLast'], ['mselcols']),
+    'hc-twice': ([('menu', "                if (ids.indexOf(id) >= 0) { return; }\n", "")], ['L-mselgrp-mgHide'], ['mselgrp']),
+    'hc-unknown': ([('menu', "                if (j < 0 || !l.cols[j].visible) { ok = false; return; }\n", "                if (j < 0 || !l.cols[j].visible) { return; }\n")], ['L-mselcols-mcGuards'], ['mselcols']),
+    'hc-restr': ([('menu', "typeof A.restricted !== 'function' || A.restricted()) { return null; }\n        if (document.body", "typeof A.restricted !== 'function') { return null; }\n        if (document.body")], ['L-mselcols-mcRestricted'], ['mselcols']),
+    'hc-cmp': ([('menu', "        if (document.body.classList.contains('snapshot-comparison-active')) { return null; }\n        var l = A.layout();", "        var l = A.layout();")], ['L-mselcols-mcCompare'], ['mselcols']),
+    'hc-uh': ([('menu', "run: function () { setCols(ar, false, td); } }, 'columns'),", "run: function () { setCols(ar, false, td); } }, 'nope'),")], ['L-mselcols-mcMarker'], ['mselcols']),
+    'hc-kbdfocus': ([('menu', "((hit.th && document.activeElement === hit.th) ? hit.th : hit.td);", "hit.td;")], ['L-mselcols-mcKbd'], ['mselcols']),
 })
 
 # (2026-12-05, delsweep) a Mac (navigator.platform MacIntel): Ctrl+click's press leaves the selection alone and its
@@ -1133,7 +1165,7 @@ SCN = SCN + ['mdelsweep']
 CHK['mdelsweep'] = ['dsCancelClick', 'dsClosesWithSel', 'dsScrollRefocus', 'dsBlurRefocus', 'dsFootReset', 'dsRepeatOnce', 'dsMoveClears', 'dsRowStays']
 CHK['mdelmac'] = CHK['mdelmac'] + ['macPointer', 'macNotes']
 NEW = NEW | {'L-mdelsweep-' + c for c in CHK['mdelsweep']} | {'L-mdelmac-macPointer', 'L-mdelmac-macNotes'}
-MUTANTS['dh-clear'] = ([('menu', "{ focusEl: at, kbd: true, noClear: true, sel: true, stats: 'Undo or Show column(s) brings it back' }", "{ focusEl: at, kbd: true, sel: true, stats: 'Undo or Show column(s) brings it back' }")],
+MUTANTS['dh-clear'] = ([('menu', "{ focusEl: at, kbd: true, noClear: true, sel: true, stats: 'Undo or Show column(s) brings ' + (many ? 'them' : 'it') + ' back' }", "{ focusEl: at, kbd: true, sel: true, stats: 'Undo or Show column(s) brings ' + (many ? 'them' : 'it') + ' back' }")],
                        ['L-mdelhide-dhMenu'], ['mdelhide'])
 MUTANTS.update({
     'ds-sel': ([('menu', "noClear: true, sel: true, stats:", "noClear: true, stats:")], ['L-mdelsweep-dsCancelClick', 'L-mdelsweep-dsClosesWithSel'], ['mdelsweep']),

@@ -389,7 +389,12 @@
       // '#' and the hidden __SNAP_TYPE stay out: AMT..NAME over 3 rows = 6
       await drag([c(0, '0'), c(2, '1')]);
       R.chk.snapBlock = count() === 6 && CS().payload().cols === 2;
-      R.info = { stats: CS().stats(), copy: p && p.text };
+      // (2026-12-16, headsel) its columns by their headings: the new values, with the headings
+      var hh = t.tHead.querySelectorAll('th');
+      await drag([hh[2], hh[3]]);
+      var pc = copyEvent();
+      R.chk.snapCols = count() === 6 && pc.prevented && pc.text === 'AMT\tNAME\r\n10\tAnn\r\n20\tBo\r\n30\tCy';
+      R.info = { stats: CS().stats(), copy: p && p.text, cols: pc.text };
     },
     // A real breakdown: a plain click on a pivot value cell opens it in an infobox.
     pdrill: async function () {
@@ -1134,6 +1139,454 @@
       S.clear();
     },
 
+    // ======================================================================
+    // (2026-12-16, headsel) WHOLE COLUMNS FROM THEIR HEADINGS. A drag from one heading to another (or down onto a cell)
+    // selects the columns between; a press that stays on its heading is still the sort; the copy takes every row.
+    hdrag: async function () {
+      var ids0 = firstIds(8), n = shownRows().length;
+      await drag([hd('V_NAME'), hd('V_AMOUNT'), hd('V_DATE')]); await sleep(30);
+      R.info.first = { count: count(), rows: n, hot: hot() };
+      R.chk.hdSelects = n === 200 && count() === 600 && painted().every(function (td) { return inCols(td, ['V_NAME', 'V_AMOUNT', 'V_DATE']); }) && painted().length === 600;
+      R.chk.hdNoSort = count() === 600 && firstIds(8) === ids0;
+      R.chk.hdHeads = hot() === 'V_NAME,V_AMOUNT,V_DATE' && hd('V_NAME').classList.contains('pnb-csel-th-b');
+      R.chk.hdTintSeen = /inset/.test(getComputedStyle(hd('V_AMOUNT')).boxShadow) && getComputedStyle(hd('V_AMOUNT')).boxShadow !== getComputedStyle(hd('V_STATUS')).boxShadow;
+      // a heading that is the brand colour takes the tint that keeps its text readable: darker behind light text, lighter in Gruvbox
+      var bc = document.body.className, shade = function (t) { document.body.className = bc + ' ' + t; var v = getComputedStyle(hd('V_AMOUNT')).boxShadow; document.body.className = bc; return v; };
+      R.chk.hdBrandTint = ['dark-blue', 'midnight', 'wolfpack', 'wolfpack-dark', 'solarized-light', 'neon-pulse', 'amethyst'].every(function (t) { return shade('theme-' + t).indexOf('rgba(0, 0, 0, 0.25)') >= 0; }) &&
+        shade('theme-gruvbox').indexOf('rgba(255, 255, 255, 0.35)') >= 0 && !/rgba\((0, 0, 0, 0\.25|255, 255, 255, 0\.35)\)/.test(shade('theme-ember'));
+      // the sorted heading: its own fill (the white veil where that is the fill, nothing else) and the bar, over the dark themes' own !important rule
+      var sorted = function (t) { hd('V_AMOUNT').classList.add('sorted'); var v = shade(t); hd('V_AMOUNT').classList.remove('sorted'); return v; };
+      var bar = /0px -3px 0px 0px inset/, wide = /[^,(]*\([^()]*\) 0px 0px 0px \d{3,}(\.\d+)?px inset/, wash = function (v) { var m = wide.exec(v); return m ? m[0].replace(/ 0px 0px 0px .*$/, '').trim() : ''; };
+      R.info.sorted = [sorted('theme-midnight is-dark'), sorted('theme-dark-blue is-dark'), sorted('theme-ember')];
+      R.chk.hdSortedBar = R.info.sorted.every(function (v) { return bar.test(v); }) && wash(R.info.sorted[0]) === 'rgba(0, 0, 0, 0)' && wash(R.info.sorted[2]) === 'rgba(0, 0, 0, 0)' && wash(R.info.sorted[1]) === 'rgba(255, 255, 255, 0.2)';
+      // on screen only: no rule of it outside @media screen (or High Contrast's)
+      var out = []; Array.prototype.forEach.call(document.styleSheets, function (sh) { var L; try { L = sh.cssRules; } catch (e) { return; }
+        (function walk(list, med) { Array.prototype.forEach.call(list, function (r) { if (r.selectorText) { if (/pnb-csel-th\b/.test(r.selectorText) && !/screen|forced-colors/.test(med)) { out.push(med + ' ' + r.selectorText); } } else if (r.cssRules) { walk(r.cssRules, med + ' ' + (r.media ? r.media.mediaText : '')); } }); })(L, ''); });
+      R.info.unscreened = out; R.chk.hdPrintOff = out.length === 0;
+      var want = 0; for (var r = 0; r < n; r++) { want += money(txt(cell(r, 'V_AMOUNT'))); }
+      var pg = seg() && seg().querySelector('.pnb-csel-page');
+      R.info.page = pg && [pg.textContent, pg.title];
+      R.chk.hdFigures = segShown() && val('sum') === fmtCents(want) && val('count') === '600' && !!pg && /A copy of the columns takes every row/.test(pg.title);
+      R.chk.hdFocus = !!CS().active() && document.activeElement === CS().active() && inCols(CS().active(), ['V_NAME']);
+      // a plain click on a heading is the sort, and ends the selection
+      await click(hd('V_NAME')); await sorted(ids0);
+      R.info.sorted = [ids0, firstIds(8)];
+      R.chk.hdPlainSorts = firstIds(8) !== ids0 && count() === 0 && hot() === '';
+      // ...a press that moves about inside its own heading too
+      var ids1 = firstIds(8), h0 = hd('V_NAME');
+      mouse('mousedown', h0); mouse('mousemove', h0); mouse('mousemove', h0.firstElementChild || h0); mouse('mouseup', h0); mouse('click', h0); await sorted(ids1);
+      R.chk.hdWobbleSorts = firstIds(8) !== ids1 && count() === 0;
+      // out to the next heading and back: one column, and the click (on the heading itself now) is not the sort
+      var ids2 = firstIds(8);
+      mouse('mousedown', h0); mouse('mousemove', hd('V_AMOUNT')); mouse('mousemove', h0); mouse('mouseup', h0); mouse('click', h0); await sleep(400);
+      R.info.back = { count: count(), same: firstIds(8) === ids2 };
+      R.chk.hdBackOwn = count() === n && hot() === 'V_NAME' && firstIds(8) === ids2;
+      // right to left; out and back in again
+      await drag([hd('V_DATE'), hd('V_AMOUNT'), hd('V_NAME')]);
+      R.chk.hdBackward = count() === 600 && hot() === 'V_NAME,V_AMOUNT,V_DATE' && inCols(CS().active(), ['V_DATE']);
+      await drag([hd('V_NAME'), hd('V_DATE'), hd('V_STATUS'), hd('V_AMOUNT')]);
+      R.chk.hdShrinks = count() === 400 && hot() === 'V_NAME,V_AMOUNT' && painted().length === 400;
+      // down onto the cells: whole columns still
+      await drag([hd('V_AMOUNT'), cell(0, 'V_AMOUNT'), cell(7, 'V_DATE')]);
+      R.chk.hdOnCell = count() === 400 && hot() === 'V_AMOUNT,V_DATE' && !!CS().columns() && CS().columns().n === 2;
+      // the row numbers' heading is none of it; nor the right button; nor a press with Shift (a sort level, as ever)
+      CS().clear();
+      await drag([hd('#'), hd('V_ID'), hd('V_NAME')]);
+      var fromHash = count();
+      await drag([hd('V_ID'), hd('V_NAME')]);
+      var ok = count() === 400;
+      CS().clear();
+      var dn = new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window, button: 2, buttons: 2 });
+      hd('V_ID').dispatchEvent(dn); mouse('mousemove', hd('V_NAME')); mouse('mouseup', hd('V_NAME'));
+      R.info.not = { hash: fromHash, right: count() };
+      R.chk.hdNotHash = ok && fromHash === 0;
+      R.chk.hdNotRight = ok && count() === 0;
+      // a control inside a heading (a journal toggle's box for all rows) keeps its press
+      var btn = document.createElement('button'); btn.textContent = 'x'; hd('V_ID').appendChild(btn);
+      CS().clear();
+      mouse('mousedown', btn); mouse('mousemove', hd('V_NAME')); mouse('mouseup', hd('V_NAME'));
+      var fromBtn = count(); btn.remove();
+      await drag([hd('V_ID'), hd('V_NAME')]);
+      R.chk.hdNotControl = fromBtn === 0 && count() === 400;
+      // a cell drag on to a heading is a block of cells, as before (the pointer over the headings is not in the table's rows)
+      await drag([cell(2, 'V_NAME'), cell(1, 'V_AMOUNT'), hd('V_AMOUNT')]);
+      R.chk.hdCellsStay = count() === 4 && hot() === '' && CS().columns() === null;
+      // a search takes the selection, and the headings' tint with it
+      await drag([hd('V_NAME'), hd('V_AMOUNT')]);
+      var had = hot();
+      search('Open'); await until(function () { return count() === 0; }, 8000);
+      R.chk.hdClears = had === 'V_NAME,V_AMOUNT' && count() === 0 && hot() === '' && painted().length === 0;
+      await clearSearch();
+    },
+    // Ctrl+click (Cmd on a Mac) on a heading: the column joins, or leaves; a drag on from one that joined adds a range
+    hctrl: async function () {
+      var ids0 = firstIds(8), n = shownRows().length, C = { ctrl: true };
+      await click(hd('V_ID'), C); await click(hd('V_STATUS'), C); await sleep(300);
+      R.info.add = { count: count(), hot: hot() };
+      R.chk.hcAdds = count() === 2 * n && hot() === 'V_ID,V_STATUS' && firstIds(8) === ids0;
+      R.chk.hcActive = inCols(CS().active(), ['V_STATUS']) && document.activeElement === CS().active();
+      await click(hd('V_DATE'), { meta: true });
+      R.chk.hcMeta = count() === 3 * n && hot() === 'V_ID,V_DATE,V_STATUS';
+      // one taken out of the middle of a run; the active cell's own column taken out: another one of the selection's is active
+      await drag([hd('V_ID'), hd('V_DATE')]);
+      await click(hd('V_NAME'), C);
+      R.info.out = { count: count(), hot: hot() };
+      R.chk.hcRemoves = count() === 3 * n && hot() === 'V_ID,V_AMOUNT,V_DATE' && painted().every(function (td) { return !inCols(td, ['V_NAME']); }) && firstIds(8) === ids0;
+      await click(hd('V_ID'), C);
+      var act = CS().active();
+      R.info.act = act && act.getAttribute('data-column');
+      R.chk.hcActiveMoves = count() === 2 * n && !!act && act.classList.contains('pnb-csel') && document.activeElement === act;
+      // the last one out: nothing selected, and still no sort
+      await click(hd('V_AMOUNT'), C); await click(hd('V_DATE'), C); await sleep(300);
+      R.chk.hcLastClears = count() === 0 && hot() === '' && firstIds(8) === ids0;
+      // dragging on
+      await click(hd('V_ID'), C);
+      mouse('mousedown', hd('V_DATE'), C); mouse('mousemove', hd('V_LINK'), C); mouse('mousemove', hd('V_STATUS'), C); mouse('mouseup', hd('V_STATUS'), C); mouse('click', hd('V_DATE').parentNode, C); await sleep(20);
+      R.chk.hcDragOn = count() === 4 * n && hot() === 'V_ID,V_DATE,V_LINK,V_STATUS' && firstIds(8) === ids0;
+      // cells and a column together are not "whole columns": no columns menu, and the copy is the cells
+      await drag([cell(0, 'V_ID'), cell(1, 'V_ID')]);
+      await click(hd('V_AMOUNT'), C);
+      var p = copyEvent();
+      R.info.mixed = { count: count(), cols: CS().columns(), head: p.text.slice(0, 60) };
+      R.chk.hcMixed = count() === n + 2 && CS().columns() === null && p.prevented && p.text.indexOf('V_AMOUNT') < 0;
+      // Shift and a drag over the headings: none of it
+      CS().clear();
+      mouse('mousedown', hd('V_ID'), { shift: true }); mouse('mousemove', hd('V_NAME'), { shift: true }); mouse('mouseup', hd('V_NAME'), { shift: true });
+      var sh = count();
+      await drag([hd('V_ID'), hd('V_NAME')]);
+      R.chk.hcShiftDragNot = sh === 0 && count() === 2 * n;
+      // Shift+click a heading adds a sort level, and ends the selection
+      await click(hd('V_STATUS')); await sorted(ids0);
+      var ids1 = firstIds(8);
+      await drag([hd('V_ID'), hd('V_NAME')]);
+      await click(hd('V_NAME'), { shift: true }); await sorted(ids1);
+      var pairs = shownRows().map(function (tr, i) { return txt(cell(i, 'V_STATUS')) + '|' + txt(cell(i, 'V_NAME')); });
+      R.info.shift = pairs.slice(0, 4);
+      R.chk.hcShiftSorts = count() === 0 && pairs.every(function (x, i) { return !i || pairs[i - 1].toLowerCase() <= x.toLowerCase(); });
+    },
+    // the copy of whole columns: their headings and every row the filter keeps, on every page
+    hcopy: async function () {
+      var said = [], st0 = window.show_text; window.show_text = function (m) { said.push(String(m)); };
+      var fix = window.__rowsFixture, byId = {}; fix.forEach(function (r) { byId[r.V_ID] = r; });
+      function linkText(v) { return />([^<]*)<\/a>/.exec(v)[1]; }
+      await drag([hd('V_ID'), hd('V_NAME'), hd('V_LINK')]);
+      var off = Array.prototype.filter.call(T().tBodies[0].rows, function (tr) { return tr.style.display === 'none' || !tr.getClientRects().length; });
+      var lazyWas = off.filter(function (tr) { return tr.querySelector('td[data-pnb-lazy]'); }).length;
+      var info = CS().columns(), p = copyEvent(), L = p.text.split('\r\n');
+      R.info.all = { lines: L.length, head: L[0], last: L[L.length - 1], off: off.length, lazyWas: lazyWas, said: said.slice(-1)[0], info: info && { n: info.n, rows: info.rows, off: info.off, cut: info.cut, kind: info.kind } };
+      R.chk.saneOffPage = off.length === 100 && lazyWas === 100;
+      R.chk.hyAll = p.prevented && L.length === 301 && L[0] === 'V_ID\tV_NAME\tV_AMOUNT\tV_DATE\tV_LINK' &&
+        fix.every(function (r, i) { return L[i + 1] === [r.V_ID, r.V_NAME, r.V_AMOUNT, r.V_DATE, linkText(r.V_LINK)].join('\t'); });
+      R.chk.hySaid = said.slice(-1)[0] === 'Copied 5 columns with their headings: all 300 rows';
+      R.chk.hyInfo = !!info && info.n === 5 && info.rows === 300 && info.off === 100 && info.cut === 0 && info.kind === 'flat' && info.lists.length === 1 &&
+        info.lists[0].cols.map(function (c) { return c.id + '=' + c.name; }).join() === '0=V_ID,1=V_NAME,2=V_AMOUNT,3=V_DATE,4=V_LINK' && info.has(cell(3, 'V_DATE')) && !info.has(cell(3, 'V_STATUS'));
+      var box = document.createElement('div'); box.innerHTML = p.html;
+      var tb = box.querySelectorAll('table');
+      R.chk.hyHtml = tb.length === 1 && tb[0].rows.length === 301 && tb[0].rows[0].cells.length === 5 && tb[0].rows[0].cells[0].tagName === 'TH' && tb[0].rows[300].cells[0].textContent === 'ID-1300';
+      // lines inside a cell read the same on this page and on another (undrawn, they ran together)
+      var two = '<div>one</div><div>two</div>', c1 = cell(3, 'V_NAME'), c2 = off[7].querySelector('td[data-column="' + colId('V_NAME') + '"]'), w1 = c1.innerHTML, w2 = c2.innerHTML;
+      c1.innerHTML = two; c2.innerHTML = two;
+      var at = p.text.split('\r\n').length, two2 = CS()._columnsPayload().text;
+      R.info.lines = [at, (two2.match(/\tone two\t/g) || []).length];
+      R.chk.hyAlike = (two2.match(/\tone two\t/g) || []).length === 2 && two2.indexOf('onetwo') < 0;
+      // a " in a value: the text has it as Copy as TSV writes it (quoted, doubled: a paste of the text alone reads it back), the table as it is
+      c1.textContent = '"Smart" Grid'; var q = CS()._columnsPayload();
+      R.chk.hyQuotes = q.text.indexOf('\t"""Smart"" Grid"\t') > 0 && q.html.indexOf('<td>&quot;Smart&quot; Grid</td>') > 0;
+      c1.innerHTML = w1; c2.innerHTML = w2;
+      // only the columns asked for were written into the other pages' rows
+      var far = off[60];
+      R.info.far = { name: far.cells.length, date: !!far.querySelector('td[data-column="' + colId('V_DATE') + '"][data-pnb-lazy]'), st: !!far.querySelector('td[data-column="' + colId('V_STATUS') + '"][data-pnb-lazy]') };
+      R.chk.hyOnlyThose = !far.querySelector('td[data-column="' + colId('V_DATE') + '"][data-pnb-lazy]') && !!far.querySelector('td[data-column="' + colId('V_STATUS') + '"][data-pnb-lazy]');
+      // in the order on screen, however they were picked
+      CS().clear();
+      await click(hd('V_STATUS'), { ctrl: true }); await click(hd('V_ID'), { ctrl: true });
+      L = copyEvent().text.split('\r\n');
+      R.chk.hyOrder = L.length === 301 && L[0] === 'V_ID\tV_STATUS' && L[300] === 'ID-1300\t' + fix[299].V_STATUS;
+      // Ctrl+Space's column, and the menu's Select this column, the same
+      CS().clear(); CS().activate(cell(4, 'V_NAME')); await frames(1); key(' ', { ctrl: true }); await sleep(30);
+      L = copyEvent().text.split('\r\n');
+      R.chk.hyCtrlSpace = L.length === 301 && L[0] === 'V_NAME' && L[300] === fix[299].V_NAME && said.slice(-1)[0] === 'Copied 1 column with its heading: all 300 rows';
+      // a row, and a block of cells: as before, no heading
+      CS().clear(); CS().activate(cell(4, 'V_NAME')); await frames(1); key(' ', { shift: true }); await sleep(30);
+      var row = copyEvent().text;
+      await drag([cell(0, 'V_NAME'), cell(2, 'V_AMOUNT')]);
+      L = copyEvent().text.split('\r\n');
+      R.chk.hyCells = row.split('\r\n').length === 1 && row.indexOf(txt(cell(4, 'V_ID')) + '\t') === 0 && L.length === 3 && L[0] === txt(cell(0, 'V_NAME')) + '\t' + txt(cell(0, 'V_AMOUNT'));
+      // a menu's Copy this column, from a heading or a cell, whatever is selected
+      CS().clear(); window.__clip.length = 0; said.length = 0;
+      var cpd = copyCatch(function () { return CS().copyColumnOf(hd('V_STATUS')); }); await sleep(30);
+      R.info.one = { ret: cpd.ret, lines: cpd.text.split('\r\n').length, said: said.slice(-1)[0], clip: window.__clip.length };
+      R.chk.hyOneHead = cpd.ret === true && cpd.text.split('\r\n').length === 301 && cpd.text.indexOf('V_STATUS\r\n') === 0 && count() === 0 && said.slice(-1)[0] === 'Copied 1 column with its heading: all 300 rows';
+      cpd = copyCatch(function () { return CS().copyColumnOf(cell(5, 'V_AMOUNT')); }); await sleep(30);
+      R.chk.hyOneCell = cpd.ret === true && cpd.text.split('\r\n')[0] === 'V_AMOUNT' && cpd.text.split('\r\n')[300] === fix[299].V_AMOUNT && CS().copyColumnOf(hashCell(2)) === false;
+      // an older main.js on the page (no fillCells): the cells on screen, as before
+      await drag([hd('V_ID'), hd('V_NAME')]);
+      var A = window.Penumbra.headerMenu, f0 = A.fillCells;
+      delete A.fillCells;
+      var pOld = copyEvent(); A.fillCells = f0;
+      R.chk.hyOldMain = pOld.prevented && pOld.text.split('\r\n').length === 200 && pOld.text.indexOf('V_ID') < 0;
+      // many rows to write first (fillCells' promise): the write waits for them; refused by the browser: by a copy of our own
+      function slow() { A.fillCells = function (rows, ids) { var x = f0(rows, ids); return Promise.resolve(x).then(function () { return sleep(80); }); }; }
+      var w0 = navigator.clipboard.write;
+      slow(); window.__clip.length = 0; said.length = 0;
+      CS().clear(); await drag([hd('V_ID'), hd('V_STATUS')]);
+      var pw = copyEvent(), early = window.__clip.length; await sleep(500);
+      var cw = window.__clip[0] || '';
+      R.info.wait = { prevented: pw.prevented, early: early, clip: window.__clip.length, head: cw.slice(0, 80), said: said.slice() };
+      R.chk.hyWaits = early === 0 && window.__clip.length === 1 && cw.indexOf('[html]<table><tr><th>V_ID</th>') === 0 && (cw.match(/<tr>/g) || []).length === 301 && said.join() === 'Copied 6 columns with their headings: all 300 rows';
+      navigator.clipboard.write = function () { return Promise.reject(new Error('NotAllowedError')); };
+      window.__clip.length = 0; said.length = 0;
+      var pr = null, once = function (e) { setTimeout(function () { }, 0); pr = e; };
+      document.addEventListener('copy', once, true);
+      CS().columns().copy(); await sleep(500);
+      document.removeEventListener('copy', once, true);
+      R.info.refused = { clip: window.__clip.length, said: said.slice() };
+      R.chk.hyRefused = said.join() === 'Copied 6 columns with their headings: all 300 rows' && (window.__clip.length === 1 ? window.__clip[0].split('\r\n').length === 301 : true);
+      navigator.clipboard.write = w0; A.fillCells = f0;
+      // a filter: the rows it keeps, on every page of them, and the notice says so
+      search('Open'); await until(function () { return !!T().querySelector('tbody tr.search-hidden'); }, 15000); await sleep(300); await frames(2);
+      var kept = Array.prototype.filter.call(T().tBodies[0].rows, function (tr) { return !tr.classList.contains('search-hidden'); }).length;
+      said.length = 0;
+      await drag([hd('V_ID'), hd('V_NAME')]);
+      var pf = copyEvent(), Lf = pf.text.split('\r\n'), ci = CS().columns();
+      R.info.filter = { kept: kept, lines: Lf.length, said: said.slice(-1)[0], cut: ci && ci.cut };
+      R.chk.hyFilter = kept > 20 && kept < 300 && Lf.length === kept + 1 && Lf.slice(1).every(function (x) { var a = x.split('\t'); return byId[a[0]] && byId[a[0]].V_NAME === a[1]; }) &&
+        said.slice(-1)[0] === 'Copied 2 columns with their headings: all ' + kept + ' rows that match the filter' && ci.cut === 300 - kept;
+      await clearSearch();
+      // the heading as a download writes it: no sort mark
+      var ids0 = firstIds(8);
+      await click(hd('V_NAME')); await sorted(ids0);
+      await drag([hd('V_NAME'), hd('V_AMOUNT')]);
+      L = copyEvent().text.split('\r\n');
+      R.info.sortedHead = L[0];
+      R.chk.hyHeadSorted = L.length === 301 && L[0] === 'V_NAME\tV_AMOUNT' && L.slice(1, 12).every(function (x, i) { return x === txt(cell(i, 'V_NAME')) + '\t' + txt(cell(i, 'V_AMOUNT')); });
+      window.show_text = st0;
+    },
+    // a cell read off the screen reads as it does on it
+    hwalk: async function () {
+      var W = CS()._walk, td = cell(3, 'V_NAME'), out = [];
+      var cases = ['plain text', 'a<br>b', '<div>one</div><div>two</div>', '<div>one</div>two<div>three</div>', '<span>a</span> <span>b</span>', '  <b>x</b>\n   y ', '<span style="display:none">no</span>yes',
+        '<a href="#">link</a>', '<p>p1</p><p>p2</p>', '<ul><li>l1</li><li>l2</li></ul>', 'x<span class="sr-only">hidden by class</span>y', '<button type="button">btn</button>', '<div><div>deep</div></div>tail',
+        '<span style="white-space:pre-wrap">a\n  b</span>', '<svg width="4" height="4"><title>t</title></svg>pic', 'a&nbsp;b'];
+      var was = td.innerHTML;
+      function norm(s) { return s.replace(/\u00a0/g, ' ').replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{2,}/g, '\n').trim(); }
+      cases.forEach(function (x) {
+        td.innerHTML = x;
+        var a = norm(td.innerText), b = norm(W(td));
+        if (a !== b) { out.push([x, a, b]); }
+      });
+      td.innerHTML = was;
+      R.info.walk = out;
+      R.chk.hwAlike = out.length === 0;
+    },
+    // the keys on whole columns
+    hkeys: async function () {
+      var n = shownRows().length, S0 = CS(), stub = dhStub();
+      await drag([hd('V_NAME'), hd('V_AMOUNT')]);
+      key('ArrowRight', { shift: true }); await sleep(20);
+      R.chk.hkGrows = count() === 3 * n && hot() === 'V_NAME,V_AMOUNT,V_DATE' && !!S0.columns();
+      key('ArrowLeft', { shift: true }); key('ArrowLeft', { shift: true }); await sleep(20);
+      R.info.shrunk = { count: count(), hot: hot() };
+      R.chk.hkShrinks = count() === n && hot() === 'V_NAME';
+      key('ArrowRight', { shift: true, ctrl: true }); await sleep(20);
+      R.info.edge = { count: count(), hot: hot() };
+      R.chk.hkEdge = count() === 5 * n && hot() === 'V_NAME,V_AMOUNT,V_DATE,V_LINK,V_STATUS';
+      // Delete: one question for them all (the column menu's), the key taken
+      await drag([hd('V_ID'), hd('V_NAME')]); await click(hd('V_DATE'), { ctrl: true });
+      var d = stub.del();
+      R.info.del = { n: d.n, cols: d.o && d.o.cols, col: d.o && d.o.col };
+      R.chk.hkDelete = d.n === 1 && d.o.T === T() && !!d.o.cols && d.o.cols.join() === [colId('V_ID'), colId('V_NAME'), colId('V_DATE')].join() && d.o.col === colId('V_ID') && d.o.at === S0.active() && d.ev.defaultPrevented;
+      // down from whole columns: a block of cells again, from the active cell
+      await drag([hd('V_NAME'), hd('V_AMOUNT')]);
+      key('ArrowDown', { shift: true }); await sleep(20);
+      R.info.down = { count: count(), hot: hot() };
+      R.chk.hkDown = count() === 4 && hot() === '' && S0.columns() === null;
+      // Esc
+      await drag([hd('V_NAME'), hd('V_AMOUNT')]);
+      var had = count();
+      key('Escape'); await sleep(20);
+      R.chk.hkEsc = had === 2 * n && count() === 0 && hot() === '' && painted().length === 0;
+      // the arrow keys go on from the active cell: the first one under the heading the drag began on
+      await drag([hd('V_AMOUNT'), hd('V_DATE')]);
+      key('ArrowDown'); await sleep(20);
+      R.chk.hkOn = count() === 0 && S0.active() === cell(1, 'V_AMOUNT') && document.activeElement === cell(1, 'V_AMOUNT');
+      stub.off();
+    },
+    // a hidden column between two headings is no part of it
+    hhid: async function () {
+      var n = shownRows().length;
+      await drag([hd('V_NAME'), hd('V_DATE')]);
+      var c = CS().columns(), L = copyEvent().text.split('\r\n');
+      R.info.h = { count: count(), cols: c && c.lists[0].cols, head: L[0] };
+      R.chk.hhSkips = count() === 2 * n && c && c.n === 2 && L[0] === 'V_NAME\tV_DATE' && L.length === 301 && L[300] === window.__rowsFixture[299].V_NAME + '\t' + window.__rowsFixture[299].V_DATE;
+    },
+    // 3,000 rows on one page: the tint near the window only, following the scroll; the figures when the drag ends
+    // The last frozen column's cells show the tint and keep the column's right edge (main.js draws it by a rule with two ids, which hid the tint).
+    hfrz: async function () {
+      var FF = window.Penumbra.flatFreeze; FF.set(3, null); await sleep(80);
+      var cols = FF.pick(3), last = cols[2] && cols[2].th.getAttribute('data-colname'), all = Array.prototype.slice.call(document.querySelectorAll('#tableHeader th[data-colname]')).filter(function (th) { return th.getClientRects().length; }).map(function (th) { return th.getAttribute('data-colname'); });
+      var i = all.indexOf(last), bs = function (el) { return getComputedStyle(el).boxShadow; }, edge = /2px 0px 4px 0px(?! inset)/, wide = /0px 0px 0px \d{3,}(\.\d+)?px inset/;
+      R.info.frz = { last: last, css: FF.state().css.length, paused: FF.state().paused, was: bs(cell(2, last)) };
+      R.chk.saneFrozen = !!last && i > 0 && getComputedStyle(hd(last)).position === 'sticky' && edge.test(bs(cell(2, last))) && !wide.test(bs(cell(2, last))) && edge.test(bs(hd(last)));
+      await drag([hd(all[i - 1]), hd(last), hd(all[i + 1])]); await sleep(30);
+      R.info.now = [bs(cell(2, last)), bs(hd(last)), bs(cell(2, all[i + 1]))];
+      R.chk.hfCells = count() === 3 * shownRows().length && wide.test(bs(cell(2, last))) && edge.test(bs(cell(2, last)));
+      R.chk.hfHead = wide.test(bs(hd(last))) && edge.test(bs(hd(last)));
+      R.chk.hfOthers = wide.test(bs(cell(2, all[i + 1]))) && !edge.test(bs(cell(2, all[i + 1])));
+      CS().clear(); await sleep(30);
+      R.chk.hfBack = bs(cell(2, last)) === R.info.frz.was;
+      FF.set(0, null);
+    },
+    hbig: async function () {
+      var rows = T().tBodies[0].rows;
+      R.chk.saneRows = rows.length === 3000;
+      mouse('mousedown', hd('V_ID'));
+      var t0 = performance.now();
+      ['V_NAME', 'V_AMOUNT', 'V_DATE', 'V_LINK', 'V_STATUS'].forEach(function (k) { mouse('mousemove', hd(k)); });
+      var ms = performance.now() - t0, lightHid = !segShown(), during = painted().length;
+      mouse('mouseup', hd('V_STATUS')); mouse('click', hd('V_STATUS').parentNode); await sleep(60);
+      R.info.drag = { ms: Math.round(ms), during: during, after: painted().length, count: count(), lightHid: lightHid, seg: segShown() };
+      R.chk.hbLight = lightHid && segShown() && val('count') === (18000).toLocaleString('en-US');
+      R.chk.hbCount = count() === 18000 && hot().split(',').length === 6;
+      R.chk.hbNear = during > 100 && during < 4000 && painted().length < 4000 && rows[0].cells[1].classList.contains('pnb-csel') && !rows[2900].querySelector('td.pnb-csel');
+      // the last row in sight: tinted within a frame or two; the first ones no more; a rim only on the outside
+      rows[2990].scrollIntoView({ block: 'center' }); await frames(4); await sleep(60);
+      var mid = rows[2990].querySelector('td[data-column="' + colId('V_AMOUNT') + '"]');
+      R.info.far = { mid: mid.className, first: rows[0].cells[1].className, n: painted().length };
+      R.chk.hbFollows = mid.classList.contains('pnb-csel') && !rows[0].cells[1].classList.contains('pnb-csel') && painted().length < 4000;
+      R.chk.hbRim = !painted().some(function (td) { return td.classList.contains('pnb-csel-t'); }) && !mid.classList.contains('pnb-csel-l') && !mid.classList.contains('pnb-csel-t') && !mid.classList.contains('pnb-csel-b') &&
+        rows[2990].querySelector('td[data-column="' + colId('V_STATUS') + '"]').classList.contains('pnb-csel-r') && rows[2999].querySelector('td[data-column="' + colId('V_ID') + '"]').classList.contains('pnb-csel-b');
+      var p = copyEvent();
+      R.chk.hbCopy = p.text.split('\r\n').length === 3001;
+      // a small selection after a big one is tinted whole, and the scrolling no longer matters
+      CS().clear();
+      R.chk.hbClears = painted().length === 0 && count() === 0 && hot() === '';
+      rows[5].scrollIntoView({ block: 'center' }); await frames(3); await sleep(40);
+      R.chk.hbStops = painted().length === 0;
+      await drag([cell(0, 'V_ID'), cell(1, 'V_NAME')]);
+      R.chk.hbSmall = painted().length === 4;
+    },
+    // ---- the grouped view: a group's own columns
+    ghcols: async function () {
+      var said = [], st0 = window.show_text; window.show_text = function (m) { said.push(String(m)); };
+      var t0 = gtabs()[0], t1 = gtabs()[1], h = function (t, k) { return t.tHead.querySelector('th[data-colname="' + k + '"]'); };
+      var n0 = t0.tBodies[0].rows.length, n1 = t1.tBodies[0].rows.length, i0 = gfirst(t0);
+      R.chk.saneTables = gtabs().length === 6 && n0 > 5 && n1 > 5;
+      await drag([h(t0, 'V_NAME'), h(t0, 'V_AMOUNT')]); await sleep(300);
+      R.info.one = { count: count(), want: 2 * n0, hot: hot() };
+      R.chk.ghOwn = count() === 2 * n0 && hot() === 'V_NAME,V_AMOUNT' && painted().every(function (td) { return td.closest('table') === t0; }) && gfirst(t0) === i0;
+      var p = copyEvent(), L = p.text.split('\r\n');
+      R.info.said = said.slice(-1)[0];
+      R.chk.ghCopy = L.length === n0 + 1 && L[0] === 'V_NAME\tV_AMOUNT' && said.slice(-1)[0] === 'Copied 2 columns with their headings: all ' + n0 + ' rows of this group' && CS().columns().kind === 'group';
+      // the pointer on into the next group: the block stays in its own
+      mouse('mousedown', h(t0, 'V_NAME')); mouse('mousemove', h(t0, 'V_DATE')); mouse('mousemove', h(t1, 'V_STATUS')); mouse('mouseup', h(t1, 'V_STATUS')); await sleep(20);
+      R.chk.ghStays = count() === 3 * n0;
+      // Ctrl+click a heading there: both
+      CS().clear();
+      await drag([h(t0, 'V_NAME'), h(t0, 'V_AMOUNT')]); await click(h(t1, 'V_NAME'), { ctrl: true }); await sleep(20);
+      p = copyEvent(); var B = p.text.split('\r\n\r\n'), c = CS().columns();
+      R.info.two = { count: count(), said: said.slice(-1)[0], c: c && [c.n, c.tables, c.rows] };
+      R.chk.ghTwo = count() === 2 * n0 + n1 && !!c && c.tables === 2 && B.length === 2 && B[1].indexOf('V_NAME\r\n') === 0 && B[1].split('\r\n').length === n1 + 1 && / of 2 groups$/.test(said.slice(-1)[0]);
+      // ...Delete then asks nothing: their columns are not one table's
+      var stub = dhStub(), dd = stub.del(); stub.off();
+      R.chk.ghDelete = dd.n === 0 && !dd.ev.defaultPrevented;
+      // a List layout's groups drawn as one table are one
+      window.Penumbra.groupList = { mergeTables: function (t) { return (t === t0 || t === t1) ? [t0, t1] : null; } };
+      CS().clear();
+      await drag([h(t0, 'V_NAME'), h(t0, 'V_AMOUNT')]); await sleep(20);
+      p = copyEvent();
+      R.info.merged = { count: count(), lines: p.text.split('\r\n').length };
+      var mer = count();
+      await drag([h(t0, 'V_NAME'), gcell(t1, 2, 'V_DATE')]); await sleep(20);   // ...and the pointer in the second one's rows is in it too
+      R.info.merged2 = count();
+      R.chk.ghMerged = mer === 2 * (n0 + n1) && p.text.split('\r\n').length === n0 + n1 + 1 && count() === 3 * (n0 + n1);
+      window.Penumbra.groupList = undefined;
+      CS().clear();
+      // a plain click on a group's heading is still its sort
+      await click(h(gtabs()[0], 'V_NAME')); await until(function () { return gfirst(gtabs()[0]) !== i0; }, 5000);
+      R.chk.ghSorts = gfirst(gtabs()[0]) !== i0 && count() === 0;
+      window.show_text = st0;
+    },
+    // ---- the pivot: a value column, a label column, both
+    phcols: async function () {
+      var said = [], st0 = window.show_text; window.show_text = function (m) { said.push(String(m)); };
+      var keys = pkeys(), ths = Array.prototype.slice.call(pT().tHead.querySelectorAll('th')), n = prows().length;
+      function ph(t) { return ths.filter(function (th) { return th.textContent.replace(/[\u25b2\u25bc\u25b6\u25c0]/g, '').trim() === t; })[0]; }
+      R.info.heads = ths.map(function (th) { return [th.textContent.trim(), th.colSpan, th.rowSpan, th.getAttribute('data-row-field')].join('|'); });
+      var f0 = txt(prow(0)), a = ph('Closed'), b = ph('Pending');
+      R.chk.saneHeads = keys.join() === 'Closed,Open,Pending' && !!a && !!b;
+      await drag([a, ph('Open'), b]); await sleep(300);
+      R.info.v = { count: count(), rows: n, hot: hot() };
+      R.chk.phValues = count() === 3 * n && painted().every(function (td) { return !td.closest('tfoot') && td.hasAttribute('data-col-key'); }) && txt(prow(0)) === f0 && !!CS().columns() && CS().columns().kind === 'pivot';
+      var p = copyEvent(), L = p.text.split('\r\n');
+      R.info.copy = { lines: L.length, head: L[0], said: said.slice(-1)[0] };
+      R.chk.phCopy = L.length === n + 1 && L[0] === 'Closed\tOpen\tPending' && L[1] === [txt(pcell(0, 'Closed')), txt(pcell(0, 'Open')), txt(pcell(0, 'Pending'))].join('\t') && said.slice(-1)[0] === 'Copied 3 columns with their headings: ' + n + ' rows';
+      // from a label's heading into the values: the labels, each once
+      var l1 = ths.filter(function (th) { return th.getAttribute('data-row-field') === '0'; })[0];
+      await drag([l1, a]); await sleep(50);
+      L = copyEvent().text.split('\r\n');
+      R.info.lab = { count: count(), head: L[0], l1: L[1], l2: L[2], hot: hot() };
+      R.chk.phLabels = !!l1 && L.length === n + 1 && L[0].split('\t').length === 3 && L[0].split('\t')[2] === 'Closed' && L[1].split('\t')[0] === '[Blank]' && L[2].split('\t')[0] === '';
+      // ...the last frozen one selected: the edge beside the frozen labels stays
+      var ls = ths.filter(function (th) { return th.hasAttribute('data-row-field'); }), le = ls[ls.length - 1], had = !!le && le.classList.contains('pivot-last-sticky');
+      if (le && !had) { le.classList.add('pivot-last-sticky'); }
+      var eb = le ? getComputedStyle(le).boxShadow : '';
+      R.info.edge = { had: had, shadow: eb.slice(0, 260) };
+      R.chk.phEdge = !!le && le.classList.contains('pnb-csel-th') && /rgba\(0, 0, 0, 0\.15\) 2px 0px 4px/.test(eb) && /inset/.test(eb);
+      if (le && !had) { le.classList.remove('pivot-last-sticky'); }
+      window.show_text = st0;
+    },
+    // ...two totals a value: the value's heading stands over both columns, each total's over its own
+    p2hcols: async function () {
+      var ths = Array.prototype.slice.call(pT().tHead.querySelectorAll('th')), n = prows().length;
+      function words(th) { return th.textContent.replace(/[\u25b2\u25bc]/g, '').trim(); }
+      R.info.heads = ths.map(function (th) { return [words(th), th.colSpan, th.rowSpan, th.parentNode.rowIndex].join('|'); });
+      var top = ths.filter(function (th) { return words(th) === 'Open'; })[0], subs = ths.filter(function (th) { return th.parentNode === pT().tHead.rows[pT().tHead.rows.length - 1] && !th.hasAttribute('data-row-field'); });
+      R.chk.saneTwo = !!top && top.colSpan === 2 && subs.length >= 6;
+      await click(top, { ctrl: true }); await sleep(30);
+      R.info.over = { count: count(), hot: hot() };
+      R.chk.p2Over = count() === 2 * n && top.classList.contains('pnb-csel-th') && subs.filter(function (th) { return th.classList.contains('pnb-csel-th'); }).length === 2;
+      var head = copyEvent().text.split('\r\n')[0];
+      R.info.head = head;
+      R.chk.p2Names = /^Open-[^\t]+\tOpen-[^\t]+$/.test(head) && head.split('\t')[0] !== head.split('\t')[1];
+      // one of its two taken out: the value's own heading is no longer whole
+      var mine = subs.filter(function (th) { return th.classList.contains('pnb-csel-th'); });
+      await click(mine[0], { ctrl: true }); await sleep(30);
+      R.info.part = { count: count(), hot: hot() };
+      R.chk.p2Part = count() === n && !top.classList.contains('pnb-csel-th') && mine[1].classList.contains('pnb-csel-th') && !mine[0].classList.contains('pnb-csel-th');
+      // a drag from a total's heading to the next value's
+      CS().clear();
+      await drag([subs[0], subs[1], subs[2]]); await sleep(30);
+      R.chk.p2Drag = count() === 3 * n;
+    },
+    // a breakdown's columns
+    pdhcols: async function () {
+      await click(document.querySelector('#pivotResultTable tfoot td[data-grand-total]'));
+      var ok = await until(function () { return document.querySelector('.infobox-overlay table.infobox-drill-table tbody tr'); }, 8000);
+      R.chk.saneOpen = !!ok;
+      if (!ok) return;
+      var dt = document.querySelector('.infobox-overlay table.infobox-drill-table'), hs = Array.prototype.slice.call(dt.tHead.rows[0].cells), n = dt.tBodies[0].rows.length;
+      var names = hs.map(function (th) { return th.textContent.replace(/[\u25b2\u25bc]/g, '').trim(); }), f0 = txt(dt.tBodies[0].rows[0]);
+      await drag([hs[1], hs[2], hs[3]]); await sleep(300);
+      var p = copyEvent(), L = p.text.split('\r\n');
+      R.info.d = { count: count(), n: n, head: L[0], lines: L.length, names: names.slice(0, 4) };
+      R.chk.pdColumns = count() === 3 * n && CS().columns().kind === 'drill' && txt(dt.tBodies[0].rows[0]) === f0;
+      R.chk.pdCopy = L.length === n + 1 && L[0] === names.slice(1, 4).join('\t');
+      CS().clear();
+      await drag([hs[0], hs[1]]);
+      var none = count();
+      await drag([hs[2], dt.tBodies[0].rows[0].cells[0]]);   // back over the row numbers (no name of their own here): left out
+      R.info.back = [none, count(), CS().columns() && CS().columns().n];
+      R.chk.pdHashOut = none === 0 && count() === 2 * n && !!CS().columns() && CS().columns().n === 2 && copyEvent().text.split('\r\n')[0] === names.slice(1, 3).join('\t');
+      // frozen columns: the last one's cells show the tint beside its right edge
+      CS().clear(); window.Penumbra.flatFreeze.set(2, null); window.Penumbra.flatFreeze.breakdown.apply(); await sleep(80);
+      var fz = hs.filter(function (th) { return getComputedStyle(th).left !== 'auto'; }).length, td = dt.tBodies[0].rows[0].cells[fz - 1], bs = function () { return td ? getComputedStyle(td).boxShadow : ''; };
+      var b0 = bs(); await drag([hs[1], hs[2]]); await sleep(30); var b1 = bs();
+      R.info.bdFrz = [fz, b0, b1];
+      R.chk.pdFrozen = fz === 2 && /2px 0px 4px 0px(?! inset)/.test(b0) && !/\d{3,}(\.\d+)?px inset/.test(b0) && /2px 0px 4px 0px(?! inset)/.test(b1) && /\d{3,}(\.\d+)?px inset/.test(b1);
+      window.Penumbra.flatFreeze.set(0, null);
+    },
+
     // Every row on one page: a 300 x 6 drag stays quick.
     big: async function () {
       var rows = shownRows();
@@ -1169,6 +1622,25 @@
     };
     st.off = function () { delete window.Penumbra.colMenu; };
     return st;
+  }
+  // (2026-12-16, headsel) a heading by its name; the headings tinted, by name; the first rows by V_ID; a sort settled; is a
+  // cell in one of these columns; a copy a click makes of its own: what it put on the clipboard (the app's own copy event)
+  function hd(name) { return document.querySelector('#tableHeader th[data-colname="' + name + '"]'); }
+  function hot() { return Array.prototype.map.call(document.querySelectorAll('th.pnb-csel-th'), function (th) { return th.getAttribute('data-colname') || th.textContent.replace(/[\u25b2\u25bc]/g, '').trim(); }).join(); }
+  function firstIds(n) { return shownRows().slice(0, n).map(function (tr) { return txt(tr.querySelector('td[data-column="' + colId('V_ID') + '"]')); }).join(); }
+  function gfirst(t) { return Array.prototype.slice.call(t.tBodies[0].rows, 0, 6).map(function (tr) { return txt(tr.querySelector('td[data-column="' + colId('V_ID') + '"]')); }).join(); }
+  async function sorted(was) { await until(function () { return firstIds(8) !== was; }, 6000); await sleep(120); await frames(2); }
+  function inCols(td, names) { return !!td && names.map(colId).indexOf(td.getAttribute('data-column')) >= 0; }
+  function copyCatch(run) {
+    var got = { text: '', html: '', ret: null }, f = document.execCommand;
+    document.execCommand = function (c) {   // a headless page has no user activation: the copy event the browser would send
+      if (c !== 'copy') { return f.apply(document, arguments); }
+      var dt = new DataTransfer(), ev = new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true });
+      document.dispatchEvent(ev); got.text = dt.getData('text/plain'); got.html = dt.getData('text/html');
+      return true;
+    };
+    try { got.ret = run(); } finally { document.execCommand = f; }
+    return got;
   }
   // round 2 helpers: the grouped view's tables, the pivot's rows and cells
   function gtabs() { return Array.prototype.slice.call(document.querySelectorAll('#groupedResultsContainer .group-content > table')); }

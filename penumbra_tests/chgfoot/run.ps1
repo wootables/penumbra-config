@@ -57,13 +57,20 @@ $jsPath  = if ($MainJs) { $MainJs } else { "$app\js\main.js" }
 $idxPath = if ($IndexPhp) { $IndexPhp } else { "$app\index.php" }
 Write-Host "main.css:  $cssPath"; Write-Host "main.js:   $jsPath"; Write-Host "index.php: $idxPath"
 
+# (2026-12-16, vhmod) the version list, the diffs and the restores moved to js/penumbra_versions.js: staged as one text with main.js
+function Join-Versions([string]$p) {
+  $t = [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)
+  $v = Join-Path (Split-Path $p) 'penumbra_versions.js'
+  if (Test-Path -LiteralPath $v) { $t = ([IO.File]::ReadAllText($v, [Text.Encoding]::UTF8).Replace("`r`n", "`n") + "`n/* END penumbra_versions.js */`n").Replace("`n", "`r`n") + $t }
+  return $t
+}
 function New-RunDir {
   $run = Join-Path $env:TEMP ('pnb_cf_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
   New-Item -ItemType Directory -Force "$run\css", "$run\js" | Out-Null
   foreach ($f in @('jquery-ui.css', 'penumbra_tiles.css', 'density.css', 'search_builder.css', 'penumbra_presets.css', 'penumbra_colwidths.css')) { Copy-Item "$app\css\$f" "$run\css\$f" -Force }
   foreach ($f in @('jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js')) { Copy-Item "$app\js\$f" "$run\js\$f" -Force }
   Copy-Item $cssPath "$run\main.css" -Force
-  Copy-Item $jsPath "$run\main.js" -Force
+  [IO.File]::WriteAllText("$run\main.js", (Join-Versions $jsPath), (New-Object Text.UTF8Encoding $false))
   Copy-Item $idxPath "$run\index.php" -Force
   foreach ($f in @('chg.html', 'cdp.py', 'suite.py', 'mutants.py', 'gen.php')) { Copy-Item "$here\$f" "$run\$f" -Force }
   $gen = & $php -n "$run\gen.php" $run $app 2>&1
@@ -73,7 +80,8 @@ function New-RunDir {
 function Remove-RunDir($run) { if (-not $Keep) { try { [IO.Directory]::Delete($run, $true) } catch { } } else { Write-Host "kept: $run" } }
 
 if ($CheckAnchors -or $Mutants) {
-  $chk = & py -3 "$here\mutants.py" check $jsPath $cssPath 2>&1
+  $jsJoined = Join-Path $env:TEMP ('pnb_cfj_' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.js'); [IO.File]::WriteAllText($jsJoined, (Join-Versions $jsPath), (New-Object Text.UTF8Encoding $false))
+  $chk = & py -3 "$here\mutants.py" check $jsJoined $cssPath 2>&1; Remove-Item $jsJoined -Force
   $chk | ForEach-Object { Write-Host $_ }
   if ($LASTEXITCODE -ne 0) { Write-Host 'RESULT: RED'; return }
   if ($CheckAnchors) { Write-Host 'RESULT: GREEN'; return }

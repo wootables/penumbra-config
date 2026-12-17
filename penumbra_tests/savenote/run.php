@@ -107,7 +107,10 @@ ok('P4 after the title, before the overwrite tick', strpos($ix, 'id="serverSaveT
 ok('P5 in the server tab, not the local one', strpos($ix, 'id="serverSaveNoteInput"') > strpos($ix, 'id="serverSaveIdInput"'));
 eq('P6 once', substr_count($ix, 'id="serverSaveNoteInput"'), 1);
 
-$js = file_get_contents($app . '/js/main.js');
+$js = $jsMain = file_get_contents($app . '/js/main.js');
+// (2026-12-16, vhmod) the version list, the diffs and the restores moved to js/penumbra_versions.js: read as one text, with main.js's line ends
+$vhF = $app . '/js/penumbra_versions.js';
+if (is_file($vhF)) $js .= str_replace("\n", "\r\n", str_replace("\r\n", "\n", file_get_contents($vhF)));
 has('J1 sent with the save', $js, "note: window._pnbNoteClip($('#serverSaveNoteInput').val()) || undefined,");
 ok('J2 ...inside the save_server_state.php request', ($p = strpos($js, "url: 'save_server_state.php'")) !== false
     && ($q = strpos($js, "note: window._pnbNoteClip($('#serverSaveNoteInput')", $p)) !== false && $q - $p < 1500, isset($q) ? $q - $p : null);
@@ -121,7 +124,7 @@ has('J8b ...which escapes the text', $js, "'<span class=\"audit-note-text\"><b>C
 has('J9 escaped in the list', $js, "escapeHtml('Comment: ' + n) + '\">' + escapeHtml(n) + '</span>'");
 has('J10 only on a save, a create or a rollback', $js, "if (typeof n !== 'string' || !_auditNoteAction(e)) return '';");
 has('J10b', $js, "function _auditNoteAction(e) { return !!e && (e.ACTION === 'UPDATE' || e.ACTION === 'CREATE' || e.ACTION === 'ROLLBACK'); }");
-eq('J11 main.js has no bare LF line', substr_count($js, "\n"), substr_count($js, "\r\n"));
+eq('J11 main.js has no bare LF line', substr_count($jsMain, "\n"), substr_count($jsMain, "\r\n"));
 
 $css = file_get_contents($app . '/css/main.css');
 has('C1 list line style', $css, '.audit-ver-note {');

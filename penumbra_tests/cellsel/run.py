@@ -34,6 +34,7 @@ SCN = [('boot', ''), ('drag', ''), ('inside', ''), ('filter', ''), ('shift', '')
        ('gdrag', ''), ('gmerge', ''), ('gndrag', ''), ('pdrag', ''), ('pspan', ''), ('ptotal', ''), ('pclick', ''),
        ('keys', ''), ('kstale', ''), ('gkeys', ''), ('pkeys', ''),
        ('gsnap', ''), ('pdrill', ''), ('hint', ''), ('lines', ''), ('sweep', ''), ('delhide', ''), ('gdelhide', ''),
+       ('hdrag', ''), ('hctrl', ''), ('hcopy', ''), ('hwalk', ''), ('hkeys', ''), ('hhid', ''), ('hfrz', ''), ('hbig', ''), ('ghcols', ''), ('phcols', ''), ('p2hcols', ''), ('pdhcols', ''),   # (2026-12-16, headsel)
        ('gprobe', ''), ('gnprobe', ''), ('pprobe', ''), ('pfprobe', '')]
 PROBES = {'gprobe', 'gnprobe', 'pprobe', 'pfprobe'}   # DOM dumps (--dump), never in a default run
 CHK = {
@@ -71,7 +72,7 @@ CHK = {
     'kstale': ['freshAfterSearch'],
     'gkeys': ['gCross', 'gCrossBack', 'gShiftNoCross', 'gTabStop', 'gTabInto'],
     'pkeys': ['pLeftToLabels', 'pDownFromSpan', 'pUpIntoGroup', 'pCtrlEndFoot', 'pShiftUpFromFoot', 'pTabStop'],
-    'gsnap': ['snapNowSum', 'saneBothShown', 'snapBothSum', 'snapCopyNow', 'snapBlock'],
+    'gsnap': ['snapNowSum', 'saneBothShown', 'snapBothSum', 'snapCopyNow', 'snapBlock', 'snapCols'],
     'pdrill': ['saneDrillOpen', 'saneDrillCols', 'drillTabStop', 'drillSum', 'drillReadoutOnTop', 'drillHashOut', 'drillNoHashInBlock',
                'escKeepsDialog', 'drillArrow', 'drillCtrlHomeSkipsHash', 'drillTabInto'],
     'gprobe': [], 'gnprobe': [], 'pprobe': [], 'pfprobe': [],
@@ -90,6 +91,21 @@ CHK = {
     'delhide': ['delCalls', 'delBackspace', 'delFalseGoesOn', 'delModsIgnored', 'delComposingIgnored', 'delRowIgnored',
                 'delPartIgnored', 'delBlockIgnored', 'delAllIgnored', 'delInBoxIgnored', 'delFromHeading', 'delNoMenuGoesOn'],
     'gdelhide': ['gDelCalls'],
+    # (2026-12-16, headsel) whole columns from their headings: the drag, Ctrl+click, the copy of every row, the keys, a hidden
+    # column between, 3,000 rows on a page, the grouped view, the pivot (one total a value, two), a breakdown
+    'hdrag': ['hdSelects', 'hdNoSort', 'hdHeads', 'hdTintSeen', 'hdBrandTint', 'hdSortedBar', 'hdPrintOff', 'hdFigures', 'hdFocus', 'hdPlainSorts', 'hdWobbleSorts', 'hdBackOwn', 'hdBackward', 'hdShrinks', 'hdOnCell',
+              'hdNotHash', 'hdNotRight', 'hdNotControl', 'hdCellsStay', 'hdClears'],
+    'hctrl': ['hcAdds', 'hcActive', 'hcMeta', 'hcRemoves', 'hcActiveMoves', 'hcLastClears', 'hcDragOn', 'hcMixed', 'hcShiftDragNot', 'hcShiftSorts'],
+    'hcopy': ['saneOffPage', 'hyAll', 'hySaid', 'hyInfo', 'hyHtml', 'hyAlike', 'hyQuotes', 'hyOnlyThose', 'hyOrder', 'hyCtrlSpace', 'hyCells', 'hyOneHead', 'hyOneCell', 'hyOldMain', 'hyWaits', 'hyRefused', 'hyFilter', 'hyHeadSorted'],
+    'hwalk': ['hwAlike'],
+    'hkeys': ['hkGrows', 'hkShrinks', 'hkEdge', 'hkDelete', 'hkDown', 'hkEsc', 'hkOn'],
+    'hhid': ['hhSkips'],
+    'hfrz': ['saneFrozen', 'hfCells', 'hfHead', 'hfOthers', 'hfBack'],
+    'hbig': ['saneRows', 'hbLight', 'hbCount', 'hbNear', 'hbFollows', 'hbRim', 'hbCopy', 'hbClears', 'hbStops', 'hbSmall'],
+    'ghcols': ['saneTables', 'ghOwn', 'ghCopy', 'ghStays', 'ghTwo', 'ghDelete', 'ghMerged', 'ghSorts'],
+    'phcols': ['saneHeads', 'phValues', 'phCopy', 'phLabels', 'phEdge'],
+    'p2hcols': ['saneTwo', 'p2Over', 'p2Names', 'p2Part', 'p2Drag'],
+    'pdhcols': ['saneOpen', 'pdColumns', 'pdCopy', 'pdHashOut', 'pdFrozen'],
 }
 # In --control (no module) these may hold: they hold with or without the module
 # because they assert an ABSENCE (noBlock etc.). Listed so the control report reads cleanly.
@@ -101,17 +117,75 @@ CONTROL_OK = {'L-inside-noBlock', 'L-inside-textSelKept', 'L-inside-hashIgnored'
               # 2026-10-12 csfit: absences / prefix facts that also hold with no readout at all
               'L-crowd-prefixOrder', 'L-crowd-monotonic', 'L-crowd-minimal', 'L-crowd-idleNoFit',
               'L-crowd-userAtStep4', 'L-crowd-narrowSumCount', 'L-crowd-refitBack',
+              'L-hdrag-hdPlainSorts', 'L-hdrag-hdWobbleSorts', 'L-hctrl-hcShiftSorts', 'L-ghcols-ghSorts',   # (2026-12-16, headsel) the sort, as ever
               'L-crowd-handBack'}   # csfit2: with no module main.js's own collapse holds it
 # (L-drag-outline is red in control: no module, no classes)
 MUTANTS = {
+    # (2026-12-16, headsel) whole columns from their headings
+    'hs-wobble': ([('mod', "            if (x === drag.th) { return; }\n", "")], ['L-hdrag-hdWobbleSorts'], ['hdrag']),
+    'hs-own': ([('mod', "        return (own && th.contains(own)) ? null : th;\n", "        return th;\n")], ['L-hdrag-hdNotControl'], ['hdrag']),
+    'hs-hash': ([('mod', "!eligible(T) || isNumHead(th)) { return null; }\n        var own", "!eligible(T)) { return null; }\n        var own")], ['L-pdhcols-pdHashOut'], ['pdhcols']),
+    'hs-active': ([('mod', "setActive(cellUnder(g, drag.th, drag.c0, drag.c1, drag.x0) || q.first); }", "setActive(q.first); }")], ['L-hdrag-hdBackward'], ['hdrag']),
+    'hs-heads': ([('mod', "        selVer++;\n        paintHeads();\n", "        selVer++;\n")], ['L-hdrag-hdHeads', 'L-hdrag-hdTintSeen'], ['hdrag']),
+    'hs-headsoff': ([('mod', "        for (var h = 0; h < heads.length; h++) { heads[h].classList.remove('pnb-csel-th', 'pnb-csel-th-b'); }   // (headsel)\n", "")], ['L-hdrag-hdClears'], ['hdrag']),
+    'hs-focus': ([('mod', "        if (document.activeElement !== a) { try { a.focus({ preventScroll: true }); } catch (e) { } }\n    }\n\n", "    }\n\n")], ['L-hdrag-hdFocus'], ['hdrag']),
+    'hs-shift': ([('mod', "var hd = e.shiftKey ? null : headOf(t);", "var hd = headOf(t);")], ['L-hctrl-hcShiftDragNot'], ['hctrl']),
+    'hs-ctrlsort': ([('mod', "        swallow = true;   // its click is not the sort\n", "")], ['L-hctrl-hcRemoves', 'L-hctrl-hcLastClears'], ['hctrl']),
+    'hs-ctrlout': ([('mod', "                left.push(q.c0 < cr[0] ? colBlock(T, g, q.c0, cr[0] - 1) : null, q.c1 > cr[1] ? colBlock(T, g, cr[1] + 1, q.c1) : null);\n", "")], ['L-hctrl-hcRemoves'], ['hctrl']),
+    'hs-ctrlactive': ([('mod', "            if (!ag || !inSel(ag, a)) { setActive(firstIn(left[left.length - 1])); }\n", "")], ['L-hctrl-hcActiveMoves'], ['hctrl']),
+    'hs-ctrldrag': ([('mod', "            drag = { cols: true, th: th, T: T, c0: cr[0], c1: cr[1], additive: true, block: true, x: e.clientX, y: e.clientY };\n", "")], ['L-hctrl-hcDragOn'], ['hctrl']),
+    'hs-mixed': ([('mod', "function allCols() { return rects.length > 0 && rects.every(", "function allCols() { return rects.length > 0 && rects.some(")], ['L-hctrl-hcMixed'], ['hctrl']),
+    'hs-page': ([('mod', "            if (!asShown) { k = keptRows(g.rows); } else {", "            if (false) { k = keptRows(g.rows); } else {")], ['L-hcopy-hyAll'], ['hcopy']),
+    'hs-fill': ([('mod', "            if (t.kind === 'pivot' || t.kind === 'drill') { return; }\n", "            return;\n")], ['L-hcopy-hyAll', 'L-hcopy-hyOnlyThose'], ['hcopy']),
+    'hs-fillall': ([('main', "            if (!ctx.vis[id]) return;\r\n            want[id] = any = true;\r\n", "            if (!ctx.vis[id]) return;\r\n            want = ctx.vis; any = true;\r\n")], ['L-hcopy-hyOnlyThose'], ['hcopy']),
+    'hs-alike': ([('mod', "var t = (alike ? walkText(td) :", "var t = (false ? walkText(td) :")], ['L-hcopy-hyAlike'], ['hcopy']),
+    'hs-order': ([('mod', "        out.sort(function (a, b) { return a.c - b.c; });\n", "")], ['L-hcopy-hyOrder'], ['hcopy']),
+    'hs-onehash': ([('mod', "id === null || id === '#' || !A || typeof A.fillCells", "id === null || !A || typeof A.fillCells")], ['L-hcopy-hyOneCell'], ['hcopy']),
+    'hs-oldmain': ([('mod', "            if (!asShown && !(A && typeof A.fillCells === 'function')) { return null; }\n", "")], ['L-hcopy-hyOldMain'], ['hcopy']),
+    'hs-wait': ([('mod', "        if (!waits.length) {\n            var p = columnsPayload(w);", "        if (true) {\n            var p = columnsPayload(w);")], ['L-hcopy-hyWaits'], ['hcopy']),
+    'hs-refused': ([('mod', "            return made.then(function (p) { return putNow(p) ? p :", "            return Promise.reject(new Error('x')).then(function (p) { return putNow(p) ? p :")], ['L-hcopy-hyRefused'], ['hcopy']),
+    'hs-filter': ([('mod', "            if (list[r].classList.contains('search-hidden')) { cut++; } else if (", "            if (")], ['L-hcopy-hyFilter'], ['hcopy']),
+    'hs-filtersaid': ([('mod', "            if (one.cut) { rows +=", "            if (false) { rows +=")], ['L-hcopy-hyFilter'], ['hcopy']),
+    'hs-walkbr': ([('mod', "                if (n.nodeName === 'BR') { out += '\\n'; continue; }\n", "                if (n.nodeName === 'BR') { continue; }\n")], ['L-hwalk-hwAlike'], ['hwalk']),
+    'hs-walkhid': ([('mod', "                if (cs.display === 'none' || cs.visibility === 'hidden') { continue; }\n", "")], ['L-hwalk-hwAlike'], ['hwalk']),
+    'hs-keys': ([('mod', "{ q = colBlock(T, g2, q.c0, q.c1) || q; }", "{ }")], ['L-hkeys-hkGrows'], ['hkeys']),
+    'hs-far': ([('mod', "        if (d.far !== undefined) {", "        if (false) {")], ['L-hkeys-hkGrows'], ['hkeys']),
+    'hs-delcols': ([('mod', "CMh.offerHide({ T: hT, col: hids[0], cols: hids, at: cell })", "CMh.offerHide({ T: hT, col: hids[0], at: cell })")], ['L-hkeys-hkDelete'], ['hkeys']),
+    'hs-hidden': ([('mod', "return !!td && !colHidden(td) && td.getAttribute('data-column') !== '#'; }", "return !!td && td.getAttribute('data-column') !== '#'; }")], ['L-hhid-hhSkips'], ['hhid']),
+    'hs-tintall': ([('mod', "        if (cells.length > TINT_MAX) { tintView(true); return; }   // (headsel)\n", "")], ['L-hbig-hbNear'], ['hbig']),
+    'hs-tintstill': ([('mod', "        if (!tintWin) { window.addEventListener('scroll', tintSoon, true);", "        if (!tintWin) {")], ['L-hbig-hbFollows'], ['hbig']),
+    'hs-rim': ([('mod', "cl = x.td.classList, sel = all ? all(g) : next;", "cl = x.td.classList, sel = next;")], ['L-hbig-hbRim'], ['hbig']),
+    'hs-figures': ([('mod', "        drag.light = n > FIG_MAX;\n", "        drag.light = false;\n")], ['L-hbig-hbLight'], ['hbig']),
+    'hs-figuresend': ([('mod', "        if (d.light) { render(); }\n", "")], ['L-hbig-hbLight'], ['hbig']),
+    'hs-merged': ([('mod', "    function gridTable(T) { var ms = mergedOf(T); return ms ? ms[0] : T; }", "    function gridTable(T) { return T; }")], ['L-ghcols-ghMerged'], ['ghcols']),
+    'hs-stays': ([('mod', "        if (!x || gridTable(x.closest('table')) !== drag.T) {", "        if (!x) {")], ['L-ghcols-ghStays'], ['ghcols']),
+    'hs-foot': ([('mod', "            if (!g.shown[x] || (foot && g.rows[x].parentNode === foot)) { return null; }", "            if (!g.shown[x]) { return null; }")], ['L-phcols-phValues'], ['phcols']),
+    'hs-footcopy': ([('mod', "if (g.shown[r] && g.rows[r].parentNode !== T.tFoot) { k.rows.push(r); }", "if (g.shown[r]) { k.rows.push(r); }")], ['L-phcols-phCopy'], ['phcols']),
+    'hs-span': ([('mod', "            if (!p || firstShownRow(g, p) !== r) { return null; }\n", "            if (!p) { return null; }\n")], ['L-phcols-phLabels'], ['phcols']),
+    'hs-part': ([('mod', "{ any = true; } else if (colDrawn(g, c)) { return false; }", "{ any = true; }")], ['L-p2hcols-p2Part'], ['p2hcols']),
+    'hs-names': ([('mod', "            k.name = words.join('-');\n", "            k.name = words[0];\n")], ['L-p2hcols-p2Names'], ['p2hcols']),
+    'hs-drillhash': ([('mod', "var td = g.hash[c] ? null : colCell(g, c);", "var td = colCell(g, c);")], ['L-pdhcols-pdHashOut'], ['pdhcols']),
+    'hs-thcss': ([('css', "table thead th.pnb-csel-th.pnb-csel-th {", "table thead th.pnb-csel-zz.pnb-csel-th {")], ['L-hdrag-hdTintSeen'], ['hdrag']),
+    'hs-quotes': ([('mod', "var s = tsvCell(v); return s.indexOf('\"') >= 0 ?", "var s = tsvCell(v); return false ?")], ['L-hcopy-hyQuotes'], ['hcopy']),
+    'hs-brandtint': ([('css', ".theme-dark-blue, .theme-midnight, .theme-wolfpack,", ".theme-dark-blue, .theme-wolfpack,")], ['L-hdrag-hdBrandTint'], ['hdrag']),
+    'hs-gruvtint': ([('css', "body.theme-gruvbox table thead th.pnb-csel-th {", "body.theme-zz table thead th.pnb-csel-th {")], ['L-hdrag-hdBrandTint'], ['hdrag']),
+    'hs-sortrank': ([('css', "table thead th.pnb-csel-th.pnb-csel-th {", "table thead th.pnb-csel-th {")], ['L-hdrag-hdSortedBar'], ['hdrag']),
+    'hs-sorttint': ([('css', "body table thead th.sorted.pnb-csel-th {", "body table thead th.zz.pnb-csel-th {")], ['L-hdrag-hdSortedBar'], ['hdrag']),
+    'hs-sortveil': ([('css', ".theme-graphite-brass, .theme-wolfpack-dark) table thead th.sorted.pnb-csel-th {", ".theme-graphite-brass, .theme-wolfpack-dark) table thead th.zz.pnb-csel-th {")], ['L-hdrag-hdSortedBar'], ['hdrag']),
+    'hs-print': ([('css', "@media screen {\n    table thead th.pnb-csel-th", "@media all {\n    table thead th.pnb-csel-th")], ['L-hdrag-hdPrintOff'], ['hdrag']),
+    'hs-frzflat': ([('main', "out.push(body[L] + ':not(.pnb-csel),' + foot[L] + '{box-shadow", "out.push(body[L] + ',' + foot[L] + '{box-shadow")], ['L-hfrz-hfCells'], ['hfrz']),
+    'hs-frzbd': ([('main', "out.push(ends + ':not(.pnb-csel){box-shadow", "out.push(ends + '{box-shadow")], ['L-pdhcols-pdFrozen'], ['pdhcols']),
+    'hs-frzedge': ([('css', "var(--pnb-csel-tint), var(--pnb-frz-edge, 0 0 transparent);", "var(--pnb-csel-tint);")], ['L-hfrz-hfCells', 'L-pdhcols-pdFrozen'], ['hfrz', 'pdhcols']),
+    'hs-frzhead': ([('css', "var(--pnb-csel-thtint), var(--pnb-frz-edge, 0 0 transparent),", "var(--pnb-csel-thtint),")], ['L-hfrz-hfHead'], ['hfrz']),
+    'hs-pvedge': ([('css', "th.pivot-last-sticky.pnb-csel-th { --pnb-frz-edge: 2px 0 4px rgba(0, 0, 0, 0.15); }", "th.pivot-last-sticky.pnb-csel-th { }")], ['L-phcols-phEdge'], ['phcols']),
     # (2026-12-05, delhide)
     'dh-off': ([('mod', "        if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey", "        if (false && (e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey")],
                ['L-delhide-delCalls', 'L-delhide-delBackspace', 'L-delhide-delFalseGoesOn', 'L-delhide-delFromHeading', 'L-gdelhide-gDelCalls'], ['delhide', 'gdelhide']),
     'dh-bs': ([('mod', "if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey", "if (e.key === 'Delete' && !e.ctrlKey")], ['L-delhide-delBackspace'], ['delhide']),
     'dh-mods': ([('mod', "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) {", "e.key === 'Backspace') && !e.isComposing) {")], ['L-delhide-delModsIgnored'], ['delhide']),
     'dh-ime': ([('mod', "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) {", "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey) {")], ['L-delhide-delComposingIgnored'], ['delhide']),
-    'dh-kind': ([('mod', "if (hq && hq.lineKind === 'col' && hq.T === tableOf(cell)", "if (hq && hq.T === tableOf(cell)")], ['L-delhide-delPartIgnored'], ['delhide']),
-    'dh-take': ([('mod', "CMh.offerHide({ T: hq.T, col: hids[0], at: cell })) { take(e); }", "(CMh.offerHide({ T: hq.T, col: hids[0], at: cell }) || true)) { take(e); }")], ['L-delhide-delFalseGoesOn'], ['delhide']),
+    'dh-kind': ([('mod', "rects.every(function (q) { return q.lineKind === 'col' && q.T === hT; })", "rects.every(function (q) { return q.T === hT; })"), ('mod', "            if (q.T !== T || q.lineKind !== 'col') { return; }\n", "            if (q.T !== T) { return; }\n")], ['L-delhide-delPartIgnored'], ['delhide']),
+    'dh-take': ([('mod', "CMh.offerHide({ T: hT, col: hids[0], cols: hids, at: cell })) { take(e); }", "(CMh.offerHide({ T: hT, col: hids[0], cols: hids, at: cell }) || true)) { take(e); }")], ['L-delhide-delFalseGoesOn'], ['delhide']),
     'dh-colkind': ([('mod', "q.lineKind = kind === 'row' ? 'row' : 'col';", "q.lineKind = 'row';")], ['L-delhide-delCalls', 'L-delhide-delFromHeading'], ['delhide']),
     # (2026-11-24, cselmenu)
     'cm-median': ([('mod', "var med = (n % 2) ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2;", "var med = vals[Math.floor(n / 2)];")], ['L-lines-statMedianEven'], ['lines']),
@@ -175,7 +249,7 @@ MUTANTS = {
     'noinside': ([('mod', "            if (td === drag.td) { return; }   // still inside the first cell: text selection\n", "")],
                  ['L-inside-textSelKept'], ['inside']),
     # no outline (the edge classes never set)
-    'nooutline': ([('mod', "            cl.toggle(EDGES[0], !neighbour(g, next, p.r - 1, p.c, p.c1, -1));\n", "")],
+    'nooutline': ([('mod', "            cl.toggle(EDGES[0], !neighbour(g, sel, p.r - 1, p.c, p.c1, -1));\n", "")],
                   ['L-drag-outline'], ['drag']),
     # round 2: row spans ignored (every cell one row tall): the rows under a pivot label misalign
     # (2026-12-06: both span mutants moved to placeDrawn, which places a section that spans since selsweep A2, 2026-12-05. The old line is still

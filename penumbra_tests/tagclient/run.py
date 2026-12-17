@@ -23,7 +23,7 @@ import t8_build, main_build, rd_build
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if not os.path.isfile(EDGE): EDGE = r'C:\Program Files\Microsoft\Edge\Application\msedge.exe'
-FILES = ['main.js', 'pinned_reports.js', 'penumbra_repository.js', 'penumbra_dashboard.js']
+FILES = ['main.js', 'penumbra_versions.js', 'pinned_reports.js', 'penumbra_repository.js', 'penumbra_dashboard.js']
 LIBS = ['landing.js', 'jquery-3.7.1.min.js']
 
 args = sys.argv[1:]
@@ -48,9 +48,9 @@ M = {
     't1-mint': ('main.js', "            if (!d.exists && !d.case_twin) return derived[i];", "            if (!d.exists) return derived[i];", ['T1 e2'], ['T1']),
     't1-catch': ('main.js', "            if (/only in letter case is taken/.test(String(errorMsg))) { try { fieldErr('#serverSaveIdInput'); focusFirstBad(); } catch (eCt) { } }\r\n", "", ['T1 f'], ['T1']),
     't1-dashtwin': ('penumbra_dashboard.js', "            if (x && x.status === 409 && x.responseJSON && x.responseJSON.case_twin) {", "            if (false) {", ['dash e ', 'dash e2'], ['dash']),
-    't3-ask': ('main.js', "                                (Array.isArray(resp.tags_then_recorded) && resp.tags_then_recorded.join('|') !== (resp.tags_then || []).join('|')\r\n                                    ? ", "                                (false\r\n                                    ? ", ['T3 a'], ['T3']),
-    't3-tell': ('main.js', "                                    (Array.isArray(resp.tags_then_recorded) && resp.tags_then_recorded.join('|') !== (resp.tags_then || []).join('|')   // (2026-11-28, tagfix T3 / T4) as _rtAsk", "                                    (false", ['T3 c'], ['T3']),
-    't4-fumsg': ('main.js', ".replace(/\\s+/g, '') !== '') _fuSay(fu.message || 'The access list or the tags were not all put back.');", ".replace(/\\s+/g, '') === null) _fuSay(fu.message || 'The access list or the tags were not all put back.');", ['T4 c', 'T4 d'], ['T4']),
+    't3-ask': ('penumbra_versions.js', "                                (Array.isArray(resp.tags_then_recorded) && resp.tags_then_recorded.join('|') !== (resp.tags_then || []).join('|')\n                                    ? ", "                                (false\n                                    ? ", ['T3 a'], ['T3']),
+    't3-tell': ('penumbra_versions.js', "                                    (Array.isArray(resp.tags_then_recorded) && resp.tags_then_recorded.join('|') !== (resp.tags_then || []).join('|')   // (2026-11-28, tagfix T3 / T4) as _rtAsk", "                                    (false", ['T3 c'], ['T3']),
+    't4-fumsg': ('penumbra_versions.js', ".replace(/\\s+/g, '') !== '') _fuSay(fu.message || 'The access list or the tags were not all put back.');", ".replace(/\\s+/g, '') === null) _fuSay(fu.message || 'The access list or the tags were not all put back.');", ['T4 c', 'T4 d'], ['T4']),
     't4-undo': ('penumbra_repository.js', "                    var _undoMsg = String((response && response.message) || 'Report restored successfully.');", "                    var _undoMsg = 'Report restored successfully.';", ['undo a', 'undo b'], ['undo']),
     't7-nostrip': ('main.js', "                if (!data.exists && !data.case_twin) _pnbTagsForCreate(shortId);", "                if (false) _pnbTagsForCreate(shortId);", ['T7 a ', 'T7 e ', 'T7 f '], ['T7', 'B1', 'B2']),
     't7-twinstrips': ('main.js', "                if (!data.exists && !data.case_twin) _pnbTagsForCreate(shortId);", "                if (!data.exists) _pnbTagsForCreate(shortId);", ['T7 d'], ['T7', 'T1 c3']),
@@ -70,8 +70,8 @@ M = {
     't16-uncheckedwins': ('main.js', "            } else if (!_scOnHold && sub.checked === false && sub.reason) {", "            } else if (sub.checked === false && sub.reason) {", ['T16 b'], ['T16']),
     't16-namesonly': ('main.js', "            var _scOnHold = _scHoldWhy !== '' || _scHeld.length > 0;", "            var _scOnHold = _scHeld.length > 0;", ['T16 b'], ['T16']),
     't16-nowarn': ('main.js', "            if (_scOnHold) {\r\n                warn = true;\r\n", "            if (_scOnHold) {\r\n", ['T16 a', 'T16 b'], ['T16']),
-    't19-savedialog': ('main.js', "        if (src === 'save' || src === 'save as') return did + ' in the Save dialog", "        if (false) return did + ' in the Save dialog", ['T19 b'], ['T19']),
-    't19-unwired': ('main.js', "? escapeHtml(_auditTagRowNote(row.ACTION, _meMsg)) : _meHint[row.ACTION];", "? _meHint[row.ACTION] : _meHint[row.ACTION];", ['T19 h'], ['T19']),
+    't19-savedialog': ('penumbra_versions.js', "        if (src === 'save' || src === 'save as') return did + ' in the Save dialog", "        if (false) return did + ' in the Save dialog", ['T19 b'], ['T19']),
+    't19-unwired': ('penumbra_versions.js', "? escapeHtml(_auditTagRowNote(row.ACTION, _meMsg)) : _meHint[row.ACTION];", "? _meHint[row.ACTION] : _meHint[row.ACTION];", ['T19 h'], ['T19']),
     'b1-keepseed': ('main.js', "        if (st.seed && _copyIdAllowed(String(shortId || ''))) {", "        if (false) {", ['B1 b'], ['B1']),
     'b2-first': ('main.js', "        var vocab = _tagVocab(), pick = vocab.length ? '' : held[0];", "        var vocab = [], pick = held[0];", ['B2 a'], ['B2']),
 }

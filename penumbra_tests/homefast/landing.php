@@ -14,6 +14,7 @@ class HfStatement {
     function setAttribute($a, $v) { if ($a === PDO::ATTR_PREFETCH) $this->c->prefetch[] = $v; return true; }
     function execute($p = null) { $this->rows = $this->c->run($this->sql, $this->b); return true; }
     function fetch($mode = null) { return $this->rows ? array_shift($this->rows) : false; }
+    function fetchAll($mode = null) { $r = $this->rows; $this->rows = array(); return $r; }
 }
 class HfConnection {
     public $db; public $log = array(); public $prefetch = array(); public $fail = '';   // $fail: a pattern; a statement that matches it throws
@@ -27,8 +28,10 @@ class HfConnection {
         $s = preg_replace_callback('/(TRUNC\(SYSDATE\)|SYSDATE)(?: - (\d+))?/', function ($m) use ($now) {
             return '(' . (($m[1][0] === 'T' ? intdiv($now, HF_DAY) * HF_DAY : $now) - (isset($m[2]) ? (int)$m[2] : 0) * HF_DAY) . ')'; }, $s);
         $s = preg_replace_callback("/INTERVAL '([\\d.]+)' (MINUTE|SECOND)/", function ($m) { return (string)(int)round((float)$m[1] * ($m[2] === 'MINUTE' ? 60000000 : 1000000)); }, $s);
-        $s = str_replace(array('NC_REPORTING.', 'DBMS_LOB.INSTR(', 'DBMS_LOB.SUBSTR(', 'DBMS_LOB.GETLENGTH('), array('', 'INSTR4(', 'SUBSTR3(', 'GETLEN1('), $s);
+        $s = str_replace(array('NC_REPORTING.', 'DBMS_LOB.INSTR(', 'DBMS_LOB.SUBSTR(', 'DBMS_LOB.GETLENGTH(', 'LENGTH2('), array('', 'INSTR4(', 'SUBSTR3(', 'GETLEN1(', 'GETLEN1('), $s);
         $s = preg_replace('/LISTAGG\((\w+), \'\|\' ON OVERFLOW TRUNCATE\) WITHIN GROUP \(ORDER BY \w+\)/', "GROUP_CONCAT($1, '|' ORDER BY $1)", $s);
+        // all the rows as one JSON text; NULL when there are none, where SQLite says []
+        $s = preg_replace_callback('/JSON_ARRAYAGG\(JSON_OBJECT\((.*?) RETURNING CLOB\) RETURNING CLOB\)/', function ($m) { return 'CASE WHEN COUNT(*) > 0 THEN json_group_array(json_object(' . str_replace(' VALUE ', ', ', $m[1]) . ')) END'; }, $s);
         $s = preg_replace('/FETCH FIRST (\d+) ROWS ONLY/', 'LIMIT $1', $s);
         $s = preg_replace('/\bROWNUM = 1\b/', '1 = 1', $s);
         $head = 'SELECT GROUPING_ID(D, HR) AS G, D, HR,'; $tail = 'GROUP BY GROUPING SETS ((), (D), (HR))'; $out = array();
@@ -46,7 +49,8 @@ class HfConnection {
         return $out;
     }
 }
-/** Oracle counts a CLOB in UTF-16 units: a character outside the BMP is two of them, and a slice can end between the two. */
+/** Oracle counts a CLOB in UTF-16 units: a character outside the BMP is two of them. A piece that ends between the two leaves the half
+ *  out, one that starts there fails the statement (both measured on the real database, 2026-12-16). */
 function hf_units($s) { return preg_match('/[^\x00-\x7F]/', $s) ? preg_match_all('/./su', $s) + preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $s) : strlen($s); }
 function hf_slice($s, $n, $a) {
     if (!preg_match('/[^\x00-\x7F]/', $s)) { $r = (string)substr($s, $a - 1, $n); return $r === '' ? null : $r; }
@@ -54,7 +58,7 @@ function hf_slice($s, $n, $a) {
     foreach (preg_split('//u', $s, -1, PREG_SPLIT_NO_EMPTY) as $c) {
         $w = strlen($c) === 4 ? 2 : 1; $in = 0;
         for ($k = 0; $k < $w; $k++) if ($at + $k >= $a && $at + $k < $a + $n) $in++;
-        if ($in === $w) $out .= $c; elseif ($in) $out .= "\u{FFFD}";   // half a pair
+        if ($in === $w) $out .= $c; elseif ($in && $at < $a) throw new Exception('ORA-22831: Offset or offset+amount does not land on character boundary');
         $at += $w;
     }
     return $out === '' ? null : $out;
@@ -81,6 +85,7 @@ function hf_db() {
 // ---------------------------------------------------------------- what the block calls in other files
 $GLOBALS['HF_CALLS'] = array();
 function connectOracle() { $GLOBALS['HF_CALLS'][] = 'connect'; return $GLOBALS['HF_CONN']; }
+function queryViaOci8($sql, $binds = array()) { return $GLOBALS['HF_CONN']->run($sql, $binds); }   // the raw handle: the same session
 function penumbraOneOracleSession($c) { $GLOBALS['HF_CALLS'][] = ($c === $GLOBALS['HF_CONN']) ? 'one session' : 'one session (wrong connection)'; }
 function penumbraLogHomeVisit() { $GLOBALS['HF_CALLS'][] = 'visit'; }
 function penumbraToolReportIds() { $GLOBALS['HF_CALLS'][] = 'tool ids'; return array(10); }

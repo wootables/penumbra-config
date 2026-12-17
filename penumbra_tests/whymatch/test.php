@@ -57,12 +57,13 @@ $blockQ = between($src, "    } else if (\$mode === 'quicksearch' && strlen(\$sea
 $pre = between($src, "    \$tagExact = '';\n", "\n\n    // ---------------------------------------------------------------\n    // Total Count");
 $names = array('penumbraKnownReportsSql', 'penumbraReportAlwaysWritten', 'penumbraReportTextMatchSql', 'penumbraReportSearchRankSql', 'buildAuthFilter', 'penumbraReviewersTableThere',
     'penumbraReportReviewerNameSql', 'penumbraReportPersonaIdsByName', 'penumbraWhyWord', 'penumbraWhyCut', 'penumbraWhyList', 'penumbraWhyEntries',
-    'penumbraWhyPerson', 'penumbraWhyState', 'penumbraReportReasonsFor', 'penumbraReportWhyMatched');
+    'penumbraWhyPerson', 'penumbraWhyState', 'penumbraReportReasonsFor', 'penumbraReportWhyMatched', 'penumbraReportStates');
 $code = ''; $miss = array();
 foreach ($names as $fn) { $x = lift_fn($src, $fn); if ($x === null) $miss[] = $fn; else $code .= $x . "\n"; }
 foreach (array('penumbraVerifyName', 'penumbraVerifyPersona') as $fn) { $x = lift_fn($srcV, $fn); if ($x === null) $miss[] = $fn; else $code .= $x . "\n"; }
-$x = lift_fn($srcD, 'penumbraAsPersonEmail'); if ($x === null) $miss[] = 'penumbraAsPersonEmail'; else $code .= $x . "\n";
-t('L-lift', $blockQ !== null && $pre !== null && !$miss, $miss ? 'missing: ' . implode(' ', $miss) : 'the quicksearch block and ' . (count($names) + 3) . ' functions');
+$namesD = array('penumbraAsPersonEmail', 'penumbraClobTextSql', 'penumbraClobTextRows', 'penumbraClobTexts');   // (2026-12-16, homefast4) the long texts' reads
+foreach ($namesD as $fn) { $x = lift_fn($srcD, $fn); if ($x === null) $miss[] = $fn; else $code .= $x . "\n"; }
+t('L-lift', $blockQ !== null && $pre !== null && !$miss, $miss ? 'missing: ' . implode(' ', $miss) : 'the quicksearch block and ' . (count($names) + 2 + count($namesD)) . ' functions');
 if ($blockQ === null || $pre === null || $miss) finish();
 $pre = "\$tagExact = '';\n" . $pre;   // the anchor line itself is the initialiser
 
@@ -95,7 +96,7 @@ function fetchVerifiedForReports($conn, $rows, $clobs) {
     foreach ($rows as $r) $m[intval($r['ID'])] = array('state' => strpos($r['TITLE'], 'due') !== false ? 'expired' : (strpos($r['TITLE'], 'pend') !== false ? 'pending' : 'verified'));
     return $m;
 }
-function queryViaOci8($sql, $b = array()) { global $db; return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function queryViaOci8($sql, $b = array()) { global $LAST; return $LAST->query($sql)->fetchAll(PDO::FETCH_ASSOC); }   // the raw handle: the same session
 $userGrants = array();
 $_SERVER['HTTP_SHIB_MAIL'] = 'viewer1@ncsu.edu';
 eval($code);
@@ -108,6 +109,8 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $fnAdd = function ($name, $fn, $n) use ($db) { return method_exists($db, 'createFunction') ? $db->createFunction($name, $fn, $n) : $db->sqliteCreateFunction($name, $fn, $n); };
 $fnAdd('PNB_INSTR4', function ($h, $n, $off = 1, $occ = 1) { if ($h === null || $n === null) return null; $p = strpos((string)$h, (string)$n); return $p === false ? 0 : $p + 1; }, 4);
 $fnAdd('TO_CHAR', function ($x, $fmt = null) { return $x; }, 2);
+$fnAdd('PNB_PIECE', function ($s, $n, $from) { $r = preg_replace('/^.{0,' . ((int)$from - 1) . '}(.{0,' . (int)$n . '}).*$/su', '$1', (string)$s); return $r === '' ? null : $r; }, 3);   // DBMS_LOB.SUBSTR
+$fnAdd('PNB_LENGTH', function ($s) { return $s === null ? null : preg_match_all('/./su', (string)$s); }, 1);
 // Oracle folds accented letters; SQLite's UPPER folds ASCII only. This one folds the Latin-1 letters too.
 $fnAdd('PNB_UPPER', function ($s) {
     if ($s === null) return null;
@@ -120,7 +123,9 @@ $db->exec('CREATE TABLE PENUMBRA_REPORT_REVIEWERS (REPORT_ID INTEGER, UNITY_ID T
 $db->exec('CREATE TABLE PENUMBRA_AUDIT (ID INTEGER, REPORT_ID INTEGER, USER_ID TEXT, ACTION TEXT, "TIMESTAMP" TEXT)');
 $db->exec('CREATE TABLE PENUMBRA_SCHEDULED_TASKS (ID INTEGER, REPORT_ID TEXT, RECIPIENTS TEXT, OPTIONS TEXT)');
 function to_sqlite($sql) {
-    $s = str_replace('DBMS_LOB.INSTR(', 'PNB_INSTR4(', $sql);
+    $s = str_replace(array('DBMS_LOB.INSTR(', 'DBMS_LOB.SUBSTR(', 'DBMS_LOB.GETLENGTH(', 'LENGTH2('), array('PNB_INSTR4(', 'PNB_PIECE(', 'PNB_LENGTH(', 'PNB_LENGTH('), $sql);
+    // all the rows as one JSON text; NULL when there are none, where SQLite says []
+    $s = preg_replace_callback('/JSON_ARRAYAGG\(JSON_OBJECT\((.*?) RETURNING CLOB\) RETURNING CLOB\)/', function ($m) { return 'CASE WHEN COUNT(*) > 0 THEN json_group_array(json_object(' . str_replace(' VALUE ', ', ', $m[1]) . ')) END'; }, $s);
     $s = preg_replace('/\bUPPER\(/', 'PNB_UPPER(', $s);
     $s = str_replace('WHERE ROWNUM = 1', 'LIMIT 1', $s);   // the table probes
     return preg_replace('/FETCH FIRST (:[A-Za-z_][A-Za-z0-9_]*|\d+) ROWS ONLY/', 'LIMIT $1', $s);
@@ -165,7 +170,8 @@ function rep($sid, $title, $state = '{}', $owner = 'zz9', $auth = '', $tags = ar
     $db->prepare('INSERT INTO PENUMBRA_REPORTS VALUES (?,?,?,?,?,?,?)')->execute(array($id, $sid, $title, $owner, $auth, $state, sprintf('2026-01-01 %02d:%02d:00', intdiv($id, 60) % 24, $id % 60)));
     foreach ($tags as $x) $db->prepare('INSERT INTO PENUMBRA_REPORT_TAGS VALUES (?,?)')->execute(array($id, $x));
     foreach ($revs as $x) $db->prepare('INSERT INTO PENUMBRA_REPORT_REVIEWERS VALUES (?,?)')->execute(array($id, $x));
-    foreach ($mail as $x) $db->prepare('INSERT INTO PENUMBRA_SCHEDULED_TASKS VALUES (?,?,?,?)')->execute(array($id, $sid, $x, '{}'));
+    static $task = 5000;   // a schedule's number is its own, not its report's
+    foreach ($mail as $x) $db->prepare('INSERT INTO PENUMBRA_SCHEDULED_TASKS VALUES (?,?,?,?)')->execute(array(++$task, $sid, $x, '{}'));
 }
 $LAST = null;
 function search($term, $why = true, $admin = true, $limit = 100, $breakOn = '') {
@@ -217,6 +223,9 @@ rep('bad-json', 'Alpha fifteen', 'not json: kumquat');
 rep('mia-own', 'Alpha sixteen', $q('SELECT 16'), 'mgarcia');
 rep('num-a', 'Alpha seventeen', $q('SELECT 17', array('rowsPerPage' => '725', 'noLimit' => true)), 'zz9', '140102');
 rep('two-words', 'Alpha eighteen', $q("SELECT '21' AS PROP_TITLE FROM X", array('reportSnippet' => "hide column ('X');", 'resolverLinksDefault' => false)));
+rep('mail-long', 'Alpha nineteen', $q('SELECT 21'), 'zz9', '', array(), array(), array(str_repeat("Ren\u{e9} Q <qq1@qq.org>, ", 130) . 'longtail@qq.org', 'longtail2@qq.org'));   // 2,900 characters: more than its row brings
+rep('mail-mid', 'Alpha nineteen b', $q('SELECT 21'), 'zz9', '', array(), array(), array(str_repeat("Ren\u{e9} Q <qq1@qq.org>, ", 70) . 'midtail@qq.org'));   // 1,550: two pieces
+rep('set-long', 'Alpha twenty', $q("SELECT 'caf\u{e9}' " . str_repeat('/* walrus */ ', 4000) . 'FROM LONGTAIL_TBL'));
 rep('vf-ok', 'Case fine', $q('SELECT 18'), 'zz9', '', array(), array('a1'));
 rep('vf-pend', 'Case pend', $q('SELECT 19'), 'zz9', '', array(), array('a1'));
 rep('vf-due', 'Case due', $q('SELECT 20'), 'zz9', '', array(), array('a1'));
@@ -243,6 +252,9 @@ says('A-title-once', 'walnut', 'same-name', 'title');   // not "title, saved tit
 says('A-mail-name', 'smith', 'mail-a', 'email recipient (Jane Smith)');
 says('A-mail-addr', 'jsm4@', 'mail-a', 'email recipient (jsm4@ncsu.edu)');
 says('A-mail-many', 'ops-', 'mail-b', 'email recipients (ops-list@ncsu.edu and 2 more)');
+says('A-mail-long', 'longtail', 'mail-long', 'email recipients (longtail@qq.org, longtail2@qq.org)');   // the last of a list longer than its row brings
+says('A-mail-mid', 'midtail@', 'mail-mid', 'email recipient (midtail@qq.org)');
+says('A-sql-long', 'longtail_', 'set-long', 'SQL (LONGTAIL_TBL)');
 says('A-rev-names', 'doe', 'rev-name', 'reviewer (Robert Thomas Doe)');
 says('A-rev-id', 'rtd', 'rev-name', 'reviewer (rtdoe)');
 says('A-rev-persona', 'persona', 'rev-pers', 'reviewer (Test Persona 2)');
@@ -302,7 +314,7 @@ t('N-nothing', $r['rows'] === array(), 'a non-admin\'s "smith" lists nothing: ' 
 rep('both-a', 'Smith awards', $q('SELECT SMITHSON FROM X'), 'smithers', 'Jane Smith <jsm4@ncsu.edu>,viewer1', array(), array('jqs123'), array('smith@x.org'));
 $db->exec("INSERT INTO PENUMBRA_AUDIT SELECT ID, ID, 'viewer1', 'OPEN', '2026-02-01' FROM PENUMBRA_REPORTS WHERE SHORT_ID = 'both-a'");
 says('N-both', 'smith', 'both-a', 'title', false);
-$extra = preg_grep('/SELECT ID, AUTHORIZED|RECIPIENTS IS NOT NULL|SELECT REPORT_ID, UNITY_ID/', $LAST->log);
+$extra = preg_grep('/\\bAUTHORIZED VALUE|\\bVALUE AUTHORIZED|SELECT ID, AUTHORIZED|RECIPIENTS IS NOT NULL|SELECT REPORT_ID, UNITY_ID/', $LAST->log);
 t('N-reads', !$extra && !$LOOKUPS, 'the access list, the settings, the reviewers and the recipients are not even read for a non-admin');
 says('A-all', 'smith', 'both-a', 'title, owner (smithers), reviewer (John Smith), access list (Jane Smith), email recipient (smith@x.org), SQL (SMITHSON)');
 
@@ -312,11 +324,16 @@ t('C-off', array_filter($a['rows'], function ($x) { return $x !== null; }) === a
   'without &why=1 no row carries reasons; the list and its order are the same (' . count($a['rows']) . ' rows)');
 t('C-cost', count($logB) - count($logA) === 4 && count($LOOKUPS) === 1, (count($logB) - count($logA)) . ' more reads and ' . count($LOOKUPS) . ' directory lookup for the whole list');
 search('select', true); t('C-nolookup', !$LOOKUPS, 'no directory lookup when nobody\'s name matched');
-foreach (array('tags' => '/SELECT REPORT_ID, TAG/', 'settings' => '/SELECT ID, AUTHORIZED/', 'recipients' => '/RECIPIENTS IS NOT NULL/', 'reviewers' => '/SELECT REPORT_ID, UNITY_ID/') as $k => $rx) {
+foreach (array('tags' => '/SELECT REPORT_ID, TAG/', 'settings' => '/VALUE AUTHORIZED|SELECT ID, AUTHORIZED/', 'recipients' => '/RECIPIENTS IS NOT NULL/', 'reviewers' => '/SELECT REPORT_ID, UNITY_ID/') as $k => $rx) {
     $GLOBALS['errlog'] = ini_set('error_log', sys_get_temp_dir() . '/pnb_whymatch_err.txt'); ini_set('log_errors', '1');
     try { $x = search('smith', true, true, 100, $rx); $ok = array_keys($x['rows']) === array_keys($a['rows']); $d = count($x['rows']) . ' rows still listed'; }
     catch (Throwable $e) { $ok = false; $d = 'the search failed: ' . $e->getMessage(); }
     t('C-fail-' . $k, $ok, 'a read of the ' . $k . ' that fails leaves its reason out: ' . $d);
+}
+// (2026-12-16, homefast4) ...and Oracle refusing to write the settings as one text, or a list too long for its row: read the plain way, every reason stays
+foreach (array('smith' => 3, 'longtail' => 2) as $term => $n) {
+    $x = search($term); try { $y = search($term, true, true, 100, '/JSON_ARRAYAGG/'); } catch (Throwable $e) { $y = array('rows' => $e->getMessage()); }
+    t('C-refused-' . $term, $x === $y && count($x['rows']) >= $n, 'the same reasons for ' . count($x['rows']) . ' reports');
 }
 @unlink(sys_get_temp_dir() . '/pnb_whymatch_err.txt');
 $m = search('select', true, true, 3);

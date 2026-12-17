@@ -27,7 +27,11 @@ def pick(f):
     return p if p and os.path.isfile(p) else os.path.join(APP, f)
 MUT = [   # (what is broken, from, to), all in get_server_reports.php
  ('a non-admin told of the owner', "    if (!$open) return $why;\n", ""),
- ('a non-admin\'s rows read in full', "    if ($open) {\n        $read(\"SELECT ID, AUTHORIZED, STATE_DATA", "    if (true) {\n        $read(\"SELECT ID, AUTHORIZED, STATE_DATA"),
+ ('a non-admin\'s rows read in full', "    if ($open) {\n        // (2026-12-16, homefast4)", "    if (true) {\n        // (2026-12-16, homefast4)"),
+ ('a long list of recipients cut short', "foreach (penumbraClobTextRows($mail, 'PENUMBRA_SCHEDULED_TASKS', array('RECIPIENTS')) as $x)", "foreach ($mail as $x)"),
+ ('the recipients of another report', "$f[intval($x['RID'])]['RECIPIENTS'][]", "$f[intval($x['ID'])]['RECIPIENTS'][]"),
+ ('the access list left out', "                $f[$id]['AUTHORIZED'] = (string)$x['AUTHORIZED'];\n", ""),
+ ('the settings left out', "                $f[$id]['STATE_DATA'] = (string)$x['STATE_DATA'];\n", ""),
  ('the first tag only', "if (penumbraWhyWord($t, $term) !== null) $tags[] = $t; }", "if (!$tags && penumbraWhyWord($t, $term) !== null) $tags[] = $t; }"),
  ('the whole access list', "        if (penumbraWhyWord($e, $term) === null) continue;\n", ""),
  ('the address for a name that matched', "if ($name !== '' && penumbraWhyWord($name, $term) !== null) $e = $name;\n            else if", "if"),

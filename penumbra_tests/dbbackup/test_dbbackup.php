@@ -6,7 +6,10 @@
  *                       fake clock in a scratch folder (section 2): one-go sets,
  *                       sets spread over cycles, pause, retention, the disk guard,
  *                       the lock, abandoned sets, failing tables, a table whose
- *                       columns change between cycles, the runner's cycle cap
+ *                       columns change between cycles, the runner's cycle cap,
+ *                       emoji on and around every slice edge, a sliced read refused
+ *                       part way, files cut short on disk (bkwhole, 2026-12-16), how the tables
+ *                       are built saved with the rows (dbrestore, 2026-12-16)
  *   penumbra_maintenance.php  the registry entry (section 3)
  *
  *   php -n test_dbbackup.php <app folder>
@@ -98,22 +101,31 @@ eq(json_decode($line, true)[1], "Ünïcödé ✓", 'unicode round-trips');
 echo "1e2. CLOBs as text slices\n";
 $fp = db_backup_fetch_plan($cp['columns'], array('name' => 'ID', 'kind' => 'n'), 2);
 eq(array_map(function ($s) { return $s['expr']; }, $fp['select']),
-   array('"ID"', '"TS"', 'DBMS_LOB.SUBSTR("BODY", 1330, 1)', 'DBMS_LOB.SUBSTR("BODY", 1330, 1331)', 'DBMS_LOB.GETLENGTH("BODY")', 'DBMS_LOB.SUBSTR("BODY", 2, 1330)', '"PIC"', 'RAWTOHEX("H")', '"V"'),
-   'keyed: the CLOB becomes slices + GETLENGTH + a 2-unit window across each slice edge; the BLOB and the rest stay as they were');
-ok(strpos(json_encode($fp['select']), 'LENGTHC') === false, 'no LENGTHC: Oracle refuses it on a CLOB (ORA-00932, live 2026-10-12)');
-eq(array($fp['sliced'], $fp['max_chars']), array(true, 2660), 'sliced, 2 x 1330 units inline');
+   array('"ID"', '"TS"', 'DBMS_LOB.SUBSTR("BODY", 1330, 1)', 'CASE WHEN LENGTH2(DBMS_LOB.SUBSTR("BODY", 1330, 1)) = 1330 THEN DBMS_LOB.SUBSTR("BODY", 1330, 1331) END', 'DBMS_LOB.GETLENGTH("BODY")', '"PIC"', 'RAWTOHEX("H")', '"V"'),
+   'keyed: the CLOB becomes slices + GETLENGTH, the second slice only asked for when the first came back full; the BLOB and the rest stay as they were');
+$fp8 = db_backup_fetch_plan($cp['columns'], array('name' => 'ID', 'kind' => 'n'));
+$sl = array_map(function ($i) use ($fp8) { return $fp8['select'][$i]['expr']; }, $fp8['map'][2]['i']);
+$chain = count($sl) === 8 && $sl[0] === 'DBMS_LOB.SUBSTR("BODY", 1330, 1)';
+for ($s = 1; $s < count($sl); $s++) $chain = $chain && $sl[$s] === 'CASE WHEN LENGTH2(' . $sl[$s - 1] . ') = 1330 THEN DBMS_LOB.SUBSTR("BODY", 1330, ' . ($s * 1330 + 1) . ') END';
+ok($chain, '8 slices by default, each behind the very slice before it: none but the first is asked for outright (a slice that starts inside an emoji fails the statement, ORA-22831)');
+$allx = implode(' ', array_map(function ($s) { return $s['expr']; }, $fp8['select']));
+ok(strpos($allx, 'LENGTHC') === false && !preg_match('/(?<!GET)LENGTH[0-9A-Z]?\("/', $allx), 'lengths are asked of a slice, never of the CLOB: Oracle refuses LENGTHC on a CLOB (ORA-00932, live 2026-10-12)');
+eq(array($fp['sliced'], $fp['max_chars'], $fp8['max_chars']), array(true, 2660, 10640), 'sliced, 2 x 1330 units inline (8 x 1330 by default)');
 $fp0 = db_backup_fetch_plan($cp['columns'], null);
 eq(array($fp0['sliced'], count($fp0['select'])), array(false, 6), 'no key: never sliced (a long value could not be fetched back)');
-$dec = function ($len, $win, $s1 = null, $s2 = null) use ($fp) { return db_backup_decode_row(array('1', 'ts', $s1, $s2, $len, $win, 'P', 'H', 'V'), $fp); };
-eq($dec('5', null, 'ab', 'cde'), array(array('1', 'ts', 'abcde', 'P', 'H', 'V'), array()), 'slices joined, other columns in plan order');
-eq($dec(null, null), array(array('1', 'ts', null, 'P', 'H', 'V'), array()), 'GETLENGTH NULL = a NULL CLOB');
-eq($dec('0', null), array(array('1', 'ts', '', 'P', 'H', 'V'), array()), 'GETLENGTH 0 = an empty CLOB');
-eq($dec('2661', null, 'x', 'y')[1], array('BODY'), 'longer than the slices: fetched whole');
-eq($dec('4', null, "\u{e9}\u{e9}", "\u{e9}\u{e9}")[0][2], "\u{e9}\u{e9}\u{e9}\u{e9}", 'multibyte text: counted in units, not bytes');
-eq($dec('4', 'b' . "\u{1F600}", "ab\u{1F600}", null)[0][2], "ab\u{1F600}", 'an emoji inside a slice: 2 units, joined as is (no refetch)');
-eq($dec('1332', "\u{1F600}", str_repeat('a', 1329) . "\u{FFFD}", "\u{FFFD}b")[1], array('BODY'), 'an emoji SPLIT by the edge: the window is one whole emoji -> fetched whole');
-eq($dec('6', null, 'ab', 'cd')[1], array('BODY'), 'joined text shorter than GETLENGTH says: fetched whole, never written short');
-eq($dec('3', null, "a\u{1F600}", null)[1], array(), 'GETLENGTH counts an emoji as 2: "a"+emoji = 3 units, joined');
+$dec = function ($len, $s1 = null, $s2 = null) use ($fp) { return db_backup_decode_row(array('1', 'ts', $s1, $s2, $len, 'P', 'H', 'V'), $fp); };
+eq($dec('5', 'ab', 'cde'), array(array('1', 'ts', 'abcde', 'P', 'H', 'V'), array()), 'slices joined, other columns in plan order');
+eq($dec(null), array(array('1', 'ts', null, 'P', 'H', 'V'), array()), 'GETLENGTH NULL = a NULL CLOB');
+eq($dec('0'), array(array('1', 'ts', '', 'P', 'H', 'V'), array()), 'GETLENGTH 0 = an empty CLOB');
+eq($dec('2661', 'x', 'y')[1], array('BODY'), 'longer than the slices: fetched whole');
+eq($dec('4', "\u{e9}\u{e9}", "\u{e9}\u{e9}")[0][2], "\u{e9}\u{e9}\u{e9}\u{e9}", 'multibyte text: counted in units, not bytes');
+eq($dec('4', "ab\u{1F600}")[0][2], "ab\u{1F600}", 'an emoji inside a slice: 2 units, joined as is (no refetch)');
+eq($dec('1332', str_repeat('a', 1329)), array(array('1', 'ts', null, 'P', 'H', 'V'), array('BODY')), 'an emoji SPLIT by the edge: the slice is a unit short, the next was never asked for -> fetched whole, never written short');
+eq($dec('6', 'ab', 'cd')[1], array('BODY'), 'joined text shorter than GETLENGTH says: fetched whole, never written short');
+eq($dec('3', "a\u{1F600}")[1], array(), 'GETLENGTH counts an emoji as 2: "a"+emoji = 3 units, joined');
+eq($dec('1332', str_repeat('a', 1329) . "\u{FFFD}", "\u{FFFD}b")[1], array('BODY'), 'two halves written as U+FFFD at an edge: the count fits, still fetched whole');
+eq(array($dec('3', "a\u{FFFD}", 'b')[1], $dec('3', 'a', "\u{FFFD}b")[1]), array(array('BODY'), array('BODY')), '... on either side of the edge');
+eq($dec('4', "\u{FFFD}a", "b\u{FFFD}"), array(array('1', 'ts', "\u{FFFD}ab\u{FFFD}", 'P', 'H', 'V'), array()), 'a U+FFFD anywhere else is the text\'s own: joined');
 eq(db_backup_prefetch_rows(array_fill(0, 3, 1)), 500, 'a narrow statement prefetches 500 rows');
 eq(db_backup_prefetch_rows(array_fill(0, 40, 1)), 104, 'a wide sliced one fewer (client buffer ~16 MB)');
 eq(db_backup_prefetch_rows(array_fill(0, 4000, 1)), 20, 'never under 20');
@@ -123,6 +135,7 @@ eq(db_backup_set_name(mktime(1, 30, 0, 10, 13, 2026)), '2026-10-13_0130', 'set f
 ok(db_backup_set_name_ok('2026-10-13_0130') && !db_backup_set_name_ok('..') && !db_backup_set_name_ok('2026-10-13_0130x') && !db_backup_set_name_ok('C:\\Windows'), 'only YYYY-MM-DD_HHMM is a set folder');
 eq(db_backup_part_file('PENUMBRA_AUDIT', 3), 'PENUMBRA_AUDIT.0003.jsonl.gz', 'part file name');
 ok(db_backup_file_ok('PENUMBRA_AUDIT.0003.jsonl.gz') && db_backup_file_ok('manifest.json') && db_backup_file_ok('PENUMBRA_A.0001.jsonl.gz.tmp'), 'the job\'s own files are recognised');
+ok(db_backup_file_ok('definitions.sql') && db_backup_file_ok('definitions.sql.tmp') && !db_backup_file_ok('definitions.sql.bak') && !db_backup_file_ok('x.sql'), '... how the tables are built as well');
 ok(!db_backup_file_ok('notes.txt') && !db_backup_file_ok('..\\PENUMBRA_A.0001.jsonl.gz') && !db_backup_file_ok('PENUMBRA_A.0001.jsonl.gz.bak') && !db_backup_file_ok('x/manifest.json'), 'anything else is never deleted');
 eq(db_backup_deadline(1000.0, 150, null), 1150.0, 'CLI: the budget alone');
 eq(db_backup_deadline(1000.0, 150, 900.0), 1150.0, 'early in the cycle: the budget');
@@ -159,6 +172,8 @@ eq(db_backup_freshness(null, $now, false)['status'], 'off', 'not scheduled -> of
 $lt = array('finished_ts' => $now - 3 * 3600, 'set' => 'S', 'tables' => 21, 'rows' => 1234567, 'bytes' => 3 * 1048576);
 $f = db_backup_freshness($lt, $now, true);
 eq(array($f['status'], $f['detail']), array('ok', 'last complete 3h ago - set S: 21 tables, 1,234,567 rows, 3.0 MB'), 'fresh set -> ok with the numbers');
+eq(db_backup_freshness($lt + array('files' => 24, 'read_back' => 24), $now, true)['detail'], 'last complete 3h ago - set S: 21 tables, 1,234,567 rows, 3.0 MB, every file read back', 'a set whose files were all read back says so');
+eq(array_map(function ($x) use ($lt, $now) { return strpos(db_backup_freshness($lt + $x, $now, true)['detail'], 'read back') !== false; }, array(array('files' => 24, 'read_back' => 23), array('files' => 0, 'read_back' => 0), array('files' => 24))), array(false, false, false), 'one that was not, or an older set that does not say, makes no such claim');
 eq(db_backup_freshness(array('finished_ts' => $now - 37 * 3600) + $lt, $now, true)['status'], 'stale', 'over 36 h -> stale');
 eq(db_backup_freshness(array('finished_ts' => $now - 37 * 3600) + $lt, $now, false)['status'], 'ok', 'a manual-only job is never stale');
 $w = db_backup_checks(array('tables' => array('PENUMBRA_X' => array('skipped_columns' => array('X' => 'XMLTYPE'), 'lossy' => 2))), 4 * 1048576, 1048576);
@@ -186,35 +201,59 @@ class FakeDb {
         if (strpos($sql, 'FROM ALL_CONSTRAINTS') !== false) { return array_map(function ($c) { return array('COLUMN_NAME' => $c); }, $this->t[$b[':t']]['pk']); }
         throw new Exception('fake: unexpected dictionary SQL ' . $sql);
     }
-    public $refuseSlices = false; public $prefetches = array(); public $values = 0;
-    /** A CLOB as Oracle counts it: UTF-16 units; a character past U+FFFF is two (a surrogate pair). */
+    public $refuseSlices = false; public $refuseAt = 0; public $refuseWhole = false; public $halves = 'live'; public $prefetches = array(); public $values = 0;
+    /** The length of a CLOB (or a slice) as Oracle counts it: UTF-16 units, so a character past U+FFFF is two. */
     static function units($s) {
-        $u = array();
-        foreach (preg_split('//u', (string)$s, -1, PREG_SPLIT_NO_EMPTY) as $ch) {
-            $cp = (strlen($ch) === 4) ? 0x10000 : 0;
-            if ($cp) { $u[] = array($ch, 'hi'); $u[] = array($ch, 'lo'); } else { $u[] = array($ch, 'bmp'); }
-        }
-        return $u;
+        return preg_match('/[^\x00-\x7F]/', $s) ? preg_match_all('/./su', $s) + preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $s) : strlen($s);
     }
-    /** DBMS_LOB.SUBSTR(c, amount, offset) in UTF-16 units; half a surrogate pair comes out as U+FFFD (what a split does to the text). */
-    static function lobSubstr($s, $amount, $offset) {
-        $u = self::units($s);
-        $part = array_slice($u, $offset - 1, $amount);
-        if (!$part) return null;   // past the end: NULL, like Oracle
-        $out = '';
-        for ($i = 0; $i < count($part); $i++) {
-            if ($part[$i][1] === 'bmp') { $out .= $part[$i][0]; continue; }
-            if ($part[$i][1] === 'hi' && isset($part[$i + 1]) && $part[$i + 1][1] === 'lo') { $out .= $part[$i][0]; $i++; continue; }
-            $out .= "\u{FFFD}";
+    /**
+     * DBMS_LOB.SUBSTR(c, amount, offset) in UTF-16 units, as the live database does it (measured 2026-12-16): a slice
+     * that ends inside an emoji leaves the half out, one that STARTS inside an emoji fails the statement. $halves
+     * 'fffd' = a database that writes U+FFFD for half an emoji instead, at either end.
+     */
+    static function lobSubstr($s, $amount, $offset, $halves = 'live') {
+        if (!preg_match('/[^\x00-\x7F]/', $s)) { $r = (string)substr($s, $offset - 1, $amount); return $r === '' ? null : $r; }
+        $out = ''; $at = 1; $end = $offset + $amount;
+        foreach (preg_split('//u', $s, -1, PREG_SPLIT_NO_EMPTY) as $ch) {
+            $w = strlen($ch) === 4 ? 2 : 1; $in = max(0, min($at + $w, $end) - max($at, $offset));
+            if ($in === $w) $out .= $ch;
+            elseif ($in && $halves === 'fffd') $out .= "\u{FFFD}";
+            elseif ($in && $at < $offset) throw new Exception('ORA-22831: Offset or offset+amount does not land on character boundary (fake, as live)');
+            $at += $w;
+            if ($at >= $end) break;
         }
+        return $out === '' ? null : $out;   // past the end: NULL, like Oracle
+    }
+    /** A select list into its items: commas outside brackets and quotes. */
+    static function items($list) {
+        $out = array(); $cur = ''; $depth = 0; $q = false;
+        for ($i = 0, $n = strlen($list); $i < $n; $i++) {
+            $c = $list[$i];
+            if ($c === '"') $q = !$q; elseif (!$q && $c === '(') $depth++; elseif (!$q && $c === ')') $depth--;
+            if ($c === ',' && !$q && $depth === 0) { $out[] = trim($cur); $cur = ''; } else $cur .= $c;
+        }
+        $out[] = trim($cur);
         return $out;
+    }
+    /** One select item; anything the job has no business sending is an error. */
+    static function expr($e) {
+        if (preg_match('/^"([^"]+)"$/', $e, $m)) return array('col', $m[1]);
+        if (preg_match('/^RAWTOHEX\("([^"]+)"\)$/', $e, $m)) return array('raw', $m[1]);
+        if (preg_match('/^DBMS_LOB\.GETLENGTH\("([^"]+)"\)$/', $e, $m)) return array('getlength', $m[1]);
+        if (preg_match('/^DBMS_LOB\.SUBSTR\("([^"]+)", (\d+), (\d+)\)$/', $e, $m)) return array('substr', $m[1], (int)$m[2], (int)$m[3]);
+        if (preg_match('/^CASE WHEN LENGTH2\((.+)\) (=|>=) (\d+) THEN (DBMS_LOB\.SUBSTR\("[^"]+", \d+, \d+\)) END$/', $e, $m)) {
+            $g = self::expr($m[1]);
+            if ($g[0] === 'col') throw new Exception('ORA-00932: inconsistent datatypes: expected NUMBER got CLOB (fake, as live)');
+            return array('case', '', $g, $m[2], (int)$m[3], self::expr($m[4]));
+        }
+        throw new Exception('fake: unexpected expression ' . $e);
     }
     function cell($tn, array $r, $e) {
         list($kind, $c) = $e;
         $v = array_key_exists($c, $r) ? $r[$c] : null;
-        if ($kind === 'substr') return $v === null ? null : self::lobSubstr($v, $e[2], $e[3]);
-        if ($kind === 'getlength') return $v === null ? null : (string)count(self::units($v));
-        if ($kind === 'lengthc') return ($v === null || $v === '') ? ($v === null ? null : '0') : (string)count(preg_split('//u', $v, -1, PREG_SPLIT_NO_EMPTY));
+        if ($kind === 'substr') return $v === null ? null : self::lobSubstr($v, $e[2], $e[3], $this->halves);
+        if ($kind === 'getlength') return $v === null ? null : (string)self::units($v);
+        if ($kind === 'case') { $g = $this->cell($tn, $r, $e[2]); $n = $g === null ? -1 : self::units($g); return ($n !== -1 && ($e[3] === '=' ? $n === $e[4] : $n >= $e[4])) ? $this->cell($tn, $r, $e[5]) : null; }
         if ($kind === 'raw') return $v === null ? null : strtoupper(bin2hex($v));
         return $v;
     }
@@ -224,17 +263,9 @@ class FakeDb {
         if (!preg_match('/^SELECT (.*) FROM "NC_REPORTING"\."([A-Z0-9_]+)"( WHERE "(\w+)" > (TO_NUMBER\(:k\)|:k))?( ORDER BY "(\w+)")?$/', $sql, $m)) throw new Exception('fake: unexpected SQL ' . $sql);
         $tn = $m[2];
         if (isset($this->fail[$tn])) throw new Exception('ORA-00942: table or view does not exist (fake)');
-        if (strpos($m[1], 'LENGTHC(') !== false) throw new Exception('ORA-00932: inconsistent datatypes: expected NUMBER got CLOB (fake, as live)');
         if ($this->refuseSlices && strpos($m[1], 'DBMS_LOB') !== false) throw new Exception('ORA-00904: invalid identifier (fake)');
-        preg_match_all('/DBMS_LOB\.SUBSTR\("([^"]+)", (\d+), (\d+)\)|DBMS_LOB\.GETLENGTH\("([^"]+)"\)|LENGTHC\("([^"]+)"\)|RAWTOHEX\("([^"]+)"\)|"([^"]+)"/', $m[1], $em, PREG_SET_ORDER);
-        $exprs = array();
-        foreach ($em as $x) {
-            if (!empty($x[1]))      $exprs[] = array('substr', $x[1], (int)$x[2], (int)$x[3]);
-            elseif (!empty($x[4]))  $exprs[] = array('getlength', $x[4]);
-            elseif (!empty($x[5]))  $exprs[] = array('lengthc', $x[5]);
-            elseif (!empty($x[6]))  $exprs[] = array('raw', $x[6]);
-            else                    $exprs[] = array('col', $x[7]);
-        }
+        $exprs = array_map(array('FakeDb', 'expr'), self::items($m[1]));
+        $sliced = strpos($m[1], 'DBMS_LOB') !== false; $no = 0;
         $rows = $this->t[$tn]['rows'];
         $order = isset($m[7]) ? $m[7] : null;
         if ($order) usort($rows, function ($x, $y) use ($order) { return is_numeric($x[$order]) ? $x[$order] <=> $y[$order] : strcmp($x[$order], $y[$order]); });
@@ -244,6 +275,7 @@ class FakeDb {
                 if ($m[5] === ':k' ? strcmp((string)$kv, $b[':k']) <= 0 : (float)$kv <= (float)$b[':k']) continue;
             }
             $this->clock += $this->perRow;
+            if ($sliced ? ++$no === $this->refuseAt : $this->refuseWhole) throw new Exception('ORA-22922: nonexistent LOB value (fake)');
             $out = array();
             foreach ($exprs as $e) $out[] = $this->cell($tn, $r, $e);
             yield $out;
@@ -485,30 +517,173 @@ $hard = array(
     '7' => "\u{1F600} smile",                                        // an emoji, no edge
     '8' => str_repeat('z', 10640),                                   // exactly 8 slices
     '9' => "{\"a\":\"line1\\nline2\"}\n\t \u{2713}",
+    '10' => str_repeat('c', 10639) . "\u{1F600}",                    // an emoji split by the END of the last slice
+    '11' => str_repeat("\u{1F600}", 2000),                           // nothing but emoji, none split ...
+    '12' => 'x' . str_repeat("\u{1F600}", 2000),                     // ... and every edge inside one
 );
-foreach (array(false, true) as $refuse) {
-    $d = scratch('k' . (int)$refuse); $clock = (float)mktime(1, 30, 0, 10, 13, 2026);
+// An emoji just before, on and just after every one of the seven edges. The 'S' in front of the second column moves each by one.
+for ($e = 1; $e <= 7; $e++) foreach (array(-2, -1, 0, 1, 2) as $at) $hard[(string)(100 + 10 * $e + $at + 2)] = str_repeat('a', $e * 1330 + $at - 1) . "\u{1F600}" . str_repeat('b', 40);
+foreach (array(array(false, 'live'), array(false, 'fffd'), array(true, 'live')) as list($refuse, $halves)) {
+    $d = scratch('k' . (int)$refuse . $halves); $clock = (float)mktime(1, 30, 0, 10, 13, 2026);
     $fx = array('PENUMBRA_AUDIT' => array('pk' => array('ID'), 'len' => 1,
         'cols' => array(col('ID', 'NUMBER', 'N'), col('AFTER', 'CLOB'), col('SOURCE_DATA', 'CLOB')), 'rows' => array()));
     foreach ($hard as $id => $v) $fx['PENUMBRA_AUDIT']['rows'][] = array('ID' => (string)$id, 'AFTER' => $v, 'SOURCE_DATA' => $v === null ? 'x' : 'S' . $v);
-    $db = new FakeDb($fx, $clock, 0.001); $db->refuseSlices = $refuse;
+    $db = new FakeDb($fx, $clock, 0.001); $db->refuseSlices = $refuse; $db->halves = $halves;
     $code = runjob($d, $db, $clock, array(), array('unlimited' => true));
     $ss = sets($d); $m = $ss[0]['manifest'];
-    $got = array(); foreach (read_table($ss[0]['dir'], $m, 'PENUMBRA_AUDIT') as $r) $got[$r['ID']] = $r['AFTER'];
-    $want = $hard; ksort($want);
+    $got = array(); $got2 = array(); foreach (read_table($ss[0]['dir'], $m, 'PENUMBRA_AUDIT') as $r) { $got[$r['ID']] = $r['AFTER']; $got2[$r['ID']] = $r['SOURCE_DATA']; }
+    $want = $hard; ksort($want); $want2 = array_map(function ($v) { return $v === null ? 'x' : 'S' . $v; }, $want);
     if (!$refuse) {
-        eq($code, 0, 'exit 0');
-        ok($got === $want, 'every CLOB value byte-exact: NULL, empty, multibyte across an edge, an emoji ON an edge, longer than the slices, exactly 8 slices');
-        ok(strpos($db->queries[0], 'DBMS_LOB.SUBSTR("AFTER", 1330, 9311)') !== false && strpos($db->queries[0], 'DBMS_LOB.SUBSTR("SOURCE_DATA", 2, 9310)') !== false, 'read as 8 slices + GETLENGTH + 7 edge windows per CLOB');
-        ok($db->prefetches[0] < 500 && $db->prefetches[0] >= 20, 'with a smaller prefetch (' . $db->prefetches[0] . ' rows)');
-        eq($db->values, 4, 'only the 4 values that need it are fetched whole: #5 AFTER (emoji split by the edge), #6 both columns (too long), #8 SOURCE_DATA (one unit past 8 slices); unsplit emoji are joined');
-        eq($m['tables']['PENUMBRA_AUDIT']['refetched'], 4, 'the manifest counts them');
+        eq(array($code, isset($m['tables']['PENUMBRA_AUDIT']['slice_fallback']), count($db->queries)), array(0, false, 1), ($halves === 'live' ? 'as the live database does it' : 'a database that writes half an emoji as U+FFFD') . ': exit 0, one statement, never refused');
+        ok($got === $want && $got2 === $want2, 'every CLOB value byte-exact: NULL, empty, multibyte across an edge, an emoji before, on and after each of the 7 edges, nothing but emoji, longer than the slices, exactly 8 slices');
+        ok(strpos($db->queries[0], ' = 1330 THEN DBMS_LOB.SUBSTR("AFTER", 1330, 9311) END') !== false && substr_count($db->queries[0], 'DBMS_LOB.GETLENGTH(') === 2, 'read as 8 slices + GETLENGTH per CLOB');
+        ok($db->prefetches[0] < 500 && $db->prefetches[0] >= 200, 'with a smaller prefetch (' . $db->prefetches[0] . ' rows)');
+        eq($db->values, 22, 'only the 22 values that need it are fetched whole: in each column 7 + 2 split by an edge (the last one by the end of the 8 slices, so too long) and one of 12,000; SOURCE_DATA one unit past 8 slices; the emoji-only text in the column where an edge splits it');
+        eq($m['tables']['PENUMBRA_AUDIT']['refetched'], 22, 'the manifest counts them');
         eq(db_backup_verify_set($ss[0]['dir']), array(), 'verify passes');
     } else {
         ok($got === $want, 'the database refuses the sliced statement: the same rows, byte-exact, read the plain way');
         ok(!empty($m['tables']['PENUMBRA_AUDIT']['slice_fallback']) && strpos($LASTLOG, 'reading its CLOBs whole') !== false, 'the fallback is logged and recorded');
         eq($db->values, 0, 'no per-value fetches on the plain path');
     }
+    rmtree($d);
+}
+
+// 2l. a sliced read the database refuses part way through
+echo "2l. refused part way\n";
+$d = scratch('l'); $clock = (float)mktime(1, 30, 0, 10, 13, 2026); $db = new FakeDb(fixture(50), $clock, 0.01); $db->refuseAt = 31; $AUDITED = array();
+$code = runjob($d, $db, $clock, array(), array('unlimited' => true));
+$ss = sets($d); $m = $ss[0]['manifest']; $a = $m['tables']['PENUMBRA_AUDIT'];
+$rows = read_table($ss[0]['dir'], $m, 'PENUMBRA_AUDIT'); $fx = fixture(50);
+eq(array($code, $m['status'], $a['status'], $a['attempts']), array(0, 'complete', 'done', 1), 'row 31 refused: the table is still taken, at the first try');
+ok($rows === $fx['PENUMBRA_AUDIT']['rows'], 'all 50 rows, each once, in order, as they are in the database');
+$qa = array_values(array_filter($db->queries, function ($q) { return strpos($q, 'PENUMBRA_AUDIT') !== false; }));
+eq(array(count($qa), isset($qa[1]) ? $qa[1] : ''), array(2, 'SELECT "ID", "ACTION", "AFTER", "TS" FROM "NC_REPORTING"."PENUMBRA_AUDIT" WHERE "ID" > TO_NUMBER(:k) ORDER BY "ID"'), 'the rest read the plain way, from after the last row written');
+eq(array(count($a['parts']), $a['parts'][0]['after'], $a['parts'][0]['last_key'], $a['parts'][0]['rows']), array(1, null, '50', 50), 'one part, its own start and end');
+ok(strpos($a['slice_fallback'], 'ORA-22922') !== false && strpos($LASTLOG, 'PENUMBRA_AUDIT: sliced read refused after 30 rows (ORA-22922') !== false && strpos($LASTLOG, 'reading its CLOBs whole from there') !== false, 'recorded and logged, with the row it got to');
+eq(db_backup_verify_set($ss[0]['dir']), array(), 'verify passes');
+rmtree($d);
+$d = scratch('l2'); $clock = (float)mktime(1, 30, 0, 10, 13, 2026); $db = new FakeDb(fixture(5000), $clock, 0.02);
+runjob($d, $db, $clock, array('budget_secs' => 30)); $clock += 300; $db->refuseAt = 701;      // in the second cycle's part
+for ($i = 0; $i < 6; $i++) { $m = sets($d)[0]['manifest']; if ($m['status'] !== 'in_progress') break; runjob($d, $db, $clock, array('budget_secs' => 30)); $clock += 300; $db->refuseAt = 0; }
+$m = sets($d)[0]['manifest']; $a = $m['tables']['PENUMBRA_AUDIT'];
+$ids = array_map('intval', array_column(read_table(sets($d)[0]['dir'], $m, 'PENUMBRA_AUDIT'), 'ID'));
+eq(array($m['status'], $ids === range(1, 5000), !empty($a['slice_fallback'])), array('complete', true, true), 'refused inside a later cycle\'s part: 5000 rows, each once, in order');
+eq($a['parts'][1]['after'], $a['parts'][0]['last_key'], 'that part still says where it started');
+$last = end($db->queries);
+ok(strpos($last, 'DBMS_LOB.SUBSTR("AFTER"') !== false, 'and the next part is read in slices again');
+rmtree($d);
+$d = scratch('l3'); $clock = (float)mktime(1, 30, 0, 10, 13, 2026);
+$db = new FakeDb(array('PENUMBRA_TAGS' => array('pk' => array('CODE'), 'len' => 5, 'cols' => array(col('CODE', 'VARCHAR2', 'N'), col('NOTE', 'CLOB')),
+    'rows' => array(array('CODE' => 'b', 'NOTE' => 'two'), array('CODE' => 'a', 'NOTE' => 'one'), array('CODE' => 'C', 'NOTE' => null), array('CODE' => 'd', 'NOTE' => 'four')))), $clock, 0.01);
+$db->refuseAt = 3;
+runjob($d, $db, $clock, array(), array('unlimited' => true)); $m = sets($d)[0]['manifest'];
+eq(array_column(read_table(sets($d)[0]['dir'], $m, 'PENUMBRA_TAGS'), 'NOTE', 'CODE'), array('C' => null, 'a' => 'one', 'b' => 'two', 'd' => 'four'), 'a text key carries on the same way');
+rmtree($d);
+$d = scratch('l4'); $clock = (float)mktime(1, 30, 0, 10, 13, 2026); $db = new FakeDb(fixture(50), $clock, 0.01); $db->refuseAt = 31; $db->refuseWhole = true;
+runjob($d, $db, $clock, array(), array('unlimited' => true)); $m = sets($d)[0]['manifest']; $a = $m['tables']['PENUMBRA_AUDIT'];
+eq(array($a['status'], $a['rows'], count($a['parts']), count(glob(sets($d)[0]['dir'] . '/PENUMBRA_AUDIT*'))), array('error', 0, 0, 0), 'refused both ways: an error, as before, and nothing half taken is left');
+rmtree($d);
+
+// 2m. every file is read back before it counts
+echo "2m. read back\n";
+$d = scratch('m'); $clock = (float)mktime(1, 30, 0, 10, 13, 2026); $db = new FakeDb(fixture(), $clock, 0.01);
+runjob($d, $db, $clock, array(), array('unlimited' => true)); $m = sets($d)[0]['manifest'];
+$lt = json_decode((string)@file_get_contents($d . '/state/db_backup_latest.json'), true);
+eq(array($lt['files'], $lt['read_back'], $m['tables']['PENUMBRA_AUDIT']['parts'][0]['read_back']), array(4, 4, true), 'all 4 files read back, in the manifest and in the Health hub\'s summary');
+ok(strpos($LASTLOG, 'reading, every file read back') !== false, 'the log says so');
+ok(substr(db_backup_freshness($lt, (int)$clock + 60, true)['detail'], -22) === ', every file read back', 'and the hub\'s line');
+$whole = sets($d)[0]['dir'] . '/PENUMBRA_AUDIT.0001.jsonl.gz';
+$try = function ($p, $n) { try { db_backup_check_part($p, $n); return ''; } catch (Throwable $e) { return $e->getMessage(); } };
+eq($try($whole, 30), '', 'a whole file with the rows that were written passes');
+eq($try($whole, 31), 'PENUMBRA_AUDIT.0001.jsonl.gz holds 30 rows, 31 were written', 'one with another number of rows does not');
+file_put_contents($d . '/cut.gz', substr(file_get_contents($whole), 0, (int)(filesize($whole) / 2)));
+ok($try($d . '/cut.gz', 30) !== '', 'nor one cut short');
+rmtree($d);
+// A disk that fills up on the last flush: the finished file is cut in half before the job looks at it.
+$cutter = function ($dir, $table, &$clock, &$times) { return function () use ($dir, $table, &$clock, &$times) {
+    foreach (glob($dir . '/bk/*/' . $table . '.0001.jsonl.gz.tmp') as $p) { clearstatcache(); $n = filesize($p); if ($times > 0 && $n > 40) { $times--; $f = fopen($p, 'r+'); ftruncate($f, (int)($n / 2)); fclose($f); } }
+    return $clock;
+}; };
+foreach (array(1, 99) as $times) {
+    $bad = $times; $d = scratch('m' . $times); $clock = (float)mktime(1, 30, 0, 10, 13, 2026); $db = new FakeDb(fixture(), $clock, 0.01);
+    $opts = array('unlimited' => true, 'clock' => $cutter($d, 'PENUMBRA_REPORTS', $clock, $bad));
+    $code = runjob($d, $db, $clock, array(), $opts); $m = sets($d)[0]['manifest']; $a = $m['tables']['PENUMBRA_REPORTS'];
+    eq(array($m['status'], $a['status'], count($a['parts']), glob(sets($d)[0]['dir'] . '/PENUMBRA_REPORTS*')), array('in_progress', 'error', 0, array()), 'a file cut short on disk is not taken: an error, the file dropped, the set stays open');
+    ok(strpos($a['error'], 'PENUMBRA_REPORTS.0001.jsonl.gz.tmp') !== false, 'the error names the file (' . $a['error'] . ')');
+    for ($i = 0; $i < 2; $i++) { $clock += 300; if (sets($d)[0]['status'] === 'in_progress') $code = runjob($d, $db, $clock, array(), $opts); }
+    $m = sets($d)[0]['manifest']; $a = $m['tables']['PENUMBRA_REPORTS'];
+    if ($times === 1) {
+        eq(array($code, $m['status'], $a['status'], $a['attempts'], $a['rows'], $a['error']), array(0, 'complete', 'done', 2, 3, null), 'the next cycle takes the table again: complete');
+        eq(db_backup_verify_set(sets($d)[0]['dir']), array(), 'verify passes');
+    } else {
+        eq(array($code, $m['status'], $a['status'], $a['attempts']), array(1, 'complete', 'failed', 3), 'cut short every time: failed after three tries, the set completes with exit 1');
+        $ck = penumbra_maintenance_checks_read('db_backup', $d . '/state');
+        ok($ck && strpos(implode(' ', $ck['warnings']), 'not backed up: PENUMBRA_REPORTS') !== false, 'and the hub names it');
+    }
+    rmtree($d);
+}
+
+// 2n. how the tables are built goes in with the rows (dbrestore, 2026-12-16)
+echo "2n. how the tables are built\n";
+/** The account that owns the tables: its dictionary, and DBMS_METADATA as it prints. */
+class FakeWriter {
+    public $gone = false; public $refuse = ''; public $asked = 0;
+    function plain($sql) { $this->asked++; if ($this->gone) throw new Exception('ORA-12170: TNS connect timeout (fake)'); }
+    function timeout($ms) {}
+    function close() {}
+    function all($sql, array $b = array()) {
+        $con = function ($n, $k, $t, $r = null, $rule = null) { return array('CONSTRAINT_NAME' => $n, 'CONSTRAINT_TYPE' => $k, 'TABLE_NAME' => $t, 'R_CONSTRAINT_NAME' => $r, 'DELETE_RULE' => $rule, 'INDEX_NAME' => $k === 'R' ? null : $n); };
+        $ix = function ($n, $t) { return array('OWNER' => 'NC_REPORTING', 'INDEX_NAME' => $n, 'TABLE_NAME' => $t); };
+        preg_match('/FROM (ALL_\w+)/', $sql, $m);
+        switch ($m[1]) {
+            case 'ALL_TABLES': return array_map(function ($t) { return array('TABLE_NAME' => $t); }, array('PENUMBRA_REPORTS', 'PENUMBRA_TAGS', 'PENUMBRA_THEMES', 'PENUMBRA_AUDIT', 'PENUMBRA_PEOPLE_STG'));
+            case 'ALL_CONSTRAINTS': return array($con('PK_R', 'P', 'PENUMBRA_REPORTS'), $con('FK_A', 'R', 'PENUMBRA_AUDIT', 'PK_R', 'SET NULL'), $con('FK_T', 'R', 'PENUMBRA_TAGS', 'PK_R', 'NO ACTION'), $con('FK_OUT', 'R', 'PENUMBRA_TAGS', 'PK_ELSEWHERE', 'CASCADE'));
+            case 'ALL_CONS_COLUMNS': return array(array('CONSTRAINT_NAME' => 'PK_R', 'COLUMN_NAME' => 'ID'), array('CONSTRAINT_NAME' => 'FK_A', 'COLUMN_NAME' => 'REPORT_ID'), array('CONSTRAINT_NAME' => 'FK_T', 'COLUMN_NAME' => 'RID'), array('CONSTRAINT_NAME' => 'FK_OUT', 'COLUMN_NAME' => 'X'));
+            case 'ALL_INDEXES': return strpos($sql, "UNIQUENESS = 'UNIQUE'") ? array($ix('PK_R', 'PENUMBRA_REPORTS'), $ix('UX_T', 'PENUMBRA_TAGS')) : array($ix('PK_R', 'PENUMBRA_REPORTS'), $ix('UX_T', 'PENUMBRA_TAGS'), $ix('IX_A', 'PENUMBRA_AUDIT'), $ix('IX_S', 'PENUMBRA_PEOPLE_STG'));
+            case 'ALL_IND_COLUMNS': return array(array('INDEX_NAME' => 'UX_T', 'COLUMN_NAME' => 'CODE'), array('INDEX_NAME' => 'UX_T', 'COLUMN_NAME' => 'RID'));
+            case 'ALL_TRIGGERS': return array(array('OWNER' => 'NC_REPORTING', 'TRIGGER_NAME' => 'TR_R', 'TABLE_NAME' => 'PENUMBRA_REPORTS'));
+            case 'ALL_TAB_COMMENTS': return array(array('TABLE_NAME' => 'PENUMBRA_REPORTS', 'COMMENTS' => "people's reports"));
+            case 'ALL_TAB_PRIVS': return array(array('TABLE_NAME' => 'PENUMBRA_REPORTS', 'GRANTEE' => 'ORIED_RO', 'PRIVILEGE' => 'SELECT', 'GRANTABLE' => 'NO'), array('TABLE_NAME' => 'PENUMBRA_TAGS', 'GRANTEE' => 'X', 'PRIVILEGE' => 'DELETE', 'GRANTABLE' => 'YES'));
+        }
+        return array();
+    }
+    function value($sql, array $b = array()) {
+        if ($b[':n'] === $this->refuse) throw new Exception("ORA-31603: object \"{$b[':n']}\" not found (fake)");
+        if ($b[':k'] === 'TRIGGER') return "\n  CREATE OR REPLACE TRIGGER \"NC_REPORTING\".\"TR_R\" BEFORE INSERT ON \"NC_REPORTING\".\"PENUMBRA_REPORTS\"\nBEGIN\n  x := 1 / 2;\n  -- [table] is no marker here\nEND;\nALTER TRIGGER \"NC_REPORTING\".\"TR_R\" ENABLE";
+        return $b[':k'] === 'TABLE' ? "\n  CREATE TABLE \"NC_REPORTING\".\"{$b[':n']}\" \n   (\t\"ID\" NUMBER, \n\t CONSTRAINT \"K_{$b[':n']}\" PRIMARY KEY (\"ID\")\n  USING INDEX \"NC_REPORTING\".\"SOME_IX\"  ENABLE\n   ) " : "\n  CREATE INDEX \"NC_REPORTING\".\"{$b[':n']}\" ON \"NC_REPORTING\".\"T\" (\"A\") ";
+    }
+}
+$it = array(array('kind' => 'grant', 'table' => 'PENUMBRA_B', 'sql' => 'GRANT SELECT'), array('kind' => 'fk', 'table' => 'PENUMBRA_B', 'sql' => 'ALTER TABLE', 'name' => 'FK_1', 'parent' => 'PENUMBRA_A'), array('kind' => 'table', 'table' => 'PENUMBRA_B', 'sql' => "CREATE TABLE\n  a / b\n /"));
+$txt = db_backup_definitions_text($it, '2026-12-17_0130', 'NC_REPORTING');
+eq(db_backup_definitions_parse($txt), array($it[2], $it[1], $it[0]), 'definitions.sql reads back into its statements, tables first, then links, then grants');
+eq(db_backup_definitions_parse(str_replace("\n", "\r\n", $txt)), array($it[2], $it[1], $it[0]), '... after an editor changed its line ends too');
+eq(db_backup_fk_sql('S', array('name' => 'F', 'table' => 'A', 'cols' => array('X', 'Y'), 'parent' => 'B', 'pcols' => array('P', 'Q'), 'rule' => 'SET NULL')), 'ALTER TABLE "S"."A" ADD CONSTRAINT "F" FOREIGN KEY ("X", "Y") REFERENCES "S"."B" ("P", "Q") ON DELETE SET NULL', 'a link as SQL');
+$d = scratch('n'); $clock = (float)mktime(1, 30, 0, 12, 17, 2026); $db = new FakeDb(fixture(400), $clock, 0.5); $wr = new FakeWriter();
+$code = runjob($d, $db, $clock, array('budget_secs' => 150), array('writer' => $wr)); $n = $wr->asked;
+for ($i = 0; $i < 9 && sets($d)[0]['status'] !== 'complete'; $i++) { $clock += 300; $code = runjob($d, $db, $clock, array('budget_secs' => 150), array('writer' => $wr)); }
+$s = sets($d)[0]; $m = $s['manifest']; $items = db_backup_definitions_parse((string)@file_get_contents($s['dir'] . '/definitions.sql'));
+ok($code === 0 && $i > 0 && $n === 1 && $wr->asked === 1, 'a set over several cycles: how the tables are built is read once');
+$kinds = array_count_values(array_column($items, 'kind')); ksort($kinds);
+eq($kinds, array('comment' => 1, 'fk' => 2, 'grant' => 2, 'index' => 2, 'table' => 4, 'trigger' => 2), 'the four tables of the set, two indexes, two links, the trigger and its switch, a comment, two grants');
+eq(array(array_keys(array_filter($items, function ($x) { return strpos($x['sql'], 'PEOPLE_STG') !== false || strpos($x['sql'], 'PK_R"') !== false || strpos($x['sql'], 'SOME_IX') !== false || $x['sql'] === ''; })), $m['definitions']['statements'], isset($m['definitions']['error'])), array(array(), 13, false),
+   'not the table that is left out, nor the index a key makes itself');
+$by = function ($kind) use ($items) { return array_values(array_filter($items, function ($x) use ($kind) { return $x['kind'] === $kind; })); };
+eq(array($by('fk')[0]['parent'], $by('fk')[1]['sql'], $by('comment')[0]['sql'], $by('grant')[1]['sql']), array('PENUMBRA_REPORTS', 'ALTER TABLE "NC_REPORTING"."PENUMBRA_TAGS" ADD CONSTRAINT "FK_T" FOREIGN KEY ("RID") REFERENCES "NC_REPORTING"."PENUMBRA_REPORTS" ("ID")',
+   'COMMENT ON TABLE "NC_REPORTING"."PENUMBRA_REPORTS" IS \'people\'\'s reports\'', 'GRANT DELETE ON "NC_REPORTING"."PENUMBRA_TAGS" TO "X" WITH GRANT OPTION'), 'links, comments and grants as SQL; a link to a table that is not Penumbra\'s is left out');
+ok(strpos($by('trigger')[0]['sql'], "x := 1 / 2;\n  -- [table] is no marker here\nEND;") !== false && strpos($by('trigger')[1]['sql'], 'ALTER TRIGGER') === 0, 'a trigger whole, and the statement that switches it on by itself');
+$k = db_backup_dictionary($wr, 'NC_REPORTING', 'PENUMBRA\\_%'); eq(array($k['pk'], $k['unique']), array(array('PENUMBRA_REPORTS' => array('ID')), array('PENUMBRA_TAGS' => array('UX_T' => array('CODE', 'RID')))), 'keys, and unique indexes that are no constraint');
+eq(db_backup_verify_set($s['dir']), array(), 'verify passes'); file_put_contents($s['dir'] . '/definitions.sql', 'x', FILE_APPEND);
+eq(db_backup_verify_set($s['dir']), array('definitions.sql is missing or differs from the manifest'), '... and notices when the file is another');
+ok(db_backup_remove_set($d . '/bk', $s['name']) === array() && !is_dir($s['dir']), 'an old set goes whole, definitions.sql with it');
+rmtree($d);
+foreach (array('gone' => 'the account that owns the tables cannot be reached', 'refuse' => 'one table cannot be read') as $how => $what) {
+    $d = scratch('n' . $how); $clock = (float)mktime(1, 30, 0, 12, 17, 2026); $db = new FakeDb(fixture(), $clock, 0.01); $wr = new FakeWriter(); $how === 'gone' ? $wr->gone = true : $wr->refuse = 'PENUMBRA_TAGS';
+    $code = runjob($d, $db, $clock, array(), array('unlimited' => true, 'writer' => $wr)); $s = sets($d)[0]; $m = $s['manifest'];
+    $ck = penumbra_maintenance_checks_read('db_backup', $d . '/state'); $w = implode(' ', $ck ? $ck['warnings'] : array());
+    ok($code === 0 && $s['status'] === 'complete' && $m['totals']['done'] === 4 && db_backup_verify_set($s['dir']) === array(), "$what: the rows are backed up all the same");
+    ok(strpos($w, 'how the tables are built was not (fully) saved') !== false && strpos($w, $how === 'gone' ? 'ORA-12170' : 'table PENUMBRA_TAGS (ORA-31603') !== false, '... and the hub says it');
+    eq(array(is_file($s['dir'] . '/definitions.sql'), isset($m['definitions']['statements']) ? $m['definitions']['statements'] : 0), $how === 'gone' ? array(false, 0) : array(true, 12), $how === 'gone' ? '... no half file' : '... the others are in the file');
     rmtree($d);
 }
 

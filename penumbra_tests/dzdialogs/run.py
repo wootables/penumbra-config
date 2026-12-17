@@ -82,6 +82,10 @@ def near(a, b, tol=1.5):
 print('files: ' + APP + (' (missing ones from LIVE)' if APP != LIVE else ''))
 print('== P. pins')
 d, m = F['dcss'], F['main']
+# (2026-12-16, vhmod) the version list, the diffs and the restores moved to js/penumbra_versions.js
+for vhd in (APP, LIVE):
+    vhf = os.path.join(vhd, 'js', 'penumbra_versions.js')
+    if os.path.isfile(vhf): m = open(vhf, encoding='utf-8').read() + m; break
 ok('body.density-compact   { --pnb-dz: 0.9; }' in d and 'body.density-easy-read { --pnb-dz: 1.15; }' in d, 'density.css defines the dialog scale --pnb-dz')
 ok(m.count('window.pnbZoomOf = function (el)') == 1 and 'el.currentCSSZoom' in m, 'main.js exports pnbZoomOf (effective zoom, 1 without support)')
 ok('if (window.pnbRegisterChartZoomFix) window.pnbRegisterChartZoomFix();' in m, 'the chart module loader registers the Chart.js zoom fix')

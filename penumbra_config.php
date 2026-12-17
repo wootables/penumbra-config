@@ -197,6 +197,8 @@ return [
 	'trusted_proxy_ips' => [
 		'10.48.12.91',   // www3 SP proxy node 1
 		'10.48.12.98',   // www3 SP proxy node 2
+		'10.48.12.29',   // www3 Entra ID proxy node 1 (oidcw8prdww1), added 2026-12-16
+		'10.48.12.31',   // www3 Entra ID proxy node 2 (oidcw8prdww2), added 2026-12-16
 		'127.0.0.1',     // local processes (loopback)
 		'::1',           // local processes (loopback, IPv6)
 	],
