@@ -14,6 +14,9 @@
 #                    a class that few elements have (a class that many have: only the counts below see it). cssscan.py has the cases,
 #                    measured in the browser (S-scan: it still tells them apart).
 #          S-guards  every rule that lights a pivot cell with its row carries the three guards, in their order, inside :where()
+#          S-sibling (2026-12-16, uifast) no rule of any stylesheet has a ":hover ~": with one anywhere, the browser goes through every later
+#                    sibling of whatever the pointer enters or leaves - on a flat table of 24,000 rows 2.8 ms a row passed over instead of 1.2.
+#                    The third guard was written that way from 2026-12-07; the label under the pointer wears data-pnb-over now (js\main.js).
 #   cost   C-flat, C-nested, C-pivot   one element added to the page and taken away again: how many elements are worked out (a count
 #                    from a trace, not a time, so a busy machine changes nothing). With the pointer away, on a row or a value, and on a
 #                    group label. C-nested is the flat table with a small table in nearly every row: hundreds of sort icons.
@@ -32,6 +35,7 @@
 # from live. --mutants breaks the rules one way at a time; the checks named there must turn red. Two minutes; the mutants four and a half.
 # =============================================================================
 import itertools, json, os, re, sys, time
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -57,7 +61,8 @@ def pick(rel):
 def read(p): return open(p, encoding='utf-8', errors='surrogateescape', newline='').read()
 
 FULL = ['theme-default', 'theme-midnight', 'theme-dark-blue', 'theme-graphite-brass', 'theme-light-sepia', 'theme-wolfpack', 'theme-wolfpack-dark']
-LAB = 'td[rowspan]:not([rowspan="1"]):hover'
+LAB = 'td[data-pnb-over]'          # what main.js puts on the spanning label under the pointer (2026-12-16, uifast)
+LABOLD = 'td[rowspan]:not([rowspan="1"]):hover'
 ROW, SPAN = ':where(tr:hover td)', ':where(:not([rowspan]), [rowspan="1"])'
 AFT = ':where(:not(%s ~ td, %s ~ td td, %s tr:not(:hover) > td))' % (LAB, LAB, LAB)
 PIVOT, FLAT, GROUPED = '#pivotResultTable', '#resultsTable', '#groupedResultsContainer'
@@ -81,6 +86,13 @@ def style_blocks(html):
     html = re.sub(r'<\?php.*?\?>', lambda m: blank(m.group(0)), html, flags=re.S)
     for m in re.finditer(r'<style[^>]*>(.*?)</style>', html, re.S): out += [blank(html[at:m.start(1)]), m.group(1)]; at = m.end(1)
     return ''.join(out)
+SIBLING = re.compile(r':(?:hover|active)(?![\w-])(?:[^\s>+~,()]|\([^()]*\))*\s*~')
+def part_sibling(texts):
+    """a ':hover ~', in any corner of any selector"""
+    cases = [('a:hover ~ b', 1), ('td[rowspan]:not([rowspan="1"]):hover ~ td td', 1), (':where(:not(x:hover ~ td))', 1), ('a:hover:not(.b)~c', 1), ('a:hover + b', 0), ('a:hover b ~ c', 0), ('a ~ b:hover', 0), ('a[data-over] ~ b', 0), ('a:hover-x ~ b', 0)]
+    wrong = [s for s, w in cases if bool(SIBLING.search(s)) != bool(w)]
+    hits = ['%s:%d %s' % (f, ln, sel[:110]) for f, t in texts for ln, head in cssscan.rules(t) for sel in cssscan.split_top(head) if SIBLING.search(sel)]
+    say('S-sibling', not wrong and not hits, 'the scan is wrong about: %s' % wrong if wrong else '%d of them: %s' % (len(hits), ' | '.join(hits[:3])) if hits else 'none')
 def lights_pivot(sel):
     ps = [p for p, _ in cssscan.parts(sel)]
     return PIVOT in sel and cssscan.tag(ps[-1]) == 'td' and '::' not in ps[-1] and any(cssscan.tag(p) == 'tr' and ':hover' in p for p in ps[:-1])
@@ -91,6 +103,7 @@ def part_scan(st, css):
     hits = ['%s:%d %s' % (f, ln, sel[:110]) for f, t in texts for ln, sel in cssscan.scan(t)]
     wrong = cssscan.selftest(); say('S-scan', not wrong, wrong or 'the scan tells its %d cases apart' % len(cssscan.YES + cssscan.NO))
     say('S-has', not hits and len(names) > 20, '%d of them: %s' % (len(hits), ' | '.join(hits[:3])) if hits else '%d rules in %d places' % (sum(len(cssscan.rules(t)) for f, t in texts), len(texts)))
+    part_sibling(texts)
     seen, bad = 0, []
     for f, t in texts:
         for ln, head in cssscan.rules(t):
@@ -183,9 +196,9 @@ def part_moves(b, st, themes):
     say('M-moves', n and not bad, '%d moves' % n if not bad else '%d of %d: %s' % (len(bad), n, ' | '.join(bad[:2])))
     say('M-click', not click, '%d themes' % len(themes) if not click else ' | '.join(click))
 
-def run(b, st, css, do, themes):
-    """the checks of those parts against that main.css"""
-    del res[:]; st.put_css(css)
+def run(b, st, css, do, themes, js=None):
+    """the checks of those parts against that main.css (and main.js)"""
+    del res[:]; st.put_css(css); st.put_main(js)
     if 'scan' in do: part_scan(st, css)
     if 'cost' in do or 'looks' in do: part_pivot(b, st, themes, do)
     if 'cost' in do or 'flat' in do: part_flat(b, st, themes, do)
@@ -220,23 +233,33 @@ def ink(css):
         out.append(block)
     if n != 2: raise SystemExit('mutant ink: %d rules, not 2' % n)
     return ''.join(out)
+AFTOLD = AFT.replace(LAB, LABOLD)
+MARK = "now.forEach(function (td) { if (over.indexOf(td) === -1) td.setAttribute('data-pnb-over', ''); });"
 ICON, ICONHAS = 'thead th > .sort-icon.sort-icon {', 'thead th:has(> .sort-icon) > .sort-icon {'
 T3 = ['theme-default', 'theme-dark-blue', 'theme-light-sepia']
 L3 = ['L-' + t for t in T3]
+# (2026-12-17, uifast) A :has() with cells or icons after it made the browser work every one of them out at each small change, but only because some
+# :has() stood on html or body as well. None does any more (suite uifast, H-sheets), and by itself such a rule costs nothing now. So the two mutants
+# that show the old cost bring one along (before an element that is there: else the browser never asks it).
+ONBODY = '\nbody:has(#zzNone) #resultsTable { color: inherit; }\n'
 # name: (what it does, parts to run, checks that must be red, checks of those parts that must stay green)
 MUTANTS = {
-    'old': (lambda c: each(c, back), ['scan', 'cost'], ['S-has', 'S-guards', 'C-pivot', 'C-flat'], []),                                                 # as it was: the row is asked
+    'old': (lambda c: each(c, back) + ONBODY, ['scan', 'cost'], ['S-has', 'S-guards', 'C-pivot', 'C-flat'], []),                                                 # as it was: the row is asked
     'oldlooks': (lambda c: each(c, back), ['looks', 'flat'], [], L3 + ['F-theme-default']),                                                             # and looked the same
     'hasnew': (lambda c: c + '\nbody:has(#zzNone) td { color: inherit; }\n', ['scan', 'cost'], ['S-has', 'C-pivot', 'C-flat'], ['S-guards']),            # any other rule of that kind
     'hasall': (lambda c: c + '\n#zzNone:has(p) > * { color: inherit; }\n', ['scan'], ['S-has'], ['S-guards']),
     'hasinside': (lambda c: c + '\ntd:where(body:has(#zzNone) td) { color: inherit; }\n', ['scan', 'cost'], ['S-has', 'C-pivot', 'C-flat'], ['S-guards']),            # the same in other words
     'hasattr': (lambda c: c + '\nbody:has(#zzNone) td[data-column] { color: inherit; }\n', ['scan', 'cost'], ['C-flat'], ['S-has']),                                  # an attribute every cell has: only the count sees it
-    'icons': (lambda c: swap(c, ICON, ICONHAS), ['scan', 'cost', 'flat'], ['C-nested'], ['S-has', 'C-flat', 'C-pivot', 'F-icons', 'F-theme-default']),                                                    # the sort icons as they were: they looked the same
+    'icons': (lambda c: swap(c, ICON, ICONHAS) + ONBODY, ['scan', 'cost', 'flat'], ['C-nested'], ['S-has', 'C-flat', 'C-pivot', 'F-icons', 'F-theme-default']),                                                    # the sort icons as they were: they looked the same
     'iconone': (lambda c: swap(c, ICON, ICON.replace('.sort-icon.sort-icon', '.sort-icon')), ['cost', 'flat'], ['F-icons'], ['C-nested', 'F-theme-default']),                                            # counts for less than the rules of other tables
     'row': (lambda c: each(c, lambda s: s.replace(ROW, '')), ['scan'], ['S-guards'], ['S-has']),                                                        # looks the same, and wide pivots draw twice as slowly
     'span': (lambda c: each(c, lambda s: s.replace(SPAN, '')), ['scan', 'looks'], ['S-guards'] + L3, ['S-has']),                                        # a label lights with the first row of its group
     'label': (lambda c: each(c, lambda s: s.replace(AFT, '')), ['scan', 'looks', 'moves'], ['S-guards', 'M-moves', 'M-click'] + L3, ['S-has']),         # pointing at a label lights that row
     'isnotwhere': (lambda c: each(c, lambda s: s.replace(':where(', ':is(')), ['scan'], ['S-guards'], ['S-has']),                                       # the guards count for specificity
+    'sibling': (lambda c: each(c, lambda s: s.replace(AFT, AFTOLD)), ['scan', 'looks'], ['S-guards', 'S-sibling'], L3 + ['S-has']),                    # the guard as it was for nine days: it looks the same
+    'sibnew': (lambda c: c + '\n#zzNone:hover ~ p { color: inherit; }\n', ['scan'], ['S-sibling'], ['S-guards', 'S-has']),
+    'nomark': (lambda c: c, ['scan', 'looks', 'moves'], ['M-moves', 'M-click'] + L3, ['S-guards', 'S-sibling'], lambda j: swap(j, MARK, '')),           # nobody marks the label
+    'stays': (lambda c: c, ['moves'], ['M-moves'], [], lambda j: swap(j, "if (now.indexOf(td) === -1) td.removeAttribute('data-pnb-over');", '')),     # a label keeps its mark
     'onetheme': (lambda c: each(c, lambda s: s.replace(AFT, ''), 'theme-light-sepia'), ['scan', 'looks'], ['S-guards', 'L-theme-light-sepia'], ['L-theme-default', 'L-theme-dark-blue']),
     'ownfill': (lambda c: each(c, lambda s: s.replace(':not([style*="background"])', '')), ['looks'], L3, []),                                           # a cell's own background goes
     'scale': (lambda c: each(c, lambda s: s.replace(':not(.pnb-heat-fill)', '').replace(':not([style*="background"])', ':not([style*="background:"])')), ['looks'], L3, []),
@@ -255,8 +278,8 @@ try:
     if all_mutants or one_mutant:
         good = bad = 0
         for m in (one_mutant.split(',') if one_mutant else list(MUTANTS)):
-            fn, do, must, stay = MUTANTS[m]; print('mutant %s' % m, flush=True)
-            red = run(b, st, fn(css), do, [t for t in st.themes if t[0] in T3])
+            fn, do, must, stay, *more = MUTANTS[m]; print('mutant %s' % m, flush=True)
+            red = run(b, st, fn(css), do, [t for t in st.themes if t[0] in T3], more[0](st.main) if more else None)
             ok = all(x in red for x in must) and not [x for x in red if x in stay or x.startswith('E-')] and all(x in [k for k, _ in res] for x in must + stay)
             good += ok; bad += not ok
             print('  %s mutant %s' % ('CAUGHT' if must else 'SAME  ', m) if ok else '  FAIL mutant %s: must be red %s, must stay green %s, red are %s' % (m, must, stay, red), flush=True)

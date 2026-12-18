@@ -1,0 +1,369 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="penumbra_tiles.css"><link rel="stylesheet" href="penumbra_dashboard.css">
+</head><body class="pnb-dash theme-default">
+<div id="dashApp"><header class="dash-head" id="dashHead">
+  <a class="dash-brand" href="#"><span>Dashboards</span></a>
+  <div class="dash-head-title" id="dashHeadTitle"></div>
+  <div class="dash-head-actions" id="dashHeadActions"></div>
+</header><main id="dashMain" tabindex="-1"></main></div>
+<pre id="out">running</pre>
+<script src="jquery-3.7.1.min.js"></script>
+<script src="chart-4.5.1.min.js"></script>
+<script src="purify.min.js"></script>
+<script>
+// File tiles (2026-12-17, filetile), one scenario a page load: filetile.html?sc=<name>. Results: "RESULT>>PASS x ;; FAIL y<<FIN".
+var SC = (/[?&]sc=([\w-]+)/.exec(location.search) || [])[1] || 'view';
+var CALLS = [], ERRORS = [], RESULTS = [], CONFIRMS = [], ALERTS = [], CONFIRM_ANSWER = true, SAVES = [], PWNED = 0;
+window.onerror = function (m) { ERRORS.push(String(m)); };
+window.addEventListener('unhandledrejection', function (e) { ERRORS.push('rejection: ' + ((e.reason && e.reason.message) || JSON.stringify(e.reason))); });
+window.confirm = function (m) { CONFIRMS.push(m); return CONFIRM_ANSWER; };
+window.alert = function (m) { ALERTS.push(m); };
+Chart.defaults.animation = false;
+function ok(name, cond, why) { RESULTS.push((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' -- ' + (why === undefined ? '' : String(why)).replace(/\s+/g, ' ').slice(0, 300))); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+async function until(fn, ms) { var t = Date.now(); while (Date.now() - t < (ms || 3000)) { var v = fn(); if (v) { return v; } await wait(10); } return fn(); }
+function tile(id) { return $('#dashMain .dash-tile[data-tile-id="' + id + '"]'); }
+function body(id) { return tile(id).find('.dash-tile-body').text(); }
+function user(el, type) { $(el)[0].dispatchEvent(new Event(type, { bubbles: true })); }
+function setVal(sel, v) { $(sel).val(v); user(sel, 'input'); user(sel, 'change'); }
+function key(k, o) { var e = new KeyboardEvent('keydown', $.extend({ key: k, bubbles: true, cancelable: true }, o || {})); (document.activeElement || document.body).dispatchEvent(e); return e; }
+
+// ---- a made-up report and made-up uploaded files
+var BIG = []; for (var i = 1; i <= 50; i++) { BIG.push({ NAME: 'n' + i, AMOUNT: String(i), COLLEGE: i % 2 ? 'Engineering' : 'Arts' }); }
+var FILES = {
+  7: { name: 'BUDGET', filename: 'Budget FY26.xlsx', changed: '2026-12-01 09:30', owner: 'tester', rows: (function () { var r = []; for (var i = 1; i <= 40; i++) { r.push({ UNIT: 'u' + i, AMOUNT: String(i * 10), COLLEGE: i % 2 ? 'Engineering' : 'Arts' }); } return r; })() },
+  8: { name: 'HEADCOUNT', filename: 'HEADCOUNT.csv', changed: '2026-11-20 14:00', owner: 'tester', rows: [{ DEPT: 'A', PEOPLE: '3' }, { DEPT: 'B', PEOPLE: '4' }] },
+  12: { name: 'THEIRS', filename: 'theirs.csv', changed: '2026-10-01 08:00', owner: 'someone', rows: [{ K: 'x', V: '5' }, { K: 'y', V: '6' }] }
+};
+var BOOK = { SheetNames: ['One', 'Two'], Sheets: { One: {} } };
+var MINE = [7, 8], DENIED = { 9: 1 }, CAN_UPLOAD = SC !== 'noperm', UPLOADS = [], NEXT_UPLOAD = [], SCRIPTS = [];
+var REPORTS = { big: function () { return BIG; } };
+function filtered(rows, q) {
+  var skipped = [], had = !!q.dsearch;
+  var frags = q.dsearch ? JSON.parse(q.dsearch).f : (q.search ? [['', q.search]] : []);
+  frags.forEach(function (f) {
+    var col = f[0], m = /^(\w+)\s*(?:=|contains)?\s*(.*)$/.exec(f[1]);
+    if (!col && m && m[2] && rows.length && (m[1] in rows[0])) { col = m[1]; }
+    if (col) {
+      if (rows.length && !(col in rows[0])) { skipped.push(col); return; }
+      var want = (m ? m[2] : '').replace(/^["']|["']$/g, '').toLowerCase();
+      rows = rows.filter(function (r) { return String(r[col]).toLowerCase() === want || (!/=/.test(f[1]) && String(r[col]).toLowerCase().indexOf(want) > -1); });
+    } else { rows = rows.filter(function (r) { return Object.keys(r).some(function (k) { return String(r[k]).toLowerCase().indexOf(f[1].toLowerCase()) > -1; }); }); }
+  });
+  return { rows: rows, skipped: skipped, had: had };
+}
+$.getJSON = function (url, params) {
+  params = params || {};
+  var d = $.Deferred();
+  CALLS.push({ url: url, q: params });
+  setTimeout(function () {
+    if (url === 'index.php') {
+      var rows = REPORTS[params.id](), out = { columns: ['#'].concat(Object.keys(rows[0])) }, f = filtered(rows, params);
+      if (f.had) { out.search_skipped = f.skipped; }
+      rows = f.rows;
+      if (params.limit && rows.length > params.limit) { out.total_rows = rows.length; rows = rows.slice(0, params.limit); }
+      out.data = rows; d.resolve(out);
+    } else if (url === 'manage_dashboard.php' && params.action === 'file_rows') {
+      var F = FILES[params.file];
+      if (DENIED[params.file]) { d.reject({ status: 403, responseJSON: { status: 'error', error: 'You do not have access to the file this tile reads.', error_code: 'file_denied' } }); return; }
+      if (!F) { d.reject({ status: 404, responseJSON: { status: 'error', error: 'The uploaded file this tile reads was deleted.', error_code: 'file_gone' } }); return; }
+      var o = { columns: Object.keys(F.rows[0]), file: { id: +params.file, name: F.name, filename: F.filename, rows: F.rows.length, changed: F.changed } }, g = filtered(F.rows, params);
+      if (g.had) { o.search_skipped = g.skipped; }
+      var rr = g.rows;
+      if (params.limit && rr.length > params.limit) { o.total_rows = rr.length; rr = rr.slice(0, params.limit); }
+      o.data = rr; d.resolve(o);
+    } else if (url === 'manage_dashboard.php' && params.action === 'files') {
+      d.resolve({ status: 'success', can_upload: CAN_UPLOAD, data: MINE.map(function (id) { var F = FILES[id]; return { id: id, name: F.name, filename: F.filename, rows: F.rows.length, changed: F.changed, mine: F.owner === 'tester', owner: F.owner }; }) });
+    } else { d.resolve({ status: 'success', data: [] }); }
+  }, 15);
+  return d.promise();
+};
+$.ajax = function (o) {
+  var d = $.Deferred();
+  if (o && /action=save/.test(o.url)) { SAVES.push(JSON.parse(o.data)); setTimeout(function () { d.resolve({ status: 'success', tags: [], version: 'v' + SAVES.length }); }, 20); }
+  else if (o && /action=file_upload/.test(o.url)) {
+    var fd = o.data, up = { file: fd.get('file'), name: fd.get('name'), overwrite: fd.get('overwrite'), replace_id: fd.get('replace_id'), plain: o.processData === false && o.contentType === false };
+    UPLOADS.push(up);
+    var ans = NEXT_UPLOAD.shift() || { status: 'success' };
+    setTimeout(function () {
+      if (ans.http) { d.reject({ status: ans.http, responseJSON: { status: 'error', message: ans.message } }); return; }
+      if (ans.status === 'success') {
+        var id = ans.id || (up.replace_id ? +up.replace_id : 20 + UPLOADS.length), nm = up.replace_id ? FILES[+up.replace_id].name : String(up.name).toUpperCase().replace(/[^A-Z0-9_]+/g, '_');
+        FILES[id] = { name: nm, filename: up.file.name, changed: '2026-12-17 10:00', owner: 'tester', rows: [{ A: '1', B: 'x' }, { A: '2', B: 'y' }, { A: '3', B: 'z' }] };
+        if (MINE.indexOf(id) === -1) { MINE.push(id); }
+        d.resolve({ status: 'success', id: id, name: nm, filename: up.file.name, rows: 3, replaced: !!(up.overwrite || up.replace_id), left_out: /tot/.test(up.file.name) ? 'Total' : '', columns: ['A', 'B'] });
+      } else { d.resolve(ans); }
+    }, 20);
+  }
+  else if (o && o.dataType === 'script') { SCRIPTS.push(o.url); window.XLSX = { read: function () { return BOOK; }, utils: { sheet_to_csv: function (ws) { return ws.csv === undefined ? 'A,B\n1,x\n' : ws.csv; } } }; setTimeout(function () { d.resolve(); }, 10); }
+  else { setTimeout(function () { d.resolve({ status: 'success' }); }, 10); }
+  return d.promise();
+};
+function fileCalls(id) { return CALLS.filter(function (c) { return c.url === 'manage_dashboard.php' && c.q.action === 'file_rows' && (!id || +c.q.file === id); }); }
+function num(id) { return body(id).replace(/[^\d]/g, ''); }
+
+// ---- the dashboards
+function st(id, x) { return $.extend({ id: id, type: 'stat', label: id, agg: 'count', format: 'number', w: 3, h: 2, source: 'live' }, x || {}); }
+var VIEW = [
+  st('a', { source: 'file', file: 7, fileName: 'BUDGET', agg: 'sum', column: 'AMOUNT' }),
+  { id: 't', type: 'table', source: 'file', file: 7, fileName: 'BUDGET', label: 't', columns: ['UNIT', 'AMOUNT'], rows: 5, w: 6, h: 4 },
+  { id: 'c', type: 'chart', source: 'file', file: 7, fileName: 'BUDGET', label: 'c', chartType: 'bar', groupBy: 'COLLEGE', valueAgg: 'sum', valueColumn: 'AMOUNT', topN: 5, w: 6, h: 4 },
+  st('r', { report: 'big', agg: 'sum', column: 'AMOUNT' }),
+  st('d', { source: 'file', file: 9, fileName: 'SECRET' }),
+  st('g', { source: 'file', file: 99, fileName: 'GONE' }),
+  st('n', { source: 'file', label: '' }),
+  st('o', { source: 'file', file: 12, fileName: 'THEIRS', label: '', agg: 'sum', column: 'V' })
+];
+var state = { version: 2, gridUnits: 2, theme: 'theme-default', refreshSeconds: 0, tiles: SC === 'filter' ? VIEW.slice(0, 4) : (SC === 'view' ? VIEW : [VIEW[0], VIEW[7], VIEW[3]]) };
+const penumbra_dash_vars = {
+  currentUserKey: 'tester', isAdmin: true, canCreate: true, reportGrantPatterns: [],
+  shortId: 'demo', found: true, loadFailed: false, canEdit: true, urlSearchOverride: '',
+  themes: [{ id: 'theme-default', name: 'Default' }],
+  shibboleth: { name: 'Ada', fname: 'Ada', lname: 'Lovelace', email: 'a@b', unity: 'alovela', ouc: '1', dept: 'X' },
+  meta: { short_id: 'demo', title: 'Demo', owner_id: 'tester', authorized: 'tester', tags: [], version: 'v0' },
+  state: state
+};
+</script>
+<script src="penumbra_tiles.js"></script>
+<script src="penumbra_people.js"></script>
+<script src="dash.js"></script>
+<script>
+async function filterTo(t) { $('#dashSearchInput').val(t); var e = $.Event('keydown'); e.key = 'Enter'; e.which = e.keyCode = 13; $('#dashSearchInput').trigger('input').trigger(e); if (!t) { $('#dashSearchClear').trigger('click'); } await wait(40); }
+async function openEdit(id) {
+  if (!$('#dashAddTileBtn').length) { $('#dashEditBtn').trigger('click'); }
+  if ($('#dashOverlay').length) { CONFIRM_ANSWER = true; $('.dash-panel-close').trigger('click'); }
+  if (id) { tile(id).find('.dash-tile-tools').find('button').filter(function () { return /edit/i.test((this.title || '') + this.className + $(this).text()); }).first().trigger('click'); }
+  else { $('#dashAddTileBtn').trigger('click'); }
+  await until(function () { return $('#teApply').length; });
+}
+function pickFile(name, type, sel) {
+  var dt = new DataTransfer(); dt.items.add(new File(['A,B\n1,x\n2,y\n'], name, { type: type || 'text/csv' }));
+  var el = $(sel || '#teFileInput')[0]; el.files = dt.files; user(el, 'change');
+}
+function savedTiles() { return JSON.parse(SAVES[SAVES.length - 1].state_data).tiles; }
+var T = {
+  view: async function () {
+    await until(function () { return /\d/.test(body('a')) && tile('t').find('tbody tr').length && tile('c').find('canvas').length && /access/.test(tile('d').text()) && /\d/.test(body('o')); }, 3000); await wait(80);
+    ok('a stat over the file', num('a') === '8200', body('a'));
+    ok('a table of the file', tile('t').find('tbody tr').length === 5 && /u1/.test(tile('t').find('tbody tr').first().text()), tile('t').find('tbody').text());
+    ok('a chart of the file', tile('c').find('canvas').length === 1 && !/could not|No data/i.test(body('c')), body('c'));
+    ok('the report tile beside them is as before', num('r') === '1275', body('r'));
+    var c7 = fileCalls(7);
+    ok('the stat and the chart share one read, the table has its excerpt', c7.length === 2 && c7.filter(function (c) { return c.q.limit === 5; }).length === 1 && c7.filter(function (c) { return !c.q.limit; }).length === 1, c7.map(function (c) { return JSON.stringify(c.q); }).join(' '));
+    ok('every read names the dashboard that shares the file', fileCalls().length > 0 && fileCalls().every(function (c) { return c.q.dash === 'demo'; }), JSON.stringify(fileCalls()[0]));
+    ok('no report run for a file tile', CALLS.filter(function (c) { return c.url === 'index.php'; }).length === 1);
+    ok('the foot names the file and its date', /file BUDGET, changed 2026-12-01/.test(tile('a').find('.dash-tile-foot').text()) && /40 rows/.test(tile('a').find('.dash-tile-foot').text()), tile('a').find('.dash-tile-foot').text());
+    ok('...with the file\'s own name in the tip', /Budget FY26\.xlsx/.test(tile('a').find('.dash-foot-file').attr('title') || ''), tile('a').find('.dash-foot-file').attr('title'));
+    ok('the table says how many rows there are', /40 rows/.test(tile('t').find('.dash-tile-foot').text()), tile('t').find('.dash-tile-foot').text());
+    ok('a file tile is marked as one', /file/.test(tile('a').find('.dash-tile-head').text().replace('a', '')), tile('a').find('.dash-tile-head').html());
+    ok('a file tile has no "open the report" link', !tile('a').find('.dash-tile-open').length && tile('r').find('.dash-tile-open').length === 1);
+    ok('a file the reader may not open says so', /You do not have access to the file this tile reads/.test(tile('d').text()), tile('d').text());
+    ok('a deleted file says so', /was deleted/.test(tile('g').text()), tile('g').text());
+    ok('a tile with no file says so, and asks the server nothing', /No uploaded file chosen/.test(tile('n').text()) && !CALLS.some(function (c) { return c.q.action === 'file_rows' && !c.q.file; }), tile('n').text());
+    ok('a tile without a label takes the file\'s name', /THEIRS/.test(tile('o').find('.dash-tile-head').text()) && /Uploaded file/.test(tile('n').find('.dash-tile-head').text()), tile('o').find('.dash-tile-head').text());
+    ok('someone else\'s file on the dashboard draws for its readers', num('o') === '11', body('o'));
+    CALLS.length = 0; $('#dashRefreshBtn').trigger('click'); await until(function () { return fileCalls(7).length >= 2; }, 1500);
+    ok('Refresh reads the file again', fileCalls(7).length === 2, fileCalls(7).length);
+  },
+  filter: async function () {
+    await until(function () { return /\d/.test(body('a')) && tile('t').find('tbody tr').length && /\d/.test(body('r')); }, 3000);
+    CALLS.length = 0; await filterTo('COLLEGE = Arts');
+    await until(function () { return num('a') === '4200' && num('r') === '650'; }, 2000);
+    ok('the dashboard filter reaches a file tile', num('a') === '4200', body('a'));
+    ok('...as a fragment list, like a report tile', fileCalls(7).length > 0 && fileCalls(7).every(function (c) { return /"COLLEGE"/.test(c.q.dsearch || '') && !c.q.search; }), JSON.stringify(fileCalls(7).map(function (c) { return c.q; })));
+    ok('...and the report tile beside it', num('r') === '650', body('r'));
+    ok('no tile is marked "not filtered"', !$('.dash-nofilter-badge').length, $('#dashFilterNote').text());
+    await until(function () { return /20 rows/.test(tile('t').find('.dash-tile-foot').text()); }, 1000);
+    ok('the table tile too', /20 rows/.test(tile('t').find('.dash-tile-foot').text()), tile('t').find('.dash-tile-foot').text());
+    await filterTo('NAME = n7');
+    await until(function () { return tile('a').find('.dash-nofilter-badge').length && num('r') === '7'; }, 2000);
+    ok('a filter on a column the file lacks: the tile is marked, with the column', tile('a').find('.dash-nofilter-badge').length === 1 && /NAME/.test(tile('a').find('.dash-nofilter-badge').attr('title') || ''), tile('a').find('.dash-nofilter-badge').attr('title'));
+    ok('...and keeps all its rows', num('a') === '8200', body('a'));
+    ok('...while the report tile is filtered', num('r') === '7', body('r'));
+    await filterTo(''); await until(function () { return num('a') === '8200' && !$('.dash-nofilter-badge').length && /40 rows/.test(tile('t').find('.dash-tile-foot').text()); }, 2000);
+    ok('cleared, everything is back', num('a') === '8200' && !$('.dash-nofilter-badge').length, body('a'));
+    CALLS.length = 0;
+    tile('t').find('.dash-th-btn').eq(1).trigger('click'); tile('t').find('.dash-th-btn').eq(1).trigger('click');
+    await until(function () { return /u40/.test(tile('t').find('tbody tr').first().text()); }, 1500);
+    ok('sorting a file table covers the whole file', /u40/.test(tile('t').find('tbody tr').first().text()) && tile('t').find('tbody tr').length === 5, tile('t').find('tbody tr').first().text());
+    ok('...from the whole-file read the stat already made', !fileCalls(7).some(function (c) { return c.q.limit; }), JSON.stringify(fileCalls(7).map(function (c) { return c.q; })));
+  },
+  editor: async function () {
+    await until(function () { return /\d/.test(body('a')) && /\d/.test(body('o')); }, 3000);
+    await openEdit(null);
+    ok('the Data list offers an uploaded file', $('#teSource option[value=file]').length === 1 && !$('#teFileField').is(':visible'));
+    setVal('#teSource', 'file');
+    await until(function () { return $('#teFile option').length > 1; });
+    ok('the author\'s files are listed', $('#teFile option').length === 3 && /BUDGET \(Budget FY26\.xlsx, 40 rows, changed 2026-12-01\)/.test($('#teFile option').eq(1).text()) && /HEADCOUNT \(2 rows/.test($('#teFile option').eq(2).text()), $('#teFile').text());
+    ok('the report picker and the prompts step aside', !$('#teReportField').is(':visible') && !$('#teDataFields').is(':visible') && $('#teFileField').is(':visible'));
+    ok('the editor says who will see the file', /Everyone who can open this dashboard can read every row and column/.test($('#teFileField').text()));
+    ALERTS = []; $('#teApply').trigger('click');
+    ok('Apply without a file asks for one', ALERTS.length === 1 && /Pick an uploaded file/.test(ALERTS[0]) && $('#dashOverlay').length === 1, ALERTS.join());
+    setVal('#teFile', '7');
+    await until(function () { return $('#teColumn option').length > 1; }, 1500);
+    var o = $('#teColumn option').map(function () { return this.value; }).get().filter(Boolean).join();
+    ok('picking a file lists its columns', /UNIT/.test(o) && /AMOUNT/.test(o) && /COLLEGE/.test(o), o);
+    ok('...and says how big it is', /40 rows/.test($('#teFileInfo').text()) && /3 columns/.test($('#teFileInfo').text()), $('#teFileInfo').text());
+    ok('an empty label takes the file\'s name', $('#teLabel').val() === 'BUDGET', $('#teLabel').val());
+    setVal('#teAgg', 'sum'); setVal('#teColumn', 'AMOUNT');
+    setVal('#teFile', '8'); await until(function () { return /PEOPLE/.test($('#teColumn').text()); }, 1500);
+    ok('another file: its columns, not the first one\'s', /PEOPLE/.test($('#teColumn').text()) && !/COLLEGE/.test($('#teColumn').text()), $('#teColumn').text());
+    setVal('#teColumn', 'PEOPLE'); ALERTS = []; $('#teApply').trigger('click'); await wait(60);
+    var nt = null; await until(function () { nt = $('#dashMain .dash-tile').filter(function () { return /BUDGET/.test($(this).find('.dash-tile-head').text()) && $(this).attr('data-tile-id') !== 'a'; }); return nt.length && /\d/.test(nt.find('.dash-tile-body').text()); }, 1500);
+    ok('the new tile draws from the file', !ALERTS.length && nt.length === 1 && nt.find('.dash-tile-body').text().replace(/[^\d]/g, '') === '7', ALERTS.join() + (nt ? nt.text() : ''));
+    SAVES = []; $('#dashSaveBtn').trigger('click'); await until(function () { return SAVES.length; }, 1000);
+    var sv = savedTiles().filter(function (x) { return x.file === 8; })[0];
+    ok('it is saved by the file\'s ID, with no report', !!sv && sv.source === 'file' && sv.fileName === 'HEADCOUNT' && !('report' in sv) && !('prompts' in sv) && sv.column === 'PEOPLE', JSON.stringify(sv));
+    // someone else's file, already on the dashboard
+    await openEdit('o'); await until(function () { return $('#teFile option').length > 1 && $('#teColumn option').length > 1; }, 1500);
+    ok('a file that is not the author\'s stays offered for its tile', $('#teFile').val() === '12' && /THEIRS \(on this dashboard already; not one of yours\)/.test($('#teFile option:selected').text()), $('#teFile option:selected').text());
+    ok('...with its columns', /V/.test($('#teColumn').text()) && $('#teColumn').val() === 'V', $('#teColumn').val());
+    setVal('#teSub', 'kept'); $('#teApply').trigger('click'); await wait(40);
+    SAVES = []; $('#dashSaveBtn').trigger('click'); await until(function () { return SAVES.length; }, 1000);
+    var so = savedTiles().filter(function (x) { return x.id === 'o'; })[0];
+    ok('...and Apply keeps it', so.source === 'file' && so.file === 12 && so.fileName === 'THEIRS' && so.sub === 'kept', JSON.stringify(so));
+    // a file tile moved to a report
+    await openEdit('a'); await until(function () { return $('#teColumn option').length > 1 && $('#teFile option').length > 1; });
+    ok('an existing file tile opens on its file', $('#teSource').val() === 'file' && $('#teFile').val() === '7' && $('#teColumn').val() === 'AMOUNT', [$('#teSource').val(), $('#teFile').val(), $('#teColumn').val()]);
+    setVal('#teSource', 'live'); ALERTS = []; $('#teApply').trigger('click');
+    ok('switched to a report, it needs one', ALERTS.length === 1 && /report/i.test(ALERTS[0]), ALERTS.join());
+    $('#teReportSearch').val('big'); user('#teReportSearch', 'change'); await until(function () { return /NAME/.test($('#teColumn').text()); }, 1500);
+    setVal('#teColumn', 'AMOUNT'); $('#teApply').trigger('click'); await wait(40);
+    SAVES = []; $('#dashSaveBtn').trigger('click'); await until(function () { return SAVES.length; }, 1000);
+    var sa = savedTiles().filter(function (x) { return x.id === 'a'; })[0];
+    ok('...and carries no file any more', sa.source === 'live' && sa.report === 'big' && !('file' in sa) && !('fileName' in sa), JSON.stringify(sa));
+    // the infobox snippet names the dashboard
+    await openEdit('o'); await until(function () { return $('#teColumn option').length > 1; });
+    $('#teCopySnippet').trigger('click'); await wait(30);
+    ok('the infobox snippet names the file and this dashboard', /"source":"file"/.test($('#teSnippetText').val()) && /"file":12/.test($('#teSnippetText').val()) && /"dash":"demo"/.test($('#teSnippetText').val()), $('#teSnippetText').val());
+    CONFIRM_ANSWER = true; $('.dash-panel-close').trigger('click');
+  },
+  upload: async function () {
+    await until(function () { return /\d/.test(body('a')); }, 3000);
+    await openEdit(null); setVal('#teSource', 'file'); await until(function () { return $('#teFile option').length > 1; });
+    ok('whoever may create an import sees Upload', $('#teFileUp').is(':visible') && $('#teFilePick').length === 1);
+    pickFile('notes.pdf', 'application/pdf'); await wait(40);
+    ok('a file type that cannot be read is refused here', !UPLOADS.length && /cannot be read/.test($('#teFileHint').text()), $('#teFileHint').text());
+    pickFile('Grants 2026.csv'); await until(function () { return /Uploaded/.test($('#teFileHint').text()); }, 1500);
+    ok('a file is sent as it is', UPLOADS.length === 1 && UPLOADS[0].plain && UPLOADS[0].file.name === 'Grants 2026.csv' && UPLOADS[0].name === 'Grants 2026' && !UPLOADS[0].overwrite, JSON.stringify(UPLOADS.map(function (u) { return [u.file && u.file.name, u.name, u.overwrite, u.plain]; })));
+    await until(function () { return $('#teFile').val() === '21' && $('#teColumn option').length > 1; }, 1500);
+    ok('...then chosen, with its columns', $('#teFile').val() === '21' && /GRANTS_2026/.test($('#teFile option:selected').text()) && /A/.test($('#teColumn').text()), $('#teFile option:selected').text() + ' | ' + $('#teColumn').text());
+    ok('...and said, and still said once the columns are in', /Uploaded GRANTS_2026: 3 rows/.test($('#teFileHint').text()) && /2 columns/.test($('#teFileInfo').text()), $('#teFileHint').text() + ' | ' + $('#teFileInfo').text());
+    ok('the label takes its name', $('#teLabel').val() === 'GRANTS 2026', $('#teLabel').val());
+    // a name already taken is a question
+    UPLOADS = []; CONFIRMS = []; CONFIRM_ANSWER = false;
+    NEXT_UPLOAD = [{ status: 'conflict', name: 'BUDGET', rows: 40, filename: 'Budget FY26.xlsx', new_rows: 2 }];
+    pickFile('budget.csv'); await until(function () { return CONFIRMS.length; }, 1000); await wait(60);
+    ok('a name the author already has is asked about', CONFIRMS.length === 1 && /already have an uploaded file named BUDGET/.test(CONFIRMS[0]) && /40 rows/.test(CONFIRMS[0]) && /Every report and tile/.test(CONFIRMS[0]), CONFIRMS[0]);
+    ok('No leaves it alone', UPLOADS.length === 1 && $('#teFile').val() === '21', UPLOADS.length);
+    CONFIRM_ANSWER = true; CONFIRMS = [];
+    NEXT_UPLOAD = [{ status: 'conflict', name: 'BUDGET', rows: 40, filename: 'Budget FY26.xlsx', new_rows: 2 }, { status: 'success', id: 7 }];
+    pickFile('budget.csv'); await until(function () { return UPLOADS.length === 3 && $('#teFile').val() === '7'; }, 1500);
+    ok('Yes sends it again to replace', UPLOADS.length === 3 && UPLOADS[2].overwrite === '1' && UPLOADS[2].file.name === 'budget.csv', UPLOADS.map(function (u) { return u.overwrite; }).join());
+    ok('...and the replaced file keeps its ID', $('#teFile').val() === '7', $('#teFile').val());
+    // a server refusal
+    await wait(100); UPLOADS = []; NEXT_UPLOAD = [{ http: 400, message: 'That file has 60,000 rows, over the limit of 50,000.' }];
+    pickFile('huge.csv'); await until(function () { return /60,000/.test($('#teFileHint').text()); }, 1000);
+    ok('the server\'s refusal is shown, and the choice stays', /over the limit/.test($('#teFileHint').text()) && $('#teFile').val() === '7' && !$('#teFilePick').prop('disabled'), $('#teFileHint').text());
+    UPLOADS = []; pickFile('with totals.csv'); await until(function () { return /Uploaded/.test($('#teFileHint').text()); }, 1500);
+    ok('a totals line left out is said', /last line \(Total\) looks like a totals line and was left out/.test($('#teFileHint').text()), $('#teFileHint').text());
+    await wait(100);
+    // an .ods workbook goes through the spreadsheet reader
+    UPLOADS = []; pickFile('Space.ods', 'application/vnd.oasis.opendocument.spreadsheet'); await until(function () { return UPLOADS.length; }, 2000); await wait(120);
+    ok('an .ods file is read here and sent as CSV', SCRIPTS.length === 1 && /xlsx\.full\.min\.js/.test(SCRIPTS[0]) && UPLOADS.length === 1 && UPLOADS[0].file.name === 'Space.csv' && UPLOADS[0].name === 'Space', SCRIPTS.join() + ' ' + (UPLOADS[0] && UPLOADS[0].file.name));
+    ok('...with no question when one worksheet holds rows', !$('#teSheet').length && !/Worksheet/.test($('#teFileHint').text()), $('#teFileHint').text());
+    // a workbook with rows on two worksheets asks which
+    await wait(100); UPLOADS = []; SCRIPTS = [];
+    BOOK = { SheetNames: ['Sum', 'Detail', 'Blank'], Sheets: { Sum: { csv: 'A,B\n1,x\n' }, Detail: { csv: 'A,B\n1,x\n2,y\n3,z\n' }, Blank: { csv: '' } } };
+    pickFile('Plan.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); await until(function () { return $('#teSheet').length; }, 1500);
+    ok('two worksheets with rows: the editor asks which, and sends nothing yet', $('#teSheet option').length === 2 && !UPLOADS.length && /2 worksheets with rows/.test($('#teFileHint').text()), $('#teFileHint').text());
+    ok('...each named with its rows', /Sum \(1 row\)/.test($('#teSheet option').eq(0).text()) && /Detail \(3 rows\)/.test($('#teSheet option').eq(1).text()), $('#teSheet').text());
+    ok('...and the upload button is free for another file', !$('#teFilePick').prop('disabled'));
+    $('#teSheetNo').trigger('click'); await wait(40);
+    ok('Cancel drops the question', !$('#teSheet').length && !UPLOADS.length && !$.trim($('#teFileHint').text()), $('#teFileHint').text());
+    pickFile('Plan.xlsx'); await until(function () { return $('#teSheet').length; }, 1500);
+    $('#teSheet').val('1'); $('#teSheetGo').trigger('click'); await until(function () { return /Uploaded/.test($('#teFileHint').text()); }, 1500);
+    ok('the chosen worksheet is sent as CSV under its own name', UPLOADS.length === 1 && UPLOADS[0].file.name === 'Plan (Detail).csv' && UPLOADS[0].name === 'Plan Detail', UPLOADS.map(function (u) { return u.file.name + '/' + u.name; }).join());
+    ok('...and the editor says which worksheet', /Worksheet Detail, one of 2/.test($('#teFileHint').text()), $('#teFileHint').text());
+    await wait(100); UPLOADS = [];
+    pickFile('Plan.xlsx'); await until(function () { return $('#teSheet').length; }, 1500);
+    $('#teSheet').val('0'); $('#teSheetGo').trigger('click'); await until(function () { return UPLOADS.length; }, 1500);
+    ok('the first worksheet keeps the workbook\'s own name', UPLOADS[0].file.name === 'Plan (Sum).csv' && UPLOADS[0].name === 'Plan', UPLOADS[0].file.name + '/' + UPLOADS[0].name);
+    await until(function () { return /Uploaded/.test($('#teFileHint').text()); }, 1500); await wait(100); UPLOADS = [];
+    BOOK = { SheetNames: ['Only'], Sheets: { Only: { csv: 'A\n1\n' } } };
+    pickFile('One.xlsx'); await until(function () { return UPLOADS.length; }, 1500);
+    ok('a one-sheet XLSX goes to the server as it is', UPLOADS[0].file.name === 'One.xlsx' && UPLOADS[0].name === 'One' && !$('#teSheet').length, UPLOADS[0].file.name);
+    await until(function () { return /Uploaded/.test($('#teFileHint').text()); }, 1500); await wait(100); UPLOADS = [];
+    BOOK = { SheetNames: ['Cover', 'Data'], Sheets: { Cover: { csv: '' }, Data: { csv: 'A\n1\n2\n' } } };
+    pickFile('Late.xlsx'); await until(function () { return UPLOADS.length; }, 1500);
+    ok('an XLSX whose rows are not on its first worksheet is sent as that sheet', UPLOADS[0].file.name === 'Late.csv' && UPLOADS[0].name === 'Late' && !$('#teSheet').length, UPLOADS[0].file.name + '/' + UPLOADS[0].name);
+    await until(function () { return /Uploaded/.test($('#teFileHint').text()); }, 1500);
+    await until(function () { return $('#teColumn option').length > 1; }, 1000);
+    ALERTS = []; $('#teApply').trigger('click'); await wait(60);
+    ok('the tile on the uploaded file applies', !ALERTS.length && !$('#dashOverlay').length, ALERTS.join());
+  },
+  replace: async function () {
+    await until(function () { return /\d/.test(body('a')) && /\d/.test(body('r')); }, 3000);
+    ok('no Replace button outside edit mode', !$('[data-act="refile"]').length);
+    $('#dashEditBtn').trigger('click'); await until(function () { return tile('a').find('[data-act="refile"]').length; }, 1500);
+    ok('in edit mode a file tile has Replace file', tile('a').find('[data-act="refile"]').length === 1 && tile('o').find('[data-act="refile"]').length === 1);
+    ok('...and a report tile has none', !tile('r').find('[data-act="refile"]').length);
+    ok('the page starts with the file\'s 40 rows', num('a') === '8200', body('a'));
+    tile('a').find('[data-act="refile"]').trigger('click'); await until(function () { return $('#frGo').length; }, 1500);
+    ok('the window names the file and what it holds', /BUDGET/.test($('#frBody').text()) && /40 rows/.test($('#frBody').text()) && /at once, for everyone/.test($('#frBody').text()), $('#frBody').text());
+    ok('...and Replace waits for a file', $('#frGo').prop('disabled') === true);
+    pickFile('notes.pdf', 'application/pdf', '#frInput'); await wait(40);
+    ok('a type that cannot be read is refused', /cannot be read/.test($('#frSay').text()) && $('#frGo').prop('disabled') === true, $('#frSay').text());
+    pickFile('December.csv', '', '#frInput'); await until(function () { return !$('#frGo').prop('disabled'); }, 1500);
+    ok('a chosen file frees Replace, nothing sent yet', !UPLOADS.length && /December\.csv/.test($('#frChosen').text()), $('#frChosen').text());
+    CALLS.length = 0; $('#frGo').trigger('click'); await until(function () { return /Replaced/.test($('#frBody').text()); }, 1500);
+    ok('the file is replaced by its ID', UPLOADS.length === 1 && UPLOADS[0].replace_id === '7' && UPLOADS[0].file.name === 'December.csv', JSON.stringify(UPLOADS.map(function (u) { return [u.replace_id, u.file.name]; })));
+    await until(function () { return fileCalls(7).length > 0 && body('a') !== '' && num('a') !== '8200'; }, 2000);
+    ok('the tile on it reads the file again', fileCalls(7).length > 0 && num('a') !== '8200', body('a'));
+    ok('the window says what happened', /Replaced BUDGET: 3 rows/.test($('#frBody').text().replace(/\s+/g, ' ')), $('#frBody').text());
+    CONFIRMS = []; $('#frCancel').trigger('click'); await wait(40);
+    ok('Done closes it without a question', !$('#dashOverlay').length && !CONFIRMS.length);
+    // a workbook: the worksheet is chosen in the same window
+    BOOK = { SheetNames: ['Sum', 'Detail'], Sheets: { Sum: { csv: 'A,B\n1,x\n' }, Detail: { csv: 'A,B\n1,x\n2,y\n' } } };
+    UPLOADS = []; tile('a').find('[data-act="refile"]').trigger('click'); await until(function () { return $('#frGo').length; }, 1500);
+    pickFile('Jan.xlsx', '', '#frInput'); await until(function () { return $('#frSheet').length && !$('#frGo').prop('disabled'); }, 1500);
+    ok('a workbook asks which worksheet', $('#frSheet option').length === 2 && $('#frSheetRow').is(':visible'));
+    $('#frSheet').val('1'); $('#frGo').trigger('click'); await until(function () { return UPLOADS.length; }, 1500);
+    ok('...and sends the one chosen', UPLOADS[0].file.name === 'Jan (Detail).csv' && UPLOADS[0].replace_id === '7', UPLOADS[0].file.name);
+    await until(function () { return /Replaced/.test($('#frBody').text()); }, 1500); $('#frCancel').trigger('click'); await wait(40);
+    // a server refusal stays in the window
+    UPLOADS = []; NEXT_UPLOAD = [{ http: 403, message: 'Only the person who uploaded this file can replace it.' }];
+    tile('a').find('[data-act="refile"]').trigger('click'); await until(function () { return $('#frGo').length; }, 1500);
+    pickFile('x.csv', '', '#frInput'); await until(function () { return !$('#frGo').prop('disabled'); }, 1500);
+    $('#frGo').trigger('click'); await until(function () { return /Only the person/.test($('#frSay').text()); }, 1500);
+    ok('a refusal is shown and the window stays', $('#frGo').length === 1 && !$('#frGo').prop('disabled'), $('#frSay').text());
+    CONFIRM_ANSWER = true; $('.dash-panel-close').trigger('click'); await wait(40);
+    // someone else's file
+    UPLOADS = []; tile('o').find('[data-act="refile"]').trigger('click'); await until(function () { return /Only the person/.test($('#frBody').text()); }, 1500);
+    ok('a file that is not yours cannot be replaced here', !$('#frGo').length && /THEIRS/.test($('#frBody').text()) && /edit the tile/.test($('#frBody').text()), $('#frBody').text());
+    $('.dash-panel-close').trigger('click'); await wait(40);
+    ok('...and that asked nothing', !$('#dashOverlay').length && !UPLOADS.length);
+  },
+  noperm: async function () {
+    await until(function () { return /\d/.test(body('a')); }, 3000);
+    await openEdit(null); setVal('#teSource', 'file'); await until(function () { return $('#teFile option').length > 1; });
+    ok('without the imports permission there is no Upload', !$('#teFileUp').is(':visible'));
+    ok('...and the editor says why', /needs the imports permission/.test($('#teFileHint').text()), $('#teFileHint').text());
+    ok('the listed files can still be used', $('#teFile option').length === 3);
+    setVal('#teFile', '8'); await until(function () { return /PEOPLE/.test($('#teColumn').text()); }, 1500);
+    ok('picking one works', /PEOPLE/.test($('#teColumn').text()));
+    CONFIRM_ANSWER = true; $('.dash-panel-close').trigger('click'); await wait(40);
+    tile('a').find('[data-act="refile"]').trigger('click'); await until(function () { return /imports permission/.test($('#frBody').text()); }, 1500);
+    ok('Replace file says the same without the permission', !$('#frGo').length && /imports permission/.test($('#frBody').text()), $('#frBody').text());
+    $('.dash-panel-close').trigger('click');
+  }
+};
+$(function () {
+  setTimeout(async function () {
+    try { await T[SC](); } catch (e) { RESULTS.push('FAIL ' + SC + ' threw ' + e.message); }
+    ok(SC + ' no script errors', !ERRORS.length, ERRORS.join(' | '));
+    $('#out').text('RESULT>>' + RESULTS.join(' ;; ') + '<<FIN');
+  }, 30);
+});
+</script>
+</body></html>

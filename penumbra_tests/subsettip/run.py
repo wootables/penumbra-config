@@ -20,7 +20,9 @@
 #   T7-<d>  body.restrict-search (Search Bar off for this viewer): the tip is hidden
 #   (round 2, 2026-10-02 16:5x: the tip also goes while the search box holds text)
 #   T8-<d>  text put in the box by a SILENT script write (no input event, no .has-text): hidden
-#   T9-<d>  box emptied silently with .has-text left STALE on: the tip is back
+#   T9-<d>  box emptied silently with .has-text left STALE on: the tip is back when the dialog opens again
+#           (2026-12-17, uifast: js/search_builder.js looks at the box as the dialog opens; main.css asked the
+#           box itself until then, through a :has() on body)
 #   E       no page errors
 # Static:
 #   S1 no #linkToSchedulerFromEmail in index.php   S2 nor in main.js
@@ -55,10 +57,13 @@ MUTANTS = {
     'nocss': ('css/main.css', [("body.restrict-search .pnb-subset-tip," + CR, "")],
               ALL('T7')),
     # keyed to .has-text instead of the box's value: silent writes leave it wrong both ways
-    'hastext': ('css/main.css', [("body:has(#tableSearch:not(:placeholder-shown)) .pnb-subset-tip {",
-                                  "body:has(#tableSearchContainer.has-text) .pnb-subset-tip {")], ALL('T8', 'T9')),
-    # no search-box selector: the tip shows over a search already in place
-    'notext': ('css/main.css', [("body.restrict-search .pnb-subset-tip," + CR + "body:has(#tableSearch:not(:placeholder-shown)) .pnb-subset-tip {",
+    'hastext': ('js/search_builder.js', [("tip.classList.toggle('pnb-tip-off', box.value !== '');",
+                                          "tip.classList.toggle('pnb-tip-off', $('#tableSearchContainer').hasClass('has-text'));")], ALL('T8', 'T9')),
+    # nobody looks at the box as a dialog opens
+    'nolook': ('js/search_builder.js', [("            }).observe(dlg, { attributes: true, attributeFilter: ['style'] });",
+                                       "            });")], ALL('T8')),
+    # nothing hides the tip for a text in the box: it shows over a search already in place
+    'notext': ('css/main.css', [("body.restrict-search .pnb-subset-tip," + CR + ".pnb-subset-tip.pnb-tip-off {",
                                  "body.restrict-search .pnb-subset-tip {")], ALL('T8')),
     # untitled links: the a11y layer's open-time focus lands on the tip (email too here: main.js's
     # own #emailInputReal focus is not in the harness)
@@ -81,6 +86,7 @@ files = {r: rd(r) for r in ('index.php', 'js/search_builder.js', 'css/main.css',
 if mutant:
     rel, edits, _ = MUTANTS[mutant]
     for old, new in edits:
+        if CR not in files[rel]: old, new = old.replace(CR, '\n'), new.replace(CR, '\n')     # main.css is LF since 2026-11-17
         n = files[rel].count(old)
         if n < 1 or (rel != 'index.php' and n != 1): raise SystemExit("mutant %s: anchor hits %d" % (mutant, n))
         files[rel] = files[rel].replace(old, new)
@@ -235,9 +241,10 @@ try:
         s = dlg_state(did)
         ok('T8-' + d, 'search box holds text: the tip is hidden', s['disp'] != 'none' and s['tips'] == 1 and not s['tipVis'], 'disp=%s vis=%s' % (s['disp'], s['tipVis']))
         if d == 'copy': shot('copy_text.png')
-        ev("$('#tableSearch').val(''); $('#tableSearchContainer').addClass('has-text'); true"); time.sleep(0.2)
+        ev("$('#tableSearch').val(''); $('#tableSearchContainer').addClass('has-text'); $('.help-lightbox').hide(); true"); time.sleep(0.3)
+        click('#' + opener); time.sleep(0.9)
         s = dlg_state(did)
-        ok('T9-' + d, 'box emptied (stale .has-text): the tip is back', s['disp'] != 'none' and s['tipVis'], 'disp=%s vis=%s' % (s['disp'], s['tipVis']))
+        ok('T9-' + d, 'box emptied (stale .has-text), the dialog opened again: the tip is back', s['disp'] != 'none' and s['tipVis'], 'disp=%s vis=%s' % (s['disp'], s['tipVis']))
         if d == 'copy': shot('copy_tip.png')
         ev("$('.help-lightbox').hide(); $('#tableSearchContainer').removeClass('has-text'); true"); time.sleep(0.3)
     errs = ev('ERR')

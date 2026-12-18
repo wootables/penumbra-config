@@ -812,6 +812,114 @@
       C.remove('NL_G'); await sleep(500);
       R.chk.noQuerySweep = window.__queryDone === q0;
     },
+    // (2026-12-17, calcr2) Remove / Undo, the value box, the limit, 1/0 totals, what & joins
+    cr2: async function () {
+      var C = window.PenumbraCalc, said = [], st0 = window.show_text;
+      window.show_text = function (h) { said.push(String(h).replace(/<[^>]*>/g, '')); return st0.apply(this, arguments); };
+      function heads() { return Array.prototype.map.call(document.querySelectorAll('#tableHeader th[data-colname]'), function (t) { return t.getAttribute('data-colname'); }).join(','); }
+      function act() { return C.active().map(function (d) { return d.name; }); }
+      function heard(rx) { return said.some(function (s) { return rx.test(s); }); }
+      async function dlg(name, o) {
+        C.openDialog(name);
+        var set = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+        if (o.name) set('pnbCalcName', o.name);
+        if (o.formula) set('pnbCalcFormula', o.formula);
+        if (o.fmt) set('pnbCalcFmt', o.fmt);
+        if (o.adj) { set('pnbCalcAdjName', o.adj[0]); set('pnbCalcAdjVal', o.adj[1]); }
+        document.getElementById('pnbCalcGo').click();
+        await sleep(60);
+        var e = document.getElementById('pnbCalcErr'), er = document.getElementById('pnbCalcOverlay') && e ? e.textContent : '';
+        if (er) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(60); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(60); return er; }
+        await until(function () { return !!th(o.name || name); }, 15000); await sleep(700);
+        return '';
+      }
+      async function undo(n) {
+        var b = document.createElement('button'); b.setAttribute('data-calc-undo', n); document.body.appendChild(b); b.click(); b.remove();
+        await until(function () { return !!th(n); }, 8000); await sleep(900);
+      }
+      var q0 = window.__queryDone;
+      R.info.e1 = await dlg(null, { name: 'FA', formula: '{H_NUM} * {@RATE}', fmt: 'currency', adj: ['RATE', '0.5'] });
+      R.info.e2 = await dlg(null, { name: 'TOT', formula: '{H_NUM} + {H_NUM} * {@RATE}', fmt: 'currency' });
+      R.info.e3 = await dlg(null, { name: 'CHAIN', formula: '{TOT} * 2', fmt: 'number' });
+      R.info.e4 = await dlg(null, { name: 'ISOPEN', formula: 'IF({V_STATUS} = "Open", 1, 0)', fmt: 'number' });
+      R.info.e5 = await dlg(null, { name: 'TXT', formula: '"F " & {FA}', fmt: 'text' });
+      R.chk.joinShown = /^F -?\$[\d,]+\.\d\d$/.test(cell('TXT') || '');
+      var want = window.__rowsFixture.filter(function (r) { return r.V_STATUS === 'Open'; }).length;
+      var ths = Array.prototype.slice.call(document.querySelectorAll('#tableHeader th')), ix = ths.indexOf(th('ISOPEN'));
+      var p = $('#resultsTable').data('columnProperties') || {};
+      R.chk.flagTotal = !!(p[th('ISOPEN').dataset.column] || {}).isNumeric && C.isSummable('ISOPEN');
+      R.info.open = [want, ix];
+      // Remove: every column that goes is named, the ones that use its value and the one behind them
+      var h0 = heads(); said = [];
+      C.remove('FA'); await until(function () { return !th('FA'); }, 8000); await sleep(900);
+      R.chk.namesAll = heard(/FA was removed; TOT, CHAIN, TXT need it and are left out with it/);
+      R.info.rm = said.slice(0, 4);
+      C.remove('ISOPEN'); await until(function () { return !th('ISOPEN'); }, 8000); await sleep(900);
+      await undo('FA');   // the older one
+      R.chk.olderUndo = !!th('FA') && !!th('TOT') && !!th('CHAIN') && !!th('TXT');
+      R.chk.newerStaysOut = !th('ISOPEN') && act().indexOf('ISOPEN') === -1;
+      await undo('ISOPEN');
+      R.chk.place = heads() === h0; R.info.heads = [h0, heads()];
+      // grouped by it, sorted by it
+      var FAH = th('FA'); FAH.querySelector('.sort-icon') && FAH.click(); await sleep(900);
+      var sorted = window.__HC.bso().sortCriteria; R.info.sorted = JSON.stringify(sorted);
+      C.remove('FA'); await until(function () { return !th('FA'); }, 8000); await sleep(900);
+      await undo('FA');
+      R.info.sortedAfter = JSON.stringify(window.__HC.bso().sortCriteria);
+      R.chk.sortBack = !!sorted && sorted.length > 0 && R.info.sortedAfter === R.info.sorted;
+      window.Penumbra.groupByColumn('ISOPEN'); await until(function () { return document.body.classList.contains('group-mode-active'); }, 8000); await sleep(900);
+      C.remove('ISOPEN'); await sleep(2500);
+      R.chk.groupDropped = !document.body.classList.contains('group-mode-active');
+      await undo('ISOPEN'); await sleep(1200);
+      R.chk.groupBack = document.body.classList.contains('group-mode-active') && $('#groupedResultsContainer').is(':visible') && String(window.__HC.bso().groupBy || '').toUpperCase() === 'ISOPEN';
+      R.info.gb = window.__HC.bso().groupBy;
+      // the value's name changed: the others follow; taken away: said
+      R.info.e6 = await dlg('FA', { formula: '{H_NUM} * {@PCT}', adj: ['PCT', '0.5'] });
+      R.chk.valRenamed = C.active().some(function (d) { return d.name === 'TOT' && d.formula === '{H_NUM} + {H_NUM} * {@PCT}'; }) && act().indexOf('CHAIN') !== -1 && C.applied().some(function (d) { return d.name === 'CHAIN'; });
+      // the value box
+      var box = function (v) { var d = document.createElement('div'); d.innerHTML = C.knobHtml(C.inputs().PCT, 'zz'); document.body.appendChild(d); var i = d.querySelector('[data-calc-input]'); i.focus(); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); d.remove(); };
+      box('55%'); await sleep(1500); R.chk.knobPct = C.inputs().PCT.value === 0.55;
+      box('1,000'); await sleep(1500); R.chk.knobComma = C.inputs().PCT.value === 1000;
+      said = []; box('0,55'); box('abc'); await sleep(300); R.chk.knobBad = C.inputs().PCT.value === 1000 && heard(/0,55\W* is not a number|is not a number: PCT stays at 1000/);
+      R.info.knob = said.slice(0, 3);
+      said = []; R.info.e7 = await dlg('FA', { formula: '{H_NUM} * 2', adj: ['', ''] }); await sleep(1500);
+      R.chk.valLostSaid = heard(/TOT, CHAIN are left out now/); R.info.lost = said.slice(0, 4);
+      R.chk.noQuery = window.__queryDone === q0;
+      // the limit, the report's counted
+      var mk = []; for (var i = 0; i < 16; i++) mk.push({ name: 'R' + i, formula: '{H_NUM} + ' + i, format: 'number' });
+      C.fromState(mk, 'report');
+      R.info.lim = await dlg(null, { name: 'ONEMORE', formula: '{H_NUM} * 9', fmt: 'number' });
+      R.chk.limitSaid = /At most 20 calculated columns in all \(16 here/.test(R.info.lim);
+      said = []; window.Penumbra.replayNextRun(); document.getElementById('executeQuery').click(); await sleep(3500);
+      R.chk.limitCut = heard(/left out: a page shows at most 20/);
+      R.chk.limitListed = document.querySelectorAll('#pnbCalcList li').length > 20;
+      C.fromState([], 'report');
+      window.show_text = st0;
+    },
+    // (calcr2) a chart's series by a custom groups column; a pivot on a removed column, put back
+    cr2viz: async function () {
+      var C = window.PenumbraCalc, ev = window.__HC.ev;
+      C.fromState([{ name: 'STG', format: 'text', groups: { col: 'V_STATUS', sets: [{ name: 'Zulu', values: ['Open'] }, { name: 'Alpha', values: ['Closed'] }], other: 'Other' } }, { name: 'ONE', formula: '1', format: 'number' }], 'state');
+      window.Penumbra.replayNextRun(); document.getElementById('executeQuery').click();
+      await until(function () { return !!th('STG'); }, 15000); await sleep(900);
+      var gen = function (x, g, o) { window.__a = [x, g, o]; return ev("_generateChartDataFromMaps(masterRowData, window.__a[0], 'H_NUM', window.__a[1], 'sum', 50, 'bar', 'label', 'asc', window.__a[2])"); };
+      var labs = function (d) { d = d && d.data ? d.data : d; return d && d.datasets ? d.datasets.map(function (s) { return s.label; }).join() : JSON.stringify(d).slice(0, 200); };
+      var dx = gen('STG', '', 'default'); dx = dx && dx.data ? dx.data : dx;
+      R.info = { applied: C.applied().map(function (d) { return d.name; }), x: dx && dx.labels ? dx.labels.join() : JSON.stringify(dx).slice(0, 200), s: labs(gen('H_GROUP', 'STG', 'default')), r: labs(gen('H_GROUP', 'STG', 'name-desc')) };
+      R.chk.xOrder = R.info.x === 'Zulu,Alpha,Other';
+      R.chk.seriesOrder = R.info.s === 'Zulu,Alpha,Other';
+      R.chk.seriesReversed = R.info.r === 'Other,Alpha,Zulu';
+      ev("pendingPivotSettings = { v: 2, rows: ['H_GROUP'], cols: ['STG'], vals: 'H_AMT', agg: ['sum'], aggLabels: ['Amt'], aggColOverrides: ['H_AMT'] }");
+      window.Penumbra.replayNextRun(); document.getElementById('executeQuery').click();
+      await until(function () { return $('#pivot-output-container').is(':visible'); }, 15000); await sleep(1500);
+      var head = function () { return $('#pivot-output-container').is(':visible') ? $('#pivot-output-container thead').text().replace(/\s+/g, ' ') : ''; };
+      var h0 = head();
+      C.remove('STG'); await sleep(3500);
+      R.chk.pivotDropped = !/Zulu/.test(head());
+      var b = document.createElement('button'); b.setAttribute('data-calc-undo', 'STG'); document.body.appendChild(b); b.click(); b.remove();
+      await until(function () { return /Zulu/.test(head()); }, 10000);
+      R.chk.pivotBack = /Zulu/.test(h0) && head() === h0; R.info.h = [h0.slice(0, 80), head().slice(0, 80)];
+    },
     cclear: async function () {
       window.PenumbraCalc.openDialog(null);
       document.getElementById('pnbCalcName').value = 'GONE';

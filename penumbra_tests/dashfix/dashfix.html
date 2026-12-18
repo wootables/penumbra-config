@@ -1,0 +1,356 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="penumbra_tiles.css"><link rel="stylesheet" href="penumbra_dashboard.css">
+</head><body class="pnb-dash theme-default">
+<div id="dashApp"><header class="dash-head" id="dashHead">
+  <a class="dash-brand" href="#"><span>Dashboards</span></a>
+  <div class="dash-head-title" id="dashHeadTitle"></div>
+  <div class="dash-head-actions" id="dashHeadActions"></div>
+</header><main id="dashMain" tabindex="-1"></main></div>
+<pre id="out">running</pre>
+<script src="jquery-3.7.1.min.js"></script>
+<script src="chart-4.5.1.min.js"></script>
+<script src="purify.min.js"></script>
+<script>
+// The 20 dashboard fixes of 2026-12-17 (dashfix), one scenario a page load: dashfix.html?sc=<name>. Results: "RESULT>>PASS x ;; FAIL y<<FIN".
+var SC = (/[?&]sc=([\w-]+)/.exec(location.search) || [])[1] || 'html';
+var CALLS = [], ERRORS = [], RESULTS = [], CONFIRMS = [], ALERTS = [], CONFIRM_ANSWER = true, SAVES = [], PWNED = 0;
+window.onerror = function (m) { ERRORS.push(String(m)); };
+window.addEventListener('unhandledrejection', function (e) { ERRORS.push('rejection: ' + ((e.reason && e.reason.message) || JSON.stringify(e.reason))); });
+window.confirm = function (m) { CONFIRMS.push(m); return CONFIRM_ANSWER; };
+window.alert = function (m) { ALERTS.push(m); };
+Chart.defaults.animation = false;
+function ok(name, cond, why) { RESULTS.push((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' -- ' + (why === undefined ? '' : String(why)).replace(/\s+/g, ' ').slice(0, 300))); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+async function until(fn, ms) { var t = Date.now(); while (Date.now() - t < (ms || 3000)) { var v = fn(); if (v) { return v; } await wait(10); } return fn(); }
+function tile(id) { return $('#dashMain .dash-tile[data-tile-id="' + id + '"]'); }
+function body(id) { return tile(id).find('.dash-tile-body').text(); }
+function user(el, type) { $(el)[0].dispatchEvent(new Event(type, { bubbles: true })); }
+function setVal(sel, v) { $(sel).val(v); user(sel, 'input'); user(sel, 'change'); }
+function key(k, o) { var e = new KeyboardEvent('keydown', $.extend({ key: k, bubbles: true, cancelable: true }, o || {})); (document.activeElement || document.body).dispatchEvent(e); return e; }
+
+// ---- made-up reports
+var BIG = []; for (var i = 1; i <= 50; i++) { BIG.push({ NAME: 'n' + i, AMOUNT: String(i), COLLEGE: i % 2 ? 'Engineering' : 'Arts' }); }
+var GR = []; for (i = 1; i <= 30; i++) { GR.push({ G: 'g' + i, V: String(i) }); }
+var REPORTS = {
+  big: function () { return BIG; },
+  nocol: function () { return [{ X: '1' }, { X: '2' }, { X: '3' }]; },
+  groups: function () { return GR; },
+  evil: function () { return [{ 'C@@HTML': '<b class="keepme">hi</b><img src="nope:x" onerror="window.parent.PWNED=1;window.PWNED=1">' }]; },
+  empty: function () { return { rows: [], columns: ['#', 'ALPHA', 'BETA'] }; },
+  other: function () { return [{ OTHER1: '1', OTHER2: 'x' }]; },
+  capped: function () { return BIG; }
+};
+var DELAY = {}, FAIL = {}, RUNNING = 0, MAXRUN = 0;
+var SNAPS = [], SNAPDATA = {};
+function filtered(rows, q) {
+  // the server's routing, in small: a fragment on a column the rows lack is skipped and named
+  var skipped = [];
+  if (q.dsearch) {
+    JSON.parse(q.dsearch).f.forEach(function (f) {
+      var col = f[0], m = /^(\w+)\s*(?:=|contains)?\s*(.*)$/.exec(f[1]);
+      if (!col && m && m[2] && rows.length && (m[1] in rows[0])) { col = m[1]; }   // the engine reads the short form itself where the column is
+      if (col) {
+        if (rows.length && !(col in rows[0])) { skipped.push(col); return; }
+        var want = (m ? m[2] : '').replace(/^["']|["']$/g, '').toLowerCase();
+        rows = rows.filter(function (r) { return String(r[col]).toLowerCase().indexOf(want) > -1; });
+      } else { rows = rows.filter(function (r) { return Object.keys(r).some(function (k) { return String(r[k]).toLowerCase().indexOf(f[1].toLowerCase()) > -1; }); }); }
+    });
+  }
+  return { rows: rows, skipped: skipped };
+}
+$.getJSON = function (url, params) {
+  params = params || {};
+  var d = $.Deferred(), run = url === 'index.php';
+  CALLS.push({ url: url, q: params });
+  if (run) { RUNNING++; MAXRUN = Math.max(MAXRUN, RUNNING); }
+  setTimeout(function () {
+    if (run) { RUNNING--; }
+    if (run) {
+      if (FAIL[params.id]) { d.reject({ status: 500, responseJSON: { error: 'The report failed.' } }); return; }
+      var got = REPORTS[params.id] ? REPORTS[params.id](params) : null;
+      if (!got) { d.resolve({ error: 'Unknown report' }); return; }
+      var rows = got.rows || got, cols = got.columns || ['#'].concat(Object.keys(rows[0] || {})), out = { columns: cols };
+      var f = filtered(rows, params); rows = f.rows;
+      if (f.skipped.length) { out.search_skipped = f.skipped; }
+      if (params.limit && rows.length > params.limit) { out.total_rows = rows.length; rows = rows.slice(0, params.limit); }
+      if (params.id === 'capped') { out.row_limit = 200; }
+      out.data = rows; d.resolve(out);
+    } else if (url === 'manage_snapshots.php' && params.action === 'list') { d.resolve({ status: 'success', data: SNAPS.slice() });
+    } else if (url === 'manage_snapshots.php') { d.resolve({ status: 'success', data: { SNAP_DATA: JSON.stringify(SNAPDATA[params.snap_id]), CREATED_AT: (SNAPS.filter(function (s) { return s.ID === params.snap_id; })[0] || {}).CREATED_AT, BY_EDITOR: '1' } });
+    } else if (url === 'manage_dashboard.php' && params.action === 'report_prompts') { d.resolve({ status: 'success', data: params.report_id === 'big' ? [{ name: 'fy', type: 'text', label: 'Year', 'default': '2026', options: [] }] : [] });
+    } else if (url === 'manage_dashboard.php' && params.action === 'history') { d.resolve({ status: 'success', data: [{ ID: 5, AT_TXT: '2026-12-01 10:00', USER_ID: 'tester', TILES: 3, HAS_COPY: '1' }] });
+    } else { d.resolve({ status: 'success', data: [] }); }
+  }, (run ? DELAY[params.id] : 0) || 15);
+  return d.promise();
+};
+var SAVE_MS = 30;
+$.ajax = function (o) {
+  var d = $.Deferred();
+  if (o && /action=save/.test(o.url)) { SAVES.push(JSON.parse(o.data)); setTimeout(function () { d.resolve({ status: 'success', tags: JSON.parse(o.data).tags, version: 'v' + SAVES.length }); }, SAVE_MS); }
+  else { setTimeout(function () { d.resolve({ status: 'success' }); }, 10); }
+  return d.promise();
+};
+function runs(id) { return CALLS.filter(function (c) { return c.url === 'index.php' && (!id || c.q.id === id); }); }
+function loads() { return CALLS.filter(function (c) { return c.url === 'manage_snapshots.php' && c.q.action === 'load'; }); }
+
+// ---- the dashboards
+function st(id, rep, x) { return $.extend({ id: id, type: 'stat', report: rep, label: id, agg: 'count', format: 'number', w: 3, h: 2, source: 'live' }, x || {}); }
+var TILES = {
+  html: [{ id: 'a', type: 'table', report: 'evil', label: 'a', columns: ['C@@HTML'], rows: 5, w: 6, h: 4, source: 'live' }],
+  lead: [st('a', 'big', { agg: 'sum', column: 'AMOUNT' }), st('b', 'nocol'), st('c', 'nocol', { agg: 'sum', column: 'X' })],
+  filter: [st('a', 'big')],
+  snap: [st('a', 'snaprep', { source: 'snapshot', prompts: { fy: '2026' } }), st('b', 'snaprep', { source: 'snapshot', prompts: { FY: '2031' } }), st('c', 'snaprep', { source: 'snapshot', prompts: {} })],
+  badges: [st('a', 'capped'), st('b', 'nocol'), st('c', 'big')],
+  editor: [st('a', 'big', { agg: 'sum', column: 'AMOUNT', prompts: { fy: '2026' } }), { id: 't', type: 'table', report: 'empty', label: 't', columns: ['ALPHA'], rows: 5, w: 6, h: 4, source: 'live' }, { id: 'e', type: 'embed', report: 'big', label: 'e', show: 'both', autoHeight: false, w: 6, h: 4 }],
+  save: [st('a', 'big')],
+  queue: [st('a', 'big'), st('b', 'nocol'), st('c', 'groups'), st('d', 'other'), st('e', 'evil'), st('f', 'capped')],
+  kiosk: [st('a', 'big')],
+  trend: [{ id: 'a', type: 'trend', report: 'snaprep', label: 'a', agg: 'sum', column: 'AMOUNT', points: 12, w: 6, h: 4 }],
+  sort: [{ id: 'a', type: 'table', report: 'big', label: 'a', columns: ['NAME', 'AMOUNT'], rows: 5, w: 6, h: 4, source: 'live' }],
+  gone: [{ id: 'a', type: 'table', report: 'big', label: 'a', columns: ['NAME', 'OLDCOL'], rows: 5, w: 6, h: 4, source: 'live' },
+         { id: 'b', type: 'table', report: 'big', label: 'b', columns: ['OLD1', 'OLD2'], rows: 5, w: 6, h: 4, source: 'live' },
+         { id: 'c', type: 'chart', report: 'groups', label: 'c', chartType: 'bar', groupBy: 'G', valueAgg: 'avg', valueColumn: 'V', topN: 5, w: 6, h: 4, source: 'live' },
+         { id: 'd', type: 'chart', report: 'groups', label: 'd', chartType: 'bar', groupBy: 'G', valueAgg: 'sum', valueColumn: 'V', topN: 5, w: 6, h: 4, source: 'live' }]
+};
+TILES.me = TILES.filter;
+SNAPS = [
+  { ID: 1, CREATED_AT: '2026-06-01 10:00:00', ROW_COUNT: 3, BY_EDITOR: '1', CREATED_BY: 'SCHEDULER', NOTES: 'Scheduled task #1', PROMPTS: [{ name: 'FY', value: '2026' }] },
+  { ID: 2, CREATED_AT: '2026-06-02 10:00:00', ROW_COUNT: 1, BY_EDITOR: '1', CREATED_BY: 'SCHEDULER', NOTES: 'Scheduled task #1', PROMPTS: [{ name: 'FY', value: '2026' }] },
+  { ID: 3, CREATED_AT: '2026-07-02 10:00:00', ROW_COUNT: 2, BY_EDITOR: '1', CREATED_BY: 'SCHEDULER', NOTES: 'Scheduled task #2', PROMPTS: [{ name: 'FY', value: '2019' }] }];
+SNAPDATA = { 1: [{ AMOUNT: '1' }, { AMOUNT: '2' }, { AMOUNT: '3' }], 2: [{ AMOUNT: '9' }], 3: [{ AMOUNT: '1' }, { AMOUNT: '1' }] };
+var found = true, state = { version: 2, gridUnits: 2, theme: 'theme-default', refreshSeconds: SC === 'kiosk' ? 60 : 0, tiles: TILES[SC] || TILES.filter };
+if (SC === 'me') { state.filter = 'DEPT = me(dept) and NAME contains me(fname)'; }
+if (SC === 'down') { found = false; }
+if (SC === 'badlayout') { state = null; }
+const penumbra_dash_vars = {
+  currentUserKey: 'tester', isAdmin: true, canCreate: true, reportGrantPatterns: [],
+  shortId: 'demo', found: found, loadFailed: SC === 'down', canEdit: found,
+  urlSearchOverride: SC === 'lead' ? '?search=COLLEGE%20Arts' : '',
+  themes: [{ id: 'theme-default', name: 'Default' }],
+  shibboleth: { name: 'Ada', fname: 'Ada', lname: 'Lovelace', email: 'a@b', unity: 'alovela', ouc: '1', dept: 'Sponsored Programs and Regulatory Compliance' },
+  meta: found ? { short_id: 'demo', title: 'Demo', owner_id: 'tester', authorized: 'tester', tags: [], version: 'v0' } : null,
+  state: state
+};
+</script>
+<script src="penumbra_tiles.js"></script>
+<script src="penumbra_people.js"></script>
+<script src="dash.js"></script>
+<script>
+async function filterTo(t) { $('#dashSearchInput').val(t); var e = $.Event('keydown'); e.key = 'Enter'; e.which = e.keyCode = 13; $('#dashSearchInput').trigger('input').trigger(e); $('#dashSearchInput').closest('form').trigger('submit'); }
+var T = {
+  html: async function () {
+    await until(function () { return tile('a').find('td').length; });
+    await wait(150);
+    ok('1 a column named @@HTML runs no script', !window.PWNED && !tile('a').find('img[onerror]').length, tile('a').find('td').html());
+    ok('1 its markup still draws', tile('a').find('b.keepme').length === 1);
+  },
+  lead: async function () {
+    // opened under a short filter: no tile has answered, so it goes out as words; then 'big' turns out to have the column
+    await until(function () { return tile('b').find('.dash-nofilter-badge').length && tile('c').find('.dash-nofilter-badge').length && !RUNNING; }, 2500); await wait(60);
+    ok('2 the tile that has the column is filtered', /650/.test(body('a')), body('a'));
+    ok('2 the first tile without it shows every row and says so', /3/.test(body('b')) && tile('b').find('.dash-nofilter-badge').length === 1, tile('b').text());
+    ok('2 and so does the second, which shares its read', /6/.test(body('c')) && tile('c').find('.dash-nofilter-badge').length === 1, tile('c').text());
+  },
+  filter: async function () {
+    await until(function () { return /50/.test(body('a')); });
+    DELAY.big = 400; filterTo('NAME = n1');
+    await wait(60);
+    ok('3 the old number says the new one is loading', tile('a').attr('aria-busy') === 'true' && /updating/.test(tile('a').find('.dash-tile-head').text()), tile('a').find('.dash-tile-head').text());
+    await until(function () { return !/50/.test(body('a')); });
+    ok('3 the sign goes when it comes', !tile('a').attr('aria-busy') && !/updating/.test(tile('a').find('.dash-tile-head').text()) && /11/.test(body('a')), body('a'));
+    DELAY.big = 0; FAIL.big = true; filterTo('NAME = n2');
+    await until(function () { return /failed/.test(tile('a').text()); });
+    ok('3 a failure under another filter shows the error, not the old number', /The report failed/.test(body('a')) && !/11/.test(body('a')), tile('a').text());
+    FAIL = {}; filterTo('NAME = n1');
+    await until(function () { return /11/.test(body('a')); });
+    FAIL.big = true; $('#dashRefreshBtn').trigger('click');
+    await until(function () { return /failed/.test(tile('a').text()); });
+    ok('14 the failed refresh shows', /The report failed/.test(tile('a').text()));
+    FAIL = {}; $('#dashEditBtn').trigger('click');
+    tile('a').find('.dash-tool-edit, [title*="Edit"]').first().trigger('click');
+    if (!$('#teApply').length) { tile('a').find('.dash-tile-tools button').each(function () { if (!$('#teApply').length) { $(this).trigger('click'); } }); }
+    await until(function () { return $('#teColumn option').length > 1; });
+    $('#teLabel').val('again'); $('#teApply').trigger('click');
+    await until(function () { return /11/.test(body('a')); }, 1500);
+    ok('14 applying the tile reads the report again', /11/.test(body('a')), tile('a').text());
+  },
+  snap: async function () {
+    await until(function () { return /\d/.test(body('a')) && body('b').length && /\d/.test(body('c')); }); await wait(60);
+    ok('4 the tile set to 2026 reads its own newest snapshot', /^\D*1\D*$/.test(body('a')) && loads().some(function (c) { return c.q.snap_id === 2; }), body('a'));
+    ok('4 no snapshot with the tile\'s answers: it says so', /No snapshot of this report was taken with FY = 2031/.test(body('b')) && /FY = 2019/.test(body('b')), body('b'));
+    ok('4 no answers set: the newest, and the foot names its answers', /2/.test(body('c')) && /FY = 2019/.test(tile('c').find('.dash-tile-foot').text()), tile('c').text());
+    var P = PenumbraTiles.snapshotsForPrompts || function () { return {}; };
+    ok('4 a list answer in any order', (P([{ ID: 1, PROMPTS: [{ name: 'dept', value: "'B','A'" }] }], { DEPT: 'a&#44;b' }).list || []).length === 1);
+    ok('4 TODAY is not compared', (P(SNAPS, { fy: 'today' }).list || []).length === 3);
+    ok('4 a prompt no snapshot records is not compared', (P(SNAPS, { zip: '1' }).list || []).length === 3);
+  },
+  me: async function () {
+    await until(function () { return runs('big').length; });
+    var d = JSON.parse(runs('big')[0].q.dsearch || '{"f":[]}').f.map(function (f) { return f[1]; });
+    ok('5 a department with "and" in its name is one condition', d.length === 2 && d[0] === 'DEPT = "Sponsored Programs and Regulatory Compliance"', JSON.stringify(d));
+    ok('5 a plain value stays as it was', d[1] === 'NAME contains Ada', d[1]);
+    var go = async function (t) { CALLS.length = 0; filterTo(t); await until(function () { return runs('big').length; }, 400); return runs('big').length ? JSON.parse(runs('big')[0].q.dsearch).f.map(function (f) { return f[1]; }).join(' ~ ') : '(none)'; };
+    var v = 'Sponsored Programs and Regulatory Compliance', a = await go("DEPT = 'me(dept)'");
+    ok('5 the author\'s quotes are not doubled', a === "DEPT = '" + v + "'", a);
+    a = await go('DEPT me(dept)'); ok('5 the short form', a === 'DEPT "' + v + '"', a);
+    a = await go('(DEPT = me(dept) or NAME = x)'); ok('5 inside parentheses', a === '(DEPT = "' + v + '" or NAME = x)', a);
+  },
+  badges: async function () {
+    filterTo('COLLEGE = Arts');
+    await until(function () { return tile('a').find('.dash-flag-capped').length && tile('b').find('.dash-nofilter-badge').length; });
+    ok('6 badges are there to start with', tile('a').find('.dash-flag-capped').length === 1 && tile('b').find('.dash-nofilter-badge').length === 1);
+    $('#dashEditBtn').trigger('click'); await wait(30);
+    ok('6 Edit keeps them', tile('a').find('.dash-flag-capped').length === 1 && tile('b').find('.dash-nofilter-badge').length === 1 && tile('a').find('.dash-tile-tools').length, tile('a').find('.dash-tile-head').html());
+    $('#dashDoneBtn').trigger('click'); await wait(30);
+    ok('6 Done keeps them', tile('a').find('.dash-flag-capped').length === 1 && tile('b').find('.dash-nofilter-badge').length === 1);
+    ok('6 and no doubles', tile('a').find('.dash-tile-head').length === 1 && $('.dash-flag-capped').length === 1);
+  },
+  editor: async function () {
+    await until(function () { return /\d/.test(body('a')); });
+    $('#dashEditBtn').trigger('click');
+    var open = async function (id) {
+      if ($('#dashOverlay').length) { CONFIRM_ANSWER = true; $('.dash-panel-close').trigger('click'); }
+      tile(id).find('.dash-tile-tools').find('button').filter(function () { return /edit/i.test((this.title || '') + this.className + $(this).text()); }).first().trigger('click');
+      await until(function () { return $('#teApply').length; });
+    };
+    DELAY.big = 200; await open('a');
+    setVal('#teAgg', 'max'); setVal('#teFormat', 'currency'); setVal('#teSub', 'mine');
+    await until(function () { return $('#teColumn option').length > 1; });
+    ok('7 choices made while the columns load stay', $('#teAgg').val() === 'max' && $('#teFormat').val() === 'currency' && $('#teSub').val() === 'mine', [$('#teAgg').val(), $('#teFormat').val(), $('#teSub').val()]);
+    ok('7 the saved column is still the one chosen', $('#teColumn').val() === 'AMOUNT', $('#teColumn').val());
+    setVal('#teColumn', 'NAME');
+    await until(function () { return $('.dash-prompt-input').length; });
+    setVal('.dash-prompt-input', '2025'); await wait(900);
+    ok('7 ...and after a prompt change', $('#teColumn').val() === 'NAME' && $('#teAgg').val() === 'max' && $('#teSub').val() === 'mine', [$('#teColumn').val(), $('#teAgg').val()]);
+    setVal('#teType', 'chart'); setVal('#teGroupBy', 'COLLEGE'); setVal('#teTopN', '7'); setVal('#teType', 'stat');
+    ok('7 ...and after another type and back', $('#teColumn').val() === 'NAME' && $('#teAgg').val() === 'max' && $('#teFormat').val() === 'currency', [$('#teColumn').val(), $('#teAgg').val()]);
+    setVal('#teType', 'chart'); ok('7 the other type\'s choices too', $('#teGroupBy').val() === 'COLLEGE' && $('#teTopN').val() === '7', [$('#teGroupBy').val(), $('#teTopN').val()]);
+    setVal('#teType', 'note'); $('#teText').val('typed'); setVal('#teType', 'embed'); setVal('#teType', 'note');
+    ok('7 a note\'s text too', $('#teText').val() === 'typed', $('#teText').val());
+    setVal('#teType', 'stat'); setVal('#teFormat', 'percent'); $('#teApply').trigger('click'); await wait(50);
+    // 10
+    DELAY.big = 0; await open('a'); await until(function () { return $('#teColumn option').length > 1; });
+    ok('7 Apply kept them', $('#teColumn').val() === 'NAME' && $('#teAgg').val() === 'max' && $('#teFormat').val() === 'percent' && $('#teSub').val() === 'mine');
+    CONFIRMS = []; key('Escape');
+    ok('10 an untouched editor closes without a question', !$('#dashOverlay').length && !CONFIRMS.length, CONFIRMS.length);
+    await open('a'); await until(function () { return $('#teColumn option').length > 1; });
+    setVal('#teSub', 'changed'); CONFIRM_ANSWER = false; CONFIRMS = []; key('Escape');
+    ok('10 Esc asks before dropping edits', CONFIRMS.length === 1 && $('#dashOverlay').length === 1, CONFIRMS.length);
+    $('.dash-panel-close').trigger('click'); ok('10 so does the X', CONFIRMS.length === 2 && $('#dashOverlay').length === 1);
+    $('#dashOverlay').trigger('mousedown'); ok('10 and the backdrop', CONFIRMS.length === 3 && $('#dashOverlay').length === 1);
+    SAVES = []; $('#teSub').trigger('focus'); var ev = key('s', { ctrlKey: true }); await wait(120);
+    ok('10 Ctrl+S in the editor applies and saves', ev.defaultPrevented && !$('#dashOverlay').length && SAVES.length === 1 && /"sub":"changed"/.test(SAVES[0].state_data), [ev.defaultPrevented, SAVES.length]);
+    CONFIRM_ANSWER = true;
+    // 15
+    await open('t'); await until(function () { return $('#teCols input').length > 1; }, 800);
+    ok('15 a report with no rows still lists its columns', $('#teCols input').length === 2 && $('#teCols input:checked').val() === 'ALPHA', $('#teCols').text());
+    $('#teRows').val('7'); ALERTS = []; $('#teApply').trigger('click'); ok('15 and the tile can be applied', !$('#dashOverlay').length && !ALERTS.length, ALERTS.join());
+    // 17
+    await open('e'); setVal('#teType', 'table'); await until(function () { return $('#teCols input').length > 1; }, 800);
+    ok('17 an embed switched to a table finds the columns', $('#teCols input').length === 3, $('#teCols').text());
+    // 16
+    DELAY.big = 500; DELAY.other = 20; $('.dash-panel-close').trigger('click');
+    $('#dashAddTileBtn').trigger('click'); await until(function () { return $('#teApply').length; });
+    $('#teReportSearch').val('big'); user('#teReportSearch', 'change'); await wait(40);
+    ALERTS = []; $('#teApply').trigger('click'); ok('16 Apply waits for the columns', ALERTS.length === 1 && $('#dashOverlay').length === 1, ALERTS.join());
+    $('#teReportSearch').val('other'); user('#teReportSearch', 'change'); await wait(900);
+    var o = $('#teColumn option').map(function () { return this.value; }).get().join();
+    ok('16 the columns are the last picked report\'s', o === 'OTHER1,OTHER2', o);
+    CONFIRM_ANSWER = true; $('.dash-panel-close').trigger('click');
+  },
+  save: async function () {
+    await until(function () { return /\d/.test(body('a')); });
+    $('#dashEditBtn').trigger('click');
+    var leaves = function () { var e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+    SAVE_MS = 200; $('#dashSettingsBtn').trigger('click'); await until(function () { return $('#dsApply').length; });
+    var $t = $('#dashOverlay input[type=text]').first(); $t.val('Title one'); $('#dsApply').trigger('click');
+    ok('8 a change asks before leaving', leaves());
+    $('#dashSaveBtn').trigger('click'); await wait(40);
+    $('#dashSettingsBtn').trigger('click'); await until(function () { return $('#dsApply').length; });
+    $('#dashOverlay input[type=text]').first().val('Title two'); $('#dsApply').trigger('click');
+    await wait(400);
+    ok('8 a change made during the save is still unsaved', leaves() && SAVES.length === 1);
+    ok('8 and the message says so', /without what you changed/.test($('body').text()), '');
+    $('#dashSaveBtn').trigger('click'); await wait(400);
+    ok('8 the next save takes it', SAVES.length === 2 && SAVES[1].title === 'Title two' && !leaves(), SAVES.length + ' ' + (SAVES[1] || {}).title);
+  },
+  queue: async function () {
+    ['big', 'nocol', 'groups', 'other', 'evil', 'capped'].forEach(function (r) { DELAY[r] = 60; });
+    await until(function () { return runs().length >= 6 && RUNNING === 0; });
+    await wait(100); CALLS.length = 0;
+    for (var n = 1; n <= 5; n++) { filterTo('zz' + n); await wait(10); }
+    await wait(1500);
+    var last = runs().filter(function (c) { return /zz5/.test(c.q.dsearch || c.q.search || ''); }).length;
+    ok('11 outdated runs waiting their turn are dropped', runs().length <= 10, runs().length + ' runs');
+    ok('11 the newest filter reaches every tile', last === 6, last);
+    ok('11 no tile shows an error', !$('#dashMain .dash-tile-err').length && !$('.dash-tile-loading').length, $('#dashMain .dash-tile-err').text());
+  },
+  kiosk: async function () {
+    await until(function () { return /\d/.test(body('a')); });
+    document.documentElement.requestFullscreen = function () { return Promise.resolve(); };
+    $('#dashPauseBtn').trigger('click');
+    var real = Date.now, off = 0; Date.now = function () { return real() + off; };
+    $('a.dash-btn[href*="kiosk=1"]')[0].click(); await until(function () { return $('body').hasClass('dash-kiosk'); });
+    ok('12 kiosk opens', $('body').hasClass('dash-kiosk'));
+    CALLS.length = 0; off = 70000; await until(function () { return runs('big').length; }, 8000);
+    ok('12 a paused dashboard refreshes in the kiosk', runs('big').length > 0);
+    key('Escape'); await wait(50);
+    if ($('body').hasClass('dash-kiosk')) { $('.dash-kiosk-exit')[0].click(); await wait(50); }
+    ok('12 and is paused again afterwards', /Resume/i.test($('#dashPauseBtn').text() + $('#dashPauseBtn').attr('title')) && !$('#dashCountdown:visible').length, $('#dashPauseBtn').text());
+    Date.now = real;
+  },
+  trend: async function () {
+    SNAPS = []; for (var i = 1; i <= 13; i++) { SNAPS.push({ ID: i, CREATED_AT: '2026-06-' + (i < 10 ? '0' : '') + i + ' 10:00:00', ROW_COUNT: 1, BY_EDITOR: '1' }); SNAPDATA[i] = [{ AMOUNT: String(i) }]; }
+    $('#dashRefreshBtn').trigger('click'); await wait(5); CALLS.length = 0;
+    for (i = 0; i < 3; i++) { $('#dashRefreshBtn').trigger('click'); await wait(20); }
+    await until(function () { return /12 snapshots/.test(tile('a').text()); }, 4000); await wait(600);
+    ok('13 three refreshes read each snapshot once', loads().length <= 12, loads().length + ' loads');
+    var c = Chart.getChart(tile('a').find('canvas')[0]);
+    ok('13 the line is right', c && c.data.datasets[0].data.join() === '2,3,4,5,6,7,8,9,10,11,12,13', c && c.data.datasets[0].data.join());
+  },
+  sort: async function () {
+    await until(function () { return tile('a').find('tbody tr').length; });
+    var first = function () { return tile('a').find('tbody tr').first().text(); };
+    ok('19 starts with the excerpt', runs('big')[0].q.limit === 5);
+    tile('a').find('.dash-th-btn').eq(1).trigger('click'); tile('a').find('.dash-th-btn').eq(1).trigger('click');
+    await until(function () { return first() === 'n5050'; }, 1500);
+    ok('19 sorted, the first row is the report\'s biggest', first() === 'n5050', first());
+    ok('19 still five rows', tile('a').find('tbody tr').length === 5 && /45 more/.test(body('a')), body('a'));
+    $('#dashRefreshBtn').trigger('click'); await wait(10); await until(function () { return tile('a').find('tbody tr').length; }); await wait(50);
+    ok('19 the order survives a refresh', first() === 'n5050' && tile('a').find('th').eq(1).attr('aria-sort') === 'descending', first());
+    tile('a').find('.dash-th-btn').eq(1).trigger('click'); ok('19 the third click clears it', tile('a').find('[aria-sort=descending]').length === 0);
+    CALLS.length = 0; $('#dashRefreshBtn').trigger('click'); await until(function () { return runs('big').length; });
+    ok('19 and the next refresh is small again', runs('big')[0].q.limit === 5, runs('big')[0].q.limit);
+    FAIL.big = false; await wait(60); FAIL.big = true; tile('a').find('.dash-th-btn').eq(0).trigger('click'); await wait(120);
+    ok('19 a full read that fails says the order is partial', /sorted in part/.test(tile('a').find('.dash-tile-head').text()), tile('a').text());
+  },
+  gone: async function () {
+    await until(function () { return tile('a').find('tbody tr').length && body('b').length && tile('c').find('canvas').length && tile('d').find('canvas').length; }); await wait(80);
+    ok('20 a missing column is named', /Not in the report any more.*OLDCOL/.test(body('a')) && !/NAME,/.test(tile('a').find('.dash-table-gone').text()), body('a'));
+    ok('20 all missing: an error', /None of this table's columns/.test(body('b')), body('b'));
+    ok('20 a chart of averages says what Top N left out', /top 5 of 30 groups/.test(tile('c').find('.dash-tile-foot').text()), tile('c').find('.dash-tile-foot').text());
+    ok('20 a sum folds into Other and says nothing', !/groups/.test(tile('d').find('.dash-tile-foot').text()), tile('d').find('.dash-tile-foot').text());
+  },
+  down: async function () {
+    await wait(50);
+    ok('18 a database outage is not "no such dashboard"', /could not be loaded/.test($('#dashMain').text()) && !/No dashboard named/.test($('#dashMain').text()) && !$('#dashMain a[href="dashboard.php"]').length, $('#dashMain').text());
+    ok('18 with a way to try again', $('#dashMain .dash-reload').length === 1);
+  },
+  badlayout: async function () {
+    await wait(50);
+    ok('9 an unreadable layout says so', /could not be read/.test($('#dashMain').text()), $('#dashMain').text());
+    ok('9 and offers no Edit', !$('#dashEditBtn').length && !$('#dashSaveBtn').length);
+    key('e'); key('s', { ctrlKey: true }); await wait(50); ok('9 nor by key', !$('#dashSaveBtn').length && !SAVES.length);
+    $('#dashBadHistory').trigger('click'); await until(function () { return $('.ds-hist-restore').length; }, 500);
+    ok('9 Version history opens', $('.ds-hist-restore').length === 1);
+  }
+};
+$(function () {
+  setTimeout(async function () {
+    try { await T[SC](); } catch (e) { RESULTS.push('FAIL ' + SC + ' threw ' + e.message); }
+    ok(SC + ' no script errors', !ERRORS.length, ERRORS.join(' | '));
+    $('#out').text('RESULT>>' + RESULTS.join(' ;; ') + '<<FIN');
+  }, 30);
+});
+</script>
+</body></html>

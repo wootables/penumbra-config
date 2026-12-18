@@ -708,12 +708,44 @@
         R.info.sel = selInfo();
         R.chk.noMissNote = bodyText().indexOf('could not be found') < 0;
       }
+    } else if (SCN === 'vselcA' || SCN === 'vselcB' || SCN === 'vselcX' || SCN === 'vselcN' || SCN === 'pvselcA' || SCN === 'vpselcB') {
+      // (2026-12-16, hssweep) whole columns (a drag across headings, Ctrl+click on one more), then a press on a control: the link
+      // says they are columns, and the page it opens selects the columns - headings lit, a copy of every row - whatever rows it has
+      var piv = /^v?pv?sel/.test(SCN) && SCN !== 'vselcA', heads = function () { return Array.prototype.map.call(document.querySelectorAll('th.pnb-csel-th'), function (th) { return th.getAttribute('data-colname') || th.textContent.replace(/[\u25b2\u25bc\u25b6\u25c0]/g, '').trim(); }).join(); };
+      var colInfo = function () { var c = CSn() && CSn().columns(); return { cols: c ? c.n : 0, rows: c ? c.rows : 0, heads: heads(), n: CSn() ? CSn().count() : -1 }; };
+      if (piv) { await until(function () { return vis('#pivot-output-container') && document.querySelectorAll('#pivotResultTable tbody td').length > 0; }, 20000); await sleep(800); }
+      if (/A$/.test(SCN)) {
+        if (piv) {
+          var pth = Array.prototype.filter.call(document.querySelectorAll('#pivotResultTable thead tr:last-child th'), function (t) { return !t.hasAttribute('data-row-field') && t.getClientRects().length > 0; });
+          if (pth.length > 1) await dragSel(pth[0], pth[1]);
+        } else {
+          await dragSel(fth('V_NAME'), fth('V_AMOUNT')); await dragSel(fth('V_STATUS'), fth('V_STATUS'), true);
+        }
+        R.info.cols = colInfo();
+        R.chk.colsSelected = R.info.cols.cols >= 2 && R.info.cols.n > 2;
+        var cb = document.getElementById('tableSearchPlay');
+        if (!cb) { cb = document.createElement('button'); cb.type = 'button'; cb.textContent = 'x'; document.body.appendChild(cb); }
+        mev('mousedown', cb); mev('mouseup', cb); await sleep(200);
+        var gone = CSn().count() === 0, bc = capture(), vc = bc.token ? (V().decode(bc.token) || {}) : {};
+        R.info.view = vc; R.info.token = bc.token;
+        R.chk.carriesCols = gone && Array.isArray(vc.sel) && vc.sel.length === (piv ? 1 : 2) && vc.sel.every(function (o) { return o.w === 1; }) && (bc.included || []).indexOf('selected columns') >= 0 && (bc.included || []).indexOf('selected cells') < 0;
+      } else {
+        R.chk.note = await noteShown(); await sleep(3000);
+        R.info.cols = colInfo();
+        if (SCN === 'vselcN') {   // (2026-12-17) columns this table does not have: said of the columns, not of cells and rows
+          R.info.said = (bodyText().match(/[^.]*could not be found[^.]*\./) || [''])[0].trim();
+          R.chk.colsMissNoted = R.info.cols.n === 0 && /The columns the sender selected could not be found: your table is not the same as theirs, so they are left unselected\.$/.test(R.info.said);
+          return;
+        }
+        R.chk.noMissNote = bodyText().indexOf('could not be found') < 0;
+        if (SCN === 'vselcX') { R.chk.colsAnyRows = R.info.cols.cols === 2 && R.info.cols.heads === 'V_NAME,V_AMOUNT'; }
+      }
     } else if (SCN === 'vselX') {
       // (10-27 b) a link whose selected rows are none of this page's (their fingerprints match no row): nothing selected, and said
       R.chk.note = await noteShown(); await sleep(3000);
       R.info.sel = selInfo();
       R.chk.selNone = R.info.sel.n === 0;
-      R.chk.selMissNoted = bodyText().indexOf('could not be found') >= 0;
+      R.chk.selMissNoted = /The cells the sender selected could not be found: your rows are not the same as theirs/.test(bodyText());
     } else if (SCN === 'pvselA' || SCN === 'vpselB') {
       // (10-27 b) cells selected in the pivot (a 2 x 2 block of its values): the link names them by grid place
       await until(function () { return vis('#pivot-output-container') && document.querySelectorAll('#pivotResultTable tbody td').length > 0; }, 20000);

@@ -29,7 +29,7 @@
     eq('if-Y-text', run('IF({F}, "y", "n")', { F: 'Y' }), 'y', 'other text stays truthy (unchanged)');
     eq('if-N-text', run('IF({F}, "y", "n")', { F: 'N' }), 'n', 'N reads false, as the page reads a yes/no column (calcfix #20)');
     // ---- comparisons -----------------------------------------------------------
-    eq('blank-lt-5', run('IF({A} < 5, "y", "n")', { A: '' }), 'y');
+    eq('blank-lt-5', run('IF({A} < 5, "y", "n")', { A: '' }), 'n', 'a blank is not below a number (calcr2)');
     eq('blank-eq-0', run('IF({A} = 0, "y", "n")', { A: '' }), 'n', 'blank is text "", not 0 (documented: text compare)');
     eq('num-vs-text', run('IF({A} = "10", "y", "n")', { A: '10.0' }), 'y');
     // ---- formatting ----------------------------------------------------------

@@ -220,7 +220,7 @@ def index_half():
     add('I-main-sheet', mj.count("row(['Ctrl+F'], ") == 1, '')
     add('I-main-crlf', '\n' not in mj.replace('\r\n', ''), 'a lone LF in the staged main.js')
     cs = read_b(os.path.join(stage_dir, 'js', 'penumbra_cellsel.js'))
-    add('I-cellsel-activate', cs.count('activate: function (td) {') == 1, '')
+    add('I-cellsel-activate', len(re.findall(r'activate: function \(td(?:, \w+)?\) \{', cs)) == 1, '')
     mod = read_b(os.path.join(stage_dir, 'js', 'penumbra_find.js'))
     add('I-mod-ascii', all(ord(ch) < 128 for ch in mod), 'a non-ASCII character in the module')
     add('I-mod-nodash', '\u2014' not in mod and '\u2014' not in read_b(os.path.join(stage_dir, 'css', 'penumbra_find.css')), '')

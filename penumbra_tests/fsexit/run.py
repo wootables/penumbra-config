@@ -41,6 +41,7 @@
 # Asserts:
 #   T-mount  the tile's overlay is up, persistent, its chart drawn
 #   T-nox    no x in the tile (nothing to close to)
+#   T-behind the page behind it has no scrollbars of its own (2026-12-16, uifast: a class on <html> now, no :has() there)
 #   T-offer  the fullscreen button is offered (cc-fs-denied) and shows on hover
 #   T-fs     a click on it: the tile's overlay is the fullscreen element
 #   T-x      in fullscreen the x is displayed, opaque, on screen, on top
@@ -55,7 +56,7 @@
 #   E-win    a windowed Escape that reaches the tile (the frame has focus) leaves the overlay up
 #   E-fs     (precondition) the tile is fullscreen
 #   E-exit   Escape leaves fullscreen and the tile stays (the browser keeps that Esc from the page)
-#   R-fs     report page: a click-launched carousel (not persistent) is in true fullscreen
+#   R-fs     report page: a click-launched carousel (not persistent) is in true fullscreen, without the rule for a tile's page behind it
 #   R-x      its x is displayed and named "Close" / "Close (Esc)"
 #   R-close  a click on it closes the carousel and leaves fullscreen
 #   R-unbind ...and no carousel resize handler is left on the window
@@ -117,6 +118,10 @@ MUTANTS = {
     # (E-exit stays green: in native fullscreen the browser keeps Esc, so it never reaches close();
     # a WINDOWED Esc does - E-win.)
     'closeall': ([('js', JS_RETURN, '            }' + CRLF + '            stopProgress();' + CRLF)], ['T-stay', 'T-again', 'K-exit', 'E-win']),
+    # the page behind a tile's chart draws its scrollbars around it
+    'bars': ([('js', "document.documentElement.classList.add('pnb-cc-persistent');", '')], ['T-behind']),
+    # ... and the other way round: every carousel takes the page's scrollbars away
+    'allbars': ([('js', "if (persistentOpt) { $overlay.addClass('cc-persistent'); document.documentElement", "if (persistentOpt) { $overlay.addClass('cc-persistent'); } { document.documentElement")], ['R-fs']),
     # the tile's x keeps the report's name ("Close") for what is an exit from fullscreen
     'noname': ([('js', JS_NAME, "? '<button type=\"button\" class=\"cc-close\" aria-label=\"Close\" title=\"Close (Esc)\">&times;</button>'")], ['T-name']),
 }
@@ -475,6 +480,7 @@ def evaluate(R):
         s0 = t.get('s0', {})
         add('T-mount', s0.get('overlay') and s0.get('persistent') and s0.get('chart'), 'overlay %s, persistent %s, chart %s' % (s0.get('overlay'), s0.get('persistent'), s0.get('chart')))
         add('T-nox', g(t, 'x0', 'exists') and g(t, 'x0', 'display') == 'none', 'x in the tile: %s' % brief(t.get('x0')))
+        add('T-behind', s0.get('behind') == 'hidden/hidden', 'the page behind: overflow %s' % s0.get('behind'))
         add('T-offer', s0.get('denied') and g(t, 'r1btn', 'opacity') == '1' and g(t, 'r1btn', 'pe') == 'auto' and g(t, 'r1btn', 'onTop'),
             'offered %s; before hover %s; on hover %s' % (s0.get('denied'), brief(t.get('r1btn0')), brief(t.get('r1btn'))))
         f1 = t.get('r1fs') or {}
@@ -522,7 +528,8 @@ def evaluate(R):
         add('R-fatal', False, r['fatal'])
     else:
         rf = r.get('fs') or {}
-        add('R-fs', rf.get('overlay') and not rf.get('persistent') and rf.get('hostFs') == OVERLAY, fsbrief(rf).replace('tile fs=None ', ''))
+        add('R-fs', rf.get('overlay') and not rf.get('persistent') and rf.get('hostFs') == OVERLAY and (rf.get('behind') or 'hidden/hidden') != 'hidden/hidden',
+            fsbrief(rf).replace('tile fs=None ', '') + '; the page behind: overflow %s' % rf.get('behind'))
         add('R-x', shown(r.get('rx')) and g(r, 'rx', 'aria') == 'Close' and g(r, 'rx', 'title') == 'Close (Esc)',
             'x: %s, aria-label %r, title %r' % (brief(r.get('rx')), g(r, 'rx', 'aria'), g(r, 'rx', 'title')))
         ra = r.get('after') or {}

@@ -22,6 +22,7 @@
     if (/^g/.test(SCN) && !(await until(function () { return document.querySelectorAll('#groupedResultsContainer tbody tr td').length > 0; }, 20000))) throw new Error('no grouped view');
     await sleep(600);
     window.__toasts = [];
+    window.__realShow = window.show_text;   // (2026-12-17, undoclean) the page's own notices, for mundon
     window.show_text = function (html) {
       window.__toasts.push(String(html));
       var d = document.createElement('div'); d.className = 'zz-toast'; d.innerHTML = String(html); document.body.appendChild(d);
@@ -353,6 +354,7 @@
       if (!bx) { R.chk[name] = false; return; }
       if (o.noAnc) { na = document.createElement('style'); na.textContent = '* { overflow-anchor: none !important; }'; document.head.appendChild(na); }
       if (o.into) { bx.scrollIntoView({ block: 'center' }); await sleep(60); }
+      if (o.part) { window.scrollBy(0, bx.getBoundingClientRect().bottom - o.part); await sleep(60); }
       bx.scrollTop = o.at ? o.at(bx) : Math.round((bx.scrollHeight - bx.clientHeight) / 2);
       bx.scrollLeft = o.side ? Math.round((bx.scrollWidth - bx.clientWidth) / 2) : 0;
       await sleep(200);
@@ -4645,15 +4647,15 @@
       // D4: a column moved IN PLACE under the selection, as main.js's cell plan moves cells (inside each row, which the
       // selection's watcher does not see; a layout applied here also redraws the summary rows, which ends the selection by
       // itself): the next key takes the selection away, its cells named by their old places
+      // (2026-12-17, hssweep) ...a key pressed at once, that is: a moment later it goes by itself (cellsel's fgMoved)
       var nM = await colSel(td), paint0 = RT.querySelectorAll('td.pnb-csel').length;
       var hrow = document.getElementById('tableHeader');
       var tha = hrow ? hrow.querySelector('th[data-column="' + amt + '"]') : null, thd = hrow ? hrow.querySelector('th[data-column="' + dat + '"]') : null;
       var pairs = Array.prototype.map.call(RT.tBodies[0].rows, function (x) { return [cellOfId(x, amt), cellOfId(x, dat)]; }).filter(function (p) { return p[0] && p[1]; });
       if (tha && thd) { hrow.insertBefore(thd, tha); pairs.forEach(function (p) { p[0].parentNode.insertBefore(p[1], p[0]); }); }
-      await sleep(150);
       var kept = document.activeElement === td && td.isConnected, paint1 = RT.querySelectorAll('td.pnb-csel').length, n1m = CS.count();
-      kd('Shift', { shiftKey: true }); await sleep(80);
-      var paint2 = RT.querySelectorAll('td.pnb-csel').length, n2m = CS.count();
+      kd('Shift', { shiftKey: true });
+      var paint2 = RT.querySelectorAll('td.pnb-csel').length, n2m = CS.count(); await sleep(80);
       if (tha && thd) { hrow.insertBefore(tha, thd); pairs.forEach(function (p) { p[1].parentNode.insertBefore(p[0], p[1]); }); }
       await sleep(100);
       R.info.move = { n: nM, th: !!(tha && thd), pairs: pairs.length, kept: kept, paint0: paint0, paint1: paint1, n1: n1m, paint2: paint2, n2: n2m, back: shownIds().join() === order0 };
@@ -4763,6 +4765,21 @@
         R.info.stkPage = [window.scrollY, document.documentElement.scrollHeight - window.innerHeight];
         return !!b && K.shown('V_NAME');
       }, { into: true });
+      // (2026-12-16, hssweep) ...from a group that shows its last rows only, another one filling the window: the row kept is
+      // the group's the menu was opened in, not the bigger one's
+      await K.keeps('gkStkPart', async function () {
+        var h = window.innerHeight, me = K.box(K.P).getBoundingClientRect();
+        R.info.parts = [Math.round(me.bottom), K.wraps().filter(function (w) { return K.pathOf(w) !== K.P && w.querySelector(':scope > .group-content > table'); }).map(function (w) { var q = w.querySelector(':scope > .group-content').getBoundingClientRect(); return Math.round(Math.min(q.bottom, h) - Math.max(q.top, 0)); })];
+        return me.bottom < 200 && Math.max.apply(null, R.info.parts[1]) > me.bottom + 60 && (await choose(K.th('V_NAME'), 'hide')) && !K.shown('V_NAME');
+      }, { part: 130 });
+      // (2026-12-17, hssweep) ...and a redraw that names no row - a sort order set on the column the view is grouped by - with no active
+      // cell in sight: the groups come in another order, and the page stays where it is (it went after the first row in sight)
+      if (window.Penumbra.cellSel) { window.Penumbra.cellSel.leave(); }
+      var b0 = topKeys().join(), w3 = tops()[2], y3 = null; window.scrollTo(0, Math.round(w3.getBoundingClientRect().top + window.scrollY - 120)); await sleep(300); y3 = window.scrollY;
+      var first = K.pathOf(tops()[0]), seen3 = K.wraps().filter(function (w) { var q = w.getBoundingClientRect(); return q.bottom > 130 && q.top < window.innerHeight; }).length, nameless = window.Penumbra.colMenu.place();
+      window.Penumbra.setColOpt('H_GROUP', 'sortOrder', { values: topKeys().slice().reverse(), preset: null }); await sleep(900);
+      R.info.order = { before: b0, after: topKeys().join(), y: [y3, window.scrollY], groups: seen3, place: nameless && { path: nameless.path, n: nameless.n } };
+      R.chk.gkNoName = seen3 >= 1 && y3 > 200 && topKeys().join() !== b0 && K.pathOf(tops()[0]) !== first && nameless === null && Math.abs(window.scrollY - y3) <= 2;
     },
     // (glkeep) ...and the List layout's other redraws that leave the groups and their rows as they are: a column hidden with a
     // sort on and a search typed (the groups are drawn whole, then filtered again a moment later) and its Undo, a sort order set
@@ -5060,7 +5077,7 @@
       var a0 = acts(), m = menu();
       R.info.open = { n: n3, page: nPage, title: K.title(), stats: K.stats(), acts: a0, labels: ['selCopyCols', 'selCopy', 'selHideCols', 'selOnlyCols', 'selOther'].map(function (x) { return K.lab(item(x)) + '|' + K.note(item(x)); }) };
       R.chk.mcOpens = n3 === 3 * nPage && prevented && !!m && m.classList.contains('pnb-hm-sel') && K.title() === '3 columns selected' && K.stats() === 'The figures cover the rows on screen; a copy takes all ' + nAll + ' rows';
-      R.chk.mcItems = a0.slice(-9).join() === 'selCopyCols,selCopy,selHideCols,selOnlyCols,selRow,selColumn,selTable,selClear,selOther' && a0.indexOf('selFilter') < 0 && a0[0] === 'selStat-sum';
+      R.chk.mcItems = a0.slice(-10).join() === 'selCopyCols,selCopy,selWidth,selHideCols,selOnlyCols,selRow,selColumn,selTable,selClear,selOther' && a0.indexOf('selFilter') < 0 && a0[0] === 'selStat-sum';
       R.chk.mcLabels = K.lab(item('selCopyCols')) === 'Copy these columns' && K.note(item('selCopyCols')) === 'Ctrl+C' && K.lab(item('selCopy')) === 'Copy the cells on screen' && K.note(item('selCopy')) === (3 * nPage).toLocaleString('en-US') + ' cells' &&
         K.lab(item('selHideCols')) === 'Hide these columns' && K.lab(item('selOnlyCols')) === 'Show only these columns' && K.lab(item('selOther')) === 'Column menu: V_AMOUNT...';
       // ...with the pager on the page (this harness has none): "this page"
@@ -5216,8 +5233,8 @@
       var t0 = tabs[0], n0 = t0.tBodies[0].rows.length, w0 = t0.closest('.group-wrapper'), path = w0.getAttribute('data-group-path') || w0.getAttribute('data-group-key');
       var n = await K.drag(h(t0, 'V_NAME'), h(t0, 'V_AMOUNT'));
       rclick(h(t0, 'V_AMOUNT'));
-      R.info.g = { ok: okG, tabs: tabs.length, rows: n0, n: n, title: K.title(), stats: K.stats(), acts: acts().slice(-9) };
-      R.chk.mgOpens = okG && n > 0 && !!menu() && menu().classList.contains('pnb-hm-sel') && K.title() === '2 columns selected' && acts().slice(-9).join() === 'selCopyCols,selCopy,selHideCols,selOnlyCols,selRow,selColumn,selTable,selClear,selOther';
+      R.info.g = { ok: okG, tabs: tabs.length, rows: n0, n: n, title: K.title(), stats: K.stats(), acts: acts().slice(-11) };
+      R.chk.mgOpens = okG && n > 0 && !!menu() && menu().classList.contains('pnb-hm-sel') && K.title() === '2 columns selected' && acts().slice(-11).join() === 'selCopyCols,selCopy,selWidth,selSwapCols,selHideCols,selOnlyCols,selRow,selColumn,selTable,selClear,selOther';
       var g1 = await K.copied(function () { return K.run('selCopyCols'); });
       R.info.gc = { lines: g1.text.split('\r\n').length, toast: lastToast() };
       R.chk.mgCopy = g1.text.split('\r\n').length === n0 + 1 && lastToast() === 'Copied 2 columns with their headings: all ' + n0 + ' rows of this group';
@@ -5232,11 +5249,494 @@
       var tt = K.title(); await K.run('selHideCols'); await sleep(700);
       var ub = undoBtn(/Hid V_NAME, V_AMOUNT and V_DATE\./), ac = CS.active(), aw = ac && ac.closest('.group-wrapper');
       R.info.hide = { title: tt, shown: K.shownNames(), toast: lastToast(), path: aw && (aw.getAttribute('data-group-path') || aw.getAttribute('data-group-key')), want: path, col: ac && ac.getAttribute('data-column') };
-      R.chk.mgHide = tt === '4 columns selected' && K.shownNames().indexOf('V_NAME') < 0 && K.shownNames().indexOf('V_AMOUNT') < 0 && K.shownNames().indexOf('V_DATE') < 0 && K.shownNames().indexOf('V_ID') >= 0 && !!ub && !!ac;
+      R.chk.mgHide = tt === '3 columns selected in 2 groups' && K.shownNames().indexOf('V_NAME') < 0 && K.shownNames().indexOf('V_AMOUNT') < 0 && K.shownNames().indexOf('V_DATE') < 0 && K.shownNames().indexOf('V_ID') >= 0 && !!ub && !!ac;
       if (ub) { ub.click(); } await sleep(900);
       R.chk.mgUndo = !!ub && K.shownIds().join() === order0;
       CS.clear(); closeMenu();
       await flat();
+    },
+    // (2026-12-17, selswap; the user: "'swap columns' should be an option when its just 2 columns selected, auto-width options should
+    // work for multi column select as well") Swap these columns: two columns, next to each other or not, trade places; they stay
+    // selected, the active cell with them; the notice's Undo, or the same item again, puts them back
+    mselswap: async function () {
+      var K = await hsKit(), CS = K.CS, order0 = K.shownIds().join(), names0 = K.shownNames().join(), admin0 = window.penumbra_vars.isAdmin, nPage = K.trs().length;
+      function picked() { var w = CS.columns(); return w ? w.lists.map(function (s) { return s.cols.map(function (c) { return c.name; }).join(); }).join('|') : ''; }
+      function lit() { return Array.prototype.map.call(document.querySelectorAll('#tableHeader th.pnb-csel-th'), function (h) { return h.getAttribute('data-colname'); }).join(); }
+      function swapped(a, b) { return names0.split(',').map(function (n) { return n === a ? b : n === b ? a : n; }).join(); }
+      // two that are not neighbours, picked with Ctrl: what the item says and where it is
+      await K.ctrl('V_AMOUNT'); await K.ctrl('V_ID');
+      var act0 = CS.active(), tr0 = act0.parentNode, txt0 = act0.textContent, pk0 = picked();
+      rclick(fth('V_AMOUNT'));
+      var a0 = acts(), it = item('selSwapCols');
+      R.info.item = { acts: a0.slice(-11), lab: K.lab(it), tip: K.tip(it), picked: pk0 };
+      var grp = Array.prototype.map.call(menu().querySelectorAll('.pnb-hm-item, .pnb-hm-sep'), function (e) { return e.getAttribute('data-act') || '-'; }).join();
+      R.info.item.groups = grp;
+      R.chk.swGroup = grp.indexOf('selCopy,-,selWidth,selSwapCols,selHideCols,selOnlyCols,-,selRow,') > 0;
+      R.chk.swItem = pk0 === 'V_ID,V_AMOUNT' && a0.indexOf('selSwapCols') === a0.indexOf('selHideCols') - 1 && a0.indexOf('selSwapCols') === a0.indexOf('selWidth') + 1 && K.lab(it) === 'Swap these columns' && K.tip(it) === 'V_ID and V_AMOUNT trade places. A notice offers Undo' && it.getAttribute('aria-disabled') !== 'true';
+      await K.run('selSwapCols');
+      var ub = undoBtn(/Swapped V_ID and V_AMOUNT\./);
+      R.info.swap = { shown: K.shownNames(), picked: picked(), lit: lit(), toast: lastToast(), active: CS.active() && CS.active().getAttribute('data-column'), n: CS.count() };
+      R.chk.swSwaps = K.shownNames().join() === swapped('V_ID', 'V_AMOUNT') && !!ub && !!K.cell(2, 'V_ID') && K.cell(2, 'V_ID').cellIndex > K.cell(2, 'V_AMOUNT').cellIndex;
+      // ...still selected, each where it went; the active cell the same one, with the focus
+      await sleep(400);
+      R.chk.swKeeps = picked() === 'V_AMOUNT,V_ID' && lit() === 'V_AMOUNT,V_ID' && CS.count() === 2 * nPage;
+      R.chk.swActive = CS.active() === act0 && act0.parentNode === tr0 && act0.textContent === txt0 && document.activeElement === act0;
+      // ...a copy has them in their new order
+      var g = await K.copied(function () { rclick(fth('V_ID')); return K.run('selCopyCols'); });
+      R.chk.swCopy = g.text.split('\r\n')[0] === 'V_AMOUNT\tV_ID' && g.text.split('\r\n').length === window.__rowsFixture.length + 1;
+      // the same item again: back. This time the active cell is one of those moved along their rows, which takes the focus off it
+      rclick(fth('V_AMOUNT')); await K.run('selSwapCols'); await sleep(300);
+      R.chk.swAgain = R.chk.swSwaps && K.shownIds().join() === order0 && picked() === 'V_ID,V_AMOUNT' && CS.count() === 2 * nPage && CS.active() === act0 && document.activeElement === act0;
+      // neighbours, picked by a drag, from a cell of theirs; Undo
+      await K.drag('V_NAME', 'V_AMOUNT'); rclick(K.cell(3, 'V_NAME')); await K.run('selSwapCols'); await sleep(300);
+      ub = undoBtn(/Swapped V_NAME and V_AMOUNT\./);
+      var mid = K.shownNames().join() === swapped('V_NAME', 'V_AMOUNT') && picked() === 'V_AMOUNT,V_NAME';
+      if (ub) { ub.click(); } await sleep(400);
+      R.info.undo = { mid: mid, shown: K.shownNames(), n: CS.count() };
+      R.chk.swUndo = mid && !!ub && K.shownIds().join() === order0 && !document.querySelector('th.pnb-csel-th') === !CS.count();
+      // the keyboard: two columns by Ctrl+Space and Shift+Right, the menu key, the item; the focus stays in the table
+      CS.clear(); CS.activate(K.cell(1, 'V_NAME')); K.key(' ', { ctrlKey: true, code: 'Space' }); K.key('ArrowRight', { shiftKey: true }); await sleep(80);
+      var pkK = picked(), actK = CS.active();
+      rclick(actK, true); await sleep(60);
+      var itK = item('selSwapCols'); if (itK) { itK.focus(); K.key('Enter'); } await sleep(700);
+      R.info.keys = { picked: pkK, after: picked(), shown: K.shownNames(), focus: document.activeElement && document.activeElement.tagName };
+      R.chk.swKeys = pkK === 'V_NAME,V_AMOUNT' && K.shownNames().join() === swapped('V_NAME', 'V_AMOUNT') && picked() === 'V_AMOUNT,V_NAME' && CS.active() === actK && document.activeElement === actK;
+      ub = undoBtn(/Swapped V_NAME and V_AMOUNT\./); if (ub) { ub.click(); } await sleep(400);
+      // one column, or three: not offered; a block of cells over two: neither
+      CS.clear(); await K.drag('V_NAME', 'V_AMOUNT', 'V_NAME'); rclick(K.cell(2, 'V_NAME')); var one = !!item('selHideCols') && !item('selSwapCols'); closeMenu();
+      await K.drag('V_NAME', 'V_DATE'); rclick(fth('V_NAME')); var three = !!item('selHideCols') && !item('selSwapCols'); closeMenu();
+      CS.select([{ a: K.cell(0, 'V_NAME'), b: K.cell(3, 'V_AMOUNT') }]); rclick(K.cell(1, 'V_NAME')); var blk = !!item('selCopy') && !item('selSwapCols') && !item('selWidth'); closeMenu();
+      R.info.two = { one: one, three: three, blk: blk };
+      R.chk.swTwoOnly = one && three && blk;
+      // a viewer the report keeps from arranging its columns: no swap, the widths as on each column's own menu; a comparison: no swap;
+      // an editor sees the marker
+      await K.drag('V_NAME', 'V_AMOUNT');
+      window.penumbra_vars.isAdmin = false; window._penumbraHideColumns = true;
+      rclick(fth('V_NAME')); var ar = acts(); closeMenu();
+      window.penumbra_vars.isAdmin = admin0; window._penumbraHideColumns = false;
+      document.body.classList.add('snapshot-comparison-active'); rclick(fth('V_NAME')); var ac = acts(); closeMenu(); document.body.classList.remove('snapshot-comparison-active');
+      R.info.restr = { viewer: ar, cmp: ac };
+      R.chk.swRestricted = ar.indexOf('selCopyCols') >= 0 && ar.indexOf('selSwapCols') < 0 && ar.indexOf('selHideCols') < 0 && ar.indexOf('selWidth') >= 0 && ac.indexOf('selCopyCols') >= 0 && ac.indexOf('selSwapCols') < 0;
+      var cb = document.getElementById('viewOptionColumns'), made = !cb;
+      if (made) { cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'viewOptionColumns'; cb.style.display = 'none'; document.body.appendChild(cb); }
+      var was = cb.checked; cb.checked = false; rclick(fth('V_NAME')); it = item('selSwapCols');
+      R.chk.swMarker = !!it && it.classList.contains('pnb-user-hidden') && /\(hidden from viewers\)$/.test(it.getAttribute('aria-label') || '');
+      cb.checked = was; if (made) { cb.remove(); } closeMenu(); CS.clear();
+    },
+    // ...Column widths of several: their own first item and reset, one notice and one Undo; a double-click on an edge of one of them
+    mselwid: async function () {
+      var K = await hsKit(), CS = K.CS, P = window.Penumbra, H = P.colWidthsHost, W = P.colWidths, nPage = K.trs().length, names = ['V_NAME', 'V_AMOUNT', 'V_DATE'];
+      function mine() { var u = H.state().user, o = {}; Object.keys(u).forEach(function (k) { o[k] = u[k]; }); return o; }
+      function undoW() { var b = document.querySelectorAll('.zz-toast .pnb-colw-undo'); if (b.length) { b[b.length - 1].click(); } return b.length > 0; }
+      function lab(a) { return K.lab(item(a)); }
+      function grey(a) { return !!item(a) && item(a).getAttribute('aria-disabled') === 'true'; }
+      function edge(name) { var h = fth(name), q = h.getBoundingClientRect(); return { h: h, x: q.right - 3, y: q.top + q.height / 2 }; }
+      function ptr(type, el, e, o) { return el.dispatchEvent(new PointerEvent(type, Object.assign({ bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, pointerId: 1, clientX: e.x, clientY: e.y }, o || {}))); }
+      async function dbl(name, o) { for (var i = 0; i < 2; i++) { var e = edge(name); ptr('pointerdown', e.h, e, o); var s = document.querySelector('.pnb-colw-shield'); ptr('pointerup', s || e.h, e, o); await sleep(40); } await sleep(300); }
+      // what each would be alone
+      var alone = {};
+      for (var i = 0; i < names.length; i++) { W.fit(fth(names[i])); alone[names[i]] = mine()[names[i]]; undoW(); await sleep(60); }
+      var clean = Object.keys(mine()).length === 0;
+      // all three, too narrow or too wide: the list, its words, its greyed reset before anything is sized
+      await K.drag('V_NAME', 'V_DATE'); rclick(fth('V_AMOUNT'));
+      sub('selWidth'); var ls = subActs();
+      R.info.list = { acts: ls, labs: ls.map(lab), tips: [K.tip(item('fit')), K.tip(item('resetWidth'))], alone: alone, clean: clean };
+      R.chk.wiList = K.lab(item('selWidth')) === 'Column widths' && ls.join() === 'fit,fitAll,fitPage,resetWidth,resetWidths' && lab('fit') === 'Fit these column widths to contents' && lab('resetWidth') === "Reset these columns' widths" && lab('fitAll') === 'Fit all column widths to contents' &&
+        /a double-click on the edge of any of them does the same/.test(K.tip(item('fit'))) && clean && grey('resetWidth') && /None of them has a width of yours/.test(K.tip(item('resetWidth'))) && grey('resetWidths');
+      closeMenu();
+      H.setUser('V_NAME', 60); H.setUser('V_AMOUNT', 333); H.setUser('V_STATUS', 222); W.apply(); await sleep(150);
+      rclick(fth('V_AMOUNT')); sub('selWidth'); await K.run('fit');
+      var m1 = mine();
+      R.info.fit = { mine: m1, toast: lastToast(), n: CS.count(), drawn: names.map(function (n) { return Math.round(fth(n).getBoundingClientRect().width); }) };
+      R.chk.wiFit = names.every(function (n) { return m1[n] > 0 && m1[n] === alone[n]; }) && m1.V_STATUS === 222 && Object.keys(m1).length === 4 && /3 column widths fitted to content/.test(lastToast()) && /pnb-colw-undo/.test(lastToast()) &&
+        Math.abs(fth('V_AMOUNT').getBoundingClientRect().width - m1.V_AMOUNT) <= 2;
+      R.chk.wiKeeps = R.chk.wiFit && CS.count() === 3 * nPage && !!document.querySelector('#tableHeader th.pnb-csel-th');
+      var had = undoW(); await sleep(200); var m2 = mine();
+      R.chk.wiUndo = R.chk.wiFit && had && m2.V_NAME === 60 && m2.V_AMOUNT === 333 && m2.V_STATUS === 222 && !('V_DATE' in m2);
+      // the reset: those of them with a width of the viewer's, with Undo; one alone by its name
+      rclick(fth('V_AMOUNT')); sub('selWidth'); var on = !grey('resetWidth'); await K.run('resetWidth');
+      var m3 = mine(), t3 = lastToast(); had = undoW(); await sleep(200); var m4 = mine();
+      R.info.reset = { mine: m3, toast: t3, back: m4 };
+      R.chk.wiReset = on && Object.keys(m3).join() === 'V_STATUS' && /2 column widths reset/.test(t3) && had && m4.V_NAME === 60 && m4.V_AMOUNT === 333;
+      H.setUser('V_NAME', null); W.apply(); rclick(fth('V_AMOUNT')); sub('selWidth'); await K.run('resetWidth');
+      R.info.resetOne = { toast: lastToast(), mine: mine() };
+      R.chk.wiResetOne = /V_AMOUNT width reset/.test(lastToast().replace(/<[^>]*>/g, '')) && Object.keys(mine()).join() === 'V_STATUS';
+      // run with the mouse, whose press on a heading takes the focus off the active cell: the cell has it again, the arrow keys go on
+      H.setUser('V_AMOUNT', 333); W.apply(); rclick(fth('V_AMOUNT')); if (document.activeElement) { document.activeElement.blur(); }
+      var fo0 = document.activeElement === document.body; sub('selWidth'); await K.run('fit');
+      R.info.focus = { off: fo0, el: document.activeElement && document.activeElement.tagName, n: CS.count() };
+      R.chk.wiFocus = fo0 && !!CS.active() && document.activeElement === CS.active() && CS.count() === 3 * nPage;
+      undoW(); await sleep(200);
+      // a double-click on the edge of one of them: all three; Shift with it: every column; the edge of another: that one
+      H.setUser('V_AMOUNT', 333); W.apply(); await sleep(700);
+      await dbl('V_AMOUNT'); var m5 = mine(), t5 = lastToast(), n5 = CS.count(); undoW(); await sleep(700);
+      R.info.dbl = { mine: m5, toast: t5, n: n5 };
+      R.chk.wiEdge = names.every(function (n) { return m5[n] === alone[n]; }) && /3 column widths fitted to content/.test(t5) && n5 === 3 * nPage;
+      await dbl('V_STATUS'); var m6 = mine(), t6 = lastToast(); undoW(); await sleep(700);
+      R.chk.wiEdgeOther = m6.V_STATUS !== 222 && !('V_NAME' in m6) && m6.V_AMOUNT === 333 && /V_STATUS fitted to its content/.test(t6.replace(/<[^>]*>/g, '')) && CS.count() === 3 * nPage;
+      await dbl('V_NAME', { shiftKey: true }); var t7 = lastToast(), m7 = mine(); undoW(); await sleep(700);
+      R.info.edge = { other: t6, all: t7, n: Object.keys(m7).length, shown: K.shownNames().length };
+      R.chk.wiEdgeAll = Object.keys(m7).length === K.shownNames().length && new RegExp('(^|\\D)' + K.shownNames().length + ' column widths fitted').test(t7);
+      // every width, and the page, from the same list
+      rclick(fth('V_NAME')); sub('selWidth'); await K.run('fitPage'); var mp = mine(), tp = lastToast(); undoW(); await sleep(150);
+      rclick(fth('V_NAME')); sub('selWidth'); await K.run('resetWidths'); var mr = mine(); undoW(); await sleep(150);
+      R.info.all = { page: Object.keys(mp).length, toast: tp, reset: mr };
+      R.chk.wiAll = Object.keys(mp).length === K.shownNames().length && /fitted to the page/.test(tp) && Object.keys(mr).length === 0;
+      // one column selected, from a cell of it: its own list
+      await K.drag('V_AMOUNT', 'V_NAME', 'V_AMOUNT'); rclick(K.cell(2, 'V_AMOUNT')); sub('selWidth');
+      var l1 = [lab('fit'), lab('resetWidth')]; await K.run('fit');
+      R.info.one = { labs: l1, toast: lastToast() };
+      R.chk.wiOne = l1[0] === 'Fit this column width to contents' && l1[1] === "Reset this column's width" && /V_AMOUNT fitted to its content/.test(lastToast().replace(/<[^>]*>/g, '')) && mine().V_AMOUNT === alone.V_AMOUNT;
+      // no widths module on the page (&colwidths=off): the item is not there, the rest is
+      var W0 = P.colWidths; P.colWidths = undefined; rclick(K.cell(2, 'V_AMOUNT')); var ao = acts(); closeMenu(); P.colWidths = W0;
+      R.chk.wiOff = ao.indexOf('selHideCols') >= 0 && ao.indexOf('selWidth') < 0;
+      H.clearUser(); W.apply(); CS.clear();
+    },
+    // ...in a grouped view: the layout of every group, drawn again; the columns selected where they were, in their groups
+    ggswap: async function () {
+      var K = await hsKit(), CS = K.CS, order0 = K.shownIds().join(), names0 = K.shownNames().join();
+      var okG = await oneClick('V_STATUS', 3);
+      $('#expandAllGroups').trigger('click'); await sleep(400);
+      function tabs() { return Array.prototype.slice.call(document.querySelectorAll('#groupedResultsContainer .group-content > table')); }
+      function h(t, k) { return t.tHead.querySelector('th[data-colname="' + k + '"]'); }
+      function path(t) { var w = t.closest('.group-wrapper'); return w.getAttribute('data-group-path') || w.getAttribute('data-group-key'); }
+      function picked() { var w = CS.columns(); return w ? w.lists.map(function (s) { return path(s.T) + ':' + s.cols.map(function (c) { return c.name; }).join(); }).join('|') : ''; }
+      function swapped(a, b) { return names0.split(',').map(function (n) { return n === a ? b : n === b ? a : n; }).join(); }
+      var t1 = tabs()[1], p1 = path(t1), rows = t1.tBodies[0].rows.length;
+      var n = await K.drag(h(t1, 'V_ID'), h(t1, 'V_NAME')), act = CS.active(), ri = act.parentNode.getAttribute('data-row-index'), txt = act.textContent, y0 = act.getBoundingClientRect().top;
+      rclick(h(t1, 'V_NAME')); var has = !!item('selSwapCols'); await K.run('selSwapCols'); await sleep(900);
+      var ac = CS.active(), ub = undoBtn(/Swapped V_ID and V_NAME\./);
+      R.info.one = { ok: okG, n: n, rows: rows, path: p1, picked: picked(), shown: K.shownNames(), active: ac && [ac.getAttribute('data-column'), ac.parentNode.getAttribute('data-row-index')], was: ri, count: CS.count(), dy: ac ? Math.round(ac.getBoundingClientRect().top - y0) : null, focus: document.activeElement === ac };
+      R.chk.gsSwap = okG && has && n === 2 * rows && K.shownNames().join() === swapped('V_ID', 'V_NAME') && !!ub && tabs().every(function (t) { return h(t, 'V_NAME').cellIndex < h(t, 'V_ID').cellIndex; });
+      R.chk.gsKeeps = picked() === p1 + ':V_NAME,V_ID' && CS.count() === n;
+      R.chk.gsActive = !!ac && ac.isConnected && ac.getAttribute('data-column') === K.id('V_ID') && ac.parentNode.getAttribute('data-row-index') === ri && ac.textContent === txt && path(ac.closest('table')) === p1 && document.activeElement === ac && Math.abs(ac.getBoundingClientRect().top - y0) <= 2;
+      if (ub) { ub.click(); } await sleep(900);
+      R.chk.gsUndo = !!ub && K.shownIds().join() === order0;
+      // one column of each of two groups: the layout is one for all of them
+      CS.clear(); var t = tabs(); await K.ctrl(h(t[0], 'V_AMOUNT')); await K.ctrl(h(t[1], 'V_DATE'));
+      rclick(h(t[0], 'V_AMOUNT')); var tt = K.title(), it2 = !!item('selSwapCols'); await K.run('selSwapCols'); await sleep(900);
+      R.info.two = { title: tt, item: it2, picked: picked(), shown: K.shownNames() };
+      t = tabs();
+      R.chk.gsTwo = tt === '2 columns selected in 2 groups' && it2 && K.shownNames().join() === swapped('V_AMOUNT', 'V_DATE') && picked() === path(t[0]) + ':V_AMOUNT|' + path(t[1]) + ':V_DATE';
+      ub = undoBtn(/Swapped V_AMOUNT and V_DATE\./); if (ub) { ub.click(); } await sleep(900);
+      // the same column in two groups is one column: no swap
+      CS.clear(); t = tabs(); await K.ctrl(h(t[0], 'V_NAME')); await K.ctrl(h(t[1], 'V_NAME')); rclick(h(t[0], 'V_NAME'));
+      R.chk.gsSame = !!item('selHideCols') && !item('selSwapCols') && K.shownIds().join() === order0;
+      closeMenu(); CS.clear();
+    },
+    // ...in the List layout: the group open stays open, its columns selected where they went; a table wider than its box keeps its place
+    gglswap: async function () {
+      var K = await hsKit(), CS = K.CS, order0 = K.shownIds().join(), names0 = K.shownNames().join();
+      var okG = await oneClick('V_STATUS', 3);
+      var bands = document.querySelectorAll('#groupedResultsContainer .group-wrapper > .group-header');
+      await choose(bands[1], 'gList'); await sleep(700);
+      function tb() { return Array.prototype.filter.call(document.querySelectorAll('#groupedResultsContainer .group-content > table'), function (t) { return t.getClientRects().length > 0; }); }
+      function h(k) { return tb()[0].tHead.querySelector('th[data-colname="' + k + '"]'); }
+      function open() { return tb()[0].closest('.group-wrapper').getAttribute('data-group-path') || tb()[0].closest('.group-wrapper').getAttribute('data-group-key'); }
+      function picked() { var w = CS.columns(); return w ? w.lists.map(function (s) { return s.cols.map(function (c) { return c.name; }).join(); }).join('|') : ''; }
+      function swapped(a, b) { return names0.split(',').map(function (n) { return n === a ? b : n === b ? a : n; }).join(); }
+      var P = window.Penumbra, H = P.colWidthsHost, sane = okG && L() === 'list' && tb().length === 1, g0 = open();
+      ['V_ID', 'V_NAME', 'V_AMOUNT', 'V_DATE', 'V_LINK', 'V_STATUS'].forEach(function (n) { H.setUser(n, 460); }); P.colWidths.apply(); await sleep(400);
+      var box = tb()[0].parentNode; while (box && box !== document.body && !(box.scrollWidth > box.clientWidth + 5 && /auto|scroll/.test(getComputedStyle(box).overflowX))) { box = box.parentNode; }
+      if (box && box !== document.body) { box.scrollLeft = 500; } await sleep(200);
+      var x0 = box ? box.scrollLeft : null, n = await K.drag(h('V_AMOUNT'), h('V_NAME')), act = CS.active(), ri = act.parentNode.getAttribute('data-row-index'), txt = act.textContent;
+      rclick(h('V_AMOUNT')); await K.run('selSwapCols'); await sleep(900);
+      var ac = CS.active(), bx = tb()[0] ? tb()[0].parentNode : null; while (bx && bx !== document.body && !(bx.scrollWidth > bx.clientWidth + 5 && /auto|scroll/.test(getComputedStyle(bx).overflowX))) { bx = bx.parentNode; }
+      R.info.list = { sane: sane, n: n, open: [g0, open()], picked: picked(), shown: K.shownNames(), x: [x0, bx ? bx.scrollLeft : null], count: CS.count(), active: ac && [ac.getAttribute('data-column'), ac.parentNode.getAttribute('data-row-index')], was: ri, focus: document.activeElement === ac };
+      R.chk.saneList = sane && x0 > 300;
+      R.chk.glwSwap = K.shownNames().join() === swapped('V_NAME', 'V_AMOUNT') && tb().length === 1 && open() === g0 && h('V_AMOUNT').cellIndex < h('V_NAME').cellIndex;
+      R.chk.glwKeeps = picked() === 'V_AMOUNT,V_NAME' && CS.count() === n && !!ac && ac.parentNode.getAttribute('data-row-index') === ri && ac.textContent === txt && document.activeElement === ac;
+      R.chk.glwPlace = !!bx && Math.abs(bx.scrollLeft - x0) <= 2;
+      var ub = undoBtn(/Swapped V_NAME and V_AMOUNT\./); if (ub) { ub.click(); } await sleep(900);
+      R.chk.glwUndo = !!ub && K.shownIds().join() === order0 && open() === g0;
+      H.clearUser(); P.colWidths.apply(); CS.clear();
+    },
+    // ...their widths: one width a column for every group, whatever groups it is selected in
+    ggselwid: async function () {
+      var K = await hsKit(), CS = K.CS, P = window.Penumbra, H = P.colWidthsHost, W = P.colWidths;
+      var okG = await oneClick('V_STATUS', 3);
+      $('#expandAllGroups').trigger('click'); await sleep(400);
+      function h(t, k) { return t.tHead.querySelector('th[data-colname="' + k + '"]'); }
+      var t = Array.prototype.slice.call(document.querySelectorAll('#groupedResultsContainer .group-content > table'));
+      function mine() { var u = H.state().user, o = {}; Object.keys(u).forEach(function (k) { o[k] = u[k]; }); return o; }
+      function undoW() { var b = document.querySelectorAll('.zz-toast .pnb-colw-undo'); if (b.length) { b[b.length - 1].click(); } }
+      W.fit(h(t[0], 'V_NAME')); var aN = mine().V_NAME; undoW(); W.fit(h(t[0], 'V_DATE')); var aD = mine().V_DATE; undoW(); await sleep(100);
+      await K.ctrl(h(t[0], 'V_NAME')); await K.ctrl(h(t[1], 'V_NAME')); await K.ctrl(h(t[1], 'V_DATE'));
+      rclick(h(t[1], 'V_DATE')); var tt = K.title(); sub('selWidth'); var la = K.lab(item('fit')); await K.run('fit');
+      var m = mine();
+      R.info.g = { ok: okG, title: tt, lab: la, mine: m, alone: [aN, aD], toast: lastToast(), n: CS.count() };
+      R.chk.gwFit = okG && tt === '2 columns selected in 2 groups' && la === 'Fit these column widths to contents' && aN > 0 && m.V_NAME === aN && m.V_DATE === aD && Object.keys(m).length === 2 && /2 column widths fitted to content/.test(lastToast()) && CS.count() > 0;
+      undoW(); await sleep(150);
+      R.chk.gwUndo = R.chk.gwFit && Object.keys(mine()).length === 0;
+      // the same column in two groups: this column's own words
+      CS.clear(); await K.ctrl(h(t[0], 'V_NAME')); await K.ctrl(h(t[1], 'V_NAME')); rclick(h(t[0], 'V_NAME')); sub('selWidth');
+      R.chk.gwSame = K.lab(item('fit')) === 'Fit this column width to contents'; closeMenu(); CS.clear();
+    },
+    // (2026-12-16, hssweep) the selection's menu opened on a heading with the mouse (whose press put the focus there) and closed with
+    // Esc: the focus goes to the active cell, so the next Esc clears the selection; a quiet start for the one after it
+    mselfix: async function () {
+      var K = await hsKit(), CS = K.CS, nPage = K.trs().length;
+      await K.drag('V_NAME', 'V_AMOUNT');
+      var th = fth('V_AMOUNT'); th.setAttribute('tabindex', '0'); th.focus();
+      rclick(th); await sleep(60);
+      var was = !!menu() && menu().classList.contains('pnb-hm-sel');
+      K.key('Escape'); await sleep(80);
+      R.info.esc = { open: was, focus: document.activeElement && (document.activeElement.getAttribute('data-colname') || document.activeElement.tagName + ' ' + document.activeElement.getAttribute('data-column')), n: CS.count() };
+      R.chk.mxEscCell = was && !menu() && !!CS.active() && document.activeElement === CS.active() && CS.count() === 2 * nPage;
+      K.key('Escape'); await sleep(60);
+      R.chk.mxEscClears = CS.count() === 0 && !document.querySelector('th.pnb-csel-th');
+      // a column's own copy names what it runs for Quick actions too (this group's here, every group's there: runAll)
+      closeMenu(); CS.clear();
+      var it = window.Penumbra.colMenu.items(fth('V_NAME'), null).filter(function (x) { return x && x.bundle; })[0], cc = it ? it.items().filter(function (x) { return x && x.act === 'copyColumn'; })[0] : null;
+      var one = cc ? await K.copied(async function () { cc.run(); await sleep(60); }) : { text: '' }, all = cc && cc.runAll ? await K.copied(async function () { cc.runAll(); await sleep(60); }) : { text: 'x' };
+      R.info.all = { act: cc && cc.act, lines: [one.text.split('\r\n').length, all.text.split('\r\n').length] };
+      R.chk.mxRunAll = !!cc && one.text === all.text && one.text.split('\r\n').length === window.__rowsFixture.length + 1;
+    },
+    // (2026-12-16, hssweep, round two) one whole column selected: a cell's Copy list keeps its value (This entire column is the
+    // column's copy there); a nested table's cell lists the columns selected; a column the report leaves out of copies (Notes)
+    mselone: async function () {
+      var K = await hsKit(), CS = K.CS, P = window.Penumbra, nAll = window.__rowsFixture.length;
+      function txtOf(td) { return td.textContent.trim(); }
+      await K.ctrl('V_STATUS'); rclick(K.cell(2, 'V_STATUS')); await K.run('selOther'); sub('copyMenu'); await sleep(80);
+      var l1 = subActs(), v1 = K.lab(item('cellCopy'));
+      closeMenu();
+      await K.drag('V_NAME', 'V_AMOUNT'); rclick(K.cell(2, 'V_NAME')); await K.run('selOther'); sub('copyMenu'); await sleep(80);
+      var l2 = subActs(); closeMenu();
+      R.info.value = { one: l1, lab: v1, two: l2 };
+      R.chk.moValue = l1[0] === 'cellCopy' && v1 === txtOf(K.cell(2, 'V_STATUS')) && l1.indexOf('selCopyCols') < 0 && l1.indexOf('copyColumn') > 0 && l2[0] === 'selCopyCols' && l2[1] === 'cellCopy';
+      // Notes: no copy of its own on its heading or a cell; with others, the columns' copy without it; alone greyed, with the reason
+      var was = P.journalNotesSkip, nid = K.id('V_NAME');
+      P.journalNotesSkip = function (x) { return (x && x.getAttribute ? x.getAttribute('data-column') : String(x)) === nid; };
+      CS.clear(); rclick(fth('V_NAME')); sub('copyMenu'); await sleep(80); var n1 = acts().concat(subActs()); closeMenu();
+      rclick(K.cell(1, 'V_NAME')); sub('copyMenu'); await sleep(80); var n2 = subActs(); closeMenu();
+      rclick(fth('V_AMOUNT')); sub('copyMenu'); await sleep(80); var n3 = subActs(); closeMenu();
+      R.info.notes = { head: n1.filter(function (x) { return /copy/i.test(x); }), cell: n2 };
+      R.chk.moNotesOwn = n1.indexOf('copyColumn') < 0 && n1.indexOf('copyName') >= 0 && n2.indexOf('copyColumn') < 0 && n2.indexOf('cellCopy') >= 0 && n3.indexOf('copyColumn') >= 0;
+      await K.drag('V_NAME', 'V_AMOUNT'); rclick(fth('V_NAME'));
+      var sw1 = K.stats(), a = item('selCopyCols'), t1 = K.tip(a), on1 = a.getAttribute('aria-disabled') !== 'true', g = await K.copied(function () { return K.run('selCopyCols'); });
+      closeMenu(); CS.clear(); await K.ctrl('V_NAME'); rclick(K.cell(1, 'V_NAME'));
+      var sw2 = K.stats(), b = item('selCopyCols'), t2 = b.getAttribute('title') || '', on2 = b.getAttribute('aria-disabled') !== 'true';
+      closeMenu();
+      R.info.notes2 = { tip: t1, why: t2, head: g.text.split('\r\n')[0], lines: g.text.split('\r\n').length };
+      R.chk.moNotesSel = on1 && /\. This report leaves the Notes column out of copies$/.test(t1) && g.text.split('\r\n')[0] === 'V_AMOUNT' && g.text.split('\r\n').length === nAll + 1 && !on2 && t2 === 'This report leaves the Notes column out of copies';
+      R.info.notesSay = [sw1, sw2];
+      R.chk.moNotesSay = sw1 === 'The figures cover the rows on screen; a copy takes all ' + nAll + ' rows' && sw2 === 'The figures cover the rows on screen';
+      P.journalNotesSkip = was;
+      await K.drag('V_NAME', 'V_AMOUNT'); rclick(fth('V_NAME')); R.chk.moNoNotes = !/Notes/.test(K.tip(item('selCopyCols'))); closeMenu();
+      // a nested table's cell
+      var l = JSON.parse(JSON.stringify(A().layout())); l.cols.forEach(function (c) { if (c.colName === 'H_JSON') { c.visible = true; } }); A().applyLayout(l); await sleep(500);
+      CS.clear(); await K.ctrl('V_ID'); await K.ctrl('H_JSON');
+      var nt = K.cell(1, 'H_JSON'); rclick(nt); await K.run('selOther'); sub('copyMenu'); await sleep(80);
+      var nl = subActs(), g2 = await K.copied(function () { return K.run('selCopyCols'); });
+      closeMenu(); CS.clear(); rclick(K.cell(1, 'H_JSON')); sub('copyMenu'); await sleep(80); var nl0 = subActs(); closeMenu();
+      R.info.nested = { list: nl, plain: nl0, head: g2.text.split('\r\n')[0], lines: g2.text.split('\r\n').length };
+      R.chk.moNested = nl[0] === 'selCopyCols' && nl.indexOf('copyNestedTable') > 0 && g2.text.split('\r\n')[0] === 'V_ID\tH_JSON' && g2.text.split('\r\n').length === nAll + 1 && nl0.length > 0 && nl0.indexOf('selCopyCols') < 0;
+      // (2026-12-17) a Format of fewer decimals given to the column selected: its figures are read again, from the values kept
+      function sumOf() { var f = CS.figures().filter(function (x) { return x.k === 'sum'; })[0]; return f ? f.value : ''; }
+      CS.clear(); await K.ctrl('V_AMOUNT'); var s0 = sumOf();
+      P.setColOpt('V_AMOUNT', 'format', 'currency:0'); await sleep(600);
+      var kept = K.trs().map(function (tr) { var c = K.cellOf(tr, 'V_AMOUNT'); return [c.getAttribute('data-pnb-raw'), c.textContent]; }), numOf = function (t) { return parseFloat(String(t).replace(/[$,]/g, '')); };
+      var add = function (i) { return kept.reduce(function (a, v) { return a + numOf(v[i]); }, 0); }, real = '$' + Math.round(add(0)).toLocaleString('en-US'), shown = '$' + Math.round(add(1)).toLocaleString('en-US');
+      R.info.round = { before: s0, after: sumOf(), real: real, shown: shown, n: CS.count() };
+      R.chk.moRound = CS.count() === K.trs().length && real !== shown && s0 !== real && sumOf() === real;
+      P.setColOpt('V_AMOUNT', 'format', null); await sleep(300); CS.clear();
+    },
+    // ...with Hide Empty Columns on (two columns of nothing but blanks, off screen): what is left to hide and the number the tip
+    // gives go by the columns on screen; in a grouped view by those out of every group
+    mselna: async function () {
+      var K = await hsKit(), CS = K.CS, NA = window.Penumbra.naCols;
+      NA.set('blank'); await sleep(500);
+      function out() { return Array.prototype.filter.call(document.querySelectorAll('#tableHeader th'), function (t) { return t.getClientRects().length && t.getAttribute('data-column') !== '#'; }).map(function (t) { return t.getAttribute('data-colname'); }).join(); }
+      function off(a) { return item(a).getAttribute('aria-disabled') === 'true'; }
+      var scr = out();
+      R.chk.saneNa = scr === 'V_ID,V_NAME,V_AMOUNT,V_STATUS' && K.shownNames().length === 6;
+      await K.drag('V_NAME', 'V_STATUS'); rclick(fth('V_AMOUNT'));
+      var t1 = K.tip(item('selOnlyCols')), o1 = [off('selHideCols'), off('selOnlyCols')]; closeMenu();
+      await K.drag('V_ID', 'V_STATUS'); rclick(fth('V_AMOUNT'));
+      var o2 = [off('selHideCols'), off('selOnlyCols')], n2 = K.title(); closeMenu();
+      window.__toasts.length = 0; K.focusActive(); K.key('Delete'); await sleep(120);
+      var d = { menu: !!menu(), toast: lastToast(), shown: K.shownNames().length }; closeMenu();
+      R.info.flat = { screen: scr, tip: t1, some: o1, all: o2, title: n2, del: d };
+      R.chk.naLeft = /^Hides the other column\. /.test(t1) && !o1[0] && !o1[1];
+      R.chk.naAll = n2 === '4 columns selected' && o2[0] && o2[1];
+      R.chk.naDel = !d.menu && /One column at least stays shown/.test(d.toast) && d.shown === 6;
+      CS.clear();
+      var okG = await oneClick('V_STATUS', 3); $('#expandAllGroups').trigger('click'); await sleep(500);
+      var t = document.querySelector('#groupedResultsContainer .group-content > table'), h = function (k) { return t.tHead.querySelector('th[data-colname="' + k + '"]'); };
+      var vis = Array.prototype.filter.call(t.tHead.rows[0].cells, function (x) { return x.getClientRects().length && x.getAttribute('data-column') !== '#'; }).map(function (x) { return x.getAttribute('data-colname'); });
+      await K.drag(h(vis[0]), h(vis[vis.length - 1])); rclick(h(vis[1]));
+      var o3 = [off('selHideCols'), off('selOnlyCols')]; closeMenu();
+      R.chk.naGroup = okG && vis.length > 1 && vis.indexOf('V_LINK') < 0 && o3[0] && o3[1];
+      // ...a search there keeps rows without an amount alone: every group leaves that column out too, the flat table behind them not yet
+      var find = function (q) { var a = document.createElement('a'); a.className = 'snippet-action'; a.setAttribute('data-action-name', 'search'); a.setAttribute('data-action-value', q); document.getElementById('reportSnippetOutput').appendChild(a); $(a).trigger('click'); a.remove(); };
+      find('Quiet'); await sleep(1200);
+      t = Array.prototype.filter.call(document.querySelectorAll('#groupedResultsContainer .group-content > table'), function (x) { return x.getClientRects().length; })[0];
+      var vis2 = Array.prototype.filter.call(t.tHead.rows[0].cells, function (x) { return x.getClientRects().length && x.getAttribute('data-column') !== '#'; }).map(function (x) { return x.getAttribute('data-colname'); });
+      CS.clear(); await K.drag(h(vis2[0]), h(vis2[vis2.length - 1])); rclick(h(vis2[vis2.length - 1]));
+      var o4 = [off('selHideCols'), off('selOnlyCols')]; closeMenu();
+      R.info.group = { ok: okG, vis: vis, all: o3, vis2: vis2, all2: o4, behind: document.getElementById('resultsTable').getAttribute('data-pnb-na') };
+      R.chk.naGroupSearch = vis.indexOf('V_AMOUNT') >= 0 && vis2.length === vis.length - 1 && vis2.indexOf('V_AMOUNT') < 0 && o4[0] && o4[1];
+      find(''); await sleep(700);
+      CS.clear(); await flat(); NA.set('off'); await sleep(200);
+    },
+    // ...the page scrolled since the columns were picked: Hide, Show only and Delete leave the rows on screen where they are (the
+    // focus went to the active cell, up the page, and the page with it). The names above run over several lines: rows above the
+    // ones on screen get lower as their column goes
+    mselkeep: async function () {
+      var K = await hsKit(), CS = K.CS, sc = document.getElementById('results-wrapper'), trs = K.trs(), order0 = K.shownIds().join();
+      trs.slice(0, 30).forEach(function (tr) { var td = K.cellOf(tr, 'V_NAME'); td.innerHTML += '<br>two<br>three<br>four'; });
+      sc.style.overflowAnchor = 'none';   // (Safari has no scroll anchoring; with it, the browser itself keeps the rows in place)
+      await sleep(60);
+      function top() { var y = document.querySelector('#tableHeader th[data-column="#"]').getBoundingClientRect().bottom, r = trs.filter(function (t) { return t.isConnected && t.getBoundingClientRect().bottom > y + 1; })[0]; return r ? [trs.indexOf(r), Math.round(r.getBoundingClientRect().top - y)] : null; }
+      async function keeps(name, run, done) {
+        var ub = undoBtn(/Hid |Showing only/); if (ub) { ub.click(); await sleep(400); }
+        CS.clear(); sc.scrollTop = 0; await sleep(80); await K.drag('V_NAME', 'V_AMOUNT');
+        // the last of the tall rows ends under the headings, 10 px of the next one with it
+        sc.scrollTop = 3200; await sleep(60); sc.scrollTop += trs[30].getBoundingClientRect().top - document.querySelector('#tableHeader th[data-column="#"]').getBoundingClientRect().bottom + 10; await sleep(150); var a = top(), act = CS.active();
+        await run(); await sleep(500);
+        var b = top(), s = K.shownNames().join(), f = CS.active();
+        R.info[name] = { a: a, b: b, shown: s, row: f && trs.indexOf(f.parentNode), st: sc.scrollTop };
+        R.chk[name] = !!a && !!b && a[0] > 20 && a[0] === b[0] && Math.abs(a[1] - b[1]) <= 2 && done(s) && !!act && trs.indexOf(act.parentNode) === 0 && !!f && trs.indexOf(f.parentNode) === 0 && document.activeElement === f;
+      }
+      R.chk.saneOrder = K.shownIds().join() === order0;
+      await keeps('mkHide', async function () { rclick(fth('V_NAME')); await K.run('selHideCols'); }, function (s) { return s.indexOf('V_NAME') < 0 && s.indexOf('V_AMOUNT') < 0; });
+      await keeps('mkDelete', async function () { K.key('Delete'); await sleep(120); K.key('Enter'); }, function (s) { return s.indexOf('V_NAME') < 0 && s.indexOf('V_AMOUNT') < 0; });
+      await keeps('mkOnly', async function () { rclick(fth('V_NAME')); await K.run('selOnlyCols'); }, function (s) { return s === 'V_NAME,V_AMOUNT'; });
+      var ub = undoBtn(/Showing only/); if (ub) { ub.click(); await sleep(400); }
+      // the active cell in sight: its row stays, and the focus is in it
+      CS.clear(); sc.scrollTop = 0; await sleep(80); await K.drag('V_NAME', 'V_AMOUNT'); var y0 = CS.active().getBoundingClientRect().top;
+      rclick(fth('V_NAME')); await K.run('selHideCols'); await sleep(400); var f1 = CS.active();
+      R.chk.mkNear = !!f1 && trs.indexOf(f1.parentNode) === 0 && Math.abs(f1.getBoundingClientRect().top - y0) <= 2 && sc.scrollTop === 0;
+      ub = undoBtn(/Hid /); if (ub) { ub.click(); await sleep(400); } CS.clear();
+    },
+    // ...a Stacked group drawn again: from its heading's menu, by Delete (which names no heading), and with columns of another group
+    ggselkeep: async function () {
+      var K = gkKit(), H = await hsKit(), CS = H.CS, best = null;
+      $('#expandAllGroups').trigger('click'); await sleep(500);
+      K.wraps().forEach(function (w) { var n = w.querySelectorAll(':scope > .group-content > table > tbody > tr[data-row-index]').length; if (!best || n > best.n) { best = { n: n, p: K.pathOf(w) }; } });
+      K.P = best.p; R.info.best = [best, glOn()];
+      R.chk.saneStacked = !glOn() && best.n > 30;
+      async function pick() { var b = K.box(K.P); b.scrollTop = 0; await sleep(60); CS.clear(); return await H.drag(K.th('V_NAME'), K.th('V_AMOUNT')); }
+      async function undo() { var u = undoBtn(/Hid V_NAME and V_AMOUNT/); if (u) { u.click(); } await sleep(800); return !!u && K.shown('V_NAME') && K.shown('V_AMOUNT'); }
+      var gone = function () { return !K.shown('V_NAME') && !K.shown('V_AMOUNT'); };
+      await pick();
+      await K.keeps('skMenu', async function () { rclick(K.th('V_NAME')); await H.run('selHideCols'); return gone(); }, { into: true });
+      await undo(); await pick();
+      await K.keeps('skDelete', async function () { H.key('Delete'); await sleep(120); H.key('Enter'); await sleep(60); return gone(); }, { into: true });
+      await undo();
+      // the columns of another group, up the page from the one on screen
+      var other = K.wraps().filter(function (w) { return K.pathOf(w) !== K.P && w.querySelector(':scope > .group-content > table'); })[0], ot = other.querySelector(':scope > .group-content > table');
+      other.scrollIntoView({ block: 'center' }); await sleep(100); CS.clear();
+      await H.drag(ot.tHead.querySelector('th[data-colname="V_NAME"]'), ot.tHead.querySelector('th[data-colname="V_AMOUNT"]'));
+      await K.keeps('skOther', async function () { H.key('Delete'); await sleep(120); H.key('Enter'); await sleep(60); return gone(); }, { into: true });
+      await undo(); CS.clear();
+    },
+    // ...columns of two groups: Delete asks once and hides them; the same column in both is one column: its words, its values to
+    // filter; This entire column's tip says whose rows
+    ggseltwo: async function () {
+      var K = await hsKit(), CS = K.CS, order0 = K.shownIds().join();
+      $('#expandAllGroups').trigger('click'); await sleep(500);
+      var tabs = function () { return Array.prototype.slice.call(document.querySelectorAll('#groupedResultsContainer .group-content > table')); }, h = function (t, k) { return t.tHead.querySelector('th[data-colname="' + k + '"]'); };
+      var t = tabs();
+      await K.drag(h(t[0], 'V_NAME'), h(t[0], 'V_AMOUNT')); await K.ctrl(h(t[1], 'V_AMOUNT')); await K.ctrl(h(t[1], 'V_DATE'));
+      var ev = K.key('Delete'); await sleep(150);
+      var q = [ev.defaultPrevented, K.title()]; K.key('Enter'); await sleep(700);
+      var s = K.shownNames(), ub = undoBtn(/Hid V_NAME, V_AMOUNT and V_DATE\./);
+      R.info.del = { q: q, shown: s, undo: !!ub };
+      R.chk.gtDelete = q[0] && q[1] === 'Hide 3 columns?' && s.indexOf('V_NAME') < 0 && s.indexOf('V_AMOUNT') < 0 && s.indexOf('V_DATE') < 0 && s.indexOf('V_ID') >= 0 && !!ub;
+      if (ub) { ub.click(); } await sleep(800);
+      // one column of both groups
+      t = tabs(); CS.clear(); await K.ctrl(h(t[0], 'V_NAME')); await K.ctrl(h(t[1], 'V_NAME'));
+      rclick(h(t[0], 'V_NAME'));
+      var a = acts(), labs = ['selHideCols', 'selOnlyCols'].map(function (x) { return K.lab(item(x)); }), tp = K.tip(item('selHideCols')), say = [K.title(), K.lab(item('selCopyCols'))];
+      closeMenu(); K.focusActive(); var ev2 = K.key('Delete'); await sleep(150); var q2 = [ev2.defaultPrevented, K.title()]; closeMenu(); await sleep(60);
+      R.info.same = { undone: K.shownIds().join() === order0, title: CS.columns() && CS.columns().n, acts: a, labs: labs, tip: tp, q: q2 };
+      R.chk.gtSame = labs.join() === 'Hide this column,Show only this column' && /brings it back$/.test(tp) && q2[0] && q2[1] === 'Hide V_NAME?';
+      R.chk.gtFilter = a.indexOf('selFilter') >= 0 && a.indexOf('selExclude') >= 0;
+      // two different ones: no filter, as in one table
+      await K.ctrl(h(t[1], 'V_DATE')); rclick(h(t[0], 'V_NAME'));
+      R.chk.gtNoFilter = acts().indexOf('selFilter') < 0 && K.lab(item('selHideCols')) === 'Hide these columns'; say.push(K.title(), K.lab(item('selCopyCols'))); closeMenu(); CS.clear();
+      R.info.say = say;
+      R.chk.gtCount = say.join('|') === '1 column selected in 2 groups|Copy this column|2 columns selected in 2 groups|Copy these columns';
+      rclick(h(t[0], 'V_ID')); sub('copyMenu'); await sleep(80); var tg = K.tip(item('copyColumn')); closeMenu();
+      await flat(); rclick(fth('V_ID')); sub('copyMenu'); await sleep(80); var tf = K.tip(item('copyColumn')); closeMenu();
+      R.info.tips = [tg, tf];
+      R.chk.gtTip = /^Its heading and every row of this group the filter keeps: /.test(tg) && /^Its heading and every row the filter keeps, on every page: /.test(tf);
+    },
+    // ...Table Info's columns, its filter leaving 12 of 50 rows: a copy takes those 12, and nothing says it takes them all
+    mseltinfo: async function () {
+      var K = await hsKit(), CS = K.CS;
+      var x = '<div id="tiFake" style="position:fixed;inset:40px;z-index:100000;background:#fff;overflow:auto"><div class="table-info-panel active"><table class="infobox-drill-table" style="width:100%"><thead><tr>' +
+        ['COLUMN_NAME', 'DATA_TYPE', 'NULLABLE'].map(function (c) { return '<th scope="col" tabindex="0" aria-sort="none" data-sort-type="text">' + c + ' <span class="sort-icon" aria-hidden="true">&#9650;&#9660;</span></th>'; }).join('') + '</tr></thead><tbody>';
+      for (var i = 0; i < 50; i++) { x += '<tr><td data-sort-val="C' + i + '">COL_' + i + '</td><td data-sort-val="x">VARCHAR2</td><td data-sort-val="Y">Y</td></tr>'; }
+      $('body').append(x + '</tbody></table></div></div>'); await sleep(200);
+      var T = document.querySelector('#tiFake table'), hs = T.tHead.rows[0].cells;
+      Array.prototype.forEach.call(T.tBodies[0].rows, function (r, j) { r.style.display = j % 4 === 0 && j < 48 ? '' : 'none'; }); await sleep(100);
+      var n = await K.drag(hs[0], hs[1]); rclick(hs[0]);
+      var st = K.stats(), tp = K.tip(item('selCopyCols')), pg = document.querySelector('.pnb-csel-page'), g = await K.copied(function () { return K.run('selCopyCols'); });
+      R.info.ti = { n: n, title: CS.columns() && CS.columns().n, stats: st, tip: tp, page: pg && !pg.hidden ? pg.title : '', lines: g.text.split('\r\n').length, said: lastToast() };
+      R.chk.tiCopy = n === 24 && g.text.split('\r\n').length === 13 && g.text.indexOf('COLUMN_NAME\tDATA_TYPE\r\n') === 0 && lastToast() === 'Copied 2 columns with their headings: 12 rows';
+      R.chk.tiSaid = st === '' && tp.indexOf('Their headings and the 12 rows shown: ') === 0;
+      closeMenu(); CS.clear(); $('#tiFake').remove();
+    },
+    // ...a snapshot comparison: its Copy lists offer the column, and the columns selected (Ctrl+C copied them there already)
+    ggcmpsel: async function () {
+      var K = await hsKit(), CS = K.CS, X = window.__GKX || {}, cont = function () { return document.getElementById('snapshotComparisonContainer'); };
+      ['action_overlay', 'manageSnapshotsLightbox'].forEach(function (id) { if (!document.getElementById(id)) { $('body').append('<div id="' + id + '"></div>'); } });
+      if (!document.getElementById('snapshotAnalysisTemplate') && window.__SNAPTPL) { $('body').append(window.__SNAPTPL); }
+      var all = (X.rows ? X.rows() : []).map(function (m) { var o = {}; m.forEach(function (v, k) { if (k !== '#') { o[k] = v; } }); return o; }), fake = {};
+      Object.keys(all[0] || {}).forEach(function (k) { fake[k] = 'zz-gone'; });
+      X.run({ compressedData: X.pack(JSON.stringify(all.slice(2).concat([fake]).map(function (r) { return { rowData: r }; }))), name: 'harness' });
+      var up = await until(function () { return document.body.classList.contains('snapshot-comparison-active') && !!cont() && cont().querySelectorAll(':scope > .group-wrapper').length === 3; }, 20000);
+      await sleep(600);
+      var w = up ? Array.prototype.filter.call(cont().querySelectorAll(':scope > .group-wrapper'), function (x) { return x.getAttribute('data-group-key') === 'Unchanged Rows'; })[0] : null;
+      if (w && !w.classList.contains('open')) { w.querySelector('.group-header').click(); await sleep(500); }
+      var t = w ? w.querySelector('.group-content > table') : null;
+      R.chk.saneCmp = !!t && t.tBodies[0].rows.length === all.length - 2;
+      if (!t) return;
+      var n = t.tBodies[0].rows.length, h = function (k) { return t.tHead.querySelector('th[data-colname="' + k + '"]'); }, c = function (r, k) { return t.tBodies[0].rows[r].querySelector('td[data-column="' + h(k).getAttribute('data-column') + '"]'); };
+      function names(i) { return Array.prototype.map.call(t.tBodies[0].rows, function (tr) { return tr.querySelector('td[data-column="' + h(i).getAttribute('data-column') + '"]').textContent.trim(); }); }
+      // nothing selected: a heading's list, a cell's, the row numbers'
+      rclick(h('V_NAME')); sub('cmpCopyMenu'); await sleep(80);
+      var hl = subActs(), lab = K.lab(item('copyColumn'));
+      var g1 = await K.copied(function () { return K.run('copyColumn'); }), s1 = lastToast();
+      closeMenu(); rclick(c(3, 'V_AMOUNT')); sub('cmpCopyMenu'); await sleep(80);
+      var cl = subActs(), g2 = await K.copied(function () { return K.run('copyColumn'); });
+      closeMenu(); rclick(h('#')); sub('cmpCopyMenu'); await sleep(60);
+      var num = acts().concat(subActs() || []);
+      closeMenu();
+      R.info.plain = { head: hl, cell: cl, num: num, lab: lab, lines: [g1.text.split('\r\n').length, g2.text.split('\r\n').length], said: s1 };
+      R.chk.mxCmpHead = hl.join() === 'cmpCopyName,copyColumn' && lab === 'This entire column' && g1.text === ['V_NAME'].concat(names('V_NAME')).join('\r\n') && s1 === 'Copied 1 column with its heading: all ' + n + ' rows of this group';
+      R.chk.mxCmpCell = cl.indexOf('cmpCopy') === 0 && cl.indexOf('copyColumn') === cl.indexOf('cmpCopyRow') + 1 && cl.indexOf('selCopyCols') < 0 && g2.text.split('\r\n').length === n + 1 && g2.text.indexOf('V_AMOUNT\r\n') === 0;
+      R.chk.mxCmpNum = num.indexOf('copyColumn') < 0;
+      // two whole columns: their list leads with them, on a heading of theirs and on a cell; the copy is Ctrl+C's
+      var k2 = await K.drag(h('V_NAME'), h('V_AMOUNT'));
+      rclick(h('V_AMOUNT')); sub('cmpCopyMenu'); await sleep(80);
+      var h2 = subActs(), g3 = await K.copied(function () { return K.run('selCopyCols'); }), s3 = lastToast();
+      closeMenu(); await K.drag(h('V_NAME'), h('V_AMOUNT'));
+      rclick(c(2, 'V_NAME')); sub('cmpCopyMenu'); await sleep(80);
+      var c2 = subActs(), l2 = K.lab(item('selCopyCols')); closeMenu();
+      if (CS.count() !== 2 * n) { await K.drag(h('V_NAME'), h('V_AMOUNT')); }
+      rclick(h('V_STATUS')); sub('cmpCopyMenu'); await sleep(80); var o2 = subActs(); closeMenu();
+      if (CS.count() !== 2 * n) { await K.drag(h('V_NAME'), h('V_AMOUNT')); }
+      rclick(c(2, 'V_STATUS')); sub('cmpCopyMenu'); await sleep(80); var o3 = subActs(); closeMenu();
+      R.info.sel = { n: k2, head: h2, cell: c2, lab: l2, out: [o2, o3], lines: g3.text.split('\r\n').length, said: s3 };
+      R.chk.mxCmpSel = k2 === 2 * n && h2.join() === 'selCopyCols,cmpCopyName,copyColumn' && c2[0] === 'selCopyCols' && l2 === 'The selected columns' && g3.text.split('\r\n').length === n + 1 && g3.text.indexOf('V_NAME\tV_AMOUNT\r\n') === 0 &&
+        s3 === 'Copied 2 columns with their headings: all ' + n + ' rows of this group';
+      R.chk.mxCmpOut = o2.indexOf('selCopyCols') < 0 && o2.indexOf('copyColumn') > 0 && o3.indexOf('selCopyCols') < 0 && o3.indexOf('copyColumn') > 0;
+      // (2026-12-17, selswap) ...their Column widths, where its own are: on a heading or a cell of theirs; another column keeps its own words
+      var H = window.Penumbra.colWidthsHost, mine = function () { return Object.keys(H.state().user).sort().join(); }, b0 = mine();
+      var again = async function () { closeMenu(); if (CS.count() !== 2 * n) { await K.drag(h('V_NAME'), h('V_AMOUNT')); } };
+      var fitLab = function (x) { rclick(x); sub('width'); return K.lab(item('fit')); };
+      await again(); var f1 = fitLab(h('V_NAME')); await again(); var f2 = fitLab(c(2, 'V_AMOUNT')); await K.run('fit'); var m5 = mine(), s5 = lastToast();
+      var ub5 = document.querySelectorAll('.zz-toast .pnb-colw-undo'); if (ub5.length) { ub5[ub5.length - 1].click(); } await sleep(200);
+      var b5 = mine(); await again(); var f3 = fitLab(h('V_STATUS')); closeMenu();
+      R.info.wid = { head: f1, cell: f2, mine: m5, toast: s5, back: b5, other: f3 };
+      R.chk.mxCmpWid = f1 === 'Fit these column widths to contents' && f2 === f1 && m5 === 'V_AMOUNT,V_NAME' && /2 column widths fitted to content/.test(s5) && b5 === b0 && f3 === 'Fit this column width to contents';
+      // one column selected: This entire column says it
+      await K.drag(h('V_NAME'), h('V_AMOUNT'), h('V_NAME')); rclick(c(2, 'V_NAME')); sub('cmpCopyMenu'); await sleep(80);
+      var o4 = subActs(); closeMenu(); CS.clear();
+      R.chk.mxCmpOne = o4.indexOf('selCopyCols') < 0 && o4.indexOf('copyColumn') > 0;
     },
     // (2026-11-03, menufix) Freeze past the first five greyed with its reason; the '#' heading's Copy (the view link alone);
     // the summary row's menu: the types (None first, the one in force ticked, no Custom Formula), a pick redraws the footer,
@@ -6059,6 +6559,211 @@
       R.chk.dupCapFilters = !menu() && searchVal() === 'V_STATUS:copies > 1' && K.flat().length === 200;
       R.info.capClick = { box: searchVal(), n: K.flat().length };
       R.info.big = big;
+    },
+    // (2026-12-17, undoclean; the user: "Fix it") A column moved, hidden or shown and put back left the reader's own layout
+    // behind in their browser, and a stored layout wins over the report's at every load: its author's later changes to the
+    // columns never reached them. Stored only while it differs from what the page shows with nothing stored
+    mundo: async function () {
+      var K = await hsKit(), P = window.Penumbra, H = P.colWidthsHost, st0 = JSON.stringify(A().layout());
+      function rec() { try { return JSON.parse(localStorage.getItem('penumbra_column_prefs') || '{}'); } catch (e) { return null; } }
+      function stored() { var e = prefs(); return 'order' in e || 'visible' in e || 'isNumVisible' in e; }
+      function back() { return JSON.stringify(A().layout()) === st0; }
+      async function undo(re) { var b = undoBtn(re); if (b) b.click(); await sleep(350); return !!b; }
+      var start = !('lrfix' in rec()), log = {}, bad = [];
+      // each change is stored while it lasts; its Undo leaves nothing behind
+      async function one(name, act, re) {
+        await act(); var had = stored() && !back(), u = await undo(re);
+        log[name] = { stored: had, undo: u, back: back(), left: prefs() };
+        if (!(had && u && back() && !('lrfix' in rec()))) bad.push(name);
+        return bad.indexOf(name) < 0;
+      }
+      R.chk.unMove = await one('move', function () { return choose(fth('V_NAME'), 'move-right'); }, /Moved V_NAME right/);
+      R.chk.unEnds = (await one('start', function () { return choose(fth('V_DATE'), 'move-start'); }, /Moved V_DATE to the start/)) && (await one('end', function () { return choose(fth('V_ID'), 'move-end'); }, /Moved V_ID to the end/));
+      R.chk.unHide = await one('hide', function () { return choose(fth('V_LINK'), 'hide'); }, /Hid V_LINK/);
+      R.chk.unOnly = (await one('only', function () { return choose(fth('V_DATE'), 'only'); }, /Showing only V_DATE/)) && (await one('all', function () { return choose(fth('V_DATE'), 'showAll'); }, /Showing all/));
+      R.chk.unNum = await one('num', function () { return choose(document.querySelector('#tableHeader th[data-column="#"]'), 'hide'); }, /Hid the row numbers/);
+      R.chk.unSwap = await one('swap', async function () { await K.drag('V_NAME', 'V_AMOUNT'); rclick(fth('V_NAME')); await K.run('selSwapCols'); }, /Swapped V_NAME and V_AMOUNT/);
+      K.CS.clear();
+      R.info.each = log; R.info.start = start; R.info.bad = bad;
+      // put back by hand: the same
+      await choose(fth('V_NAME'), 'move-right'); var h1 = stored(); await choose(fth('V_NAME'), 'move-left');
+      var byMove = h1 && back() && !('lrfix' in rec());
+      await choose(fth('V_LINK'), 'hide'); var h2 = stored();
+      var lay = A().layout(); lay.cols.forEach(function (c) { if (c.colName === 'V_LINK') c.visible = true; }); A().applyLayout(lay); await sleep(200);
+      R.info.hand = { move: [h1, byMove], show: [h2, back(), prefs()] };
+      R.chk.unHand = byMove && h2 && back() && !('lrfix' in rec());
+      // two changes, the second undone: the first is the reader's own layout, as it was stored
+      await choose(fth('V_NAME'), 'move-right'); var r1 = JSON.stringify(prefs());
+      await choose(fth('V_LINK'), 'hide'); var r2 = JSON.stringify(prefs()); await undo(/Hid V_LINK/);
+      R.info.two = { r1: r1, after: prefs() };
+      R.chk.unKeeps = r1 !== r2 && stored() && JSON.stringify(prefs()) === r1;
+      await choose(fth('V_NAME'), 'move-left');
+      // the other things kept for the report stay: a width, a shading, the frozen count
+      H.setUser('V_NAME', 222); P.colWidths.apply(); A().setFrozen(2); await sleep(100);
+      function all() { var e = prefs(); return JSON.stringify(Object.keys(e).sort().map(function (k) { return [k, e[k]]; })); }
+      var o1 = all(); await choose(fth('V_DATE'), 'move-left'); var o2 = stored(); await undo(/Moved V_DATE left/);
+      R.info.other = { before: o1, after: prefs() };
+      R.chk.unOthers = o2 && !stored() && all() === o1 && /222/.test(o1) && /"frozen",2/.test(o1);
+      H.clearUser(); P.colWidths.apply(); A().setFrozen(0);
+    },
+    // ...the Settings panel's Save Column Layout: the same rule, and its notice says which it was
+    mundop: async function () {
+      var st0 = JSON.stringify(A().layout());
+      function stored() { return 'order' in prefs(); }
+      function said() { var l = window.__HC_MAIN_TOASTS || []; return l.length ? l[l.length - 1].replace(/<[^>]*>/g, '') : ''; }
+      function spItem(n) { return Array.prototype.filter.call(document.querySelectorAll('#spColumnList .sp-col-item'), function (el) { return el.getAttribute('data-colname') === n || (el.querySelector('.sp-col-name') || {}).textContent === n; })[0] || null; }
+      async function tick(name) {
+        var r = spItem(name), c = r && r.querySelector('.sp-col-check'), ap = document.getElementById('spApply'); if (c) { c.click(); } await sleep(120);
+        var en = !!c && !!ap && !ap.disabled, h0 = window.__HC_HIDES || 0; if (en) { ap.click(); await until(function () { return (window.__HC_HIDES || 0) > h0; }, 8000); } await sleep(200); return en;
+      }
+      A().openSettings(); await until(function () { return !!spItem('V_LINK'); }, 4000);
+      var t1 = await tick('V_LINK'), s1 = said(), r1 = stored(), v1 = shownNames().indexOf('V_LINK') < 0;
+      var t2 = await tick('V_LINK'), s2 = said(), r2 = stored();
+      R.info.panel = { t: [t1, t2], said: [s1, s2], stored: [r1, r2], hid: v1 };
+      R.chk.upStores = t1 && v1 && r1 && /SAVED: Column layout saved as a local preference/.test(s1);
+      R.chk.upDrops = t2 && r1 && !r2 && JSON.stringify(A().layout()) === st0;
+      R.chk.upSays = R.chk.upDrops && /SAVED: The columns are back to the report's own layout, so no personal layout is kept/.test(s2);
+    },
+    // ...the journal's columns and the reader's own calculated one, which the report's layout does not name: their places are known
+    // only from the table with nothing stored, so one of them moved is a layout of the reader's own and stays
+    mundoj: async function () {
+      var J = '__JOURNAL_TOGGLE__k1', N = '__JOURNAL_NOTES', P = window.Penumbra;
+      window._penumbraJournalKeyColumns = ['V_ID']; window._penumbraToggleState = { k1: {} }; window._penumbraRowNoteCounts = {};
+      function paint() { P.journalPaintFor([{ key: 'k1', label: 'Done' }], true); }
+      function heads() { return Array.prototype.map.call(document.querySelectorAll('#tableHeader > th'), function (t) { return t.getAttribute('data-column'); }).join(); }
+      function aligned() { var h = heads(); return Array.prototype.slice.call(document.querySelectorAll('#resultsTable tbody tr'), 0, 20).every(function (tr) { return Array.prototype.map.call(tr.children, function (c) { return c.getAttribute('data-column'); }).join() === h; }); }
+      function stored() { return 'order' in prefs(); }
+      async function undo(re) { var b = undoBtn(re); if (b) b.click(); await sleep(350); return !!b; }
+      paint(); await sleep(200);
+      var h0 = heads();
+      await choose(fth(J), 'move-end'); var h1 = heads(), s1 = stored();
+      R.chk.ujKept = h1 !== h0 && s1 && prefs().order.indexOf(J) === prefs().order.length - 1;
+      var u1 = await undo(/to the end/);
+      R.info.jrn = { h0: h0, moved: s1, undo: u1, back: heads() === h0, left: prefs() };
+      R.chk.ujUndo = s1 && u1 && heads() === h0 && !stored() && aligned();
+      // a move, the journal drawn again (another reader's note), Undo
+      await choose(fth('V_NAME'), 'move-right'); var s2 = stored(); paint(); await sleep(150); var u2 = await undo(/Moved V_NAME right/); paint(); await sleep(150);
+      R.chk.ujPaint = s2 && u2 && heads() === h0 && !stored() && aligned();
+      // the journal's columns arrive between a change and its Undo: they stay in the table, and nothing is stored
+      Array.prototype.forEach.call(document.querySelectorAll('#resultsTable [data-column="' + J + '"], #resultsTable [data-column="' + N + '"]'), function (el) { el.parentNode.removeChild(el); });
+      var bare = heads(); await choose(fth('V_NAME'), 'move-right'); var s3 = stored(); paint(); await sleep(150);
+      var mid = heads(), u3 = await undo(/Moved V_NAME right/), right = heads(), al = aligned(); paint(); await sleep(150);
+      R.info.late = { bare: bare, mid: mid, right: right, after: heads(), aligned: al, left: prefs() };
+      R.chk.ujLate = s3 && u3 && right.indexOf(J) > 0 && right.indexOf(N) > 0 && al && heads() === h0 && aligned();
+      // the reader's own calculated column: beside another column it is a layout of their own; a later move undone gives that one back
+      await choose(fth('V_NAME'), 'calc-right');
+      document.getElementById('pnbCalcName').value = 'NM2'; document.getElementById('pnbCalcFormula').value = '{V_NAME} & "!"';
+      var f = document.getElementById('pnbCalcFmt'); if (f && f.querySelector('option[value="text"]')) f.value = 'text';
+      document.getElementById('pnbCalcFormula').dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('pnbCalcGo').click();
+      await until(function () { return !!fth('NM2'); }, 20000); await sleep(1200); paint(); await sleep(150);
+      function own() { return JSON.stringify((prefs().order || []).filter(function (n) { return n.indexOf('__JOURNAL') !== 0; })); }
+      var c0 = heads(), p0 = own(), at = shownNames();
+      await choose(fth('V_DATE'), 'move-left'); await undo(/Moved V_DATE left/);
+      R.info.calc = { shown: at, kept: p0, after: prefs().order };
+      R.chk.ujCalc = at.indexOf('NM2') === at.indexOf('V_NAME') + 1 && /"V_NAME","NM2"/.test(p0) && heads() === c0 && own() === p0;
+      // ...moved to the end, its place is the last one, stored or not
+      await choose(fth('NM2'), 'move-end');
+      var ce = shownNames(), o = prefs().order;
+      R.chk.ujCalcEnd = ce[ce.length - 1] === 'NM2' && (!o || o[o.length - 1] === 'NM2');
+    },
+    // ...the editor saves in between: the report's layout is another one now, and what "put back" means with it
+    mundos: async function () {
+      function stored() { return 'order' in prefs(); }
+      async function undo(re) { var b = undoBtn(re); if (b) b.click(); await sleep(350); return !!b; }
+      async function save() { var n = window.__saves.length; $('#serverSaveIdInput').val('lrfix'); $('#confirmServerSaveBtn').prop('disabled', false).trigger('click'); await until(function () { return window.__saves.length > n; }, 8000); await sleep(900); return window.__saves.length > n; }
+      var n0 = shownNames().join();
+      await choose(fth('V_NAME'), 'move-right'); var moved = shownNames().join(), sv = await save(), sd = null;
+      try { sd = JSON.parse(window.__saves[window.__saves.length - 1].state_data); } catch (e) { }
+      // Undo after the save: the report has the moved layout now, so the one it goes back to is the editor's own and is stored
+      var u = await undo(/Moved V_NAME right/), o1 = (prefs().order || []).filter(function (n) { return n !== '#'; }).slice(0, 4).join();
+      R.info.save = { saved: sv, order: sd && sd.columnOrder && sd.columnOrder.slice(0, 4), undo: u, shown: shownNames(), order: o1, errs: (window.__errors || []).slice(-2) };
+      R.chk.usUndo = sv && u && shownNames().join() === n0 && stored() && o1 === 'V_ID,V_NAME,V_AMOUNT,V_DATE';
+      // ...and moved again, it is what the report has: nothing stored
+      await choose(fth('V_NAME'), 'move-right');
+      R.info.again = { shown: shownNames(), left: prefs() };
+      R.chk.usAgain = sv && shownNames().join() === moved && !stored();
+    },
+    // ...what it is for: the reader opens the report again after its author changed the columns
+    mundol: async function () {
+      var step = sessionStorage.getItem('zz_step') || '1', log = JSON.parse(sessionStorage.getItem('zz_log') || '{}');
+      function stored() { return 'order' in prefs(); }
+      async function undo(re) { var b = undoBtn(re); if (b) b.click(); await sleep(350); return !!b; }
+      async function again(next) {
+        var o = {}; for (var i = 0; i < localStorage.length; i++) { o[localStorage.key(i)] = localStorage.getItem(localStorage.key(i)); }
+        sessionStorage.setItem('zz_ls', JSON.stringify(o)); sessionStorage.setItem('zz_step', next); sessionStorage.setItem('zz_log', JSON.stringify(log));
+        location.reload(); await new Promise(function () { });
+      }
+      if (step === '1') { log.first = shownNames(); await choose(fth('V_NAME'), 'move-right'); log.moved = shownNames(); log.undo = await undo(/Moved V_NAME right/); log.left1 = prefs(); await again('2'); }   // the report as it was
+      if (step === '2') { log.second = shownNames(); await choose(fth('V_LINK'), 'hide'); log.kept = prefs().visible; await again('3'); }   // V_DATE first, V_STATUS hidden by its author
+      if (step === '3') { log.third = shownNames(); var l = A().layout(); l.cols.forEach(function (c) { if (c.colName === 'V_LINK') c.visible = true; }); A().applyLayout(l); await sleep(200); log.put = shownNames(); log.left3 = prefs(); await again('4'); }
+      log.fourth = shownNames(); sessionStorage.clear();   // ...then only V_ID and V_AMOUNT
+      R.info.load = log;
+      R.chk.ulAuthor = log.undo && log.first.join() === 'V_ID,V_NAME,V_AMOUNT,V_DATE,V_LINK,V_STATUS' && log.second.join() === 'V_DATE,V_ID,V_NAME,V_AMOUNT,V_LINK';
+      // a layout the reader did not put back stays theirs, whatever the report does
+      R.chk.ulOwn = log.third.join() === log.second.filter(function (n) { return n !== 'V_LINK'; }).join();
+      // opened with a stored layout: put back to what the report has by now, it is dropped as well
+      R.chk.ulBack = log.put.join() === 'V_DATE,V_ID,V_NAME,V_AMOUNT,V_LINK' && !('order' in log.left3) && log.fourth.join() === 'V_ID,V_AMOUNT';
+    },
+    // ...and the real notices: one closes with its Undo, an older one's Undo is gone, the ones left count down
+    mundon: async function () {
+      var K = await hsKit(), P = window.Penumbra, H = P.colWidthsHost, W = P.colWidths;
+      window.show_text = window.__realShow;
+      function cards(re) { return Array.prototype.filter.call(document.querySelectorAll('#action_overlay .pnb-toast-card:not(.pnbt-leave)'), function (c) { return re.test(c.textContent); }); }
+      function btn(c, cls) { var b = c && c.querySelector(cls); return b && b.getClientRects().length ? b : null; }
+      async function clear() { Array.prototype.forEach.call(document.querySelectorAll('#action_overlay .pnb-toast-x'), function (x) { x.click(); }); await sleep(300); }
+      function real(el) { var r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: window, button: 0, clientX: r.left + 3, clientY: r.top + 3 }; document.getElementById('action_overlay').dispatchEvent(new MouseEvent('mouseenter', { bubbles: false })); el.focus(); el.dispatchEvent(new MouseEvent('mousedown', o)); el.dispatchEvent(new MouseEvent('mouseup', o)); el.click(); }
+      R.info.real = typeof window.show_text;
+      await clear();
+      // the mouse on the notice, as after any click on it: it goes all the same
+      var n0 = shownNames().join();
+      await choose(fth('V_NAME'), 'move-right'); var c1 = cards(/Moved V_NAME right/), b1 = btn(c1[0], '.pnb-hm-undo'); if (b1) real(b1); await sleep(500);
+      R.info.closes = { had: !!b1, left: cards(/Moved V_NAME right/).length, shown: shownNames().join() === n0 };
+      R.chk.unCloses = !!b1 && shownNames().join() === n0 && cards(/Moved V_NAME right/).length === 0;
+      // ...and what is on screen after it counts down: the stack is not left paused by the focus that went with the button
+      document.getElementById('action_overlay').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+      var foc = null; document.getElementById('action_overlay').addEventListener('click', function (e) { if (e.target.closest('.pnb-toast-x')) foc = document.activeElement; }, true);
+      await choose(fth('V_NAME'), 'move-right'); var b2 = btn(cards(/Moved V_NAME right/)[0], '.pnb-hm-undo'); if (b2) { b2.focus(); b2.click(); } var letGo = foc === document.body; await sleep(300);   // (Firefox and Safari raise no focusout for a focused element taken away)
+      window.show_text('<p>zz short</p>', 700); var up = cards(/zz short/).length; await sleep(2200);
+      R.info.counts = { had: !!b2, letGo: letGo, up: up, left: cards(/zz short/).length };
+      R.chk.unCounts = !!b2 && letGo && up === 1 && cards(/zz short/).length === 0;
+      await clear();
+      // two changes: only the newest notice has an Undo; the older one keeps its message
+      await choose(fth('V_NAME'), 'move-right'); await choose(fth('V_LINK'), 'hide');
+      var old = cards(/Moved V_NAME right/)[0], nw = cards(/Hid V_LINK/)[0];
+      R.info.older = { old: !!old, oldUndo: !!btn(old, '.pnb-hm-undo'), newUndo: !!btn(nw, '.pnb-hm-undo') };
+      R.chk.unOlder = !!old && !btn(old, '.pnb-hm-undo') && !!btn(nw, '.pnb-hm-undo');
+      var bn = btn(nw, '.pnb-hm-undo'); if (bn) bn.click(); await sleep(400);
+      R.chk.unOlderStays = R.chk.unOlder && cards(/Hid V_LINK/).length === 0 && cards(/Moved V_NAME right/).length === 1;
+      await choose(fth('V_NAME'), 'move-left'); await clear();
+      // a width: the same. The same fit twice running: the notice on screen has an Undo that works
+      function mine(n) { return H.state().user[n]; }
+      W.fit(fth('V_NAME')); await sleep(60); var w1 = btn(cards(/V_NAME fitted to its content/)[0], '.pnb-colw-undo'), had1 = !!mine('V_NAME'); if (w1) real(w1); await sleep(500);
+      R.info.width = { had: !!w1, left: cards(/V_NAME fitted/).length, mine: mine('V_NAME') };
+      R.chk.uwCloses = !!w1 && had1 && mine('V_NAME') === undefined && cards(/V_NAME fitted/).length === 0;
+      document.getElementById('action_overlay').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false })); await clear();
+      W.fit(fth('V_DATE')); await sleep(60); H.setUser('V_DATE', 300); W.apply(); W.fit(fth('V_DATE')); await sleep(60);
+      var two = cards(/V_DATE fitted to its content/), live = two.map(function (c) { return btn(c, '.pnb-colw-undo'); }).filter(Boolean), fit = mine('V_DATE'); if (live.length) live[live.length - 1].click(); await sleep(400);
+      R.info.twice = { cards: two.length, undo: live.length, fit: fit, after: mine('V_DATE') };
+      R.chk.uwTwice = live.length === 1 && fit !== 300 && mine('V_DATE') === 300;
+      await clear();
+      // an older width notice: no Undo there that would take the newest one's away
+      W.fit(fth('V_NAME')); await sleep(60); W.fit(fth('V_AMOUNT')); await sleep(60);
+      var oo = cards(/V_NAME fitted/)[0], on = cards(/V_AMOUNT fitted/)[0], ob = oo && oo.querySelector('.pnb-colw-undo'); var gone = !btn(oo, '.pnb-colw-undo'); if (ob) ob.click(); await sleep(60);
+      var bb = btn(on, '.pnb-colw-undo'); if (bb) bb.click(); await sleep(400);
+      R.info.olderW = { old: !!oo, gone: gone, newest: !!bb, mine: [mine('V_NAME') !== undefined, mine('V_AMOUNT') !== undefined] };
+      R.chk.uwOlder = !!oo && gone && !!bb && mine('V_AMOUNT') === undefined && mine('V_NAME') !== undefined;
+      H.clearUser(); W.apply(); await clear();
+    },
+    // ...in a grouped view, where every group is drawn again
+    gundo: async function () {
+      function stored() { return 'order' in prefs(); }
+      async function undo(re) { var b = undoBtn(re); if (b) b.click(); await sleep(600); return !!b; }
+      function g() { return shownNames('#groupedResultsContainer table thead th[data-colname]').slice(0, 6).join(); }
+      var g0 = g(), st0 = JSON.stringify(A().layout());
+      await choose(gth('V_NAME'), 'move-right'); await sleep(300); var g1 = g(), s1 = stored(), u1 = await undo(/Moved V_NAME right/), l1 = stored();
+      await choose(gth('V_LINK'), 'hide'); await sleep(300); var s2 = stored(), u2 = await undo(/Hid V_LINK/);
+      R.info.group = { g0: g0, g1: g1, back: g(), stored: [s1, l1, s2, stored()], undo: [u1, u2] };
+      R.chk.ugUndo = g1 !== g0 && s1 && u1 && !l1 && s2 && u2 && g() === g0 && !stored() && JSON.stringify(A().layout()) === st0;
     },
     mexcl: async function () {
       var td = document.querySelector('#resultsTable tbody tr td a');

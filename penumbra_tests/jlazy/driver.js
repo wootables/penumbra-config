@@ -442,8 +442,47 @@
       R.cen.load = census();
       await page(2); R.nsum.p2 = window.__jNotesFoot();
       await clickSort(T1); R.nsum.sort = window.__jNotesFoot();
+    },
+    // (2026-12-16, hssweep) whole columns copied (js/penumbra_cellsel.js): a toggle, its who and when, a pick list, a date, a data
+    // column, and the Notes, with the rows off the page never drawn, then the same once every row has been on screen; a report that leaves notes
+    // out of copies: all but them
+    copycols: async function () {
+      var want = [T1, '__JOURNAL_BY__k1', '__JOURNAL_ON__k1', '__JOURNAL_FIELD__status', '__JOURNAL_FIELD__due', window.__COLS[0], '__JOURNAL_NOTES'];
+      var a = await takeCols(want); R.cen['read:cols'] = census();
+      await rowsPer('all'); await settle(); var b = await takeCols(want);
+      var one1 = takeOne('__JOURNAL_FIELD__status'), said = window.__said.slice();
+      var was = window._penumbraJournalNotesExport; window._penumbraJournalNotesExport = false; var c = await takeCols(want), cs = window.__said.slice(); window._penumbraJournalNotesExport = was;   // the report's "include notes in copies" off
+      R.cols = { same: a.text === b.text, picked: a.picked, lines: a.text.split('\r\n').length, head: a.text.split('\r\n')[0], waited: a.waited, n: window.__NROWS,
+        // of the rows past the first page, those with a value, a column
+        filled: a.text.split('\r\n').slice(26).reduce(function (m, L) { L.split('\t').forEach(function (v, i) { if (v && v !== '""') { m[i] = (m[i] || 0) + 1; } }); return m; }, []),
+        one: one1.split('\r\n').length, said: said, noNotes: c.text.split('\r\n')[0], noNotesSaid: cs, noNotesSame: c.text === a.text.split('\r\n').map(function (L) { var x = L.split('\t'); x.splice(5, 1); return x.join('\t'); }).join('\r\n') };
+    },
+    // ...one pick-list column of 5,200 rows: drawing it draws every journal cell of them, 67,600, so "Preparing ..." goes up
+    copybig: async function () {
+      var got = '', w0 = navigator.clipboard;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: function (items) { return items[0].getType('text/plain').then(function (b) { return b.text(); }).then(function (t) { got = t; }); }, writeText: function (t) { got = t; return Promise.resolve(); } } });
+      window.__HC_SHOWS = [];
+      var a = await takeCols(['__JOURNAL_FIELD__status']); if (a.text) { got = a.text; }
+      await until(function () { return !!got; }, 60000); await sleep(300);
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: w0 });
+      R.big = { shows: window.__HC_SHOWS.slice(), lines: got.split('\r\n').length, waited: a.waited, n: window.__NROWS };
     }
   };
+  // the headings picked with Ctrl+click, then what Ctrl+C puts on the clipboard
+  window.__said = []; (function () { var f = window.show_text; window.show_text = function (m) { window.__said.push(String(m).replace(/<[^>]+>/g, '')); return f ? f.apply(this, arguments) : undefined; }; })();
+  function press(th) { ['mousedown', 'mouseup', 'click'].forEach(function (t) { var b = th.getBoundingClientRect(); th.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0, buttons: t === 'mousedown' ? 1 : 0, ctrlKey: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 })); }); }
+  async function takeCols(names) {
+    var C = P().cellSel; C.clear(); window.__said.length = 0;
+    names.forEach(function (k) { press(document.querySelector('#tableHeader > th[data-column="' + colId(k) + '"]')); }); await sleep(60);
+    var c = C.columns(), waited = document.querySelectorAll('#resultsTable > tbody td[data-pnb-lazy]').length, dt = new DataTransfer(), ev = new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true });
+    document.dispatchEvent(ev); return { text: dt.getData('text/plain'), picked: c && c.n, waited: waited };
+  }
+  function takeOne(name) {
+    var got = '', f = document.execCommand;
+    document.execCommand = function (c) { if (c !== 'copy') { return f.apply(document, arguments); } var dt = new DataTransfer(), ev = new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true }); document.dispatchEvent(ev); got = dt.getData('text/plain'); return true; };
+    try { P().cellSel.copyColumnOf(document.querySelector('#tableHeader > th[data-column="' + name + '"]')); } finally { document.execCommand = f; }
+    return got;
+  }
 
   (async function () {
     try {

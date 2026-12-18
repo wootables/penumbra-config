@@ -109,11 +109,14 @@ GBINS_BY = 'H_AMT:bins' + '_'.join(str(int(round(5 * 1.5 ** i))) for i in range(
 STATIC_TOK['vgbins'] = tok({'v': 1, 'm': 'group', 'g': {'by': GBINS_BY}})
 # (10-27 b) selected cells whose rows are none of this page's (fingerprints that match no row)
 STATIC_TOK['vselX'] = tok({'v': 1, 'm': 'flat', 'o': 'none', 'sel': [{'r': [2, 4], 'c': ['V_NAME', 'V_AMOUNT'], 'h': ['zzzzz', 'zzzzz']}]})
+STATIC_TOK['vselcX'] = tok({'v': 1, 'm': 'flat', 'o': 'none', 'sel': [{'r': [0, 9999], 'c': ['V_NAME', 'V_AMOUNT'], 'h': ['zzzzz', 'zzzzz'], 'w': 1}]})   # (hssweep) whole columns: found whatever the rows are
+STATIC_TOK['vselcN'] = tok({'v': 1, 'm': 'flat', 'o': 'none', 'sel': [{'r': [0, 9999], 'c': ['NOT_HERE', 'NOR_THIS'], 'h': ['zzzzz', 'zzzzz'], 'w': 1}]})   # (2026-12-17) ...and not found where the table has none of them
 # (10-27 review) the cleaner's own checks: a formula summary; sort levels on '#' and on a journal column
 T_CSF = tok({'v': 1, 'm': 'flat', 'o': 'none', 'cs': {'V_AMOUNT': 'formula'}})
 T_SCV = tok({'v': 1, 'm': 'group', 'g': {'by': 'H_GROUP'}, 'sc': [{'colIdentifier': '#', 'colIndex': '#', 'direction': 'desc'}, {'colIdentifier': '__JOURNAL_TOGGLE__done', 'colIndex': '__JOURNAL_TOGGLE__done', 'direction': 'asc'}]})
 
 SCN = ['vcapA', 'vcapB', 'gvA', 'vgrpB', 'pvA', 'vpivB', 'pflatB', 'vwins', 'vwinsc', 'vstale', 'vbad', 'vsql', 'vhuge', 'vbomb', 'vnoid', 'vstate', 'vprompt', 'vlimit', 'vpgA', 'vpgB', 'vpgstale', 'vccA', 'vccB', 'vcchB', 'vmail', 'vthA', 'vthB', 'vshare', 'vsharenoid', 'vscrA', 'vscrB', 'vfindA', 'vfindB', 'vbadpiv', 'vbadpiv2', 'vbadpiv3', 'vbadgrp', 'vbadgrp2', 'vbadgrp3', 'vfmsave', 'vbadpiv4', 'vfitA', 'vfitB', 'vjrn', 'vcmpA', 'vcmpB', 'vcmpF', 'vcmpG', 'ggvA', 'ggvB', 'ggcA', 'ggcB', 'ggsA', 'ggsB', 'vcmpS', 'vcmpT', 'vnest', 'vgbins', 'vsnapv', 'vunit', 'vnumA', 'vnumB', 'vselA', 'vselB', 'vselX', 'pvselA', 'vpselB']
+SCN = SCN + ['vselcA', 'vselcB', 'vselcX', 'vselcN', 'pvselcA', 'vpselcB']   # (2026-12-16, hssweep) whole columns selected
 CHK = {
     'vcapA': ['api', 'filtered', 'sorted', 'hidden', 'frozen', 'width', 'format', 'built', 'carries', 'urlShape', 'copied', 'toast', 'noNoteWithoutLink'],
     'vcapB': ['note', 'active', 'oneQuery', 'rtSearch', 'rtShown', 'rtRows', 'rtView', 'rtSort', 'rtFrozen', 'rtWidths', 'rtFormats', 'rtLayout'],
@@ -143,6 +146,7 @@ CHK = {
     'ggcA': ['compared', 'listOn', 'carriesCmpGroup'], 'ggcB': ['compared', 'listOn', 'rtGroup', 'rtGroupTop'],
     'ggsA': ['stacked', 'carriesOpen'], 'ggsB': ['note', 'rtOpen', 'rtBoxTop', 'rtPageTop'],
     'vcmpS': ['compared', 'stacked', 'carriesOpen', 'carriesSort', 'carriesCmpSel'], 'vcmpT': ['compared', 'rtOpen', 'rtBoxTop', 'rtSort', 'rtCmpSel'],
+    'vselcA': ['colsSelected', 'carriesCols'], 'vselcB': ['note', 'rtSelCols', 'noMissNote'], 'vselcX': ['note', 'noMissNote', 'colsAnyRows'], 'vselcN': ['note', 'colsMissNoted'], 'pvselcA': ['colsSelected', 'carriesCols'], 'vpselcB': ['note', 'rtSelCols', 'noMissNote'],   # (hssweep)
     'vselA': ['selected', 'pressCleared', 'carriesSel', 'toastSays', 'blankDrops'], 'vselB': ['note', 'rtSel', 'noMissNote'], 'vselX': ['note', 'selNone', 'selMissNoted'],
     'pvselA': ['pivSelected', 'carriesPivSel'], 'vpselB': ['note', 'rtPivSel'],
     'vnest': ['note', 'grouped', 'nestNotMissing', 'nestNoSkip'], 'vgbins': ['note', 'grouped'], 'vsnapv': ['snapFlag', 'snapNote', 'liveNoFlag', 'snapNoPositions', 'liveKeepsTop'],
@@ -172,7 +176,7 @@ MUTANTS = {
     'm-jrnorder': ([('main', 'if (_pnbViewLink && _pnbViewLink.c && _pnbViewLink.c.o.indexOf(col) >= 0) order = _pnbViewLink.c.o;', '')], ['L-vjrn-jrnPlaced', 'L-vjrn-jrnCellsFollow'], ['vjrn']),
     'm-jrnhide': ([('main', "_pnbViewLink.c.v.indexOf(col) < 0) th.style.display = 'none';", '_pnbViewLink.c.v.indexOf(col) < 0) th.title = th.title;')], ['L-vjrn-jrnHidden'], ['vjrn']),
     # the state applied without validation (decode hands back the raw JSON)
-    'm-novalidate': ([('main', "            return _pnbViewLinkClean(JSON.parse(txt));", "            return JSON.parse(txt);")],
+    'm-novalidate': ([('main', "            var vlOut = _pnbViewLinkClean(JSON.parse(txt));", "            var vlOut = JSON.parse(txt);")],
                      ['L-vbad-unknownDropped'], ['vbad']),
     # the viewer's saved prefs overwritten (the session layer's write half gone)
     'm-prefswrite': ([('main', "        if (_pnbSessKey()) {   // (linkfix #4) a download link's visit too\n            var k = _pnbSessKey(), disk = {}, own", "        if (false) {\n            var k = _pnbSessKey(), disk = {}, own")],
@@ -206,7 +210,7 @@ MUTANTS = {
     # (10-23 b) a comparison's hidden groups never captured / never re-applied; the List layout's group never restored;
     # the comparison link reading the box only
     'm-nosx': ([('main', "            if (sxs.length) v.sx = sxs;\n", "")], ['L-vcmpF-hiddenCarried'], ['vcmpF']),
-    'm-nosxapply': ([('main', "    function runComparisonAndDisplayGrouped(snapshot, customKeyColumns = null) {\n        _pnbViewLinkSxIntoBox();", "    function runComparisonAndDisplayGrouped(snapshot, customKeyColumns = null) {\n")], ['L-vcmpG-hiddenAgain'], ['vcmpF', 'vcmpG']),
+    'm-nosxapply': ([('main', '        _pnbViewLinkSxIntoBox();   // (viewlink) a link\'s hidden groups, before the first diff reads the box\n        // Ignored columns ("!NAME" entries', '        // Ignored columns ("!NAME" entries')], ['L-vcmpG-hiddenAgain'], ['vcmpF', 'vcmpG']),
     'm-nogp': ([('main', "                if (vlg.gp) setTimeout(function () { _pnbViewLinkGroupTo(vlg); }, 300);\n", "")], ['L-ggvB-rtGroup'], ['ggvA', 'ggvB']),
     'm-nofallback': ([('main', "        return _stripSnapTypeClauses(String(_flatSearchAppliedFor || '').trim());\n", "        return '';\n")], ['L-vcmpF-appliedFallback'], ['vcmpF']),
     # (10-27 sweep) a comparison's own sort never captured / never restored
@@ -222,6 +226,12 @@ MUTANTS = {
     'm-noselapply': ([('main', "        if (_pnbViewLink && _pnbViewLink.sel) _pnbViewLinkSelWhenReady(_pnbViewLink);\n", "")], ['L-vselB-rtSel', 'L-vcmpT-rtCmpSel'], ['vselA', 'vselB', 'vcmpS', 'vcmpT']),
     'm-selsig': ([('main', "rows[i].getClientRects().length && _pnbViewLinkRowSig(rows[i]) === h) return i;", "rows[i].getClientRects().length) return i;")], ['L-vselX-selNone', 'L-vselX-selMissNoted'], ['vselX']),
     'm-selgone': ([('cellsel', "if (keep.length && t && t.closest && t.closest(GONE_KEEP)) { gone = { list: keep, at: Date.now() }; }", "")], ['L-vselA-carriesSel'], ['vselA']),   # (vlsweep2 #R3)
+    # (2026-12-16, hssweep) whole columns in a link
+    'm-selcolsput': ([('main', "            if (x.cols) o.w = 1;   // (2026-12-16, hssweep) whole columns\n", "")], ['L-vselcA-carriesCols', 'L-vselcB-rtSelCols'], ['vselcA', 'vselcB']),
+    'm-selcolskeep': ([('main', "                if (o.w === 1) x.w = 1;   // (2026-12-16, hssweep) whole columns\n", "")], ['L-vselcB-rtSelCols'], ['vselcA', 'vselcB']),
+    'm-selcolsrows': ([('main', "            if (o.w && !o.p) { ra = rb = f.rows.findIndex(function (tr) { return tr.getClientRects().length > 0; }); }\n", "")], ['L-vselcX-colsAnyRows', 'L-vselcX-noMissNote'], ['vselcX']),
+    'm-selcolssay': ([('main', "var _cw = v.sel.every(function (o) { return o.w; });", "var _cw = false;")], ['L-vselcN-colsMissNoted'], ['vselcN']),
+    'm-selcolsmake': ([('cellsel', "                if (x.cols) { q = colBlock(T, g, q.c0, q.c1) || q; }\n", "")], ['L-vselcB-rtSelCols', 'L-vpselcB-rtSelCols'], ['vselcA', 'vselcB', 'pvselcA', 'vpselcB']),
     'm-selpivot': ([('main', "        if (T.id === 'pivotResultTable') return { k: { p: 1 }, rows: _pnbViewLinkPivotRows(T) };\n", "")], ['L-pvselA-carriesPivSel', 'L-vpselB-rtPivSel'], ['pvselA', 'vpselB']),
     'm-selgroup': ([('main', "return { k: { g: path }, rows: _pnbViewLinkSelGroupRows(box) };", "return null;")], ['L-vcmpS-carriesCmpSel', 'L-vcmpT-rtCmpSel'], ['vcmpS', 'vcmpT']),
     # (10-27 review) a formula summary dropped; sort levels on '#' / a journal column dropped, not captured, not applied
@@ -246,26 +256,26 @@ MUTANTS = {
     'm-sw-vlpad': ([('main', "                if (pf.length > 500) return x;\r\n", "                return x;\r\n")], ['L-vccA-ltPadded'], ['vccA']),
     'm-sw-vlkey': ([('main', "        return JSON.stringify([String(x.name || ''), String(x.formula || ''), nz(x.format || 'number').toLowerCase(), lb, inp]);", "        return JSON.stringify([String(x.name || ''), String(x.formula || ''), inp && inp[1]]);")], ['L-vccA-formatEditRides'], ['vccA']),
     # the calc dialog keeps its old &calc= link on a saved report
-    'm-calcold': ([('calc', "var url = (vb && vb.url) ? vb.url : linkFor(r.def);", "var url = linkFor(r.def);")], ['L-vccA-calcDialogViewLink'], ['vccA']),
+    'm-calcold': ([('calc', "if (VL && typeof VL.copyCalc === 'function' && VL.available() === true) {", "if (false) {")], ['L-vccA-calcDialogViewLink'], ['vccA']),
     # the Email option usable without the link ticked
     'm-maildisable': ([('main', "        $('#emailLinkAsView').prop('disabled', !_lrOn);\n", "")], ['L-vmail-disabledUntilLink'], ['vmail']),
     # the Email notice without the list of what the link carries
     'm-maillist': ([('main', "(_lrWhat.length ? _lrWhat.join('; ') : 'the report as it was saved, nothing changed')", "'your view'")], ['L-vmail-listsCustomizations'], ['vmail']),
     # the page captured but never turned to
     # (round 4) the link's theme never handed to the ?theme= override
-    'm-nothemeboot': ([('main', "            if (!u.has('theme') && v.th) _penumbraUrlOverrides.theme = v.th;\n", "")], ['L-vthB-themeApplied'], ['vthA', 'vthB']),
+    'm-nothemeboot': ([('main', "            if (!u.has('theme') && v.th && !_pnbVlOwnPref('penumbra_pref_theme', 'penumbra_user_theme', u.get('id'))) { _penumbraUrlOverrides.theme = v.th; _pnbVlFromLink.theme = true; }\n", "")], ['L-vthB-themeApplied'], ['vthA', 'vthB']),
     # any theme text let through, unchecked against the registry
     'm-themenoval': ([('main', "if (typeof d.th === 'string' && window.PENUMBRA_THEME_IDS && PENUMBRA_THEME_IDS.indexOf(d.th) !== -1) v.th = d.th;",
                       "if (typeof d.th === 'string') v.th = d.th;")], ['L-vbad-noAdminOverrides'], ['vbad']),
     # (round 5) the Share button keeps the ?state= link on a saved report
-    'm-shareold': ([('main', "        if (_pnbViewLinkAvailable() === true) {\n            const vs = _pnbViewLinkBuild();", "        if (false) {\n            const vs = _pnbViewLinkBuild();")],
+    'm-shareold': ([('main', "        if (_pnbViewLinkAvailable() === true && !_pnbReportDirty) {\n            const vs = _pnbViewLinkBuild();", "        if (false) {\n            const vs = _pnbViewLinkBuild();")],
                    ['L-vshare-shareIsViewLink', 'L-vshare-shareToast'], ['vshare']),
     # Jarvis never told it may offer the view link
     'm-nochip': ([('prompt', ", viewlink (viewlink copies", " (viewlink copies")], ['S-jarvisChip'], []),
     # (round 6) the scroll never restored
-    'm-noscroll': ([('main', "                if (vlk.m === 'flat') _pnbViewLinkScrollTo(vlk);\n", "")], ['L-vscrB-rtTopRow', 'L-vscrB-rtLeftCol'], ['vscrA', 'vscrB']),
+    'm-noscroll': ([('main', "                if (vlk.m === 'flat' && !vlk.cv) _pnbViewLinkScrollTo(vlk);\n", "")], ['L-vscrB-rtTopRow', 'L-vscrB-rtLeftCol'], ['vscrA', 'vscrB']),
     # Find reopened at its first match, not the sender's
-    'm-findat': ([('find', "go(at >= 0 ? Math.min(at, hits.length - 1) : startIndex())", "go(startIndex())")], ['L-vfindB-rtMatch', 'L-vfindB-rtCell'], ['vfindA', 'vfindB']),
+    'm-findat': ([('find', "var k0 = at >= 0 ? Math.min(at, hits.length - 1) : startIndex();", "var k0 = 0;")], ['L-vfindB-rtMatch', 'L-vfindB-rtCell'], ['vfindA', 'vfindB']),
     # an open Find never captured
     'm-nofindcap': ([('main', "if (fcur && fcur.q && !cmp && !snapV) {", "if (false) {")], ['L-vfindA-carriesFind'], ['vfindA']),
     # (round 7) the Email dialog's Copy link does nothing
@@ -391,7 +401,7 @@ def write_stage(texts):
 def same(a, b): return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
 def run_browser(scns):
     out, res = [], {}
-    pairs = {'vselB': 'vselA', 'vpselB': 'pvselA', 'vnumB': 'vnumA', 'vcmpT': 'vcmpS', 'ggsB': 'ggsA', 'ggcB': 'ggcA', 'ggvB': 'ggvA', 'vfitB': 'vfitA', 'vscrB': 'vscrA', 'vfindB': 'vfindA', 'vthB': 'vthA', 'vccB': 'vccA', 'vpgB': 'vpgA', 'vcapB': 'vcapA', 'vgrpB': 'gvA', 'vpivB': 'pvA', 'pflatB': 'vcapA'}
+    pairs = {'vselcB': 'vselcA', 'vpselcB': 'pvselcA', 'vselB': 'vselA', 'vpselB': 'pvselA', 'vnumB': 'vnumA', 'vcmpT': 'vcmpS', 'ggsB': 'ggsA', 'ggcB': 'ggcA', 'ggvB': 'ggvA', 'vfitB': 'vfitA', 'vscrB': 'vscrA', 'vfindB': 'vfindA', 'vthB': 'vthA', 'vccB': 'vccA', 'vpgB': 'vpgA', 'vcapB': 'vcapA', 'vgrpB': 'gvA', 'vpivB': 'pvA', 'pflatB': 'vcapA'}
     for s in scns:
         token = STATIC_TOK.get(s)
         if s in pairs:
@@ -449,6 +459,7 @@ def run_browser(scns):
                 if s == 'vcmpT': chk['rtSort'] = bool(ai.get('sortIds')) and ai.get('sortIds') == info.get('sortIds')
             if s == 'vnumB': chk['rtNumSort'] = bool(ai.get('rows')) and ai.get('rows') == info.get('rows')
             if s in ('vselB', 'vpselB'): chk['rtSel' if s == 'vselB' else 'rtPivSel'] = ((ai.get('sel') or {}).get('n') or 0) > 0 and ai.get('sel') == info.get('sel')
+            if s in ('vselcB', 'vpselcB'): chk['rtSelCols'] = ((ai.get('cols') or {}).get('cols') or 0) > 1 and ai.get('cols') == info.get('cols')   # (hssweep)
             if s == 'vcmpT': chk['rtCmpSel'] = ((ai.get('cmpSel') or {}).get('n') or 0) > 0 and ai.get('cmpSel') == info.get('cmpSel')
             if s == 'ggcB' or s == 'ggvB':
                 chk['rtGroup'] = bool(ai.get('sel')) and ai.get('sel') == info.get('sel')

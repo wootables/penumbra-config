@@ -9,7 +9,7 @@
 # --control runs LIVE (no module: EMPTY files): every NEW check red there, every other
 # one green (they describe what live already does: a cell's menu is the browser's).
 #
-#   py -3 run.py [--stage DIR] [--control] [--mutants | --mutant NAME] [--scn S]
+#   py -3 run.py [--stage DIR] [--control] [--mutants | --mutant NAME | --anchors] [--scn S]   (NAME: also a list, and hm-* for all that begin so)
 # Headless Edge over CDP; stages into %TEMP%\pnb_cm_*; writes nothing to the webroot.
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.parse, urllib.request
@@ -638,7 +638,7 @@ MUTANTS = {
     'h-nestonly': ([('menu', "        var rh = rowHeightItem();\n        if (rh) { size.push(rh); }", "        var rh = nested ? rowHeightItem() : null;\n        if (rh) { size.push(rh); }")], ['L-mnest-nestRowHeightPlain'], ['mnest']),
     'h-noflip': ([('menu', "                tg.checked = !tg.checked;\n", "")], ['L-mnest-nestRowHeightFlips'], ['mnest']),
     # --- (round 26) the Duplicates line: the extra copies miscounted
-    'd-extra': ([('main', "        freq.forEach(function (c) { if (c > 1) { dupRows += c; dupExtra += c - 1; dupValues++; } });", "        freq.forEach(function (c) { if (c > 1) { dupRows += c; dupExtra += c; dupValues++; } });")], ['L-mflat-statsDup'], ['mflat']),
+    'd-extra': ([('main', "        foldN.forEach(function (c) { if (c > 1) { dupRows += c; dupExtra += c - 1; dupValues++; } });", "        foldN.forEach(function (c) { if (c > 1) { dupRows += c; dupExtra += c; dupValues++; } });")], ['L-mflat-statsDup'], ['mflat']),
     'd-noline': ([('menu', "        if (p.dup) {\n            items.push({ info: 'Duplicates',", "        if (false) {\n            items.push({ info: 'Duplicates',")], ['L-mflat-statsDup', 'L-mflat-statsAllUnique'], ['mflat']),
     # --- (round 25) the way to the browser's menu
     # (both re-anchored 2026-12-06: delsweep L3, 2026-12-05, a Mac's Control-click is a right press too)
@@ -812,7 +812,7 @@ MUTANTS.update({
     'sl-macctrl': ([('csel', "        if (e.ctrlKey && !e.metaKey && window.PenumbraKeys && window.PenumbraKeys.isMac()) { return; }\n", "")], ['L-msel-macCtrl'], ['msel']),
     'sl-nocap': ([('menu', "        var many = sel.n > SEL_MAX,", "        var many = false,")], ['L-msel-selCap'], ['msel']),
     'sl-exclude': ([('menu', "run: function () { A.filterAddMany(sel.pairs, true); } }", "run: function () { A.filterAddMany(sel.pairs, false); } }")], ['L-msel-selExcludeRuns'], ['msel']),
-    'sl-valcopy': ([('menu', "            if (!sel && !isNum && !isJournal(col)) { var cvt", "            if (!isNum && !isJournal(col)) { var cvt")], ['L-msel-selCopyList'], ['msel']),
+    'sl-valcopy': ([('menu', "            if ((!sel || wc) && !isNum && !isJournal(col)) { var cvt", "            if (!isNum && !isJournal(col)) { var cvt")], ['L-msel-selCopyList'], ['msel']),
     # (2026-12-06: likewise, the selection's own menu and the Copy list of the column's)
     'sl-copynone': ([('menu', "run: function () { if (!S.copy(hit.tds)) {", "run: function () { if (!S.copy([])) {")], ['L-msel-selCopyRuns'], ['msel']),
     'sl-copylist': ([('menu', "run: function () { if (!S.copy(sel.tds)) {", "run: function () { if (!S.copy([])) {")], ['L-msel-selCopyFallback'], ['msel']),
@@ -1103,7 +1103,7 @@ MUTANTS.update({
     'dh-last': ([('menu', "        if (!ar.left) { toast(many ? '<p>' + KEEP_WHY + '.</p>' : LAST_SHOWN, 5000); return true; }\n", "")],
                 ['L-mdelhide-dhLast'], ['mdelhide']),
     # (both re-anchored 2026-12-06: delsweep G1 keeps the row where it was before the focus goes, glkeep finds it again with rowAt)
-    'dh-focus': ([('menu', " if (y0 !== null) { keepRow(nx, y0); } S.activate(nx); }\n", " if (y0 !== null) { keepRow(nx, y0); } }\n")], ['L-mdelhide-dhFocusNext', 'L-mdelhide-dhGrouped'], ['mdelhide']),
+    'dh-focus': ([('menu', " if (y0 !== null && !far) { keepRow(nx, y0); } S.activate(nx, far); }\n", " if (y0 !== null && !far) { keepRow(nx, y0); } }\n")], ['L-mdelhide-dhFocusNext', 'L-mdelhide-dhGrouped'], ['mdelhide']),
     'dh-refind': ([('menu', "        if (!tr || !tr.isConnected) { tr = rowAt(path, ri); }\n", "")], ['L-mdelhide-dhGrouped'], ['mdelhide']),
     'dh-uh': ([('menu', "run: function () { setCols(ar, false, at); } }, 'columns'),", "run: function () { setCols(ar, false, at); } }, 'nope'),")], ['L-mdelhide-dhMarker'], ['mdelhide']),
     'dh-clear': ([('menu', "{ focusEl: at, kbd: true, noClear: true, stats: 'Undo or Show column(s) brings it back' }", "{ focusEl: at, kbd: true, stats: 'Undo or Show column(s) brings it back' }")],
@@ -1122,7 +1122,7 @@ NEW = NEW - NEW_HS   # (headsel is LIVE since ec25150, 2026-12-16: old checks no
 MUTANTS.update({
     'hc-target': ([('menu', "        var wc = (hth && typeof S.onHead === 'function' && S.onHead(hth)) ? selCols() : null;", "        var wc = null;")], ['L-mselcols-mcOpens', 'L-mselcols-mcKbd', 'L-mselgrp-mgOpens'], ['mselcols', 'mselgrp']),
     'hc-one': ([('menu', "        if (hth && !(wc && wc.n > 1)) { return null; }", "        if (hth && !wc) { return null; }")], ['L-mselcols-mcOne'], ['mselcols']),
-    'hc-filter': ([('menu', "        if (wc && wc.n > 1) { return null; }   // (headsel)", "        // (headsel)")], ['L-mselcols-mcItems', 'L-mselcols-mcNoButton'], ['mselcols']),
+    'hc-filter': ([('menu', "        if (wc && colsIn(wc) > 1) { return null; }   // (headsel)", "        // (headsel)")], ['L-mselcols-mcItems', 'L-mselcols-mcNoButton'], ['mselcols']),
     'hc-page': ([('menu', "(off.text === 'this page only' ? 'this page' : 'the rows on screen')", "'the rows on screen'")], ['L-mselcols-mcPage'], ['mselcols']),
     'hc-other': ([('menu', "open(c.th, x, y, kbd, hit.th ? null : c); }", "open(c.th, x, y, kbd, c); }")], ['F-mselcols'], ['mselcols']),
     'hc-copy': ([('menu', "run: function () { if (!wc.copy()) {", "run: function () { if (!window.Penumbra.cellSel.copy()) {")], ['L-mselcols-mcCopy'], ['mselcols']),
@@ -1133,13 +1133,102 @@ MUTANTS.update({
     'hc-only': ([('menu', "if (only) { c.visible = picked(c.colId); }", "if (only) { c.visible = !picked(c.colId); }")], ['L-mselcols-mcOnly'], ['mselcols']),
     'hc-focus': ([('menu', "        if (k >= 0) { k = was.slice(0, k).filter(function (c) { return picked(c.getAttribute('data-column')) === only; }).length; }   // its place among the cells that stay\n", "")], ['L-mselcols-mcHideFocus', 'L-mselcols-mcOnly'], ['mselcols']),
     'hc-names': ([('menu', "var said = nm.length > 2 ?", "var said = nm.length > 99 ?")], ['L-mselcols-mcOnlyUndo'], ['mselcols']),
-    'hc-left': ([('menu', "l.cols.filter(function (c) { return c.visible; }).length - ids.length } : null;", "l.cols.filter(function (c) { return c.visible; }).length } : null;")], ['L-mselcols-mcGrey', 'L-mselcols-mcDelLast'], ['mselcols']),
+    'hc-left': ([('menu', "return c.visible && !no[c.colId] && ids.indexOf(String(c.colId)) < 0; }).length };", "return c.visible && !no[c.colId]; }).length };")], ['L-mselcols-mcGrey', 'L-mselcols-mcDelLast'], ['mselcols']),
     'hc-twice': ([('menu', "                if (ids.indexOf(id) >= 0) { return; }\n", "")], ['L-mselgrp-mgHide'], ['mselgrp']),
     'hc-unknown': ([('menu', "                if (j < 0 || !l.cols[j].visible) { ok = false; return; }\n", "                if (j < 0 || !l.cols[j].visible) { return; }\n")], ['L-mselcols-mcGuards'], ['mselcols']),
     'hc-restr': ([('menu', "typeof A.restricted !== 'function' || A.restricted()) { return null; }\n        if (document.body", "typeof A.restricted !== 'function') { return null; }\n        if (document.body")], ['L-mselcols-mcRestricted'], ['mselcols']),
     'hc-cmp': ([('menu', "        if (document.body.classList.contains('snapshot-comparison-active')) { return null; }\n        var l = A.layout();", "        var l = A.layout();")], ['L-mselcols-mcCompare'], ['mselcols']),
-    'hc-uh': ([('menu', "run: function () { setCols(ar, false, td); } }, 'columns'),", "run: function () { setCols(ar, false, td); } }, 'nope'),")], ['L-mselcols-mcMarker'], ['mselcols']),
-    'hc-kbdfocus': ([('menu', "((hit.th && document.activeElement === hit.th) ? hit.th : hit.td);", "hit.td;")], ['L-mselcols-mcKbd'], ['mselcols']),
+    'hc-uh': ([('menu', "run: function () { setCols(ar, false, td, hit.th); } }, 'columns'),", "run: function () { setCols(ar, false, td, hit.th); } }, 'nope'),")], ['L-mselcols-mcMarker'], ['mselcols']),
+    'hc-kbdfocus': ([('menu', "((hit.th && kbd && document.activeElement === hit.th) ? hit.th : hit.td);", "hit.td;")], ['L-mselcols-mcKbd'], ['mselcols']),
+})
+
+# (2026-12-16, hssweep) the bug sweep of whole columns: the focus after the selection's menu was opened with the mouse on a heading; a
+# snapshot comparison's Copy lists (this column, the columns selected)
+SCN = SCN + ['mselfix', 'ggcmpsel', 'mselone', 'mselna', 'mselkeep', 'ggselkeep', 'ggseltwo', 'mseltinfo']
+CHK['mselfix'] = ['mxEscCell', 'mxEscClears', 'mxRunAll']
+CHK['ggcmpsel'] = ['saneCmp', 'mxCmpHead', 'mxCmpCell', 'mxCmpNum', 'mxCmpSel', 'mxCmpOut', 'mxCmpOne']
+CHK['mselone'] = ['moValue', 'moNotesOwn', 'moNotesSel', 'moNotesSay', 'moNoNotes', 'moNested', 'moRound']
+CHK['mselna'] = ['saneNa', 'naLeft', 'naAll', 'naDel', 'naGroup', 'naGroupSearch']
+CHK['mselkeep'] = ['saneOrder', 'mkHide', 'mkDelete', 'mkOnly', 'mkNear']
+CHK['ggselkeep'] = ['saneStacked', 'skMenu', 'skDelete', 'skOther']
+CHK['ggseltwo'] = ['gtDelete', 'gtSame', 'gtCount', 'gtFilter', 'gtNoFilter', 'gtTip']
+CHK['mseltinfo'] = ['tiCopy', 'tiSaid']
+NEW_HM = {'S-helpCols', 'L-mselone-moRound', 'L-mselone-moNotesSay', 'L-ggseltwo-gtCount', 'L-mselone-moValue', 'L-mselone-moNotesOwn', 'L-mselone-moNotesSel', 'L-mselone-moNested', 'L-mselna-naLeft', 'L-mselna-naAll', 'L-mselna-naDel', 'L-mselna-naGroup', 'L-mselna-naGroupSearch',
+          'L-mselkeep-mkHide', 'L-mselkeep-mkDelete', 'L-mselkeep-mkOnly', 'L-ggselkeep-skDelete', 'L-ggselkeep-skOther', 'L-ggseltwo-gtDelete', 'L-ggseltwo-gtSame', 'L-ggseltwo-gtFilter', 'L-ggseltwo-gtTip', 'L-mseltinfo-tiCopy', 'L-mseltinfo-tiSaid'}
+NEW_HF = {'L-mselfix-mxEscCell', 'L-mselfix-mxRunAll', 'L-ggcmpsel-mxCmpHead', 'L-ggcmpsel-mxCmpCell', 'L-ggcmpsel-mxCmpSel', 'L-ggcmpsel-mxCmpOut', 'L-ggcmpsel-mxCmpOne'}
+NEW = NEW | NEW_HF | NEW_HM   # --control: red on the build before them
+NEW = NEW - NEW_HF - NEW_HM   # (hssweep is LIVE since 7dd531f, 2026-12-17: old checks now)
+MUTANTS.update({
+    'hf-mouse': ([('menu', "((hit.th && kbd && document.activeElement === hit.th) ? hit.th : hit.td);", "((hit.th && document.activeElement === hit.th) ? hit.th : hit.td);")], ['L-mselfix-mxEscCell'], ['mselfix']),
+    'hf-cmpcol': ([('menu', "                if (cco) { cco.noPal = true; cmc.push(cco); }\n", "")], ['L-ggcmpsel-mxCmpHead', 'L-ggcmpsel-mxCmpCell'], ['ggcmpsel']),
+    'hf-cmpsel': ([('menu', "{ cmc.unshift(selColsItem(cmw, 'The selected columns')); }", "{ }")], ['L-ggcmpsel-mxCmpSel'], ['ggcmpsel']),
+    'hf-cmpout': ([('menu', "if (cmw && cmw.n > 1 && (t.kind === 'cell' ? cmw.has(t.td) : window.Penumbra.cellSel.onHead(th))) {", "if (cmw && cmw.n > 1) {")], ['L-ggcmpsel-mxCmpOut'], ['ggcmpsel']),
+    'hf-cmpnum': ([('menu', "            if (!isNum) {\n                var cmw = selCols(), cco", "            if (true) {\n                var cmw = selCols(), cco")], ['L-ggcmpsel-mxCmpNum'], ['ggcmpsel']),
+    # ...round two: the menus' review
+    'hm-value': ([('menu', "            if ((!sel || wc) && !isNum && !isJournal(col)) { var cvt", "            if (!sel && !isNum && !isJournal(col)) { var cvt")], ['L-mselone-moValue'], ['mselone']),
+    'hm-notesown': ([('menu', " || (typeof P.journalNotesSkip === 'function' && P.journalNotesSkip(el))) { return null; }   // (hssweep) notes: as Distinct", ") { return null; }   // (hssweep) notes: as Distinct")], ['L-mselone-moNotesOwn'], ['mselone']),
+    'hm-notesgrey': ([('menu', "disabled: !wc.copies, why: NO_NOTES,", "why: NO_NOTES,")], ['L-mselone-moNotesSel'], ['mselone']),
+    'hm-notestip': ([('menu', "'a column' : 'columns') + (wc.notes ? '. ' + NO_NOTES : ''),", "'a column' : 'columns') + '. ' + NO_NOTES,")], ['L-mselone-moNoNotes'], ['mselone']),
+    'hm-nested': ([('menu', "            if (nwc && nwc.n > 1 && nwc.has(cell.td)) { cellCps.push(selColsItem(nwc, 'The selected columns')); }\n", "")], ['L-mselone-moNested'], ['mselone']),
+    'hm-nestany': ([('menu', "if (nwc && nwc.n > 1 && nwc.has(cell.td)) { cellCps", "if (nwc || true) { nwc = nwc || { rows: 1, n: 1, copies: 1 }; cellCps")], ['L-mselone-moNested'], ['mselone']),
+    'hm-na': ([('menu', "return c.visible && !no[c.colId] && ids", "return c.visible && ids")], ['L-mselna-naLeft', 'L-mselna-naAll', 'L-mselna-naDel', 'L-mselna-naGroup'], ['mselna']),
+    'hm-nagroup': ([('menu', "        if (document.body.classList.contains('group-mode-active')) { return (typeof window._pnbNaHidEverywhere === 'function' && window._pnbNaHidEverywhere()) || {}; }\n", "")], ['L-mselna-naGroupSearch'], ['mselna']),
+    'hm-still': ([('menu', "S.activate(nx, far); }\n", "S.activate(nx); }\n")], ['L-mselkeep-mkHide', 'L-mselkeep-mkDelete'], ['mselkeep']),
+    'hm-keep': ([('menu', "        if (keep && keep.isConnected) { keepRow(keep, ky); }\n", "")], ['L-mselkeep-mkHide', 'L-mselkeep-mkDelete'], ['mselkeep']),
+    'hm-sight': ([('menu', "        while (k < hs.length && !hs[k].getClientRects().length) { k++; }\n        if (k < hs.length) { var h = hs[k]", "        if (false) { var h = hs[k]")], ['L-mselkeep-mkHide'], ['mselkeep']),
+    'hm-group': ([('menu', "                if (!sel && (by || f.bpath)) { boxes = boxes.concat(", "                if (false) { boxes = boxes.concat(")], ['L-ggselkeep-skOther'], ['ggselkeep']),
+    'hm-most': ([('menu', ".sort(function (a, b) { return part(b) - part(a); })); }", "); }")], ['L-ggselkeep-skOther'], ['ggselkeep']),
+    'hm-lists': ([('menu', "var ar = arrangeOf(o.lists || [{ T: o.T,", "var ar = arrangeOf((o.lists && o.lists.length < 2) ? o.lists : [{ T: o.T,")], ['L-ggseltwo-gtDelete'], ['ggseltwo']),
+    'hm-same': ([('menu', "hm = !!ar && ar.ids.length > 1;   // (hssweep)", "hm = wc.n > 1;   // (hssweep)")], ['L-ggseltwo-gtSame'], ['ggseltwo']),
+    'hm-filter': ([('menu', "        if (wc && colsIn(wc) > 1) { return null; }   // (headsel)", "        if (wc && wc.n > 1) { return null; }   // (headsel)")], ['L-ggseltwo-gtFilter'], ['ggseltwo']),
+    'hm-nofilter': ([('menu', "        return ids.length;\n    }\n    function selPicks(", "        return 1;\n    }\n    function selPicks(")], ['L-ggseltwo-gtNoFilter'], ['ggseltwo']),
+    'hm-tip': ([('menu', "(el.closest('.group-content') ? 'of this group the filter keeps' : 'the filter keeps, on every page')", "'the filter keeps, on every page'")], ['L-ggseltwo-gtTip'], ['ggseltwo']),
+    # (2026-12-17, hssweep) the second reading: a redraw that names no row, one column in two groups, the Notes column alone
+    'hr-names': ([('menu', "                if (!sel && (by || f.bpath)) { boxes = boxes.concat(", "                if (!sel) { boxes = boxes.concat(")], ['L-ggkeep-gkNoName'], ['ggkeep']),
+    'hr-count': ([('menu', "var nc = colsIn(wc);", "var nc = wc.n;")], ['L-ggseltwo-gtCount', 'L-mselgrp-mgHide'], ['ggseltwo', 'mselgrp']),
+    'hr-many': ([('menu', "many = !!wc && colsIn(wc) > 1;", "many = !!wc && wc.n > 1;")], ['L-ggseltwo-gtCount'], ['ggseltwo']),
+    'hr-groups': ([('menu', "(wc.tables > 1 ? ' in ' + wc.tables", "(false ? ' in ' + wc.tables")], ['L-ggseltwo-gtCount', 'L-mselgrp-mgHide'], ['ggseltwo', 'mselgrp']),
+    'hr-notessay': ([('menu', "(wc.copies ? '; a copy takes all '", "(true ? '; a copy takes all '")], ['L-mselone-moNotesSay'], ['mselone']),
+    'hm-tisaid': ([('csel', "isPivot(q.T) || q.T.classList.contains('infobox-drill-table')) { continue; }", "isPivot(q.T)) { continue; }")], ['L-mseltinfo-tiSaid'], ['mseltinfo']),
+    'hm-ticopy': ([('csel', "one.kind === 'pivot' || (one.kind === 'drill' && !one.T.classList.contains('pnb-breakdown'));", "one.kind === 'pivot';")], ['L-mseltinfo-tiCopy'], ['mseltinfo']),
+})
+
+# (2026-12-17, selswap) the selection's menu: Swap these columns (two), Column widths (one or more); a double-click on an edge
+SCN = SCN + ['mselswap', 'mselwid', 'ggswap', 'gglswap', 'ggselwid']
+CHK['mselswap'] = ['swItem', 'swGroup', 'swSwaps', 'swKeeps', 'swActive', 'swCopy', 'swAgain', 'swUndo', 'swKeys', 'swTwoOnly', 'swRestricted', 'swMarker']
+CHK['mselwid'] = ['wiList', 'wiFit', 'wiKeeps', 'wiUndo', 'wiReset', 'wiResetOne', 'wiFocus', 'wiEdge', 'wiEdgeOther', 'wiEdgeAll', 'wiAll', 'wiOne', 'wiOff']
+CHK['ggswap'] = ['gsSwap', 'gsKeeps', 'gsActive', 'gsUndo', 'gsTwo', 'gsSame']
+CHK['gglswap'] = ['saneList', 'glwSwap', 'glwKeeps', 'glwPlace', 'glwUndo']
+CHK['ggselwid'] = ['gwFit', 'gwUndo', 'gwSame']
+NEW_SW = {'L-%s-%s' % (s, c) for s in ('mselswap', 'mselwid', 'ggswap', 'gglswap', 'ggselwid') for c in CHK[s]} - {'L-gglswap-saneList', 'L-gglswap-glwPlace', 'L-mselwid-wiEdgeOther', 'L-mselwid-wiEdgeAll', 'L-mselwid-wiOff', 'L-mselswap-swTwoOnly', 'L-ggswap-gsSame'}
+CHK['ggcmpsel'] = CHK['ggcmpsel'] + ['mxCmpWid']   # (a snapshot comparison's own menu)
+NEW = NEW | NEW_SW | {'L-mselcols-mcItems', 'L-mselgrp-mgOpens', 'L-ggcmpsel-mxCmpWid', 'S-helpSelSwap'}   # --control: red on the build before them
+NEW = NEW - NEW_SW - {'L-mselcols-mcItems', 'L-mselgrp-mgOpens', 'L-ggcmpsel-mxCmpWid', 'S-helpSelSwap'}   # (selswap is LIVE since 4f23707, 2026-12-17: old checks now)
+MUTANTS.update({
+    'sw-two': ([('menu', "            if (ar.ids.length === 2) {   // (selswap)", "            if (ar.ids.length > 0) {   // (selswap)")], ['L-mselswap-swTwoOnly', 'L-ggswap-gsSame'], ['mselswap', 'ggswap']),
+    'sw-group': ([('menu', "        if (wi) { items.push(wi); }\n", "        if (wi) { items.push(wi, '-'); }\n")], ['L-mselswap-swGroup'], ['mselswap']),
+    'sw-move': ([('menu', "        l.cols[i] = l.cols[j];\n        l.cols[j] = a;\n        S.clear();", "        l.cols.splice(i, 1); l.cols.splice(j, 0, a);\n        S.clear();")], ['L-mselswap-swSwaps'], ['mselswap']),
+    'sw-drop': ([('menu', "        S.selectColumns(tabs.filter(function (s) { return !!s.T; }), at);\n", "")], ['L-mselswap-swKeeps', 'L-ggswap-gsKeeps'], ['mselswap', 'ggswap']),
+    'sw-oldtab': ([('menu', "        tabs.forEach(function (s) { if (s.path !== null) { var w = gb ?", "        tabs.forEach(function (s) { if (false) { var w = gb ?")], ['L-ggswap-gsKeeps'], ['ggswap']),
+    'sw-oldat': ([('menu', "        if (!at.isConnected) { at = rowCells(rowAt(path, ri))", "        if (false) { at = rowCells(rowAt(path, ri))")], ['L-ggswap-gsActive'], ['ggswap']),
+    'sw-uh': ([('menu', "swapCols(ar, wc.lists, td, hit.th); } }, 'columns'));", "swapCols(ar, wc.lists, td, hit.th); } }, 'nope'));")], ['L-mselswap-swMarker'], ['mselswap']),
+    'sw-firstcell': ([('csel', "setActive(ag && inSel(ag, at) ? at : out[0].first);", "setActive(out[0].first);")], ['L-ggswap-gsActive', 'L-mselswap-swActive'], ['ggswap', 'mselswap']),
+    'sw-focus': ([('csel', "            focusIfLost(anchor.td);   // (a cell moved along its row lets go of the focus)\n", "")], ['L-mselswap-swAgain', 'L-ggswap-gsActive'], ['mselswap', 'ggswap']),
+    'sw-half': ([('csel', "                    if (q) { q.b0 = h.c0; q.b1 = h.c1; out.push(q); }\n", "                    if (q && !out.length) { q.b0 = h.c0; q.b1 = h.c1; out.push(q); }\n")], ['L-mselswap-swKeeps', 'L-ggswap-gsKeeps'], ['mselswap', 'ggswap']),
+    'wi-one': ([('menu', "hs = selHeads(), th = hs[0], ths = many ? hs : null;", "hs = selHeads(), th = hs[0], ths = null;")], ['L-mselwid-wiList', 'L-mselwid-wiFit', 'L-ggselwid-gwFit'], ['mselwid', 'ggselwid']),
+    'wi-many': ([('menu', "hs = selHeads(), th = hs[0], ths = many ? hs : null;", "hs = selHeads(), th = hs[0], ths = hs;")], ['L-mselwid-wiOne', 'L-ggselwid-gwSame'], ['mselwid', 'ggselwid']),
+    'wi-grey': ([('menu', "disabled: !W.resizedThese(ths),", "disabled: false,")], ['L-mselwid-wiList'], ['mselwid']),
+    'wi-off': ([('menu', "        if (!W || typeof W.fitThese !== 'function' || !S || typeof S.headings !== 'function') { return []; }\n", "        if (!S || typeof S.headings !== 'function') { return []; }\n")], ['L-mselwid-wiOff'], ['mselwid']),
+    'wi-cmp': ([('menu', "widthItems(th, isNum, false, isNum ? null : selHeadsWith(t.kind === 'cell' ? t.td : th)); } });", "widthItems(th, isNum, false, null); } });")], ['L-ggcmpsel-mxCmpWid'], ['ggcmpsel']),
+    'wi-cmpany': ([('menu', "hs = (wc && colsIn(wc) > 1 && (x.tagName === 'TH' ? window.Penumbra.cellSel.onHead(x) : wc.has(x))) ? selHeads() : [];", "hs = wc ? selHeads() : [];")], ['L-ggcmpsel-mxCmpWid'], ['ggcmpsel']),
+    'wi-focus': ([('menu', "        close(cur.kbd || !!cur.sel);", "        close(cur.kbd);")], ['L-mselwid-wiFocus'], ['mselwid']),
+    'wi-edge': ([('colw', "var sel = (c.view === 'pivot' || e.shiftKey) ? null : selectedWith(c);", "var sel = null;")], ['L-mselwid-wiEdge'], ['mselwid']),
+    'wi-edgeany': ([('colw', "var cs = ths.indexOf(c.th) >= 0 ? colsFor(ths) : [];", "var cs = colsFor(ths);")], ['L-mselwid-wiEdgeOther'], ['mselwid']),
+    'wi-edgeshift': ([('colw', "var sel = (c.view === 'pivot' || e.shiftKey) ? null : selectedWith(c);", "var sel = c.view === 'pivot' ? null : selectedWith(c);")], ['L-mselwid-wiEdgeAll'], ['mselwid']),
+    'wi-twice': ([('colw', "            if (!c || c.th !== ths[i] || c.key === '#' || seen[c.key]) { return false; }\n", "            if (!c || c.th !== ths[i] || c.key === '#') { return false; }\n")], ['L-ggselwid-gwFit'], ['ggselwid']),
+    'wi-undo': ([('colw', "            Object.keys(before).forEach(function (k) { putMine(drill, k, before[k]); });\n", "            putMine(drill, Object.keys(before)[0], before[Object.keys(before)[0]]);\n")], ['L-mselwid-wiUndo', 'L-mselwid-wiReset'], ['mselwid']),
+    'wi-resetall': ([('colw', "var mine = cs.filter(resizedOne), before", "var mine = cs, before")], ['L-mselwid-wiReset'], ['mselwid']),
+    'wi-cap': ([('colw', "            putMine(drill, keyOf(c), clampW(Math.min(w, fitCap(c)), c));\n", "            putMine(drill, keyOf(c), clampW(Math.min(w, fitCap(c)), c) + 5);\n")], ['L-mselwid-wiFit', 'L-mselwid-wiEdge'], ['mselwid']),
 })
 
 # (2026-12-05, delsweep) a Mac (navigator.platform MacIntel): Ctrl+click's press leaves the selection alone and its
@@ -1175,7 +1264,7 @@ MUTANTS.update({
                 ['L-mdelsweep-dsBlurRefocus'], ['mdelsweep']),
     'ds-foot': ([('menu', "        footNote = false;   // (2026-12-05, delsweep F2)", "        // (2026-12-05, delsweep F2)")], ['L-mdelsweep-dsFootReset'], ['mdelsweep']),
     'ds-repeat': ([('csel', "                if (e.repeat) { return; }\n", "")], ['L-mdelsweep-dsRepeatOnce'], ['mdelsweep']),
-    'ds-move': ([('csel', "grids = new Map(); if (rects.length) { clear(); } }", "grids = new Map(); }")], ['L-mdelsweep-dsMoveClears'], ['mdelsweep']),
+    'ds-move': ([('csel', "        grids = new Map();\n        if (rects.length) { clear(); }\n    }\n", "        grids = new Map();\n    }\n")], ['L-mdelsweep-dsMoveClears'], ['mdelsweep']),
     # (2026-12-06, glkeep) re-anchored: applyWithUndo keeps the row for every column change now, hideSel's own call went
     'ds-keeprow': ([('menu', "        keepPlace(p);\n        var undoBtn", "        var undoBtn")], ['L-mdelsweep-dsRowStays'], ['mdelsweep']),
     'dm-ctx': ([('menu', "(e.button === 2 || (e.button === 0 && e.ctrlKey && !e.metaKey && !!window.PenumbraKeys && window.PenumbraKeys.isMac()))", "(e.button === 2)")],
@@ -1195,7 +1284,7 @@ MUTANTS.update({
 # Chrome and Edge hold a scrolled box on their own when what is above the reader's row changes (scroll anchoring; Safari does not),
 # which hides a missing keep: the checks given noAnc switch that off.
 SCN = SCN + ['ggkeep', 'ggkeep2', 'ggkcap', 'ggkjrn', 'ggkcmp']
-CHK['ggkeep'] = ['gkHide', 'gkUndo', 'gkMove', 'gkShowHere', 'gkShowAll', 'gkSide', 'gkOnly', 'gkCell', 'gkOrg', 'gkStacked', 'gkStkUndo']
+CHK['ggkeep'] = ['gkHide', 'gkUndo', 'gkMove', 'gkShowHere', 'gkShowAll', 'gkSide', 'gkOnly', 'gkCell', 'gkOrg', 'gkStacked', 'gkStkUndo', 'gkStkPart', 'gkNoName']
 CHK['ggkeep2'] = ['gkFlt', 'gkFltUndo', 'gkFltNoAnc', 'gkOrder', 'gkReset', 'gkTall', 'gkTallUndo', 'gkMerged']
 CHK['ggkcap'] = ['gkCap', 'gkCapFlt']
 CHK['ggkjrn'] = ['gkRank', 'gkJrnCol']
@@ -1211,7 +1300,7 @@ MUTANTS.update({
     'gk-org': ([('main', "        _pnbPlacePut(_glkAt);\n        return _glkRet;\n", "        return _glkRet;\n")], ['L-ggkeep-gkOrg'], ['ggkeep']),
     'gk-side': ([('menu', "dx = (typeof x0 === 'number') ? td.getBoundingClientRect().left - x0 : 0;", "dx = 0;")], ['L-ggkeep-gkSide'], ['ggkeep']),
     # what the item runs from (the menu is closed by then): a Stacked group's box is found by it alone
-    'gk-from': ([('menu', "setTimeout(function () { runFrom = from; try { it.run(); }", "setTimeout(function () { try { it.run(); }")], ['L-ggkeep-gkStacked'], ['ggkeep']),
+    'gk-from': ([('menu', "setTimeout(function () { runFrom = from; try { it.run(); }", "setTimeout(function () { try { it.run(); }")], ['L-ggkeep-gkStkPart'], ['ggkeep']),
     # the List layout laid out before the row is measured (it sizes its box a frame later)
     'gk-sync': ([('menu', "            if (GL && typeof GL.sync === 'function') { GL.sync(); }\n", "")], ['L-ggkeep-gkHide'], ['ggkeep']),
     # the width rules not brought forward: a column shown again measured at its share of the table
@@ -1224,7 +1313,7 @@ MUTANTS.update({
     'gk-sight': ([('menu', "if (k < hs.length) { t = Math.max(t, hs[k].getBoundingClientRect().bottom); }", "")], ['L-ggkeep2-gkTall'], ['ggkeep2']),
     # a branch drawn as one table: its box's rows are its groups', a row found again in its own group
     'gk-leafrow': ([('menu', "var t = (td && td.isConnected && gb.contains(td))", "if (sel && sel.parentNode.classList.contains('pnb-gl-merge')) { return false; } var t = (td && td.isConnected && gb.contains(td))"),
-                    ('menu', "rows = box.querySelectorAll(PLACE_ROWS);", "rows = box.querySelectorAll(':scope > table > tbody > tr[data-row-index]');")], ['L-ggkeep2-gkMerged'], ['ggkeep2']),
+                    ('menu', "rows = boxes[j].querySelectorAll(PLACE_ROWS);", "rows = boxes[j].querySelectorAll(':scope > table > tbody > tr[data-row-index]');")], ['L-ggkeep2-gkMerged'], ['ggkeep2']),
     'gk-rank': ([('main', "                _pnbPlacePut(_glkAt);\n            };\n", "            };\n")], ['L-ggkjrn-gkRank'], ['ggkjrn']),
     'gk-jrncol': ([('main', "                _pnbPlacePut(_glkAt);\n                return;\n", "                return;\n")], ['L-ggkjrn-gkJrnCol'], ['ggkjrn']),
     # a comparison: each renderer's own end; its groups drawn closed; its rows told by their place as first drawn
@@ -1352,7 +1441,7 @@ NEW_DUPCLICK = {'L-mdup-dupLine', 'L-mdup-dupFilters', 'L-mdup-dupAgain', 'L-mdu
 NEW = NEW | NEW_DUPCLICK
 NEW = NEW - NEW_DUPCLICK   # (dupclick is LIVE since ecd5912, 2026-12-12: old checks now)
 MUTANTS.update({
-    'dc-info': ([('menu', "if (p.dup.list && !given", "if (false && !given")], ['L-mdup-dupLine', 'L-mdup-dupFilters'], ['mdup']),
+    'dc-info': ([('menu', "if (p.dup.list && !given", "if (false && !given")], ['L-mdup-dupAgain', 'L-mdup-dupOr'], ['mdup']),
     'dc-one': ([('menu', "A.filterApply(col, p.dup.list);", "A.filterApply(col, p.dup.list.slice(0, 1));")], ['L-mdup-dupFilters', 'L-mdup-dupBeside'], ['mdup']),
     'dc-all': ([('main', "freq.forEach(function (c, v) { if (c > 1) { dupList.push(v);", "freq.forEach(function (c, v) { if (c > 0) { dupList.push(v);")], ['L-mdup-dupFilters'], ['mdup']),
     'dc-cap': ([('main', "if (dupValues && dupValues <= 200) {", "if (dupValues) {")], ['L-mdupbig-dupCapCount'], ['mdupbig']),
@@ -1398,6 +1487,43 @@ MUTANTS.update({
     'st-read': ([('menu', " || (A.filterCopiesOn && A.filterCopiesOn())) { return items; }", ") { return items; }")], ['L-mstat-statRead'], ['mstat']),
 })
 
+# (2026-12-17, undoclean; the user: "Fix it") a column change undone, or put back by hand, leaves no layout of the reader's own in the
+# browser; the notices close with their Undo
+SCN = SCN + ['mundo', 'mundop', 'mundoj', 'mundos', 'mundol', 'mundon', 'gundo']
+CHK['mundo'] = ['unMove', 'unEnds', 'unHide', 'unOnly', 'unNum', 'unSwap', 'unHand', 'unKeeps', 'unOthers']
+CHK['mundop'] = ['upStores', 'upDrops', 'upSays']
+CHK['mundoj'] = ['ujKept', 'ujUndo', 'ujPaint', 'ujLate', 'ujCalc', 'ujCalcEnd']
+CHK['mundos'] = ['usUndo', 'usAgain']
+CHK['mundol'] = ['ulAuthor', 'ulOwn', 'ulBack']
+CHK['mundon'] = ['unCloses', 'unCounts', 'unOlder', 'unOlderStays', 'uwCloses', 'uwTwice', 'uwOlder']
+CHK['gundo'] = ['ugUndo']
+UND_GUARDS = {'L-mundo-unKeeps', 'L-mundop-upStores', 'L-mundoj-ujKept', 'L-mundoj-ujCalc', 'L-mundoj-ujCalcEnd', 'L-mundos-usUndo', 'L-mundol-ulOwn'}   # what live does already, and must go on doing
+NEW_UND = {'L-%s-%s' % (s, c) for s in ('mundo', 'mundop', 'mundoj', 'mundos', 'mundol', 'mundon', 'gundo') for c in CHK[s]} - UND_GUARDS
+NEW = NEW | NEW_UND   # --control: red on the build before them
+MUTANTS.update({
+    # the stored layout: never dropped; dropped whenever the report's own columns match (the journal's and the reader's calculated ones unasked);
+    # the table remembered across a save; taken while a layout is stored; dropped with nothing to go by; the reader's column unnamed
+    'un-keep': ([('main', "if (_asUnstored) _pnbDropLayoutPref(); else saveColumnPrefs();", "saveColumnPrefs();")], ['L-mundo-unMove', 'L-mundo-unHide', 'L-mundo-unHand', 'L-mundop-upDrops', 'L-mundol-ulAuthor', 'L-gundo-ugUndo'], ['mundo', 'mundop', 'mundol', 'gundo']),
+    'un-nobase': ([('main', "        _pnbLayoutBaseTake();   // (undoclean) the table with nothing stored, while that is so", "")], ['L-mundoj-ujUndo', 'L-mundoj-ujPaint'], ['mundoj']),
+    'un-norep': ([('main', "            return cur.cols.every(function (c) { return co.indexOf(c.colId) >= 0; }) && _pnbSameColumnLayout(cur, _pnbReportColumnLayout(cur));", "            return false;")], ['L-mundos-usAgain', 'L-mundol-ulBack'], ['mundos', 'mundol']),
+    'un-loose': ([('main', "            return cur.cols.every(function (c) { return co.indexOf(c.colId) >= 0; }) && ", "            return ")], ['L-mundoj-ujKept', 'L-mundoj-ujCalc'], ['mundoj']),
+    'un-save': ([('main', "b.saved === _pnbStoredLayout && _pnbSameColumnLayout(b.lay, cur)", "_pnbSameColumnLayout(b.lay, cur)")], ['L-mundos-usUndo'], ['mundos']),
+    'un-taken': ([('main', "        if (!currentLoadedStateName || isViewingSnapshot || _pnbHasLayoutPref()) return;\n        _pnbLayoutBase =", "        if (!currentLoadedStateName || isViewingSnapshot) return;\n        _pnbLayoutBase =")], ['L-mundoj-ujUndo'], ['mundoj']),
+    'un-all': ([('main', "        if (_asUnstored) _pnbDropLayoutPref(); else saveColumnPrefs();", "        _pnbDropLayoutPref(); if (!_asUnstored && !opts.fromHeader) saveColumnPrefs();")], ['L-mundo-unKeeps', 'L-mundol-ulOwn', 'L-mundoj-ujCalc'], ['mundo', 'mundol', 'mundoj']),
+    'un-entry': ([('main', "            delete e.order; delete e.visible; delete e.isNumVisible;\n            if (Object.keys(e).length === 0) delete p[currentLoadedStateName];\n            _pnbColPrefsStore(p);\n        } catch (err) { }", "            delete p[currentLoadedStateName];\n            _pnbColPrefsStore(p);\n        } catch (err) { }")], ['L-mundo-unOthers'], ['mundo']),
+    'un-late': ([('main', "            if (id === '#' || _colNamed[id]) return;", "            return;")], ['L-mundoj-ujLate'], ['mundoj']),
+    'un-says': ([('main', "            : _asUnstored   // (undoclean)", "            : false   // (undoclean)")], ['L-mundop-upSays'], ['mundop']),
+    # the notices
+    'un-open': ([('menu', "        closeNotice(b);\n        b.disabled = true;", "        b.disabled = true;")], ['L-mundon-unCloses'], ['mundon']),
+    'un-dead': ([('css', "#action_overlay .pnb-toast-card:not(.pnbt-leave) .pnb-hm-undo:disabled,\n", "")], ['L-mundon-unOlder'], ['mundon']),
+    'un-wopen': ([('colw', "        if (x) { b.blur(); x.click(); }   // (the focus off it first: the notices stop counting down while one has it)\n", "")], ['L-mundon-uwCloses'], ['mundon']),
+    'un-wmerge': ([('colw', "UNDO_MS, { action: true });", "UNDO_MS);")], ['L-mundon-uwTwice'], ['mundon']),
+    'un-wold': ([('colw', "        Array.prototype.forEach.call(document.querySelectorAll('.pnb-colw-undo'), function (b) { b.disabled = true; });\n", "")], ['L-mundon-uwOlder'], ['mundon']),
+    'un-wtakes': ([('colw', "        if (!undoFn || String(undoSeq) !== b.getAttribute('data-seq')) { b.disabled = true; return; }\n        var fn = undoFn,", "        var fn0 = undoFn; undoFn = null; if (!fn0 || String(undoSeq) !== b.getAttribute('data-seq')) { b.disabled = true; return; }\n        var fn = fn0,"),
+                   ('colw', "        Array.prototype.forEach.call(document.querySelectorAll('.pnb-colw-undo'), function (b) { b.disabled = true; });\n", "")], ['L-mundon-uwOlder'], ['mundon']),
+    'un-blur': ([('menu', "        if (x) { b.blur(); x.click(); }", "        if (x) { x.click(); }")], ['L-mundon-unCounts'], ['mundon']),
+})
+
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -1409,6 +1535,8 @@ def flag(name):
 stage_dir = opt('--stage', None)
 one_mutant = opt('--mutant', None)
 all_mutants = flag('--mutants')
+anchors = flag('--anchors')
+shard = opt('--shard', None)   # (2026-12-16, hssweep) 1/4: the first of every four variants, to run them side by side
 control = flag('--control')
 scn_only = opt('--scn', None)
 if scn_only: SCN = scn_only.split(',')
@@ -1613,8 +1741,16 @@ def static_checks(texts):
         ('S-helpCopyMenu', '<strong>Copy</strong></td>' in texts['topic'] and '<strong>Copy this row</strong></td>' in texts['topic'] and '<strong>Copy</strong>: Link to this view</td>' in texts['topic']
          and 'and on a saved report <em>Link to this view</em>' in texts['topic'] and 'It carries no data: whoever opens it sees the rows their own access allows. The same link as Copy' in texts['topic']
          and 'For SQL' not in texts['topic'] and "the <em>Copy</em> list: the value itself, the column's name, <em>This entire row</em>" in texts['topic'] and chr(0x2014) not in texts['topic']
-         and "such as <em>Copy column name</em> on a comparison's heading." in texts['topic'] and "as the column menu's but without <em>Link to this view</em>" in texts['topic']
+         and "on a comparison's heading." not in texts['topic'] and "as the column menu's but without <em>Link to this view</em>" in texts['topic']
          and "<em>This entire row</em>, its distinct values and the view link." in texts['topic'], ''),
+        # (2026-12-16, hssweep) whole columns: a comparison's menus copy them, Quick actions every group's rows
+        ('S-helpCols', "(in a grouped view or a snapshot comparison, that group's rows)" in texts['topic'] and 'copies the column or its name, selects the column' in texts['topic']
+         and "whose <em>Copy</em> list has <em>The selected columns</em>." in texts['topic'] and "<em>Copy whole column...</em> (in a grouped view, every group's rows)" in texts['topic'], ''),
+        # (2026-12-17, selswap) the selection's menu: Swap these columns, Column widths over all of them; the edge of one of them
+        ('S-helpSelSwap', '<strong>Swap these columns</strong></td>' in texts['topic'] and "<em>Swap these columns</em> (with two selected: they trade places and stay selected)" in texts['topic'] and "<em>Column widths</em> (fits or resets all of them at once)" in texts['topic']
+         and "on one of several columns selected by their headings it fits all of those." in texts['topic'] and '<strong>Column widths</strong>: Fit these column widths to contents</td>' in texts['topic'] and '(AutoFit Column Width in Excel)' in texts['topic']
+         and "<em>Reset these columns' widths</em> puts them back" in texts['topic'] and "a comparison's <em>Column widths</em> list is for all of them." in texts['topic'] and "a breakdown's menu has that list for all of them." in texts['topic']
+         and 'With several columns selected, their menu has <em>Fit these column widths to contents</em>.' in texts['topic'], ''),
         # (copymenu 2, the review) the view link topic's Copy one names the right-click route
         ('S-helpVlMenu', "the menu's <em>Copy</em> list ends with <em>Link to this view</em>" in read_b(os.path.join(APP, 'help', 'topics', 'viewLinkHelpLightbox.php') if control
          else pick(os.path.join('help', 'topics', 'viewLinkHelpLightbox.php'))), ''),
@@ -1700,9 +1836,16 @@ def run_browser(scns):
 try:
     texts = {k: read_b(v) for k, v in cand.items()}
     print('under test: %s' % json.dumps(cand))
-    if all_mutants or one_mutant:
+    if anchors:   # (2026-12-16, hssweep) which variants no longer find their line, all at once (--mutants stops at the first)
+        lost = [(m, f, texts[f].count(old), old[:140]) for m in MUTANTS for f, old, new in MUTANTS[m][0] if texts[f].count(old) != 1 and texts[f].count(old.replace('\n', '\r\n')) != 1]
+        for x in lost: print('  %-16s %-6s found %d times: %r' % x)
+        print('RESULT: GREEN' if not lost else 'RESULT: RED')
+    elif all_mutants or one_mutant:
         okc = bad = 0
-        for m in ([one_mutant] if one_mutant else list(MUTANTS)):
+        pickm = [m for m in MUTANTS if any(m == x or (x.endswith('*') and m.startswith(x[:-1])) for x in one_mutant.split(','))] if one_mutant else list(MUTANTS)
+        if shard: pickm = pickm[int(shard.split('/')[0]) - 1::int(shard.split('/')[1])]
+        if not pickm: raise SystemExit('no such mutant: %s' % one_mutant)
+        for m in pickm:
             edits, must, scns = MUTANTS[m]
             t = mutate(texts, m)
             write_stage(t)

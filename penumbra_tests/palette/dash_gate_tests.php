@@ -38,9 +38,11 @@ if (strpos($vis, 'penumbraIsReportOwner(') !== false && !function_exists('penumb
 }
 eval($parse . "\n" . $vis);
 
-chk('D2', penumbraDashboardDiscoveryAllowed(true) === true && penumbraDashboardDiscoveryAllowed(false) === false
-    && penumbraReportDiscoveryAllowed(false) === false,
-    'the gate: admins may discover dashboards, non-admins may not (the reports gate says the same)');
+// (2026-12-18, dashplus) the dashboards' gate is LIFTED by the user's decision: the list is every dashboard the caller can open.
+// The reports' gate stays. D5 and D6 are the rule turned round: a viewable dashboard never opened is listed.
+chk('D2', penumbraDashboardDiscoveryAllowed(true) === true && penumbraDashboardDiscoveryAllowed(false) === true
+    && penumbraReportDiscoveryAllowed(false) === false && penumbraReportDiscoveryAllowed(true) === true,
+    'the gate: everyone may list the dashboards they can open; reports stay admins only');
 
 // the audit rows as the query returns them: "AFTER" JSON substringed to text; junk and other users' rows never reach here
 $opened = dashOpenedSidsFromRows(array(array('AD' => '{"dash":"dshA","by":"vone"}'), array('AD' => '{"dash":" dshA ","by":"vone"}'), array('AD' => 'not json'), array('AD' => '{"by":"vone"}')));
@@ -52,10 +54,10 @@ $B = array('SHORT_ID' => 'dshB', 'OWNER_ID' => 'vone', 'AUTHORIZED' => '');
 $C = array('SHORT_ID' => 'dshC', 'OWNER_ID' => 'other', 'AUTHORIZED' => 'vone');
 chk('D4', dashListVisible($A, true, 'admin1', array()) && dashListVisible($B, true, 'admin1', array()) && dashListVisible($C, true, 'admin1', array()),
     'an admin lists every dashboard');
-chk('D5', dashListVisible($A, false, 'vone', $opened) && dashListVisible($B, false, 'vone', $opened) && !dashListVisible($C, false, 'vone', $opened),
-    'a non-admin lists the one they opened and the one they own, not the viewable one they never opened');
-chk('D6', !dashListVisible($A, false, 'vtwo', array()) && !dashListVisible($C, false, 'vtwo', array()),
-    'another non-admin with no history lists neither');
+chk('D5', dashListVisible($A, false, 'vone', $opened) && dashListVisible($B, false, 'vone', $opened) && dashListVisible($C, false, 'vone', $opened),
+    'a non-admin lists the one they opened, the one they own, and the viewable one they never opened');
+chk('D6', dashListVisible($A, false, 'vtwo', array()) && dashListVisible($C, false, 'vtwo', array()),
+    'the list rule itself no longer cuts: what a caller cannot open is cut before it, by can-view (D7)');
 
 // the list action uses the rule, after can-view, with the opened set read only under the gate (source level)
 $listAt = strpos($src, "if (\$action === 'list') {");

@@ -31,6 +31,9 @@ chk('#2 filter DUE < 2026-04-01', array_map(function ($r) { return $r['ID']; }, 
 // the saved sort reads the date
 $sorted = penumbra_sched_sort_rows($run, array('sortCriteria' => array(array('colIdentifier' => 'DUE', 'direction' => 'asc'))));
 chk('#2 sort by DUE', array_map(function ($r) { return $r['ID']; }, $sorted), array('7', '1', '2', '3', '4', '5', '6'));
+// (2026-12-17, calcr2) a calculated column of 1 and 0 is a number: it gets its total, as on the page
+chk('calcr2 a 1 / 0 column counts', penumbra_calc_reads_numeric(array(array('F' => '1'), array('F' => '0'), array('F' => '')), 'F'), true);
+chk('calcr2 a Y / N column does not', penumbra_calc_reads_numeric(array(array('F' => 'Y'), array('F' => 'N')), 'F'), false);
 // a Month level groups by the month; a plain level by the shown text
 $spec = penumbra_group_level_spec('DUE:month', $run[0], $run, array());
 $labs = array(); foreach ($run as $r) $labs[] = call_user_func($spec['label'], $r);

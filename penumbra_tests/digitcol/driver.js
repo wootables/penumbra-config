@@ -123,7 +123,9 @@
     rec('G-plainsb-open', shown && clean(o), 'shown ' + shown + '; ' + why(o));
     var lv = pickerItems('groupingColumnSelector').map(function (x) { return x.v; });
     R.obs.level0 = lv;
-    rec('G-plainsb-list', S(lv) === S(['#', '2021', '2022', 'V_ID', 'V_NAME', 'V_STATUS', 'V_AMT']), 'level 0 ' + S(lv));
+    // (2026-12-18, grprownum) '#' (row numbers) is no longer a grouping level: the list is compared without it (a build
+    // before grprownum, as the control's, still lists it first). That it is gone is groupapply's L-arownum-rnDialog.
+    rec('G-plainsb-list', S(lv.filter(function (c) { return c !== '#'; })) === S(['2021', '2022', 'V_ID', 'V_NAME', 'V_STATUS', 'V_AMT']), 'level 0 ' + S(lv));
     // (2026-10-26, grpbucket) a column's bucket choices are the dropdown beside the picker: pick it, read them
     var of = function (c) {
       try { pickCustom('groupingColumnSelector', c); } catch (e) { return ['ERR ' + e.message]; }

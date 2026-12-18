@@ -140,7 +140,7 @@ def build(index_src, menu_html='', theme_opts=''):
     rep('<script src="penumbra_colmenu.js"></script>\n',
         '<script src="penumbra_colmenu.js"></script>\n'
         '<link rel="stylesheet" href="penumbra_find.css"><script src="penumbra_find.js"></script>\n'   # (round 14) Find, as index.php loads it
-        '<script>if (/^prow|^pjump|^pnote|^ptop/.test(window.__SCN)) document.write(\'<link rel="stylesheet" href="penumbra_cellsel.css"><script src="penumbra_cellsel.js"></scr\' + \'ipt>\');</script>\n')
+        '<script>if (/^prow|^gwhole|^pjump|^pnote|^ptop/.test(window.__SCN)) document.write(\'<link rel="stylesheet" href="penumbra_cellsel.css"><script src="penumbra_cellsel.js"></scr\' + \'ipt>\');</script>\n')
     # (round 15) the editor console: its tab list and the REAL View Options panel from index.php (PHP stripped), stub
     # panels for the other tabs, a scheduler stub with the new-task controls main.js binds, all inside #admWrapper
     # (hidden until the admin view opens, as main.js keeps it); the headers (title + subtitle) of the dialogs the

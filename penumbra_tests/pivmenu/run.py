@@ -375,13 +375,27 @@ all_mutants = flag('--mutants')
 control = flag('--control')
 scn_only = opt('--scn', None)
 if scn_only: SCN = scn_only.split(',')
+# (2026-12-17, selswap) whole columns selected: Column widths in the selection's menu, for a pivot's columns and a breakdown's
+SCN = SCN + ['pmselwid', 'pmselbd'] if not scn_only else SCN
+CHK['pmselwid'] = ['psList', 'psFit', 'psKeeps', 'psUndo', 'psOne']
+CHK['pmselbd'] = ['saneBd', 'bsList', 'bsFit', 'bsUndo', 'bsEdge', 'bsReset', 'bsEdgeOther']
+NEW = NEW | {'L-pmselwid-' + c for c in CHK['pmselwid']} | {'L-pmselbd-' + c for c in CHK['pmselbd'] if c not in ('saneBd', 'bsEdgeOther')}
+NEW = NEW - {'L-pmselwid-' + c for c in CHK['pmselwid']} - {'L-pmselbd-' + c for c in CHK['pmselbd']}   # (selswap is LIVE since 4f23707, 2026-12-17: old checks now)
+MUTANTS.update({
+    'ps-pivotone': ([('colw', "cs[0].view === 'pivot' ? fitPivotCols(cs) : fitCols(cs)", "cs[0].view === 'pivot' ? fitPivotCols(cs.slice(0, 1)) : fitCols(cs)")], ['L-pmselwid-psFit'], ['pmselwid']),
+    'ps-pivotall': ([('colw', "cs[0].view === 'pivot' ? fitPivotCols(cs) : fitCols(cs)", "cs[0].view === 'pivot' ? fitPivotAll() : fitCols(cs)")], ['L-pmselwid-psFit'], ['pmselwid']),
+    'ps-grey': ([('menu', "disabled: !W.pivotSized(ths), why: 'They already fit their content',", "why: 'They already fit their content',")], ['L-pmselwid-psList'], ['pmselwid']),
+    'ps-sized': ([('colw', "            if (Array.isArray(th)) { keys = enabled() ?", "            if (Array.isArray(th)) { keys = false ?")], ['L-pmselwid-psFit'], ['pmselwid']),
+    'bs-flat': ([('menu', "widthItems(th, false, !!th.closest('.pnb-breakdown'), ths); } };", "widthItems(th, false, false, ths); } };")], ['L-pmselbd-bsList'], ['pmselbd']),
+    'bs-user': ([('colw', "    function putMine(drill, k, v) { if (!drill) {", "    function putMine(drill, k, v) { if (true) {")], ['L-pmselbd-bsFit', 'L-pmselbd-bsReset'], ['pmselbd']),
+})
 if args: raise SystemExit('unknown arguments: %s' % ' '.join(args))
 src_root = stage_dir or APP
 def pick(rel):
     p = os.path.join(src_root, rel)
     return p if os.path.exists(p) else os.path.join(APP, rel)
 RELS = {'main': os.path.join('js', 'main.js'), 'menu': os.path.join('js', 'penumbra_colmenu.js'), 'mcss': os.path.join('css', 'penumbra_colmenu.css'), 'colw': os.path.join('js', 'penumbra_colwidths.js'),
-        'css': os.path.join('css', 'main.css'), 'index': 'index.php'}
+        'css': os.path.join('css', 'main.css'), 'index': 'index.php', 'csel': os.path.join('js', 'penumbra_cellsel.js'), 'ccss': os.path.join('css', 'penumbra_cellsel.css')}
 cand = {k: pick(v) for k, v in RELS.items()}
 if control: cand = {k: os.path.join(APP, v) for k, v in RELS.items()}
 def read_b(p): return open(p, 'rb').read().decode('utf-8', 'surrogateescape')
@@ -469,6 +483,7 @@ def write_stage(texts):
     w('main.css', texts['css'])
     w('penumbra_colmenu.js', texts['menu'])
     w('penumbra_colmenu.css', texts['mcss'])
+    w('penumbra_cellsel.js', texts['csel']); w('penumbra_cellsel.css', texts['ccss'])   # (2026-12-17, selswap) loaded by selKit
     w('penumbra_colwidths.js', texts['colw'])   # (colmenu round 27) the staged width module, not LIBS' live copy
 
 FULL = bool(os.environ.get('PNB_INFO'))

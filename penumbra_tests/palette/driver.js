@@ -919,6 +919,82 @@
   // ---------------------------------------------------------------- pshot
   // (round 4) the box left OPEN beside the toolbar in Wolfpack Red (the theme of the user's report
   // of the bug) for the runner's screenshot: it crops the box's and the toolbar's icons of the same
+  // ---------------------------------------------------------------- prowone
+  // (2026-12-16, hssweep) one whole column selected: the box copies it (it offered that for two or more only: the cell's menu has
+  // it as This entire column), beside the cell's own value; a column the report leaves out of copies (Notes: main.js
+  // journalNotesSkip, stood in for a column here) has no such row, and stays greyed, with its reason, in Copy whole column...
+  S.prowone = async function () {
+    await boot();
+    await ready();
+    if (!(await until(function () { return !!(window.Penumbra && window.Penumbra.cellSel); }, 5000))) throw new Error('no cell selection module');
+    var P = window.Penumbra, C = P.cellSel, rt = document.getElementById('resultsTable'), st = rt.getAttribute('style'), was = P.journalNotesSkip; rt.style.display = ''; await sleep(60);
+    function hpress(th) { ['mousedown', 'mouseup', 'click'].forEach(function (t) { var b = th.getBoundingClientRect(); th.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0, buttons: t === 'mousedown' ? 1 : 0, ctrlKey: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 })); }); }
+    var got = [], exec0 = document.execCommand, total = window.__rowsFixture ? window.__rowsFixture.length : 300;
+    document.execCommand = function (c) {
+      if (c !== 'copy') return exec0.apply(document, arguments);
+      var dt = new DataTransfer(), ev = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: dt });
+      document.dispatchEvent(ev); if (ev.defaultPrevented) got.push(dt.getData('text/plain')); return ev.defaultPrevented;
+    };
+    hpress(fth('V_NAME')); await sleep(60); await open('');
+    var r1 = row('Copy the selected column', 'For this report'), own = row('Copy this value', 'For this report');
+    R.info.one = { cols: C.columns() && C.columns().n, row: r1 && [r1.text, r1.sub, r1.off], own: !!own };
+    R.chk.oneRow = !!r1 && !r1.off && r1.sub === '1 column, ' + total.toLocaleString('en-US') + ' rows' && !!own;
+    var pk = await pickRow('Copy the selected column', 'For this report'); key('Enter', { target: input() }); await sleep(300);
+    var L = (got[0] || '').split('\r\n'); R.info.run = { picked: pk, n: got.length, head: L[0], lines: L.length };
+    R.chk.oneRuns = pk && got.length === 1 && L[0] === 'V_NAME' && L.length === total + 1;
+    if (box()) { key('Escape', { target: input() }); await sleep(30); }
+    // two: the row for several, not this one
+    hpress(fth('V_STATUS')); await sleep(60); await open('');
+    var two = texts().filter(function (t) { return /^Copy the selected column/.test(t); }); R.info.two = two;
+    R.chk.oneNotTwo = two.length === 1 && two[0].indexOf('Copy the selected columns') === 0;
+    key('Escape', { target: input() }); await sleep(30);
+    // Notes
+    C.clear(); var nm = fth('V_NAME').getAttribute('data-column'); P.journalNotesSkip = function (v) { var c = String(v && v.getAttribute ? v.getAttribute('data-column') : v); return c === nm || c === 'V_NAME'; };   // (by id, by heading, by name: a journal column's id is its name)
+    hpress(fth('V_NAME')); await sleep(60); await open('');
+    var r3 = row('Copy the selected column', 'For this report'); key('Escape', { target: input() }); await sleep(30);
+    got = []; await open('copy whole column'); await pickRow('Copy whole column...'); await enter(); await sleep(100); type('V_NAME'); await sleep(150);
+    var rn = rows().filter(function (x) { return x.text.indexOf('V_NAME') === 0; })[0]; await enter(); await sleep(250);
+    R.info.notes = { row: r3 && r3.text, pick: rn && [rn.text, rn.off, rn.why], copies: got.length };
+    R.chk.oneNotes = !r3 && !!rn && !!rn.off && rn.why === 'this report leaves notes out of copies' && got.length === 0;
+    P.journalNotesSkip = was; document.execCommand = exec0; C.clear();
+    if (box()) { key('Escape', { target: input() }); await sleep(30); }
+    if (st === null) rt.removeAttribute('style'); else rt.setAttribute('style', st);
+  };
+  // ---------------------------------------------------------------- gwhole
+  // (2026-12-16, hssweep) a grouped view: Copy whole column... names a column, no group - every group's rows, each once, and
+  // those the filter keeps where it leaves the first group none (its headings are where Quick actions reads the columns)
+  S.gwhole = async function () {
+    await boot();
+    await ready();
+    if (!(await until(function () { return !!(window.Penumbra && window.Penumbra.cellSel); }, 5000))) throw new Error('no cell selection module');
+    var tabs = function () { return Array.prototype.slice.call(document.querySelectorAll('#groupedResultsContainer .group-content > table')); };
+    await until(function () { return tabs().length > 1; }, 8000);
+    var total = window.__rowsFixture ? window.__rowsFixture.length : 300, n0 = tabs()[0] ? tabs()[0].tBodies[0].rows.length : 0;
+    R.info.tabs = [tabs().length, n0, total];
+    R.chk.saneGroups = tabs().length > 2 && n0 > 0 && n0 < total;
+    var got = [], exec0 = document.execCommand;
+    document.execCommand = function (c) {
+      if (c !== 'copy') return exec0.apply(document, arguments);
+      var dt = new DataTransfer(), ev = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: dt });
+      document.dispatchEvent(ev); if (ev.defaultPrevented) got.push(dt.getData('text/plain')); return ev.defaultPrevented;
+    };
+    async function whole() {
+      got = []; window.__toasts.length = 0;
+      await open('copy whole column');
+      var cw = row('Copy whole column...'), pk = await pickRow('Copy whole column...'); await enter(); await sleep(100);
+      type('V_ID'); await sleep(120); await enter(); await sleep(400);
+      return { ok: !!cw && !cw.off && pk, L: (got[0] || '').split('\r\n'), n: got.length, said: window.__toasts.slice(-1)[0] };
+    }
+    var a = await whole(), uniq = Object.keys(a.L.slice(1).reduce(function (m, x) { m[x] = 1; return m; }, {})).length;
+    R.info.all = { ok: a.ok, n: a.n, lines: a.L.length, head: a.L[0], uniq: uniq, said: a.said };
+    R.chk.gwAll = a.ok && a.n === 1 && a.L[0] === 'V_ID' && a.L.length === total + 1 && uniq === total;
+    var r0 = tabs()[0] ? Array.prototype.slice.call(tabs()[0].tBodies[0].rows) : []; r0.forEach(function (tr) { tr.classList.add('search-hidden'); });
+    var b = await whole(); r0.forEach(function (tr) { tr.classList.remove('search-hidden'); });
+    R.info.flt = { n: b.n, lines: b.L.length, said: b.said };
+    R.chk.gwFilter = b.ok && b.n === 1 && b.L.length === total - n0 + 1;
+    document.execCommand = exec0;
+    if (box()) { key('Escape', { target: input() }); await sleep(30); }
+  };
   // symbol and compares their ink (a filled blob vs an outlined stroke). The rects ride in info.
   S.pshot = async function () {
     await boot();

@@ -30,7 +30,7 @@
 #   py -3 run.py                              build under test = live js\main.js + js\penumbra_find.js; the build before
 #                                             = the same files with jlazy taken out (jlazy_pairs.json, checked equal to
 #                                             a3332ef byte for byte), else git a3332ef - the commit jlazy went on
-#   py -3 run.py --candidate F --candidate-find F2      another build (a stage before a deploy)
+#   py -3 run.py --candidate F --candidate-find F2 --candidate-cellsel F3      another build (a stage before a deploy)
 #   py -3 run.py --baseline auto|unpatch|git|FILE   [--baseline-find FILE]
 #   py -3 run.py --control                    build under test := the build before: exactly CONTROL_RED go red
 #   py -3 run.py --mutant NAME / --mutants    pieces of jlazy broken in the build under test: each must be caught
@@ -59,7 +59,9 @@ SCN = [('boot', ''), ('quiet', ''), ('pages', ''), ('rowsall', ''), ('search', '
        ('group', ''), ('savedgroup', ''), ('savedjgroup', ''), ('groupwho', ''), ('filter', ''), ('find', ''),
        ('exports', ''), ('copyhtml', ''), ('copycsv', ''), ('copytsv', ''), ('copyjson', ''), ('copytpl', ''), ('cards', ''),
        ('split', ''), ('whoflip', ''), ('fmt', ''), ('mixed', '&n=320'), ('killswitch', '&lazycells=off'),
-       ('latenotes', '')]
+       ('latenotes', ''), ('copycols', ''), ('copybig', '&n=5200')]
+# (2026-12-16, hssweep) The build under test alone answers these (whole columns copied: newer than the build before)
+APP_ONLY = ['copycols', 'copybig']
 # At load every row off the page is EMPTY and marked, the registry holds the journal's 13 columns, the first waiting
 # row is the first one past page 1 (25 a page).
 LOAD_EMPTY = ['boot', 'split', 'mixed']
@@ -70,7 +72,10 @@ CONTROL_RED = ['L-boot', 'L-split', 'L-mixed']
 #   N-latenotes  the row-note counts land after the toggles' answer has built the totals (harness.html holds them):
 #                the Notes total (count_filled) was stale just before they landed and follows them - at load, after a
 #                page turn, after a sort. Before notesum it stayed 0 (loadJournalRowNotes only scheduled the repaint)
-APP_CHECKS = ['N-latenotes']
+#   N-copycols   whole journal columns copied with the rows off the page never drawn: the text the same columns give once
+#                every row has been on screen; a report that leaves notes out of copies: all but them, and it says so
+#   N-copybig    one journal column of 5,200 rows: "Preparing 5,200 rows..." goes up (every journal cell of a row is drawn)
+APP_CHECKS = ['N-latenotes', 'N-copycols', 'N-copybig']
 # Mutants that need a fix the build under test may not have yet: skipped (not failed) when their anchor is missing
 NEEDS_FIX = {'m-notesum': 'notesum (2026-12-09)'}
 
@@ -139,6 +144,10 @@ MUTANTS = {
     # no template: each cell of a row off the page made and placed on its own - the same cells, must stay GREEN
     'eq-notpl': ([(M, "                if (together) {\r\n                    lazyTpl = document.createDocumentFragment();\r\n",
                    "                if (false) {\r\n                    lazyTpl = document.createDocumentFragment();\r\n")], [], ['boot', 'pages', 'sorttoggle']),
+    # (hssweep) a copy of whole columns: the journal's cells not asked for / only the one column's counted / drawn as data cells
+    'm-copynofill': ([(M, "        ids.forEach(function (id) {\r\n            if (!ctx.vis[id]) return;\r\n            want[id] = any = true;\r\n            if (_pnbIsJournalCol(id)) jr = true;\r\n        });\r\n",
+                       "        ids.forEach(function (id) {\r\n            if (!ctx.vis[id] || _pnbIsJournalCol(id)) return;\r\n            want[id] = any = true;\r\n        });\r\n")], ['N-copycols'], ['copycols']),
+    'm-copycount': ([(M, " || (jr && _pnbIsJournalCol(cells[c].getAttribute('data-column'))))) n++;", ")) n++;")], ['N-copybig'], ['copybig']),
     # (notesum) the note counts' answer only schedules the repaint again: a Notes total built before they landed stays
     'm-notesum': ([(M, "nothing reads it.\r\n                refreshJournalDerivedViews();\r\n",
                     "nothing reads it.\r\n                scheduleApply();\r\n")], ['N-latenotes'], ['latenotes']),
@@ -154,6 +163,7 @@ def flag(name):
     return False
 cand_path = opt('--candidate', os.path.join(APP, 'js', 'main.js'))
 cand_find_path = opt('--candidate-find', os.path.join(APP, 'js', 'penumbra_find.js'))
+cand_csel_path = opt('--candidate-cellsel', os.path.join(APP, 'js', 'penumbra_cellsel.js'))   # (hssweep) for copycols / copybig
 base_mode = opt('--baseline', 'auto')
 base_find_path = opt('--baseline-find', None)
 scn_arg = opt('--scn', None)
@@ -202,7 +212,11 @@ def hook(src):
     out = out[:j] + '})();' + out[j + 3:]
     hl = '    function hideLoading() {\r\n'
     if out.count(hl) != 1: raise SystemExit('hideLoading anchor count %d' % out.count(hl))
-    return out.replace(hl, hl + '        window.__HC_HIDES = (window.__HC_HIDES || 0) + 1;\r\n')
+    out = out.replace(hl, hl + '        window.__HC_HIDES = (window.__HC_HIDES || 0) + 1;\r\n')
+    import re
+    sl = re.search(r'\n    function showLoading\([^)]*\) \{', out)   # (hssweep) what each cover says
+    if sl: out = out[:sl.end()] + '\n        (window.__HC_SHOWS = window.__HC_SHOWS || []).push(String(arguments[0]));' + out[sl.end():]
+    return out
 def mutate(texts, name):
     texts = dict(texts)
     for which, old, new in MUTANTS[name][0]:
@@ -212,6 +226,7 @@ def mutate(texts, name):
 
 stage = tempfile.mkdtemp(prefix='pnb_jz_')
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
+shutil.copyfile(cand_csel_path, os.path.join(stage, 'penumbra_cellsel.js'))
 for f in CSS: shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 for f in ('harness.html', 'driver.js'): shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
 def free_port():
@@ -311,6 +326,21 @@ def evaluate(base, cand, scns):
     add = lambda aid, ok, d: out.append((aid, bool(ok), d))
     for s in scns:
         r, b = cand.get(s, {}), base.get(s, {})
+        if s in APP_ONLY:
+            if r.get('fatal'):
+                add('F-' + s, False, 'under test: %s' % (r.get('fatal') or '')[:300]); continue
+            if s == 'copycols':
+                c = r.get('cols') or {}; n = c.get('n', 0); fl = c.get('filled') or []
+                add('N-copycols', c.get('same') and c.get('picked') == 7 and c.get('lines') == n + 1 and c.get('head') == 'Done\tDone by\tDone on\tProgress\tDue\tNotes\tV_ID' and (c.get('waited') or 0) > 0 and len(fl) == 7 and all(fl)
+                    and c.get('one') == n + 1 and 'leaves the Notes' not in ' '.join(c.get('said') or []) and c.get('noNotes') == 'Done\tDone by\tDone on\tProgress\tDue\tV_ID' and c.get('noNotesSame')
+                    and 'Copied 6 columns' in ' '.join(c.get('noNotesSaid') or []) and 'leaves the Notes column out of copies' in ' '.join(c.get('noNotesSaid') or []), json.dumps(c)[:700])
+            else:
+                g = r.get('big') or {}
+                add('N-copybig', any('Preparing 5,200 rows' in x for x in (g.get('shows') or [])) and g.get('lines') == 5201 and (g.get('waited') or 0) > 60000, json.dumps(g)[:420])
+            add('E-' + s, not r.get('errors') and not r.get('hookErr') and not r.get('posts'), 'under test %s %s posts %s' % (r.get('errors'), r.get('hookErr'), r.get('posts')))
+            ok, why = lcheck(s, r)
+            add('L-' + s, ok, why)
+            continue
         if r.get('fatal') or b.get('fatal'):
             add('F-' + s, False, 'under test: %s | before: %s' % ((r.get('fatal') or '')[:300], (b.get('fatal') or '')[:300])); continue
         if s == 'latenotes':
@@ -356,7 +386,7 @@ try:
         ok = bad = 0
         todo = [one_mutant] if one_mutant else list(MUTANTS)
         need = sorted(set(s for m in todo for s in MUTANTS[m][2]))
-        bres = run_build(base, need, "before")
+        bres = run_build(base, [s for s in need if s not in APP_ONLY], "before")
         for m in todo:
             edits, must, scns = MUTANTS[m]
             if m in NEEDS_FIX and any(cand[w].count(o) == 0 for w, o, _ in edits):
@@ -374,7 +404,8 @@ try:
         print('SUMMARY mutants ok=%d bad=%d' % (ok, bad))
         print('RESULT: GREEN' if bad == 0 else 'RESULT: RED')
     else:
-        bres = run_build(base, names, "before")
+        if control: names = [s for s in names if s not in APP_ONLY]
+        bres = run_build(base, [s for s in names if s not in APP_ONLY], "before")
         cres = run_build(cand, names, "test")
         res = evaluate(bres, cres, names)
         p = f = 0; failed = []

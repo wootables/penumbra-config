@@ -144,7 +144,7 @@ m('val-download', 'val-dl.why', ("if (u.has('download') && !o.download) ", 'if (
 m('val-shade', 'val-shade.why', ("else _pnbLinkNote('shade:' + col, ", "else if (false) _pnbLinkNote('shade:' + col, "))
 m('val-shade-col', 'val-shade-col.why', ('if (!cols.length || !row || _pnbViewLink) return;', 'return;'))
 m('note-under', 'fs-pages.seen', ('css/main.css', '#action_overlay:has(.pnb-linknote) { z-index: 2147483647; }', ''))
-m('note-level', 'fs-pages.seen', ('css/main.css', 'body:has(#action_overlay .pnb-linknote) #chartCarouselOverlay { z-index: 2147483646; }', ''))
+m('note-level', 'fs-pages.seen', ('css/main.css', '    z-index: 2147483646;   /* above everything', '    z-index: 2147483647;   /* above everything'))   # (2026-12-16, uifast) always one below the top now: no :has() on body
 m('note-early', 'val-calm.asked', ('if (_pnbLinkCalm < 4) return;', ''))
 m('ask-prompt', 'val-calm.asked, dl-signin.after', ("function _pnbAskOpen() { return $('.modal-prompt-overlay').is(':visible') || ", 'function _pnbAskOpen() { return '))
 m('ask-password', 'ask-box.waits, dl-box.waits', (" || $('#passwordPromptOverlay').is(':visible'); }", '; }'))

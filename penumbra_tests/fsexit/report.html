@@ -129,6 +129,7 @@ window.penumbraResolveTheme = window.penumbraResolveTheme || function (t) { retu
     return { ready: !!window.__READY, hostFs: fsName(document), tileFs: null,
              overlay: !!ov, persistent: !!ov && ov.classList.contains('cc-persistent'),
              denied: !!ov && ov.classList.contains('cc-fs-denied'),
+             behind: getComputedStyle(document.documentElement).overflowY + '/' + getComputedStyle(document.body).overflowY,
              chart: !!(cv && window.Chart && Chart.getChart(cv)), errors: window.__errors.slice() };
   };
   $(function () {

@@ -240,7 +240,7 @@ setTimeout(function () {
     // ---------------- Editor: source switching, sniffing, copy-as-infobox ----------------
     $('#dashEditBtn').click();
     $('#dashAddTileBtn').click();
-    ok('editor has the four data sources', $('#teSource option').length === 4 && $('#teSource').val() === 'live', $('#teSource option').map(function () { return this.value; }).get().join(','));
+    ok('editor has the five data sources', $('#teSource option').length === 5 && $('#teSource').val() === 'live', $('#teSource option').map(function () { return this.value; }).get().join(','));
     ok('live source shows the report picker, hides URL/JSON boxes', $('#teReportField').is(':visible') && !$('#teUrlField').is(':visible') && !$('#teJsonField').is(':visible'));
     $('#teSource').val('url').trigger('change');
     ok('url source swaps picker for the URL box and hides prompts', !$('#teReportField').is(':visible') && $('#teUrlField').is(':visible') && !$('#teDataFields').is(':visible'));

@@ -18,6 +18,29 @@
       if (!C) throw new Error('PenumbraCalc missing');
       // --- arithmetic -------------------------------------------------------------
       eq('add', run('{A} + {B}', { A: '1', B: '2' }), '3');
+      // (2026-12-17, calcr2)
+      eq('r2Money', run('IF({A} - {B} = {C}, "OK", "OFF")', { A: '$1,234.56', B: '$1,000.11', C: '$234.45' }), 'OK');
+      eq('r2Tenths', run('IF({A} + {B} = {C}, "OK", "OFF")', { A: '0.1', B: '0.2', C: '0.3' }), 'OK');
+      eq('r2ZeroIsFalse', run('IF({A} - {B} - {C}, "OFF", "OK")', { A: '0.3', B: '0.1', C: '0.2' }), 'OK');
+      eq('r2Big', run('{A} - {B}', { A: '1234567890.12', B: '1234567890.01' }), '0.11');
+      eq('r2Thirds', run('IF({A} / 3 * 3 = {A}, "OK", "OFF")', { A: '0.7' }), 'OK');
+      eq('r2IdsApart', run('IF({A} = {B}, "same", "apart")', { A: '1234567890123456', B: '1234567890123457' }), 'apart');
+      eq('r2CentsApart', run('IF({A} = {B}, "same", "apart")', { A: '999999999999.01', B: '999999999999.02' }), 'apart');
+      eq('r2BlankDate', run('IF({D} < TODAY(), "Ended", "Active")', { D: '' }), 'Active');
+      eq('r2BlankDateGe', run('{D} >= TODAY()', { D: '' }), 'FALSE');
+      eq('r2BlankQuotedDate', run('{D} < "2026-01-01"', { D: '' }), 'FALSE');
+      eq('r2TextNumber', run('{A} > 100000', { A: 'N/A' }), 'FALSE');
+      eq('r2NotBlankIdiom', run('{A} > ""', { A: '5' }), 'TRUE');
+      eq('r2CodeText', run('{A} < "M"', { A: '123' }), 'TRUE');
+      eq('r2TwoTexts', run('{A} < {B}', { A: 'abc', B: 'abd' }), 'TRUE');
+      eq('r2BlankEq', run('{D} = ""', { D: '' }), 'TRUE');
+      eq('r2And', run('IF(AND({A} > 1, {B} > 1), "y", "n")', { A: '2', B: '1' }), 'n');
+      eq('r2Or', run('IF(OR({A} > 1, {B} > 1), "y", "n")', { A: '2', B: '1' }), 'y');
+      eq('r2Not', run('NOT({F})', { F: 'N' }), 'TRUE');
+      eq('r2AndInfix', /^AND goes in front/.test(err('{A} > 1 AND {B} > 1')), true);
+      eq('r2LinkJoin', run('{N} & " " & {L}', { N: 'Ann', L: '@@HTML<a href="x">2014</a>' }, 'text'), '@@HTMLAnn <a href="x">2014</a>');
+      eq('r2LinkFirst', run('{L} & " x"', { L: '@@HTML<a href="x">2014</a>' }, 'text'), '@@HTML<a href="x">2014</a> x');
+      eq('r2NoAtAt', run('{A} & {B}', { A: '@', B: '@HTML' }, 'text'), '&#64;@HTML');
       eq('accounting', run('{A} - {B}', { A: '$1,234.50', B: '(500)' }), '1734.5');
       eq('pctIn', run('{A} * 2', { A: '12%' }), '0.24');   // (calcfix #15) a % at the end reads as hundredths
       eq('divZero', run('{A} / {B}', { A: '5', B: '0' }), '');

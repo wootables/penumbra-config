@@ -62,7 +62,12 @@
       'MATCHES({S}, ".*NC.*State.*")', 'MATCHES({S}, "^.*univ.*of.*$")', 'MATCHES({S}, "\\d+[a-z]+\\d+[a-z]+x")', 'MATCHES({S}, "^\\d+-\\d+-\\d+-\\d+$")',
       'MATCHES({S}, "\\w{0,50}\\w{0,50}\\w{0,50}!")', 'MATCHES({S}, "\\d+\\s*\\d+\\s*\\d+x")', 'IF({S}, "t", "f")',
       // (calcfix #19) a link cell in arithmetic and as a date
-      '{S} + 1', 'DAYS({S}, "2026-01-01")'];
+      '{S} + 1', 'DAYS({S}, "2026-01-01")',
+      // (2026-12-17, calcr2) decimals, no order, AND / OR / NOT, what & joins
+      '{A} - {B} = {C}', 'IF({A} - {B} - {C}, "off", "ok")', '{A} * {B} * {C}', '{A} * 0.07 - {B} * 0.03', '{A} / 3 * 3 = {A}', '{A} / {B} - {A} / {B}', '({A} + 0.1) * 0.2 - 0.02',
+      '{A} < TODAY()', '{D1} >= TODAY()', '{S} > 5', '{S} <= {D1}', '{S} > ""', '{S} < "M"', '{A} > "5"', '{A} > "2026-01-01"', '{L} < {S}', '{D1} < "2026-06-01"',
+      'AND({A} > 1, {T})', 'OR({A} > 1, {T}, {B} = 0)', 'NOT({S})', 'IF(AND({A}, {B}, {C}), 1, 0)',
+      '{S} & {L}', '{L} & " / " & {S}', '"@" & {S}', '{S} & {S}', '"v " & IF({A} > 0, {S}, {D1})', '"v " & IFS({A} > 0, {S}, {B} > 0, {T})', 'LEN({T} & {S})', '({S} & "") = {S}'];
     var FMT = ['number', 'currency', 'percent', 'text'];
     var defs = [];
     F.forEach(function (f, k) { FMT.forEach(function (fm, m) { defs.push({ name: 'F' + k + '_' + m, formula: f, format: fm }); }); });
@@ -70,6 +75,9 @@
     for (var s = 0; s < defs.length; s += 20) sets.push({ id: 'corpus' + (s / 20), defs: defs.slice(s, s + 20) });
     // ---- the structural cases: order, loops, clashes, refusals, limits
     sets.push({ id: 'depOrder', defs: [{ name: 'Z3', formula: '{Z2} * 2' }, { name: 'Z2', formula: '{Z1} + 1', format: 'currency' }, { name: 'Z1', formula: '{A} + 0' }, { name: 'Z4', formula: 'IF({Z3} > 2, {Z2}, "no")', format: 'text' }] });
+    // (calcr2) & joins a calculated column as it shows
+    sets.push({ id: 'joinShown', defs: [{ name: 'JP', formula: '{A} / 7', format: 'percent' }, { name: 'JC', formula: '{A} * 1.5', format: 'currency' }, { name: 'JN', formula: '{A} / 3', format: 'number' },
+      { name: 'JT', formula: '"p " & {JP} & " c " & {JC} & " n " & {JN}', format: 'text' }, { name: 'JI', formula: '"x " & IF({A} > 1, {JP}, {JC})', format: 'text' }, { name: 'JM', formula: '{JP} * 100' }] });
     sets.push({ id: 'loop', defs: [{ name: 'L1', formula: '{L2} + 1' }, { name: 'L2', formula: '{L1} + 1' }, { name: 'L3', formula: '{A} + 1' }, { name: 'L4', formula: '{L1} * 2' }, { name: 'L5', formula: '{L5} + 1' }] });
     sets.push({ id: 'clash', defs: [{ name: 'A', formula: '{B} + 1' }, { name: 'MIXEDCASE', formula: '1' }, { name: 'OK1', formula: '{A} * 2' }, { name: 'USESA', formula: '{A} + {OK1}' }] });
     sets.push({ id: 'missing', defs: [{ name: 'M1', formula: '{NOPE} + 1' }, { name: 'M2', formula: '{M1} + 1' }, { name: 'M3', formula: '{A} +' }, { name: 'M4', formula: 'FOO({A})' }, { name: 'M5', formula: '{A} + 1' }] });

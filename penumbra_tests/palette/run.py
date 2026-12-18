@@ -582,7 +582,8 @@ MUTANTS = {
                      ['L-prank-rankBug', 'S-fuzzyWord'], ['prank']),
     # --- (round 13) the dashboard sibling opened on its own; the list's cut removed; the owner reached by a non-admin's term;
     # the list fetched on every keystroke
-    'd-nogate': ([('disc', "        return penumbraReportDiscoveryAllowed($isAdmin);\n", "        return true;\n")], ['S-dashGate'], []),
+    # (2026-12-18, dashplus) the dashboards' gate is lifted: the mutant is the gate put back
+    'd-nogate': ([('disc', "        return true;\n", "        return penumbraReportDiscoveryAllowed($isAdmin);\n")], ['S-dashGate', 'S-gateFile'], []),
     'd-listungated': ([('mdash', "            if (!dashListVisible($row, $isAdmin, $currentUserKey, $opened)) { continue; }   // (round 13) the discovery gate: a non-admin lists owned / opened only\n", "")], ['S-dashGate'], []),
     'd-deftext': ([('pal', "match(q, d.title, d.id + (admin ? ' ' + d.owner : ''))", "match(q, d.title, d.id + ' ' + d.owner)")], ['L-pdsec-dashNotByOwner', 'S-dashClient'], ['pdsec']),
     'd-eachkey': ([('pal', "        if (dashFetched || q.length < 2) { return; }\n        dashFetched = true;\n", "        if (q.length < 2) { return; }\n")], ['L-pdsec-dashFetchedOnce', 'S-dashClient'], ['pdsec']),
@@ -733,6 +734,18 @@ MUTANTS['hp-cols'] = ([('pal', "['selFilter', 'selExclude', 'selCopy', 'selCopyC
 MUTANTS['hp-sub'] = ([('pal', "sub: wc ? wc.n + ' columns, ' + wc.rows.toLocaleString('en-US')", "sub: false ? wc.n + ' columns, ' + wc.rows.toLocaleString('en-US')")], ['L-prow-rowSelCols'], ['prow'])
 MUTANTS['hp-top'] = ([('pal', "label: 'Copy whole column...',", "label: 'Copy a whole column...',")], ['L-prow-wholeColTop'], ['prow'])
 MUTANTS['hp-whole'] = ([('pal', "act: 'copyColumn', icon:", "act: 'copyName', icon:")], ['L-prow-wholeColRuns'], ['prow'])
+# (2026-12-16, hssweep) Copy whole column... in a grouped view: every group's rows, each once, those the filter keeps
+SCN = SCN + ['gwhole']
+CHK['gwhole'] = ['saneGroups', 'gwAll', 'gwFilter']
+NEW = NEW | {'L-gwhole-gwAll', 'L-gwhole-gwFilter'}
+SCN = SCN + ['prowone']
+CHK['prowone'] = ['oneRow', 'oneRuns', 'oneNotTwo', 'oneNotes']
+NEW = NEW | {'L-prowone-oneRow', 'L-prowone-oneRuns', 'L-prowone-oneNotes'}
+MUTANTS['hm-onerow'] = ([('pal', "        if (w1 && w1.n === 1 && w1.copies && w1.has(cell.td)) {", "        if (false) {")], ['L-prowone-oneRow', 'L-prowone-oneRuns'], ['prowone'])
+MUTANTS['hm-onetwo'] = ([('pal', "        if (w1 && w1.n === 1 && w1.copies && w1.has(cell.td)) {", "        if (w1 && w1.copies && w1.has(cell.td)) {")], ['L-prowone-oneNotTwo'], ['prowone'])
+MUTANTS['hm-onenotes'] = ([('pal', "        if (w1 && w1.n === 1 && w1.copies && w1.has(cell.td)) {", "        if (w1 && w1.n === 1 && w1.has(cell.td)) {")], ['L-prowone-oneNotes'], ['prowone'])
+MUTANTS['hm-onewhy'] = ([('pal', "        if (act === 'copyColumn' && window.Penumbra && typeof window.Penumbra.journalNotesSkip === 'function'", "        if (false && window.Penumbra && typeof window.Penumbra.journalNotesSkip === 'function'")], ['L-prowone-oneNotes'], ['prowone'])
+MUTANTS['hf-runall'] = ([('pal', "run: (!cell && it.runAll) || it.run,", "run: it.run,")], ['L-gwhole-gwAll', 'L-gwhole-gwFilter'], ['gwhole'])
 # (2026-11-24, cselhint) cell selection's discoverability: Quick actions' Sum this column (greyed with no active cell,
 # leads "sum", selects the active cell's column) and Select cells to add them up (the help row)
 CHK['prow'] = CHK['prow'] + ['sumColIdleGrey', 'sumColLeads', 'sumColRuns', 'selCellsHelpRow']
@@ -1419,14 +1432,14 @@ def static_checks(texts):
         # and the id (the owner and tag:NAME for an admin only), keeps the browser's history; the help names the section
         ('S-dashGate',) + dash_gate_tests(),
         ('S-gateFile', 'function penumbraReportDiscoveryAllowed($isAdmin)' in texts['disc'] and 'function penumbraDashboardDiscoveryAllowed($isAdmin)' in texts['disc']
-         and 'return penumbraReportDiscoveryAllowed($isAdmin);' in texts['disc'] and texts['disc'].count('function penumbra') == 2
+         and 'return penumbraReportDiscoveryAllowed($isAdmin);' not in texts['disc'] and 'return (bool)$isAdmin;' in texts['disc'] and texts['disc'].count('function penumbra') == 2
          and "require_once 'penumbra_discovery.php';" in texts['gsr'] and 'function penumbraReportDiscoveryAllowed' not in texts['gsr']
          and "require_once 'penumbra_discovery.php';" in texts['mdash'], ''),
         ('S-dashClient', "x.open('GET', 'manage_dashboard.php?action=list'" in pal and 'if (dashFetched || q.length < 2) { return; }' in pal
          and "match(q, d.title, d.id + (admin ? ' ' + d.owner : ''))" in pal and 'if (tag) { if (admin && ' in pal and "secD = { title: 'Dashboards'" in pal
          and "window.location.assign('dashboard.php?id=' + encodeURIComponent(h.d.id))" in pal, ''),
         ('S-dashRecents', "localStorage.setItem('pnb_recent_dashboards'" in pal and 'if (onDashboard()) { try { var dv = (typeof penumbra_dash_vars !== ' in pal and 'dv.shortId && dv.found' in pal, ''),
-        ('S-dashHelp', texts['topic'].count('Dashboards</td>') == 1 and 'the dashboards you own or have opened' in texts['topic'] and 'tag:NAME' in texts['topic'], ''),
+        ('S-dashHelp', texts['topic'].count('Dashboards</td>') == 1 and 'the dashboards you can open' in texts['topic'] and 'tag:NAME' in texts['topic'], ''),
         # (round 13) the metrics row: one entry, the report's own page in a new tab, hidden off a saved report's page
         # (round 14) the grammar's own exports (the builder's parser, serializer and quoting) and the hand-offs that use them:
         # the condition parsed and re-serialized, the phrase quoted, the box written through the search action, never assigned
@@ -1662,7 +1675,9 @@ try:
     print('under test: %s' % json.dumps(cand))
     if all_mutants or one_mutant:
         okc = bad = 0
-        for m in ([one_mutant] if one_mutant else list(MUTANTS)):
+        pickm = [m for m in MUTANTS if any(m == x or (x.endswith('*') and m.startswith(x[:-1])) for x in one_mutant.split(','))] if one_mutant else list(MUTANTS)
+        if not pickm: raise SystemExit('no such mutant: %s' % one_mutant)
+        for m in pickm:
             edits, must, scns = MUTANTS[m]
             t = mutate(texts, m)
             write_stage(t)

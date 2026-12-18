@@ -201,6 +201,7 @@
     }
     // p2hcols (2026-12-16, headsel): two totals a column value - its heading stands over both, a row of their own below it
     if (S === "p2hcols") { st.pivot.agg = ["sum", "count"]; st.pivot.aggLabels = ["Amt", "Rows"]; st.pivot.aggColOverrides = ["H_AMT", "H_AMT"]; }
+    if (S === "p2hash") { st.pivot.agg = ["count", "sum"]; st.pivot.aggLabels = ["#", "$"]; st.pivot.aggColOverrides = ["H_AMT", "H_AMT"]; }   // (hssweep) a value labelled '#'
     window.__STORED = st;
     // narrow: the window reads 800px wide until the scenario widens it.
     if (S === 'narrow') {

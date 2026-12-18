@@ -379,13 +379,18 @@
     sn.innerHTML = keep;
     await sleep(30);
 
-    // Rows "None" collapses #table-view-container (flat view only).
-    document.body.classList.add('pnb-data-hidden');
+    // Rows "None" collapses #table-view-container (flat view only). Picked in the Rows list
+    // (2026-12-17, uifast): the rules come with the pick (main.js _pnbNoneCss), not with the class.
+    var rps = $('#rowsPerPageSelector'), rowsWere = rps.val();
+    rps.val('none').trigger('change');
+    var noneOn = document.body.classList.contains('pnb-data-hidden');
     var tH = box(tvc()).height, pn = box(pane()), st = box(stage()), pPos = cs(pane()).position, pCap = cs(pane()).maxHeight;
-    var g12 = tH < 1 && near(pn.width, st.width) && pPos === 'static' && pCap === 'none' && !scrolls(pane()) && pn.height > 20;
-    document.body.classList.remove('pnb-data-hidden');
+    var g12 = noneOn && tH < 1 && near(pn.width, st.width) && pPos === 'static' && pCap === 'none' && !scrolls(pane()) && pn.height > 20;
+    rps.val(rowsWere).trigger('change');
+    var tBack = box(tvc()).height;
+    g12 = g12 && !document.body.classList.contains('pnb-data-hidden') && tBack > 20;
     rec('G12 Rows "None": the collapsed table gives the pane the full width, and the pane stops being a capped sticky box', g12,
-      'tableH=' + r1(tH) + ' pane=' + r1(pn.width) + '/' + r1(st.width) + ' position=' + pPos + ' maxHeight=' + pCap);
+      'class=' + noneOn + ' tableH=' + r1(tH) + ' back=' + r1(tBack) + ' pane=' + r1(pn.width) + '/' + r1(st.width) + ' position=' + pPos + ' maxHeight=' + pCap);
 
     layout('default');
     rec('G13 back to Default the stage is a plain block box again and the table has the full width',

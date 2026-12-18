@@ -89,6 +89,31 @@
     return true;
   }
 
+  // (2026-12-17, selswap) the cell selection on this page: the module, a Ctrl+press on a heading, the menu's title, an item's
+  // label and tip, two presses on a heading's edge
+  async function selKit() {
+    var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = 'penumbra_cellsel.css'; document.head.appendChild(lk);
+    var sc = document.createElement('script'); sc.src = 'penumbra_cellsel.js'; document.body.appendChild(sc);
+    if (!(await until(function () { return !!(window.Penumbra && window.Penumbra.cellSel); }, 8000))) throw new Error('no cell selection module');
+    var S = { CS: window.Penumbra.cellSel };
+    function fire(type, x) {
+      var r = x.getBoundingClientRect();
+      x.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0, buttons: type === 'mousedown' ? 1 : 0, clientX: r.left + 8, clientY: r.top + 8, ctrlKey: true }));
+    }
+    function ptr(type, el, x, y) { el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, pointerId: 1, clientX: x, clientY: y })); }
+    S.ctrl = async function (x) { fire('mousedown', x); fire('mouseup', x); fire('click', x); await sleep(60); return S.CS.count(); };
+    S.title = function () { var t = menu() && menu().querySelector('.pnb-hm-name'); return t ? t.textContent : ''; };
+    S.lab = function (it) { var x = it && it.querySelector('.pnb-hm-label'); return x ? x.textContent : ''; };
+    S.tip = function (it) { if (!it) return ''; var t = it.getAttribute('title'), q = it.getAttribute('aria-describedby'), n = q ? document.getElementById(q) : null; return t || (n ? n.textContent : ''); };
+    S.dbl = async function (h) {
+      for (var i = 0; i < 2; i++) {
+        var q = h.getBoundingClientRect(), x = q.right - 3, y = q.top + q.height / 2;
+        ptr('pointerdown', h, x, y); ptr('pointerup', document.querySelector('.pnb-colw-shield') || h, x, y); await sleep(40);
+      }
+      await sleep(500);
+    };
+    return S;
+  }
   // (2026-12-06, menumark) The editor's markers against what a viewer is left with, menu by menu. walk(open): every item of
   // the menu open() draws and of every list it opens (Column stats aside), by its path. place(name, open, o): the same menu
   // as a viewer with every option on, as a viewer with one off (the page's own switches: main.js applyUserViewRestrictions)
@@ -1024,6 +1049,72 @@
       R.chk.noToolHead = a.indexOf('pvSortAsc') >= 0 && a.indexOf('pvShade') < 0 && a.indexOf('pvColExclude') >= 0;
       R.info.acts = a;
       closeMenu();
+    },
+    // (2026-12-17, selswap) whole columns selected by their headings (js/penumbra_cellsel.js): the selection's menu has their
+    // Column widths - a pivot's here, a breakdown's in pmselbd
+    pmselwid: async function () {
+      var S = await selKit(), CS = S.CS, H = window.Penumbra.colWidthsHost;
+      var f0 = H.pivotRowFields()[0], vf = H.pivotValueField();
+      var kL = 'PIVOT:' + String(f0).toUpperCase(), kV = 'PIVOT:=' + String(vf).toUpperCase(), kT = 'PIVOT:TOTAL=' + String(vf).toUpperCase();
+      function user() { return H.state().user; }
+      async function set(k, v) { H.setUser(k, v); await sleep(300); }
+      function undoBtn() { var b = document.querySelectorAll('.zz-toast .pnb-colw-undo'); return b[b.length - 1] || null; }
+      // a row label's column and two value columns, none at a width of ours: greyed, with the reason
+      await S.ctrl(field(0)); await S.ctrl(head('Open')); await S.ctrl(head('Closed'));
+      rclick(head('Open')); var a0 = acts(), t0 = S.title(); if (item('selWidth')) { item('selWidth').click(); } await sleep(100);
+      var l0 = subActs(), it = item('pvFit');
+      R.info.list = { acts: a0, title: t0, sub: l0, lab: S.lab(it), tip: S.tip(it) };
+      R.chk.psList = t0 === '3 columns selected' && a0.indexOf('selWidth') > a0.indexOf('selCopy') && a0.indexOf('selWidth') < a0.indexOf('selRow') && a0.indexOf('selSwapCols') < 0 && a0.indexOf('selHideCols') < 0 && l0.join() === 'pvFit,pvFitAll,pvFitPage' &&
+        S.lab(it) === 'Fit these column widths to contents' && it.getAttribute('aria-disabled') === 'true' && /They already fit their content/.test(S.tip(it));
+      closeMenu();
+      // sized: theirs go back to their content, the value columns by their one width, the Grand Total's stays; one Undo
+      await set(kL, 320); await set(kV, 200); await set(kT, 180);
+      var n0 = CS.count(); rclick(head('Open')); if (item('selWidth')) { item('selWidth').click(); } await sleep(100);
+      it = item('pvFit'); var on = !!it && it.getAttribute('aria-disabled') !== 'true'; if (on) { it.click(); } await sleep(500);
+      R.info.fit = { on: on, l: user()[kL], v: user()[kV], t: user()[kT], toast: lastToast().slice(0, 160), n: [n0, CS.count()] };
+      R.chk.psFit = on && H.widthFor(kL) === null && H.widthFor(kV) === null && user()[kT] === 180 && /Pivot column widths fitted to content/.test(lastToast());
+      R.chk.psKeeps = n0 > 0 && CS.count() === n0;
+      var ub = undoBtn(); if (ub) { ub.click(); await sleep(300); }
+      R.chk.psUndo = !!ub && user()[kL] === 320 && user()[kV] === 200 && user()[kT] === 180;
+      // one column: its own words
+      CS.clear(); await S.ctrl(field(0)); rclick(field(0)); closeMenu(); rclick(document.querySelector('#pivotResultTable tbody td[data-row-field="0"]'));
+      if (item('selWidth')) { item('selWidth').click(); } await sleep(100);
+      R.info.one = { acts: acts(), lab: S.lab(item('pvFit')) };
+      R.chk.psOne = S.lab(item('pvFit')) === 'Fit this column width to contents'; closeMenu(); CS.clear();
+    },
+    pmselbd: async function () {
+      var S = await selKit(), CS = S.CS, CW = window.Penumbra.colWidths;
+      var leaf = Array.prototype.filter.call(document.querySelectorAll('#pivotResultTable tbody tr:not(.pivot-group-summary-row) td[data-row-key][data-col-key]'), function (td) {
+        return td.parentNode.style.display !== 'none' && td.getAttribute('data-row-key').indexOf('|||') > 0 && !td.classList.contains('pivot-grand-total') && /\d/.test(td.textContent);
+      })[0] || null;
+      await choose(leaf, 'pvDrill'); await sleep(600);
+      var bt = document.querySelector('table.pnb-breakdown'); R.chk.saneBd = !!bt && bt.tBodies[0].rows.length > 1; if (!bt) return;
+      var ths = Array.prototype.slice.call(bt.tHead.rows[0].cells), a = ths[1], b = ths[2], c = ths[3];
+      function undoBtn() { var q = document.querySelectorAll('.zz-toast .pnb-colw-undo'); return q[q.length - 1] || null; }
+      function W() { return JSON.parse(JSON.stringify(CW.drillWidths())); }
+      CW.fit(a); CW.fit(b); var alone = W(), names = Object.keys(alone); CW.resetAll(a); await sleep(300);
+      var clean = Object.keys(W()).length === 0;
+      await S.ctrl(a); await S.ctrl(b); var n0 = CS.count();
+      rclick(b); var a0 = acts(), t0 = S.title(); if (item('selWidth')) { item('selWidth').click(); } await sleep(100);
+      var l0 = subActs(), f = item('bdFit'), rs = item('bdResetWidth');
+      R.info.list = { acts: a0, title: t0, sub: l0, labs: [S.lab(f), S.lab(rs)], tip: S.tip(rs), alone: alone, clean: clean };
+      R.chk.bsList = t0 === '2 columns selected' && a0.indexOf('selWidth') > 0 && a0.indexOf('selSwapCols') < 0 && l0.join() === 'bdFit,bdFitAll,bdFitPage,bdResetWidth,bdResetWidths' && S.lab(f) === 'Fit these column widths to contents' && S.lab(rs) === "Reset these columns' widths" &&
+        clean && rs.getAttribute('aria-disabled') === 'true' && /They are at their natural widths/.test(S.tip(rs));
+      if (f) { f.click(); } await sleep(500); var w1 = W(), s1 = lastToast();
+      R.info.fit = { w: w1, toast: s1.slice(0, 120), n: [n0, CS.count()] };
+      R.chk.bsFit = names.length === 2 && JSON.stringify(w1) === JSON.stringify(alone) && /2 breakdown column widths fitted to content/.test(s1) && n0 > 0 && CS.count() === n0;
+      var ub = undoBtn(); if (ub) { ub.click(); await sleep(300); } R.chk.bsUndo = !!ub && Object.keys(W()).length === 0;
+      // the edge of one of them: both; then their reset, with Undo
+      await S.dbl(a); var w2 = W(), s2 = lastToast();
+      R.chk.bsEdge = JSON.stringify(w2) === JSON.stringify(alone) && /2 breakdown column widths fitted to content/.test(s2);
+      rclick(b); if (item('selWidth')) { item('selWidth').click(); } await sleep(100); rs = item('bdResetWidth');
+      var on = !!rs && rs.getAttribute('aria-disabled') !== 'true'; if (on) { rs.click(); } await sleep(400); var w3 = W(), s3 = lastToast(); ub = undoBtn(); if (ub) { ub.click(); await sleep(300); }
+      R.info.reset = { w: w3, toast: s3.slice(0, 120), back: W() };
+      R.chk.bsReset = on && Object.keys(w3).length === 0 && /2 column widths reset/.test(s3) && JSON.stringify(W()) === JSON.stringify(alone);
+      // the edge of another column: that one alone
+      CW.resetAll(a); await sleep(700); await S.dbl(c); var w4 = W(); R.info.other = { w: w4, toast: lastToast().slice(0, 120) };
+      R.chk.bsEdgeOther = Object.keys(w4).length === 1 && names.indexOf(Object.keys(w4)[0]) < 0;
+      CW.resetAll(a); CS.clear();
     },
     // (2026-11-04, pvfit) the pivot menu's Column widths list: Fit this column / Fit all column widths to
     // contents, 'auto' filed under the column's keys (a row label; the value columns together; the Grand

@@ -21,6 +21,18 @@ def build(index_src):
         src = src.replace(old, new)
 
     rep('<title>colopt</title>', '<title>colmenu</title>')
+    # (2026-12-17, undoclean) mundol opens the report again: what the browser kept is put back, and the report has the columns
+    # its author gave it since. step 2 and 3: V_DATE first, V_STATUS hidden; step 4: V_ID and V_AMOUNT alone
+    # (2026-12-18, anchorfix) the put-back is a line of its own right after the harness's localStorage.clear() line, which is
+    # left exactly as it is: cards, pagerview and pagebuild rewrite that line by its text (links, bigtab, uifast... through them)
+    rep('  (function () { try { localStorage.clear(); } catch (e) {} })();\n',
+        '  (function () { try { localStorage.clear(); } catch (e) {} })();\n'
+        '  (function () { try { var zk = sessionStorage.getItem("zz_ls"); if (zk) { zk = JSON.parse(zk); Object.keys(zk).forEach(function (k) { localStorage.setItem(k, zk[k]); }); } } catch (e) {} })();\n')
+    rep('    window.__STORED = st;\n',
+        '    var zs = S === "mundol" ? sessionStorage.getItem("zz_step") : null;\n'
+        '    if (zs === "2" || zs === "3") { st.columnOrder = [3, 0, 1, 2].concat(order.slice(4)); st.visibleColumns = ["#", 0, 1, 2, 3, 4]; }\n'
+        '    if (zs === "4") { st.visibleColumns = ["#", 0, 2]; }\n'
+        '    window.__STORED = st;\n')
     # (round 3) the Copy button: main.js binds the dialog's opening (column list, last
     # settings) to it, and Copy distinct values' Other... clicks it
     rep('<button id="executeQuery">Run</button>', '<button id="executeQuery">Run</button><button id="copyActionsBtn" type="button">Copy</button>')
@@ -63,6 +75,10 @@ def build(index_src):
         '      r.H_TEXT = i < 6 ? null : "@@JSON" + JSON.stringify([{ NOTE_KIND: (i % 2 ? "Memo" : "Call"), NOTE_DAYS: i % 5 }]);\n'
         '      r.H_NULL = "@@JSON[]";\n'
         '    });\n'
+        '    window.__rowsFixture = rows;\n')
+    # (2026-12-16, hssweep) mselna: two columns of nothing but blanks, for Hide Empty Columns, and 30 rows without an amount (a search keeps them alone)
+    rep('    window.__rowsFixture = rows;\n',
+        '    if (window.__SCN === "mselna") rows.forEach(function (r, i) { r.V_LINK = null; r.V_DATE = null; if (i % 10 === 4) { r.V_AMOUNT = null; r.V_NAME = "Quiet " + i; } });\n'
         '    window.__rowsFixture = rows;\n')
     # (2026-10-25, nestgb2) gnnestbd / gchipnest (the group band menu's lists, the status bar chip's): H_TEXT's and H_NULL's
     # tables as above, and H_ENT's - tables sharing SUB_NAME with H_JSON's beside a column of their own (one entry for a

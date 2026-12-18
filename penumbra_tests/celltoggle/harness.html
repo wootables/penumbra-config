@@ -194,7 +194,8 @@
       return /^(rgb|color)\(/.test(c) ? 1 : -1;
     }
     function look() { var cs = getComputedStyle(tg); return [Math.round(parseFloat(cs.opacity) * 100) / 100, alpha(cs.backgroundColor)]; }
-    function hover(els) { [row, cell, link, tg].forEach(function (e) { e.classList.remove('pnbh'); }); els.forEach(function (e) { e.classList.add('pnbh'); }); }
+    // (2026-12-16, uifast) with a real mouseover on the innermost one: main.js marks a label that spans rows (data-pnb-over) from that, and the row's hover rules read the mark
+    function hover(els) { [row, cell, link, tg].forEach(function (e) { e.classList.remove('pnbh'); }); els.forEach(function (e) { e.classList.add('pnbh'); }); (els[els.length - 1] || document.body).dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); }
     function settle() { tg.style.transition = 'none'; void tg.offsetWidth; }
     settle();
 

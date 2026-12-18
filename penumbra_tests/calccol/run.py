@@ -23,7 +23,7 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 CALC_URL = '&'.join('calc=' + urllib.parse.quote(v, safe='') for v in
                     ['HALF|{H_NUM} / 2', 'DBL|{V_AMOUNT} * 2|currency', 'FLAG|IF({V_STATUS} = "open", "yes", "no")|text', 'BAD|{NOPE} + 1'])
-SCN = ['curl', 'cadd', 'cstate', 'cclear', 'cadj', 'cgrp', 'cgsweep', 'txsweep']
+SCN = ['cr2', 'cr2viz', 'curl', 'cadd', 'cstate', 'cclear', 'cadj', 'cgrp', 'cgsweep', 'txsweep']
 SCN_Q = {'curl': '&' + CALC_URL}
 CHK = {
     # (2026-10-18, calcadj) an adjustable value: the dialog's row, the panel's knob, Enter re-runs,
@@ -37,6 +37,9 @@ CHK = {
     'curl': ['halfShown', 'dblCurrency', 'flagText', 'badLeftOut', 'atEnd', 'panelFromLink', 'summable'],
     'cadd': ['addButton', 'dialog', 'layout', 'cheatPlain', 'adjOneLine', 'kindNoOverlap', 'errInFooter', 'noEarlyError', 'chips', 'chipInserts', 'preview', 'replayed', 'added', 'listAfterAdd', 'edited', 'removed', 'listAfterRemove',
              'editFocus', 'removeFocus', 'panelLabel', 'editShowsLabel'],   # moderate 2026-10-15: WCAG 2.4.3; cheatPlain / adjOneLine 2026-10-19 (calcadj round 2)
+    # (2026-12-17, calcr2) the second sweep's page fixes
+    'cr2': ['flagTotal', 'namesAll', 'olderUndo', 'place', 'newerStaysOut', 'groupDropped', 'groupBack', 'sortBack', 'valRenamed', 'valLostSaid', 'knobPct', 'knobComma', 'knobBad', 'joinShown', 'limitSaid', 'limitCut', 'limitListed', 'noQuery'],
+    'cr2viz': ['xOrder', 'seriesOrder', 'seriesReversed', 'pivotDropped', 'pivotBack'],
     'cclear': ['before', 'listed', 'cleared'],
     # (2026-11-25, cgroups) custom groups: the editor, the column, the grouping dialog's entries, an edit, the state, the lock, the menu
     'cgrp': ['dlgOpens', 'defaultName', 'valuesListed', 'noEarlyError', 'addCount', 'newGroupFocus', 'singleNamed', 'preview', 'marked', 'saved', 'hidden', 'noQuery',
@@ -49,7 +52,7 @@ CHK = {
     # (2026-11-25, cgroups sweep) the editor's sweep
     'cgsweep': ['findAutofocus', 'escFindClears', 'addToFollows', 'addFocusTarget', 'escAsks', 'backdropKeeps', 'colKeepsFocus', 'staleNamed', 'staleGoneBack', 'otherMerged', 'otherCaseRefused', 'rxRefused', 'saved', 'showFlips', 'renameKeepsGrouping', 'goneColKept', 'goneColSaves', 'multiLineValue', 'lockReportNoEdit', 'lockReportNoDialog', 'arrowArms', 'enterOpens', 'splitLevelCarried', 'staleTakenOut', 'splitNameRefused', 'dragOutKeeps', 'backdropCloses', 'gsumValues', 'noQuerySweep'],
 }
-ENGINE = ['add', 'accounting', 'pctIn', 'divZero', 'textIsBlank', 'blankIsBlank', 'missingIsBlank', 'leadPartial', 'precedence', 'parens',
+ENGINE = ['add', 'r2Money', 'r2Tenths', 'r2ZeroIsFalse', 'r2Big', 'r2Thirds', 'r2IdsApart', 'r2CentsApart', 'r2BlankDate', 'r2BlankDateGe', 'r2BlankQuotedDate', 'r2TextNumber', 'r2NotBlankIdiom', 'r2CodeText', 'r2TwoTexts', 'r2BlankEq', 'r2And', 'r2Or', 'r2Not', 'r2AndInfix', 'r2LinkJoin', 'r2LinkFirst', 'r2NoAtAt', 'accounting', 'pctIn', 'divZero', 'textIsBlank', 'blankIsBlank', 'missingIsBlank', 'leadPartial', 'precedence', 'parens',
           'unary', 'doubleNeg', 'leftAssoc', 'divAssoc', 'caseCols', 'floatNoise', 'round2', 'roundNeg', 'roundTens', 'roundBlank', 'roundCase',
           'ifText', 'ifTextNo', 'numCompare', 'moneyCompare', 'ifLazy', 'ifBlank', 'ifZero', 'ifNested', 'bareCompare', 'bangEq', 'blankEqEmpty',
           'ifColValue', 'fmtCurrency', 'fmtCurrencyNeg', 'fmtCurrencyNegZero', 'fmtPercent', 'fmtNumber', 'fmtBig', 'fmtTextKeeps', 'fmtTextNumber',
@@ -314,7 +317,7 @@ def hook(src):
     anchor = '$(document).ready(function () {'
     i = src.find(anchor)
     if i < 0 or i > 400: raise SystemExit('closure anchor not found')
-    h = '\r\n;try { window.__HC = {}; window.__HC.bso = buildStateObject; } catch (e) { window.__HC_ERR = String(e); }\r\n'
+    h = '\r\n;try { window.__HC = {}; window.__HC.bso = buildStateObject; window.__HC.ev = function (s) { return eval(s); }; } catch (e) { window.__HC_ERR = String(e); }\r\n'
     out = src[:i] + ';(function () {' + h + src[i + len(anchor):]
     j = out.rfind('});')
     out = out[:j] + '})();' + out[j + 3:]

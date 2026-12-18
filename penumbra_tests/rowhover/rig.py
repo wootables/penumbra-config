@@ -64,7 +64,7 @@ class Stage:
             if f and f != 'main.css': shutil.copyfile(pick(os.path.join('css', f)), os.path.join(self.dir, f))
         open(os.path.join(self.dir, 'help_stub.js'), 'wb').write(b'window.__HELP_STUB = "";\n'); open(os.path.join(self.dir, 'driver.js'), 'wb').write(b'\n')
         main = open(pick(os.path.join('js', 'main.js')), 'rb').read().decode('utf-8', 'surrogateescape')
-        open(os.path.join(self.dir, 'main_hc.js'), 'wb').write(hook(main).encode('utf-8', 'surrogateescape'))
+        self.main = main; self.put_main()
         emit = os.path.join(self.dir, 'emit.php'); tc = pick('themes_config.php')
         open(emit, 'w').write('<?php require %s; ob_start(); penumbra_emit_theme_css(); $c = ob_get_clean(); $o = array(); $t = penumbra_get_themes();\n'
                               'foreach (penumbra_get_active_theme_ids() as $i) $o[] = array($i, !empty($t[$i]["isDark"]), !empty($t[$i]["modern"]));\n'
@@ -82,6 +82,7 @@ class Stage:
         open(os.path.join(self.dir, 'harness.html'), 'w', encoding='utf-8').write(page)
         for f in re.findall(r'<script src="([\w.-]+)"', page):               # the scripts the harness loads, whichever they are
             if not os.path.exists(os.path.join(self.dir, f)): shutil.copyfile(pick(os.path.join('js', f)), os.path.join(self.dir, f))
+    def put_main(self, text=None): open(os.path.join(self.dir, 'main_hc.js'), 'wb').write(hook(text or self.main).encode('utf-8', 'surrogateescape'))
     def put_css(self, text): open(os.path.join(self.dir, 'main.css'), 'w', encoding='utf-8', newline='').write(text)
     def close(self):
         if self.keep: print('kept ' + self.dir); return

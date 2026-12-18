@@ -16,7 +16,7 @@
 #   py -3 run.py --stage DIR            a stage in the app layout (DIR\js\penumbra_cellsel.js,
 #                                       DIR\css\penumbra_cellsel.css; main.js from DIR if there, else live)
 #   py -3 run.py --control              live main.js and NO module: every non-sane L check goes RED
-#   py -3 run.py --mutant NAME / --mutants
+#   py -3 run.py --mutant NAME / --mutants   (NAME: also a list, and he-* for all that begin so)
 #   --scn a,b                           a subset of scenarios
 # Headless Edge over CDP; stages into %TEMP%; writes nothing to the webroot.
 # =============================================================================
@@ -35,6 +35,8 @@ SCN = [('boot', ''), ('drag', ''), ('inside', ''), ('filter', ''), ('shift', '')
        ('keys', ''), ('kstale', ''), ('gkeys', ''), ('pkeys', ''),
        ('gsnap', ''), ('pdrill', ''), ('hint', ''), ('lines', ''), ('sweep', ''), ('delhide', ''), ('gdelhide', ''),
        ('hdrag', ''), ('hctrl', ''), ('hcopy', ''), ('hwalk', ''), ('hkeys', ''), ('hhid', ''), ('hfrz', ''), ('hbig', ''), ('ghcols', ''), ('phcols', ''), ('p2hcols', ''), ('pdhcols', ''),   # (2026-12-16, headsel)
+       ('hfix', ''), ('ghfix', ''), ('phfix', ''), ('pdhfix', ''), ('hgone', ''), ('ghgone', ''), ('hnotes', ''),   # (2026-12-16, hssweep)
+       ('hmove', ''), ('hdates', ''), ('hgrow', ''), ('hfoot', ''), ('hleave', ''), ('hbreak', ''), ('hslip', ''), ('hedge', ''), ('hsight', ''), ('hpress', ''), ('hup', ''), ('hlow', ''), ('hstrip', ''), ('hfigs', ''), ('phfoot', ''), ('ghedge', ''), ('ghlow', ''), ('p2hash', ''), ('pdhash', ''), ('pdlow', ''), ('p2side', ''),
        ('gprobe', ''), ('gnprobe', ''), ('pprobe', ''), ('pfprobe', '')]
 PROBES = {'gprobe', 'gnprobe', 'pprobe', 'pfprobe'}   # DOM dumps (--dump), never in a default run
 CHK = {
@@ -83,7 +85,7 @@ CHK = {
     'lines': ['statMedianEven', 'statDistinct', 'ctrlSpaceColumn', 'shiftSpaceRow', 'noPageNoteRow', 'pageNote', 'noPageNotePart',
               'pickMedian', 'figuresAll', 'pickLastStays'],
     # (2026-11-24, cselsweep) the bug sweep's fixes
-    'sweep': ['pctTimes100', 'pivotLabelNotNumber', 'avgCents', 'naClears', 'naArrowSkips', 'naCopySkips', 'escInputKeeps',
+    'sweep': ['pctTimes100', 'keptMoney', 'keptPercent', 'pivotLabelNotNumber', 'avgCents', 'naClears', 'naArrowSkips', 'naCopySkips', 'escInputKeeps',
               'escBodyClears', 'recentKept', 'lineFocuses', 'dragSameNoRewrite', 'copySciText', 'copyBrSameCell', 'ctrlAByCode',
               'hintSegOnlyShown', 'noIdleDivider'],
     # (2026-12-05, delhide) Delete / Backspace on a whole column selected asks the column menu to offer the hide (a stand-in
@@ -102,10 +104,43 @@ CHK = {
     'hhid': ['hhSkips'],
     'hfrz': ['saneFrozen', 'hfCells', 'hfHead', 'hfOthers', 'hfBack'],
     'hbig': ['saneRows', 'hbLight', 'hbCount', 'hbNear', 'hbFollows', 'hbRim', 'hbCopy', 'hbClears', 'hbStops', 'hbSmall'],
-    'ghcols': ['saneTables', 'ghOwn', 'ghCopy', 'ghStays', 'ghTwo', 'ghDelete', 'ghMerged', 'ghSorts'],
+    'ghcols': ['saneTables', 'ghOwn', 'ghCopy', 'ghStays', 'ghTwo', 'ghDelete', 'ghMerged', 'ghMergedMenu', 'ghSorts'],
     'phcols': ['saneHeads', 'phValues', 'phCopy', 'phLabels', 'phEdge'],
     'p2hcols': ['saneTwo', 'p2Over', 'p2Names', 'p2Part', 'p2Drag'],
     'pdhcols': ['saneOpen', 'pdColumns', 'pdCopy', 'pdHashOut', 'pdFrozen'],
+    # (2026-12-16, hssweep) the bug sweep of whole columns: a copy from under the cards, Esc on a heading, Shift+arrow after it, a
+    # link's blocks; a column of every group; a folded row field; a breakdown closed under its selection, a dialog's sample
+    'hfix': ['hxInvisible', 'hxHiddenPart', 'hxEscHead', 'hxEscOther', 'hxFresh', 'hxBlocks', 'hxBlockCells'],
+    'ghfix': ['saneTables', 'gxAll', 'gxOwn', 'gxFilter', 'gxOnce'],
+    'phfix': ['saneFolded', 'pxFolded', 'pxArrow'],
+    'pdhfix': ['saneOpen', 'pxAll', 'pxClosed', 'pxSample', 'pxSampleGone'],
+    'hgone': ['hgNone', 'hgCards', 'hgBox', 'hgStays'],
+    'ghgone': ['ggOther', 'ggAll', 'ggDel'],
+    'hnotes': ['hnTwo', 'hnHtml', 'hnTip', 'hnAlone', 'hnCells', 'hnKept'],
+    # ...the engine: a column moved, dates for Excel, Shift+arrow beside other picks, the totals row redrawn, grouped with columns
+    # selected, Esc / a search / a lost release in a drag, the pointer off the headings, the box's edges, the arrows under headings
+    # that stay on top, a press on a heading, a value labelled '#', a breakdown sorted by '#' and another column
+    'hmove': ['saneMoved', 'mvCopy', 'mvKey', 'mvPress'],
+    'hdates': ['dtDates', 'dtCodes'],
+    'hgrow': ['gwOthers', 'gwEdges', 'gwRows', 'gwCells', 'gwSearch'],
+    'hfoot': ['ftStays', 'ftRows', 'ftBody'],
+    'hleave': ['lvClean'],
+    'hbreak': ['bkHeads', 'bkCursor', 'bkElse', 'bkCells', 'bkSearch', 'bkLost'],
+    'hslip': ['slFollows', 'slHash', 'slScrolled'],
+    'hedge': ['saneBars', 'edRight', 'edRightCells', 'edBottom', 'edTop'],
+    'hsight': ['siUp', 'siDown'],
+    'hpress': ['prHead', 'prEnds', 'prControl'],
+    # ...the second reading: cells dragged up on to the headings, figures that follow the cells, a pivot's column picked from its totals
+    'hup': ['upRows', 'upAlong', 'upStill'],
+    'hstrip': ['saneOver', 'stCells', 'stHeads'],
+    'p2side': ['saneSide', 'sdSeen'],
+    'pdlow': ['saneLong', 'pwAll', 'pwOn', 'pwSeen', 'pwDown'],
+    'hlow': ['saneLow', 'lwHeld', 'lwGo', 'lwHash', 'lwBeside'], 'ghlow': ['saneBox', 'glAll', 'glPage'],
+    'hfigs': ['saneSum', 'fgText', 'fgElse', 'fgBox', 'fgDrag', 'fgMoved'],
+    'phfoot': ['pfGrows'],
+    'ghedge': ['saneScrolled', 'geStill', 'geUp', 'geDown'],
+    'p2hash': ['saneHash', 'p2Hash', 'p2Grow', 'p2Slip'],
+    'pdhash': ['saneRank', 'pdRank'],
 }
 # In --control (no module) these may hold: they hold with or without the module
 # because they assert an ABSENCE (noBlock etc.). Listed so the control report reads cleanly.
@@ -147,18 +182,105 @@ MUTANTS = {
     'hs-filter': ([('mod', "            if (list[r].classList.contains('search-hidden')) { cut++; } else if (", "            if (")], ['L-hcopy-hyFilter'], ['hcopy']),
     'hs-filtersaid': ([('mod', "            if (one.cut) { rows +=", "            if (false) { rows +=")], ['L-hcopy-hyFilter'], ['hcopy']),
     'hs-walkbr': ([('mod', "                if (n.nodeName === 'BR') { out += '\\n'; continue; }\n", "                if (n.nodeName === 'BR') { continue; }\n")], ['L-hwalk-hwAlike'], ['hwalk']),
-    'hs-walkhid': ([('mod', "                if (cs.display === 'none' || cs.visibility === 'hidden') { continue; }\n", "")], ['L-hwalk-hwAlike'], ['hwalk']),
-    'hs-keys': ([('mod', "{ q = colBlock(T, g2, q.c0, q.c1) || q; }", "{ }")], ['L-hkeys-hkGrows'], ['hkeys']),
-    'hs-far': ([('mod', "        if (d.far !== undefined) {", "        if (false) {")], ['L-hkeys-hkGrows'], ['hkeys']),
-    'hs-delcols': ([('mod', "CMh.offerHide({ T: hT, col: hids[0], cols: hids, at: cell })", "CMh.offerHide({ T: hT, col: hids[0], at: cell })")], ['L-hkeys-hkDelete'], ['hkeys']),
+    'hs-walkhid': ([('mod', "                if (cs.display === 'none' || (cs.visibility === 'hidden' && (n.style.visibility === 'hidden' || getComputedStyle(el).visibility !== 'hidden'))) { continue; }\n", "")], ['L-hwalk-hwAlike', 'L-hfix-hxHiddenPart'], ['hwalk', 'hfix']),
+    # (2026-12-16, hssweep) the bug sweep of whole columns, each fix taken out
+    'hf-cards': ([('mod', "(cs.visibility === 'hidden' && (n.style.visibility === 'hidden' || getComputedStyle(el).visibility !== 'hidden'))", "cs.visibility === 'hidden'")], ['L-hfix-hxInvisible'], ['hfix']),
+    'hf-part': ([('mod', "(n.style.visibility === 'hidden' || getComputedStyle(el).visibility !== 'hidden')", "(getComputedStyle(el).visibility !== 'hidden')")], ['L-hfix-hxHiddenPart'], ['hfix']),
+    'hf-eschead': ([('mod', "            if (rects.length && ae && ae.tagName === 'TH' && eligible(ae.closest('table'))) { ours = true; }\n", "")], ['L-hfix-hxEscHead'], ['hfix']),
+    'hf-escany': ([('mod', "ae.tagName === 'TH' && eligible(ae.closest('table'))) { ours = true; }", "ae.tagName === 'TH') { ours = true; }")], ['L-hfix-hxEscOther'], ['hfix']),
+    'hf-ext': ([('mod', "        ext = null;   // (hssweep) after an Esc", "        // (hssweep) after an Esc")], ['L-hfix-hxFresh'], ['hfix']),
+    'hf-blocks': ([('mod', ", cols: q.lineKind === 'col' }); }", " }); }")], ['L-hfix-hxBlocks', 'L-hfix-hxBlockCells'], ['hfix']),
+    'hf-select': ([('mod', "                if (x.cols) { q = colBlock(T, g, q.c0, q.c1) || q; }\n", "")], ['L-hfix-hxBlocks'], ['hfix']),
+    'hf-all': ([('mod', "            all = !!all && T.id !== 'resultsTable';\n", "            all = false;\n")], ['L-ghfix-gxAll', 'L-ghfix-gxFilter'], ['ghfix']),
+    'hf-always': ([('mod', "            all = !!all && T.id !== 'resultsTable';\n", "            all = T.id !== 'resultsTable';\n")], ['L-ghfix-gxOwn'], ['ghfix']),
+    'hf-kind': ([('mod', "kind: (all || T.id === 'resultsTable') ? 'flat' : 'group'", "kind: T.id === 'resultsTable' ? 'flat' : 'group'")], ['L-ghfix-gxAll'], ['ghfix']),
+    'hf-once': ([('mod', "                    if (ix !== null) { seen[ix] = true; }\n", "")], ['L-ghfix-gxOnce'], ['ghfix']),
+    'hf-kept': ([('mod', "if (tr.classList.contains('search-hidden') !== out || (ix !== null && seen[ix])) { return; }", "if (out || (ix !== null && seen[ix])) { return; }")], ['L-ghfix-gxOnce'], ['ghfix']),
+    'hf-fold': ([('mod', "        if (td.classList.contains('pivot-row-field-minimized')) { return true; }\n", "")], ['L-phfix-pxFolded', 'L-phfix-pxArrow'], ['phfix']),
+    # (2026-12-16, hssweep, round two)
+    'hg-size': ([('mod', "            if (sizes) { sizes.observe(T); }\n", "")], ['L-hgone-hgBox', 'L-pdhfix-pxSampleGone'], ['hgone', 'ghgone', 'pdhfix']),
+    'hg-class': ([('mod', "new MutationObserver(function () { clearUnseen(); if (rects.length) { unseenSoon(); } }).observe(document.body, { attributes: true, attributeFilter: ['class'] });", "")], ['L-hgone-hgCards'], ['hgone']),
+    'hg-inert': ([('mod', "        if (q.T.inert) { return true; }\n", "")], ['L-hgone-hgNone'], ['hgone']),
+    'hg-vis': ([('mod', "return getComputedStyle(q.T).visibility === 'hidden'; } }\n        return true;", "return false; } }\n        return true;")], ['L-hgone-hgCards'], ['hgone']),
+    'hg-any': ([('mod', "if (rects.length && rects.some(unseen)) { clear(); }", "if (rects.length) { clear(); }")], ['L-hgone-hgStays'], ['hgone']),
+    'hg-del': ([('mod', "rects.forEach(function (q) { if (hTs.indexOf(q.T) < 0) { hTs.push(q.T); } });", "hTs.push(tableOf(cell));")], ['L-ghgone-ggDel'], ['ghgone']),
+    'hn-skip': ([('mod', "return !(skip && typeof k.id === 'string' && skip(k.id)); });", "return true; });")], ['L-hnotes-hnTwo', 'L-hnotes-hnAlone'], ['hnotes']),
+    'hn-said': ([('mod', " + pastedNote(p) + (w.notes ? '. ' + NO_NOTES : '');", " + pastedNote(p);")], ['L-hnotes-hnTwo'], ['hnotes']),
+    'hn-alone': ([('mod', "        if (!w.n) { note(NO_NOTES, 5000); return true; }", "        if (!w.n) { return true; }")], ['L-hnotes-hnAlone'], ['hnotes']),
+    'hf-sample': ([('mod', "one.kind === 'pivot' || (one.kind === 'drill' && !one.T.classList.contains('pnb-breakdown'));", "one.kind === 'pivot';")], ['L-pdhfix-pxSample'], ['pdhfix']),
+    'hs-keys': ([('mod', "        if (extend && allCols() && (ARROWS[k] ? !!ARROWS[k][1] : ((k === 'Home' || k === 'End') && !mod))) { take(e); growCols(cell, T, k, mod); return; }\n", "")], ['L-hkeys-hkGrows', 'L-hgrow-gwOthers'], ['hkeys', 'hgrow']),
+    'hs-far': ([('mod', "        if (d.far !== undefined) {", "        if (false) {")], ['L-hkeys-hkDown'], ['hkeys']),
+    'hs-delcols': ([('mod', "return { T: T, cols: colsOf(T) }; }), at: cell })", "return { T: T, cols: colsOf(T).slice(0, 1) }; }), at: cell })")], ['L-hkeys-hkDelete'], ['hkeys']),
     'hs-hidden': ([('mod', "return !!td && !colHidden(td) && td.getAttribute('data-column') !== '#'; }", "return !!td && td.getAttribute('data-column') !== '#'; }")], ['L-hhid-hhSkips'], ['hhid']),
     'hs-tintall': ([('mod', "        if (cells.length > TINT_MAX) { tintView(true); return; }   // (headsel)\n", "")], ['L-hbig-hbNear'], ['hbig']),
     'hs-tintstill': ([('mod', "        if (!tintWin) { window.addEventListener('scroll', tintSoon, true);", "        if (!tintWin) {")], ['L-hbig-hbFollows'], ['hbig']),
     'hs-rim': ([('mod', "cl = x.td.classList, sel = all ? all(g) : next;", "cl = x.td.classList, sel = next;")], ['L-hbig-hbRim'], ['hbig']),
     'hs-figures': ([('mod', "        drag.light = n > FIG_MAX;\n", "        drag.light = false;\n")], ['L-hbig-hbLight'], ['hbig']),
     'hs-figuresend': ([('mod', "        if (d.light) { render(); }\n", "")], ['L-hbig-hbLight'], ['hbig']),
-    'hs-merged': ([('mod', "    function gridTable(T) { var ms = mergedOf(T); return ms ? ms[0] : T; }", "    function gridTable(T) { return T; }")], ['L-ghcols-ghMerged'], ['ghcols']),
-    'hs-stays': ([('mod', "        if (!x || gridTable(x.closest('table')) !== drag.T) {", "        if (!x) {")], ['L-ghcols-ghStays'], ['ghcols']),
+    'hs-merged': ([('mod', "    function gridTable(T) { var ms = mergedOf(T); return ms ? ms[0] : T; }", "    function gridTable(T) { return T; }")], ['L-ghcols-ghMergedMenu'], ['ghcols']),
+    'hs-stays': ([('mod', "        if (!x || gridTable(x.closest('table')) !== drag.T) { x = headAlong(); }", "        if (!x) { x = headAlong(); }")], ['L-ghcols-ghStays'], ['ghcols']),
+    # (2026-12-16, hssweep) the engine's review
+    'he-order': ([('mod', "        if (!g || g.order === headOrder(T)) { return; }\n", "        if (!g) { return; }\n")], ['L-hmove-mvCopy'], ['hmove']),
+    'he-key': ([('mod', "        dropMoved(T);   // (movekeys) a column moved since: the places read before it are gone\n", "")], ['L-hmove-mvKey'], ['hmove']),
+    'he-moved': ([('mod', "        if (!rects.length) { unwatch(); grids = new Map(); } else { dropMoved(T); }\n        var g = gridOf(T), cr = headRange(g, th);", "        if (!rects.length) { unwatch(); grids = new Map(); }\n        var g = gridOf(T), cr = headRange(g, th);")], ['L-hmove-mvPress'], ['hmove']),
+    'he-dates': ([('mod', "((/^0\\d/.test(v) || DATELIKE.test(v)) && !DATED.test(v))", "(/^0\\d/.test(v) || DATELIKE.test(v))")], ['L-hdates-dtDates'], ['hdates']),
+    'he-codes': ([('mod', "|\\d{1,2}:\\d\\d(?::\\d\\d)?(?: ?[AP]M)?)$/i;", "|\\d{1,2}:\\d\\d(?::\\d\\d)?(?: ?[AP]M)?)/i;")], ['L-hdates-dtCodes'], ['hdates']),
+    'he-others': ([('mod', "        rects[i] = nq;\n", "        rects = [nq];\n")], ['L-hgrow-gwOthers'], ['hgrow']),
+    'he-edge': ([('mod', "            c0 = b0; c1 = b1;\n            for (c = next(", "            for (c = next(")], ['L-hgrow-gwEdges'], ['hgrow']),
+    'he-rows': ([('mod', "        if (s && cellShown(g, s)) { reveal(s); }\n", "        reveal(cell);\n")], ['L-hgrow-gwRows'], ['hgrow']),
+    'he-cells': ([('mod', "            if (at >= 0) { rects[at] = q; } else { rects = [q]; }\n", "            rects = [q];\n")], ['L-hgrow-gwCells'], ['hgrow']),
+    'he-watch': ([('mod', "        grids.forEach(function (g) { g._watched = false; });\n", "")], ['L-hgrow-gwSearch'], ['hgrow']),
+    'he-foot': ([('mod', "watched.has(t) && !footOnly(m)) { clear(); return; }", "watched.has(t)) { clear(); return; }")], ['L-hfoot-ftStays'], ['hfoot']),
+    'he-footany': ([('mod', "        return Array.prototype.every.call(m.addedNodes, foot) && Array.prototype.every.call(m.removedNodes, foot);\n", "        return true;\n")], ['L-hfoot-ftBody'], ['hfoot']),
+    'he-leave': ([('main', "window.Penumbra.cellSel.leave) { window.Penumbra.cellSel.leave(); }", "window.Penumbra.cellSel.leave) { }")], ['L-hleave-lvClean'], ['hleave']),
+    'he-leaveact': ([('mod', "leave: function () { if (rects.length) { clear(); } setActive(null); ext = null; }", "leave: function () { if (rects.length) { clear(); } }")], ['L-hleave-lvClean'], ['hleave']),
+    'he-esc': ([('mod', "            if (drag && drag.block) { clear(); e.preventDefault(); e.stopPropagation(); return; }\n", "")], ['L-hbreak-bkElse'], ['hbreak']),
+    'he-clear': ([('mod', "        if (drag && drag.block) { endDrag(true); }\n", "")], ['L-hbreak-bkHeads', 'L-hbreak-bkCells', 'L-hbreak-bkSearch'], ['hbreak']),
+    'he-lost': ([('mod', "        if (drag) { endDrag(); swallow = false; }   // (hssweep) one whose release never came\n", "")], ['L-hbreak-bkLost'], ['hbreak']),
+    'he-hdclass': ([('mod', "        if (drag.hd) { drag.hd.classList.remove('pnb-csel-dragcols'); }\n", "")], ['L-hbreak-bkHeads'], ['hbreak']),
+    'he-cursor': ([('css', "body table.pnb-csel-dragin thead th,\nbody table thead.pnb-csel-dragcols th {", "body table.pnb-csel-dragin thead th {")], ['L-hbreak-bkCursor'], ['hbreak']),
+    'he-along': ([('mod', "!== drag.T) { x = headAlong(); }", "!== drag.T) { return; }")], ['L-hslip-slFollows', 'L-hslip-slHash', 'L-hslip-slScrolled'], ['hslip']),
+    'he-numbers': ([('mod', "        if (th && isNumHead(th)) { th = headSeen(drag.T, th.getBoundingClientRect().right + 3, drag.y); }\n", "")], ['L-hslip-slHash', 'L-pdhash-pdRank'], ['hslip', 'pdhash']),
+    'he-end': ([('mod', "{ return top ? b.top : b.bottom; }", "{ return top ? b.top : T.tHead.getBoundingClientRect().bottom; }")], ['L-hsight-siUp', 'L-hedge-edTop'], ['hsight', 'hedge']),
+    'he-right': ([('mod', "xr = Math.min(xr, il + sx.clientWidth - 1); }", "xr = Math.min(xr, sx.getBoundingClientRect().right - 1); }"),
+                   ('mod', "el = cells ? dragCell(T, px, py) : document.elementFromPoint(px, py);", "el = document.elementFromPoint(px, py);")], ['L-hedge-edRightCells'], ['hedge']),
+    'he-sideways': ([('mod', "        if (dx) { sx.scrollLeft += dx; xs = across(T, sx, cells); }\n", "")], ['L-hedge-edRight', 'L-hedge-edRightCells'], ['hedge']),
+    'he-bottom': ([('mod', "        var h = sv ? top + sv.clientTop + sv.clientHeight : window.innerHeight;\n", "        var h = sv ? sv.getBoundingClientRect().bottom : window.innerHeight;\n"),
+                    ('mod', "el = cells ? dragCell(T, px, py) : document.elementFromPoint(px, py);", "el = document.elementFromPoint(px, py);")], ['L-hedge-edBottom'], ['hedge']),
+    'he-up': ([('mod', "        if (dy < 0 && hb && !stuck && headSeen(T, drag.x)) { dy = 0; }\n", "")], ['L-ghedge-geStill'], ['ghedge']),
+    'he-down': ([('mod', "        if (dy > 0 && (end === null || end <= h + 1)) { dy = 0; }\n", "")], ['L-ghedge-geDown', 'L-ghlow-glPage'], ['ghedge', 'ghlow']),
+    'he-reveal': ([('mod', "        if (he !== null) { top = Math.max(top, he); }\n", "")], ['L-hsight-siUp'], ['hsight']),
+    'he-page': ([('mod', "if (sc && (dy < 0 ? sc.scrollTop > 0 : sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1)) { sc.scrollTop += dy; }", "if (sc) { sc.scrollTop += dy; }")], ['L-ghedge-geUp'], ['ghedge']),
+    'he-press': ([('mod', "        hd.classList.add('pnb-csel-press');\n", "")], ['L-hpress-prHead', 'L-hpress-prEnds'], ['hpress']),
+    'hr-release': ([('mod', "        if (drag.press) { drag.press.classList.remove('pnb-csel-press'); }\n", "")], ['L-hpress-prHead', 'L-hpress-prEnds'], ['hpress']),
+    'hr-presscss': ([('css', "body table thead.pnb-csel-press th {", "body table thead.pnb-csel-zz th {")], ['L-hpress-prHead'], ['hpress']),
+    # (2026-12-17, hssweep) the second reading
+    'hr-still': ([('mod', "        if (!dy && !dx && !drag.out) { return; }\n", "        if (!dy && !dx) { return; }\n")],
+                 ['L-hup-upRows', 'L-hup-upAlong', 'L-ghedge-geStill', 'L-hlow-lwGo', 'L-hlow-lwBeside'], ['hup', 'ghedge', 'hlow']),
+    'hr-out': ([('mod', "drag.out = !on || tableOf(on) !== drag.T;", "drag.out = true;")], ['L-big-bigCount', 'L-gmerge-mDrag', 'L-ptotal-pFootCount'], ['big', 'gmerge', 'ptotal']),
+    'hr-foot': ([('mod', "        if (ft !== null) { h = Math.min(h, ft); }\n", "")], ['L-pdlow-pwSeen'], ['pdlow']),
+    'hr-float': ([('mod', "el = cells ? dragCell(T, px, py) : document.elementFromPoint(px, py);", "el = document.elementFromPoint(px, py);")], ['L-hstrip-stCells'], ['hstrip']),
+    'hr-floath': ([('mod', "(i < 1 || y !== undefined)", "i < 1")], ['L-hstrip-stHeads'], ['hstrip']),
+    'hr-side': ([('mod', "        if (sx && se + 40 < sx.getBoundingClientRect().right) { sx.scrollLeft -= se - r.left + 2; }\n", "")], ['L-p2side-sdSeen'], ['p2side']),
+    'hr-footkey': ([('mod', "        if (ft !== null && r.bottom > ft + 1) { bottom = Math.min(bottom, ft); }\n", "")], ['L-pdlow-pwDown'], ['pdlow']),
+    'hr-low': ([('mod', "if (end !== null) { hi = Math.min(hi, end - 2); } }", "}")], ['L-hlow-lwGo', 'L-ghlow-glAll'], ['hlow', 'ghlow']),
+    'hr-hash': ([('mod', "        if (nh && isNumHead(nh)) { xl = Math.max(xl, nh.getBoundingClientRect().right + 1); }\n", "")], ['L-hlow-lwHash'], ['hlow']),
+    'hr-letgo': ([('mod', "        if (drag && drag.block && !drag.cols && scrollRaf) { reach(false); }   // (hssweep) the frame that did not come: off the rows, and let go\n", "")], ['L-hlow-lwGo'], ['hlow']),
+    'hr-level': ([('mod', "at = (he === null || y === undefined) ? he - 3", "at = true ? he - 3")], ['L-p2hash-p2Slip'], ['p2hash']),
+    'hr-figs': ([('mod', "                if (figs && rects.length) { figsSoon(); }\n", "")], ['L-hfigs-fgText', 'L-hfigs-fgBox', 'L-hfigs-fgDrag', 'L-hfigs-fgMoved'], ['hfigs']),
+    'hr-box': ([('mod', "{ if (!t.classList.contains('journal-toggle-box')) { return false; } }", "{ return false; }")], ['L-hfigs-fgBox'], ['hfigs']),
+    'hr-else': ([('mod', "        return !!td && grids.has(tableOf(td)) && inSel(grids.get(tableOf(td)), td);\n", "        return true;\n")], ['L-hfigs-fgElse'], ['hfigs']),
+    'hr-drag': ([('mod', "            if (drag) { figsSoon(); return; }\n", "            if (drag) { return; }\n")], ['L-hfigs-fgDrag'], ['hfigs']),
+    'hr-mid': ([('mod', "            if (drag) { figsSoon(); return; }\n", "")], ['L-hfigs-fgDrag'], ['hfigs']),
+    'hr-moved': ([('mod', "            rects.map(function (q) { return q.T; }).forEach(dropMoved);\n", "")], ['L-hfigs-fgMoved'], ['hfigs']),
+    'hr-total': ([('mod', "i = p ? blockOf(T, p, true) : -1;", "i = p ? blockOf(T, p) : -1;")], ['L-phfoot-pfGrows'], ['phfoot']),
+    'hr-years': ([('mod', "|\\d{1,2}-\\d{1,2}-(?:19|20)\\d\\d|", "|\\d{1,2}-\\d{1,2}-\\d{4}|")], ['L-hdates-dtCodes'], ['hdates']),
+    'hr-datelike': ([('mod', "(/^0\\d/.test(v) || DATELIKE.test(v))", "/^0\\d/.test(v)")], ['L-hdates-dtCodes'], ['hdates']),
+    'hr-tip': ([('mod', "(allCols() && !notesOnly() ? ", "(allCols() ? ")], ['L-hnotes-hnTip'], ['hnotes']),
+    'he-control': ([('mod', "        return (own && th.contains(own)) ? null : th;\n", "        return th;\n")], ['L-hpress-prControl'], ['hpress']),
+    'he-label': ([('mod', "        if (T && isPivot(T)) { return false; }\n        for (var n = th.firstChild;", "        for (var n = th.firstChild;")], ['L-p2hash-p2Hash'], ['p2hash']),
+    'he-rank': ([('mod', "if (!(n.nodeType === 1 && n.classList.contains('sort-icon'))) { s += n.textContent; }", "s += n.textContent;")], ['L-pdhash-pdRank'], ['pdhash']),
+    'he-base': ([('mod', "            q1.b0 = cr[0]; q1.b1 = cr[1];   // (hssweep) the heading's own columns: growCols\n", "")], ['L-p2hash-p2Grow'], ['p2hash']),
     'hs-foot': ([('mod', "            if (!g.shown[x] || (foot && g.rows[x].parentNode === foot)) { return null; }", "            if (!g.shown[x]) { return null; }")], ['L-phcols-phValues'], ['phcols']),
     'hs-footcopy': ([('mod', "if (g.shown[r] && g.rows[r].parentNode !== T.tFoot) { k.rows.push(r); }", "if (g.shown[r]) { k.rows.push(r); }")], ['L-phcols-phCopy'], ['phcols']),
     'hs-span': ([('mod', "            if (!p || firstShownRow(g, p) !== r) { return null; }\n", "            if (!p) { return null; }\n")], ['L-phcols-phLabels'], ['phcols']),
@@ -184,8 +306,8 @@ MUTANTS = {
     'dh-bs': ([('mod', "if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey", "if (e.key === 'Delete' && !e.ctrlKey")], ['L-delhide-delBackspace'], ['delhide']),
     'dh-mods': ([('mod', "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) {", "e.key === 'Backspace') && !e.isComposing) {")], ['L-delhide-delModsIgnored'], ['delhide']),
     'dh-ime': ([('mod', "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) {", "e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.shiftKey) {")], ['L-delhide-delComposingIgnored'], ['delhide']),
-    'dh-kind': ([('mod', "rects.every(function (q) { return q.lineKind === 'col' && q.T === hT; })", "rects.every(function (q) { return q.T === hT; })"), ('mod', "            if (q.T !== T || q.lineKind !== 'col') { return; }\n", "            if (q.T !== T) { return; }\n")], ['L-delhide-delPartIgnored'], ['delhide']),
-    'dh-take': ([('mod', "CMh.offerHide({ T: hT, col: hids[0], cols: hids, at: cell })) { take(e); }", "(CMh.offerHide({ T: hT, col: hids[0], cols: hids, at: cell }) || true)) { take(e); }")], ['L-delhide-delFalseGoesOn'], ['delhide']),
+    'dh-kind': ([('mod', "if (allCols() && hTs.indexOf(tableOf(cell)) >= 0 && CMh", "if (hTs.indexOf(tableOf(cell)) >= 0 && CMh"), ('mod', "            if (q.T !== T || q.lineKind !== 'col') { return; }\n", "            if (q.T !== T) { return; }\n")], ['L-delhide-delPartIgnored'], ['delhide']),
+    'dh-take': ([('mod', "if (CMh.offerHide({ lists: hTs.map(function (T) { return { T: T, cols: colsOf(T) }; }), at: cell })) { take(e); }", "if (CMh.offerHide({ lists: hTs.map(function (T) { return { T: T, cols: colsOf(T) }; }), at: cell }) || true) { take(e); }")], ['L-delhide-delFalseGoesOn'], ['delhide']),
     'dh-colkind': ([('mod', "q.lineKind = kind === 'row' ? 'row' : 'col';", "q.lineKind = 'row';")], ['L-delhide-delCalls', 'L-delhide-delFromHeading'], ['delhide']),
     # (2026-11-24, cselmenu)
     'cm-median': ([('mod', "var med = (n % 2) ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2;", "var med = vals[Math.floor(n / 2)];")], ['L-lines-statMedianEven'], ['lines']),
@@ -195,7 +317,9 @@ MUTANTS = {
     'cm-pageall': ([('mod', "if (g._off && g._fs >= 0 && q.r0 <= g._fs && q.r1 >= g._ls)", "if (g._off)")], ['L-lines-noPageNotePart'], ['lines']),
     'cm-last': ([('mod', "            if (i >= 0) { if (show.length > 1) { show.splice(i, 1); } }", "            if (i >= 0) { show.splice(i, 1); }")], ['L-lines-pickLastStays'], ['lines']),
     # (2026-11-24, cselsweep)
-    'sw-pct': ([('mod', "if (p.pct && Math.abs(rn * 100 - p.v) <= tol)", "if (false && p.pct && Math.abs(rn * 100 - p.v) <= tol)")], ['L-sweep-pctTimes100'], ['sweep']),
+    'hr-kept': ([('mod', "(isFinite(Number(rw)) ? { v: Number(rw) } : parseNum(rw))", "(isFinite(Number(rw)) ? { v: Number(rw) } : null)")], ['L-sweep-keptMoney', 'L-sweep-keptPercent'], ['sweep']),
+    'hr-keptpct': ([('mod', "if (p.pct && !rk.pct && ", "if (p.pct && ")], ['L-sweep-keptPercent'], ['sweep']),
+    'sw-pct': ([('mod', "if (p.pct && !rk.pct && Math.abs(rn * 100 - p.v) <= tol)", "if (false && Math.abs(rn * 100 - p.v) <= tol)")], ['L-sweep-pctTimes100'], ['sweep']),
     'sw-label': ([('mod', "if (tds && tds[i] && tds[i].hasAttribute && tds[i].hasAttribute('data-row-field')) { continue; }", "")], ['L-sweep-pivotLabelNotNumber'], ['sweep']),
     'sw-cents': ([('mod', "return (cur && dec < 2 && Math.round(x * 100)", "return (false && dec < 2 && Math.round(x * 100)")], ['L-sweep-avgCents'], ['sweep']),
     'sw-na': ([('mod', "return !!na && (' ' + na + ' ')", "return false && (' ' + na + ' ')")], ['L-sweep-naArrowSkips', 'L-sweep-naCopySkips'], ['sweep']),
@@ -532,11 +656,13 @@ try:
         for k in names: print('=== %s' % k); print(json.dumps(res[k], indent=1)[:20000])
     elif all_mutants or one_mutant:
         ok = bad = 0
-        for m in ([one_mutant] if one_mutant else list(MUTANTS)):
+        pickm = [m for m in MUTANTS if any(m == x or (x.endswith('*') and m.startswith(x[:-1])) for x in one_mutant.split(','))] if one_mutant else list(MUTANTS)
+        if not pickm: raise SystemExit('no such mutant: %s' % one_mutant)
+        for m in pickm:
             edits, must, scns = MUTANTS[m]
             res = evaluate(run_build(mutate(texts, m), scns), scns)
             red = [a for a, p, _ in res if not p]
-            good = not [x for x in must if x not in red]
+            good = (not red) if m.startswith('eq-') else (not [x for x in must if x not in red])   # (hssweep) eq-: as good a build, must stay GREEN
             ok += good; bad += (not good)
             print('  %s  mutant %-14s turns %s red   [red: %s]' % ('PASS' if good else 'FAIL', m, ' '.join(must), ' '.join(red)))
             if verbose:

@@ -339,7 +339,7 @@ until(function () { return booted('e1') && stat('d1') !== '' && tile('d2').find(
   eq('a new Controls tile starts with one empty row and labels shown', [rowVals('#teCtlFields .dash-ctl-row'), $('#teCtlLabels').val(), $('#teCtlToggles .dash-ctl-trow').length], [[['', '', false, '12']], 'left', 0]);
   var a0 = ALERTS.length;
   $('#teApply').trigger('click');
-  ok('an empty Controls tile is refused', ALERTS.length === a0 + 1 && ALERTS[a0].indexOf('at least one column of chips or one switch') > -1, ALERTS.slice(a0).join(' | '));
+  ok('an empty Controls tile is refused', ALERTS.length === a0 + 1 && ALERTS[a0].indexOf('at least one column of chips, one question or one switch') > -1, ALERTS.slice(a0).join(' | '));
   $('#teCtlFields .teCtlCol').first().val('NAME');
   $('#teApply').trigger('click');
   return until(function () { return $('#dashOverlay').length === 0 && $('.dash-tile-controls').length === 4; }, 3000);

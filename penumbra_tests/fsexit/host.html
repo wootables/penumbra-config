@@ -70,6 +70,7 @@
              chart: !!(cv && w.Chart && w.Chart.getChart(cv)), kiosk: window.__kiosk,
              escSeen: (w && w.__escSeen) || 0,
              vw: d ? d.documentElement.clientWidth : 0, vh: d ? d.documentElement.clientHeight : 0,
+             behind: d && d.body ? w.getComputedStyle(d.documentElement).overflowY + '/' + w.getComputedStyle(d.body).overflowY : '',
              errors: errs };
   };
 </script>
