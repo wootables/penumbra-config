@@ -491,10 +491,13 @@ function fx_relink_tables() {
 //                    Version History alive once that FK is dropped (README section 6).
 //   PENUMBRA_PRESETS 2026-09-09  shared presets key on the numeric id like snapshots;
 //                    without it a restored report's presets all turn invisible.
+//   PENUMBRA_FILES   2026-12-19  (jfiles) the journal's file store keys a note's file on
+//                    the numeric id too; without it a restored report's notes point at
+//                    files the report no longer owns (the sweep and purges go by it).
 // The exact SET, not a count: a count cannot tell a new table from a swapped one.
 function pnb_expected_relink_tables() {
     $t = array('PENUMBRA_JOURNAL', 'PENUMBRA_JOURNAL_SEEN', 'PENUMBRA_JOURNAL_TOGGLE',
-               'PENUMBRA_SNAPS', 'PENUMBRA_PRESETS', 'PENUMBRA_AUDIT');
+               'PENUMBRA_SNAPS', 'PENUMBRA_PRESETS', 'PENUMBRA_FILES', 'PENUMBRA_AUDIT');
     sort($t);
     return $t;
 }

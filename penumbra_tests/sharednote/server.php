@@ -185,7 +185,8 @@ function lift_tokens($src, $anchor, $whole) {
 $editBody = lift_tokens($mj, "if (\$action === 'edit') {", false);
 $addBody = lift_tokens($mj, "if (\$action === 'add') {", false);
 $fns = array();
-foreach (array('journalReportStateFlags', 'journalUpdateNoteText', 'journalDeleteSharedNote', 'journalSharedNoteOf', 'journalSharedConflict', 'journalSharedHasReplies') as $fn) {
+foreach (array('journalReportStateFlags', 'journalUpdateNoteText', 'journalDeleteSharedNote', 'journalSharedNoteOf', 'journalSharedConflict', 'journalSharedHasReplies',
+                   'journalNoteVisibleTo', 'journalFmtBytes') as $fn) {   // (2026-12-18, attsweep) every edit reads the thread; a file's size in mails
     $fns[$fn] = lift_tokens($mj, "function $fn(", true);
 }
 A('P-lifted', $editBody !== '' && $addBody !== '' && $fns['journalReportStateFlags'] !== '' && $fns['journalUpdateNoteText'] !== ''
@@ -225,6 +226,8 @@ function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, 'SELECT DISTINCT LOWER(CREATED_BY) AS CREATOR') !== false) return array(array('CREATOR' => 'pat'), array('CREATOR' => 'lee'));
     if (strpos($sql, 'COUNT(*) AS CNT FROM PENUMBRA_JOURNAL WHERE REPORT_ID') !== false) { if (!empty($GLOBALS['COUNT_OK'])) return array(array('CNT' => 0)); throw new Exception('REACHED_COUNT'); }
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL') !== false && strpos($sql, "SCOPE = 'row'") !== false) return $GLOBALS['EXPORT_NOTES'];
+    // (2026-12-18, attsweep #6) journalNoteVisibleTo reads the note's thread on every edit: the note alone (a public thread)
+    if (strpos($sql, 'MENTIONS, IS_PRIVATE FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND (ID = :root') !== false) return $GLOBALS['NOTE'] ? array($GLOBALS['NOTE']) : array();
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL_TOGGLE') !== false) return array();
     if (strpos($sql, 'FROM PENUMBRA_REPORTS') !== false) return array(array('ID' => 7));
     throw new Exception('unexpected SQL: ' . substr($sql, 0, 200));
@@ -232,7 +235,8 @@ function queryViaOci8($sql, $binds = array()) {
 function journalGetReport($conn, $id) { return array('ID' => 7, 'SHORT_ID' => 'rpt'); }
 function journalCallerCanView($r, $u, $o, $a) { return true; }
 function journalCallerCanReadJournal($r, $u, $a) { return true; }
-function journalHasAttachColumn() { return true; }
+function journalHasAttachColumn() { return true; } if (!function_exists('journalHasShaColumn')) { function journalHasShaColumn() { return false; } } if (!function_exists('journalShaSel')) { function journalShaSel() { return ''; } }   // (attsha 2026-12-18) no checksum column in the fakes
+if (!function_exists('journalFilesReady')) { function journalFilesReady() { return false; } }   // (jfiles) no file store here
 function journalHasParentColumn() { return true; }
 function utf8ize($x) { return $x; }
 function journalRowRefLine($scope, $t) { return 'ROW: ' . $t; }

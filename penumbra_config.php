@@ -257,4 +257,21 @@ return [
 		'db_backup'   => '01:30',   // every NC_REPORTING.PENUMBRA_* table -> D:\Utilities\PHP_penumbra\penumbra_backups (db_backup_job.php)
 	],
 	
+	// (2026-12-18, notecap) Reports allowed more journal notes than the usual 1,000 (manage_journal.php
+	// journalNoteCap, at most 20,000). acf-journal-trial: OCC's ACF comments imported as its rows' Shared notes.
+	'journal_note_caps' => [
+		'acf-journal-trial' => 10000,
+	],
+
+	// (2026-12-18, attsweep #20) Hosts a header-less request (a journal file link opened in a tab) may come back
+	// from: the app's own, the campus IdP (shib.ncsu.edu, 2026-07-19) and Microsoft's sign-in, as www3 moves to
+	// Entra ID - a re-sign-in there returns with it as the referer. db_connection.php penumbraCsrfGuard; the
+	// request's own host is always added. Replaces the built-in list, so the first three stay.
+	'csrf_allowed_hosts' => [
+		'www3.acs.ncsu.edu',
+		'oitras.oit.ncsu.edu',
+		'shib.ncsu.edu',
+		'login.microsoftonline.com',
+	],
+
 ];

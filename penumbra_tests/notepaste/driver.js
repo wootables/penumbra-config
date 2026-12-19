@@ -114,10 +114,10 @@
   // over 5 MB: the shared size check refuses it
   S.big = async function () {
     var p = parts(await openCard(K3));
-    paste(p.el, [file('image.png', 'image/png', 5 * 1024 * 1024 + 1)], null);
+    paste(p.el, [file('image.png', 'image/png', 25 * 1024 * 1024 + 1)], null);
     await sleep(100);
     var tb = p.sel.querySelector('.journal-attach-toobig');
-    rec('P-big', !picked(p) && !!tb && /too large \(max 5 MB\)/.test(tb.textContent) && txt(p) === '', p.sel.innerHTML);
+    rec('P-big', !picked(p) && !!tb && /too large \(max 25 MB\)/.test(tb.textContent) && txt(p) === '', p.sel.innerHTML);
   };
   // an SVG is no type a note carries (the drop's own rule)
   S.svg = async function () {

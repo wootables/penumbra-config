@@ -11,6 +11,8 @@
 //            without its summary, a new sort with a new layout, Undo to the grouping before
 //   paround  over a pivot: the warning, Undo draws the pivot again
 //   narrow   an 800px window: List refused
+//   arownum  (2026-12-18, grprownum) the '#' row-number column: not in main.js getColumnsForGrouping() (the search
+//            builder's list, then the table header's), describe() or the dialog's pickers; check() refuses it
 (function () {
     var SCN = window.__SCN;
     var R = { scn: SCN, chk: {}, info: {}, errors: [] };
@@ -273,6 +275,41 @@
         var r = await go(g.check({ levels: ['H_GROUP'], layout: 'list' })), d = await go(g.describe());
         var l = ((d && d.layouts) || []).filter(function (x) { return x.id === 'list'; })[0];
         set('narrowList', refused(r, /The list layout needs a window at least 900 pixels wide/) && !!l && l.ok === false, { r: r, l: l });
+    };
+
+    SC.arownum = async function () {
+        var g = G(), api = A(), sb = window._penumbraSearchBuilder;
+        function names(c) { return c ? [].concat(c.visible || [], c.hidden || [], c.nested || []).map(function (n) { return String((n && n.name) || n); }) : []; }
+        // the guard: the page has the column (main.js builds the header's '#' cell) and the builder lists it
+        var th = document.querySelector('#tableHeader th[data-colname="#"]');
+        var sbList = names(sb && typeof sb.getAvailableColumns === 'function' ? sb.getAvailableColumns() : null);
+        set('rnGuard', !!th && sbList.indexOf('#') >= 0 && sbList.indexOf('V_STATUS') >= 0, { th: !!th, sb: !!sb, sbList: sbList });
+        // main.js getColumnsForGrouping() as live pages read it (the builder there)
+        var c = names(api.columns());
+        set('rnSbCols', c.indexOf('#') < 0 && c.indexOf('V_STATUS') >= 0 && c.indexOf('H_GROUP') >= 0, c);
+        var d = await go(g.describe());
+        var dn = ((d && d.columns) || []).map(function (x) { return x.name; });
+        set('rnDescribe', !!d && d.ok === true && dn.indexOf('#') < 0 && dn.indexOf('V_STATUS') >= 0, dn);
+        var r1 = await go(g.check({ levels: ['#'] })), r2 = await go(g.check({ levels: ['H_GROUP', '#'] }));
+        var r3 = await go(g.check({ levels: ['H_GROUP'], summary: { type: 'count', field: '#' } }));
+        set('rnCheck', refused(r1, /^There is no column called # to group by\.$/) && refused(r2, /^There is no column called # to group by\.$/)
+            && refused(r3, /^There is no column called # to summarise\.$/), { r1: r1, r2: r2, r3: r3 });
+        // the fallback (no builder): the table header's list
+        var cf;
+        delete window._penumbraSearchBuilder;
+        try { cf = names(api.columns()); } finally { window._penumbraSearchBuilder = sb; }
+        set('rnFallback', cf.indexOf('#') < 0 && cf.indexOf('V_STATUS') >= 0 && cf.indexOf('H_GROUP') >= 0, cf);
+        // the dialog as the toolbar's Group button opens it: a level's picker and the summary's column picker
+        var btn = document.getElementById('groupTableBtn'), evs = btn ? ($._data(btn, 'events') || {}) : {};
+        var dbg = { btn: !!btn, bound: !!(evs.click && evs.click.length) };
+        $('#groupTableBtn').trigger('click');
+        await sleep(150);
+        var lv = $('#groupingColumnSelector .pcs-item').map(function () { return this.getAttribute('data-value'); }).get();
+        var ag = $('#groupAggColumn .pcs-item').map(function () { return this.getAttribute('data-value'); }).get();
+        var shown = $('#groupingLightbox').css('display') !== 'none';
+        $('#groupingLightbox').stop(true, true).hide();
+        set('rnDialog', shown && lv.indexOf('#') < 0 && ag.indexOf('#') < 0 && lv.indexOf('V_STATUS') >= 0 && ag.indexOf('V_STATUS') >= 0 && lv.indexOf('H_GROUP') >= 0,
+            { shown: shown, dbg: dbg, lv: lv, ag: ag });
     };
 
     (async function () {

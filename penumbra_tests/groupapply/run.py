@@ -6,6 +6,9 @@
 # (the List layout) and the pivot builder (pivmenu's mk_harness.lift_builder: Undo draws a replaced pivot again).
 # See driver.js. Headless Edge over CDP; stages into %TEMP%\pnb_ga_*; writes nothing to the webroot.
 #   py -3 run.py [--stage DIR] [--control] [--mutants | --mutant NAME] [--scn a,b]
+# (2026-12-18, grprownum) The page also loads js/search_builder.js after main.js, as index.php does (main.js
+# getColumnsForGrouping() reads the builder's list when it is there, the table header when not), and has the toolbar's
+# Group button (#groupTableBtn), which opens the real dialog. arownum: the '#' row-number column is in neither list.
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
@@ -17,10 +20,10 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_tiles.js',
-        'penumbra_colwidths.js', 'penumbra_presets.js', 'penumbra_grouplist.js']
+        'penumbra_colwidths.js', 'penumbra_presets.js', 'penumbra_grouplist.js', 'search_builder.js']
 # adesc / acheck / aapply start on the plain table; garound on the harness's grouping by H_GROUP (every level open);
 # paround on its saved pivot (H_GROUP > H_GROUP2 down, V_STATUS across, Sum of H_AMT); narrow in an 800px window
-SCN = ['adesc', 'acheck', 'aapply', 'garound', 'paround', 'narrow']
+SCN = ['adesc', 'acheck', 'aapply', 'garound', 'paround', 'narrow', 'arownum']
 CHK = {
     'adesc': ['lazyBefore', 'lazyAfter', 'descOk', 'descCols', 'descChoices', 'descSummaries', 'descLayouts', 'checkNoApply', 'currentNull'],
     'acheck': ['ckNotObj', 'ckUnknownKey', 'ckNoLevels', 'ckEmpty', 'ckTooMany', 'ckUnknownCol', 'ckDup', 'ckNestedDeep', 'ckNestedOuter', 'ckUnique',
@@ -34,11 +37,14 @@ CHK = {
     'garound': ['rtCurrent', 'rtSame', 'keepSummary', 'keepLevels', 'sortFallback', 'sortLayout', 'undoGroup'],
     'paround': ['pvWarn', 'pvGrouped', 'pvUndo'],
     'narrow': ['narrowList'],
+    # (grprownum) the '#' row-number column: never a level or a summary's column (the builder's list, the header's, the
+    # dialog's pickers, describe and check); rnGuard = the page has the column and the builder lists it (else nothing is proved)
+    'arownum': ['rnGuard', 'rnSbCols', 'rnDescribe', 'rnCheck', 'rnFallback', 'rnDialog'],
 }
 QS = {}
 STATIC = ['S-twin', 'S-asset', 'S-loader']
-# a new suite: every check is new (the control run on live, where none of it exists, must turn every one red)
-NEW = set(STATIC) | {'L-%s-%s' % (s, c) for s in CHK for c in CHK[s]}
+# (2026-12-18) grpapply is live (0245d81): its checks are old ones now. New: grprownum's (rnGuard holds on live too)
+NEW = {'L-arownum-' + c for c in ('rnSbCols', 'rnDescribe', 'rnCheck', 'rnFallback', 'rnDialog')}
 MUTANTS = {
     # the checks of a description, one by one
     'm-restrict': ([('main', "                    restricted: b.classList.contains('restrict-grouping'),", "                    restricted: false,")], ['L-acheck-ckRestricted'], ['acheck']),
@@ -80,6 +86,10 @@ MUTANTS = {
     'm-undopivot': ([('mod', ": ((st.pivot && P) ? { pivot: P.settings() } : {});", ": {};")], ['L-paround-pvUndo'], ['paround']),
     'm-remove': ([('main', "            remove: function () { removeGrouping(); }", "            remove: function () { }")], ['L-aapply-apUndo'], ['aapply']),
     'm-pvwarn': ([('mod', "        if (st.pivot) warn.push(", "        if (false) warn.push(")], ['L-paround-pvWarn'], ['paround']),
+    # (grprownum) the '#' row-number column back in the builder's list, then in the header's
+    'm-rownum-sb': ([('main', "            ['visible', 'hidden'].forEach(function (k) { result[k] = (result[k] || []).filter(function (n) { return String(n) !== '#'; }); });\n", "")],
+                    ['L-arownum-rnSbCols', 'L-arownum-rnDescribe', 'L-arownum-rnCheck', 'L-arownum-rnDialog'], ['arownum']),
+    'm-rownum-fb': ([('main', "            if (name === '#') return;   // (grprownum) the row-number column, as above\n", "")], ['L-arownum-rnFallback'], ['arownum']),
     # the twin, the loader, the asset line
     'm-twin': ([('mod', "    var NUMBER_TYPES = ['sum', 'avg', 'median', 'range', 'stddev'];", "    var NUMBER_TYPES = ['sum', 'avg', 'median', 'stddev'];")], ['S-twin'], []),
     'm-lazy': ([('main', "                    var src = (window.PENUMBRA_GROUPAPPLY_ASSETS && window.PENUMBRA_GROUPAPPLY_ASSETS.js) || 'js/penumbra_groupapply.js';",
@@ -185,6 +195,8 @@ def build_page(index_src):
         src = src.replace(old, new)
     rep('<table id="pivot-agg-table"><thead><tr><th class="pat-opt"></th></tr></thead><tbody id="pivot-agg-table-body"></tbody></table>\n',
         '<button id="pivotBtn" type="button">Pivot</button>\n'
+        # (grprownum) index.php's toolbar Group button: main.js opens the grouping dialog from it
+        + '<button id="groupTableBtn" type="button">Group</button>\n'
         # index.php's own way back to the table (a grouping over a pivot leaves it through this); not on the pvshade page
         + '<button id="exitPivotModeBtn" class="themed-link-button" style="display: none;">Restore Transaction List</button>\n'
         + pm.lift_builder(index_src) + '\n')
@@ -196,14 +208,16 @@ def build_page(index_src):
     rep('<script src="help_stub.js"></script>\n', '<script src="penumbra_tiles.js"></script>\n<script src="help_stub.js"></script>\n')
     # index.php's asset line, as the page gives it (S-asset checks the real one); the List layout after main.js, as
     # index.php's deferred scripts run
-    rep('<script src="main_hc.js"></script>\n', '<script>window.PENUMBRA_GROUPAPPLY_ASSETS = { js: "penumbra_groupapply.js?v=1" };</script>\n<script src="main_hc.js"></script>\n'
+    rep('<script src="main_hc.js"></script>\n', '<script>window.PENUMBRA_GROUPAPPLY_ASSETS = { js: "penumbra_groupapply.js?v=1" };</script>\n<script src="main_hc.js"></script>\n<script src="search_builder.js"></script>\n'
         + '<link rel="stylesheet" href="penumbra_grouplist.css">\n<script src="penumbra_grouplist.js"></script>\n')
     return src
 
 stage = tempfile.mkdtemp(prefix='pnb_ga_')
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in ('density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css'): shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
-open(os.path.join(stage, 'help_stub.js'), 'wb').write(b'window.__HELP_STUB = "";\n')
+# (grprownum) help_content.php's answer holds #searchHelpLightbox, as the real one does (colmenu's stub): an empty one
+# reads as a sign-in page, and handleSessionExpiredError fades the grouping dialog out as it opens
+open(os.path.join(stage, 'help_stub.js'), 'wb').write(b'window.__HELP_STUB = "<div id=\\"searchHelpLightbox\\"></div>";\n')
 shutil.copyfile(os.path.join(HERE, 'driver.js'), os.path.join(stage, 'driver.js'))
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p

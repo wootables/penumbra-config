@@ -55,10 +55,13 @@ if ($mode === 'r6') {
     // (2026-11-18, batch 5) the delete now asks whether the caller edits the report (a thread holding other people's
     // files) and reads the replies' attachment names: this fixture's caller is an editor, and it has no attachment column.
     if (!function_exists('journalCallerCanEditReport')) { function journalCallerCanEditReport() { return true; } }
-    if (!function_exists('journalHasAttachColumn')) { function journalHasAttachColumn() { return false; } }
+    if (!function_exists('journalHasAttachColumn')) { function journalHasAttachColumn() { return false; } } if (!function_exists('journalHasShaColumn')) { function journalHasShaColumn() { return false; } } if (!function_exists('journalShaSel')) { function journalShaSel() { return ''; } }   // (attsha 2026-12-18) no checksum column in the fakes
+if (!function_exists('journalFilesReady')) { function journalFilesReady() { return false; } }   // (jfiles) no file store here
     // (2026-11-30, grantfix6) the delete now asks whether the caller may read the journal (off for viewers): this
     // fixture's caller may.
     if (!function_exists('journalCallerCanReadJournal')) { function journalCallerCanReadJournal() { return true; } }
+    // (2026-12-18, attsweep #6) the delete reads the whole thread's privacy: this fixture's notes are all public.
+    if (!function_exists('journalNoteVisibleTo')) { function journalNoteVisibleTo() { return true; } }
     function journalGetReport($c, $id) { return array('ID' => $id, 'SHORT_ID' => 'fixture'); }
     function journalCallerCanView() { return true; }
     function utf8ize($x) { return $x; }
@@ -294,7 +297,8 @@ if ($mode === 'r3') {
         // (Round P, 2026-10-09: a filed thread's row named by its key's value; the line only to a mention who may view)
         "\$row_line = journalRowRefLine(\$scope, journalRowRefText(\$scope, \$refKey[0], \$ref_snap));",
         "                    \$authorized,\n                    \$authorized ? \$row_line : ''",
-        "journalSendReplyEmail(\$u, \$pName, \$currentUserKey, \$author_name, \$report, \$note_text, \$row_line",
+        // (2026-12-18, attsweep #11) the reply mail sends \$mail_text: the note's text with its "Attached:" line
+        "journalSendReplyEmail(\$u, \$pName, \$currentUserKey, \$author_name, \$report, \$mail_text, \$row_line",
     );
     $miss = array();
     foreach ($need as $n) { if (strpos($src, $n) === false) $miss[] = substr(str_replace("\n", ' ', $n), 0, 60); }

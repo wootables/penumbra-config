@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>snipbar</title>
+<script src="jquery-3.7.1.min.js"></script>
+<script src="codemirror.min.js"></script>
+<script>
+// snipbar suite (2026-12-18): the strip under the Custom Code box and Undo / Redo for the editor boxes. The REAL
+// js/penumbra_snipbar.js and CodeMirror, the strip's markup cut from index.php by run.py; main.js is played by HOOKS.
+var RESULTS = [], ERRORS = [], APPLIED = 0, LOADING = false;
+window.onerror = function (m) { ERRORS.push(String(m)); };
+function ok(name, cond, why) { RESULTS.push((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' -- ' + (why === undefined ? '' : String(why)).replace(/\s+/g, ' ').slice(0, 300))); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+</script>
+<script src="penumbra_snipbar.js"></script>
+<style>.snip-bar.snip-bar-sql .snip-only-code { display: none !important; } .snip-bar:not(.snip-bar-sql) .snip-only-sql { display: none !important; }</style>
+</head><body>
+<div id="editorTabs">
+  <div id="sql-editor-tab" class="ui-tabs-panel">
+/*STRIP*/
+  <textarea id="sqlQuery"></textarea></div>
+  <div id="report-options-tab" class="ui-tabs-panel" style="display:none"><textarea id="reportSnippet"></textarea></div>
+  <div id="view-options-tab" class="ui-tabs-panel" style="display:none"></div>
+</div>
+<pre id="out"></pre>
+<script>
+$(async function () {
+  try {
+    var B = window.PenumbraSnipBar;
+    ok('1 the module is there', !!B && typeof B.init === 'function');
+    function tab(id) { $('.ui-tabs-panel').hide(); $('#' + id).show(); $('#editorTabs').trigger('tabsactivate'); }
+    ok('1 there is one strip, and it starts in the SQL panel', $('.snip-bar').length === 1 && $('#sql-editor-tab > #snipBar').length === 1);
+    var KIDS = 'snipUndoBtn,snipRedoBtn,toolbar-divider,snipBarTag,formatQuery,snipCommentBtn,snipFindBtn,toolbar-divider,toggleWordWrapBtn,snipFoldBtn,snip-bar-grow,snipPos,toggleLimitBtn,executeQuery,snipBarStatus,snipLiveLabel,manualApplySnippetBtn,snipFind';
+    ok('1 it has Undo, Redo | Tag Generator, Format SQL, comment, find | wrap, fold, then the position, row limit, Run, status, switch, Apply and the find row',
+       $('#snipBar').children().map(function () { return this.id || this.className; }).get().join(',') === KIDS,
+       $('#snipBar').children().map(function () { return this.id || this.className; }).get().join(','));
+    ok('1 the strip is on TOP of the SQL box', $('#sqlQuery').prevAll('#snipBar').length === 1);
+    ok('1 the find row starts closed', $('#snipFind').prop('hidden') === true && !$('#snipFind').is(':visible'));
+    ok('1 the Tag Generator icon is in the strip, and can be reached by keyboard', $('#snipBarTag > #promptGeneratorIcon[role=button][tabindex=0]').length === 1 && !!$('#promptGeneratorIcon').attr('aria-label'));
+    ok('1 Undo and Redo are named buttons', ['#snipUndoBtn', '#snipRedoBtn'].every(function (s) { return !!$(s).attr('aria-label') && $(s).attr('type') === 'button'; }));
+    ok('1 the switch is a switch', $('#snipLiveChk.snip-switch[role=switch]').length === 1 && $('#snipLiveLabel').text().trim() === 'Apply as I type');
+    ok('1 the status, the switch and Apply are for Custom Code only', $('#snipBar .snip-only-code').map(function () { return this.id; }).get().join(',') === 'snipBarStatus,snipLiveLabel,manualApplySnippetBtn');
+    ok('1 Format SQL, the row limit and Run are for the SQL Editor only', $('#snipBar .snip-only-sql').map(function () { return this.id; }).get().join(',') === 'formatQuery,toggleLimitBtn,executeQuery');
+    ok('1 the toolbar above has no Undo / Redo of its own', !$('#sqlHistoryBtns, #sqlUndoBtn, #sqlRedoBtn').length);
+    var sql = CodeMirror.fromTextArea(document.getElementById('sqlQuery'), {}), code = CodeMirror.fromTextArea(document.getElementById('reportSnippet'), {});
+    // main.js's fold-all button in each box's gutter (addMasterFoldButton): it keeps the state
+    var FOLDS = { s: 0, c: 0 };
+    [[sql, 's'], [code, 'c']].forEach(function (p) {
+      var $f = $('<div class="gutter-fold-all-btn"></div>').data('state', 'unfolded').on('click', function () { FOLDS[p[1]]++; $(this).data('state', $(this).data('state') === 'folded' ? 'unfolded' : 'folded'); });
+      $(p[0].getWrapperElement()).append($f);
+    });
+    // a report is loaded: text set while loading
+    LOADING = true; sql.setValue('select 1 from dual'); code.setValue('count() rows'); LOADING = false;
+    ok('2 init', B.init({ sql: sql, code: code, isLoading: function () { return LOADING; }, apply: function () { APPLIED++; B.renderStart(); } }) === true);
+    LOADING = true; sql.setValue('select 2 from dual'); code.setValue('count() rows here'); LOADING = false;
+    ok('2 text loaded with a report is not a step', $('#snipUndoBtn').prop('disabled') && $('#snipRedoBtn').prop('disabled') && code.historySize().undo === 0 && sql.historySize().undo === 0, JSON.stringify(code.historySize()));
+    ok('2 under the SQL box: Undo, Redo and the Tag Generator show, the rest does not', $('#snipBar').hasClass('snip-bar-sql') && $('#snipUndoBtn').is(':visible') && $('#promptGeneratorIcon').is(':visible') && !$('#snipLiveLabel').is(':visible') && !$('#snipBarStatus').is(':visible') && !$('#manualApplySnippetBtn').is(':visible'));
+    ok('2 ...and Format SQL, the row limit and Run show', ['#formatQuery', '#toggleLimitBtn', '#executeQuery'].every(function (s) { return $(s).is(':visible'); }));
+    // the SQL box
+    sql.replaceRange(' where 1 = 1', { line: 0, ch: sql.getLine(0).length }, null, '+input');
+    ok('3 an edit in the SQL box turns Undo on', !$('#snipUndoBtn').prop('disabled') && $('#snipRedoBtn').prop('disabled'));
+    ok('3 ...with the box and the key in its tip', /SQL Editor \(Ctrl\+Z\)/.test($('#snipUndoBtn').attr('title')), $('#snipUndoBtn').attr('title'));
+    $('#snipUndoBtn').trigger('click');
+    ok('3 the button undoes there', sql.getValue() === 'select 2 from dual' && $('#snipUndoBtn').prop('disabled') && !$('#snipRedoBtn').prop('disabled'), sql.getValue());
+    $('#snipRedoBtn').trigger('click');
+    ok('3 Redo redoes', sql.getValue() === 'select 2 from dual where 1 = 1' && $('#snipRedoBtn').prop('disabled'));
+    // over to Custom Code: the same strip moves under that box
+    tab('report-options-tab');
+    ok('4 on the Custom Code tab the strip is on top of that box', $('.snip-bar').length === 1 && $('#report-options-tab > #snipBar').length === 1 && $('#reportSnippet').prevAll('#snipBar').length === 1);
+    ok('4 ...with the Tag Generator icon in that panel', $('#promptGeneratorIcon').closest('.ui-tabs-panel').attr('id') === 'report-options-tab');
+    ok('4 ...Format SQL, the row limit and Run hidden, but still in the page for code that clicks them', ['#formatQuery', '#toggleLimitBtn', '#executeQuery'].every(function (s) { return $(s).length === 1 && !$(s).is(':visible'); }));
+    ok('4 ...and the switch showing', !$('#snipBar').hasClass('snip-bar-sql') && $('#snipLiveLabel').is(':visible'));
+    ok('4 ...and Undo follows this box, which has no steps yet', $('#snipUndoBtn').prop('disabled') && $('#snipRedoBtn').prop('disabled'));
+    code.replaceRange(' and more', { line: 0, ch: code.getLine(0).length }, null, '+input');
+    ok('4 an edit turns Undo on, named for Custom Code', !$('#snipUndoBtn').prop('disabled') && /Custom Code \(Ctrl\+Z\)/.test($('#snipUndoBtn').attr('title')), $('#snipUndoBtn').attr('title'));
+    $('#snipUndoBtn').trigger('click');
+    ok('4 the button undoes here alone', code.getValue() === 'count() rows here' && sql.getValue() === 'select 2 from dual where 1 = 1' && !$('#snipRedoBtn').prop('disabled'), code.getValue());
+    $('#snipRedoBtn').trigger('click');
+    ok('4 Redo redoes', code.getValue() === 'count() rows here and more' && $('#snipRedoBtn').prop('disabled'), code.getValue());
+    // text replaced outside a load (an AI rewrite) is a step
+    code.setValue('rewritten');
+    ok('5 text replaced outside a load can be undone', !$('#snipUndoBtn').prop('disabled'));
+    $('#snipUndoBtn').trigger('click');
+    ok('5 ...back to what was there', code.getValue() === 'count() rows here and more', code.getValue());
+    // another tab and back
+    tab('view-options-tab');
+    ok('6 on another tab the strip stays where it was', $('#report-options-tab > #snipBar').length === 1);
+    tab('sql-editor-tab');
+    ok('6 back on the SQL tab it is under the SQL box, with that box\'s steps', $('#sql-editor-tab > #snipBar').length === 1 && $('#snipBar').hasClass('snip-bar-sql') && !$('#snipUndoBtn').prop('disabled') && /SQL Editor/.test($('#snipUndoBtn').attr('title')));
+    // ---- the cursor's place (snipbar4)
+    sql.setCursor({ line: 0, ch: 3 });
+    ok('30 the strip says where the cursor is', $('#snipPos').text() === 'Ln 1, Col 4', $('#snipPos').text());
+    sql.setValue('select a\n  from t\n  where x = 1'); sql.setSelection({ line: 0, ch: 0 }, { line: 1, ch: 3 });
+    ok('30 ...or how much is selected', $('#snipPos').text() === '2 lines, 12 characters selected', $('#snipPos').text());
+    sql.setSelection({ line: 0, ch: 0 }, { line: 0, ch: 6 });
+    ok('30 ...one line: characters only', $('#snipPos').text() === '6 characters selected', $('#snipPos').text());
+    // ---- comment / uncomment
+    sql.setSelection({ line: 1, ch: 0 }, { line: 2, ch: 4 });
+    $('#snipCommentBtn').trigger('click');
+    ok('31 comment puts -- at the lines\' common indent in SQL', sql.getValue() === 'select a\n  -- from t\n  -- where x = 1', JSON.stringify(sql.getValue()));
+    var u0 = sql.historySize().undo;
+    $('#snipCommentBtn').trigger('click');
+    ok('31 ...and the same button takes it off', sql.getValue() === 'select a\n  from t\n  where x = 1', JSON.stringify(sql.getValue()));
+    ok('31 ...each press is one step for Undo', sql.historySize().undo === u0 + 1, sql.historySize().undo - u0);
+    $('#snipCommentBtn').trigger('click'); $('#snipCommentBtn').trigger('click'); sql.undo();
+    ok('31 ...even pressed twice quickly: one Undo takes back only the last', sql.getValue() === 'select a\n  -- from t\n  -- where x = 1', JSON.stringify(sql.getValue()));
+    sql.undo();
+    sql.setSelection({ line: 0, ch: 0 }, { line: 2, ch: 0 });
+    $('#snipCommentBtn').trigger('click');
+    ok('31 a selection ending at the start of a line leaves that line alone', sql.getValue() === '-- select a\n--   from t\n  where x = 1', JSON.stringify(sql.getValue()));
+    sql.undo();
+    var ck = sql.state.keyMaps.filter(function (k) { return k['Ctrl-/']; })[0];
+    ok('31 Ctrl+/ and Cmd+/ are bound in both boxes', !!ck && !!ck['Cmd-/'] && code.state.keyMaps.some(function (k) { return k['Ctrl-/']; }));
+    // ---- fold all
+    $('#snipFoldBtn').trigger('click');
+    ok('32 fold all presses the box\'s own fold button', FOLDS.s === 1 && FOLDS.c === 0);
+    ok('32 ...and shows it is folded', $('#snipFoldBtn').hasClass('is-active') && $('#snipFoldBtn').attr('aria-pressed') === 'true' && /Unfold all/.test($('#snipFoldBtn').attr('title')));
+    var qk = sql.state.keyMaps.filter(function (k) { return k['Ctrl-Q']; })[0];
+    if (qk) { qk['Ctrl-Q'](sql); }
+    ok('32 Ctrl+Q does the same and the button follows', !!qk && FOLDS.s === 2 && !$('#snipFoldBtn').hasClass('is-active'));
+    // ---- find and replace
+    sql.setValue('select a, b\nfrom T\nwhere a = 1 and A = 2');
+    sql.setCursor({ line: 0, ch: 0 });
+    var fk = sql.state.keyMaps.filter(function (k) { return k['Ctrl-F']; })[0];
+    ok('33 Ctrl+F and Cmd+F are bound in both boxes', !!fk && !!fk['Cmd-F'] && code.state.keyMaps.some(function (k) { return k['Ctrl-F']; }));
+    if (fk) { fk['Ctrl-F'](sql); }
+    ok('33 Ctrl+F opens the find row with the cursor in it', !$('#snipFind').prop('hidden') && document.activeElement === $('#snipFindText')[0] && $('#snipFindBtn').attr('aria-expanded') === 'true');
+    $('#snipFindText').val('a').trigger('input');
+    var f = B._find();
+    ok('33 it counts every hit, case ignored', f.hits === 4 && $('#snipFindCount').text() === '1 of 4', JSON.stringify(f) + ' ' + $('#snipFindCount').text());
+    ok('33 ...and marks them in the box', $(sql.getWrapperElement()).find('.snip-find-hit').length >= 1 && $(sql.getWrapperElement()).find('.snip-find-cur').length === 1);
+    $('#snipFindNext').trigger('click');
+    ok('33 Next steps on', B._find().idx === 1 && $('#snipFindCount').text() === '2 of 4');
+    $('#snipFindPrev').trigger('click'); $('#snipFindPrev').trigger('click');
+    ok('33 Previous wraps round', B._find().idx === 3 && $('#snipFindCount').text() === '4 of 4');
+    $('#snipFindCase').trigger('click');
+    ok('33 Match case counts only the same case', B._find().hits === 3 && $('#snipFindCase').attr('aria-pressed') === 'true', JSON.stringify(B._find()));
+    $('#snipFindCase').trigger('click');
+    $('#snipFindText').val('zzz').trigger('input');
+    ok('33 nothing found says so, and the steps are off', $('#snipFindCount').text() === 'No results' && $('#snipFindCount').hasClass('is-none') && $('#snipFindNext').prop('disabled') && $('#snipReplAll').prop('disabled'));
+    $('#snipFindText').val('a = ').trigger('input');
+    $('#snipReplText').val('a <> ');
+    $('#snipReplOne').trigger('click');
+    ok('34 Replace changes the current result', sql.getValue() === 'select a, b\nfrom T\nwhere a <> 1 and A = 2', JSON.stringify(sql.getValue()));
+    $('#snipFindText').val('a').trigger('input'); $('#snipReplText').val('col');
+    var u1 = sql.historySize().undo;
+    $('#snipReplAll').trigger('click');
+    ok('34 All replaces every result', sql.getValue() === 'select col, b\nfrom T\nwhere col <> 1 colnd col = 2', JSON.stringify(sql.getValue()));
+    ok('34 ...says how many', $('#snipFindCount').text() === '4 replacements', $('#snipFindCount').text());
+    ok('34 ...and is one step for Undo', sql.historySize().undo === u1 + 1, sql.historySize().undo - u1);
+    sql.undo();
+    ok('34 Undo puts it all back', sql.getValue() === 'select a, b\nfrom T\nwhere a <> 1 and A = 2', JSON.stringify(sql.getValue()));
+    ok('35 the page can ask whether find is open', B.findOpen() === true);
+    $('#snipFindText').trigger($.Event('keydown', { key: 'Escape' }));
+    ok('35 Esc closes the find row and clears the marks', $('#snipFind').prop('hidden') && $(sql.getWrapperElement()).find('.snip-find-hit, .snip-find-cur').length === 0 && !B._find().open);
+    ok('35 ...and the cursor goes back to the box', document.activeElement === sql.getInputField());
+    ok('35 closeFind() says when there was nothing to close', B.findOpen() === false && B.closeFind() === false);
+    $('#snipFindBtn').trigger('click');
+    ok('35 the strip\'s Find button opens it too', !$('#snipFind').prop('hidden'));
+    tab('report-options-tab');
+    ok('35 on the other tab it searches that box (one a in its code)', B._find().open && $('#snipFindText').val() === 'a' && B._find().hits === 1);
+    $('#snipFindBtn').trigger('click');
+    ok('35 the button closes it again', $('#snipFind').prop('hidden') && $('#snipFindBtn').attr('aria-expanded') === 'false');
+    tab('report-options-tab');
+    // the switch, as the page decides
+    ok('7 nobody touched the switch', B.wantsLive() === null);
+    B.renderStart(); B.estimate(0, false);
+    ok('7 a light report: ticked, nothing said, no Apply', $('#snipLiveChk').prop('checked') && $('#snipBarStatus').text() === '' && !$('#manualApplySnippetBtn').is(':visible'));
+    B.renderStart(); B.estimate(2500, true);
+    ok('7 a heavy report: cleared by the page', !$('#snipLiveChk').prop('checked') && B.wantsLive() === null);
+    ok('7 ...says how long a redraw takes', $('#snipBarStatus').text() === 'About 2.5 s to redraw', $('#snipBarStatus').text());
+    ok('7 ...explains in the tip that text keeps updating', /vis\(\), format\(\) and rewrite\(\)/.test($('#snipBarStatus').attr('title')) && /keep updating/.test($('#snipBarStatus').attr('title')), $('#snipBarStatus').attr('title'));
+    ok('7 ...and offers Apply', $('#manualApplySnippetBtn').is(':visible') && $('#manualApplySnippetBtn').text() === 'Apply' && !$('#manualApplySnippetBtn').hasClass('is-waiting'));
+    B.blocked('Charts and formats wait for Apply', 'Large report (25,000 rows x 17 columns): ...');
+    ok('8 a redraw that left something out says so', $('#snipBarStatus').text() === 'Charts and formats wait for Apply' && $('#snipBarStatus').hasClass('is-waiting') && /25,000/.test($('#snipBarStatus').attr('title')));
+    ok('8 ...and Apply is the next thing to press', $('#manualApplySnippetBtn').hasClass('is-waiting'));
+    $('#manualApplySnippetBtn').text('Applying...').prop('disabled', true).trigger('click');   // main.js's own handler does the text
+    B.renderStart(); B.estimate(2500, true);
+    ok('8 after the redraw the note is gone and Apply is ready again', $('#snipBarStatus').text() === 'About 2.5 s to redraw' && !$('#manualApplySnippetBtn').prop('disabled') && $('#manualApplySnippetBtn').text() === 'Apply' && !$('#manualApplySnippetBtn').hasClass('is-waiting'), $('#manualApplySnippetBtn').text());
+    // ticked by hand on a heavy report
+    B.blocked('Charts and formats wait for Apply', 'x');
+    APPLIED = 0; $('#snipLiveChk').prop('checked', true).trigger('change');
+    ok('9 ticked by hand: the page is told', B.wantsLive() === true);
+    ok('9 ...what was waiting is applied at once', APPLIED === 1, APPLIED);
+    B.estimate(2500, true);
+    ok('9 ...it stays ticked on the heavy report', $('#snipLiveChk').prop('checked') && !$('#manualApplySnippetBtn').is(':visible'));
+    ok('9 ...and the strip says what every edit costs', $('#snipBarStatus').text() === 'About 2.5 s on every edit', $('#snipBarStatus').text());
+    // cleared by hand
+    $('#snipLiveChk').prop('checked', false).trigger('change');
+    ok('10 cleared by hand', B.wantsLive() === false && $('#manualApplySnippetBtn').is(':visible') && !$('#manualApplySnippetBtn').hasClass('is-waiting'));
+    B.held();
+    ok('10 an edit that was not redrawn is said', $('#snipBarStatus').text() === 'Changes not applied yet' && $('#manualApplySnippetBtn').hasClass('is-waiting'), $('#snipBarStatus').text());
+    B.renderStart();
+    ok('10 Apply clears it', $('#snipBarStatus').text() !== 'Changes not applied yet' && !$('#manualApplySnippetBtn').hasClass('is-waiting') && $('#manualApplySnippetBtn').is(':visible'));
+    // on a light report, cleared by hand
+    B.estimate(0, false);
+    ok('11 cleared by hand holds on a light report too', !$('#snipLiveChk').prop('checked') && B.wantsLive() === false && $('#manualApplySnippetBtn').is(':visible'));
+    // Ctrl+Enter
+    var clicks = 0; $(document).on('click.t', '#manualApplySnippetBtn', function () { clicks++; });
+    var km = code.state.keyMaps.filter(function (k) { return k['Ctrl-Enter']; })[0];
+    ok('12 Ctrl+Enter and Cmd+Enter are bound in the box', !!km && typeof km['Cmd-Enter'] === 'function');
+    if (km) { km['Ctrl-Enter'](code); }
+    ok('12 ...to Apply', clicks === 1, clicks);
+    // another report
+    B.held();
+    LOADING = true; code.setValue('another report'); LOADING = false;
+    ok('13 another report: the choice made by hand is forgotten', B.wantsLive() === null && $('#snipLiveChk').prop('checked') && $('#snipBarStatus').text() === '', JSON.stringify(B._state()));
+    ok('13 ...and its text is where the history starts', $('#snipUndoBtn').prop('disabled') && $('#snipRedoBtn').prop('disabled'));
+    B.estimate(700, false);
+    ok('14 under the limit nothing is said', $('#snipBarStatus').text() === '' && $('#snipLiveChk').prop('checked'));
+    B.blocked('Prompts are paused while editing', 'Interactive mode');
+    ok('14 a pause for prompts shows with Apply, the switch still ticked', $('#snipBarStatus').text() === 'Prompts are paused while editing' && $('#manualApplySnippetBtn').is(':visible') && $('#snipLiveChk').prop('checked'));
+    B.reset();
+    ok('15 reset', B.wantsLive() === null && $('#snipBarStatus').text() === '' && !$('#manualApplySnippetBtn').is(':visible'));
+  } catch (e) { RESULTS.push('FAIL threw ' + e.message); }
+  ok('no script errors', !ERRORS.length, ERRORS.join(' | '));
+  $('#out').text('RESULT>>' + RESULTS.join(' ;; ') + '<<FIN');
+});
+</script>
+</body></html>

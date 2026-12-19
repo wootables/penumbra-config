@@ -151,7 +151,8 @@ function queryViaOci8($sql, $binds = array()) {
 }
 function journalHasPrivateColumn() { return true; }
 function journalHasParentColumn() { return true; }
-function journalHasAttachColumn() { return true; }
+function journalHasAttachColumn() { return true; } if (!function_exists('journalHasShaColumn')) { function journalHasShaColumn() { return false; } } if (!function_exists('journalShaSel')) { function journalShaSel() { return ''; } }   // (attsha 2026-12-18) no checksum column in the fakes
+if (!function_exists('journalFilesReady')) { function journalFilesReady() { return false; } }   // (jfiles) no file store here
 function journalIsMissingTableError($m) { return false; }
 function utf8ize($x) { return $x; }
 function readClobViaOci8($t, $c, $k, $id) { return '{"encrypted":true,"content":""}'; }
@@ -217,7 +218,7 @@ foreach (array('journalNoteVisibleTo', 'journalTagNotesVisible', 'journalAllowed
                'journalDeleteSharedNote', 'journalReportJournalEnabled', 'journalTargetCanOpenJournal', 'journalCallerCanReadJournal', 'journalSharedNoteOf',
                // (2026-11-30, grantfix6 #20) the mention-mail budget the add / edit blocks ask before they mail; no
                // penumbraSessionStart here, so every mail is allowed (the helper's own no-session branch)
-               'journalMentionMailBudget', 'journalMentionMailTake') as $fn) fx_lift($mj, $fn);
+               'journalMentionMailBudget', 'journalMentionMailTake', 'journalNoteCap') as $fn) fx_lift($mj, $fn);   // (notecap 2026-12-18)
 if (!defined('JOURNAL_MENTION_MAILS_PER_HOUR')) define('JOURNAL_MENTION_MAILS_PER_HOUR', 60);
 
 $run = function ($action, $user, $admin, $body, $setup = array()) use ($mj) {

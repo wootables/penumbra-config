@@ -1,0 +1,301 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="penumbra_tiles.css"><link rel="stylesheet" href="penumbra_dashboard.css">
+</head><body class="pnb-dash theme-default">
+<div id="dashApp"><header class="dash-head" id="dashHead">
+  <a class="dash-brand" href="#"><span>Dashboards</span></a>
+  <div class="dash-head-title" id="dashHeadTitle"></div>
+  <div class="dash-head-actions" id="dashHeadActions"></div>
+</header><main id="dashMain" tabindex="-1"></main></div>
+<pre id="out">running</pre>
+<script src="jquery-3.7.1.min.js"></script>
+<script src="chart-4.5.1.min.js"></script>
+<script src="purify.min.js"></script>
+<script>
+// The 20 dashboard fixes of 2026-12-17, ignore-the-filter tiles, number formats, Recently deleted (dashtrio), one scenario a page load: dashtrio.html?sc=<name>. Results: "RESULT>>PASS x ;; FAIL y<<FIN".
+var SC = (/[?&]sc=([\w-]+)/.exec(location.search) || [])[1] || 'hold';
+var CALLS = [], ERRORS = [], RESULTS = [], CONFIRMS = [], ALERTS = [], CONFIRM_ANSWER = true, SAVES = [], PWNED = 0;
+window.onerror = function (m) { ERRORS.push(String(m)); };
+window.addEventListener('unhandledrejection', function (e) { ERRORS.push('rejection: ' + ((e.reason && e.reason.message) || JSON.stringify(e.reason))); });
+window.confirm = function (m) { CONFIRMS.push(m); return CONFIRM_ANSWER; };
+window.alert = function (m) { ALERTS.push(m); };
+Chart.defaults.animation = false;
+function ok(name, cond, why) { RESULTS.push((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' -- ' + (why === undefined ? '' : String(why)).replace(/\s+/g, ' ').slice(0, 300))); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+async function until(fn, ms) { var t = Date.now(); while (Date.now() - t < (ms || 3000)) { var v = fn(); if (v) { return v; } await wait(10); } return fn(); }
+function tile(id) { return $('#dashMain .dash-tile[data-tile-id="' + id + '"]'); }
+function body(id) { return tile(id).find('.dash-tile-body').text(); }
+function user(el, type) { $(el)[0].dispatchEvent(new Event(type, { bubbles: true })); }
+function setVal(sel, v) { $(sel).val(v); user(sel, 'input'); user(sel, 'change'); }
+function key(k, o) { var e = new KeyboardEvent('keydown', $.extend({ key: k, bubbles: true, cancelable: true }, o || {})); (document.activeElement || document.body).dispatchEvent(e); return e; }
+
+// ---- made-up reports
+var BIG = []; for (var i = 1; i <= 50; i++) { BIG.push({ NAME: 'n' + i, AMOUNT: String(i), COLLEGE: i % 2 ? 'Engineering' : 'Arts' }); }
+var GR = []; for (i = 1; i <= 30; i++) { GR.push({ G: 'g' + i, V: String(i) }); }
+var REPORTS = {
+  big: function () { return BIG; },
+  nocol: function () { return [{ X: '1' }, { X: '2' }, { X: '3' }]; },
+  groups: function () { return GR; },
+  cash: function () { return [{ WHO: 'ann', AMT: '1234567.5', PCT: '12.345', NOTE: 'n/a' }, { WHO: 'bo', AMT: '2500', PCT: '7', NOTE: '45000' }, { WHO: 'cy', AMT: '-3400000', PCT: '', NOTE: '12' }]; },
+  evil: function () { return [{ 'C@@HTML': '<b class="keepme">hi</b><img src="nope:x" onerror="window.parent.PWNED=1;window.PWNED=1">' }]; },
+  empty: function () { return { rows: [], columns: ['#', 'ALPHA', 'BETA'] }; },
+  other: function () { return [{ OTHER1: '1', OTHER2: 'x' }]; },
+  capped: function () { return BIG; },
+  money: function () { return [{ AMT: '$12,345,000.00' }, { AMT: '$(322.00)' }, { AMT: '$1,000.00' }]; },
+  dates: function () { return [{ D: '01/15/2026', O: '01-DEC-25' }, { D: '02/03/2024', O: '15-JAN-26' }, { D: '12/01/2025', O: '20-FEB-24' }]; },
+  two: function () { return BIG; }
+};
+var DELAY = {}, FAIL = {}, RUNNING = 0, MAXRUN = 0, PROMPT_CALLS = 0, TITLES = { big: 'Big title', two: 'Two title' };
+var SNAPS = [], SNAPDATA = {};
+function filtered(rows, q) {
+  // the server's routing, in small: a fragment on a column the rows lack is skipped and named
+  var skipped = [];
+  var own = /^(\w+)\s*=\s*(.+)$/.exec(String(q.search || ''));
+  if (own && rows.length && (own[1] in rows[0])) { rows = rows.filter(function (r) { return String(r[own[1]]) === own[2].replace(/^["']|["']$/g, ''); }); }
+  if (q.dsearch) {
+    JSON.parse(q.dsearch).f.forEach(function (f) {
+      var col = f[0], m = /^(\w+)\s*(?:=|contains)?\s*(.*)$/.exec(f[1]);
+      if (!col && m && m[2] && rows.length && (m[1] in rows[0])) { col = m[1]; }   // the engine reads the short form itself where the column is
+      if (col) {
+        if (rows.length && !(col in rows[0])) { skipped.push(col); return; }
+        var want = (m ? m[2] : '').replace(/^["']|["']$/g, '').toLowerCase();
+        rows = rows.filter(function (r) { return String(r[col]).toLowerCase().indexOf(want) > -1; });
+      } else { rows = rows.filter(function (r) { return Object.keys(r).some(function (k) { return String(r[k]).toLowerCase().indexOf(f[1].toLowerCase()) > -1; }); }); }
+    });
+  }
+  return { rows: rows, skipped: skipped };
+}
+$.getJSON = function (url, params) {
+  params = params || {};
+  var d = $.Deferred(), run = url === 'index.php';
+  CALLS.push({ url: url, q: params });
+  if (run) { RUNNING++; MAXRUN = Math.max(MAXRUN, RUNNING); }
+  setTimeout(function () {
+    if (run) { RUNNING--; }
+    if (run) {
+      if (FAIL[params.id]) { d.reject({ status: 500, responseJSON: { error: 'The report failed.' } }); return; }
+      var got = REPORTS[params.id] ? REPORTS[params.id](params) : null;
+      if (!got) { d.resolve({ error: 'Unknown report' }); return; }
+      var rows = got.rows || got, cols = got.columns || ['#'].concat(Object.keys(rows[0] || {})), out = { columns: cols };
+      var f = filtered(rows, params); rows = f.rows;
+      if (f.skipped.length) { out.search_skipped = f.skipped; }
+      if (params.limit && rows.length > params.limit) { out.total_rows = rows.length; rows = rows.slice(0, params.limit); }
+      if (params.id === 'capped') { out.row_limit = 200; }
+      out.data = rows; d.resolve(out);
+    } else if (url === 'manage_snapshots.php' && params.action === 'list') { d.resolve({ status: 'success', data: SNAPS.slice() });
+    } else if (url === 'manage_snapshots.php') { d.resolve({ status: 'success', data: { SNAP_DATA: JSON.stringify(SNAPDATA[params.snap_id]), CREATED_AT: (SNAPS.filter(function (s) { return s.ID === params.snap_id; })[0] || {}).CREATED_AT, BY_EDITOR: '1' } });
+    } else if (url === 'manage_dashboard.php' && params.action === 'report_prompts') { PROMPT_CALLS++; d.resolve({ status: 'success', title: TITLES[params.report_id] || '', data: params.report_id === 'big' ? [{ name: 'fy', type: 'text', label: 'Year', 'default': '2026', options: [] }] : (params.report_id === 'two' ? [{ name: 'from', type: 'text', label: 'From', 'default': '', options: [] }, { name: 'to', type: 'text', label: 'To', 'default': '', options: [] }] : []) });
+    } else if (url === 'manage_dashboard.php' && params.action === 'list') { d.resolve({ status: 'success', data: SC === 'home' ? [{ short_id: 'one', title: 'One', owner_id: 'tester', tags: [], can_edit: true }] : [] });
+    } else if (url === 'manage_dashboard.php' && params.action === 'deleted') { d.resolve({ status: 'success', data: DELETED });
+    } else if (url === 'manage_dashboard.php' && params.action === 'history') { d.resolve({ status: 'success', data: [{ ID: 5, AT_TXT: '2026-12-01 10:00', USER_ID: 'tester', TILES: 3, HAS_COPY: '1' }] });
+    } else { d.resolve({ status: 'success', data: [] }); }
+  }, (run ? DELAY[params.id] : 0) || 15);
+  return d.promise();
+};
+var SAVE_MS = 30, UNDEL = [], UNDEL_FAIL = '', GONE = [];
+var DELETED = [{ id: 7, dash: 'gone1', title: 'Gone <b>one</b>', owner_id: 'tester', at: '2026-12-10 09:00', by: 'tester', in_use: false },
+               { id: 5, dash: 'one', title: 'Old one', owner_id: 'tester', at: '2026-12-01 09:00', by: 'someone', in_use: true }];
+window.PENUMBRA_DASH_NAVIGATE = function (u) { GONE.push(String(u)); };
+$.ajax = function (o) {
+  var d = $.Deferred();
+  if (o && /action=save/.test(o.url)) { SAVES.push(JSON.parse(o.data)); setTimeout(function () { d.resolve({ status: 'success', tags: JSON.parse(o.data).tags, version: 'v' + SAVES.length }); }, SAVE_MS); }
+  else if (o && /action=undelete/.test(o.url)) { UNDEL.push(JSON.parse(o.data)); setTimeout(function () { if (UNDEL_FAIL) { d.reject({ responseJSON: { message: UNDEL_FAIL } }); } else { d.resolve({ status: 'success', short_id: 'gone1', tags_left: [] }); } }, 10); }
+  else { setTimeout(function () { d.resolve({ status: 'success' }); }, 10); }
+  return d.promise();
+};
+function runs(id) { return CALLS.filter(function (c) { return c.url === 'index.php' && (!id || c.q.id === id); }); }
+function loads() { return CALLS.filter(function (c) { return c.url === 'manage_snapshots.php' && c.q.action === 'load'; }); }
+
+// ---- the dashboards
+function st(id, rep, x) { return $.extend({ id: id, type: 'stat', report: rep, label: id, agg: 'count', format: 'number', w: 3, h: 2, source: 'live' }, x || {}); }
+var URLS = [];
+history.replaceState = function (a, b, u) { URLS.push(String(u)); };
+var TILES = {
+  hold: [st('a', 'big', { hold: true }), st('b', 'big'), st('c', 'big', { hold: true, search: 'COLLEGE = Engineering' })],
+  fmt: [{ id: 't', type: 'table', report: 'cash', label: 't', columns: ['WHO', 'AMT', 'PCT', 'NOTE'], formats: { AMT: 'compactcurrency', PCT: 'percent', NOTE: 'number' }, rows: 5, w: 6, h: 4, source: 'live' },
+        st('s', 'cash', { agg: 'sum', column: 'AMT', format: 'compactcurrency' }),
+        { id: 'c', type: 'chart', report: 'cash', label: 'c', chartType: 'bar', groupBy: 'WHO', valueAgg: 'sum', valueColumn: 'AMT', format: 'currency', w: 6, h: 4, source: 'live' },
+        { id: 'd', type: 'chart', report: 'cash', label: 'd', chartType: 'hbar', groupBy: 'WHO', valueAgg: 'sum', valueColumn: 'AMT', w: 6, h: 4, source: 'live' }],
+  home: [],
+  addr: [st('a', 'big')],
+  nodata: [{ id: 'c', type: 'chart', report: 'groups', label: 'c', chartType: 'bar', groupBy: 'G', valueAgg: 'count', w: 6, h: 4, source: 'live' }],
+  agg: [{ id: 'c', type: 'chart', report: 'groups', label: 'c', chartType: 'bar', groupBy: 'G', valueAgg: 'mode', valueColumn: 'V', w: 6, h: 4, source: 'live' },
+        { id: 'd', type: 'chart', report: 'groups', label: 'd', chartType: 'bar', groupBy: 'G', valueAgg: 'sum', valueColumn: 'V', w: 6, h: 4, source: 'live' }],
+  cols: [{ id: 't', type: 'table', report: 'big', label: 't', columns: ['NAME', 'AMOUNT'], rows: 5, w: 6, h: 4, source: 'live' }],
+  ctl: [{ id: 'k', type: 'controls', toggles: [{ label: 'Arts only', cond: 'COLLEGE = Arts' }], w: 12, h: 1 }, st('a', 'big')],
+  apply: [st('a', 'big'), { id: 't', type: 'table', report: 'big', label: 't', columns: ['NAME', 'AMOUNT'], rows: 5, w: 6, h: 4, source: 'live' }],
+  pills: [st('a', 'big')],
+  engine: [st('a', 'big')],
+  fit: [st('a', 'money', { agg: 'sum', column: 'AMT', format: 'currency', w: 2, h: 2 }), { id: 't', type: 'table', report: 'big', label: 't', columns: ['NAME', 'AMOUNT'], rows: 3, w: 4, h: 3, source: 'live' }],
+  dates: [{ id: 't', type: 'table', report: 'dates', label: 't', columns: ['D', 'O'], rows: 5, w: 6, h: 4, source: 'live' }],
+  snapkey: [st('a', 'snaprep', { source: 'snapshot', prompts: { FY: '2026' } }), st('b', 'snaprep', { source: 'snapshot', prompts: { FY: '2019' } })],
+  other: [{ id: 'c', type: 'chart', report: 'groups', label: 'c', chartType: 'bar', groupBy: 'G', valueAgg: 'count', w: 6, h: 4, source: 'live' }],
+  chips: [{ id: 'k', type: 'controls', strip: ['College|COLLEGE'], w: 12, h: 1 }, st('a', 'big')],
+  chipscap: [{ id: 'k', type: 'controls', strip: ['College|COLLEGE'], w: 12, h: 1 }, st('a', 'capped')],
+  chipsnap: [{ id: 'k', type: 'controls', strip: ['College|COLLEGE'], w: 12, h: 1 }, st('a', 'big'), st('s', 'big', { source: 'snapshot', prompts: {} })],
+  sso: [st('a', 'big')],
+  hist: [st('a', 'big')],
+  editor2: [st('a', 'big'), st('b', 'big', { label: '' })],
+  move: [st('a', 'big'), st('b', 'nocol'), st('c', 'groups'), st('d', 'other')],
+  pause: [st('a', 'big', { refreshSeconds: 60 })],
+  auth: [st('a', 'big'), st('b', 'nocol')],
+  html: [{ id: 'a', type: 'table', report: 'evil', label: 'a', columns: ['C@@HTML'], rows: 5, w: 6, h: 4, source: 'live' }],
+  lead: [st('a', 'big', { agg: 'sum', column: 'AMOUNT' }), st('b', 'nocol'), st('c', 'nocol', { agg: 'sum', column: 'X' })],
+  filter: [st('a', 'big')],
+  snap: [st('a', 'snaprep', { source: 'snapshot', prompts: { fy: '2026' } }), st('b', 'snaprep', { source: 'snapshot', prompts: { FY: '2031' } }), st('c', 'snaprep', { source: 'snapshot', prompts: {} })],
+  badges: [st('a', 'capped'), st('b', 'nocol'), st('c', 'big')],
+  editor: [st('a', 'big', { agg: 'sum', column: 'AMOUNT', prompts: { fy: '2026' } }), { id: 't', type: 'table', report: 'empty', label: 't', columns: ['ALPHA'], rows: 5, w: 6, h: 4, source: 'live' }, { id: 'e', type: 'embed', report: 'big', label: 'e', show: 'both', autoHeight: false, w: 6, h: 4 }],
+  save: [st('a', 'big')],
+  queue: [st('a', 'big'), st('b', 'nocol'), st('c', 'groups'), st('d', 'other'), st('e', 'evil'), st('f', 'capped')],
+  kiosk: [st('a', 'big')],
+  trend: [{ id: 'a', type: 'trend', report: 'snaprep', label: 'a', agg: 'sum', column: 'AMOUNT', points: 12, w: 6, h: 4 }],
+  sort: [{ id: 'a', type: 'table', report: 'big', label: 'a', columns: ['NAME', 'AMOUNT'], rows: 5, w: 6, h: 4, source: 'live' }],
+  gone: [{ id: 'a', type: 'table', report: 'big', label: 'a', columns: ['NAME', 'OLDCOL'], rows: 5, w: 6, h: 4, source: 'live' },
+         { id: 'b', type: 'table', report: 'big', label: 'b', columns: ['OLD1', 'OLD2'], rows: 5, w: 6, h: 4, source: 'live' },
+         { id: 'c', type: 'chart', report: 'groups', label: 'c', chartType: 'bar', groupBy: 'G', valueAgg: 'avg', valueColumn: 'V', topN: 5, w: 6, h: 4, source: 'live' },
+         { id: 'd', type: 'chart', report: 'groups', label: 'd', chartType: 'bar', groupBy: 'G', valueAgg: 'sum', valueColumn: 'V', topN: 5, w: 6, h: 4, source: 'live' }]
+};
+TILES.me = TILES.filter;
+SNAPS = [
+  { ID: 1, CREATED_AT: '2026-06-01 10:00:00', ROW_COUNT: 3, BY_EDITOR: '1', CREATED_BY: 'SCHEDULER', NOTES: 'Scheduled task #1', PROMPTS: [{ name: 'FY', value: '2026' }] },
+  { ID: 2, CREATED_AT: '2026-06-02 10:00:00', ROW_COUNT: 1, BY_EDITOR: '1', CREATED_BY: 'SCHEDULER', NOTES: 'Scheduled task #1', PROMPTS: [{ name: 'FY', value: '2026' }] },
+  { ID: 3, CREATED_AT: '2026-07-02 10:00:00', ROW_COUNT: 2, BY_EDITOR: '1', CREATED_BY: 'SCHEDULER', NOTES: 'Scheduled task #2', PROMPTS: [{ name: 'FY', value: '2019' }] }];
+SNAPDATA = { 1: [{ AMOUNT: '1' }, { AMOUNT: '2' }, { AMOUNT: '3' }], 2: [{ AMOUNT: '9' }], 3: [{ AMOUNT: '1' }, { AMOUNT: '1' }] };
+var found = true, state = { version: 2, gridUnits: 2, theme: 'theme-default', refreshSeconds: SC === 'kiosk' ? 60 : 0, tiles: TILES[SC] || TILES.filter };
+if (SC === 'chips') { state.filter = 'COLLEGE = Arts'; }
+if (SC === 'me') { state.filter = 'DEPT = me(dept) and NAME contains me(fname)'; }
+if (SC === 'down') { found = false; }
+if (SC === 'badlayout') { state = null; }
+const penumbra_dash_vars = {
+  currentUserKey: 'tester', isAdmin: true, canCreate: true, reportGrantPatterns: [],
+  shortId: SC === 'home' ? '' : 'demo', found: found, loadFailed: SC === 'down', canEdit: found,
+  urlSearchOverride: SC === 'lead' ? '?search=COLLEGE%20Arts' : (SC === 'snapkey' ? '?FY=2026' : (SC === 'addr' ? '?id=demo&noadm=1&asgrant&FY=2026&theme=x' : '')),
+  themes: [{ id: 'theme-default', name: 'Default' }],
+  shibboleth: { name: 'Ada', fname: 'Ada', lname: 'Lovelace', email: 'a@b', unity: 'alovela', ouc: '1', dept: 'Sponsored Programs and Regulatory Compliance' },
+  meta: found ? { short_id: 'demo', title: 'Demo', owner_id: SC === 'auth' ? 'someone' : 'tester', authorized: SC === 'auth' ? '' : (SC === 'pills' ? 'tester, ann.lee@ncsu.edu, bo.ray@ncsu.edu' : 'tester'), tags: [], version: 'v0' } : null,
+  state: state
+};
+</script>
+<script src="penumbra_tiles.js"></script>
+<script src="penumbra_people.js"></script>
+<script src="dash.js"></script>
+<script>
+async function filterTo(t) { $('#dashSearchInput').val(t); var e = $.Event('keydown'); e.key = 'Enter'; e.which = e.keyCode = 13; $('#dashSearchInput').trigger('input').trigger(e); $('#dashSearchInput').closest('form').trigger('submit'); }
+function fills(id) { return CALLS.filter(function (c) { return c.url === 'index.php' && c.q.id === id && +c.q.limit === 5000 && !c.q.search && !c.q.dsearch; }); }
+function inside(inner, outer) { var a = inner.getBoundingClientRect(), b = outer.getBoundingClientRect(); return a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5; }
+var T = {
+  hold: async function () {
+    function unsaved() { var e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }
+    function tl(id) { return penumbra_dash_vars.state.tiles.filter(function (x) { return x.id === id; })[0]; }
+    function num(id) { return $.trim(tile(id).find('.dash-stat-value').text()); }
+    await until(function () { return num('a') === '50' && num('b') === '50' && num('c') === '25'; }, 4000);
+    ok('1 with no filter on, nothing is marked', !$('.dash-nofilter-badge').length && !$.trim($('#dashFilterNote').text()), $('#dashFilterNote').text());
+    await filterTo('COLLEGE = Arts'); await until(function () { return num('b') === '25'; }, 4000); await wait(250);
+    ok('1 a filter narrows an ordinary tile', num('b') === '25', num('b'));
+    ok('1 ...and leaves a tile set to ignore it whole', num('a') === '50', num('a'));
+    ok('1 ...with that tile\'s own filter still applied', num('c') === '25' && runs('big').some(function (c) { return c.q.search === 'COLLEGE = Engineering' && !c.q.dsearch; }), num('c'));
+    ok('1 the tile was never read with the dashboard filter', runs('big').filter(function (c) { return /Arts/.test(c.q.dsearch || ''); }).length === 1, JSON.stringify(runs('big').map(function (c) { return [c.q.search, c.q.dsearch]; })));
+    ok('1 it is marked "not filtered"', tile('a').find('.dash-nofilter-badge').length === 1 && tile('c').find('.dash-nofilter-badge').length === 1 && !tile('b').find('.dash-nofilter-badge').length, $('.dash-nofilter-badge').length);
+    ok('1 ...with the reason on hover', /set to ignore the dashboard filter/.test(tile('a').find('.dash-nofilter-badge').attr('title') || ''), tile('a').find('.dash-nofilter-badge').attr('title'));
+    ok('1 ...and in the line under the filter box', /Not filtered: a \(it is set to ignore the dashboard filter\)/.test($('#dashFilterNote').text()), $('#dashFilterNote').text());
+    await filterTo(''); await until(function () { return num('b') === '50'; }, 4000); await wait(150);
+    ok('1 with the filter cleared the mark goes', !$('.dash-nofilter-badge').length, $('.dash-nofilter-badge').length);
+    $('#dashEditBtn').trigger('click'); await until(function () { return tile('a').find('.dash-tt-btn[data-act="edit"]').length; }, 1000);
+    tile('a').find('.dash-tt-btn[data-act="edit"]').trigger('click'); await until(function () { return $('#teHold').length; }, 2500); await wait(400);
+    ok('2 the editor shows the choice, ticked', $('#teHold').is(':checked'), $('#teHold').length);
+    $('#teApply')[0].dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#teApply').trigger('click'); await wait(150);
+    ok('2 Apply with nothing changed leaves the dashboard as saved', !$('#dashOverlay').length && !unsaved() && tl('a').hold === true, JSON.stringify(tl('a')));
+    tile('a').find('.dash-tt-btn[data-act="edit"]').trigger('click'); await until(function () { return $('#teHold').length; }, 2500); await wait(300);
+    $('#teHold')[0].dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#teHold').prop('checked', false); user('#teHold', 'change');
+    $('#teApply').trigger('click'); await wait(200);
+    ok('2 unticked, the key is gone from the tile', !('hold' in tl('a')) && unsaved(), JSON.stringify(tl('a')));
+    tile('b').find('.dash-tt-btn[data-act="edit"]').trigger('click'); await until(function () { return $('#teHold').length; }, 2500); await wait(300);
+    ok('2 an ordinary tile opens unticked', !$('#teHold').is(':checked'));
+    $('#teHold').prop('checked', true); user('#teHold', 'change'); $('#teApply').trigger('click'); await wait(200);
+    ok('2 ticked, it is saved on the tile', tl('b').hold === true, JSON.stringify(tl('b')));
+    $('#dashDoneBtn, #dashEditBtn').first().trigger('click'); await wait(200);
+    await filterTo('COLLEGE = Arts'); await until(function () { return num('a') === '25'; }, 4000); await wait(250);
+    ok('2 the two tiles have changed places', num('a') === '25' && num('b') === '50', num('a') + ' ' + num('b'));
+    var P = PenumbraTiles;
+    ok('3 the cleaner keeps the key as true or drops it', P.cleanSpec({ type: 'stat', agg: 'count', hold: 1 }).spec.hold === true && !('hold' in P.cleanSpec({ type: 'stat', agg: 'count', hold: 0 }).spec), '');
+  },
+  fmt: async function () {
+    function tl(id) { return penumbra_dash_vars.state.tiles.filter(function (x) { return x.id === id; })[0]; }
+    function cell(r, c) { return tile('t').find('tbody tr').eq(r).find('td').eq(c); }
+    await until(function () { return tile('t').find('tbody tr').length === 3 && window.Chart && Chart.getChart(tile('c').find('canvas')[0]) && Chart.getChart(tile('d').find('canvas')[0]); }, 5000); await wait(150);
+    ok('4 a short currency column', cell(0, 1).text() === '$1.2M' && cell(1, 1).text() === '$2,500' && cell(2, 1).text() === '-$3.4M', [cell(0, 1).text(), cell(1, 1).text(), cell(2, 1).text()].join(' | '));
+    ok('4 a percent column', cell(0, 2).text() === '12.3%' && cell(1, 2).text() === '7.0%', cell(0, 2).text() + ' | ' + cell(1, 2).text());
+    ok('4 an empty value stays empty, text stays text', cell(2, 2).text() === '' && cell(0, 3).text() === 'n/a' && !cell(0, 3).hasClass('dash-td-num'), cell(2, 2).text() + ' | ' + cell(0, 3).text());
+    ok('4 a number column', cell(1, 3).text() === '45,000', cell(1, 3).text());
+    ok('4 a column with no format is left alone', cell(0, 0).text() === 'ann' && !cell(0, 0).hasClass('dash-td-num'), cell(0, 0).text());
+    ok('4 formatted cells line up on the right, with their headings', getComputedStyle(cell(0, 1)[0]).textAlign === 'right' && tile('t').find('th[data-col="AMT"]').hasClass('dash-th-num') && !tile('t').find('th[data-col="WHO"]').hasClass('dash-th-num'), getComputedStyle(cell(0, 1)[0]).textAlign);
+    ok('4 the cell keeps what the report said', cell(0, 1).attr('data-val') === '1234567.5', cell(0, 1).attr('data-val'));
+    tile('t').find('th[data-col="AMT"] .dash-th-btn').trigger('click'); await wait(80);
+    ok('4 sorting uses the numbers, not the words', cell(0, 1).text() === '-$3.4M' && cell(2, 1).text() === '$1.2M', [cell(0, 1).text(), cell(1, 1).text(), cell(2, 1).text()].join(' | '));
+    ok('5 a stat can be written short', $.trim(tile('s').find('.dash-stat-value').text()) === '-$2.2M', tile('s').find('.dash-stat-value').text());
+    var cy = Chart.getChart(tile('c').find('canvas')[0]).options.scales.y.ticks.callback, dx = Chart.getChart(tile('d').find('canvas')[0]).options.scales.x.ticks.callback;
+    ok('6 a currency chart\'s axis is short, with the sign', cy(1500000) === '$1.5M' && cy(-250000) === '-$250K' && cy(500) === '$500' && cy(0) === '$0' && cy(12.5) === '$12.50', [cy(1500000), cy(-250000), cy(500)].join(' | '));
+    ok('6 a number chart\'s axis is short too', typeof dx === 'function' && dx(2500000) === '2.5M' && dx(12000) === '12K', typeof dx === 'function' ? dx(2500000) + ' | ' + dx(12000) : 'none');
+    ok('6 ...and small numbers are as before', String(dx.call({ chart: Chart.getChart(tile('d').find('canvas')[0]) }, 5, 0, [{ value: 0 }, { value: 5 }, { value: 10 }])) === '5', String(dx(5, 0, [{ value: 0 }, { value: 5 }, { value: 10 }])));
+    var tip = Chart.getChart(tile('c').find('canvas')[0]).options.plugins.tooltip, tipd = Chart.getChart(tile('d').find('canvas')[0]).options.plugins.tooltip;
+    ok('6 the hover text of a currency chart is money, written out', tip && tip.callbacks && tip.callbacks.label({ parsed: { x: 0, y: 1234567.5 }, dataset: { label: 'c' }, label: 'ann' }) === '$1,234,568', tip && tip.callbacks ? tip.callbacks.label({ parsed: { x: 0, y: 1234567.5 }, dataset: { label: 'c' }, label: 'ann' }) : 'none');
+    var P = PenumbraTiles;
+    ok('7 short numbers', P.fmtCompact(999949) === '999.9K' && P.fmtCompact(999950) === '1M' && P.fmtCompact(1500) === '1,500' && P.fmtCompact(-2500000, true) === '-$2.5M' && P.fmtCompact(1200000000) === '1.2B' && P.fmtCompact(10000) === '10K',
+       [P.fmtCompact(999949), P.fmtCompact(999950), P.fmtCompact(1500), P.fmtCompact(-2500000, true), P.fmtCompact(1200000000), P.fmtCompact(10000)].join(' | '));
+    var cs = P.cleanSpec({ type: 'table', columns: ['A', 'B'], formats: { A: 'currency', B: 'bogus', C: 'percent' } }).spec;
+    ok('7 the cleaner keeps the formats it knows', cs.formats && cs.formats.A === 'currency' && !('B' in cs.formats) && cs.formats.C === 'percent', JSON.stringify(cs.formats));
+    ok('7 ...and drops an empty or wrong list', !('formats' in P.cleanSpec({ type: 'table', columns: ['A'], formats: { A: 'bogus' } }).spec) && !('formats' in P.cleanSpec({ type: 'table', columns: ['A'], formats: ['currency'] }).spec), '');
+    // a click on a formatted cell filters by the report's value
+    tile('t').find('th[data-col="AMT"] .dash-th-btn').trigger('click'); tile('t').find('th[data-col="AMT"] .dash-th-btn').trigger('click'); await wait(80);
+    var $c = tile('t').find('td[data-col="AMT"]').filter(function () { return $(this).text() === '$1.2M'; });
+    $c.trigger('click'); await wait(300);
+    ok('8 a click on a formatted cell filters by the value under it', /1234567\\?\.5/.test($('#dashSearchInput').val()) && !/\$1\.2M/.test($('#dashSearchInput').val()), $('#dashSearchInput').val());
+    await filterTo(''); await wait(300);
+    // the editor
+    $('#dashEditBtn').trigger('click'); await until(function () { return tile('t').find('.dash-tt-btn[data-act="edit"]').length; }, 1000);
+    tile('t').find('.dash-tt-btn[data-act="edit"]').trigger('click'); await until(function () { return $('#teColFmts select').length === 4; }, 3000); await wait(400);
+    function sel(c) { return $('#teColFmts select').filter(function () { return $(this).attr('data-col') === c; }); }
+    ok('9 the editor lists a format for each ticked column', $('#teColFmts select').length === 4 && sel('AMT').val() === 'compactcurrency' && sel('PCT').val() === 'percent' && sel('WHO').val() === '', $('#teColFmts').text());
+    $('#teApply')[0].dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#teApply').trigger('click'); await wait(150);
+    ok('9 Apply with nothing changed keeps the formats', !$('#dashOverlay').length && JSON.stringify(tl('t').formats) === JSON.stringify({ AMT: 'compactcurrency', PCT: 'percent', NOTE: 'number' }), JSON.stringify(tl('t').formats));
+    tile('t').find('.dash-tt-btn[data-act="edit"]').trigger('click'); await until(function () { return $('#teColFmts select').length === 4; }, 3000); await wait(300);
+    sel('PCT').val(''); user(sel('PCT')[0], 'change'); sel('WHO').val('number'); user(sel('WHO')[0], 'change');
+    var $note = $('#teCols input').filter(function () { return this.value === 'NOTE'; }); $note.prop('checked', false); user($note[0], 'change'); await wait(50);
+    ok('9 an unticked column loses its list', $('#teColFmts select').length === 3 && !sel('NOTE').length && sel('WHO').val() === 'number', $('#teColFmts select').length);
+    $('#teApply').trigger('click'); await wait(250);
+    ok('9 the changed formats are saved on the tile', JSON.stringify(tl('t').formats) === JSON.stringify({ WHO: 'number', AMT: 'compactcurrency' }) || JSON.stringify(tl('t').formats) === JSON.stringify({ AMT: 'compactcurrency', WHO: 'number' }), JSON.stringify(tl('t')));
+    tile('c').find('.dash-tt-btn[data-act="edit"]').trigger('click'); await until(function () { return $('#teChartFormat').length; }, 3000); await wait(300);
+    ok('10 the chart editor shows its value format', $('#teChartFormat').val() === 'currency', $('#teChartFormat').val());
+    setVal('#teChartFormat', ''); $('#teApply').trigger('click'); await wait(250);
+    ok('10 back to number, the key is gone', !('format' in tl('c')), JSON.stringify(tl('c')));
+    tile('s').find('.dash-tt-btn[data-act="edit"]').trigger('click'); await until(function () { return $('#teFormat').length; }, 3000); await wait(300);
+    ok('10 the stat editor offers the short formats in words', $('#teFormat').val() === 'compactcurrency' && /short currency \(\$1\.2M\)/.test($('#teFormat option:selected').text()) && $('#teFormat option[value="compact"]').length === 1, $('#teFormat option:selected').text());
+  },
+  home: async function () {
+    await until(function () { return $('#dashDeletedBtn').length; }, 3000);
+    ok('11 the dashboards page has a Recently deleted link', $('#dashDeletedBtn').is('button') && /Recently deleted/.test($('#dashDeletedBtn').text()), $('#dashMain').text().slice(-80));
+    $('#dashDeletedBtn').trigger('click'); await until(function () { return $('#dsHistoryBox .ds-del-restore').length; }, 2000);
+    var $b = $('#dsHistoryBox');
+    ok('11 it opens a list, as a dialog', $b.attr('role') === 'dialog' && $b.find('tbody tr').length === 2, $b.text().slice(0, 200));
+    ok('11 a title is shown as text', $b.find('tbody tr').first().find('b').length === 0 && /Gone <b>one<\/b>/.test($b.find('tbody tr').first().text()), $b.find('tbody tr').first().html());
+    ok('11 each row says who deleted it and when', /2026-12-10 09:00/.test($b.find('tbody tr').first().text()) && /by tester/.test($b.find('tbody tr').first().text()), $b.find('tbody tr').first().text());
+    ok('11 a dashboard whose ID is taken again has no button, and says why', $b.find('.ds-del-restore').length === 1 && /ID in use again/.test($b.find('tbody tr').eq(1).text()), $b.find('tbody tr').eq(1).text());
+    UNDEL_FAIL = 'Not restored: a dashboard with the ID gone1 exists now.'; ALERTS = [];
+    $b.find('.ds-del-restore').trigger('click'); await wait(120);
+    ok('12 a refusal is said in the server\'s words, and the button comes back', ALERTS.length === 1 && /exists now/.test(ALERTS[0]) && !$b.find('.ds-del-restore').prop('disabled') && !GONE.length, ALERTS.join());
+    UNDEL_FAIL = ''; ALERTS = [];
+    $b.find('.ds-del-restore').trigger('click'); await wait(120);
+    ok('12 Restore asks the server for that copy', UNDEL.length === 2 && String(UNDEL[1].audit_id) === '7', JSON.stringify(UNDEL));
+    ok('12 ...and opens the dashboard', GONE.length === 1 && GONE[0] === 'dashboard.php?id=gone1' && !ALERTS.length, GONE.join());
+    var ev = $.Event('keydown'); ev.keyCode = 27; $b.trigger(ev); await wait(50);
+    ok('12 Escape closes the list', !$('#dsHistoryBox').length, $('#dsHistoryBox').length);
+  }
+};
+$(function () {
+  setTimeout(async function () {
+    try { await T[SC](); } catch (e) { RESULTS.push('FAIL ' + SC + ' threw ' + e.message); }
+    ok(SC + ' no script errors', !ERRORS.length, ERRORS.join(' | '));
+    $('#out').text('RESULT>>' + RESULTS.join(' ;; ') + '<<FIN');
+  }, 30);
+});
+</script>
+</body></html>

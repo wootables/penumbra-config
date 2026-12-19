@@ -80,7 +80,8 @@ function queryViaOci8($sql, $binds = array()) {
 }
 function journalHasPrivateColumn() { return $GLOBALS['PRIVCOL']; }
 function journalHasParentColumn() { return true; }
-function journalHasAttachColumn() { return true; }
+function journalHasAttachColumn() { return true; } if (!function_exists('journalHasShaColumn')) { function journalHasShaColumn() { return false; } } if (!function_exists('journalShaSel')) { function journalShaSel() { return ''; } }   // (attsha 2026-12-18) no checksum column in the fakes
+if (!function_exists('journalFilesReady')) { function journalFilesReady() { return false; } }   // (jfiles) no file store here
 function journalIsMissingTableError($m) { return false; }
 function utf8ize($x) { return $x; }
 function readClobViaOci8($t, $c, $k, $id) { return '{}'; }

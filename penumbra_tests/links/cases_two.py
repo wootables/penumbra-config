@@ -221,7 +221,9 @@ case('g2-local', 'id=lrfix&snap=local%7C1700000000000&download=csv', [('said', N
 case('g2-local-bad', 'id=lrfix&snap=local%7Cx&download=csv', [('said', N, None, nofile(r'The link does not say which snapshot it means\.'))], snaps=SNAPS)
 case('g2-500', 'id=lrfix&snap=5&download=csv', [('said', N, None, nofile(r'Server error\.', True)), ('ways', N, WAYS, ['?id=lrfix&download=csv', '#', '?id=lrfix'])], snaps=SNAPS)
 case('g2-unread', 'id=lrfix&snap=4&download=csv', [('said', N, None, nofile(r'Its data could not be shown\.'))], snaps={'4': {'js': 'return R.slice(0, 5)', 'raw': '[{"rowData": 5}]', 'at': '2026-11-02 10:00:00'}})
-case('g2-broken', 'id=lrfix&snap=4&download=csv', [('said', N, None, nofile(r'Its data could not be read\.'))], snaps={'4': {'js': 'return R.slice(0, 5)', 'raw': '[{"rowData": ', 'at': '2026-11-02 10:00:00'}})
+# (2026-12-18) a plain list of rows goes to the view as the text it came as (snaplazy): broken, the view says so; a wrapped one is read first
+case('g2-broken', 'id=lrfix&snap=4&download=csv', [('said', N, None, nofile(r'Its data could not be shown\.'))], snaps={'4': {'js': 'return R.slice(0, 5)', 'raw': '[{"rowData": ', 'at': '2026-11-02 10:00:00'}})
+case('g2-broken-meta', 'id=lrfix&snap=4&download=csv', [('said', N, None, nofile(r'Its data could not be read\.'))], snaps={'4': {'js': 'return R.slice(0, 5)', 'raw': '{"_meta": {"cols": ["V_ID"]}, "rows": [{"rowData": ', 'at': '2026-11-02 10:00:00'}})
 case('g2-refused', 'id=lrfix&snap=4&download=csv', [('said', N, None, nofile(r'You cannot open this snapshot\.'))], snaps={'4': {'js': 'return R.slice(0, 5)', 'refuse': 'You cannot open this snapshot.', 'at': '2026-11-02 10:00:00'}})
 # the rest of the link goes with today's rows
 case('g2-rest', 'id=lrfix&snap=99&search=V_STATUS%20%3D%20//Open//&sort=V_NAME&download=xls%7Cinclude', [('ways', N, WAYS, ['?id=lrfix&search=V_STATUS%20%3D%20%2F%2FOpen%2F%2F&sort=V_NAME&download=xls%7Cinclude', '?id=lrfix&search=V_STATUS%20%3D%20%2F%2FOpen%2F%2F&sort=V_NAME'])], snaps=SNAPS)

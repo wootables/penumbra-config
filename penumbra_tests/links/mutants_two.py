@@ -306,6 +306,12 @@ m('y4-kiosk-take', 'y3-kiosk.b', (DA, "ASKS = r.asks || (_hopAsks && _hopAsks.as
 m('y4-kiosk-kept', 'y3-kiosk-round.used', (DA, "ASKS = r.asks || (_hopAsks && _hopAsks.asks) || {};", "ASKS = r.asks || {};"))
 m('y4-srv-may', 'server: asks: not for this reader', (AU, "if (!$isAdmin && !penumbraIsReportOwner($r['OWNER_ID'], $userKey) && !penumbraReportGrantMatches($grants, $sid)\n                &&", "if (false && !penumbraIsReportOwner($r['OWNER_ID'], $userKey) && !penumbraReportGrantMatches($grants, $sid)\n                &&"))
 m('y4-srv-code', 'server: asks: custom code', (AU, "foreach ($m as $g) {\n                $n = trim(end($g));", "foreach (array() as $g) {\n                $n = trim(end($g));"))
+# (2026-12-18, dashplus) what a Controls tile's question box needs: the kind, the fixed choices, where a list comes from
+m('y4-srv-kind', 'server: asks: the questions, server: asks: custom code, server: asks: ...for its owner, server: asks: ...for an administrator, server: asks: ...with a grant, server: asks: for a question box', (AU, "+ ((isset($p['type']) && $p['type'] !== '') ? array('t' => strtolower($p['type'])) : array())", "+ array()"))
+m('y4-srv-kind-case', 'server: asks: for a question box', (AU, "array('t' => strtolower($p['type']))", "array('t' => $p['type'])"))
+m('y4-srv-choices', 'server: asks: the questions, server: asks: for a question box', (AU, "+ ((isset($p['options']) && $p['options'] !== '' && strlen($p['options']) <= 2000) ? array('o' => $p['options']) : array())", "+ array()"))
+m('y4-srv-list', 'server: asks: for a question box', (AU, "+ ((isset($p['autofill']) && $p['autofill'] !== '' && strlen($p['autofill']) <= 2000) ? array('af' => $p['autofill']) : array());", "+ array();"))
+m('y4-srv-long', 'server: asks: for a question box', (AU, " && strlen($p['options']) <= 2000)", ")"), (AU, " && strlen($p['autofill']) <= 2000)", ")"))
 m('y4-srv-quiet', 'server: quiet names: QUIET', (DA, "var LINK_QUIET = /^(?:_|cb|scn|", "var LINK_QUIET = /^(?:_|cb|"))
 
 # ---- 18. the live link of a scheduled mail -----------------------------------------------------------------------------------------------------------------------
@@ -323,7 +329,8 @@ m('t4-address', 'server: mail: the address', (RU, "$liveReportQs = $liveReportQs
 
 # ---- the ways added on 2026-12-08, late ------------------------------------------------------------------------------------------------------------------
 m('g3-refused', 'g2-refused.said', ("if (_pnbDlNoSnap(snapWhy(String(response.message || 'Snapshot not found.')))) return;", ""))
-m('g3-broken', 'g2-broken.said', ("if (_pnbDlNoSnap('Its data could not be read.')) return;", ""))
+m('g3-broken', 'g2-broken.said', ("if (!_pnbDlNoSnap('Its data could not be shown.')) setTimeout(", "setTimeout("))   # (2026-12-18) snaplazy: a plain list fails in the view
+m('g3-broken-meta', 'g2-broken-meta.said', ("if (_pnbDlNoSnap('Its data could not be read.')) return;", ""))
 m('g3-shown', 'g2-unread.said', ("if (!_pnbDlNoSnap('Its data could not be shown.')) setTimeout(", "setTimeout("))
 m('o4-height-button', 'o3-height-button.after a run', ("_pnbLsSet('penumbra_pref_rowExpand', JSON.stringify(_rep));   // (viewstrict) a visit: this visit only\n                        }\n                        _pnbRowHeightPicked();", "_pnbLsSet('penumbra_pref_rowExpand', JSON.stringify(_rep));   // (viewstrict) a visit: this visit only\n                        }\n"))
 m('o4-height-chip', 'o3-height-chip.not kept', ("if (uo && new URLSearchParams(window.location.search).has(uo)) return false;", ""))

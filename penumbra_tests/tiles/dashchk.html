@@ -275,7 +275,7 @@ setTimeout(function () {
     ok('open-link carries the via attribution', (tile('t10').find('.dash-tile-open').attr('href') || '').indexOf('via=dashboard%20demo') > -1,
        tile('t10').find('.dash-tile-open').attr('href'));
     ok('embed src omits theme for theme-default', isrc.indexOf('&theme=') === -1, isrc);
-    ok('embed loads lazily', $ifr.attr('loading') === 'lazy');
+    ok('embed near the screen loads when its turn comes (dashdrill 2026-12-18: eager then, lazy when far away)', $ifr.attr('loading') === 'eager' || $ifr.attr('loading') === 'lazy');
     ok('embed badge shown', tile('t10').find('.dash-src-badge').text() === 'embedded');
     // The fixture state carries no rowH, so it is a pre-2026-09-05 layout in 150px
     // rows: normalizeGridUnits doubles every h on load (h:4 -> span 8, h:1 -> span 2).

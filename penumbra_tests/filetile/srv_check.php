@@ -141,6 +141,6 @@ if (isset($argv[3]) && is_file($argv[3])) {
 ok('file_rows checks the dashboard\'s readers by the SAVED layout', strpos($src, 'dashCanView($dfRow, $currentUserKey, $isAdmin, $user_ouc, $userGrants)') !== false && strpos($src, '$dfMay = in_array($dfId, dashFileIds($dfState), true);') !== false);
 ok('...and refuses before it says whether the file exists', strpos($src, "if (!\$dfMay) { dashFileFail(403") < strpos($src, "if (!\$dfImp) { dashFileFail(404") && strpos($src, "if (!\$dfMay) { dashFileFail(403") !== false);
 ok('an upload needs the right to create an import', strpos($src, "if (!\$isAdmin && penumbraImportGrantScope(\$userGrants) !== '*') {") !== false);
-ok('both saves pass the gate', substr_count($src, '$dashFileNo = dashFileRefused($decoded,') === 2 && substr_count($src, "'file_refused' => true") === 3);   // the two saves, and a restore (filetile3)
+ok('both saves pass the gate', substr_count($src, '$dashFileNo = dashFileRefused($decoded,') === 2 && substr_count($src, "'file_refused' => true") === 4);   // the two saves, a restore (filetile3), and putting a deleted dashboard back (dashundel)
 fwrite(STDERR, "srv: $n checks, $bad failed\n");
 exit($bad ? 1 : 0);

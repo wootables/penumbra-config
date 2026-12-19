@@ -110,5 +110,6 @@ rec('S-one-binds', $one && strpos($one, '" . journalRowNotesWhere() . " AND SCOP
     'the key and the scope are bound, never spliced');
 $sel = 'SELECT ID, SCOPE, ROW_KEY, NOTE_TEXT, MENTIONS, CREATED_BY, AUTHOR_NAME" . $attachSel . $parentSel . "';
 rec('S-one-order', $one && $rn && substr_count($one, 'ORDER BY CREATED_AT ASC, ID ASC') === 1 && substr_count($rn, 'ORDER BY CREATED_AT ASC, ID ASC') === 1
-    && strpos($one, $sel) !== false && strpos($rn, $sel) !== false,
+    // (2026-12-18, notefast) row_notes reads NOTE_TEXT through journalClobSel (inline up to 1,000 characters): the same column
+    && strpos($one, $sel) !== false && (strpos($rn, $sel) !== false || strpos($rn, str_replace(' NOTE_TEXT,', ' " . journalClobSel(\'NOTE_TEXT\') . ",', $sel)) !== false),
     'row_notes_one reads row_notes\' columns in row_notes\' order');

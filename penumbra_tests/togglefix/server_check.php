@@ -142,7 +142,8 @@ function queryViaOci8($sql, $binds = array()) {
 // Round P (2026-10-09): the streamed read (db_connection.php's queryViaOci8Each), through the fake above.
 function queryViaOci8Each($sql, $binds, $cb) { foreach ((array)queryViaOci8($sql, $binds) as $r) $cb($r); }
 function penumbraIsReportOwner($owner, $uid) { return strcasecmp(trim((string)$owner), trim((string)$uid)) === 0; }
-function journalHasAttachColumn() { return true; }
+function journalHasAttachColumn() { return true; } if (!function_exists('journalHasShaColumn')) { function journalHasShaColumn() { return false; } } if (!function_exists('journalShaSel')) { function journalShaSel() { return ''; } }   // (attsha 2026-12-18) no checksum column in the fakes
+if (!function_exists('journalFilesReady')) { function journalFilesReady() { return false; } }   // (jfiles) no file store here
 function journalHasParentColumn() { return true; }
 function journalSanitizeToggleKey($k) { return preg_replace('/[^a-z0-9_\-]/', '', strtolower((string)$k)); }
 function utf8ize($x) { return $x; }
@@ -251,6 +252,9 @@ foreach ($READS as $act) {
         $lifted[$act] = true;
     } catch (Throwable $e) { $lifted[$act] = 'parse: ' . $e->getMessage(); }
 }
+// (2026-12-18, attsweep) the attachment read answers a refusal through journalAttachCard (errtheme) and audits it
+// (journalFileAudit): lifted here, before the gate runs it
+foreach (array('journalAttachCard', 'journalFileAudit', 'journalFmtBytes') as $fn0) { if (!function_exists($fn0)) defineLifted($mj, $fn0); }
 function runRead($act, $sid, $uid, $admin) {
     $GLOBALS['QLOG'] = array();
     $_GET = array('action' => $act, 'report_id' => $sid, 'row_key' => 'k1', 'toggle_key' => 'done', 'note_id' => '55');
@@ -1519,6 +1523,17 @@ function nQuery($sql, $binds) {
         return $out;
     }
     $NT = $GLOBALS['NT']; $NN = $GLOBALS['NN'];
+    // (2026-12-18, attsweep #6) journalNoteVisibleTo: the note's thread (its root and the root's replies)
+    if (strpos($s, 'MENTIONS, IS_PRIVATE FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND (ID = :root') !== false) {
+        $out = array(); $root = (int)$b[':root'];
+        foreach ($NN as $r) {
+            if ((int)$r['REPORT_ID'] !== $rid) continue;
+            $pid = isset($r['PARENT_ID']) ? $r['PARENT_ID'] : null;
+            if ((int)$r['ID'] === $root || ($pid !== null && $pid !== '' && (int)$pid === $root))
+                $out[] = $r + array('PARENT_ID' => null, 'MENTIONS' => null, 'IS_PRIVATE' => 0);
+        }
+        return $out;
+    }
     if (strpos($s, 'FROM PENUMBRA_REPORTS WHERE TRIM(SHORT_ID)') !== false) {
         $m = $GLOBALS['RID_BY_SID'];
         return isset($m[trim((string)$b[':sid'])]) ? array(array('ID' => $m[trim((string)$b[':sid'])])) : array();
@@ -1748,9 +1763,16 @@ foreach (array('journalReportStateFlags', 'journalReportJournalEnabled', 'journa
                'journalRowNotesWhere', 'journalRowNotesVersion',
                // (2026-11-30, grantfix6 #20) the mention-mail budget the add / edit paths ask before they mail (a build
                // before it has neither; no penumbraSessionStart here, so the helper's no-session branch allows every mail)
-               'journalMentionMailBudget', 'journalMentionMailTake') as $fn) {
+               'journalMentionMailBudget', 'journalMentionMailTake',
+               // (2026-12-18, attsweep) the per-report note cap (notecap), the file's refusal card (errtheme), its audit and
+               // size line, and the thread read every delete / edit / file open makes (journalNoteVisibleTo)
+               'journalNoteCap', 'journalAttachCard', 'journalFileAudit', 'journalFmtBytes', 'journalNoteVisibleTo') as $fn) {
     if (!function_exists($fn)) defineLifted($mj, $fn);
 }
+// (2026-12-18, notefast) row_notes / list read a CLOB inline up to 1,000 characters (journalClobSel) and the long ones after
+// (journalFillLongClobs): a speed-up only, so this fake reads the column whole, as before
+if (!function_exists('journalClobSel')) { function journalClobSel($c) { return $c; } }
+if (!function_exists('journalFillLongClobs')) { function journalFillLongClobs($rows, $cols) { return $rows; } }
 if (preg_match_all("/define\('(JOURNAL_[A-Z_]+)', (\d+)\);/", $mj, $capM, PREG_SET_ORDER)) {
     foreach ($capM as $cm) if (!defined($cm[1])) define($cm[1], (int)$cm[2]);
 }

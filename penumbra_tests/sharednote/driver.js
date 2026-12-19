@@ -182,7 +182,7 @@
         'no note yet: the first file IS the note, the second answers it: ' + JSON.stringify(ps.map(function (x) { return [x.action, x.parent_id || '', x.attachment ? x.attachment.name : '']; })));
     await until(function () { return setNames().length === 2; }, 2000);
     rec('H-set', JSON.stringify(setNames()) === '["scan1.pdf","scan2.pdf x"]' && !box().querySelector('.pnb-sharednote-text'), 'no text; the note\'s own file stays with the note: ' + JSON.stringify(setNames()));
-    rec('H-cell', preview(ek) === '[file: scan1.pdf]', JSON.stringify(preview(ek)));
+    rec('H-cell', preview(ek) === '[2 files]', JSON.stringify(preview(ek)));   // (2026-12-18, attsweep #5) the note's own file counts with the rest
   };
   S.paste = async function () {
     await openCard(K3);

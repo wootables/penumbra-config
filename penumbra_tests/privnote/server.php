@@ -360,7 +360,8 @@ function journalCallerCanReadJournal($r, $u, $a) { return true; }
 function journalCallerCanEditReport($r, $u, $a) { return $u === 'edi' || $a; }
 function journalEnsureFiledFor($r, $x = null) { return 'ok'; }
 function journalIsMissingTableError($m) { return strpos($m, 'ORA-00942') !== false; }
-function journalHasAttachColumn() { return true; }
+function journalHasAttachColumn() { return true; } if (!function_exists('journalHasShaColumn')) { function journalHasShaColumn() { return false; } } if (!function_exists('journalShaSel')) { function journalShaSel() { return ''; } }   // (attsha 2026-12-18) no checksum column in the fakes
+if (!function_exists('journalFilesReady')) { function journalFilesReady() { return false; } }   // (jfiles) no file store here
 function journalHasParentColumn() { return true; }
 function journalParkedSummary($sql, $rid, $field) { $GLOBALS['PARKED_SQL'][] = $sql; return array(array('cols' => array('OLD'), $field => 99)); }
 function journalRowKeyIsFiledForm($k) { return false; }
@@ -370,6 +371,10 @@ function journalWriteKeyRefusal($r, $d) { return null; }
 function journalReportStateFlags($r) { return array('on' => true, 'enc' => false, 'shared' => !empty($GLOBALS['SHARED']), 'toggles' => array(), 'labels' => array(), 'keyCols' => array('ID')); }
 function journalSharedConflict($now, $msg) { $GLOBALS['CONFLICT'] = $msg; throw new PvExit(); }
 function journalAuthorCapRefusal($r, $u, $a, $n) { return null; }
+function journalNoteCap($r) { return JOURNAL_MAX_NOTES_PER_REPORT; }   // (notecap 2026-12-18) no config here
+// (notefast 2026-12-18) the reads' CLOB helpers as plain columns, so the SQL is the shape the stub answers
+function journalClobSel($c) { return $c; }
+function journalFillLongClobs($rows, $cols) { return $rows; }
 function journalFilingHold($r) { return null; }
 function execClobInsert($conn, $table, $cols, $clob, $raw = array()) { $GLOBALS['INSERTS'][] = $cols; return 1; }
 function journalInsertNoteReturningId($cols, $clob, $blob) { $GLOBALS['INSERTS'][] = $cols; return 999; }
@@ -413,7 +418,7 @@ foreach (array('summary', 'list', 'row_notes', 'notes_version', 'row_notes_one',
     $bodies[$ac] = lift_tokens($mj, "if (\$action === '$ac') {", false);
 }
 $fns = array();
-foreach (array('journalRowNotesWhere', 'journalRowNotesVersion', 'journalNoteVisibleTo', 'journalParkedNotesVisible', 'journalSharedNoteOf', 'journalInstallStatements', 'journalReadKeyStale') as $fn) {
+foreach (array('journalLobRead', 'journalRowNotesWhere', 'journalRowNotesVersion', 'journalNoteVisibleTo', 'journalParkedNotesVisible', 'journalSharedNoteOf', 'journalInstallStatements', 'journalReadKeyStale') as $fn) {
     $fns[$fn] = lift_tokens($mj, "function $fn(", true);
 }
 foreach ($fns as $fn => $code) { if ($code !== '' && !function_exists($fn)) eval($code); }
@@ -675,5 +680,5 @@ A('I-create', isset($st['journal_table']) && strpos($st['journal_table'], 'IS_PR
 A('I-alter', ($st['journal_private_alter'] ?? '') === 'ALTER TABLE NC_REPORTING.PENUMBRA_JOURNAL ADD (IS_PRIVATE NUMBER(1) DEFAULT 0)', json_encode($st['journal_private_alter'] ?? null));
 A('I-run', strpos($bodies['install'], "\$runStmt('journal_private_alter', \$stmts['journal_private_alter']);") !== false, 'the install runs the ALTER');
 A('I-early', strpos($bodies['install'], "if (\$hasPrivate && in_array('PENUMBRA_JOURNAL', \$inSchema, true)") !== false, 'the "already installed" answer waits for the flag');
-A('M-bulk-msg', strpos($bodies['add_notes_bulk'], 'It currently has') === false && strpos($bodies['add_notes_bulk'], "limit of ' . JOURNAL_MAX_NOTES_PER_REPORT . ' journal notes.") !== false,
+A('M-bulk-msg', strpos($bodies['add_notes_bulk'], 'It currently has') === false && strpos($bodies['add_notes_bulk'], "limit of ' . journalNoteCap(\$report) . ' journal notes.") !== false,
     'the bulk refusal states the limit, never a total');

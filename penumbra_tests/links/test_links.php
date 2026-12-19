@@ -288,15 +288,19 @@ $q = function ($sql, $code = '', $sub = '') { return array('state' => array('que
 $t = function ($id, $type = 'stat') { return array('type' => $type, 'report' => $id); };
 $one = $q("select * from t where a = [PROMPT; name=fy; type=text] and b in ([PROMPT;type=multi-select;name=Colleges]) and c = [PROMPT; name=kind; type=multi-select; min=1; options=A,B] and d = [PROMPT;name=memo;type=textarea] and e = [PROMPT;name=pick;type=select;options=All:,B] and f = [PROMPT; hidden; name=h1; forcedefault=3]"
     . " and g = [PROMPT; name=limit; type=text] and h = [PROMPT; type=text; message=no name] and i = [PROMPT; name=fy; type=text]");
-$want = array(array('n' => 'fy'), array('n' => 'Colleges', 'l' => 1, 'b' => 1), array('n' => 'kind', 'l' => 1), array('n' => 'memo', 'b' => 1), array('n' => 'pick', 'b' => 1), array('n' => 'h1', 'h' => 1));
+$want = array(array('n' => 'fy', 't' => 'text'), array('n' => 'Colleges', 'l' => 1, 'b' => 1, 't' => 'multi-select'), array('n' => 'kind', 'l' => 1, 't' => 'multi-select', 'o' => 'A,B'), array('n' => 'memo', 'b' => 1, 't' => 'textarea'), array('n' => 'pick', 'b' => 1, 't' => 'select', 'o' => 'All:,B'), array('n' => 'h1', 'h' => 1));
 same('asks: the questions', $asks(array('one' => $one), array($t('one'), $t('one'), array('type' => 'note'), $t(''))), array('one' => $want));
 same('asks: custom code', $asks(array('c' => $q('select 1 from dual', "[PROMPT; name=who; type=text] data(dept) data(\"a b\", 1) new URLSearchParams(location.search).get('x-y') has(z) data(search) data(" . str_repeat('w', 70) . ")", 'Of data(unit)')), array($t('c', 'embed'))),
-    array('c' => array(array('n' => 'who', 'c' => 1), array('n' => 'dept', 'h' => 1, 'c' => 1), array('n' => 'a b', 'h' => 1, 'c' => 1), array('n' => 'x-y', 'h' => 1, 'c' => 1), array('n' => 'z', 'h' => 1, 'c' => 1), array('n' => 'unit', 'h' => 1, 'c' => 1))));
+    array('c' => array(array('n' => 'who', 'c' => 1, 't' => 'text'), array('n' => 'dept', 'h' => 1, 'c' => 1), array('n' => 'a b', 'h' => 1, 'c' => 1), array('n' => 'x-y', 'h' => 1, 'c' => 1), array('n' => 'z', 'h' => 1, 'c' => 1), array('n' => 'unit', 'h' => 1, 'c' => 1))));
 $shut = array('shut' => $q('select [PROMPT; name=secret; type=text] from dual') + array('auth' => 'adminonly', 'owner' => 'BOSS'));
 same('asks: not for this reader', $asks($shut, array($t('shut'))), array('shut' => null));
-same('asks: ...for its owner', $asks($shut, array($t('shut')), array('user' => 'boss')), array('shut' => array(array('n' => 'secret'))));
-same('asks: ...for an administrator', $asks($shut, array($t('shut')), array('admin' => true)), array('shut' => array(array('n' => 'secret'))));
-same('asks: ...with a grant', $asks($shut, array($t('shut')), array('grants' => array('reports' => array('shut')))), array('shut' => array(array('n' => 'secret'))));
+same('asks: ...for its owner', $asks($shut, array($t('shut')), array('user' => 'boss')), array('shut' => array(array('n' => 'secret', 't' => 'text'))));
+same('asks: ...for an administrator', $asks($shut, array($t('shut')), array('admin' => true)), array('shut' => array(array('n' => 'secret', 't' => 'text'))));
+same('asks: ...with a grant', $asks($shut, array($t('shut')), array('grants' => array('reports' => array('shut')))), array('shut' => array(array('n' => 'secret', 't' => 'text'))));
+// (2026-12-18, dashplus) what a Controls tile's question box needs: the kind, as the page reads it; the fixed choices; where a list comes from. Each up to 2000 characters
+$long = str_repeat('A,', 999) . 'BB';
+same('asks: for a question box', $asks(array('k' => $q("select [PROMPT; name=dept; type=Select; autofill=T.DEPT] from t where a = [PROMPT; name=cap; type=select; options=$long; autofill=$long] and b = [PROMPT; name=over; type=select; options={$long}B; autofill={$long}B] and c = [PROMPT; name=bare; type=; options=; autofill=]")), array($t('k'))),
+    array('k' => array(array('n' => 'dept', 't' => 'select', 'af' => 'T.DEPT'), array('n' => 'cap', 't' => 'select', 'o' => $long, 'af' => $long), array('n' => 'over', 't' => 'select'), array('n' => 'bare'))));
 same('asks: gone, encrypted, unreadable', $asks(array('enc' => array('state' => array('encrypted' => true, 'data' => 'x')), 'odd' => array('state' => 'no json'), 'none' => $q('select 1 from dual')), array($t('gone'), $t('enc'), $t('odd'), $t('none'), $t(12))),
     array('gone' => null, 'enc' => null, 'odd' => null, 'none' => array(), '12' => null));
 same('asks: the database is down', $asks(array('one' => array('state' => 'down')), array($t('one'))), array('threw' => 'ORA-03113'));

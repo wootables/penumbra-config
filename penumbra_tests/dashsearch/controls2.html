@@ -148,7 +148,7 @@ until(function () { return stat('d1') !== '' && chips('c1', 'COLLEGE').length >=
   eq('ONE unfiltered, capped read per report, not one per tile', [fills('repA'), fills('repB'), fills('repC')], [1, 1, 1]);
   eq('past the cap, the chips hold what the first 5,000 rows hold (North is row 5,001)', chips('c1', 'REGION'), ['East', 'West']);
   ok('the reads go out without the filter, capped at 5000', CALLS.some(function (c) { return c.p.id === 'repA' && String(c.p.limit) === '5000' && !c.p.dsearch; }));
-  ok('a column no tile has shows "no values yet"', tile('c3').find('.pnb-fs-empty').text() === 'no values yet', tile('c3').find('.dash-tile-body').text());
+  ok('a column no tile has says so (dashclick 2026-12-18; "no values yet" before)', tile('c3').find('.pnb-fs-empty').text() === 'no tile on this page has this column', tile('c3').find('.dash-tile-body').text());
   ok('a switches-only Controls tile draws its switch', tile('c2').find('.pnb-toggle-btn').length === 1 && tile('c2').find('.pnb-fstrip').length === 0);
   tile('c1').find('.pnb-fs-chip').filter(function () { return $(this).attr('data-fs-val') === 'Sci'; }).trigger('click');
   return until(function () { return stat('d1') === '33'; }, 5000);

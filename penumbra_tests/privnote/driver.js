@@ -266,7 +266,7 @@
     clickEl(item('905').querySelector('.journal-rownote-del'));
     await sleep(200);
     q = window.__confirms[n0] || '';
-    rec('PV-del-public', q === 'Delete this note? A copy is kept in the audit log.', JSON.stringify(q));
+    rec('PV-del-public', q === 'Delete this note? A copy of its text is kept in the audit log.'   /* (2026-12-18, attsweep #2) its TEXT: a file is never kept */, JSON.stringify(q));
   };
 
   (async function () {

@@ -670,7 +670,7 @@
     if (del904) clickEl(del904);
     await sleep(300);
     var q2 = window.__confirms[n0] || '';
-    rec('D-reply-ask', !!del904 && q2 === 'Delete this note? A copy is kept in the audit log.', 'reply delete offered ' + !!del904 + ', asked "' + q2 + '"');
+    rec('D-reply-ask', !!del904 && q2 === 'Delete this note? A copy of its text is kept in the audit log.'   /* (attsweep 2026-12-18) */, 'reply delete offered ' + !!del904 + ', asked "' + q2 + '"');
     if (!window.PenumbraJournal || !window.PenumbraJournal.open) { fail(['D-panel-ask', 'D-panel-status'], 'no PenumbraJournal'); return; }
     window.PenumbraJournal.open();
     await until(function () { return !!document.querySelector('#journalNotesList .journal-note[data-note-id="901"] .journal-note-delete'); }, 4000);
