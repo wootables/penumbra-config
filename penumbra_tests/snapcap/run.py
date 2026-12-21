@@ -35,6 +35,10 @@
 # then the search in pivot mode (one matching no live row was refused, the report flat): cmpvpz, cmpvpe. Compare to
 # Live Data from a view whose comparison does not render: the report's view it kept, drawn again: clvf, clvfp, clvn.
 #
+# linkhold (2026-12-20, suitefix): since 9cc0e05 (2026-12-19) a ?state= link that carries SQL runs only on the reader's own
+# click on the card's Run it (a script's click does nothing). run_page gives the R-*-state pages that click as CDP input
+# (isTrusted) the first time the card shows; a build before linkhold shows none. h-holdrun: a Run it that runs nothing.
+#
 #   py -3 run.py [--stage DIR]       the candidate's js\main.js from DIR, else live
 #   py -3 run.py --control           live js\main.js: red on the checks of each fix it does not hold (NEW_SETS), the rest green
 #   py -3 run.py --mutant NAME | --mutants     edits on the candidate main.js (must turn their asserts red)
@@ -184,6 +188,10 @@ PHASE2 = [('R-ov-saved', 'ov', 'saved'), ('R-ov-state', 'ov', 'state'), ('R-ov-v
           ('R-nw-saved', 'nw', 'saved'), ('R-nw-state', 'nw', 'state'), ('R-nw-view', 'nw', 'view'),
           ('R-lzg-state', 'lzg', 'state'), ('R-lzp-state', 'lzp', 'state'), ('R-lzc-saved', 'lzc', 'saved'), ('R-lzc-state', 'lzc', 'state')]
 ALL_PAGES = list(PHASE1.keys()) + [p for p, _, _ in PHASE2]
+# (2026-12-20, suitefix) where a held link's Run it is, and whether a click there reaches it (linkhold)
+HOLD_AT = ('(() => { const e = document.getElementById("pnbLinkHoldRun"); if (!e || !e.getClientRects().length) return null; '
+           'e.scrollIntoView({block: "center", inline: "center", behavior: "instant"}); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, '
+           't = document.elementFromPoint(x, y); return [x, y, !!t && e.contains(t), t ? (t.id || t.tagName) + "." + String(t.className) : null]; })()')
 
 # --- mutants: name -> (edits on the candidate main.js, assert ids that MUST go red, pages to run) ------------------
 MUTANTS = {
@@ -242,6 +250,10 @@ MUTANTS = {
     # places read through the snapshot's names
     'c-names': ([("        if ('layoutColumnNames' in state) state.layoutColumnNames = (lay && lay.layoutColumnNames) ? lay.layoutColumnNames.slice() : undefined;\n", "")],
                 ['C1', 'R-ov-saved'], ['ov', 'R-ov-saved']),
+    # (2026-12-20, suitefix) linkhold: the card's Run it lets the link go but runs nothing - no ?state= page loads
+    'h-holdrun': ([("            $box.empty();\n            $('#executeQuery').click();\n", "            $box.empty();\n")],
+                  ['R-ov-state', 'R-lz-state', 'R-gv-state', 'R-pv-state', 'R-nw-state', 'R-lzg-state', 'R-lzp-state', 'R-lzc-state'],
+                  ['R-ov-state', 'R-lz-state', 'R-gv-state', 'R-pv-state', 'R-nw-state', 'R-lzg-state', 'R-lzp-state', 'R-lzc-state']),
 }
 MUTANTS.update({
     # (snapgrp) a capture during a view reads the screen for the grouping / pivot again
@@ -549,9 +561,17 @@ def run_page(path):
         call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s' % (hp, path)})
         t0 = time.time()
+        held = '&mode=state&' in path   # (2026-12-20, suitefix) a ?state= link waits for the reader's own Run it (linkhold)
         while time.time() - t0 < 240:
             time.sleep(0.25)
             try:
+                if held:
+                    at = call('Runtime.evaluate', {'expression': HOLD_AT, 'returnByValue': True}).get('result', {}).get('value')
+                    if at:
+                        held = False
+                        if not at[2]: print('  [%s] a click on Run it lands on %s, which lies over it' % (path.split('&mode=', 1)[1][:24], at[3]), flush=True)
+                        call('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': at[0], 'y': at[1]})
+                        for ty in ('mousePressed', 'mouseReleased'): call('Input.dispatchMouseEvent', {'type': ty, 'x': at[0], 'y': at[1], 'button': 'left', 'clickCount': 1})
                 r = call('Runtime.evaluate', {'expression': 'window.__CFDONE ? JSON.stringify(window.__CFRESULT) : null', 'returnByValue': True})
                 v = r.get('result', {}).get('value')
                 if v: return json.loads(v)

@@ -214,6 +214,9 @@ $mutants = @(
        From = "if (e.key === 'Escape' && acctBox && !acctBox.hidden)";   To = "if (false)";   Expect = 1 },
     @{ File = 'rep'; Name = 'the editor seats the held tags before its input exists (they vanish, and a Save drops them)';
        From = "`$ed.append(`$in);   // the input FIRST: addPill() seats each pill before it, so a detached input swallowed the held tags and a Save then dropped them (2026-10-09)`n        have.forEach(addPill);";   To = "have.forEach(addPill);`n        `$ed.append(`$in);";   Expect = 1 },
+    # (2026-12-20, suitefix) the reviewers' pill editor (e42def4) seats its pills the same way
+    @{ File = 'rep'; Name = 'the reviewers editor seats its pills before its input exists';
+       From = "`$ed.append(`$in);`n        have.forEach(addPill);`n";   To = "have.forEach(addPill);`n        `$ed.append(`$in);`n";   Expect = 1 },
     @{ File = 'rep'; Name = 'the open editor stays inside the ~90px value column (Save and Cancel crushed to a letter a line)';
        From = "`$cell.attr('colspan', 2).siblings('td.repo-kv-link').hide();";   To = "void 0;";   Expect = 1 },
     @{ File = 'mcs'; Name = 'the list pill can break mid-word again';
@@ -304,7 +307,13 @@ $mutants = @(
     @{ File = 'idx'; Name = 'the home hint no longer says the search covers tags';
        From = 'by title, ID and tag.';   To = 'by title and ID.';   Expect = 1 },
     @{ File = 'idx'; Name = "the admin hint's list no longer names tags";
-       From = '(by title, ID, owner, reviewers, access list, tags, email recipients';   To = '(by title, ID, owner, reviewers, access list, email recipients';   Expect = 1 }
+       From = '(by title, ID, owner, reviewers, access list, tags, email recipients';   To = '(by title, ID, owner, reviewers, access list, email recipients';   Expect = 1 },
+    # (2026-12-20, suitefix) dashfix3 (529dda1): the twin is named only to who may create; the held tags reach the page
+    @{ File = 'mdb'; Name = '(dashfix3 #6) the case twin is named before the create gate again, to anyone';
+       From = '        $tagCreateOk = !$isAdmin && $tagsPosted && !empty($tags) && !penumbraReportTagsRefused(false, $userGrants, array(), $tags);';
+       To   = "        if (`$dashCaseTwin !== '') { http_response_code(409); exit; }`n        `$tagCreateOk = !`$isAdmin && `$tagsPosted && !empty(`$tags) && !penumbraReportTagsRefused(false, `$userGrants, array(), `$tags);";   Expect = 1 },
+    @{ File = 'dsh'; Name = '(dashfix3 #10) the page no longer carries the held tags';
+       From = 'tagGrants: <?php echo json_encode($heldTags, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>';   To = 'tagGrants: <?php echo json_encode(array()); ?>';   Expect = 1 }
 )
 $leaves = @{ csi = 'check_short_id.php'; gad = 'get_audit_data.php'; rnm = 'rename_report_short_id.php'; lib = 'penumbra_report_tags.php'; dbc = 'db_connection.php'; ga = 'grants_admin.php'; pt = 'tags_admin.php'; ss = 'save_server_state.php'; del = 'delete_server_report.php'; res = 'restore_server_report.php'; idx = 'index.php'; mjs = 'main.js'; gsr = 'get_server_reports.php'; rep = 'penumbra_repository.js'; aa = 'analytics_all.php'; pin = 'pinned_reports.js'; chr = 'penumbra_admin_chrome.php'; mdb = 'manage_dashboard.php'; dsh = 'dashboard.php'; djs = 'penumbra_dashboard.js'; mrt = 'manage_report_tags.php'; mcs = 'main.css'; rcs = 'penumbra_repository.css'; lnd = 'landing.js' }
 $allGood = $true

@@ -36,7 +36,10 @@ def _lift(index_src):
     sprite = one(r'<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">\s*<defs>.*?</defs>\s*</svg>', 'the action-icon sprite')
     toolbar = one(r'<div class="export-container">\s*<div>\s*.*?</div>\s*</div>', 'the toolbar row (.export-container)')
     toolbar = re.sub(r'<!--.*?-->', '', toolbar, flags=re.S)
-    buttons = ''.join(one(r'<button id="%s" class="toolbar-icon"[^\n]*?</button>' % i, 'the %s button' % i) for i in ('saveQuery', 'executeQuery', 'toggleAiPanel'))
+    # (2026-12-19, runlift) toolbar-icon as one class among others: snipbar3 (0bcdf57, 2026-12-18) gave the Run button
+    # snip-only-sql and snip-run too, and this lift stopped matching (the suite did not build on live). Lifted as it is:
+    # those two classes only act inside the editor strip (.snip-bar, #snipBar), which this harness has not got.
+    buttons = ''.join(one(r'<button id="%s" class="(?:[^"]*\s)?toolbar-icon(?:\s[^"]*)?"[^\n]*?</button>' % i, 'the %s button' % i) for i in ('saveQuery', 'executeQuery', 'toggleAiPanel'))
     return sprite, toolbar, buttons
 
 

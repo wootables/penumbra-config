@@ -10,11 +10,11 @@ if '--app' in args:
 M = [
  ('guard-mark', "AND f.DELETED_AT IS NULL AND NOT EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL j WHERE j.ATTACH_FILE_ID = f.ID)\");", "AND f.DELETED_AT IS NULL\");"),
  ('insert-commits', "    $bd->free(); oci_free_statement($st);\n    $fid = (int)$fid;", "    $bd->free(); oci_free_statement($st); oci_commit($oci);\n    $fid = (int)$fid;"),
- ('private-kept', "        if (!empty($k['private'])) {\n            $out['purged']", "        if (empty($k['private'])) {\n            $out['purged']"),
+ ('private-kept', "        if (!empty($k['private'])) {\n            // (2026-12-19, jfdoc) its earlier versions first", "        if (empty($k['private'])) {\n            // (2026-12-19, jfdoc) its earlier versions first"),
  ('no-fallback', "                $damaged = true;\n                continue;", "                $damaged = true;\n                break;"),
  ('wipe-no-purge', "                $filesGone = journalFilesPurgeReport($oci, $rid);", "                $filesGone = 0;"),
  ('move-no-sha', "if ($noteSha !== '' && !hash_equals($noteSha, $res['sha'])) throw new Exception('it does not match its SHA-256 (damaged): left where it is');", ""),
- ('sweep-any-report', "        . \" WHERE f.REPORT_ID = :rid AND f.OWNER_KIND = 'note' AND f.DELETED_AT IS NULL\"", "        . \" WHERE (f.REPORT_ID = :rid OR 1 = 1) AND f.OWNER_KIND = 'note' AND f.DELETED_AT IS NULL\""),
+ ('sweep-any-report', '        . " WHERE f.REPORT_ID = :rid AND f.OWNER_KIND IN (\'note\', \'" . JOURNAL_FILES_VERSION_KIND . "\') AND f.DELETED_AT IS NULL"', '        . " WHERE (f.REPORT_ID = :rid OR 1 = 1) AND f.OWNER_KIND IN (\'note\', \'" . JOURNAL_FILES_VERSION_KIND . "\') AND f.DELETED_AT IS NULL"'),
  ('takeback-keeps-file', "                        if ($attach_file_id) {\n                            try {", "                        if (false) {\n                            try {"),
  ('release-no-verify', "                if (!journalFileVerify($oci, $fid, $want, $noteSha)) throw", "                if (false) throw"),
  ('delete-autocommit', "        $ok = $filesOn ? oci_execute($stmt, OCI_NO_AUTO_COMMIT) : oci_execute($stmt);\n        if (!$ok) {\n            $e = oci_error($stmt);\n            oci_free_statement($stmt);\n            if ($filesOn) @oci_rollback($oci);\n            error_log('[PENUMBRA JOURNAL] Delete failed",
@@ -35,7 +35,7 @@ for name, old, new in M:
     if c != 1: res.append((name, 'ANCHOR %d' % c)); print(name, 'ANCHOR', c, flush=True); continue
     d = tempfile.mkdtemp(prefix='pnbjfmut-')
     open(os.path.join(d, 'manage_journal.php'), 'wb').write(src.replace(old, new).encode('utf-8', 'surrogateescape'))
-    for f in ('journal_export.php', 'purge_report_data.php', 'purge_report_cli.php', 'restore_server_report.php'): shutil.copy(os.path.join(SRC, f), d)
+    for f in ('journal_export.php', 'purge_report_data.php', 'purge_report_cli.php', 'restore_server_report.php', 'files_purge_job.php', 'penumbra_maintenance.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php'): shutil.copy(os.path.join(SRC, f), d)   # (jfdel) the suite loads the job and its registry too; (jftext) the reader, its job, the accent table
     t0 = time.time()
     p = subprocess.run([P + '/php.exe', '-n', '-c', P + '/penumbra_tests/dbrestore/sqlite.ini', '-d', 'extension=mbstring', os.path.join(HERE, 'test_jfiles.php'), d],
                        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)

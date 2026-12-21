@@ -49,6 +49,7 @@ def run(app, m, share=None):
     if re.search(r'(?<![\w$>])mail\(\$', s):
         raise ValueError('share.php: a mail() call this suite does not know')
     claims = set()
+    quotas = set()   # (2026-12-20, suitefix) secaudit2's hourly claims: a folder in %TEMP% per copy of share.php
     n = [0]
 
     def request(folder='a', **q):
@@ -59,9 +60,17 @@ def run(app, m, share=None):
             with open(os.path.join(d, 'share.php'), 'w', encoding='utf-8', newline='') as f:
                 f.write(s)
             shutil.copy(os.path.join(app, 'share_limits.php'), d)
+            # (2026-12-20, suitefix) secaudit2 (c71c619): share.php requires share_guard.php beside it (the HTML rebuild,
+            # the attachment types, the hourly claim, inside / outside). A build from before it has none, and its share.php
+            # does not ask for it.
+            if os.path.isfile(os.path.join(app, 'share_guard.php')):
+                shutil.copy(os.path.join(app, 'share_guard.php'), d)
         n[0] += 1
         rp = os.path.join(d, 'req%d_%d.json' % (n[0], time.time_ns() % 1000000))
         q.setdefault('server', SHIB)
+        # (2026-12-20, suitefix) secaudit2: only an admin may email outside ncsu.edu, and these addresses (a@x.edu ...) are
+        # outside it, so the requests are an admin's unless they say otherwise (f_inside: anyone else)
+        q.setdefault('admin', True)
         with open(rp, 'w', encoding='utf-8') as f:
             json.dump(q, f)
         r = subprocess.run([PHP, '-n', os.path.join(HERE, 'share_req.php'), os.path.join(d, 'share.php'), rp], capture_output=True, timeout=120)
@@ -76,6 +85,8 @@ def run(app, m, share=None):
             a['raw'], a['body'] = a['body'], {}
         if a.get('claim'):
             claims.add(os.path.dirname(a['claim']))
+        if a.get('quota'):
+            quotas.add(os.path.dirname(a['quota']))
         return a
 
     def post(to='a@x.edu', sid='tok-12345678.aaaa', **more):
@@ -157,8 +168,12 @@ def run(app, m, share=None):
         a = request('from', post=post(sid='tok-from0001.aaaa'))
         h, body = (a['mails'][0]['headers'], html(a['mails'][0])) if a['mails'] else ('', '')
         ok('from: "Jane Doe via Penumbra" on our own address, replies to the sender', 'From: "Jane Doe via Penumbra" <no-reply@ncsu.edu>\r\n' in h and '\r\nReply-To: jdoe@ncsu.edu\r\n' in h, h)
-        ok('from: the body opens with who sent it, inside <body>, and ends with where replies go', re.match(r'<!DOCTYPE html><html><body class="x"><div [^>]*>Jane Doe \(jdoe@ncsu\.edu\) sent you this from Penumbra Reports\.</div><p>Body here</p>', body)
-           and 'Replies go to Jane Doe (jdoe@ncsu.edu).' in body and 'unmonitored' not in body, body)
+        # (2026-12-20, suitefix) secaudit2: the posted HTML is parsed and rebuilt (its <!DOCTYPE>, <html> and <body> go) and
+        # mailed in a box of the server's own, between the server's "sent you this" line and its footer
+        ok('from: the body opens with who sent it, then what was posted, rebuilt, in a box of the server\'s own, and ends with where replies go',
+           re.fullmatch(r'<div [^>]*>Jane Doe \(jdoe@ncsu\.edu\) sent you this from Penumbra Reports\.</div><div style="overflow-x:visible;overflow-y:clip;"><p>Body here</p>'
+                        r'<div style="clear:both;"></div></div><div [^>]*>[^<]*(?:<br>[^<]*)*Replies go to Jane Doe \(jdoe@ncsu\.edu\)\.</div>', body)
+           and 'unmonitored' not in body, body)
         b = request('from', post=post(sid='tok-from0002.aaaa'), server={'HTTP_SHIB_GIVENNAME': 'Zoë "Z"\r\nBcc: x@y.z', 'HTTP_SHIB_SN': '<Müller-Hohenstein>, Jr\\', 'HTTP_SHIB_MAIL': 'zmuller@ncsu.edu'})
         hb = b['mails'][0]['headers'] if b['mails'] else ''
         line = hb.split('\r\n')[0]
@@ -179,7 +194,26 @@ def run(app, m, share=None):
         note(a, b, c)
         ok('limits: what is used, the limits, and when the next one is free only once none is left', a['code'] == 200 and a['body'] == {'status': 'ok', 'used': 28, 'limit': 30, 'max_recipients': 50, 'max_message_bytes': 9728000, 'next_free_in_s': 0}
            and b['body'].get('next_free_in_s') == 1199 and b['body'].get('max_message_bytes') == 5000000 and not a['mails'] and not a['audit'], [a['body'], b['body']])
-        ok('limits: a count that fails reads as none used', c['code'] == 200 and c['body'].get('used') == 0, c['body'])
+        # (2026-12-20, suitefix) secaudit2: a count that fails is no answer (503), which the dialog reads as none; it used to
+        # read as none used
+        ok('limits: a count that fails is a 503, not none used', c['code'] == 503 and 'could not be counted' in str(c['body'].get('error'))
+           and 'used' not in c['body'] and not c['mails'], [c['code'], c['body']])
+
+    # ---- (2026-12-20, suitefix) secaudit2 (c71c619): outside NC State, admins only. ncsu.edu and its subdomains are NC State's;
+    # a look-alike (evil-ncsu.edu) is not. A refused email is refused whole, before anything is built, claimed or sent.
+    def f_inside():
+        a = request('inside', post=post('a@x.edu; b@ncsu.edu; c@evil-ncsu.edu', 'tok-ins00001.aaaa'), admin=False)
+        b = request('inside', post=post('b@ncsu.edu; d@cals.ncsu.edu', 'tok-ins00002.aaaa'), admin=False)
+        c = request('inside', post=post('a@x.edu', 'tok-ins00003.aaaa'))
+        note(a, b, c)
+        err = str(a['body'].get('error'))
+        ok('outside ncsu.edu: anyone but an admin is refused (403), the outside addresses named, nothing sent, claimed or written down',
+           a['code'] == 403 and sorted(a['body'].get('outside') or []) == ['a@x.edu', 'c@evil-ncsu.edu'] and 'Only Penumbra admins' in err
+           and 'addressed to 2: ' in err and not a['mails'] and not a['audit'] and not (a['claim'] and os.path.exists(a['claim'])),
+           [a['code'], a['body'], len(a['mails']), a['audit']])
+        ok('outside ncsu.edu: ...anyone may send to ncsu.edu and its subdomains; an admin may send outside',
+           b['code'] == 200 and sorted(x['to'] for x in b['mails']) == ['b@ncsu.edu', 'd@cals.ncsu.edu'] and c['code'] == 200 and len(c['mails']) == 1,
+           [[b['code'], [x['to'] for x in b['mails']], b['body']], [c['code'], len(c['mails'])]])
 
     # ---- an old page, a strange id, a store that cannot be made
     def f_without():
@@ -242,6 +276,7 @@ def run(app, m, share=None):
               + 'var T = ' + json.dumps(texts) + ', CELL = ' + json.dumps('<tr>' + cell.replace('%d', '1') + '</tr>') + ', w = {};\n'
               + 'Object.keys(T).forEach(function (k) { w[k] = _pnbEmailWire(T[k]); });\n'
               + 'function most(att) { var lo = 1, hi = 20000; while (hi - lo > 1) { var n = (lo + hi) >> 1, b = CELL.repeat(n);'
+              + ' b = "<table>" + b + "</table>";'   # (2026-12-20, suitefix) the rows in a table, as the page sends them (below)
               + ' if (_pnbEmailMoreRows("x", 1000, att, function () { return b; }) === b) lo = n; else hi = n; } return lo; }\n'
               + 'window.__OUT = { w: w, most: [most([]), most([{ content: "A".repeat(400000) }])] };\n')
         with open(os.path.join(d, 'w.js'), 'w', encoding='utf-8', newline='') as f:
@@ -251,11 +286,15 @@ def run(app, m, share=None):
         off = {k: (out['w'][k], php[k]) for k in texts if not php[k] <= out['w'][k] <= php[k] * 1.015}
         ok('size: the page never weighs a body lighter than PHP sends it, nor more than 1.5%% heavier (%d texts)' % len(texts), not off, off)
         row = '<tr>' + cell.replace('%d', '1') + '</tr>'
+        # (2026-12-20, suitefix) secaudit2: share.php parses the body and rebuilds it, as a browser would. Rows outside a table
+        # lose their tags there (so the body would weigh far less than it was posted at), and cost the parser memory that grows
+        # with the square of their number; the page always sends its rows in a table, and so does this test.
+        tab = lambda n: '<table>' + row * n + '</table>'
         big = [{'filename': 'data.csv', 'content': 'A' * 400000, 'encoding': 'base64'}]
         got = []
         for i, (n_rows, att) in enumerate(((out['most'][0], []), (out['most'][1], big))):
-            a = request('wire', post=post(sid='tok-wire%04d.aaaa' % i, html_content=row * n_rows, attachments=json.dumps(att)), config={'mta_max_message_bytes': limit})
-            b = request('wire', post=post(sid='tok-wirf%04d.aaaa' % i, html_content=row * int(n_rows * 1.05), attachments=json.dumps(att)), config={'mta_max_message_bytes': limit})
+            a = request('wire', post=post(sid='tok-wire%04d.aaaa' % i, html_content=tab(n_rows), attachments=json.dumps(att)), config={'mta_max_message_bytes': limit})
+            b = request('wire', post=post(sid='tok-wirf%04d.aaaa' % i, html_content=tab(int(n_rows * 1.05)), attachments=json.dumps(att)), config={'mta_max_message_bytes': limit})
             note(a, b)
             got.append([n_rows, a['code'], len(a['mails']), b['code'], b['body'].get('message_bytes')])
         ok('size: the most rows the page sends again are taken by share.php, with an attachment and without; 5% more are refused',
@@ -277,7 +316,7 @@ def run(app, m, share=None):
         ok('claims more than two days old go, younger ones stay', not os.path.exists(old) and os.path.exists(young), i)
 
     try:
-        flows = [f_once, f_state, f_race, f_refused, f_from, f_quota, f_without, f_split, f_wire, f_sweep]
+        flows = [f_once, f_state, f_race, f_refused, f_from, f_quota, f_inside, f_without, f_split, f_wire, f_sweep]
         with concurrent.futures.ThreadPoolExecutor(4) as ex:
             for fu, f in [(ex.submit(f), f) for f in flows]:
                 try:
@@ -289,5 +328,8 @@ def run(app, m, share=None):
     finally:
         for c in claims:
             if os.path.basename(c).startswith('penumbra_share_claims_') and os.path.isdir(c):
+                shutil.rmtree(c, ignore_errors=True)
+        for c in quotas:
+            if os.path.basename(c).startswith('penumbra_share_quota_') and os.path.isdir(c):
                 shutil.rmtree(c, ignore_errors=True)
         shutil.rmtree(work, ignore_errors=True)

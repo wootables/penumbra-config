@@ -44,7 +44,7 @@ $MUTANTS = array(
     'list'          => array('manage_journal.php', "        // Private threads (2026-11-13, privnote): their audience's only.\n        \$rows = journalVisibleNotes(\$rows, \$currentUserKey);\n", "", null),
     'rownotes'      => array('manage_journal.php', "        // Private threads (2026-11-13, privnote): their audience's only - before anything is counted.\n        \$rows = journalVisibleNotes(\$rows, \$currentUserKey);\n", "", null),
     'parked'        => array('manage_journal.php', "\$parkedNotes = journalHasPrivateColumn() ? journalParkedNotesVisible(", "\$parkedNotes = false ? journalParkedNotesVisible(", null),
-    'rowone'        => array('manage_journal.php', "utf8ize(\$rows ? journalVisibleNotes(\$rows, \$currentUserKey) : array())", "utf8ize(\$rows ? \$rows : array())", null),
+    'rowone'        => array('manage_journal.php', "journalNotesKeep((int)\$report['ID'], journalVisibleNotes(\$rows, \$currentUserKey))", "journalNotesKeep((int)\$report['ID'], \$rows)", null),   // (2026-12-20, delwords) row_notes_one adds the keep-until dates
     'version'       => array('manage_journal.php', "    if (\$uid !== null && journalHasPrivateColumn()) {\n        \$parentSel = journalHasParentColumn() ? ', PARENT_ID' : '';\n        \$vis = ", "    if (false) {\n        \$parentSel = journalHasParentColumn() ? ', PARENT_ID' : '';\n        \$vis = ", null),
     'version-flag'  => array('manage_journal.php', "            if (journalNoteIsPrivate(\$r)) \$pv += \$id;\n", "", null),
     'attach'        => array('manage_journal.php', "            if (!\$pm || (journalNoteIsPrivate(\$pm[0]) && !journalNoteVisibleTo(\$pm[0], (int)\$report['ID'], \$currentUserKey))) {", "            if (false) {", null),
@@ -418,10 +418,11 @@ foreach (array('summary', 'list', 'row_notes', 'notes_version', 'row_notes_one',
     $bodies[$ac] = lift_tokens($mj, "if (\$action === '$ac') {", false);
 }
 $fns = array();
-foreach (array('journalLobRead', 'journalRowNotesWhere', 'journalRowNotesVersion', 'journalNoteVisibleTo', 'journalParkedNotesVisible', 'journalSharedNoteOf', 'journalInstallStatements', 'journalReadKeyStale') as $fn) {
+foreach (array('journalLobRead', 'journalRowNotesWhere', 'journalRowNotesVersion', 'journalNoteVisibleTo', 'journalParkedNotesVisible', 'journalSharedNoteOf', 'journalInstallStatements', 'journalReadKeyStale', 'journalNotesKeep') as $fn) {   // (delwords) the list answers' keep-until dates
     $fns[$fn] = lift_tokens($mj, "function $fn(", true);
 }
 foreach ($fns as $fn => $code) { if ($code !== '' && !function_exists($fn)) eval($code); }
+if (!function_exists('journalFilesReady')) { function journalFilesReady() { return false; } }   // (2026-12-20, delwords) journalNotesKeep asks it: no file store here
 $badge = lift_tokens($ix, "if (\$pnbJrnWanted && !empty(\$currentUserKey)) {", false);
 $badge = str_replace("require_once __DIR__ . '/journal_export.php';", '', $badge);
 A('P-lifted', $bodies['set_private'] !== '' && $bodies['add'] !== '' && $bodies['summary'] !== '' && function_exists('journalVisibleNotes')

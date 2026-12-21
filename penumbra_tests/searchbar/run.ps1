@@ -78,8 +78,11 @@ $mAdmin0  = 'if (_pnbBarAllOff) {'
 $mObs     = "                _pnbBarObserver.observe(rh, { attributes: true, attributeFilter: ['style', 'class', 'hidden'], childList: true, subtree: true });" + $C
 $mRet     = "        if (!`$('#resultsHeader').is(':visible') && !barGone)"
 $mRet0    = "        if (!`$('#resultsHeader').is(':visible'))"
-$mHeight  = '(barGone ? 0 : $resultsHeader.outerHeight())'
-$mHeight0 = '$resultsHeader.outerHeight()'
+# (2026-12-20, suitefix) phonefix (0b57a27, 2026-12-05) added the phone's unpinned header to the same test: the mutant still
+# takes out barGone alone and leaves the phone's half as it is.
+$PF = $src0.js.Contains('((barGone || _pfFreeS) ? 0 : $resultsHeader.outerHeight())')
+$mHeight  = $(if ($PF) { '((barGone || _pfFreeS) ? 0 : $resultsHeader.outerHeight())' } else { '(barGone ? 0 : $resultsHeader.outerHeight())' })
+$mHeight0 = $(if ($PF) { '(_pfFreeS ? 0 : $resultsHeader.outerHeight())' } else { '$resultsHeader.outerHeight()' })
 $mClass   = "            $($BODY).addClass('restrict-search');" + $C
 # (2026-11-15) the 2026-11-14 readerrows work put _pnbPaginationShown between the re-anchor's close and the old comment: anchor on what follows today.
 $mReTail  = $(if ($src0.js.Contains('    }' + $C + '    // (2026-11-14, readerrows) Does this report show its pager?')) { '    // (2026-11-14, readerrows) Does this report show its pager?' } else { '    // Every control-bar option unchecked' })
@@ -120,6 +123,8 @@ $mutantDefs = [ordered]@{
   'nopagecursor'  = @{ t = 'css'; edits = @(,@($mPageBtn, $mPageBtn0)); red = @('V13', 'V15', 'V16', 'V17', 'V19') }
   'pagecursorrank' = @{ t = 'css'; edits = @(,@($mPageBtn, ($mPageBtn + $CC + '#paginationControls .page-nav-btn {' + $CC + '    cursor: pointer;' + $CC + '}' + $CC))); red = @('V14', 'V15', 'V16', 'V17', 'V19') }
   'pagerwide'     = @{ t = 'css'; edits = @(,@($mPageBtn, ($mPageBtn + $CC + '#paginationControls {' + $CC + '    cursor: pointer;' + $CC + '}' + $CC))); red = @('V18') }
+  # (2026-12-20, suitefix) the harness draws the reader AI icon's one conditional (a0e9029) and still refuses any other PHP in the bar
+  'barphp'        = @{ t = 'idx'; edits = @(,@('<?php if (!empty($readerAiOn)): ?>', '<?php if (!empty($readerAiOn) || !empty($pnbX)): ?>')); red = @('Z0') }
 }
 function Apply-Mutant([string]$text, [string]$name) {
   foreach ($e in $mutantDefs[$name].edits) {

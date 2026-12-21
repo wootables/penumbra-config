@@ -255,6 +255,9 @@ return [
 	'maintenance' => [
 		'people_sync' => '05:30',   // HR -> NC_REPORTING.PENUMBRA_PEOPLE (people_sync.php)
 		'db_backup'   => '01:30',   // every NC_REPORTING.PENUMBRA_* table -> D:\Utilities\PHP_penumbra\penumbra_backups (db_backup_job.php)
+		'files_purge' => '03:15',   // journal files deleted over 30 days ago, never a held one (files_purge_job.php; jfdel 2026-12-19)
+		'files_text'  => '03:30',   // the words in journal files, read for search inside files (files_text_job.php; jftext 2026-12-19)
+		'files_expiry' => '05:45',  // journal files about to expire, emailed to the people each report names; after people_sync (files_expiry_job.php; jfdoc 2026-12-19)
 	],
 	
 	// (2026-12-18, notecap) Reports allowed more journal notes than the usual 1,000 (manage_journal.php

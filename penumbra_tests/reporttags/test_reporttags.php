@@ -609,7 +609,8 @@ if ($mdb13 !== '' && is_file($mdb13)) {
 $dsh13 = isset($argv[16]) ? $argv[16] : '';
 if ($dsh13 !== '' && is_file($dsh13)) {
     $pd = file_get_contents($dsh13);
-    ok(strpos($pd, '$canCreate = $canCreate || !empty($heldTags);') !== false && strpos($pd, "tagGrants: <?php echo json_encode(\$heldTags); ?>") !== false && strpos($pd, 'tagVocabulary: <?php') !== false, 'dashboard.php: a tag-grant holder may create; the page carries the held tags and the vocabulary');
+    // (2026-12-20, suitefix) dashfix3 #10 (529dda1, 2026-12-17) prints the held tags with the HEX flags; either form passes
+    ok(strpos($pd, '$canCreate = $canCreate || !empty($heldTags);') !== false && preg_match('/tagGrants: <\?php echo json_encode\(\$heldTags(?:, JSON_HEX_TAG \| JSON_HEX_AMP \| JSON_HEX_APOS \| JSON_HEX_QUOT)?\); \?>/', $pd) === 1 && strpos($pd, 'tagVocabulary: <?php') !== false, 'dashboard.php: a tag-grant holder may create; the page carries the held tags and the vocabulary');
     ok(strpos($pd, "penumbraDashboardTagGrantMatches(\$userGrants, \$dash['SHORT_ID'])") !== false && strpos($pd, "'tags'       => \$dashTags,") !== false, 'dashboard.php: a tag-grant holder edits a dashboard carrying a held tag; the meta carries its tags');
 }
 $djs13 = isset($argv[17]) ? $argv[17] : '';
@@ -768,8 +769,12 @@ $mcs22 = isset($argv[19]) ? $argv[19] : '';
 $rcs22 = isset($argv[20]) ? $argv[20] : '';
 if ($rep22 !== '' && is_file($rep22)) {
     $pr22 = file_get_contents($rep22);
-    $iIn = strpos($pr22, '$ed.append($in);'); $iHave = strpos($pr22, 'have.forEach(addPill);');
-    ok($iIn !== false && $iHave !== false && $iIn < $iHave, 'the input joins the editor BEFORE the held tags are seated in front of it (detached, it swallowed them, and a Save then dropped them)');
+    // (2026-12-20, suitefix) e42def4 (2026-12-13) added the reviewers' pill editor, written the same way and earlier in the
+    // file, so a first-match lookup read only that one: EVERY editor's seating must follow its input's append.
+    $seat22 = array(); $o22 = 0; while (($o22 = strpos($pr22, 'have.forEach(addPill);', $o22)) !== false) { $seat22[] = $o22; $o22++; }
+    $okSeat22 = count($seat22) > 0; $prev22 = 0;
+    foreach ($seat22 as $s22) { $f22 = max($prev22, $s22 - 400); if (strpos(substr($pr22, $f22, $s22 - $f22), '$ed.append($in);') === false) $okSeat22 = false; $prev22 = $s22; }
+    ok($okSeat22, 'the input joins the editor BEFORE the held tags are seated in front of it (detached, it swallowed them, and a Save then dropped them)', count($seat22) . ' editors');
     ok(strpos($pr22, "\$cell.attr('colspan', 2).siblings('td.repo-kv-link').hide();") !== false, 'the open editor takes the link column too (the value column alone is ~90px in a 400px pane)');
 }
 if ($mcs22 !== '' && is_file($mcs22)) {
@@ -900,9 +905,12 @@ if (function_exists('dashIdMatches')) {
     ok($r25[0] === false && $r25[1] === 'sales', 'T1 dashboards: a case twin is no existing row, and is named');
     $r25 = dashIdMatches(array(array('ID' => 3, 'SID' => 'sales', 'OWNER_ID' => 'o')), 'sales');
     ok(is_array($r25[0]) && (int)$r25[0]['ID'] === 3 && $r25[1] === '', 'T1 dashboards: the exact ID is the row to update');
+    // (2026-12-20, suitefix) dashfix3 #6 (529dda1, 2026-12-17): the create gate is asked BEFORE the letter-case twin, so the
+    // stored spelling goes only to someone who may create under that ID (before it: after the deleted-409, before the gate)
     $p25a = strpos($mdb25, "'deleted' => true, 'short_id' => \$sid,"); $p25b = strpos($mdb25, "if (\$dashCaseTwin !== '') {"); $p25c = strpos($mdb25, '$tagCreateOk = !$isAdmin && $tagsPosted');
-    ok($p25a !== false && $p25b !== false && $p25c !== false && $p25a < $p25b && $p25b < $p25c
-        && strpos($mdb25, "'message' => 'An ID that differs from ' . \$dashCaseTwin . ' only in letter case is taken. Pick another.']") !== false, 'T1 dashboards: a create under a case twin answers 409 {case_twin}, after the deleted-409 and before the create gate');
+    $p25g = strpos($mdb25, '!penumbraDashboardGrantMatches($userGrants, $sid) && !$tagCreateOk) {');
+    ok($p25a !== false && $p25b !== false && $p25c !== false && $p25g !== false && $p25a < $p25c && $p25c < $p25g && $p25g < $p25b
+        && strpos($mdb25, "'message' => 'An ID that differs from ' . \$dashCaseTwin . ' only in letter case is taken. Pick another.']") !== false, 'T1 dashboards: a create under a case twin answers 409 {case_twin}, after the deleted-409 and after the create gate (dashfix3)');
 }
 if (function_exists('pnbCheckIdSplit')) {
     $r25 = pnbCheckIdSplit(array(array('SID' => 'budget', 'OWNER_ID' => 'o', 'TAG' => 'FIN'), array('SID' => 'budget', 'OWNER_ID' => 'o', 'TAG' => 'OSP')), 'BUDGET');

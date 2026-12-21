@@ -104,7 +104,9 @@ if ($haveRule) {
     // QUERY_FAIL joined the set 2026-10-30 (suite qfail).
     // (2026-11-17) DB_BACKUP_FAIL, PEOPLE_SYNC_FAIL and PRESET_DENIED joined the set (metricsweep2, 5014062: three
     // failures no surface counted), then SNAP_ORPHANS_FAIL (the snapshot clean-up job's failure, c1bd07a).
-    $set   = "'BADPASS','DENIED','DENIED_SCOPE','DENIED_IMPORT','EMAIL_FAIL','SCHEDULE_RUN_FAIL','SCHEDULE_FAIL','SCHEDULE_NOAUTH','QUERY_TIMEOUT','QUERY_TOOBIG','QUERY_FAIL','CLIENT_ERROR','DB_BACKUP_FAIL','PEOPLE_SYNC_FAIL','PRESET_DENIED','SNAP_ORPHANS_FAIL','VERIFY_CHECK_FAIL'";
+    // (2026-12-20, suitefix) DB_RESTORE_FAIL and DB_RESTORE_DRILL_FAIL joined it with dbrestore (554af81, 2026-12-16):
+    // a failed restore or restore drill counts like a failed backup.
+    $set   = "'BADPASS','DENIED','DENIED_SCOPE','DENIED_IMPORT','EMAIL_FAIL','SCHEDULE_RUN_FAIL','SCHEDULE_FAIL','SCHEDULE_NOAUTH','QUERY_TIMEOUT','QUERY_TOOBIG','QUERY_FAIL','CLIENT_ERROR','DB_BACKUP_FAIL','PEOPLE_SYNC_FAIL','PRESET_DENIED','SNAP_ORPHANS_FAIL','VERIFY_CHECK_FAIL','DB_RESTORE_FAIL','DB_RESTORE_DRILL_FAIL'";
     $okB  = penumbraBenignClientErrorSql() === $want;
     $okBA = penumbraBenignClientErrorSql('a') === $wantA;
     $okC  = penumbraErrorCondSql() === "(ACTION IN ($set) AND NOT $want)";

@@ -6,8 +6,10 @@
 //   xcheck    check(): each refusal (the list, a step, its settings, a column, a value, the page as the steps before it
 //             leave it) and what a list becomes (its lines, its summary)
 //   xapply    apply() / undo() on the flat table: a sort and a further level, columns hidden / shown / frozen, density
-//             and rows per page (their kept picks put back as they were), a filter and its clearing (Quick actions'
-//             filter), an undo once only, a stale undo refused, busy refused, one apply at a time
+//             and rows per page (their kept picks put back as they were), a filter and its clearing (the filter box), a
+//             query written again condition by condition (a value of several words quoted, its joins and parentheses
+//             kept, joined to the filter there; raifix 12-20) and run, an undo once only, a stale undo refused, busy
+//             refused, one apply at a time
 //   xfail     a list the page refuses at its fourth step: the steps before it taken back, nothing to undo; a list check
 //             refuses applies nothing
 //   xcards    the rows as cards and their size, each undone (the viewer's kept view and size as they were)
@@ -16,7 +18,8 @@
 //   gstep     on a grouping (H_GROUP, every group open): describe, the layout (the groups open before kept), every group
 //             closed / opened (undo: the groups open before), a sort in every group, the grouping removed and put back,
 //             a new grouping undone, freezing refused until the list ungroups first
-//   pstep     over a pivot: the table's steps refused, a list that leaves it first, leaving it undone (the pivot again)
+//   pstep     over a pivot: the table's steps refused, a filter narrowing the rows it counts (the pivot kept; undone;
+//             cleared and undone; raifix 12-20), a list that leaves it first, leaving it undone (the pivot again)
 (function () {
     var SCN = window.__SCN;
     var R = { scn: SCN, chk: {}, info: {}, errors: [] };
@@ -278,6 +281,37 @@
         var stO = cells('V_STATUS');
         set('apClearUndo', ok(u) && same(flt(), fo) && stO.length === no && stO.every(function (s) { return s === 'Open'; }), { u: u, f: flt(), fo: fo, n: stO.length });
         $('#clearTableSearch').trigger('click'); await calm();
+        // (2026-12-20, raifix) a query written again condition by condition: a value of several words quoted (the box reads
+        // a bare one as one word and stray terms), a value set and what the box cannot read as written, the joins and
+        // parentheses kept; joined to the filter there (an or query in parentheses), the strip's join or its own
+        var AM = window.PenumbraActions, ftBad = [], FT = [
+            ['V_NAME = A & B & C and V_STATUS = Open', '', "V_NAME = 'A & B & C' and V_STATUS = Open"],
+            ['(V_STATUS = Open OR V_STATUS = Pending) and V_NAME contains zz top', '', "(V_STATUS = Open OR V_STATUS = Pending) and V_NAME 'zz top'"],
+            ['V_STATUS = /^(?:Open|Pending)$/', 'V_AMOUNT > 5', 'V_AMOUNT > 5 and V_STATUS = /^(?:Open|Pending)$/'],
+            ['plain words here', '', "'plain words here'"],
+            ['V_STATUS = Open or V_STATUS = Closed', 'V_AMOUNT > 5', 'V_AMOUNT > 5 and (V_STATUS = Open or V_STATUS = Closed)'],
+            ["V_NAME = 'Smith or Jones' and V_STATUS != Open", '', "V_NAME = 'Smith or Jones' and V_STATUS != Open"],
+            ['= Withdrawn', '', '= Withdrawn'],
+            ['(V_NAME = A & B & C or V_STATUS = Pending) and V_AMOUNT > 0', '', "(V_NAME = 'A & B & C' or V_STATUS = Pending) and V_AMOUNT > 0"]
+        ];
+        if (AM && typeof AM.filterText === 'function' && typeof AM.filterLeaves === 'function') {
+            FT.forEach(function (c) { var got = AM.filterText(c[0], c[1]); if (got !== c[2]) ftBad.push({ cond: c[0], box: c[1], got: got, want: c[2] }); });
+            var TS = window.PenumbraTiles ? window.PenumbraTiles.strip : null, g2 = null;
+            if (TS) window.PenumbraTiles.strip = null;
+            try { g2 = AM.filterText('V_STATUS = Open or V_STATUS = Closed', 'V_AMOUNT > 5'); } catch (eS) { g2 = String(eS); } finally { if (TS) window.PenumbraTiles.strip = TS; }
+            if (!TS || g2 !== 'V_AMOUNT > 5 and (V_STATUS = Open or V_STATUS = Closed)') ftBad.push({ nostrip: true, strip: !!TS, got: g2 });
+            var lv = AM.filterLeaves("V_NAME = 'Smith and Jones' and V_STATUS = Open"), L = (lv && lv.leaves) || [];
+            if (!(L.length === 2 && L[0].column === 'V_NAME' && L[0].operator === 'equals' && L[0].value === 'Smith and Jones' && L[1].column === 'V_STATUS' && L[1].value === 'Open')) ftBad.push({ leaves: lv });
+        } else ftBad.push('no PenumbraActions.filterText');
+        set('apFilterText', ftBad.length === 0, ftBad);
+        // a query of its own, run on the real filter box: what it keeps, undone
+        r = await go(x.apply({ action: 'filter', condition: '(V_STATUS = Open or V_STATUS = Pending) and V_AMOUNT > 0' }));
+        var sq = cells('V_STATUS'), fq = flt();
+        set('apFilterQuery', ok(r) && sq.length > 0 && sq.every(function (s) { return s === 'Open' || s === 'Pending'; }) && sq.indexOf('Open') >= 0 && sq.indexOf('Pending') >= 0
+            && fq.applied === '(V_STATUS = Open or V_STATUS = Pending) and V_AMOUNT > 0' && fq.box === fq.applied, { r: r, f: fq, n: sq.length, some: sq.slice(0, 6) });
+        u = await go(x.undo());
+        await calm();
+        if (flt().box) { $('#clearTableSearch').trigger('click'); await calm(); }
         // a stale undo: the reader sorted by hand since
         r = await go(x.apply({ action: 'sort', column: 'V_ID', direction: 'desc' }));
         HM().sort(th('V_NAME'), 'asc'); await calm();
@@ -442,11 +476,33 @@
         var k1 = await go(x.check({ action: 'sort', column: 'V_ID', direction: 'asc' })), k2 = await go(x.check({ action: 'filter', condition: 'V_STATUS = Open' }));
         var k3 = await go(x.check({ action: 'hide', column: 'V_LINK' })), k4 = await go(x.check({ action: 'chart', column: 'V_STATUS' })), k5 = await go(x.check({ action: 'freeze', column: 'V_NAME' }));
         set('pRefuse', ok(d) && d.now.pivot === true && av.leavePivot === true && refused(k1, 'Leave the pivot first: sorting by a column is for the table.')
-            && refused(k2, 'Leave the pivot first: filtering the rows is for the table.') && refused(k3, 'Leave the pivot first: hiding a column is for the table.')
+            && refused(k3, 'Leave the pivot first: hiding a column is for the table.')
             && refused(k4, 'Leave the pivot first: a chart of a column is for the table.') && refused(k5, 'Freezing columns is for the flat table, not the pivot.'),
             { now: d && d.now, av: av, k1: k1, k2: k2, k3: k3, k4: k4, k5: k5 });
         var c = await go(x.check([{ action: 'leavePivot' }, { action: 'sort', column: 'V_ID', direction: 'asc' }]));
         set('pChain', ok(c) && c.summary === 'Leave the pivot for the table. Sort by V_ID, ascending.', c);
+        // (2026-12-20, raifix) a filter over the pivot narrows the rows it counts (V_STATUS across: its other columns go),
+        // the pivot kept; undone; cleared through the list and undone (the filter back)
+        function pvOn() { return !!PA.state().pivot && $('#pivot-output-container').is(':visible') && document.querySelectorAll('#pivotResultTable tbody td[data-agg-idx]').length > 0; }
+        function pvHeads() { return Array.prototype.map.call(document.querySelectorAll('#pivotResultTable thead th'), function (h) { return h.textContent.replace(/\s+/g, ' ').trim(); }); }
+        function has(hs, w) { return hs.some(function (h) { return new RegExp('\\b' + w + '\\b').test(h); }); }
+        var h0 = pvHeads(), rf = await go(x.apply({ action: 'filter', condition: 'V_STATUS = Open' }), 40000);
+        await calm();
+        var h1 = pvHeads(), f1 = flt();
+        set('pFilter', ok(k2) && k2.summary === 'Filter: V_STATUS = Open.' && ok(rf) && pvOn() && f1.applied === 'V_STATUS = Open' && has(h0, 'Closed') && has(h1, 'Open') && !has(h1, 'Closed') && !has(h1, 'Pending'),
+            { k2: k2, r: rf, f: f1, pivot: pvOn(), h0: h0, h1: h1 });
+        var uf = await go(x.undo(), 40000);
+        await calm();
+        set('pFilterUndo', ok(rf) && ok(uf) && pvOn() && same(flt(), { box: '', applied: '' }) && has(pvHeads(), 'Closed'), { u: uf, f: flt(), pivot: pvOn(), h: pvHeads() });
+        var rp = await go(x.apply({ action: 'filter', condition: 'V_STATUS = Pending' }), 40000);
+        await calm();
+        var fp = flt(), rc = await go(x.apply({ action: 'clearFilter' }), 40000);
+        await calm();
+        var fc = flt(), on1 = pvOn(), hc = pvHeads(), uc = await go(x.undo(), 40000);
+        await calm();
+        set('pClear', ok(rp) && ok(rc) && rc.summary === 'Clear the filter.' && same(fc, { box: '', applied: '' }) && on1 && has(hc, 'Closed') && ok(uc) && same(flt(), fp)
+            && fp.applied === 'V_STATUS = Pending' && pvOn() && has(pvHeads(), 'Pending') && !has(pvHeads(), 'Open'), { rp: rp, rc: rc, fc: fc, on1: on1, uc: uc, f: flt(), fp: fp, h: pvHeads() });
+        if (flt().box || flt().applied) { $('#clearTableSearch').trigger('click'); await calm(); }
         var s0 = PA.settings(), w0 = JSON.stringify([s0.rows, s0.cols, s0.agg]);
         var r = await go(x.apply({ action: 'leavePivot' }), 40000);
         set('pLeave', ok(r) && !PA.state().pivot && !$('#pivot-output-container').is(':visible') && rowsShown().length > 0, { r: r, pivot: PA.state().pivot, n: rowsShown().length });

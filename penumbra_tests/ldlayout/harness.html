@@ -20,10 +20,13 @@
   <textarea id="sqlQuery"></textarea><textarea id="reportSnippet"></textarea><textarea id="subquerySql"></textarea>
   <button id="executeQuery">Run</button><button id="stopQueryBtn">Stop</button>
   <div id="importTimestamps"></div>
-  <div id="errorBox"></div><div id="undo_text_container"></div>
+  <div id="undo_text_container"></div>
   <button id="groupTableBtn" type="button">Group</button><button id="shareQuery" type="button">Share</button>
   <div id="helpContentContainer"></div>
 </div>
+<!-- (2026-12-20, suitefix) #errorBox is shown, as on the page: since linkhold (9cc0e05) a ?state= link's hold card goes in it,
+     and statecalc clicks its Run it as a person would (run.py) -->
+<div id="errorBox"></div>
 <div id="loadingOverlay" style="display:none"><p id="execution-timer"></p><p id="loadingMessage"></p><div id="loadingTip"></div></div>
 <div id="reportHeaderContainer"><div id="defaultTitleView">ldlayout fixture</div><div id="reportInfoPanel" style="display:none"></div><div id="reportSnippetOutput"></div></div>
 <div id="resultsHeader">

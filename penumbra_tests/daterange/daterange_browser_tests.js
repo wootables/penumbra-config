@@ -92,6 +92,7 @@
          'penumbraPromptDateLimit', 'penumbraPromptDateLimitArg', '_pnbPgDateRead',
          'penumbraOracleDateLiteral', 'penumbraOracleRRYear', '_pnbDpOracleYear',   // the fourth line: promptfix4 Z1 2026-11-20 (RR-safe literals)
          '_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment',
+         '_pnbParseAutofill',   // (2026-12-20, TEXT_LOOKUP_SPEC.md part B) parsePrompt reads autofill= through _pnbParseAutofill
          '_pnbLsSet'].forEach(function (n) {   // (2026-11-28) tabsync d92ef51 (2026-11-27): prompt answers are saved through _pnbLsSet (a full store cannot throw); lifted when present.
               // the fifth: promptfix4 Z3 2026-11-20 (reader values cleaned; RR reads)   // the second line: promptfix2 2026-11-19; the third: promptfix3 B2 (min_date/max_date)
             if (new RegExp('\\n    function ' + n + '\\(').test(code)) names.push(n);

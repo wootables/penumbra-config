@@ -121,6 +121,10 @@ T('Q1', 'query.php elevates to admin only inside the local-peer check, and logs 
     $iLocal !== false && $iAdmin !== false && $iElse !== false && $iLog !== false && $iLocal < $iAdmin && $iAdmin < $iElse && $iElse < $iLog
     && substr_count($query, "\$currentUserKey = 'SCHEDULER';") === 1 && substr_count($qb, '$isAdmin = true;') === 1);
 $cb = between($db, '// (c) server-to-server', '// (a) same-origin custom header (primary defense).');
+// (2026-12-20, suitefix) getwrite (2e5448c, 2026-12-19) put its block (d), "a request nobody asked for is never a
+// write", between (c) and (a); it has ifs and returns of its own. The bypass is (c) alone: cut there when (d) is in.
+$iD = strpos($cb, '/* (d) A REQUEST NOBODY ASKED FOR');
+if ($iD !== false) $cb = substr($cb, 0, $iD);
 // (2026-11-30, grantfix5 b338a06) both places compare the key through ONE predicate, penumbraSchedulerKeyMatches()
 // (db_connection.php): the hash_equals moved into it, and an EMPTY configured secret no longer matches an empty
 // posted key. The local-peer requirement is unchanged and still asserted: the predicate first, then the peer.

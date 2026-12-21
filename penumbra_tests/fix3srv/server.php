@@ -115,6 +115,7 @@ function logPenumbraAudit($rid, $a, $b, $c, $m) { $GLOBALS['AUDIT'][] = $a; }
 
 foreach (array('journalReportJournalEnabled', 'journalTargetCanOpenJournal', 'journalRowNotesWhere') as $fn) fx_lift($mj, $fn);
 fx_lift($mj, 'journalReadKeyStale');   // a build before 2026-11-17 has none
+fx_lift($mj, 'journalNotesKeep');   // (2026-12-20, delwords) a build before 2026-12-20 has none
 
 $run = function ($action, $user, $admin, $get, $body) use ($mj) {
     $code = fx_block(str_replace("\r\n", "\n", $mj), "if (\$action === '$action') {", false);

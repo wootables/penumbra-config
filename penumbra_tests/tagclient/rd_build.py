@@ -107,6 +107,10 @@ def make(js_root, lib_root, out_html):
             '    function escapeHtml(s) { return String(s == null ? "" : s).replace(/[&<>"\']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", \'"\': "&quot;", "\'": "&#39;" }[c]; }); }\n'
             '    var TOASTS = [], DTOASTS = [], SPY = { conflict: 0, deleted: 0 }, META = {}, DASH = {}, IS_NEW = false, dirty = false, _dashSaveForce = false, _srLoadedCount = 0, _srTotalCount = 0, _srCurrentSearch = "";\n'
             '    function loadServerReportsList() { }\n    function dashShowText(h, ms) { DTOASTS.push({ html: h, ms: ms }); }\n    function _dashShowSaveConflict() { SPY.conflict++; }\n    function _dashShowSaveDeleted() { SPY.deleted++; }\n'
+            # (2026-12-20, suitefix) saveDashboard now reads module state defined above the cut: dashfix #8 (b4e326d, 2026-12-17)
+            # refuses a second save while one is on its way (_dashSaving), and dashclick (a7cc648, 2026-12-18) checks the tiles'
+            # columns first (_dashSaveUnchecked + three helpers). Neither is under test here: no save in flight, no column problem.
+            '    var _dashSaving = false, _dashSaveUnchecked = false;\n    function dashColumnProblems() { return []; }\n    function _dashCloseColumnNotes() { }\n    function _dashShowColumnProblems() { SPY.cols = (SPY.cols || 0) + 1; }\n'
             '    function renderServerReportDetails() { }\n    function show_text(h, ms) { TOASTS.push({ html: h, ms: ms }); }\n    function _repoTagPill(t) { return "<b>" + escapeHtml(t) + "</b>"; }\n'
             '    $.ajax = function (o) { SENT = { url: o.url, data: JSON.parse(o.data) }; var d = $.Deferred(); var xhr = { status: AJAX.status, responseText: JSON.stringify(AJAX.body), responseJSON: AJAX.body };\n'
             '        if (AJAX.status === 200) { if (o.success) { o.success(AJAX.body); } d.resolve(AJAX.body); } else { if (o.error) { o.error(xhr); } d.reject(xhr); } return d.promise(); };\n'

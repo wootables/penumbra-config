@@ -34,6 +34,10 @@ $MUTANTS = array(
     'leak'     => array('lib', "return array('text' => \$text, 'outcome' => \$outcome, 'page' => \$page, 'report' => \$report);", "return array_merge(\$data, array('text' => \$text, 'outcome' => \$outcome, 'page' => \$page, 'report' => \$report));", array('clean-four-keys')),
     'nogate'   => array('ana', "<?php if (!\$anReportScope && \$isAdmin): require_once __DIR__ . '/penumbra_palette_misses.php';", "<?php if (true): require_once __DIR__ . '/penumbra_palette_misses.php';", array('card-admin-gate')),
     'noesc'    => array('lib', "<details><summary>' . htmlspecialchars(\$x['text'])", "<details><summary>' . \$x['text']", array('card-escapes')),
+    // (2026-12-20, suitefix) the 403 for a non-admin as errtheme (ec47f03) left it: the page's branch, then the gate's own code
+    'nofence'  => array('ana', "} elseif (!\$isAdmin) {\n    penumbraRefusalAdminTool(", "} elseif (false) {\n    penumbraRefusalAdminTool(", array('page-403-nonadmin')),
+    'card200'  => array('ref', "penumbraRefusalPage(403, 'This page is for administrators'", "penumbraRefusalPage(200, 'This page is for administrators'", array('page-403-nonadmin')),
+    'noexit'   => array('ana', "    penumbraRefusalAdminTool(\$anCalMode ? 'Calendar' : 'Metrics', !empty(\$currentUserKey));\n    exit;", "    penumbraRefusalAdminTool(\$anCalMode ? 'Calendar' : 'Metrics', !empty(\$currentUserKey));", array('page-403-nonadmin')),
 );
 
 function readApp($app, $rel) { $p = $app . DIRECTORY_SEPARATOR . $rel; return is_file($p) ? file_get_contents($p) : ''; }
@@ -45,6 +49,7 @@ function runOnce($app, $control, $mut, $MUTANTS) {
         'ana' => readApp($app, 'analytics_all.php'),
         'ddl' => readApp($app, 'people_sync_lib.php'),
         'hlp' => readApp($app, 'help/topics/commandPaletteHelpLightbox.php'),
+        'ref' => readApp($app, 'penumbra_refusal.php'),   // (2026-12-20) the admin-tool gate's 403 (errtheme)
     );
     if ($mut !== '') {
         list($k, $old, $new) = $MUTANTS[$mut];
@@ -79,7 +84,17 @@ function runOnce($app, $control, $mut, $MUTANTS) {
     $ana = $files['ana'];
     $ok('card-admin-gate', strpos($ana, "<?php if (!\$anReportScope && \$isAdmin): require_once __DIR__ . '/penumbra_palette_misses.php';") !== false
         && substr_count($ana, 'pnbPmCardBody(') === 1 && strpos($ana, 'pnbPmCardBody(') > strpos($ana, "<?php if (!\$anReportScope && \$isAdmin): require_once"));
-    $ok('page-403-nonadmin', strpos($ana, "} elseif (!\$isAdmin) {\n    http_response_code(403);") !== false);
+    // (2026-12-20, suitefix) since errtheme (ec47f03, 2026-12-14) the branch hands the refusal to penumbra_refusal.php's
+    // admin-tool gate and stops; the gate answers 403 on every path: a script's plain sentence, the themed card for a
+    // signed-in reader, the signed-out card. The inline 403 is the build before it, and still passes.
+    $gateFn = preg_match('/\nfunction penumbraRefusalAdminTool\(\$tool, \$signedIn\) \{\n(.*?)\n\}\n/s', $files['ref'], $gm) ? $gm[1] : '';
+    $outFn = preg_match('/\nfunction penumbraRefusalSignedOut\(\$what\) \{\n(.*?)\n\}\n/s', $files['ref'], $om) ? $om[1] : '';
+    $gate403 = $gateFn !== '' && strpos($gateFn, 'http_response_code(403);') !== false && preg_match('/penumbraRefusalPage\(403, /', $gateFn) === 1
+        && strpos($gateFn, 'http_response_code(') === strrpos($gateFn, 'http_response_code(') && !preg_match('/penumbraRefusalPage\((?!403, )/', $gateFn)
+        && (strpos($gateFn, 'penumbraRefusalSignedOut(') === false || preg_match('/^\s*penumbraRefusalPage\(403, [^\n]*\);\s*$/', $outFn) === 1);
+    $ok('page-403-nonadmin', strpos($ana, "} elseif (!\$isAdmin) {\n    http_response_code(403);") !== false
+        || (preg_match('/\} elseif \(!\$isAdmin\) \{\n    penumbraRefusalAdminTool\([^\n]*\);\n    exit;\n\}/', $ana) === 1 && $gate403),
+        'gate403=' . var_export($gate403, true));
     $ok('card-title', strpos($ana, 'Top unmatched Quick actions searches') !== false);
     // ---- static: the table comes from the sync job's DDL list, with DELETE for the purge
     $ddl = $files['ddl'];

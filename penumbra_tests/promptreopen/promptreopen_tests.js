@@ -85,6 +85,7 @@
          '_pnbReservedNameMsg', '_pnbWarnReservedName', '_pnbPromptUrlParams', '_pnbUrlAnswerLabeler', '_pnbDefaultMark', '_pnbPromptOptionFor',   // promptfix2 2026-11-19
          'penumbraOracleDateLiteral', 'penumbraOracleRRYear', '_pnbDpOracleYear',   // promptfix4 Z1 2026-11-20 (RR-safe literals)
          '_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment',   // promptfix4 Z3 2026-11-20 (reader values cleaned; RR reads)
+         '_pnbParseAutofill',   // (2026-12-20, TEXT_LOOKUP_SPEC.md part B) parsePrompt reads autofill= through _pnbParseAutofill
          '_pnbLsSet'].forEach(function (n) {   // (2026-11-29) tabsync d92ef51 (2026-11-27): prompt answers are saved through _pnbLsSet (as promptparity / daterange got in 846abd0)
             if (new RegExp('\\n    function ' + n + '\\(').test(code)) names.push(n);
         });

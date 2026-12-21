@@ -13,6 +13,10 @@
 //   H-*  field_history / toggle_history: the field's JOURNAL_FIELD rows; the toggle's history as before
 //   I-*  install: FIELD_VALUE in the CREATE, the ALTER for an old table, the early return waits for it
 //   K-*  rekey / P-* purge / X-* the isolation rule (no STATE <> 0 read anywhere)
+//   D-*  date columns (2026-11-12, DATE_SPEC.md); TX-* text columns (2026-12-19, TEXT_LOOKUP_SPEC.md part A)
+//   LK-* lookup columns (2026-12-19, TEXT_LOOKUP_SPEC.md part B)
+//   SW-* the sweep fixes (2026-12-20, TEXT_LOOKUP_SPEC.md 16): no line break after an option id or a day; a new value
+//        that shows, without text-direction controls; a held value read as stored; a signed Undo puts back an old one
 //
 //   php -n -d extension_dir=//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/ext -d extension=mbstring server.php
 //        [--app DIR]        the build under test (default: the live webroot)
@@ -38,29 +42,79 @@ $FILES = array('manage_journal.php', 'purge_report_data.php');
 // --- mutants: name => [file, old, new, must-red] ------------------------------
 $MUTANTS = array(
     // (2026-11-12, DATE_SPEC.md) date columns
-    'd-decode'     => array('manage_journal.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date')) continue;\n                        if (!isset(\$fd['key'])",
-                            "\$fd['type'] !== 'pick') continue;\n                        if (!isset(\$fd['key'])",
-                            array('D-fields', 'D-label-default', 'D-write-reader', 'D-write-shape', 'D-write-editor', 'D-set', 'D-set-wrongtype', 'D-conflict', 'D-bulk', 'D-read')),
-    'd-value'      => array('manage_journal.php', "    if (preg_match(JOURNAL_FIELD_DATE_RE, \$v, \$dm) && checkdate((int)\$dm[2], (int)\$dm[3], (int)\$dm[1])) return \$v;\n", "",
-                            array('D-values', 'D-set', 'D-conflict', 'D-bulk')),
-    'd-checkdate'  => array('manage_journal.php', "preg_match(JOURNAL_FIELD_DATE_RE, \$v, \$dm) && checkdate((int)\$dm[2], (int)\$dm[3], (int)\$dm[1])",
-                            "preg_match(JOURNAL_FIELD_DATE_RE, \$v, \$dm)", array('D-values', 'D-set-bad')),
-    'd-shape'      => array('manage_journal.php', "            if (\$isDate && !preg_match(JOURNAL_FIELD_DATE_RE, (string)\$v)) return", "            if (false) return",
-                            array('D-write-shape', 'D-write-editor', 'D-set-wrongtype')),
+    'd-decode'     => array('manage_journal.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                        if (!isset(\$fd['key'])",
+                            "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                        if (!isset(\$fd['key'])",
+                            array('D-fields', 'D-label-default', 'D-values', 'D-write-reader', 'D-write-shape', 'D-write-editor', 'D-set', 'D-set-bad', 'D-set-wrongtype', 'D-conflict', 'D-bulk', 'TX-write-shape')),
+    // (2026-12-19) the calendar check is the date column's write rule now (the value check passes any field's text)
+    'd-checkdate'  => array('manage_journal.php', " || !checkdate((int)\$dm[2], (int)\$dm[3], (int)\$dm[1]))) return 'That is not a date '",
+                            ")) return 'That is not a date '", array('D-values', 'D-set-bad')),
+    'd-shape'      => array('manage_journal.php', "            if (\$isDate && (!preg_match(JOURNAL_FIELD_DATE_RE, (string)\$v, \$dm) || !checkdate((int)\$dm[2], (int)\$dm[3], (int)\$dm[1]))) return",
+                            "            if (false) return",
+                            array('D-values', 'D-write-shape', 'D-write-editor', 'D-set-bad', 'D-set-wrongtype', 'TX-write-shape')),
+    // (2026-12-19, TEXT_LOOKUP_SPEC.md part A) text columns
+    't-decode'     => array('manage_journal.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                        if (!isset(\$fd['key'])",
+                            "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'lookup')) continue;\n                        if (!isset(\$fd['key'])",
+                            array('TX-fields', 'TX-label-default', 'TX-write-reader', 'TX-write-long', 'TX-write-unit', 'TX-set', 'TX-set-long', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'TX-bulk-long', 'LK-write-shape', 'SW-set', 'SW-undo')),
+    't-shape'      => array('manage_journal.php', "    return \$v;\n}\n\n// May the caller WRITE the field \$fieldKey", "    return false;\n}\n\n// May the caller WRITE the field \$fieldKey",   // (sweepfix: after SJ3's block)
+                            array('V-values', 'D-values', 'D-set', 'D-set-bad', 'D-conflict', 'D-bulk', 'TX-values', 'TX-set', 'TX-set-long', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'TX-bulk-long', 'S-bad-option', 'B-bad-option', 'LK-values', 'LK-set', 'LK-twin', 'LK-set-long', 'LK-conflict', 'LK-unchanged', 'LK-bulk', 'LK-bulk-long', 'SW-values', 'SW-held', 'SW-set', 'SW-undo')),
+    't-bytes'      => array('manage_journal.php', "strlen(\$v) > 1000 || !preg_match('//u', \$v)", "!preg_match('//u', \$v)",
+                            array('TX-values', 'LK-values')),
+    't-utf8'       => array('manage_journal.php', "strlen(\$v) > 1000 || !preg_match('//u', \$v) || ", "strlen(\$v) > 1000 || ",
+                            array('TX-values')),
+    't-units'      => array('manage_journal.php', ") > 1) return false;\n    if (preg_match('/[", ") > 9) return false;\n    if (preg_match('/[",
+                            array('TX-values', 'LK-values')),
+    't-ctrl'       => array('manage_journal.php', ", \$v)) return false;   // C0 but U+001F, DEL, C1, U+2028 / U+2029", ", \$v)) return \$v;   // C0 but U+001F, DEL, C1, U+2028 / U+2029",
+                            array('TX-values', 'TX-set-bad', 'S-bad', 'SW-values', 'SW-held')),
+    't-ends'       => array('manage_journal.php', "    if (preg_match('/^\s|\s\$/u', \$v)) return false;\n", "",
+                            array('V-values', 'TX-values', 'B-bad', 'SW-held')),
+    't-istext'     => array('manage_journal.php', "\$isText = (\$f['fields'][\$fieldKey]['type'] === 'text');", "\$isText = false;",
+                            array('TX-write-reader', 'TX-write-long', 'TX-write-unit', 'TX-set', 'TX-set-long', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'TX-bulk-long', 'LK-write-shape', 'SW-set')),
+    't-unit'       => array('manage_journal.php', "!== false) return 'That is not text '", "=== 'never') return 'That is not text '",
+                            array('TX-write-unit', 'LK-write-shape')),
+    't-long'       => array('manage_journal.php', "if (mb_strlen((string)\$v, 'UTF-8') > JOURNAL_FIELD_TEXT_MAX) return", "if (false) return",
+                            array('TX-write-long', 'TX-set-long', 'TX-bulk-long')),
+    't-max'        => array('manage_journal.php', "define('JOURNAL_FIELD_TEXT_MAX', 500);", "define('JOURNAL_FIELD_TEXT_MAX', 5000);",
+                            array('TX-write-long', 'TX-set-long', 'TX-bulk-long', 'LK-write-long', 'LK-set-long', 'LK-bulk-long')),
+    't-anytext'    => array('manage_journal.php', "    if (\$def['type'] === 'text') return null;", "",
+                            array('TX-write-reader', 'TX-set', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'SW-set')),
+    // (2026-12-19, TEXT_LOOKUP_SPEC.md part B) lookup columns
+    'l-decode'     => array('manage_journal.php', " && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                        if (!isset(\$fd['key'])",
+                            " && \$fd['type'] !== 'text')) continue;\n                        if (!isset(\$fd['key'])",
+                            array('LK-fields', 'LK-label-default', 'LK-write-reader', 'LK-write-long', 'LK-set', 'LK-twin', 'LK-set-long', 'LK-conflict', 'LK-unchanged', 'LK-bulk', 'LK-bulk-long')),
+    'l-label'      => array('manage_journal.php', "(string)\$fd['label'] : 'Reviewer',", "(string)\$fd['label'] : '',", array('LK-label-default')),
+    'l-source'     => array('manage_journal.php', "'source'  => (isset(\$fd['source']) && is_string(\$fd['source'])) ? \$fd['source'] : '',",
+                            "'source'  => isset(\$fd['source']) ? \$fd['source'] : '',", array('LK-label-default')),
+    // (sweepfix) the part checks alone: SJ3 reads \$idp / \$lbp after them, so skipping the whole branch now breaks every
+    // lookup value
+    'l-parts'      => array('manage_journal.php', "        if (\$idp === '' || \$lbp === '' || strlen(\$idp) > 200 || preg_match('/\\s\$/u', \$idp) || preg_match('/^\\s/u', \$lbp)) return false;\n",
+                            "", array('LK-values', 'SW-held')),   // LK-set-bad's values all have an empty part, which SJ3 refuses too
+    // (sweepfix) a NEW value's empty ID or label is refused by SJ3 too (a part that shows nothing): a held value's (a
+    // signed Undo's 'to') is this rule's alone, and SW-held pins it
+    'l-empty'      => array('manage_journal.php', "if (\$idp === '' || \$lbp === '' || strlen(", "if (strlen(", array('SW-held')),
+    'l-idmax'      => array('manage_journal.php', "strlen(\$idp) > 200", "strlen(\$idp) > 900", array('LK-values')),
+    'l-space'      => array('manage_journal.php', " || preg_match('/\\s\$/u', \$idp) || preg_match('/^\\s/u', \$lbp)) return false;", ") return false;", array('LK-values')),
+    'l-islookup'   => array('manage_journal.php', "\$isLookup = (\$f['fields'][\$fieldKey]['type'] === 'lookup');", "\$isLookup = false;",
+                            array('LK-write-reader', 'LK-write-long', 'LK-set', 'LK-twin', 'LK-set-long', 'LK-conflict', 'LK-unchanged', 'LK-bulk', 'LK-bulk-long')),
+    'l-long'       => array('manage_journal.php', "\$llb = (\$lus === false) ? (string)\$v : substr((string)\$v, \$lus + 1);", "\$llb = (string)\$v;",
+                            array('LK-write-reader')),
+    'l-anylabel'   => array('manage_journal.php', "                if (mb_strlen(\$llb, 'UTF-8') > JOURNAL_FIELD_TEXT_MAX) return", "                if (false) return",
+                            array('LK-write-long', 'LK-set-long', 'LK-bulk-long')),
+    'l-reader'     => array('manage_journal.php', "    if (\$def['type'] === 'lookup') return null;   // (2026-12-19, part B)", "    // (2026-12-19, part B)",
+                            array('LK-write-reader', 'LK-set', 'LK-twin', 'LK-conflict', 'LK-unchanged', 'LK-bulk')),
     'd-pickshape'  => array('manage_journal.php', "            if (!\$isDate && !preg_match(JOURNAL_FIELD_VALUE_RE, (string)\$v)) return", "            if (false) return",
-                            array('D-write-editor')),
+                            array('D-write-editor', 'W-pick-shape', 'TX-write-shape', 'LK-write-shape')),
     'd-anyday'     => array('manage_journal.php', "    if (\$def['type'] === 'date') return null;   // any day (its shape is checked above)\n", "",
-                            array('D-write-reader', 'D-set', 'D-conflict', 'D-bulk')),
+                            array('D-values', 'D-write-reader', 'D-set', 'D-conflict', 'D-bulk')),
     'noconflict'   => array('manage_journal.php', "if (\$now !== \$prev) return array_merge(array('status' => 'success', 'conflict' => true), \$held);",
                             "if (false) return array_merge(array('status' => 'success', 'conflict' => true), \$held);",
-                            array('S-conflict', 'S-dup-conflict', 'D-conflict')),
+                            array('S-conflict', 'S-dup-conflict', 'D-conflict', 'TX-conflict', 'LK-conflict')),
     'nounchanged'  => array('manage_journal.php', "if (\$now === \$value) return array_merge(array('status' => 'success', 'unchanged' => true), \$held);",
                             "if (false) return array_merge(array('status' => 'success', 'unchanged' => true), \$held);",
-                            array('S-unchanged')),
+                            array('S-unchanged', 'TX-unchanged', 'LK-unchanged')),
     'nolock'       => array('manage_journal.php', "(\$lock ? \" FOR UPDATE WAIT 10\" : '')", "''",
                             array('S-lock')),
     'state1'       => array('manage_journal.php', "define('JOURNAL_FIELD_STATE', 2);", "define('JOURNAL_FIELD_STATE', 1);",
-                            array('S-ok', 'S-clear', 'S-conflict', 'S-unchanged', 'S-cap', 'S-dup-conflict', 'S-dup-retry', 'B-ok', 'B-undo', 'T-fields', 'X-state2', 'D-set', 'D-conflict', 'D-bulk')),
+                            array('S-ok', 'S-clear', 'S-conflict', 'S-unchanged', 'S-cap', 'S-dup-conflict', 'S-dup-retry', 'B-ok', 'B-undo', 'B-undo-retired', 'T-fields', 'X-state2', 'D-set', 'D-conflict', 'D-bulk', 'TX-set', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'LK-set', 'LK-twin', 'LK-conflict', 'LK-unchanged', 'LK-bulk', 'SW-set', 'SW-undo')),
     'toggleguard'  => array('manage_journal.php', "if (\$cur !== null && \$cur['state'] === 1) return array('status' => 'error'",
                             "if (false) return array('status' => 'error'",
                             array('S-toggle-row')),
@@ -68,11 +122,11 @@ $MUTANTS = array(
                             "            if (false) {\n                oci_rollback(\$oci);",
                             array('B-toggle')),
     'bulkskip'     => array('manage_journal.php', "            if (\$now === \$vv) continue;   // already so: no write, no event\n", "",
-                            array('B-ok', 'D-bulk')),
+                            array('B-ok', 'D-bulk', 'TX-bulk', 'LK-bulk')),
     'retired'      => array('manage_journal.php', "        if (\$def['options'][\$v]['retired']) return", "        if (false) return",
-                            array('W-reader-retired', 'B-refused')),
+                            array('W-reader-retired', 'B-refused', 'B-undo-forged')),
     'decodetoggle' => array('manage_journal.php', " || in_array(\$fkey, \$keys, true)", "",
-                            array('F-toggle-wins')),
+                            array('F-toggle-wins', 'TX-label-default', 'LK-label-default')),
     'bulkundo'     => array('manage_journal.php', "\$refusal = journalFieldWriteRefusal(\$report, \$field_key, \$undoTo !== null ? array() : \$wanted, \$currentUserKey, \$isAdmin);",
                             "\$refusal = journalFieldWriteRefusal(\$report, \$field_key, \$wanted, \$currentUserKey, \$isAdmin);",
                             array('B-undo-retired')),
@@ -82,17 +136,17 @@ $MUTANTS = array(
                             array('H-samemove')),
     'editorbypass' => array('manage_journal.php', "    if (journalCallerCanEditReport(\$report, \$uid, \$isAdmin)) return null;\n    if (!is_array(\$f['fields'])) return null;",
                             "    if (!is_array(\$f['fields'])) return null;",
-                            array('W-editor', 'D-write-editor')),
+                            array('W-editor', 'D-write-editor', 'TX-write-shape', 'LK-write-shape')),
     'histaction'   => array('manage_journal.php', "\$histAction = \$histField ? 'JOURNAL_FIELD' : 'JOURNAL_TOGGLE';", "\$histAction = 'JOURNAL_TOGGLE';",
-                            array('H-field-sql', 'H-field-single', 'H-field-bulk')),
+                            array('H-field-sql', 'H-field-single', 'H-field-bulk', 'H-samemove')),
     'histroute'    => array('manage_journal.php', "    if (\$fieldHistory) \$action = 'toggle_history';
 ", "",
                             array('H-route')),
     'histchanges'  => array('manage_journal.php', "                } elseif (\$histField && isset(\$aft['changes']) && is_array(\$aft['changes'])) {\n                    foreach (\$aft['changes'] as \$c) {\n                        if (is_array(\$c) && isset(\$c['row_key']) && (string)\$c['row_key'] === \$row_key) { \$hit = true; \$chg = \$c; break; }\n                    }\n                }",
                             "                }",
                             array('H-field-bulk', 'H-field-single')),
-    'fieldsread'   => array('manage_journal.php', "if (\$sfT['enc'] || (is_array(\$sfT['fields']) && \$sfT['fields'])) {", "if (false) {",
-                            array('T-fields', 'T-nocolumn', 'D-read')),
+    'fieldsread'   => array('manage_journal.php', "        if (true) {\n            try {\n                \$fRows = queryViaOci8(", "        if (false) {\n            try {\n                \$fRows = queryViaOci8(",
+                            array('T-fields', 'T-nofields', 'T-nocolumn', 'D-read', 'TX-read', 'LK-read')),
     'nocolready'   => array('manage_journal.php', "                if (journalIsMissingColumnError(\$e->getMessage())) \$fieldReady = false;\n                else error_log",
                             "                error_log",
                             array('T-nocolumn')),
@@ -112,6 +166,19 @@ $MUTANTS = array(
                             array('P-purge')),
     'rekeyleft'    => array('manage_journal.php', "            'left_fields' => \$left['fields']));", "));",
                             array('K-left')),
+    // (2026-12-20, sweepfix) the D on the value regexes; a new value's rules; a held value read as stored; a signed Undo's
+    'sw-d'         => array('manage_journal.php', "define('JOURNAL_FIELD_VALUE_RE', '/^o[1-9][0-9]{0,3}\$/D');", "define('JOURNAL_FIELD_VALUE_RE', '/^o[1-9][0-9]{0,3}\$/');",
+                            array('SW-values', 'SW-held')),
+    'sw-dated'     => array('manage_journal.php', "(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])\$/D');", "(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])\$/');",
+                            array('SW-values')),
+    'sw-new'       => array('manage_journal.php', "    if (!\$old) {   // (sweepfix SJ3)", "    if (false) {   // (sweepfix SJ3)",
+                            array('SW-values', 'SW-set', 'SW-undo')),
+    'sw-prev'      => array('manage_journal.php', "\$data['prev'] : null, true);", "\$data['prev'] : null);",
+                            array('SW-set')),
+    'sw-undoheld'  => array('manage_journal.php', "        if (\$heldOnly && \$undoTo === null) {", "        if (false) {",
+                            array('SW-undo')),
+    'sw-undoallow' => array('manage_journal.php', "            if (\$vv === false && \$isUndo && (\$vh = journalFieldValueOf(\$v, true)) !== false) { \$vv = \$vh; \$heldOnly = true; }\n", "",
+                            array('SW-undo')),
 );
 // The build before the change has none of it: only the toggle paths it already had pass.
 $CONTROL_GREEN = array('T-marks', 'H-toggle', 'X-no-ne0');
@@ -210,12 +277,13 @@ function lift_tokens($src, $anchor, $whole) {
     return $out;
 }
 // The constants the lifted code needs, from the build's own define() lines (a mutant of one is seen).
-foreach (array('JOURNAL_FIELD_STATE', 'JOURNAL_FIELD_VALUE_RE', 'JOURNAL_FIELD_DATE_RE', 'JOURNAL_MAX_TOGGLE_ROWS', 'JOURNAL_BULK_MAX_ROWS', 'JOURNAL_ROW_KEY_BYTES') as $cn) {
+foreach (array('JOURNAL_FIELD_STATE', 'JOURNAL_FIELD_VALUE_RE', 'JOURNAL_FIELD_DATE_RE', 'JOURNAL_FIELD_TEXT_MAX', 'JOURNAL_MAX_TOGGLE_ROWS', 'JOURNAL_BULK_MAX_ROWS', 'JOURNAL_ROW_KEY_BYTES') as $cn) {
     if (preg_match('/^define\(\'' . $cn . '\',[^\n]*\);$/m', $mj, $m)) eval($m[0]);
 }
 if (!defined('JOURNAL_FIELD_STATE')) define('JOURNAL_FIELD_STATE', -1);          // the control: none of it
 if (!defined('JOURNAL_FIELD_VALUE_RE')) define('JOURNAL_FIELD_VALUE_RE', '/^$/');
 if (!defined('JOURNAL_FIELD_DATE_RE')) define('JOURNAL_FIELD_DATE_RE', '/^$/');   // (2026-11-12) a build before date columns
+if (!defined('JOURNAL_FIELD_TEXT_MAX')) define('JOURNAL_FIELD_TEXT_MAX', 0);       // (2026-12-19) a build before text columns
 if (!defined('JOURNAL_MAX_TOGGLE_ROWS')) define('JOURNAL_MAX_TOGGLE_ROWS', 250000);
 if (!defined('JOURNAL_BULK_MAX_ROWS')) define('JOURNAL_BULK_MAX_ROWS', 5000);
 define('JOURNAL_PARK_OPEN_SQL', "UNISTR('\\2402')");
@@ -342,7 +410,7 @@ A('F-fields', is_array($st) && $st['type'] === 'pick' && $st['label'] === 'Statu
 $f = $flagsOf(vo_with(array('journalFields' => array(array('key' => 'done', 'type' => 'pick', 'label' => 'Clash', 'options' => array())))));
 A('F-toggle-wins', isset($f['fields']) && is_array($f['fields']) && !isset($f['fields']['done']), 'a toggle\'s key stays the toggle\'s: ' . json_encode(isset($f['fields']) ? $f['fields'] : null));
 $f = $flagsOf(vo_with(array('journalFields' => array(
-    array('key' => 'kind', 'type' => 'lookup', 'label' => 'Later type'),   // (2026-11-12) 'date' is a type now: D-*
+    array('key' => 'kind', 'type' => 'multi', 'label' => 'Later type'),   // (2026-11-12) 'date' is a type now: D-*; (2026-12-19) 'lookup' too: LK-*
     array('key' => '__keyfile', 'type' => 'pick', 'label' => 'Reserved'),
     array('type' => 'pick', 'label' => 'No key'),
     array('key' => 'stage', 'type' => 'pick', 'options' => array(array('id' => 'x1', 'label' => 'Bad id'), array('id' => 7), array('id' => 'o5', 'label' => 'Fine')))))));
@@ -354,8 +422,10 @@ $f = $flagsOf(array('journalEnabled' => true));
 A('F-none', isset($f['fields']) && $f['fields'] === array(), json_encode(isset($f['fields']) ? $f['fields'] : 'missing'));
 
 // --- V: values -----------------------------------------------------------------------------------------------
-$vals = array(array(null, null), array('', null), array('o1', 'o1'), array('o2045', 'o2045'), array('o0', false), array('o01', false),
-              array('x1', false), array(5, false), array('o12345', false), array(array('o1'), false), array('o1 ', false));
+// (2026-12-19, TEXT_LOOKUP_SPEC.md 8.1) 'o0', 'o01', 'x1' and 'o12345' are a field's text now: a SAVED pick list
+// refuses them (W-pick-shape); the shapes no field takes are TX-values'.
+$vals = array(array(null, null), array('', null), array('o1', 'o1'), array('o2045', 'o2045'), array('o0', 'o0'), array('o01', 'o01'),
+              array('x1', 'x1'), array(5, false), array('o12345', 'o12345'), array(array('o1'), false), array('o1 ', false));
 $bad = array();
 foreach ($vals as $vv) { $got = journalFieldValueOf($vv[0]); if ($got !== $vv[1]) $bad[] = json_encode($vv[0]) . ' -> ' . json_encode($got); }
 A('V-values', !$bad, $bad ? implode('; ', $bad) : 'all 11 as expected');
@@ -382,6 +452,9 @@ A('W-reader-retired', is_string($w) && strpos($w, 'retired') !== false, json_enc
 $w1 = $refuse(vo_with(), 'stage', array('o1'), true);
 $w2 = $refuse(vo_with(), 'status', array('o9', 'o4'), true);
 A('W-editor', $w1 === null && $w2 === null, 'a field or option added on screen: ' . json_encode(array($w1, $w2)));
+$w = array(); foreach (array('o0', 'o01', 'x1', 'o12345', 'Done') as $x) $w[] = $refuse(vo_with(), 'status', array($x), true);
+A('W-pick-shape', count(array_filter($w, function ($s) { return is_string($s) && strpos($s, 'options') !== false; })) === 5,
+    'a saved pick list takes option ids only, from an editor too (2026-12-19: the value check passes any text): ' . json_encode($w));
 $w = $refuse(vo_with(array('journalEnabled' => false)), 'anything', array('o9'), false, true);
 A('W-enc', $w === null, json_encode($w));
 
@@ -466,12 +539,15 @@ A('S-unchanged', !$merges($r) && $r['tx'] === array('rollback') && !empty($r['j'
 $r = $run($SF, $one, array('cur' => array($cur(1, null))));
 A('S-toggle-row', !$merges($r) && $r['j']['status'] === 'error' && strpos($r['j']['message'], 'toggle marks') !== false, $brief($r));
 
-// S-bad: a malformed value, no key
-$r1 = $run($SF, array_merge($one, array('value' => 'zz')), array());
+// S-bad: a malformed value (2026-12-19: one no field takes, a control character), no key
+$r1 = $run($SF, array_merge($one, array('value' => "zz\x01")), array());
 $r2 = $run($SF, array_merge($one, array('toggle_key' => '')), array());
 $r3 = $run($SF, array_merge($one, array('prev' => 7)), array());
 A('S-bad', $r1['code'] === 400 && $r2['code'] === 400 && $r3['code'] === 400 && !$r1['q'] && !$merges($r1),
     json_encode(array($r1['j'], $r2['j'], $r3['j'], $r1['code'], $r2['code'], $r3['code'])));
+// S-bad-option (2026-12-19): a text that is not one of the pick list's options - refused once the report is read, nothing written
+$r = $run($SF, array_merge($one, array('value' => 'zz')), array('cur' => array(null)));
+A('S-bad-option', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], 'options') !== false && !$r['audit'], $brief($r));
 
 // S-cap: no new value at the ceiling; a clear still goes
 $r1 = $run($SF, $one, array('count' => JOURNAL_MAX_TOGGLE_ROWS, 'cur' => array(null)));
@@ -548,10 +624,13 @@ $r = $run($SB, $bulk, array('curRows' => array(array('ROW_KEY' => 'A', 'STATE' =
 A('B-toggle', !$merges($r) && $r['j']['status'] === 'error' && $r['tx'] === array('rollback'), $brief($r));
 
 // B-bad: one malformed value, one too many rows -> 400 before anything is read
-$r1 = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('A' => 'o3', 'B' => 'bad')), array());
+$r1 = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('A' => 'o3', 'B' => ' bad')), array());   // (2026-12-19) a space at the start: no field takes it
 $many = array(); for ($i = 0; $i <= JOURNAL_BULK_MAX_ROWS; $i++) $many['K' . $i] = 'o1';
 $r2 = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => $many), array());
 A('B-bad', $r1['code'] === 400 && $r2['code'] === 400 && !$r1['q'] && !$r2['q'], json_encode(array($r1['j'], $r2['j'])));
+// B-bad-option (2026-12-19): one text that is not an option -> the whole set refused, nothing written
+$r = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('A' => 'o3', 'B' => 'bad'), 'key_cols' => array('ID')), array('curRows' => array()));
+A('B-bad-option', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], 'options') !== false && !$r['audit'], $brief($r));
 
 // B-cap / B-refused
 $r1 = $run($SB, $bulk, array('count' => JOURNAL_MAX_TOGGLE_ROWS - 2));
@@ -664,12 +743,18 @@ A('D-fields', isset($f['fields']['due'], $f['fields']['status']) && $f['fields']
     && $f['fields']['status']['type'] === 'pick', json_encode(isset($f['fields']) ? $f['fields'] : null));
 $f = $flagsOf(vo_with(array('journalFields' => array(array('key' => 'due', 'type' => 'date')))));
 A('D-label-default', isset($f['fields']['due']['label']) && $f['fields']['due']['label'] === 'Due', json_encode(isset($f['fields']) ? $f['fields'] : null));
-$dv = array(array('2026-11-21', '2026-11-21'), array('2024-02-29', '2024-02-29'), array('1900-01-01', '1900-01-01'), array('2100-12-31', '2100-12-31'),
+// (2026-12-19) The value check passes any field's shape (TX-values); a SAVED date column takes a day the calendar has,
+// ISO, 1900 to 2100 (journalFieldWriteRefusal). Each value: through both, as set_field takes it.
+$dv = array(array('2026-11-21', true), array('2024-02-29', true), array('1900-01-01', true), array('2100-12-31', true),
             array('2026-02-29', false), array('2026-02-30', false), array('2026-04-31', false), array('2026-13-01', false), array('2026-00-10', false),
             array('1899-12-31', false), array('2101-01-01', false), array('2026-1-5', false), array('26-11-21', false), array('2026-11-21 ', false),
-            array('21-NOV-26', false), array('2026-11-21T00:00', false), array('o3', 'o3'));
+            array('21-NOV-26', false), array('2026-11-21T00:00', false), array('o3', false));
 $bad = array();
-foreach ($dv as $vv) { $got = journalFieldValueOf($vv[0]); if ($got !== $vv[1]) $bad[] = json_encode($vv[0]) . ' -> ' . json_encode($got); }
+foreach ($dv as $vv) {
+    $shape = journalFieldValueOf($vv[0]);
+    $ok = ($shape === $vv[0]) && $refuse($vod(), 'due', array($vv[0])) === null;
+    if ($ok !== $vv[1]) $bad[] = json_encode($vv[0]) . ' -> ' . json_encode(array($shape, $ok));
+}
 A('D-values', !$bad, $bad ? implode('; ', $bad) : 'all ' . count($dv) . ' as expected');
 $w1 = $refuse($vod(), 'due', array('2026-11-21'));
 $w7 = $refuse($vod(), 'due', array(null, '2026-11-28'));
@@ -696,7 +781,7 @@ A('D-set', count($m) === 1 && $b[':v'] === '2026-11-21' && $b[':v4'] === '2026-1
     && $au && $au['action'] === 'JOURNAL_FIELD' && $au['after']['to'] === '2026-11-21' && $au['after']['from'] === null
     && $au['after']['label'] === 'Due' && !isset($au['after']['option_labels']), json_encode($b) . ' ' . $brief($r));
 $r = $run($SF, array_merge($oneD, array('value' => '2026-02-30')), array('vo' => $vod(), 'cur' => array(null)));
-A('D-set-bad', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], 'not valid') !== false, $brief($r));
+A('D-set-bad', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], 'not a date') !== false, $brief($r));   // (2026-12-19) the date column's own rule says it
 $r = $run($SF, array_merge($oneD, array('value' => 'o2')), array('vo' => $vod(), 'cur' => array(null)));
 A('D-set-wrongtype', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], 'not a date') !== false, $brief($r));
 $r = $run($SF, array_merge($oneD, array('value' => '2026-11-28', 'prev' => '2026-11-21')), array('vo' => $vod(), 'cur' => array($cur(2, '2026-11-14', 'lee', '2026-11-12 09:00:00'))));
@@ -713,3 +798,227 @@ $r = $run($TGd, null, array('get' => array('report_id' => 'rpt'), 'vo' => vo_wit
     'fieldRows' => array(array('TOGGLE_KEY' => 'due', 'ROW_KEY' => 'A', 'FIELD_VALUE' => '2026-11-21', 'UPDATED_BY' => 'kim', 'UPDATED_AT' => '2026-11-12 09:30:00'))));
 A('D-read', isset($r['j']['fields']['due']['A']) && $r['j']['fields']['due']['A']['v'] === '2026-11-21',
     'a report whose only field is a date column reads its values: ' . json_encode(isset($r['j']['fields']) ? $r['j']['fields'] : $r['j']));
+
+// --- TX: text columns (2026-12-19, TEXT_LOOKUP_SPEC.md part A) -------------------------------------------------------
+// A text column is a field of type 'text': a label, no options, a value that is one line of text. Its shape (the value
+// check, before the report is read): valid UTF-8, at most 1,000 bytes, no control character but one U+001F, no line or
+// paragraph separator, no space at either end. Its own rule (the write check, for a SAVED text column, an editor too):
+// no U+001F (a Lookup's, part B: LK-*), at most 500 characters.
+$TEXT = array('key' => 'nextstep', 'type' => 'text', 'label' => 'Next step', 'oldLabels' => array('Todo'));
+$vot = function ($extra = array()) use ($TEXT) { $vo = vo_with($extra); $vo['journalFields'][] = $TEXT; return $vo; };
+$f = $flagsOf($vot());
+A('TX-fields', isset($f['fields']['nextstep'], $f['fields']['status']) && $f['fields']['nextstep'] === array('type' => 'text', 'label' => 'Next step', 'options' => array())
+    && $f['fields']['status']['type'] === 'pick', json_encode(isset($f['fields']) ? $f['fields'] : null));
+$f = $flagsOf(vo_with(array('journalFields' => array(array('key' => 'nextstep', 'type' => 'text'), array('key' => 'done', 'type' => 'text', 'label' => 'Clash')))));
+A('TX-label-default', isset($f['fields']['nextstep']['label']) && $f['fields']['nextstep']['label'] === 'Next step' && !isset($f['fields']['done']),
+    'no label: "Next step"; a toggle\'s key stays the toggle\'s: ' . json_encode(isset($f['fields']) ? $f['fields'] : null));
+$e500 = str_repeat("\xC3\xA9", 500);                 // 500 characters, 1,000 bytes
+$emo = "\xF0\x9F\x98\x80";                           // one character, 4 bytes
+$tv = array(
+    array('Call the PI on Monday', true), array("R\xC3\xA9union \xE2\x80\x94 3 pm", true), array('o1', true), array('2026-02-30', true),
+    array("a\x1Fb", true), array('@@HTML <b>x</b>', true), array('a  b', true), array(str_repeat('a', 1000), true), array($e500, true),
+    array(str_repeat($emo, 250), true), array("a\xE2\x80\x8Bb", true),
+    array(str_repeat('a', 1001), false), array($e500 . 'a', false), array(str_repeat($emo, 251), false),
+    array("a\x1Fb\x1Fc", false), array("a\tb", false), array("a\nb", false), array("a\rb", false), array("a\x00b", false), array("a\x7Fb", false),
+    array("a\xC2\x85b", false), array("a\xE2\x80\xA8b", false), array("a\xE2\x80\xA9b", false), array("a\xC3\x28b", false), array("\xC3", false),
+    array("\xED\xA0\x80", false), array(' a', false), array('a ', false), array("a\xC2\xA0", false), array("\xE3\x80\x80a", false), array(' ', false));
+$bad = array();
+foreach ($tv as $vv) {
+    $got = journalFieldValueOf($vv[0]);
+    if (($got === $vv[0]) !== $vv[1] || ($got !== $vv[0] && $got !== false)) $bad[] = substr(bin2hex($vv[0]), 0, 24) . ' -> ' . var_export($got === false ? false : 'kept', true);
+}
+A('TX-values', !$bad, $bad ? implode('; ', $bad) : 'all ' . count($tv) . ' as expected');
+$w1 = $refuse($vot(), 'nextstep', array('Call the PI on Monday'));
+$w2 = $refuse($vot(), 'nextstep', array(null, 'o1', '2026-02-30', $e500, str_repeat($emo, 250)));
+A('TX-write-reader', $w1 === null && $w2 === null, 'a reader sets and clears a saved text column, any text up to 500 characters: ' . json_encode(array($w1, $w2)));
+$w1 = $refuse($vot(), 'nextstep', array($e500 . 'a'));
+$w2 = $refuse($vot(), 'nextstep', array(str_repeat('b', 501)), true);
+A('TX-write-long', is_string($w1) && strpos($w1, 'longer than Next step can hold (500 characters)') !== false && is_string($w2) && strpos($w2, '500 characters') !== false,
+    '501 characters, an editor too: ' . json_encode(array($w1, $w2)));
+$w1 = $refuse($vot(), 'nextstep', array("a\x1Fb"));
+$w2 = $refuse($vot(), 'nextstep', array("a\x1Fb"), true);
+A('TX-write-unit', is_string($w1) && strpos($w1, 'not text') !== false && is_string($w2), 'U+001F is a Lookup\'s, never a text\'s: ' . json_encode(array($w1, $w2)));
+$w1 = $refuse($vot(), 'status', array('Call the PI'), true);
+$w2 = $refuse($vod(), 'due', array('Call the PI'), true);
+$w3 = $refuse($vot(), 'next2', array('Call the PI'), true);
+$w4 = $refuse($vot(), 'next2', array('Call the PI'));
+A('TX-write-shape', is_string($w1) && strpos($w1, 'options') !== false && is_string($w2) && strpos($w2, 'not a date') !== false && $w3 === null && is_string($w4),
+    'text on a saved pick list or date column, an editor too; a column added on screen: an editor\'s, not a reader\'s: ' . json_encode(array($w1, $w2, $w3, $w4)));
+$w = $refuse($vot(array('journalEnabled' => false)), 'nextstep', array('x'));
+A('TX-write-off', is_string($w) && strpos($w, 'off') !== false, json_encode($w));
+
+$tx = "Call the PI \xE2\x80\x94 R\xC3\xA9union";
+$oneT = array_merge($one, array('toggle_key' => 'nextstep', 'value' => $tx));
+$r = $run($SF, $oneT, array('vo' => $vot(), 'cur' => array(null), 'after' => $cur(2, $tx, 'kim', '2026-12-19 10:00:00')));
+$m = $merges($r);
+$b = $m ? $m[0]['binds'] : array();
+$au = $r['audit'] ? $r['audit'][0] : null;
+A('TX-set', count($m) === 1 && $b[':v'] === $tx && $b[':v4'] === $tx && $b[':st'] === 2 && $b[':tk'] === 'nextstep'
+    && $r['tx'] === array('commit') && $r['j']['status'] === 'success' && $r['j']['v'] === $tx
+    && $au && $au['action'] === 'JOURNAL_FIELD' && $au['after']['to'] === $tx && $au['after']['from'] === null
+    && $au['after']['label'] === 'Next step' && !isset($au['after']['option_labels']), json_encode($b) . ' ' . $brief($r));
+$r = $run($SF, array_merge($oneT, array('value' => str_repeat('b', 501))), array('vo' => $vot(), 'cur' => array(null)));
+A('TX-set-long', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], '500 characters') !== false && !$r['audit'], $brief($r));
+$r = $run($SF, array_merge($oneT, array('value' => "Call\nthe PI")), array('vo' => $vot(), 'cur' => array(null)));
+A('TX-set-bad', !$merges($r) && $r['code'] === 400 && !$r['q'] && isset($r['j']['status']) && $r['j']['status'] === 'error', 'a line break: refused before anything is read ' . $brief($r));
+$r = $run($SF, array_merge($oneT, array('value' => 'Email the PI', 'prev' => 'Call the PI')), array('vo' => $vot(), 'cur' => array($cur(2, 'Wait for the PI', 'lee', '2026-12-19 09:00:00'))));
+A('TX-conflict', !$merges($r) && !empty($r['j']['conflict']) && $r['j']['v'] === 'Wait for the PI' && $r['j']['by'] === 'lee', $brief($r));
+$r = $run($SF, array_merge($oneT, array('value' => 'Wait for the PI', 'prev' => 'Wait for the PI')), array('vo' => $vot(), 'cur' => array($cur(2, 'Wait for the PI'))));
+A('TX-unchanged', !$merges($r) && !empty($r['j']['unchanged']) && $r['j']['v'] === 'Wait for the PI' && !$r['audit'], $brief($r));
+$bulkT = array('report_id' => 'rpt', 'toggle_key' => 'nextstep', 'values' => array('A' => 'Call the PI', 'B' => 'Call the PI', 'C' => null), 'key_cols' => array('ID'));
+$r = $run($SB, $bulkT, array('vo' => $vot(), 'curRows' => array(array('ROW_KEY' => 'A', 'STATE' => 2, 'FIELD_VALUE' => 'Call the PI'),
+    array('ROW_KEY' => 'B', 'STATE' => 2, 'FIELD_VALUE' => 'Wait'), array('ROW_KEY' => 'C', 'STATE' => 2, 'FIELD_VALUE' => "Filed \xE2\x80\x94 done"))));
+$m = $merges($r);
+$keys = array(); foreach ($m as $x) $keys[] = $x['binds'][':rk'] . '=' . $x['binds'][':v'];
+A('TX-bulk', $keys === array('B=Call the PI', 'C=') && $r['tx'] === array('commit') && $r['j']['count'] === 2 && $r['j']['skipped'] === 1
+    && $r['j']['changed'] === array(array('row_key' => 'B', 'prev' => 'Wait'), array('row_key' => 'C', 'prev' => "Filed \xE2\x80\x94 done")), json_encode($keys) . ' ' . $brief($r));
+$r = $run($SB, array_merge($bulkT, array('values' => array('A' => 'ok', 'B' => str_repeat('b', 501)))), array('vo' => $vot(), 'curRows' => array()));
+A('TX-bulk-long', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], '500 characters') !== false && !$r['audit'], $brief($r));
+$r = $run($TGd, null, array('get' => array('report_id' => 'rpt'), 'vo' => vo_with(array('journalFields' => array($TEXT))),
+    'fieldRows' => array(array('TOGGLE_KEY' => 'nextstep', 'ROW_KEY' => 'A', 'FIELD_VALUE' => '<b>Call</b> & "PI"', 'UPDATED_BY' => 'kim', 'UPDATED_AT' => '2026-12-19 09:30:00'))));
+A('TX-read', isset($r['j']['fields']['nextstep']['A']) && $r['j']['fields']['nextstep']['A']['v'] === '<b>Call</b> & "PI"',
+    'a report whose only field is a text column reads its values as stored (the page escapes them): ' . json_encode(isset($r['j']['fields']) ? $r['j']['fields'] : $r['j']));
+
+// --- LK: lookup columns (2026-12-19, TEXT_LOOKUP_SPEC.md part B) -----------------------------------------------------
+// A lookup column is a field of type 'lookup': a label (no label: "Reviewer"), the source it looks up from (an autofill=
+// text; anything else: none) and strict, no options. Its value is a label typed or picked, or the lookup's ID, U+001F,
+// the label picked (8.1). The value check holds the two parts: neither empty, no space next to the U+001F, the ID at most
+// 200 bytes, the two within FIELD_VALUE's 1,000 bytes. The write check, for a SAVED lookup column, an editor too, holds
+// the label to 500 characters, the ID not counted. Whether a value came from the list (strict, TL4) is the page's to say:
+// a reader's typed label is written on a strict column too.
+$LOOK = array('key' => 'reviewer', 'type' => 'lookup', 'label' => 'Reviewer', 'source' => "FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID", 'strict' => true,
+              'fromPrompt' => 'PI Name', 'oldLabels' => array('Owner'));
+$vol = function ($extra = array()) use ($LOOK) { $vo = vo_with($extra); $vo['journalFields'][] = $LOOK; return $vo; };
+$f = $flagsOf($vol());
+A('LK-fields', isset($f['fields']['reviewer'], $f['fields']['status']) && $f['fields']['reviewer'] === array('type' => 'lookup', 'label' => 'Reviewer',
+    'options' => array(), 'source' => "FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID", 'strict' => true) && $f['fields']['status']['type'] === 'pick',
+    json_encode(isset($f['fields']) ? $f['fields'] : null));
+$f = $flagsOf(vo_with(array('journalFields' => array(
+    array('key' => 'owner', 'type' => 'lookup', 'autofill' => 'PEOPLE.NAME', 'source' => array('PEOPLE.NAME'), 'strict' => 0),
+    array('key' => 'done', 'type' => 'lookup', 'label' => 'Clash', 'source' => 'PEOPLE.NAME'),
+    array('key' => 'later', 'type' => 'multi', 'label' => 'Later type')))));
+A('LK-label-default', isset($f['fields']['owner']) && $f['fields']['owner'] === array('type' => 'lookup', 'label' => 'Reviewer', 'options' => array(), 'source' => '', 'strict' => false)
+    && !isset($f['fields']['done']) && !isset($f['fields']['later']),
+    'no label: "Reviewer"; a source that is not text: none; a toggle\'s key stays the toggle\'s; a type this build does not know is skipped: '
+    . json_encode(isset($f['fields']) ? $f['fields'] : null));
+$i200 = str_repeat('i', 200);
+$lv = array(
+    array("001234\x1FSmith, Jane", true), array('Smith, Jane', true), array("00 12\x1FSmith Jane", true), array("\xC3\xA9\x1F\xC3\xA9", true),
+    array("ID\x1F@@HTML <b>x</b>", true), array($i200 . "\x1F" . str_repeat('a', 799), true),
+    array("\x1FSmith, Jane", false), array("001234\x1F", false), array("\x1F", false), array("001234 \x1FSmith", false), array("001234\x1F Smith", false),
+    array("001234\xC2\xA0\x1FSmith", false), array("001234\x1F\xE3\x80\x80Smith", false), array($i200 . "i\x1FSmith", false),
+    array($i200 . "\x1F" . str_repeat('a', 800), false), array("001234\x1FSmith\x1FJane", false));
+$bad = array();
+foreach ($lv as $vv) {
+    $got = journalFieldValueOf($vv[0]);
+    if (($got === $vv[0]) !== $vv[1] || ($got !== $vv[0] && $got !== false)) $bad[] = substr(bin2hex($vv[0]), 0, 24) . ' -> ' . var_export($got === false ? false : 'kept', true);
+}
+A('LK-values', !$bad, $bad ? implode('; ', $bad) : 'all ' . count($lv) . ' as expected');
+$w1 = $refuse($vol(), 'reviewer', array("001234\x1FSmith, Jane"));
+$w2 = $refuse($vol(), 'reviewer', array(null, 'Typed by hand', $e500, $i200 . "\x1F" . str_repeat('a', 500)));
+A('LK-write-reader', $w1 === null && $w2 === null,
+    'a reader sets and clears a saved lookup column: a pick with its ID, a label typed (a strict column too: the page says), 500 characters, the ID not counted: '
+    . json_encode(array($w1, $w2)));
+$w1 = $refuse($vol(), 'reviewer', array(str_repeat('a', 501)));
+$w2 = $refuse($vol(), 'reviewer', array("001234\x1F" . str_repeat('b', 501)), true);
+A('LK-write-long', is_string($w1) && strpos($w1, 'longer than Reviewer can hold (500 characters)') !== false && is_string($w2) && strpos($w2, '500 characters') !== false,
+    'a label of 501 characters, an editor too: ' . json_encode(array($w1, $w2)));
+$w1 = $refuse($vol(), 'status', array("001234\x1FSmith"), true);
+$w2 = $refuse($vot(), 'nextstep', array("001234\x1FSmith"), true);
+$w3 = $refuse($vol(), 'reviewer2', array("001234\x1FSmith"), true);
+$w4 = $refuse($vol(), 'reviewer2', array("001234\x1FSmith"));
+A('LK-write-shape', is_string($w1) && strpos($w1, 'options') !== false && is_string($w2) && strpos($w2, 'not text') !== false && $w3 === null && is_string($w4),
+    'a lookup\'s value on a saved pick list or text column, an editor too; a column added on screen: an editor\'s, not a reader\'s: ' . json_encode(array($w1, $w2, $w3, $w4)));
+
+$lk = "009999\x1FSmith, John";
+$oneL = array_merge($one, array('toggle_key' => 'reviewer', 'value' => $lk));
+$r = $run($SF, $oneL, array('vo' => $vol(), 'cur' => array(null), 'after' => $cur(2, $lk, 'kim', '2026-12-19 10:00:00')));
+$m = $merges($r);
+$b = $m ? $m[0]['binds'] : array();
+$au = $r['audit'] ? $r['audit'][0] : null;
+A('LK-set', count($m) === 1 && $b[':v'] === $lk && $b[':v4'] === $lk && $b[':st'] === 2 && $b[':tk'] === 'reviewer'
+    && $r['tx'] === array('commit') && $r['j']['status'] === 'success' && $r['j']['v'] === $lk
+    && $au && $au['action'] === 'JOURNAL_FIELD' && $au['after']['to'] === $lk && $au['after']['from'] === null
+    && $au['after']['label'] === 'Reviewer' && !isset($au['after']['option_labels']), json_encode($b) . ' ' . $brief($r));
+$r = $run($SF, array_merge($oneL, array('prev' => "004321\x1FSmith, John")), array('vo' => $vol(), 'cur' => array($cur(2, "004321\x1FSmith, John")),
+    'after' => $cur(2, $lk, 'kim', '2026-12-19 10:00:00')));
+$m = $merges($r);
+A('LK-twin', count($m) === 1 && $m[0]['binds'][':v'] === $lk && empty($r['j']['unchanged']) && empty($r['j']['conflict'])
+    && $r['audit'] && $r['audit'][0]['after']['from'] === "004321\x1FSmith, John" && $r['audit'][0]['after']['to'] === $lk,
+    'the same name with another ID is someone else: written, its history from the one to the other ' . $brief($r));
+$r = $run($SF, array_merge($oneL, array('value' => "001234\x1F" . str_repeat('b', 501))), array('vo' => $vol(), 'cur' => array(null)));
+A('LK-set-long', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], '500 characters') !== false && !$r['audit'], $brief($r));
+$r = $run($SF, array_merge($oneL, array('value' => "\x1FSmith, John")), array('vo' => $vol(), 'cur' => array(null)));
+A('LK-set-bad', !$merges($r) && $r['code'] === 400 && !$r['q'] && isset($r['j']['status']) && $r['j']['status'] === 'error', 'an ID with no value: refused before anything is read ' . $brief($r));
+$r = $run($SF, array_merge($oneL, array('prev' => "001234\x1FSmith, Jane")), array('vo' => $vol(), 'cur' => array($cur(2, "004321\x1FSmith, John", 'lee', '2026-12-19 09:00:00'))));
+A('LK-conflict', !$merges($r) && !empty($r['j']['conflict']) && $r['j']['v'] === "004321\x1FSmith, John" && $r['j']['by'] === 'lee', $brief($r));
+$r = $run($SF, array_merge($oneL, array('prev' => $lk)), array('vo' => $vol(), 'cur' => array($cur(2, $lk))));
+A('LK-unchanged', !$merges($r) && !empty($r['j']['unchanged']) && $r['j']['v'] === $lk && !$r['audit'], $brief($r));
+$bulkL = array('report_id' => 'rpt', 'toggle_key' => 'reviewer', 'values' => array('A' => "001234\x1FSmith, Jane", 'B' => "001234\x1FSmith, Jane", 'C' => null), 'key_cols' => array('ID'));
+$r = $run($SB, $bulkL, array('vo' => $vol(), 'curRows' => array(array('ROW_KEY' => 'A', 'STATE' => 2, 'FIELD_VALUE' => "001234\x1FSmith, Jane"),
+    array('ROW_KEY' => 'B', 'STATE' => 2, 'FIELD_VALUE' => 'Smith, Jane'), array('ROW_KEY' => 'C', 'STATE' => 2, 'FIELD_VALUE' => $lk))));
+$m = $merges($r);
+$keys = array(); foreach ($m as $x) $keys[] = $x['binds'][':rk'] . '=' . str_replace("\x1F", '|', (string)$x['binds'][':v']);
+A('LK-bulk', $keys === array('B=001234|Smith, Jane', 'C=') && $r['tx'] === array('commit') && $r['j']['count'] === 2 && $r['j']['skipped'] === 1
+    && $r['j']['changed'] === array(array('row_key' => 'B', 'prev' => 'Smith, Jane'), array('row_key' => 'C', 'prev' => $lk)),
+    'a typed "Smith, Jane" and the one picked are two values: ' . json_encode($keys) . ' ' . $brief($r));
+$r = $run($SB, array_merge($bulkL, array('values' => array('A' => "001234\x1FSmith, Jane", 'B' => str_repeat('b', 501)))), array('vo' => $vol(), 'curRows' => array()));
+A('LK-bulk-long', !$merges($r) && isset($r['j']['status']) && $r['j']['status'] === 'error' && strpos((string)$r['j']['message'], '500 characters') !== false && !$r['audit'], $brief($r));
+$r = $run($TGd, null, array('get' => array('report_id' => 'rpt'), 'vo' => vo_with(array('journalFields' => array($LOOK))),
+    'fieldRows' => array(array('TOGGLE_KEY' => 'reviewer', 'ROW_KEY' => 'A', 'FIELD_VALUE' => "001234\x1FSmith, Jane", 'UPDATED_BY' => 'kim', 'UPDATED_AT' => '2026-12-19 09:30:00'))));
+A('LK-read', isset($r['j']['fields']['reviewer']['A']) && $r['j']['fields']['reviewer']['A']['v'] === "001234\x1FSmith, Jane",
+    'a report whose only field is a lookup column reads its values whole, the ID too: ' . json_encode(isset($r['j']['fields']) ? $r['j']['fields'] : $r['j']));
+
+// --- SW: the sweep fixes (2026-12-20, TEXT_LOOKUP_SPEC.md 16) ---------------------------------------------------------
+// SJ2: "o12\n" was an option id ($ matched before a final line break): it went round the control-character check. SJ3: a
+// NEW text or lookup value (either part of a lookup's) with no character that shows read as empty and was not [Blank]; a
+// U+202E turned the rest of a toast or a history line around; a U+FEFF at an end the page's trim takes off. What a row
+// holds (prev, an Undo's 'to') is read as stored, so a value saved before the rule can still be changed or cleared.
+$Z = "\xE2\x80\x8B"; $RLO = "\xE2\x80\xAE"; $BOM = "\xEF\xBB\xBF";
+$sv = array(
+    array("o12\n", false), array($Z, false), array($Z . "\xE2\x81\xA0" . $Z, false), array("\xE2\xA0\x80", false), array("\xE3\x85\xA4", false),
+    array("\xF3\xA0\x80\x81\xF3\xA0\x81\xA1", false), array("\xC2\xAD", false), array('abc' . $RLO . 'def', false), array("x\xE2\x81\xA6y", false),
+    array("x\xE2\x80\xAAy", false), array($BOM . 'abc', false), array('abc' . $BOM, false),
+    array("001234\x1F" . $Z, false), array($Z . "\x1FSmith", false), array("001234\x1F" . $BOM . 'Smith', false), array("001234" . $BOM . "\x1FSmith", false),
+    array("001234\x1FSm" . $RLO . 'ith', false),
+    array('a' . $Z . 'b', true), array('ab' . $BOM . 'c', true), array("\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7", true),
+    array("\xD9\x85\xDB\x8C\xE2\x80\x8C\xD8\xAE\xD9\x88\xD8\xA7\xD9\x87\xD9\x85", true), array("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D\xE2\x80\x8F", true),
+    array("\xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD", true), array('o12', true), array('2026-11-21', true), array("001234\x1FSmith, Jane", true));
+$bad = array();
+foreach ($sv as $vv) {
+    $got = journalFieldValueOf($vv[0]);
+    if (($got === $vv[0]) !== $vv[1] || ($got !== $vv[0] && $got !== false)) $bad[] = bin2hex($vv[0]) . ' -> ' . var_export($got === false ? false : 'kept', true);
+}
+$dre = defined('JOURNAL_FIELD_DATE_RE') ? array(preg_match(JOURNAL_FIELD_DATE_RE, "2026-11-21\n"), preg_match(JOURNAL_FIELD_DATE_RE, '2026-11-21')) : null;
+A('SW-values', !$bad && $dre === array(0, 1), ($bad ? implode('; ', $bad) : 'all ' . count($sv) . ' as expected') . '; the day regex on "2026-11-21\n" / plain: ' . json_encode($dre));
+$held = array($Z, 'abc' . $RLO . 'def', $BOM . 'abc', "001234\x1F" . $Z, "x\xE2\x81\xA6y");
+$bad = array();
+foreach ($held as $hv) if (journalFieldValueOf($hv, true) !== $hv) $bad[] = bin2hex($hv);
+A('SW-held', !$bad && journalFieldValueOf("o12\n", true) === false && journalFieldValueOf("a\nb", true) === false && journalFieldValueOf(' a', true) === false
+    && journalFieldValueOf("\x1FSmith", true) === false && journalFieldValueOf("001234\x1F", true) === false,
+    $bad ? 'not read as stored: ' . implode('; ', $bad) : 'a held value is read as stored; a line break, an end space or an empty ID or label is still none');
+$oneT = array_merge($one, array('toggle_key' => 'nextstep'));
+$r1 = $run($SF, array_merge($oneT, array('value' => $Z)), array('vo' => $vot(), 'cur' => array(null)));
+$r2 = $run($SF, array_merge($oneT, array('value' => 'Call' . $RLO . 'me')), array('vo' => $vot(), 'cur' => array(null)));
+$r3 = $run($SF, array_merge($oneT, array('value' => null, 'prev' => $Z)), array('vo' => $vot(), 'cur' => array($cur(2, $Z)), 'after' => $cur(0, null, 'kim')));
+$r4 = $run($SF, array_merge($oneT, array('value' => 'Call the PI', 'prev' => 'abc' . $RLO . 'def')), array('vo' => $vot(), 'cur' => array($cur(2, 'abc' . $RLO . 'def')),
+    'after' => $cur(2, 'Call the PI', 'kim')));
+$m3 = $merges($r3); $m4 = $merges($r4);
+A('SW-set', $r1['code'] === 400 && !$r1['q'] && !$merges($r1) && $r2['code'] === 400 && !$r2['q']
+    && count($m3) === 1 && $m3[0]['binds'][':st'] === 0 && ($r3['j']['status'] ?? '') === 'success' && $r3['j']['v'] === null
+    && count($m4) === 1 && $m4[0]['binds'][':v'] === 'Call the PI' && $r4['audit'] && $r4['audit'][0]['after']['from'] === 'abc' . $RLO . 'def',
+    'an invisible or right-to-left-override value is refused before anything is read; a row holding one is cleared or changed: '
+    . $brief($r1) . ' / ' . $brief($r3) . ' / ' . $brief($r4));
+$uts = time();
+$uchg = array(array('row_key' => 'B', 'from' => $Z, 'to' => 'Call the PI'));
+$ucur = array(array('ROW_KEY' => 'B', 'STATE' => 2, 'FIELD_VALUE' => 'Call the PI'));
+$usig = function_exists('journalFieldUndoSig') ? journalFieldUndoSig((isset($GLOBALS['RID']) ? $GLOBALS['RID'] : 99) + 1, 'nextstep', 'kim', $uts, $uchg) : 'none';
+$r1 = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'nextstep', 'values' => array('B' => $Z),
+    'undo' => array('ts' => $uts, 'sig' => $usig, 'to' => array('B' => 'Call the PI'))), array('vo' => $vot(), 'curRows' => $ucur));
+$m1 = $merges($r1);
+$r2 = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'nextstep', 'values' => array('B' => $Z),
+    'undo' => array('ts' => $uts, 'sig' => str_repeat('0', 64), 'to' => array('B' => 'Call the PI'))), array('vo' => $vot(), 'curRows' => $ucur));
+$r3 = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'nextstep', 'values' => array('B' => $Z)), array('vo' => $vot(), 'curRows' => $ucur));
+A('SW-undo', ($r1['j']['status'] ?? '') === 'success' && count($m1) === 1 && $m1[0]['binds'][':v'] === $Z
+    && $r2['code'] === 400 && !$merges($r2) && $r3['code'] === 400 && !$merges($r3) && !$r3['q'],
+    'a signed Undo puts back a value saved before the rule; unsigned, or typed now, it is refused: ' . $brief($r1) . ' / ' . $brief($r2) . ' / ' . $brief($r3));

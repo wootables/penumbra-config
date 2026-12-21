@@ -24,7 +24,7 @@ M = {
     # penumbra_fields.js: the heading's bulk set, the date box for many rows, the box at a card
     'bulkgate': (PF, "        if (!def) return null;\n        var grp = !!th.closest(", "        if (!def || isDate(def)) return null;\n        var grp = !!th.closest(",
                  'datebulk', LALL),   # no item: the rest unrecorded
-    'bulkdate': (PF, "        if (isDate(def)) return dateBulkItems(fk, keys);\n", "", 'datebulk', LALL[1:] + ['E-datebulk']),
+    'bulkdate': (PF, "        if (isDate(def)) return dateBulkItems(fk, keys, th);\n", "", 'datebulk', LALL[1:] + ['E-datebulk']),   # (2026-12-20, sweepfix FU12) with the heading
     'bulkwords': (PF, "(isDate(def) ? 'dates' : 'values')", "'values'", 'datebulk', ['L-confirm']),
     'already': (PF, "toast(dt ? 'All '", "toast(false ? 'All '", 'datebulk', ['L-already']),
     'boxbulk': (PF, "        if (b.bulk) { bulkSet(b.fk, b.bulk, v ? dayOpt(b.iso) : null); return; }", "        if (false) { }", 'datebulk', ['L-box', 'L-already', 'L-clear']),   # L-clear then clears the 4 dated rows, not N

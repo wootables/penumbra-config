@@ -36,6 +36,8 @@
  *                 non-admin E checks and the 2 non-admin F checks RED (5)
  *     --mutant=5  the feed always names addresses -> the two non-admin F
  *                 checks RED
+ *     --mutant=6  analytics_all.php hands the report feed `true` for its notice
+ *                 gate -> exactly the F gate check RED (2026-12-20, suitefix)
  *   --app needs schedule_runner.php, penumbra_health.php, health.php,
  *   penumbra_email_shell.php, analytics_all.php and analytics_shared.php.
  */
@@ -233,6 +235,7 @@ $fn = lift($healthSrc, array('penumbra_recent_failures'));
 ok(strpos($fn, "\" . penumbra_failure_notice_cols('a') . \"") !== false, 'the health card splices the shared column list');
 ok(strpos($fn, "'notice'  => penumbra_failure_notice(\$r['ACTION'], \$r)") !== false, 'each row gets its notice');
 $all = file_get_contents($APP . DIRECTORY_SEPARATOR . 'analytics_all.php');
+if ($opt['mutant'] === 6) { $all = patch_once($all, '$anFeedFetch, $anRepLog, $errNoticeAddrs,', '$anFeedFetch, $anRepLog, true,', 'mutant6'); }
 ok(preg_match('/AS SD,\s*"\s*\.\s*penumbra_failure_notice_cols\(\'a\'\)\s*\.\s*"\s*FROM PENUMBRA_AUDIT a\s*LEFT JOIN PENUMBRA_REPORTS r ON a\.REPORT_ID = r\.ID\s*WHERE \$errorCondSqlA/', $all) === 1, 'the metrics Errors query splices it too');
 ok(strpos($all, "require_once 'penumbra_health.php';") !== false, 'and loads the reader');
 ok(strpos($all, "\$errNoticeAddrs = !empty(\$isAdmin) && empty(\$noadm);") !== false, 'addresses only for an admin, never under &noadm');
@@ -281,7 +284,9 @@ $fd = penumbra_an_report_feed($feedRun, 42, '', array(), 50, 'test');
 ok(isset($fd[0]['meta']) && strpos($fd[0]['meta'], '@') === false, 'the parameter defaults to no addresses', $fd[0]['meta'] ?? null);
 // (2026-11-29, subfix5 2) the feed call gained an 8th argument after the gate (whose scheduler rows are scrubbed for a
 // reader who does not manage schedules): the gate is still the 7th, closing the call or followed by that argument
-ok(preg_match('/penumbra_an_report_feed\(\$run, \$anRid,[^\n]*\$anFeedFetch, \$anRepLog, \$errNoticeAddrs(?:\);|,\s*\$anSchedPeople \? null : \(string\)\$currentUserKey\);)/', $all) === 1, 'analytics_all.php hands the feed the same admin gate as the Errors tab');
+// (2026-12-20, suitefix) closesweep (7b198a9, 2026-12-16) added a 9th, by reference: $anFeedFailed, so the page can
+// tell an empty list from one that could not be read. The gate is still the 7th.
+ok(preg_match('/penumbra_an_report_feed\(\$run, \$anRid,[^\n]*\$anFeedFetch, \$anRepLog, \$errNoticeAddrs(?:\);|,\s*\$anSchedPeople \? null : \(string\)\$currentUserKey(?:, \$anFeedFailed)?\);)/', $all) === 1, 'analytics_all.php hands the feed the same admin gate as the Errors tab');
 ok(strpos($all, "require_once 'penumbra_health.php';") < strpos($all, 'penumbra_an_report_feed($run'), 'and loads the reader BEFORE the feed runs (else the feed silently skips it)');
 
 // ---------------------------------------------------------------------------

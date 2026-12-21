@@ -120,6 +120,9 @@ $mutantDefs = [ordered]@{
   'dashalways'  = @{ file = 'dash'; edits = @(,@('        var on = !!V.shortId && !dashKeysOff();', '        var on = true;')); red = @('D5','D6','D10','D11') }
   'dashlist'    = @{ file = 'dash'; edits = @(,@('        var on = !!V.shortId && !dashKeysOff();', '        var on = !dashKeysOff();')); red = @('D10') }
   'dashnorender'= @{ file = 'dash'; edits = @(,@("        renderHead();   // the header's key hints follow the switch at once", '')); red = @('D5') }
+  # (2026-12-20, suitefix) dashundo: Undo / Redo are chords, kept with the switch off - a single key on Undo, and Redo's chord dropped
+  'dashundokey' = @{ file = 'dash'; edits = @(,@('id="dashUndoBtn" aria-label="Undo" aria-keyshortcuts="Control+z"', 'id="dashUndoBtn" aria-label="Undo" aria-keyshortcuts="z"')); red = @('D5') }
+  'dashredonone'= @{ file = 'dash'; edits = @(,@('id="dashRedoBtn" aria-label="Redo" aria-keyshortcuts="Control+y Control+Shift+z" ', 'id="dashRedoBtn" aria-label="Redo" ')); red = @('D5') }
   # health.php
   'segkeys'     = @{ file = 'main'; edits = @(,@("    `$(document).on('keydown', '#searchHelpIcon, .pnb-sbox > .pnb-sbox-seg[role=""button""]', function (e) {", "    `$(document).on('keydown', '#noSuchSegment', function (e) {")); red = @('G1') }   # (2026-10-15)
   'healthcaps'  = @{ file = 'health'; edits = @(,@("if (e.key === 'r' || e.key === 'R') {", "if (e.key === 'r') {")); red = @('H2') }

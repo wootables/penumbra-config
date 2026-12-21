@@ -360,12 +360,15 @@ _LR_ON = "                        const _lazyRowsOn = _lazyBuild && _rppAtBuild 
 # (2026-11-29) chartjump 5f5759a made the switch also lazy under Rows = All when the run opens
 # into a pivot: either form of the line is the switch (older builds, e.g. a baseline, keep the first)
 _LR_ON2 = "                        const _lazyRowsOn = _lazyBuild && (_rppAtBuild !== 'all' || !!pendingPivotSettings);\r\n"
+# (2026-12-20, suitefix) slimslide fefd510 (2026-12-18) made it lazy in a slide frame as well (_slideFrame). Its lines came in
+# with lone LFs in a CRLF main.js, so this third form is taken with either line end.
+_LR_ON3 = re.compile(re.escape("                        const _lazyRowsOn = _lazyBuild && (_rppAtBuild !== 'all' || !!pendingPivotSettings || _slideFrame);") + r'\r?\n')
 _LR_OFF = "                        const _lazyRowsOn = false;   // hiddencols suite: lazy rows off\r\n"
 def lazy_rows_off(src, who):
-    n = src.count(_LR_ON) + src.count(_LR_ON2)
+    n = src.count(_LR_ON) + src.count(_LR_ON2) + len(_LR_ON3.findall(src))
     if n == 1:
         print('  %s: lazy rows off (the lazyrows suite covers them)' % who)
-        return src.replace(_LR_ON, _LR_OFF).replace(_LR_ON2, _LR_OFF)
+        return _LR_ON3.sub(lambda m: _LR_OFF, src.replace(_LR_ON, _LR_OFF).replace(_LR_ON2, _LR_OFF))
     if 'const _lazyRowsOn' in src:
         raise SystemExit('%s: this build has lazy rows, but its switch line was found %d times - update _LR_ON' % (who, n))
     return src   # from before lazy rows: every row is built in full

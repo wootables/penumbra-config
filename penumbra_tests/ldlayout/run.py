@@ -23,6 +23,10 @@
 #   py -3 run.py --stage DIR --mutant a,b / --mutants [--verbose]
 #   --scn a,b                           a subset of scenarios ('saveload' runs 'save' first)
 # Headless Edge over CDP; stages into %TEMP%; writes nothing to the webroot.
+#
+# linkhold (2026-12-20, suitefix): since 9cc0e05 (2026-12-19) a ?state= link that carries SQL runs only on the reader's own
+# click: statecalc's page shows the hold card, and run_page clicks its Run it as a person would (a trusted click over CDP),
+# the first time it shows. A build before linkhold shows none. lo-holdrun: a Run it that runs nothing.
 # =============================================================================
 import base64, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zlib
 import websocket
@@ -36,6 +40,12 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'penumbra_colwidths.js', 'penumbra_grouplist.js', 'penumbra_presets.js']
 CSS = ['main.css', 'density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css']
 MARKER = 'function _pnbLayoutByName('
+# (2026-12-20, suitefix) the scenarios opened from a ?state= link, held for the reader's Run it (linkhold); where that button
+# is, and whether a click there reaches it
+HELD = ('statecalc',)
+HOLD_AT = ('(() => { const e = document.getElementById("pnbLinkHoldRun"); if (!e || !e.getClientRects().length) return null; '
+           'e.scrollIntoView({block: "center", inline: "center", behavior: "instant"}); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, '
+           't = document.elementFromPoint(x, y); return [x, y, !!t && e.contains(t), t ? (t.id || t.tagName) + "." + String(t.className) : null]; })()')
 
 def tok(obj):
     return base64.urlsafe_b64encode(zlib.compress(json.dumps(obj).encode('utf-8'), 9)).decode().rstrip('=')
@@ -158,6 +168,9 @@ MUTANTS = {
     # a Save leaves the viewer's own calculated column's name in (penumbra_calc.js)
     'lo-calcstrip': ('calc', [('        if (Array.isArray(state.layoutColumnNames)) state.layoutColumnNames = state.layoutColumnNames.filter(function (n, i) { return idx[String(i)] !== true; });\n', '')],
                      ['L-mycalc-namesStripped'], ['mycalc']),
+    # (2026-12-20, suitefix) linkhold: the hold card's Run it lets the link go but runs nothing - statecalc never loads
+    'lo-holdrun': ('main', [("            $box.empty();" + CR + "            $('#executeQuery').click();" + CR, "            $box.empty();" + CR)],
+                   ['F-statecalc'], ['statecalc']),
 }
 
 args = sys.argv[1:]
@@ -243,8 +256,16 @@ def run_page(scn, extra, inject=None):
             call('Page.addScriptToEvaluateOnNewDocument', {'source': 'window.__INJECT = ' + json.dumps(inject) + ';'})
         call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?scn=%s%s' % (hp, scn, extra)})
         t0 = time.time()
+        held = scn in HELD   # (2026-12-20, suitefix) a ?state= link waits for the reader's own Run it (linkhold)
         while time.time() - t0 < 240:
             time.sleep(0.25)
+            if held:
+                at = call('Runtime.evaluate', {'expression': HOLD_AT, 'returnByValue': True}).get('result', {}).get('value')
+                if at:
+                    held = False
+                    if not at[2]: print('  [%s] a click on Run it lands on %s, which lies over it' % (scn, at[3]), flush=True)
+                    call('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': at[0], 'y': at[1]})
+                    for ty in ('mousePressed', 'mouseReleased'): call('Input.dispatchMouseEvent', {'type': ty, 'x': at[0], 'y': at[1], 'button': 'left', 'clickCount': 1})
             v = call('Runtime.evaluate', {'expression': 'window.__HCDONE ? JSON.stringify(window.__HCRESULT) : null', 'returnByValue': True}).get('result', {}).get('value')
             if v: return json.loads(v)
         st = call('Runtime.evaluate', {'expression': 'JSON.stringify({step: window.__STEP || null, errs: (window.__errors || []).concat(window.__rejections || []).slice(0, 3), hides: window.__HC_HIDES || 0, q: window.__queryDone})', 'returnByValue': True}).get('result', {}).get('value')

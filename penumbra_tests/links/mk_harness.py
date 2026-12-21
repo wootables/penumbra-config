@@ -45,7 +45,7 @@ def build(index_src):
     bar = lift(index_src, r'<div id="promptInfoContainer">.*?<ul id="promptInfoList"></ul>\s*</div>', 'the answers bar')
     rep('<div id="reportSnippetOutput"></div>', bar + '<div id="reportSnippetOutput"></div>')
     rep('  <div id="errorBox"></div><div id="undo_text_container"></div>\n', '  <div id="undo_text_container"></div>\n  '
-        + lift(index_src, r'<button id="toggleLimitBtn" class="toolbar-icon is-active" title[^\n]*?</button>', 'the row limit button') + '\n')
+        + lift(index_src, r'<button id="toggleLimitBtn" class="[^"]*\btoolbar-icon is-active" title[^\n]*?</button>', 'the row limit button') + '\n')   # (2026-12-19) snipbar added a class before toolbar-icon
     rep('<div id="resultsHeader">\n', '<div id="errorBox" role="alert" aria-live="assertive"></div>\n<div id="resultsHeader">\n')
     rep('<div id="pivot-output-container" style="display:none"></div></div>',
         '<div id="pivot-output-container" style="display:none"></div>' + lift(index_src, r'<div id="pnbNoSearchMatches"[^>]*>.*?</div>', 'the "no rows match" box') + '</div>')

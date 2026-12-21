@@ -41,7 +41,8 @@ case('m3-false-editor', 'id=lrfix&rowlimit=false', [('quiet', False, NONE, [])],
 # files
 case('m3-dl', 'id=lrfix&download=csv&' + NIL, [('said', N, None, {'dl': rx(r"^No row matches this link's filter ?V_ID = //NOSUCH// ?" + CUT.replace('.', r'\.') + r' This report is saved with its row limit on, so there may be more\. The report.s owner or an editor can turn the limit off\. ?Open the report\.$'), 'files': []})], n=200, state=LIM)
 case('m3-dl-link', 'id=lrfix&rowlimit=true&download=csv&' + NIL, [('said', N, None, {'dl': rx(CUT.replace('.', r'\.') + r' This link asks for them \(rowlimit=true\)\. Search every row\.')})], n=200)
-case('m3-dl-60', 'id=lrfix&download=csv&' + NIL, [('as before', False, None, {'dl': rx(r"^No row matches this link's filter ?V_ID = //NOSUCH// ?Open the report\.$")})], state=LIM)
+# (2026-12-19, dlempty) no row cut by the limit: the column headers only, as dl-nomatch (was: no file)
+case('m3-dl-60', 'id=lrfix&download=csv&' + NIL, [('as before', False, None, {'dl': every(STARTED, rx(r"No row matches this link's filter, so the file has the column headers only\.")), 'files': rx(r'\.csv$')})], state=LIM)
 # a copied view says who its "row limit off" is for
 case('m3-copy', 'id=lrfix&rowlimit=false', [('says', N, V('window.PenumbraViewLink.build().included'), rx(r'row limit off \(for editors only\)'))], n=200, state=LIM, role='editor')
 
@@ -435,7 +436,8 @@ case('w3-ever', 'id=lrfix&snapcmp=7&snapkeys=V_ID', [('asked', False, "(async ()
 # a report that was never saved, a filter too long for a link, a text typed and never run
 import zlib as _z, base64 as _b, json as _j, urllib.parse as _u
 def PACK(o): return _u.quote(_b.b64encode(_z.compress(_j.dumps(o).encode('utf-8'))).decode('ascii'), safe='')
-case('w3-unsaved', 'state=' + PACK({'query': 'SELECT * FROM LR_FIXTURE', 'noLimit': True, 'reportSnippet': SLD['reportSnippet']}), [('no link', N, SHOW, None), ('said', N, LAST, rx(r'^NOTICE: Save this report first so it has a shareable id, then copy the link\.'))], noState=True, role='editor')
+# (2026-12-20, suitefix) the link carries its own SQL and Custom Code, so it waits for the reader's Run it (linkhold, 9cc0e05)
+case('w3-unsaved', 'state=' + PACK({'query': 'SELECT * FROM LR_FIXTURE', 'noLimit': True, 'reportSnippet': SLD['reportSnippet']}), [('ran', None, RUNIT, {'runs': 1, 'err': ''}), ('no link', N, SHOW, None), ('said', N, LAST, rx(r'^NOTICE: Save this report first so it has a shareable id, then copy the link\.'))], noState=True, role='editor')
 LONG = "LK.filter(Array.from({length: 60}, (x, i) => \"V_ID = '\" + (2026000001 + i) + \"'\").join(' or ') + \" or V_STATUS = //Open//\")"
 case('w3-long', 'id=lrfix', [('filtered', False, LONG, {'shown': 21}), ('link', N, SHOW, '?id=lrfix&fullscreen=true&fspages=1'), ('said', N, LAST, rx(r'^NOTICE: Link copied\. The filter is not in the link: with it the link would be too long\.'))], state=SLD)
 TYPED = "(() => { const b = document.getElementById('tableSearch'); b.value = 'V_STATUS = //Closed//'; })()"
@@ -455,6 +457,8 @@ case('j3-off', 'id=lrfix&journal=1', [('said', N, NOTE, rx(JOFF)), ('none', Fals
 case('j3-off-empty', 'id=lrfix&journal=1', [('said', N, NOTE, rx(JOFF))], answer={'data': []}, jbtn=True)
 case('j3-peek', 'id=lrfix&journal=1', [('its editors', False, JO(2500), 1), ('says nothing', False, NONE, [])], role='editor', vars={'journalAccess': True}, jbtn=True)
 case('j3-snap', 'id=lrfix&snap=7&journal=1', [('opens', None, JO(3500), 1)], state=JRN, snaps=SNAPS, jbtn=True)
+# (2026-12-19, jfdoc) &jtab=files, an expiry email's link: one of the app's own names, so no notice calls it a prompt (None: newer than the control)
+case('j3-jtab', 'id=lrfix&journal=1&jtab=files', [('opens', None, JO(2500), 1), ('says nothing', None, NONE, [])], state=JRN, jbtn=True)
 case('j3-cmp', 'id=lrfix&snapab=7,8&snapkeys=V_ID&journal=1', [('opens', None, JO(3500), 1)], state=JRN, snaps=SNAPS, quiet=True, jbtn=True)
 case('j3-frame', 'id=lrfix&embed=1&journal=1', [('opens', False, JO(2500), 1)], state=JRN, body='embed-view', jbtn=True)      # its toolbar is there
 case('j3-frame-head', 'id=lrfix&embed=1&eview=header&journal=1', [('none', None, JO(3000), 0)], state=JRN, body='embed-view embed-only-header', jbtn=True)

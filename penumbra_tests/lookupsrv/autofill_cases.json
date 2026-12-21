@@ -1,0 +1,34 @@
+{
+  "_about": "TEXT_LOOKUP_SPEC.md part B: an autofill= text as the page reads it (main.js _pnbParseAutofill, through journalHost.parseAutofill, which trims the text) and as the server reads it (report_auth.php penumbraAutofillParse). Suite lookupsrv A-* checks the server's reading exactly; suite picklist LK-parse checks the page's, with a missing value column or condition read as '' and the condition trimmed. serverOnly: texts the server reads and the page refuses (its character classes lack $ and #; it does not trim around the pipe). The page never saves one; a crafted state that holds one still meets every check of get_autofill_values.php. Both trim as String.prototype.trim does (a no-break space, U+FEFF, U+2028 too: sweepfix SL1, 2026-12-20).",
+  "cases": [
+    {"src": "PEOPLE.NAME", "want": {"table": "PEOPLE", "column": "NAME", "valueColumn": "", "condition": "", "isExpression": false}},
+    {"src": "PEOPLE.NAME:UNITY_ID", "want": {"table": "PEOPLE", "column": "NAME", "valueColumn": "UNITY_ID", "condition": "", "isExpression": false}},
+    {"src": "NC_REPORTING.PEOPLE.NAME:ID|STATUS = 'A'", "want": {"table": "NC_REPORTING.PEOPLE", "column": "NAME", "valueColumn": "ID", "condition": "STATUS = 'A'", "isExpression": false}},
+    {"src": "FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID", "want": {"table": "FACULTY", "column": "CONCAT(LNAME, ', ', FNAME)", "valueColumn": "UNITY_ID", "condition": "", "isExpression": true}},
+    {"src": "FACULTY.CONCAT(LNAME, ':', FNAME)", "want": {"table": "FACULTY", "column": "CONCAT(LNAME, ':', FNAME)", "valueColumn": "", "condition": "", "isExpression": true}},
+    {"src": "T.A|B = 1 OR C = 'x|y'", "want": {"table": "T", "column": "A", "valueColumn": "", "condition": "B = 1 OR C = 'x|y'", "isExpression": false}},
+    {"src": "A.B.C.D", "want": {"table": "A.B.C", "column": "D", "valueColumn": "", "condition": "", "isExpression": false}},
+    {"src": "T.UPPER(NAME):V2|X IN (1,2)", "want": {"table": "T", "column": "UPPER(NAME)", "valueColumn": "V2", "condition": "X IN (1,2)", "isExpression": true}},
+    {"src": "T.F(A):B C", "want": {"table": "T", "column": "F(A):B C", "valueColumn": "", "condition": "", "isExpression": true}},
+    {"src": "T.CONCAT(A:B", "want": {"table": "T", "column": "CONCAT(A:B", "valueColumn": "", "condition": "", "isExpression": true}},
+    {"src": "T.COL|", "want": {"table": "T", "column": "COL", "valueColumn": "", "condition": "", "isExpression": false}},
+    {"src": "PEOPLE.NAME\u00a0", "want": {"table": "PEOPLE", "column": "NAME", "valueColumn": "", "condition": "", "isExpression": false}},
+    {"src": "\ufeffPEOPLE.NAME:ID", "want": {"table": "PEOPLE", "column": "NAME", "valueColumn": "ID", "condition": "", "isExpression": false}},
+    {"src": "PEOPLE.NAME\u2028", "want": {"table": "PEOPLE", "column": "NAME", "valueColumn": "", "condition": "", "isExpression": false}},
+    {"src": "FACULTY.CONCAT(LNAME, ', ', FNAME)\u00a0:UNITY_ID", "want": {"table": "FACULTY", "column": "CONCAT(LNAME, ', ', FNAME)", "valueColumn": "UNITY_ID", "condition": "", "isExpression": true}},
+    {"src": "FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID\u00a0", "want": {"table": "FACULTY", "column": "CONCAT(LNAME, ', ', FNAME)", "valueColumn": "UNITY_ID", "condition": "", "isExpression": true}},
+    {"src": "FACULTY.CONCAT(LNAME, ', ', FNAME)\u00a0|ACTIVE = 1", "want": {"table": "FACULTY", "column": "CONCAT(LNAME, ', ', FNAME)", "valueColumn": "", "condition": "ACTIVE = 1", "isExpression": true}},
+    {"src": "PEOPLE.NAME:ID|STATUS = 'A'\u00a0", "want": {"table": "PEOPLE", "column": "NAME", "valueColumn": "ID", "condition": "STATUS = 'A'", "isExpression": false}},
+    {"src": "NODOT", "want": null},
+    {"src": ".NAME", "want": null},
+    {"src": "PEOPLE.NAME:", "want": null},
+    {"src": "PE OPLE.NAME", "want": null},
+    {"src": "CONCAT(A,B)", "want": null},
+    {"src": "T X.F(A)", "want": null},
+    {"src": "", "want": null}
+  ],
+  "serverOnly": [
+    {"src": "T.C$X", "want": {"table": "T", "column": "C$X", "valueColumn": "", "condition": "", "isExpression": false}},
+    {"src": "PEOPLE.NAME |X = 1", "want": {"table": "PEOPLE", "column": "NAME", "valueColumn": "", "condition": "X = 1", "isExpression": false}}
+  ]
+}

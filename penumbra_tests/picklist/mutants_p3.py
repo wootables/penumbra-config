@@ -21,9 +21,9 @@ MJ, PF = 'js/main.js', 'js/penumbra_fields.js'
 
 M = {
     # main.js
-    'cleandate': (MJ, "if (!f || (f.type !== 'pick' && f.type !== 'date') || per[f.type] >= 4) return;", "if (!f || f.type !== 'pick' || per[f.type] >= 4) return;",
-                  'datesetup', ['V-render', 'V-add', 'V-rename', 'V-save', 'V-caps', 'V-kept', 'V-remove', 'V-cap-btn']),   # V-add fails: the rest unrecorded
-    'cleanper': (MJ, "if (!f || (f.type !== 'pick' && f.type !== 'date') || per[f.type] >= 4) return;", "if (!f || (f.type !== 'pick' && f.type !== 'date') || out.length >= 4) return;",
+    'cleandate': (MJ, "if (!f || (f.type !== 'pick' && f.type !== 'date' && f.type !== 'text' && f.type !== 'lookup') || per[f.type] >= 4) return;", "if (!f || (f.type !== 'pick' && f.type !== 'text' && f.type !== 'lookup') || per[f.type] >= 4) return;",
+                  'datesetup', ['V-render', 'V-add', 'V-rename', 'V-save', 'V-caps', 'V-kept', 'V-remove', 'V-cap-btn']),   # V-add fails: the rest unrecorded; (2026-12-20) the gate reads lookup too
+    'cleanper': (MJ, "if (!f || (f.type !== 'pick' && f.type !== 'date' && f.type !== 'text' && f.type !== 'lookup') || per[f.type] >= 4) return;", "if (!f || (f.type !== 'pick' && f.type !== 'date' && f.type !== 'text' && f.type !== 'lookup') || out.length >= 4) return;",
                  'datesetup', ['V-caps']),
     'keptload': (MJ, "                window._penumbraJournalFieldsKept = penumbraKeptJournalFields(", "                window._penumbraJournalFieldsKeptX = penumbraKeptJournalFields(",
                  'datesetup', ['V-render', 'V-save']),
@@ -31,8 +31,8 @@ M = {
                  "                if (false) {\r\n                    var dd = { key: f.key, type: 'date', label: f.label || 'Due' };", 'datesetup', ['V-save']),
     'keptsave': (MJ, "            }).concat(_pnbJfKept);", "            });", 'datesetup', ['V-save']),
     'hlkind': (MJ, "((jk === 'on' || jDate) ? 'date' : 'text')", "(jk === 'on' ? 'date' : 'text')", 'date', ['T-hlkind']),
-    'setby': (MJ, "var fset = fdefs[fi].type === 'date' ? ' set' : '';", "var fset = '';", 'datewho', ['W2-search']),
-    'sethead': (MJ, "paintWhoHead(fwth, fields[i].label, fwh ? 'on' : 'by', fields[i].type === 'date');", "paintWhoHead(fwth, fields[i].label, fwh ? 'on' : 'by');",
+    'setby': (MJ, "var fset = (fdefs[fi].type === 'date' || fdefs[fi].type === 'text' || fdefs[fi].type === 'lookup') ? ' set' : '';", "var fset = (fdefs[fi].type === 'text' || fdefs[fi].type === 'lookup') ? ' set' : '';", 'datewho', ['W2-search']),
+    'sethead': (MJ, "paintWhoHead(fwth, fields[i].label, fwh ? 'on' : 'by', fields[i].type === 'date' || fields[i].type === 'text' || fields[i].type === 'lookup');", "paintWhoHead(fwth, fields[i].label, fwh ? 'on' : 'by', fields[i].type === 'text' || fields[i].type === 'lookup');",
                 'datewho', ['W2-heads']),
     'granular': (MJ, "if (!p || !p.date || !p.date.isValid() || (p.granularity !== 'day' && p.granularity !== 'second')) return null;",
                  "if (!p || !p.date || !p.date.isValid()) return null;", 'date', ['T-resolve']),
@@ -46,13 +46,14 @@ M = {
              'date', ['T-cells', 'T-shows']),
     'items': (PF, "return isDate(defOf(fk)) ? dateItems(fk, rk, anchor) : pickItems(fk, rk);", "return pickItems(fk, rk);",
               'date', ['T-menu', 'T-save', 'T-shows', 'T-checked', 'T-clear', 'T-rowmenu', 'E-date']),   # pickItems on a date column throws
-    'fixphrase': (PF, "setField(b.rk, b.fk, v ? b.iso : null);", "setField(b.rk, b.fk, v ? v : null);", 'datebox', ['X-save']),
+    'fixphrase': (PF, "saveBox(b, v ? b.iso : null);", "saveBox(b, v ? v : null);", 'datebox', ['X-save']),   # (2026-12-20, sweepfix FU2) through saveBox
     'nopreview': (PF, "_box.$el.find('.pnb-datebox-save').prop('disabled', !!v && !iso);", "_box.$el.find('.pnb-datebox-save').prop('disabled', false);",
                   'datebox', ['X-bad']),
     'constrain': (PF, "showOn: 'button', buttonText: 'Calendar',\n                                 constrainInput: false,", "showOn: 'button', buttonText: 'Calendar',\n                                 ", 'datebox', ['X-keys']),
-    'escape': (PF, "        e.stopPropagation();\n        closeDateBox(true);\n    }, true);", "        e.stopPropagation();\n    }, true);", 'datebox', ['X-escape']),
-    'focusback': (PF, "        if (t) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }\n    }\n    // (2026-11-12) a cell the reader can see",
-                  "    }\n    // (2026-11-12) a cell the reader can see", 'datebox', ['X-save', 'X-escape']),
+    'escape': (PF, "            else closeDateBox(true);\n            return;\n        }\n        if (!cal || e.target !== _box.$in[0]) return;", "            return;\n        }\n        if (!cal || e.target !== _box.$in[0]) return;",
+               'datebox', ['X-escape']),
+    'focusback': (PF, "        if (t) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }\n    }\n    // (sweepfix FU12) The heading a bulk box",
+                  "    }\n    // (sweepfix FU12) The heading a bulk box", 'datebox', ['X-save', 'X-escape']),
     'outside': (PF, "        closeDateBox(false);\n    });\n\n    P.fields = {", "    });\n\n    P.fields = {", 'datebox', ['X-outside']),
     'addcap': (PF, "$('#journalAddDateBtn').prop('disabled', lock || defsOf('date').length >= MAX_FIELDS);", "$('#journalAddDateBtn').prop('disabled', lock);",
                'datesetup', ['V-cap-btn']),

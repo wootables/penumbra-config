@@ -68,7 +68,10 @@ const penumbra_dash_vars = MODE === 'list'
     });
     return o;
   }
-  function keyNames(h) { var bad = []; Object.keys(h).forEach(function (k) { if (/\([A-Z]\)/.test(h[k].title || '') || (h[k].aks !== null && h[k].aks !== 'Control+s')) bad.push(k + '=' + JSON.stringify(h[k])); }); return bad; }
+  // (2026-12-20, suitefix) a chord is no single key: Save's Ctrl+S, and since dashundo (78f1401, 2026-12-18) the editor's Undo / Redo
+  // with Ctrl+Z / Ctrl+Y, keep their names whatever the switch says
+  function chord(aks) { return /^(?:Control|Alt|Meta)\+\S+(?: (?:Control|Alt|Meta)\+\S+)*$/.test(aks); }
+  function keyNames(h) { var bad = []; Object.keys(h).forEach(function (k) { if (/\([A-Z]\)/.test(h[k].title || '') || (h[k].aks !== null && !chord(h[k].aks))) bad.push(k + '=' + JSON.stringify(h[k])); }); return bad; }
   function eq(x, title, aks) { return x.n === 1 && x.title === title && x.aks === aks; }
   var KIOSK = 'a.dash-btn[href*="kiosk=1"]';
   var DONE_TAIL = '. While editing: click a tile, then arrow keys resize it and Shift+Left/Right move it';
@@ -115,9 +118,10 @@ const penumbra_dash_vars = MODE === 'list'
 
     $('#dashKeysToggle').prop('checked', false).trigger('change');
     await sleep(30);
-    var hOff = head(), dOff = b('#dashDoneBtn'), svOff = b('#dashSaveBtn');
-    rec('D5 unticking it re-renders the header at once: no key in any tooltip, no aria-keyshortcuts - Save keeps Control+s, Done keeps its arrow-key note',
+    var hOff = head(), dOff = b('#dashDoneBtn'), svOff = b('#dashSaveBtn'), uOff = b('#dashUndoBtn'), rOff = b('#dashRedoBtn');
+    rec('D5 unticking it re-renders the header at once: no key in any tooltip, no aria-keyshortcuts - Save keeps Control+s, Undo / Redo keep Ctrl+Z / Ctrl+Y, Done keeps its arrow-key note',
         localStorage.getItem('pnb_single_keys') === 'off' && keyNames(hOff).length === 0 && eq(dOff, 'Leave edit mode' + DONE_TAIL, null) && eq(svOff, 'Save the layout (Ctrl+S)', 'Control+s') &&
+        (uOff.n === 0 || (/ \(Ctrl\+Z\)$/.test(uOff.title || '') && uOff.aks === 'Control+z')) && (rOff.n === 0 || (/ \(Ctrl\+Y\)$/.test(rOff.title || '') && rOff.aks === 'Control+y Control+Shift+z')) &&
         eq(b('#dashAddTileBtn'), 'Add a tile', null) && eq(b('#dashSettingsBtn'), 'Title, access, theme, refresh and kiosk cycle', null) &&
         eq(b('#dashHelpBtn'), 'Help for dashboards: tiles, address parameters, title tokens, keyboard, kiosk', null),
         JSON.stringify(hOff).slice(0, 600));

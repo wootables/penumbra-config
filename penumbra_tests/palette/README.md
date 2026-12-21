@@ -173,3 +173,11 @@ the old rules, green now, red again for an added apiTokenRevokeAll, apiTokenCrea
 (stage: `penumbra_keys.js` and `js/penumbra_keys.js`), setPlatform turns the Quick actions controls' titles as the page's own load
 does, and labelMac reads Cmd+K in a title and the symbol in the "?" sheet. The whole page on a Mac is the `mackeys` suite's.
 
+(2026-12-19, snipskip) `S-entryPoints` was red on live from 2026-12-18 on the editor strip over the SQL Editor and Custom Code
+boxes (snipUndoBtn, snipRedoBtn, snipCommentBtn, snipFoldBtn, snipFindBtn; snipbar b082139 .. snipbar4 4f62a1b) and its find row
+(snipFindPrev, snipFindNext, snipFindCase, snipReplOne, snipReplAll, snipFindClose), and from 2026-12-19 on the journal Files tab's
+Download (.zip) (jfZipBtn; jfpanel 8b8248b): no row and no reason. The user's pick: a reason for all 12, no Quick actions row (Find
+and replace stays the strip's Find button and Ctrl+F in a box). ENTRY_SKIP_RULES names them one by one in three rules, so a NEW
+button of the strip, its find row or the Files tab still needs a row or a reason. Proven without a browser (the rules lifted from
+run.py): red on the 12 with the old rules, none of them now, red again for an added snipFindAllBtn, snipUndoBtnX, jfZipAllBtn or
+zzEntryProbe button. (emailBuildList, the 13th red id, has its row since buildrow f43c280, the same evening.)

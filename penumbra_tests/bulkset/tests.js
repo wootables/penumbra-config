@@ -357,6 +357,19 @@
         got = [];
         for (var n = 0; n < 2; n++) { p = await C.planReport(withState({ sortCriteria: n ? { 0: one, 1: one } : [one] }), ctx0({ sort: 'clear' })); got.push(say(p)); }
         eq('P79 ...and the sort it clears', got, [['Default sort: 1-column sort > none'], ['Default sort: 2-column sort > none']]);
+        // (2026-12-20, sweepfix FU5) a first password on a report with a lookup column: skipped (the server could not read its
+        // lookups, so every search of them would fail), its columns named; a text column, or another change, goes ahead
+        var lkSt = function (jf) { return withState({ viewOptions: { journalFields: jf } }); }, pw1 = { password: { mode: 'add', value: 'pw1' } };
+        got = [];
+        p = await C.planReport(lkSt([{ key: 'reviewer', type: 'lookup', label: 'Reviewer', source: 'PEOPLE.NAME' }]), ctx0(pw1)); got.push([p.status, p.reason]);
+        p = await C.planReport(lkSt([{ key: 'a', type: 'lookup', label: 'Reviewer' }, { key: 'b', type: 'lookup', label: 'Approver' }, { key: 'c', type: 'text', label: 'Next step' }]), ctx0(pw1));
+        got.push([p.status, p.reason]);
+        p = await C.planReport(lkSt([{ key: 'c', type: 'text', label: 'Next step' }]), ctx0(pw1)); got.push([p.status]);
+        p = await C.planReport(lkSt([{ key: 'reviewer', type: 'lookup', label: 'Reviewer' }]), ctx0({ theme: { mode: 'set', value: 'theme-dark-blue' } })); got.push([p.status]);
+        eq('P80 a first password on a report with a lookup column: skipped, its columns named (a text column, or another change, goes ahead)', got, [
+            ['skip', 'it has a lookup column (Reviewer), and a report with a password cannot look values up: remove it in the report first'],
+            ['skip', 'it has lookup columns (Reviewer, Approver), and a report with a password cannot look values up: remove them in the report first'],
+            ['update'], ['update']]);
         var realThemes = window.PENUMBRA_THEMES;
         window.PENUMBRA_THEMES = { 'theme-graphite-brass': { label: 'Graphite & Brass' } };
         eq('C1 the report card and the list of reports name a theme as the pickers do (penumbra_repository.js dTheme)', ['theme-charcoal-gold', 'theme-graphite-brass', 'theme-of-nobody', 'theme-default', ''].map(function (t) { return W.dTheme({ theme: t }); }),

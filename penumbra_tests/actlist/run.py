@@ -5,13 +5,14 @@
 # pvshade harness, as the groupapply suite builds it (the REAL grouping dialog and pivot builder lifted from the index.php
 # under test, js/search_builder.js, the List layout), PLUS what the steps run through: the column menu
 # (js/penumbra_colmenu.js), the card view (js/penumbra_cards.js, its status bar segment and host lifted), Quick actions
-# (js/penumbra_palette_boot.js, the module on first use: the filter step), the chart builder (#visualizationLightbox
+# (js/penumbra_palette_boot.js; the filter step writes the filter box itself since raifix 12-20), the chart builder (#visualizationLightbox
 # lifted, Chart.js and js/penumbra_charts.js loaded by main.js from js/), the clear-filter button, the real pager and
 # density lists, and the grouping / pivot modules (loaded on first use). See driver.js. Headless Edge over CDP; stages
 # into %TEMP%\pnb_al_*; writes nothing to the webroot.
 #   py -3 run.py [--stage DIR] [--control] [--mutants | --mutant NAME] [--scn a,b]
 # --control = live: the checks in LIVE_RED red (fixes not live yet), every other check green. Empty LIVE_RED once its
-#   fix is deployed (32911ad put the action list live, b84eb14 its density-undo fix).
+#   fix is deployed (32911ad put the action list live, b84eb14 its density-undo fix; raifix 12-20: a filter over a pivot,
+#   a query written again condition by condition).
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
@@ -37,7 +38,7 @@ CHK = {
                'ckCol', 'ckHidden', 'ckCase', 'ckChainShow', 'ckChainHide', 'ckNotGrouped', 'ckChainGroup', 'ckGroupBad', 'ckChartLast',
                'ckAlready', 'ckValues', 'ckNoPivot', 'ckFreezeCards', 'ckSummary', 'ckShowOnly', 'ckNothing'],
     'xapply': ['apSort', 'apUndo', 'apUndoOnce', 'apCols', 'apColsUndo', 'apShowUndo', 'apLook', 'apLookUndo', 'apFilter', 'apFilterUndo',
-               'apClear', 'apClearUndo', 'apStale', 'apBusy', 'apTwice'],
+               'apClear', 'apClearUndo', 'apStale', 'apBusy', 'apTwice', 'apFilterText', 'apFilterQuery'],
     'xfail': ['fRun', 'fBack', 'fNoUndo', 'fCheckFirst'],
     'xdens': ['dnSetup', 'dnApply', 'dnUndo'],
     'xcards': ['cdOn', 'cdUndoView', 'cdUndoSize', 'cdFreeze'],
@@ -45,11 +46,12 @@ CHK = {
     'xrestrict': ['rsDesc', 'rsHide', 'rsSort'],
     'gstep': ['gDesc', 'gLayout', 'gLayoutUndo', 'gCollapse', 'gCollapseUndo', 'gExpandUndo', 'gSort', 'gSortUndo', 'gUngroup', 'gUngroupUndo',
               'gGroup', 'gGroupUndo', 'gFreeze'],
-    'pstep': ['pRefuse', 'pChain', 'pLeave', 'pLeaveUndo'],
+    'pstep': ['pRefuse', 'pChain', 'pLeave', 'pLeaveUndo', 'pFilter', 'pFilterUndo', 'pClear'],
 }
 QS = {}
-# the checks live fails until their fix is deployed (see --control)
-LIVE_RED = []   # b84eb14 (12-18) put the density-undo fix live
+# the checks live fails until their fix is deployed (see --control). Empty: raifix (12-20) is live (before it, the step
+# went through Quick actions, which wrote (A = x or A = y) and B > 0 as ONE quoted phrase, kept 0 rows and said ok)
+LIVE_RED = []
 STATIC = ['S-asset', 'S-loader', 'S-hook', 'S-doc', 'S-emdash']
 NEW = None   # every check is new: live has no action list
 M_LOAD = "                    var src = (window.PENUMBRA_ACTIONS_ASSETS && window.PENUMBRA_ACTIONS_ASSETS.js) || 'js/penumbra_actions.js';"
@@ -97,6 +99,18 @@ MUTANTS = {
     'm-pivotback': ([('mod', "return { ok: true, back: function () { return pivotBack(b); } };", "return { ok: true, back: function () { return Promise.resolve({ ok: true }); } };")], ['L-pstep-pLeaveUndo'], ['pstep']),
     'm-chartclose': ([('mod', "                      return { ok: true, back: function () { close(); return", "                      return { ok: true, back: function () { return")], ['L-xchart-chUndo'], ['xchart']),
     'm-chartopen': ([('mod', "              if ($('#visualizationLightbox').is(':visible')) return 'The chart builder is open:", "              if (false) return 'The chart builder is open:")], ['L-xchart-chOpenRefused'], ['xchart']),
+    # (2026-12-20, raifix) a filter over a pivot; a query written again condition by condition
+    'm-pivfilter': ([('mod', "          avail: function () { return el('tableSearch') ? true : 'This report has no filter box.'; },\n",
+                      "          avail: function (S) { return el('tableSearch') ? (notPivot(S, 'filtering the rows') || true) : 'This report has no filter box.'; },\n")],
+                    ['L-pstep-pFilter', 'L-pstep-pFilterUndo', 'L-pstep-pClear'], ['pstep']),
+    'm-pivclear': ([('mod', "          avail: function () { return el('clearTableSearch') ? true : 'This report has no filter box.'; },   // over a pivot too (raifix)\n",
+                     "          avail: function (S) { return el('clearTableSearch') ? (notPivot(S, 'clearing the filter') || true) : 'This report has no filter box.'; },\n")],
+                   ['L-pstep-pClear'], ['pstep']),
+    'm-leaf': ([('mod', "        return s || t;\n    }\n    function rewrite(", "        return t;\n    }\n    function rewrite(")], ['L-xapply-apFilterText'], ['xapply']),
+    'm-wrapped': ([('mod', "        if (wrapped(t)) return '(' + rewrite(g, t.slice(1, -1).trim()) + ')';\n", "")], ['L-xapply-apFilterText'], ['xapply']),
+    'm-joins': ([('mod', "out += ' ' + sp.joins[i - 1] + ' ' + rewrite(g, sp.parts[i]);", "out += ' and ' + rewrite(g, sp.parts[i]);")], ['L-xapply-apFilterText'], ['xapply']),
+    'm-quotes': ([('mod', "{ q = c; continue; }   // not O'Brien's", "{ continue; }   // not O'Brien's")], ['L-xapply-apFilterText'], ['xapply']),
+    'm-orwrap': ([('mod', "return orWrap(cur) + ' and ' + orWrap(cond);", "return cur + ' and ' + cond;")], ['L-xapply-apFilterText'], ['xapply']),
 }
 
 args = sys.argv[1:]

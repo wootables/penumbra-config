@@ -89,6 +89,8 @@
         if (has('_pnbLsSet')) names.push('_pnbLsSet');
         // (2026-12-08) linkfix3 #1 #4: a link's range is put together again, and its choices are found without accents; lifted when present.
         ['penumbraJoinDateRange', '_pnbFoldWalk', '_pnbFoldLow', '_pnbFold'].forEach(function (n) { if (has(n)) names.push(n); });
+        // (2026-12-20, TEXT_LOOKUP_SPEC.md part B) parsePrompt reads autofill= through _pnbParseAutofill; lifted when present.
+        if (has('_pnbParseAutofill')) names.push('_pnbParseAutofill');
         var viewLinkLines = ['_pnbViewPromptReset', '_pnbPromptStored', '_pnbPromptWrite', '_pnbPromptRemove'].map(function (n) {
             var m1 = new RegExp(BS + 'n    function ' + n + BS + '([^' + BS + 'n]*' + BS + '}' + BS + 'n').exec(code);
             return m1 ? m1[0] : '';

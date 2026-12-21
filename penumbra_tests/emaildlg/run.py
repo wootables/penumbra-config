@@ -46,7 +46,8 @@ MUTANTS = [
     ('recip', MAIN, 'the estimate counts the columns not shown', 'for (var j = 0; j < parts.length; j++) if (parts[j].offsetParent !== null) n++;', 'n += parts.length;', r'^estimate: 200 a cell'),
     ('est', MAIN, 'the sample draws every row', "if (format !== 'html' && !isPivotMode && !isGrouped && !opts.sample) _pnbFillSearchVisibleRows();", "if (format !== 'html' && !isPivotMode && !isGrouped) _pnbFillSearchVisibleRows();", r'^sample: no totals line'),
     ('est', MAIN, 'the sample is the first rows', '_few.push($sourceRows[Math.floor(i * rowCount / opts.sample)]);', '_few.push($sourceRows[i]);', r'^(sample: 40 rows|CSV: within)'),
-    ('est', MAIN, 'the sample has the totals line', 'if (!isGrouped && !opts.sample && $("#resultsTable tfoot").length > 0) {', 'if (!isGrouped && $("#resultsTable tfoot").length > 0) {', r'^(sample: no totals line|CSV: within)'),
+    # (2026-12-20, suitefix) dlempty gave this line "rowCount > 0 &&" (no totals line under a headers-only file)
+    ('est', MAIN, 'the sample has the totals line', 'if (!isGrouped && !opts.sample && rowCount > 0 && $("#resultsTable tfoot").length > 0) {', 'if (!isGrouped && rowCount > 0 && $("#resultsTable tfoot").length > 0) {', r'^(sample: no totals line|CSV: within)'),
     ('est', MAIN, 'the sample\'s rows are not drawn', 'if (opts.sample && !isGrouped) _pnbFillRows($sourceRows.get());', '', r'^sample: no totals line'),
     ('est', MAIN, 'a file is weighed in letters', 'new Blob([s.content.slice(head)]).size * s.rowCount', 's.content.slice(head).length * s.rowCount', r'^CSV: weighed in bytes'),
     ('est', MAIN, 'a short table is weighed as if it had 40 rows', 's.rowCount / Math.min(few, s.rowCount);', 's.rowCount / few;', r'^CSV: a table of fewer rows'),
@@ -71,8 +72,17 @@ MUTANTS = [
     ('php', SHARE, 'a repeat does not know who was refused', "'failed' => array_slice($failedAddresses, 0, 50)", "'failed' => array()", r'^refused: a repeat'),
     ('php', SHARE, 'the name is quoted as it comes', "if ($name === '' || !preg_match(", "if (true || !preg_match(", r'^from: "Jane Doe'),
     ('php', MAIN, 'a character past ASCII weighs as much as a letter', 'if (c > 127) n += (c < 2048 || (c >= 55296 && c < 57344)) ? 5 : 8;', 'if (c > 127) n += 0;', r'^size: the page never'),
-    ('php', MAIN, 'what share.php adds to a body is forgotten', 'PENUMBRA_EMAIL_SHELL_RESERVE - 16384;', 'PENUMBRA_EMAIL_SHELL_RESERVE + 16384;', r'^size: the most rows'),
+    # (2026-12-20, suitefix) buildlist gave this line "- (less || 0)", the room the Notice tool puts over the body
+    ('php', MAIN, 'what share.php adds to a body is forgotten', 'PENUMBRA_EMAIL_SHELL_RESERVE - 16384 - (less || 0);', 'PENUMBRA_EMAIL_SHELL_RESERVE + 16384 - (less || 0);', r'^size: the most rows'),
     ('php', SHARE, 'only a comma ends a bracketed address', r"'/(<[^<>]*@[^<>]*>)\s*,?\s*(?=[^\s,])/'", r"'/(<[^<>]*@[^<>]*>)\s*,\s*(?=[^\s,])/'", r'^splitter'),
+    # (2026-12-20, suitefix) secaudit2 (c71c619)
+    ('php', SHARE, 'anyone may email outside ncsu.edu', 'if (empty($isAdmin)) {', 'if (false) {', r'^outside ncsu\.edu: anyone but an admin'),
+    ('php', SHARE, 'a look-alike domain counts as NC State\'s', 'if (!penumbra_share_inside($shareOne)) $shareOutside[] = $shareOne;',
+     "if (!preg_match('/ncsu\\.edu$/i', $shareOne)) $shareOutside[] = $shareOne;", r'^outside ncsu\.edu: anyone but an admin'),
+    ('php', SHARE, 'the posted HTML goes as it came', '$shareClean = penumbra_share_clean_html($html_content, $shareCleanWhy);', '$shareClean = $html_content;',
+     r'^from: the body opens'),
+    ('php', SHARE, 'a count that fails reads as none used', 'echo json_encode(array("error" => "This hour\'s sends could not be counted just now."));\n        exit;',
+     '$quotaAudit = 0; $quotaAuditNext = null; http_response_code(200);', r'^limits: a count that fails'),
 ]
 
 

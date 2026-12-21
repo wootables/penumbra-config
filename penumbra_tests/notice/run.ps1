@@ -13,6 +13,7 @@
 #   powershell -File run.ps1 -Mutant 3       send after insert again: 12 RED
 #   powershell -File run.ps1 -Mutant 4       shared text leaks addresses: 5 RED
 #   powershell -File run.ps1 -Mutant 5       feed leaks addresses: 2 RED
+#   powershell -File run.ps1 -Mutant 6       the page hands the feed `true` as its gate: 1 RED
 #
 # Nothing is sent and nothing touches Oracle: mail() and execClobInsert() are
 # recorders in test_notice.php. Run as a child process (it exits).

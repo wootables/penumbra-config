@@ -51,6 +51,10 @@
     while ((m = re.exec(idx))) { depth += (m[0][1] === '/') ? -1 : 1; if (depth === 0) { end = m.index + m[0].length; break; } }
     if (end < 0) throw new Error('unbalanced #resultsHeader');
     var html = idx.slice(a, end);
+    // (2026-12-20, suitefix) reader AI step 4 (a0e9029, 2026-12-19) put the "Ask about this report" icon in the bar behind
+    // <?php if (!empty($readerAiOn)): ?>, false but for a report ai_reader_pilot.php lists: drawn as it is then, without it.
+    // Any other PHP in the bar still stops the harness.
+    html = html.replace(/<\?php if \(!empty\(\$readerAiOn\)\): \?>[\s\S]*?<\?php endif; \?>/g, '');
     if (html.indexOf('<?') >= 0) throw new Error('lifted bar contains PHP');
     document.getElementById('barSlot').outerHTML = html;
     // The table below the bar: inside #results-wrapper (flat), or bare (grouped - its

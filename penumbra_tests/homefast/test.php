@@ -14,6 +14,14 @@ require __DIR__ . '/landing.php';
 ini_set('memory_limit', '1500M');
 $o = getopt('', array('new:', 'old:', 'rounds:', 'seed:', 'page:', 'themes:', 'db:', 'list:', 'oldlist:'));
 $new = str_replace("\r\n", "\n", (string)file_get_contents($o['new'])); $old = str_replace("\r\n", "\n", (string)file_get_contents($o['old']));
+// (2026-12-20, suitefix) markup changed on purpose AFTER this change, carried into the old page so that S1 still compares all the
+// rest byte for byte. Each goes in only where the old page has its before exactly once and the new page has its after.
+$LATER = array(
+    // admjoin (900dd4c, 2026-12-16): the home dock's Admin tools arrow is the profile popover's chevron, and is labelled
+    array('class="pnl-dock-btn pnb-admsplit-caret" aria-haspopup="menu" aria-expanded="false" title="Choose which admin tool to open">&#9662;</button>',
+          'class="pnl-dock-btn pnb-admsplit-caret" aria-haspopup="menu" aria-expanded="false" aria-label="Choose which admin tool to open" title="Choose which admin tool to open"><svg class="pnb-admsplit-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'),
+);
+foreach ($LATER as $l) if (substr_count($old, $l[0]) === 1 && strpos($new, $l[1]) !== false) $old = str_replace($l[0], $l[1], $old);
 $dbSrc = str_replace("\r\n", "\n", (string)file_get_contents(isset($o['db']) ? $o['db'] : dirname($o['new']) . '/db_connection.php'));
 preg_match_all('/^function (penumbraClob\w+)\(/m', $dbSrc, $m); foreach ($m[1] as $f) eval(hf_lift($dbSrc, $f));
 /** Must this text be read whole? Longer than its two pieces, or an emoji where they meet. */

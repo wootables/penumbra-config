@@ -257,6 +257,8 @@
                   'dictionary', 'gendict', 'cmpevergreen', 'col:about',
                   'viewas-viewer', 'viewas-stranger', 'viewas-self',   /* (2026-12-11, viewas) index.php's pnbViewAs says which are offered; the harness has none */
                   'cellsum', 'cellselhelp', 'cellrow', 'cellcol', 'col:copyColumn',   /* (2026-11-24, cselhint; cellrow: cselmenu; cellcol: 2026-12-05 selsweep; col:copyColumn: 2026-12-16 headsel) cell selection loads in prow / pjump / pnote / ptop only: prow tests both rows */
+                  'readerai',   /* (2026-12-19, readerai) Ask about this report: index.php writes PENUMBRA_READERAI_ASSETS and #readerAiBtn only for a report ai_reader_pilot.php lists, and this harness has neither (the readerai suite tests the row) */
+                  'emaillist',   /* (2026-12-19, buildrow) Build a custom list of recipients...: its link (#emailBuildList) is in this harness only where the real Email dialog is swapped in (pmail tests the row) */
                   'cards', 'cardstable', 'cardsize-compact', 'cardsize-standard', 'cardsize-large', 'cardsize-xl', 'carddetails', 'cardlayout', 'cardconfig', 'cardlayouts', 'board', 'cardsort', 'cardprint', 'cardprintone', 'cardlink'];   /* (2026-10-31, cards round U) Sort the cards...: the cards suite tests it */   /* (2026-10-30, clayout) Settings > Cards (#spCardsSection) is not in this harness either; (round N, ccfg) nor the card view's Configure cards */   /* (2026-10-28, cards + csize) the Table / Cards switch (#pnbCardsSwitch) and the size control (#pnbCardsSize) are not in this harness: the cards suite tests these rows */   /* (2026-10-23) cmpevergreen: no Snapshots button here (pcmplink puts one in) */   // (round 23) index.php's own controls this harness has not got; (2026-10-22) js/penumbra_dict.js is not loaded here (the dict suite tests both rows)
     var reg = pal('registry')(), bad = reg.filter(function (e) { return !e.needs && ABSENT.indexOf(e.id) < 0; }).map(function (e) { return e.id; });
     R.info.regBad = bad; R.info.regN = reg.length;
@@ -2610,6 +2612,57 @@
     R.chk.gateHidden = mrows().length === 0;
     btn.style.display = disp;
     key('Escape', { target: input() }); await sleep(30);
+    // (2026-12-19, buildrow) the Email dialog's "Build a custom list of recipients..." (index.php draws it for administrators only, $isAdmin =
+    // isGlobalAdmin): found by the link's own words, only for an administrator and only where the link is, greyed with the Email button's
+    // reason while that button is hidden; run, the dialog opened as the toolbar opens it (an unsent draft kept) and the focus on the link,
+    // which nothing presses: no list built, no tab opened, nothing sent
+    var BL = 'Build a custom list of recipients', blLink = document.getElementById('emailBuildList');
+    async function blFind(q) {
+      await open(q); await sleep(250);
+      var more = rows().filter(function (r) { return r.more; })[0];
+      if (!row(BL) && more) { await pickRow(more.text); await enter(); await sleep(200); }
+      return row(BL);
+    }
+    var b1 = await blFind('custom list'); R.info.bl1 = [b1, texts().slice(0, 6), !!blLink];
+    R.chk.blRow = !!blLink && !!b1 && b1.text === BL + '...' && !b1.off && /Notice tool/.test(b1.sub);
+    var blQs = ['recipients list', 'notice tool', 'visitors', 'ouc', 'access list'], blHits = [];
+    for (var bq = 0; bq < blQs.length; bq++) { var bh = await blFind(blQs[bq]); blHits.push(!!bh && !bh.off); }
+    R.info.blWords = [blQs, blHits];
+    R.chk.blWords = blHits.length === blQs.length && blHits.every(Boolean);
+    penumbra_vars.isGlobalAdmin = false; var bg1 = await blFind('custom list');   // a report's editor who is not an administrator: no link, no row
+    penumbra_vars.isAdmin = false; var bg2 = await blFind('custom list');
+    penumbra_vars.isAdmin = true; penumbra_vars.isGlobalAdmin = true; var bg3 = await blFind('custom list');
+    R.info.blGate = [bg1, bg2, !!bg3];
+    R.chk.blGate = !bg1 && !bg2 && !!bg3 && !bg3.off;
+    var blParent = blLink ? blLink.parentNode : null, blNext = blLink ? blLink.nextSibling : null;   // a page without the link
+    if (blLink) { blParent.removeChild(blLink); }
+    var bh1 = await blFind('custom list');
+    if (blLink) { blParent.insertBefore(blLink, blNext); }
+    var bh2 = await blFind('custom list');
+    R.info.blHide = [bh1, !!bh2];
+    R.chk.blHide = !!blLink && !bh1 && !!bh2 && !bh2.off;
+    var blDisp = btn.style.display; btn.style.display = 'none';   // the Email button's own gate
+    var bt1 = await blFind('custom list');
+    btn.style.display = blDisp;
+    var bt2 = await blFind('custom list');
+    R.info.blTool = [bt1, !!bt2];
+    R.chk.blToolGate = !!bt1 && bt1.off && bt1.why === 'The toolbar does not offer it here' && !!bt2 && !bt2.off;
+    // run: a draft with a recipient in it first (the mail row's own path), the dialog closed; then the row
+    var blClicks = 0; document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('#emailBuildList')) blClicks++; }, true);
+    var blOpenWas = window.open, blOpened = 0; window.open = function () { blOpened++; return null; };
+    await open('send this report to zz@x.edu,'); await sleep(200);
+    picked = await pickRow('Email this report to'); if (picked) { await enter(); } await sleep(1200);
+    var blDraft = chips().slice(); $(lb).hide(); await sleep(100);
+    var blS0 = sends, blH0 = shares.length;
+    var b5 = await blFind('custom list'), blPicked = !!b5 && await pickRow(BL); if (blPicked) { await enter(); } await sleep(1200);
+    var blAe = document.activeElement;
+    R.info.blRun = [blPicked, !!box(), $(lb).is(':visible'), blAe ? (blAe.id || blAe.tagName) : null, blDraft, chips(), blClicks, blOpened, sends - blS0, shares.length - blH0, typeof window.PenumbraHandover];
+    R.chk.blOpens = blPicked && !box() && $(lb).is(':visible');
+    R.chk.blFocus = blPicked && !!blLink && blAe === blLink;
+    R.chk.blDraftKept = blPicked && blDraft.some(function (c) { return /zz@x\.edu/.test(c); }) && chips().some(function (c) { return /zz@x\.edu/.test(c); });
+    R.chk.blNothingBuilt = blPicked && blClicks === 0 && blOpened === 0 && sends === blS0 && shares.length === blH0 && typeof window.PenumbraHandover === 'undefined';
+    window.open = blOpenWas;
+    $(lb).hide(); await sleep(100);
     $.ajax = ajaxWas; window.fetch = fetchWas;
   };
 

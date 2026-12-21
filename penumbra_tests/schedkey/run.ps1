@@ -48,7 +48,11 @@ $mutantDefs = @{
   'nozone'       = @('db',     '        if ($p !== false) $ip = substr($ip, 0, $p);   // IPv6 zone id (fe80::1%4)', '', @('P4', 'P8', 'P9', 'P12', 'P14'))
   'querynolocal' = @('query',  '        if (penumbraPeerIsLocal()) {', '        if (true) {', @('Q1'))
   'csrfnolocal'  = @('db',     '                && penumbraPeerIsLocal()) {', '                ) {', @('Q2'))
-  'readfalse'    = @('runner', '    if ($plain === false || $plain === null || $plain === '''') {', '    if (false) {', @('S2', 'S3', 'D2', 'D3'))
+  # (2026-12-20, suitefix) a second way through the bypass, inside (c): Q2 counts one if and one return there
+  'csrfsecond'   = @('db',     '        if (isset($_POST[''scheduler_key'']) && penumbraSchedulerKeyMatches(', '        if (!empty($_GET[''sk''])) return; if (isset($_POST[''scheduler_key'']) && penumbraSchedulerKeyMatches(', @('Q2'))
+  # (2026-12-20, suitefix) re-anchored: the SSH key reader (d0e9d91, 2026-10-16) has the same if line, so the anchor carries
+  # scheduler_read_secret's own decrypt call (schedule_runner.php is CRLF)
+  'readfalse'    = @('runner', ('    $plain = decrypt_scheduler_password($options[$field]);' + "`r`n" + '    if ($plain === false || $plain === null || $plain === '''') {'), ('    $plain = decrypt_scheduler_password($options[$field]);' + "`r`n" + '    if (false) {'), @('S2', 'S3', 'D2', 'D3'))
   'dropcarryon'  = @('runner', '                    if ($pnbErr !== null) { $pnbDropSecretErr = $pnbErr; break; }', '                    if (false) { $pnbDropSecretErr = $pnbErr; break; }', @('D2', 'D3'))
   'msgold'       = @('runner', '            if (!$password) return array(''error'' => ($password === false', '            if (!$password) return array(''error'' => (false', @('R1'))
   'decryptloose' = @('runner', '    if ($raw === false || strpos($raw, ''::'') === false) return false;', '', @('S5'))

@@ -989,6 +989,25 @@ MUTANTS.update({
     'uh-col': ([('pal', "        if (it && it.uh) { return true; }", "        if (false) { return true; }")], ['L-puhid-colList'], ['puhid']),
     'uh-colwhy': ([('pal', "function whyOf(it) { return typeof it.uhWhy === 'string' ? it.uhWhy : (it.why || ''); }", "function whyOf(it) { return it.why || ''; }")], ['L-puhid-colList'], ['puhid']),
 })
+# (2026-12-19, buildrow) the Email dialog's "Build a custom list of recipients..." link (buildlist, cd4b141; index.php draws it for
+# administrators only) as a Quick actions row: found by its own words, only for an administrator and only where the link is, greyed while
+# the Email button is hidden; run, the dialog opened as the toolbar opens it (the draft kept) and the focus on the link, which nothing presses
+CHK['pmail'] = CHK['pmail'] + ['blRow', 'blWords', 'blGate', 'blHide', 'blToolGate', 'blOpens', 'blFocus', 'blDraftKept', 'blNothingBuilt']
+NEW_BUILDROW = {'L-pmail-blRow', 'L-pmail-blWords', 'L-pmail-blGate', 'L-pmail-blHide', 'L-pmail-blToolGate', 'L-pmail-blOpens', 'L-pmail-blFocus',
+                'L-pmail-blDraftKept', 'L-pmail-blNothingBuilt', 'S-buildrow'}
+NEW = set(NEW) | NEW_BUILDROW
+NEW = set(NEW) - NEW_BUILDROW   # (buildrow is LIVE since f43c280, 2026-12-19: old checks now)
+MUTANTS.update({
+    'bl-nogate': ([('pal', "access notice tool email', gate: 'global',\n", "access notice tool email',\n")], ['L-pmail-blGate', 'S-buildrow'], ['pmail']),
+    'bl-admin': ([('pal', "access notice tool email', gate: 'global',\n", "access notice tool email', gate: 'admin',\n")], ['L-pmail-blGate', 'S-buildrow'], ['pmail']),
+    'bl-nohide': ([('pal', "hide: function () { return !el('emailBuildList'); }, ", "")], ['L-pmail-blHide'], ['pmail']),
+    'bl-avail': ([('pal', "          avail: tool('emailTableBtn'), hide: function () { return !el('emailBuildList'); },", "          avail: function () { return true; }, hide: function () { return !el('emailBuildList'); },")], ['L-pmail-blToolGate'], ['pmail']),
+    'bl-press': ([('pal', "function (a) { try { a.focus(); } catch (e) { } }, 4000);", "function (a) { try { a.focus(); } catch (e) { } click(a); }, 4000);")], ['L-pmail-blNothingBuilt'], ['pmail']),
+    'bl-nofocus': ([('pal', "function (a) { try { a.focus(); } catch (e) { } }, 4000);", "function (a) { }, 4000);")], ['L-pmail-blFocus'], ['pmail']),
+    'bl-fresh': ([('pal', "          run: function () {\n              click(el('emailTableBtn'));\n", "          run: function () {\n              if (typeof window.penumbraEmailStartFresh === 'function') { window.penumbraEmailStartFresh(); }\n              click(el('emailTableBtn'));\n")], ['L-pmail-blDraftKept'], ['pmail']),
+    'bl-kw': ([('pal', "kw: 'recipients list custom build pick people steps visitors ouc access notice tool email', gate", "kw: '', gate")], ['L-pmail-blWords'], ['pmail']),
+    'bl-phpgate': ([('index', "<?php if ($isAdmin): /* (buildlist)", "<?php if ($canEditLoadedReport): /* (buildlist)")], ['S-buildrow'], []),
+})
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -1182,6 +1201,13 @@ ENTRY_SKIP_RULES = [
     (r'^pnbGridAdd$', 'the Add rows grid\'s own + Add a row button (inside the paste overlay, mid-flow; Add rows is the row)'),   # (2026-12-05) S-entryPoints was red on it since the grid gained the button
     (r'^(importCautionIcon|snapshotCautionIcon)$', 'a dismiss icon on a caution banner'),
     (r'^(authAccessContainer|helpCenterLightbox|dlLinkOptionsLightbox|toggleDockBtn|btnDecrypt|confirmPauseBtn|manualApplySnippetBtn|copyServerUrlLink|undeleteReportBtn|viewLastPageLink|clearSelectorSearch|clearSnipHelperSearch|schedSaveReportLink|testRunCancelLink|exportStatesToFileBtn)', 'a container, a confirm step, or a link inside another flow'),
+    # (2026-12-19, snipskip) the editor strip over the SQL Editor and Custom Code boxes (snipbar b082139 .. snipbar4 4f62a1b) and the
+    # journal Files tab's zip button (jfpanel 8b8248b): S-entryPoints was red on live on these 12 since 2026-12-18 / 12-19. The user's pick
+    # (2026-12-19): a reason for all 12, no Quick actions row. Named one by one: a NEW button of the strip, its find row or the Files tab
+    # still needs a row or a reason.
+    (r'^(snipUndoBtn|snipRedoBtn|snipCommentBtn|snipFoldBtn|snipFindBtn)$', 'the editor strip\'s own steps on the box it is over, used while typing there (Ctrl+Z, Ctrl+Y, Ctrl+/, Ctrl+Q, Ctrl+F in the box); the console and the strip\'s Format the SQL, Word wrap, row limit and Tag Generator are rows'),
+    (r'^(snipFindPrev|snipFindNext|snipFindCase|snipReplOne|snipReplAll|snipFindClose)$', 'the editor find row\'s own steps (the strip\'s Find, or Ctrl+F in a box, opens it)'),
+    (r'^jfZipBtn$', 'the journal Files tab\'s own Download (.zip), for the files ticked or shown there (the journal is a row)'),
 ]
 def entry_inventory(texts):
     import re as _re
@@ -1651,6 +1677,15 @@ _static_checks_before_sel = static_checks
 def static_checks(texts):
     return _static_checks_before_sel(texts) + [
         ('S-selRowHelp', 'In a selection of several cells: Filter to the selected values, Exclude the selected values, Copy the selected cells.' in texts['topic'] and chr(0x2014) not in texts['topic'], ''),
+    ]
+# (2026-12-19, buildrow) the Build a list row, and the page's gate it mirrors: index.php draws the link for $isAdmin (isGlobalAdmin), the row is
+# gate 'global' (the harness strips the PHP, so only a static sees the twin)
+_static_checks_before_buildrow = static_checks
+def static_checks(texts):
+    pal = texts['pal']
+    return _static_checks_before_buildrow(texts) + [
+        ('S-buildrow', "        { id: 'emaillist', label: 'Build a custom list of recipients...'," in pal and "access notice tool email', gate: 'global',\n" in pal
+         and re.search(r'<\?php if \(\$isAdmin\): /\* \(buildlist\)[^\n]*?\?><a href="#" id="emailBuildList"', texts['index']) is not None, ''),
     ]
 def run_browser(scns):
     out = []

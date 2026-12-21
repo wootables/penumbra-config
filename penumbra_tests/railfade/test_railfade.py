@@ -4,7 +4,10 @@ Guards js/penumbra_railfade.js + css/penumbra_railfade.css (railfade, 2026-11-23
 the strip (#floating-button-container) gets .pnb-rail-yield while it sits over
 TEXT in a table cell, a grouped view's heading row or a card - not over a cell's
 blank end, the page background, or while hidden / dragged / under a dialog - and
-the CSS brings it back to full strength on hover, focus and drag.
+the CSS brings it back to full strength on hover, focus and drag. Since raifix
+(2026-12-20) its blank parts let a click through to the page (only its buttons
+and grip take one), and the module hit-tests it whole while it looks at what it
+covers (the data-pnb-hit mark, gone after each check).
 
     py -3 -I test_railfade.py [--app=<dir>] [--no-mutants] [--control]
 
@@ -18,8 +21,9 @@ TARGETED MUTANTS of the module are each run and must each be caught (every ancho
 must hit exactly once). There is no OLD-build arm: before railfade the file did not
 exist, so every check fails trivially. --control adds one false assertion (must FAIL).
 
-EXPECTED TAIL: "PASS 39   FAIL 0" (fewer passes is a failure too; about 30 s,
-nearly all of it Edge start-ups).
+EXPECTED TAIL: "PASS 51   FAIL 0" (fewer passes is a failure too; about 45 s,
+nearly all of it Edge start-ups). raifix (12-20) is live: the live app passes it all
+too (before it, --no-mutants failed exactly "blank part: a click goes through to the page").
 """
 import json, os, re, shutil, subprocess, sys, time
 
@@ -145,6 +149,17 @@ HARNESS = r"""<!doctype html>
   probe('groupHeader', 760, 245);     // a grouped view's heading row
   probe('card', 760, 445);            // a card
   probe('underDialog', 20, 452);      // a dialog drawn over the strip (and over a table)
+  // (2026-12-20, raifix) the blank parts let a click through (only the buttons and the grip take one); the strip is
+  // hit-tested whole while it looks at what it covers, the mark gone after
+  at(20, 20); if (RF) RF.check();
+  var hb = document.elementFromPoint(22, 22), hbtn = document.elementFromPoint(46, 50), b0 = rail.querySelector('button');
+  R.blankOut = !!hb && !rail.contains(hb);
+  R.btnOwn = !!hbtn && b0.contains(hbtn);
+  R.attrLeft = !rail.hasAttribute('data-pnb-hit');
+  R.hitInfo = { blank: hb ? (hb.id || hb.tagName) : null, btn: hbtn ? (hbtn.id || hbtn.tagName) : null };
+  b0.style.width = '8px'; b0.style.height = '8px';
+  probe('smallBtn', 0, 205);          // a small button over the background; the strip's blank part over table B's "ab"
+  b0.style.width = ''; b0.style.height = '';
   // hidden / dragged strips never fade, even over text
   at(20, 20); rail.classList.add('pnb-rail-empty'); R.empty = RF ? RF.check() : null; rail.classList.remove('pnb-rail-empty');
   rail.classList.add('pnb-dragging'); R.dragging = RF ? RF.check() : null; rail.classList.remove('pnb-dragging');
@@ -224,6 +239,10 @@ def checks(R):
         ('a focused button: opacity 1', R.get('focusOp') == '1'),
         ('own trigger: moved off text, fades back in', R.get('asyncOff') is False),
         ('own trigger: moved onto text, fades', R.get('asyncOn') is True),
+        ('blank part: a click goes through to the page', R.get('blankOut') is True),
+        ('a button: its own clicks', R.get('btnOwn') is True),
+        ('no hit-test mark left after a check', R.get('attrLeft') is True),
+        ('a small button: the blank part still looked through (fades over text)', g('smallBtn').get('faded') is True),
     ]
 
 
@@ -233,14 +252,24 @@ MUTANTS = [
      "                return true;", "over a cell's blank end: solid"),
     ('ignore-hidden', 'js', "        if (rail.classList.contains('pnb-rail-empty') || rail.classList.contains('pnb-dragging')) { return false; }",
      "", 'hidden strip (pnb-rail-empty): solid'),
-    ('not-topmost', 'js', "        if (!st.length || !rail.contains(st[0])) { return null; }",
-     "        if (!st.length) { return null; } for (var q = 0; q < st.length; q++) { if (!rail.contains(st[q])) { return st[q]; } }",
+    # both tests of "the strip is on top here" (uifast 12-16 put the top one alone first; this mutant broke only the
+    # second, so nothing could catch it): the first thing under the strip, whatever lies over it
+    ('not-topmost', 'js', "        if (!top || !rail.contains(top)) { return null; }\n        var st = document.elementsFromPoint(x, y);\n        if (!st.length || !rail.contains(st[0])) { return null; }",
+     "        var st = document.elementsFromPoint(x, y);\n        if (!st.length) { return null; } for (var q = 0; q < st.length; q++) { if (!rail.contains(st[q])) { return st[q]; } }",
      'under a dialog: solid'),
     ('cells-only', 'js', "    var UNIT = 'td, th, .group-header, .pnb-card';", "    var UNIT = 'td, th';", 'over a group heading: faded'),
     ('no-strip-observer', 'js', "        new MutationObserver(soon).observe(rail, { attributes: true, attributeFilter: ['class', 'style'] });",
      "", 'own trigger: moved off text, fades back in'),
     ('no-hover', 'css', "#floating-button-container.pnb-rail-yield:hover,\n", "", 'CSS: full strength on hover'),
     ('no-focus', 'css', "#floating-button-container.pnb-rail-yield:focus-within,\n", "", 'a focused button: opacity 1'),
+    # (2026-12-20, raifix) clicks through the blank parts; the strip hit-tested whole while it looks
+    ('no-hit-attr', 'js', "        rail.setAttribute(HIT, '');   // no class: the strip's own observer would check again for it\n", "",
+     'a small button: the blank part still looked through (fades over text)'),
+    ('hit-left-on', 'js', "        rail.removeAttribute(HIT);\n", "", 'no hit-test mark left after a check'),
+    ('no-pass-through', 'css', "#floating-button-container .pnb-rail-div { pointer-events: none; }\n", "#floating-button-container .pnb-rail-div { }\n",
+     'blank part: a click goes through to the page'),
+    ('no-button-auto', 'css', "#floating-button-container #floatingBtnDragHandle { pointer-events: auto; }\n", "#floating-button-container #floatingBtnDragHandle { }\n",
+     'a button: its own clicks'),
 ]
 
 

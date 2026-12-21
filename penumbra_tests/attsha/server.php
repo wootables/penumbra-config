@@ -4,8 +4,12 @@
 // sent in 1 MB pieces with X-Penumbra-Sha256 / Repr-Digest; a damaged one is refused (500, damaged:1, audit "checksum")
 // and nothing is sent; one stored before the column is sent; a size mismatch or an empty read is a 500.
 //   php -n -d extension_dir=... -d extension=mbstring server.php <app>/manage_journal.php
+//   (2026-12-20, suitefix) or server.php <app>: the app folder, as the other server halves take it (mbstring is not needed)
 error_reporting(E_ALL & ~E_DEPRECATED);
-$src = str_replace("\r\n", "\n", file_get_contents($argv[1]));
+$mjf = (isset($argv[1]) && is_dir($argv[1])) ? rtrim($argv[1], '/\\') . '/manage_journal.php' : (isset($argv[1]) ? $argv[1] : '');
+$src = ($mjf !== '' && is_file($mjf)) ? file_get_contents($mjf) : false;
+if ($src === false || strpos($src, "if (\$action === 'attachment') {") === false) { echo 'FAIL setup no attachment action in ' . ($mjf === '' ? '(no file named)' : $mjf) . "\nTOTAL pass=0 fail=1\n"; exit(1); }
+$src = str_replace("\r\n", "\n", $src);
 class FxExit extends Exception {} define("OCI_NO_AUTO_COMMIT", 0);
 $p = strpos($src, "if (\$action === 'attachment') {");
 $toks = token_get_all('<?php ' . substr($src, $p)); $d = 0; $out = ''; $st = false;

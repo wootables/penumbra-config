@@ -8,7 +8,7 @@
 #    dash.py (its cases y3-*): a dashboard's page, the answers in its address.
 # Stages into %TEMP%\pnb_lnk_*; writes nothing to the webroot. --app DIR: the app under test (default: live).
 # --control = the files BEFORE the newest round (--app with the app of git 9caaaef): every check of that round (new = 3) must be red there and
-#   every other one green.
+#   every other one green; a check marked None belongs to no round, and the control leaves it out (2026-12-20, suitefix).
 # --mutants: one part of the fix undone at a time (mutants.py); the checks named there must turn red. --show prints every page's whole state.
 # --wide: a breakage runs every case whose name starts so, not only those it names: which checks catch it.
 # =============================================================================
@@ -154,6 +154,18 @@ class Tab:
         if r.get('exceptionDetails'): raise RuntimeError(json.dumps(r['exceptionDetails'].get('exception', {}).get('description') or r['exceptionDetails'].get('text'))[:600])
         v = r.get('result', {}).get('value')
         return json.loads(v) if v is not None else None
+    def click(self, sel):   # (2026-12-20, suitefix) a click as the reader's own (CDP input: the page sees isTrusted), not a script's; False when nothing shows
+        # The harness keeps its stand-in Save dialog open (display:block: in the app's CSS a cover over the whole page), so a reader's click
+        # goes through that one; anything else over the element fails the step and names what lies there.
+        at = self.js('(() => { const e = document.querySelector(%s); if (!e || !e.getClientRects().length) return null; e.scrollIntoView({block: "center", inline: "center", behavior: "instant"}); const s = document.getElementById("saveStateLightbox"); if (s) s.style.pointerEvents = "none"; const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y); return [x, y, !!t && e.contains(t), t ? (t.id || t.tagName) + "." + String(t.className) : null]; })()' % json.dumps(sel))
+        if not at: return False
+        try:
+            if not at[2]: raise RuntimeError('a click on %s would land on %s, which lies over it' % (sel, at[3]))
+            self.call('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': at[0], 'y': at[1]})
+            for t in ('mousePressed', 'mouseReleased'): self.call('Input.dispatchMouseEvent', {'type': t, 'x': at[0], 'y': at[1], 'button': 'left', 'clickCount': 1})
+        finally:
+            self.js('(() => { const s = document.getElementById("saveStateLightbox"); if (s) s.style.pointerEvents = ""; return 1; })()')
+        return True
     def wait(self, expr, sec=60):
         t = time.time()
         while time.time() - t < sec:
@@ -209,6 +221,9 @@ def run_case(name):
                 link = tab.js('window.__clip') or ''
                 tab.js('[localStorage.clear(), sessionStorage.clear()].length')
                 tab.go(name, link.split('?', 1)[-1]); got = tab.js('LK.state()')
+            elif isinstance(do, tuple) and do[0] == 'trusted':   # (2026-12-20, suitefix) the reader's own click on it, where it shows (a build before linkhold draws no card)
+                if tab.click(do[1]): tab.js('(async () => { await LK.sleep(250); return LK.settled(); })()')
+                got = tab.js(see)
             else:
                 if do: tab.js(do if 'dash' in c else '(async () => { await (%s); await LK.sleep(250); return LK.settled(); })()' % do)
                 got = tab.js(see)

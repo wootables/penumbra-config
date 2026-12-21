@@ -9,6 +9,7 @@ CASES, ORDER = {}, []
 #   new  True: red on the app before linkfix (--control); False: the same before and after
 #   do   None (read the page as it opened) | JavaScript, then the page is read | ('value', js) compares what js gives
 #        | ('open', cfg or None, link) a second page in the same tab, with what this browser kept (cfg None: the same setup)
+#        | ('trusted', selector) the reader's own click on it (CDP input), where it shows; then the page is read
 def case(name, qs, steps, role='reader', n=60, state=None, ls=None, body='', **more):
     CASES[name] = {'cfg': dict({'role': role, 'n': n, 'state': state or {}, 'ls': ls or {}, 'body': body}, **more), 'qs': qs, 'steps': steps}
     ORDER.append(name)
@@ -231,7 +232,8 @@ case('dl-off-editor', 'id=lrfix&download=csv', [('file', False, None, {'dl': STA
 # an end at once, with the reason
 case('dl-error', 'id=lrfix&download=csv', [('why', True, None, {'dl': every(rx('^The file could not be made'), rx('ORA-00942'), rx('Try again, or open the report')), 'files': []})], answer={'error': 'ORA-00942: table or view does not exist'})
 case('dl-none', 'id=lrfix&download=csv', [('why', True, None, {'dl': rx('^There is nothing to download'), 'files': []})], answer={'data': []})
-case('dl-nomatch', 'id=lrfix&search=V_NAME%20%3D%20//zzz//&download=csv', [('why', True, None, {'dl': rx(r"^No row matches this link's filter ?V_NAME = //zzz//"), 'files': []})], alerted=True)
+# (2026-12-19, dlempty) a filter that keeps no row gives the column headers only, and the page says so (was: no file)
+case('dl-nomatch', 'id=lrfix&search=V_NAME%20%3D%20//zzz//&download=csv', [('why', True, None, {'dl': every(STARTED, rx(r"No row matches this link's filter, so the file has the column headers only\.")), 'files': rx(r'\.csv$')}), ('rows', False, LINES, 1)], alerted=True)
 case('dl-nocol', 'id=lrfix&search=V_NAM%20%3D%20//x//&download=csv', [('why', True, None, {'dl': rx(r'This report has no column named V_NAM \(did you mean V_NAME\?\)\.')})], alerted=True)
 case('dl-ask', 'id=lrfix&download=csv', [('asked', False, None, {'ask': rx('Pick a college')}), ('closed', True, 'LK.press("cancel")', {'dl': every(rx('^No file yet ?Needs an answer'), rx('Pick a college: ?not answered'), rx('Try again, or open the report'))})], state=sql(COL))
 case('dl-ask-ok', 'id=lrfix&download=csv', [('asked', False, None, {'ask': rx('Pick a college')}), ('file', False, '(async () => { await LK.type("14"); await LK.press("ok"); await LK.until(() => window.__files.length, 9000); })()', {'dl': STARTED, 'files': rx(r'\.csv$')})], state=sql(COL))
@@ -297,15 +299,20 @@ case('snap-case', 'id=LRFIX&snap=7', [('stays', False, None, {'addr': '?id=LRFIX
 import base64, json, urllib.parse, zlib
 def packed(i): return base64.b64encode(zlib.compress(json.dumps({'reportTitle': 'Sent', 'query': 'SELECT * FROM LR_FIXTURE -- %d' % i, 'noLimit': True, 'rowsPerPage': '200', 'visibleColumns': ['V_ID', 'V_NAME']}).encode())).decode()
 STATE = next(s for s in map(packed, range(400)) if s.count('+') > 1)
-case('state-ok', 'state=' + urllib.parse.quote(STATE, safe=''), [('rows', False, None, {'total': 60, 'runs': 1, 'err': ''})], role='editor', noState=True)
-case('state-spaces', 'state=' + STATE.replace('/', '%2F').replace('=', '%3D'), [('rows', True, None, {'total': 60, 'runs': 1, 'err': ''})], role='editor', noState=True)
+# (2026-12-20, suitefix) since linkhold (9cc0e05, 2026-12-19) a ?state= link that carries SQL waits for the reader: the page shows
+# "Run this link's report?" with the SQL to see, and runs nothing; a script's click on Run it does nothing; the reader's own click
+# runs it. The hold's checks have no round (None): the control, a build before linkhold, draws no card and is not asked about them.
+HELD = {'err': every(rx(r'Run this link.s report\?'), rx('See the SQL')), 'runs': 0, 'total': 0}
+RUNIT = ('trusted', '#pnbLinkHoldRun')
+case('state-ok', 'state=' + urllib.parse.quote(STATE, safe=''), [('held', None, None, HELD), ('script', None, 'LK.click("#pnbLinkHoldRun")', HELD), ('rows', False, RUNIT, {'total': 60, 'runs': 1, 'err': ''})], role='editor', noState=True)
+case('state-spaces', 'state=' + STATE.replace('/', '%2F').replace('=', '%3D'), [('held', None, None, HELD), ('rows', True, RUNIT, {'total': 60, 'runs': 1, 'err': ''})], role='editor', noState=True)
 case('state-cut', 'state=' + urllib.parse.quote(STATE[:len(STATE) // 2], safe=''), [('said', True, None, {'err': every(rx('This link is incomplete'), rx('mail and chat programs often cut long links'), rx('Go to my reports')), 'runs': 0})], role='editor', noState=True, quiet=True)
-case('state-denied', 'state=' + urllib.parse.quote(STATE, safe=''), [('said', True, None, {'err': every(rx('This link carries its own SQL'), rx('Ask the sender to save it as a report'))})], noState=True, answer={'error': 'Access Denied: No Report ID specified.'})
+case('state-denied', 'state=' + urllib.parse.quote(STATE, safe=''), [('held', None, None, HELD), ('said', True, RUNIT, {'err': every(rx('This link carries its own SQL'), rx('Ask the sender to save it as a report'))})], noState=True, answer={'error': 'Access Denied: No Report ID specified.'})
 
 # its link answers a question, and the page is saved to this browser: the address loses the answer, so the browser keeps it
 def packed_sql(q): return base64.b64encode(zlib.compress(json.dumps({'reportTitle': 'Sent', 'query': q, 'noLimit': True, 'rowsPerPage': '200', 'visibleColumns': ['V_ID', 'V_NAME']}).encode())).decode()
 case('state-saved', 'state=' + urllib.parse.quote(packed_sql(sql(COL)['query']), safe='') + '&College=12',
-     [('link', False, None, {'chips': ['Pick a college: Design [link]'], 'ask': None}),
+     [('held', None, None, HELD), ('link', False, RUNIT, {'chips': ['Pick a college: Design [link]'], 'ask': None}),
       ('saved', False, V('(async () => { jQuery("body").append("<div><input type=text id=localSaveNameInput><button type=button id=confirmLocalSaveBtn>Save</button><div id=localSaveStatus></div></div>"); /* the harness has no Local Saves tab */ jQuery("#localSaveNameInput").val("Mine").trigger("input"); await LK.sleep(700); LK.click("#confirmLocalSaveBtn"); await LK.sleep(900); '
                          'return [(JSON.parse(localStorage.getItem("savedQueries") || "[]")[0] || {}).name, /College/.test(location.search), LK.kept()]; })()'), ['Mine', False, {'Pick a college': '12'}]),
       ('again', False, 'LK.run()', {'chips': ['Pick a college: Design'], 'ask': None})], role='editor', noState=True)

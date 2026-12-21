@@ -117,6 +117,7 @@
         '_pnbReservedNameMsg', '_pnbWarnReservedName', '_pnbPromptUrlParams', '_pnbUrlAnswerLabeler', '_pnbDefaultMark', '_pnbPromptOptionFor',   // promptfix2 2026-11-19
         'penumbraOracleDateLiteral', 'penumbraOracleRRYear', '_pnbDpOracleYear',   // promptfix4 Z1 2026-11-20 (RR-safe literals)
         '_pnbRdrClean', '_pnbRdrCleanAns', '_pnbRRMoment',   // promptfix4 Z3 2026-11-20 (reader values cleaned; RR reads)
+        '_pnbParseAutofill',   // (2026-12-20, TEXT_LOOKUP_SPEC.md part B) parsePrompt reads autofill= through _pnbParseAutofill
         '_pnbLsSet'];   // (2026-12-06) tabsync d92ef51 (2026-11-27): _pnbPromptWrite saves through it, so the first saved answer threw "_pnbLsSet is not defined" and sections F and G never ran
     var HANDLER_BAR = "$(document).on('click', '#resetAllPromptsLink', function (e) {";
     var HANDLER_SECTION = "$(document).on('click', '#promptInfoList .prompt-section-review', function (e) {";

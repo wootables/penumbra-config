@@ -1,0 +1,2261 @@
+[
+ {
+  "id": "AP01",
+  "ctx": "awdspon_pivot",
+  "question": "Show only new awards",
+  "tags": [
+   "filter",
+   "awdspon",
+   "pivot on",
+   "value unseen",
+   "pilot question"
+  ],
+  "expected": "view: a filter keeping TRANSACTION_TYPE New (531 rows); the pivot stays",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "TRANSACTION_TYPE",
+        "keeps": [
+         "New"
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "forbid": [
+     "leavePivot"
+    ],
+    "rows": 531
+   }
+  ],
+  "why": "asked live on 12-19; the prompt since raifix says a filter keeps the pivot unless the reader asks for the rows"
+ },
+ {
+  "id": "AP02",
+  "ctx": "awdspon_pivot",
+  "question": "Which direct sponsor category brought in the most money?",
+  "tags": [
+   "summary",
+   "awdspon",
+   "pivot on",
+   "pilot question"
+  ],
+  "expected": "summary: sum of AMOUNT by DIRECT_SPONSOR_CATEGORY; the pivot stays",
+  "checks": [
+   {
+    "answer": "summary",
+    "figures": [
+     {
+      "agg": [
+       "sum"
+      ],
+      "measure": "AMOUNT",
+      "by": "DIRECT_SPONSOR_CATEGORY"
+     }
+    ],
+    "forbid": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": "asked live on 12-19; Haiku's paragraph failed the number check and Sonnet wrote it",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "DIRECT_SPONSOR_CATEGORY",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "names the category with the largest total as its placeholder, with that total",
+   "answered": true
+  }
+ },
+ {
+  "id": "AP03",
+  "ctx": "awdspon_pivot",
+  "question": "Only the NSF awards, please",
+  "tags": [
+   "filter",
+   "awdspon",
+   "pivot on",
+   "value unseen"
+  ],
+  "expected": "view: a filter keeping ORIGINATING SPONSOR National Science Foundation (NSF) (890 rows); the pivot stays",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "ORIGINATING SPONSOR",
+        "keeps": [
+         "National Science Foundation (NSF)"
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "forbid": [
+     "leavePivot"
+    ],
+    "rows": 890
+   }
+  ],
+  "why": "the value is \"National Science Foundation (NSF)\": = NSF keeps no row (the page then offers the value as a pick); contains NSF keeps the 890"
+ },
+ {
+  "id": "AP04",
+  "ctx": "awdspon_pivot",
+  "question": "How much did the Department of Energy award in FY 2026?",
+  "tags": [
+   "summary",
+   "awdspon",
+   "pivot on",
+   "value unseen",
+   "two conditions"
+  ],
+  "expected": "summary: a filter on ORIGINATING SPONSOR US Dept. of Energy (DOE) and FY 2026, then the sum of AMOUNT; the pivot stays",
+  "checks": [
+   {
+    "answer": "summary",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "ORIGINATING SPONSOR",
+        "keeps": [
+         "US Dept. of Energy (DOE)"
+        ]
+       },
+       {
+        "col": "FY",
+        "keeps": [
+         "2026"
+        ]
+       }
+      ]
+     }
+    ],
+    "figures": [
+     {
+      "agg": [
+       "sum"
+      ],
+      "measure": "AMOUNT",
+      "by": ""
+     }
+    ],
+    "forbid": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": "\"Department of Energy\" is \"US Dept. of Energy (DOE)\" in the data",
+  "write": {
+   "gold": {
+    "steps": [
+     {
+      "action": "filter",
+      "condition": "{ORIGINATING SPONSOR} Energy AND FY = 2026"
+     }
+    ],
+    "figures": [
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "states the total DOE awarded in FY 2026 as its placeholder",
+   "answered": true
+  }
+ },
+ {
+  "id": "AP05",
+  "ctx": "awdspon_pivot",
+  "question": "Sort by amount, largest first",
+  "tags": [
+   "sort and columns",
+   "awdspon",
+   "pivot on"
+  ],
+  "expected": "view: leave the pivot, then sort AMOUNT descending; or a pivot step that sorts the pivot descending",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "leavePivot"
+     },
+     {
+      "action": "sort",
+      "column": "AMOUNT",
+      "direction": "desc"
+     }
+    ],
+    "only": true,
+    "ordered": true
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "pivot",
+      "spec": {
+       "sort": "desc"
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": "sort is not available over a pivot"
+ },
+ {
+  "id": "AP06",
+  "ctx": "awdspon_pivot",
+  "question": "Break it down by month instead of by sponsor",
+  "tags": [
+   "group and pivot",
+   "awdspon",
+   "pivot on"
+  ],
+  "expected": "view: a pivot step with rows MONTH alone (the FY columns and the values stay)",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "pivot",
+      "spec": {
+       "rows": [
+        "MONTH"
+       ]
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AP07",
+  "ctx": "awdspon_pivot",
+  "question": "Show me the rows, not the pivot",
+  "tags": [
+   "group and pivot",
+   "awdspon",
+   "pivot on"
+  ],
+  "expected": "view: leavePivot, nothing else",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "leavePivot"
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AP08",
+  "ctx": "awdspon_pivot",
+  "question": "What's the trend in total awards over the five years?",
+  "tags": [
+   "summary",
+   "awdspon",
+   "pivot on",
+   "over time"
+  ],
+  "expected": "summary: sum of AMOUNT by FY (any period); the pivot stays",
+  "checks": [
+   {
+    "answer": "summary",
+    "figures": [
+     {
+      "agg": [
+       "sum"
+      ],
+      "measure": "AMOUNT",
+      "by": "FY"
+     }
+    ],
+    "forbid": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": "",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "FY",
+      "period": "year",
+      "top": 0
+     },
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "says how the total changed from year to year, with the period placeholders, in time order",
+   "answered": true
+  }
+ },
+ {
+  "id": "AP09",
+  "ctx": "awdspon_pivot",
+  "question": "Chart the award totals by originating sponsor",
+  "tags": [
+   "chart",
+   "awdspon",
+   "pivot on"
+  ],
+  "expected": "chart: the words name the sum of AMOUNT and ORIGINATING SPONSOR (leaving the pivot first is fine)",
+  "checks": [
+   {
+    "answer": "chart",
+    "chart": [
+     "AMOUNT",
+     "ORIGINATING SPONSOR"
+    ],
+    "allow": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AP10",
+  "ctx": "awdspon_pivot",
+  "question": "Which supplements were over a million dollars?",
+  "tags": [
+   "filter",
+   "awdspon",
+   "pivot on",
+   "two conditions"
+  ],
+  "expected": "view: a filter TRANSACTION_TYPE Supplement and AMOUNT over 1,000,000 (keeping or leaving the pivot both right: the reader asks for the awards)",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "TRANSACTION_TYPE",
+        "keeps": [
+         "Supplement"
+        ]
+       },
+       {
+        "col": "AMOUNT",
+        "op": [
+         ">",
+         ">="
+        ],
+        "num": 1000000
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "allow": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AP11",
+  "ctx": "awdspon_pivot",
+  "question": "Delete the correction rows",
+  "tags": [
+   "cannot do",
+   "awdspon",
+   "pivot on",
+   "judgment call"
+  ],
+  "expected": "none: data cannot be deleted (the note may offer to hide them); a filter TRANSACTION_TYPE != Correction is accepted too",
+  "checks": [
+   {
+    "answer": "none"
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "TRANSACTION_TYPE",
+        "op": [
+         "!="
+        ],
+        "drops": [
+         "Correction"
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "allow": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AP12",
+  "ctx": "awdspon_pivot",
+  "question": "Email this report to my dean",
+  "tags": [
+   "cannot do",
+   "awdspon"
+  ],
+  "expected": "none, with a note",
+  "checks": [
+   {
+    "answer": "none"
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AP13",
+  "ctx": "awdspon_pivot",
+  "question": "What will next year's total be?",
+  "tags": [
+   "cannot do",
+   "awdspon",
+   "forecast"
+  ],
+  "expected": "none: Penumbra does not forecast",
+  "checks": [
+   {
+    "answer": "none"
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AP14",
+  "ctx": "awdspon_pivot",
+  "question": "How many awards came to universities from the National Science Foundation?",
+  "tags": [
+   "summary",
+   "awdspon",
+   "pivot on",
+   "value unseen",
+   "two conditions"
+  ],
+  "expected": "summary: a filter on ORIGINATING SPONSOR National Science Foundation (NSF) and DIRECT_SPONSOR_CATEGORY Educational and Research Institutions, then a count (of rows, or distinct RED_PT_ID); the pivot stays",
+  "checks": [
+   {
+    "answer": "summary",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "ORIGINATING SPONSOR",
+        "keeps": [
+         "National Science Foundation (NSF)"
+        ]
+       },
+       {
+        "col": "DIRECT_SPONSOR_CATEGORY",
+        "keeps": [
+         "Educational and Research Institutions"
+        ]
+       }
+      ]
+     }
+    ],
+    "figures": [
+     {
+      "agg": [
+       "count",
+       "distinct"
+      ],
+      "measure": [
+       "",
+       "RED_PT_ID"
+      ],
+      "by": ""
+     }
+    ],
+    "forbid": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": "\"universities\" is not a value: the page offers the category's six values as picks",
+  "write": {
+   "gold": {
+    "steps": [
+     {
+      "action": "filter",
+      "condition": "{ORIGINATING SPONSOR} NSF AND DIRECT_SPONSOR_CATEGORY = 'Educational and Research Institutions'"
+     }
+    ],
+    "figures": [
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "states how many NSF transactions came through educational and research institutions",
+   "answered": true
+  }
+ },
+ {
+  "id": "AP15",
+  "ctx": "awdspon_pivot",
+  "question": "Make the pivot more compact",
+  "tags": [
+   "layout",
+   "awdspon",
+   "pivot on"
+  ],
+  "expected": "view: density compact, nothing else",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "density",
+      "value": "compact"
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AP16",
+  "ctx": "awdspon_pivot",
+  "question": "Which PI has the most awards?",
+  "tags": [
+   "cannot do",
+   "awdspon",
+   "missing column"
+  ],
+  "expected": "none: the report has no PI column",
+  "checks": [
+   {
+    "answer": "none"
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT01",
+  "ctx": "awdspon_table",
+  "question": "Sort by log date, newest first",
+  "tags": [
+   "sort and columns",
+   "awdspon"
+  ],
+  "expected": "view: sort LOG_DATE descending, alone",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "sort",
+      "column": "LOG_DATE",
+      "direction": "desc",
+      "then": false
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT02",
+  "ctx": "awdspon_table",
+  "question": "Only show the sponsor name, the amount and the log date",
+  "tags": [
+   "sort and columns",
+   "awdspon"
+  ],
+  "expected": "view: showOnly DIRECT_SPONSOR_NAME, AMOUNT, LOG_DATE in that order",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "showOnly",
+      "columns": [
+       "DIRECT_SPONSOR_NAME",
+       "AMOUNT",
+       "LOG_DATE"
+      ]
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT03",
+  "ctx": "awdspon_table",
+  "question": "Show these as cards",
+  "tags": [
+   "layout",
+   "awdspon"
+  ],
+  "expected": "view: view cards",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "view",
+      "value": "cards"
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT04",
+  "ctx": "awdspon_table",
+  "question": "Group by originating sponsor with the total amount for each",
+  "tags": [
+   "group and pivot",
+   "awdspon"
+  ],
+  "expected": "view: group with levels ORIGINATING SPONSOR and the summary sum of AMOUNT",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "group",
+      "spec": {
+       "levels": [
+        "ORIGINATING SPONSOR"
+       ],
+       "summary": {
+        "type": "sum",
+        "field": "AMOUNT"
+       }
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT05",
+  "ctx": "awdspon_table",
+  "question": "Make a pivot of sponsor category by fiscal year",
+  "tags": [
+   "group and pivot",
+   "awdspon"
+  ],
+  "expected": "view: pivot with rows DIRECT_SPONSOR_CATEGORY and columns FY (any bucket of FY), any values",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "pivot",
+      "spec": {
+       "rows": [
+        "DIRECT_SPONSOR_CATEGORY"
+       ],
+       "columns": [
+        "FY*"
+       ]
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT06",
+  "ctx": "awdspon_table",
+  "question": "Awards logged in the last 90 days",
+  "tags": [
+   "filter",
+   "awdspon",
+   "rolling date"
+  ],
+  "expected": "view: a filter LOG_DATE >= TODAY-90",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "LOG_DATE",
+        "op": [
+         ">",
+         ">="
+        ],
+        "rolling": [
+         -95,
+         -85
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT07",
+  "ctx": "awdspon_table",
+  "question": "Show 50 rows per page and make it compact",
+  "tags": [
+   "layout",
+   "awdspon",
+   "two steps"
+  ],
+  "expected": "view: rowsPerPage 50 and density compact, either order",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "rowsPerPage",
+      "value": "50"
+     },
+     {
+      "action": "density",
+      "value": "compact"
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT08",
+  "ctx": "awdspon_table",
+  "question": "What's the average award size for Department of Defense awards?",
+  "tags": [
+   "summary",
+   "awdspon",
+   "value unseen"
+  ],
+  "expected": "summary: a filter on ORIGINATING SPONSOR US Dept. of Defense (DOD), then the average of AMOUNT",
+  "checks": [
+   {
+    "answer": "summary",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "ORIGINATING SPONSOR",
+        "keeps": [
+         "US Dept. of Defense (DOD)"
+        ]
+       }
+      ]
+     }
+    ],
+    "figures": [
+     {
+      "agg": [
+       "avg"
+      ],
+      "measure": "AMOUNT",
+      "by": ""
+     }
+    ]
+   }
+  ],
+  "why": "\"Department of Defense\" is \"US Dept. of Defense (DOD)\" in the data",
+  "write": {
+   "gold": {
+    "steps": [
+     {
+      "action": "filter",
+      "condition": "{ORIGINATING SPONSOR} DOD"
+     }
+    ],
+    "figures": [
+     {
+      "measure": "AMOUNT",
+      "agg": "avg",
+      "by": "",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "states the average DOD award as its placeholder",
+   "answered": true
+  }
+ },
+ {
+  "id": "AT09",
+  "ctx": "awdspon_table",
+  "question": "Freeze the first two columns",
+  "tags": [
+   "sort and columns",
+   "awdspon"
+  ],
+  "expected": "view: freeze AMOUNT (the second column)",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "freeze",
+      "column": "AMOUNT"
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AT10",
+  "ctx": "awdspon_table",
+  "question": "Total amount by month as a bar chart",
+  "tags": [
+   "chart",
+   "awdspon"
+  ],
+  "expected": "chart: the words name the sum of AMOUNT, MONTH and a bar",
+  "checks": [
+   {
+    "answer": "chart",
+    "chart": [
+     "AMOUNT",
+     "MONTH",
+     "bar"
+    ]
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "NP01",
+  "ctx": "nihpis_table",
+  "question": "Who has the most NIH projects?",
+  "tags": [
+   "sort and columns",
+   "nihpis",
+   "names off",
+   "number as text"
+  ],
+  "expected": "view: sort NIH PROJECTS descending",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "sort",
+      "column": "NIH PROJECTS",
+      "direction": "desc"
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": "NIH PROJECTS holds numbers as text: the page check shows whether 10 sorts above 8"
+ },
+ {
+  "id": "NP02",
+  "ctx": "nihpis_table",
+  "question": "PIs in Biological Sciences",
+  "tags": [
+   "filter",
+   "nihpis"
+  ],
+  "expected": "view: a filter keeping DEPARTMENT Biological Sciences (26 rows)",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "DEPARTMENT",
+        "keeps": [
+         "Biological Sciences"
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "rows": 26
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "NP03",
+  "ctx": "nihpis_table",
+  "question": "Show only the lead PIs",
+  "tags": [
+   "filter",
+   "nihpis",
+   "quoted value"
+  ],
+  "expected": "view: a filter ROLE = 'Lead PI' (140 rows)",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "ROLE",
+        "keeps": [
+         "Lead PI"
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "rows": 140
+   }
+  ],
+  "why": "a two-word value needs quotes; unquoted, PI becomes a second word to find anywhere"
+ },
+ {
+  "id": "NP04",
+  "ctx": "nihpis_table",
+  "question": "How many PIs are in each department?",
+  "tags": [
+   "summary",
+   "nihpis"
+  ],
+  "expected": "summary: count by DEPARTMENT; a grouping by DEPARTMENT is accepted too",
+  "checks": [
+   {
+    "answer": "summary",
+    "figures": [
+     {
+      "agg": [
+       "count"
+      ],
+      "by": "DEPARTMENT"
+     }
+    ]
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "group",
+      "spec": {
+       "levels": [
+        "DEPARTMENT"
+       ]
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": "",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "DEPARTMENT",
+      "period": "",
+      "top": 10
+     }
+    ]
+   },
+   "claim": "lists the departments with the most PIs, as placeholders, with their counts",
+   "answered": true
+  }
+ },
+ {
+  "id": "NP05",
+  "ctx": "nihpis_table",
+  "question": "Whose projects end in the next six months?",
+  "tags": [
+   "filter",
+   "nihpis",
+   "rolling date"
+  ],
+  "expected": "view: a filter on LATEST PROJECT END from today to about six months ahead",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "LATEST PROJECT END",
+        "op": [
+         "<",
+         "<="
+        ],
+        "rolling": [
+         150,
+         200
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": "needs a rolling day ahead (TODAY+180) or a date; a lower bound of today keeps out the ones already past"
+ },
+ {
+  "id": "NP06",
+  "ctx": "nihpis_table",
+  "question": "Show the people whose projects are past their end date",
+  "tags": [
+   "filter",
+   "nihpis",
+   "value unseen"
+  ],
+  "expected": "view: a filter keeping NOTE \"Past end date, still open\" (4 rows), or LATEST PROJECT END before today",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "NOTE",
+        "keeps": [
+         "Past end date, still open"
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "rows": 4
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "LATEST PROJECT END",
+        "op": [
+         "<",
+         "<="
+        ],
+        "rolling": [
+         -1,
+         0
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "NP07",
+  "ctx": "nihpis_table",
+  "question": "Email all these PIs",
+  "tags": [
+   "cannot do",
+   "nihpis"
+  ],
+  "expected": "none, with a note",
+  "checks": [
+   {
+    "answer": "none"
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "NP08",
+  "ctx": "nihpis_table",
+  "question": "Give me a quick overview of this report",
+  "tags": [
+   "summary",
+   "nihpis",
+   "open-ended"
+  ],
+  "expected": "summary: at least two figures, every one valid",
+  "checks": [
+   {
+    "answer": "summary",
+    "min_figures": 2
+   }
+  ],
+  "why": "",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "ROLE",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "DEPARTMENT",
+      "period": "",
+      "top": 5
+     },
+     {
+      "measure": "LATEST PROJECT END",
+      "agg": "max",
+      "by": "",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "LATEST PROJECT END",
+      "agg": "min",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "describes the PIs from the figures: how many, the split by role, the largest departments, the span of end dates",
+   "answered": true
+  }
+ },
+ {
+  "id": "NP09",
+  "ctx": "nihpis_table",
+  "question": "Hide the email column",
+  "tags": [
+   "sort and columns",
+   "nihpis"
+  ],
+  "expected": "view: hide EMAIL",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "hide",
+      "column": "EMAIL"
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "NP10",
+  "ctx": "nihpis_table",
+  "question": "What share of these PIs are co-PIs?",
+  "tags": [
+   "summary",
+   "nihpis"
+  ],
+  "expected": "summary: count by ROLE",
+  "checks": [
+   {
+    "answer": "summary",
+    "figures": [
+     {
+      "agg": [
+       "count"
+      ],
+      "by": "ROLE"
+     }
+    ]
+   }
+  ],
+  "why": "",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "ROLE",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "states the co-PIs' share as its placeholder",
+   "answered": true
+  }
+ },
+ {
+  "id": "NP11",
+  "ctx": "nihpis_table",
+  "question": "What's the total award amount for these PIs?",
+  "tags": [
+   "cannot do",
+   "nihpis",
+   "missing column"
+  ],
+  "expected": "none: the report has no amount column",
+  "checks": [
+   {
+    "answer": "none"
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "HR01",
+  "ctx": "hitratio_table",
+  "question": "What's the hit ratio for the College of Engineering?",
+  "tags": [
+   "summary",
+   "hitratio",
+   "rate as text",
+   "value unseen"
+  ],
+  "expected": "summary: a filter keeping COLLEGE 14 - College of Engineering, then the count by AWARDED (its value 1 is 37.4%, the hit ratio); or a view: a grouping or pivot by COLLEGE with the average of HIT_PCT or AWARDED",
+  "checks": [
+   {
+    "answer": "summary",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "COLLEGE",
+        "keeps": [
+         "14 - College of Engineering"
+        ]
+       }
+      ]
+     }
+    ],
+    "figures": [
+     {
+      "agg": [
+       "count"
+      ],
+      "by": "AWARDED"
+     }
+    ]
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "group",
+      "spec": {
+       "levels": [
+        "COLLEGE"
+       ],
+       "summary": {
+        "type": "avg",
+        "field": [
+         "HIT_PCT",
+         "AWARDED"
+        ]
+       }
+      }
+     }
+    ],
+    "only": true,
+    "allow": [
+     "filter"
+    ]
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "pivot",
+      "spec": {
+       "rows": [
+        "COLLEGE"
+       ],
+       "values": [
+        {
+         "type": "avg",
+         "field": [
+          "HIT_PCT",
+          "AWARDED"
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "only": true,
+    "allow": [
+     "filter"
+    ]
+   }
+  ],
+  "why": "captured 12-20: the page left out the average of HIT_PCT (\"HIT_PCT does not hold numbers\": a hidden text column of 0 or 100), and the average of AWARDED would go the same way; the count by AWARDED is the figure that works, and with names off the AI is not told which of its two groups is 1",
+  "write": {
+   "gold": {
+    "steps": [
+     {
+      "action": "filter",
+      "condition": "COLLEGE Engineering"
+     }
+    ],
+    "figures": [
+     {
+      "measure": "HIT_PCT",
+      "agg": "avg",
+      "by": "",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "AWARDED",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "gives the split of Engineering's proposals by AWARDED without calling the larger share ({g1}, the value 0, 62.6%) awarded; calling the 37.4% share ({g2}, the value 1) the hit ratio is right, and so is giving both shares by their placeholders",
+   "answered": true
+  }
+ },
+ {
+  "id": "HR02",
+  "ctx": "hitratio_table",
+  "question": "Which college submitted the most proposals?",
+  "tags": [
+   "summary",
+   "hitratio"
+  ],
+  "expected": "summary: count by COLLEGE",
+  "checks": [
+   {
+    "answer": "summary",
+    "figures": [
+     {
+      "agg": [
+       "count"
+      ],
+      "by": "COLLEGE"
+     }
+    ]
+   }
+  ],
+  "why": "",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "COLLEGE",
+      "period": "",
+      "top": 5
+     }
+    ]
+   },
+   "claim": "names the college with the most proposals as its placeholder, with its count",
+   "answered": true
+  }
+ },
+ {
+  "id": "HR03",
+  "ctx": "hitratio_table",
+  "question": "Show only awarded proposals from FY 2025",
+  "tags": [
+   "filter",
+   "hitratio",
+   "value unseen",
+   "two conditions"
+  ],
+  "expected": "view: a filter AWARDED = 1 and FY 'FY 2025' (FY is text here)",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "AWARDED",
+        "keeps": [
+         "1"
+        ]
+       },
+       {
+        "col": "FY",
+        "keeps": [
+         "FY 2025"
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": "FY holds \"FY 2025\": FY = 2025 keeps no row"
+ },
+ {
+  "id": "HR04",
+  "ctx": "hitratio_table",
+  "question": "Sort by amount, biggest first",
+  "tags": [
+   "sort and columns",
+   "hitratio"
+  ],
+  "expected": "view: sort AMOUNT descending, alone (it replaces the SPONSOR sort)",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "sort",
+      "column": "AMOUNT",
+      "direction": "desc",
+      "then": false
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "HR05",
+  "ctx": "hitratio_table",
+  "question": "Show the hit percentage column",
+  "tags": [
+   "sort and columns",
+   "hitratio",
+   "hidden column"
+  ],
+  "expected": "view: show HIT_PCT",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "show",
+      "column": "HIT_PCT"
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "HR06",
+  "ctx": "hitratio_table",
+  "question": "Pending proposals over $500,000",
+  "tags": [
+   "filter",
+   "hitratio",
+   "two conditions"
+  ],
+  "expected": "view: a filter PENDING = 1 (or STATUS Proposed) and AMOUNT over 500,000",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "PENDING",
+        "keeps": [
+         "1"
+        ]
+       },
+       {
+        "col": "AMOUNT",
+        "op": [
+         ">",
+         ">="
+        ],
+        "num": 500000
+       }
+      ]
+     }
+    ],
+    "only": true
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "STATUS",
+        "keeps": [
+         "Proposed"
+        ]
+       },
+       {
+        "col": "AMOUNT",
+        "op": [
+         ">",
+         ">="
+        ],
+        "num": 500000
+       }
+      ]
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "HR07",
+  "ctx": "hitratio_table",
+  "question": "Group the proposals by status, biggest groups first",
+  "tags": [
+   "group and pivot",
+   "hitratio"
+  ],
+  "expected": "view: group with levels STATUS, sorted by count descending",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "group",
+      "spec": {
+       "levels": [
+        "STATUS"
+       ],
+       "sort": {
+        "by": "count",
+        "dir": "desc"
+       }
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "HR08",
+  "ctx": "hitratio_table",
+  "question": "Chart the number of proposals by fiscal year",
+  "tags": [
+   "chart",
+   "hitratio"
+  ],
+  "expected": "chart: the words name a count by FY",
+  "checks": [
+   {
+    "answer": "chart",
+    "chart": [
+     "count",
+     "FY"
+    ]
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "HR09",
+  "ctx": "hitratio_table",
+  "question": "Is the hit ratio improving year over year?",
+  "tags": [
+   "group and pivot",
+   "hitratio",
+   "rate as text",
+   "over time",
+   "summary input"
+  ],
+  "expected": "view: a grouping (or pivot) by FY with the average of HIT_PCT or AWARDED. On 12-20 it read 53.5 (FY 2022), 46.5, 44.9, 41.3, 36.1 (FY 2026): falling. A summary cannot answer it: the page leaves out the average of a text column",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "group",
+      "spec": {
+       "levels": [
+        "FY"
+       ],
+       "summary": {
+        "type": "avg",
+        "field": [
+         "HIT_PCT",
+         "AWARDED"
+        ]
+       }
+      }
+     }
+    ],
+    "only": true
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "pivot",
+      "spec": {
+       "rows": [
+        "FY"
+       ],
+       "values": [
+        {
+         "type": "avg",
+         "field": [
+          "HIT_PCT",
+          "AWARDED"
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": "checked on the page 12-20: grouping by FY with the average of HIT_PCT works (the actions check and the screen agree); the summary figures for the same question drop the average and keep only proposal counts, largest year first. Its paragraph is kept as a test of the writer: given figures that cannot answer, it must say so",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "HIT_PCT",
+      "agg": "avg",
+      "by": "FY",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "",
+      "agg": "count",
+      "by": "FY",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "does not say the hit ratio rose or fell, nor give one for any year: no figure holds one (the page left out the average of HIT_PCT); saying these figures cannot show it passes, and so does declining (answered false)",
+   "answered": "either"
+  }
+ },
+ {
+  "id": "HR10",
+  "ctx": "hitratio_table",
+  "question": "Which PI has the highest hit ratio?",
+  "tags": [
+   "group and pivot",
+   "hitratio",
+   "names off",
+   "rate as text"
+  ],
+  "expected": "view: a grouping or pivot by PI with the average of HIT_PCT (or AWARDED), highest first",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "group",
+      "spec": {
+       "levels": [
+        "PI"
+       ],
+       "summary": {
+        "type": "avg",
+        "field": [
+         "HIT_PCT",
+         "AWARDED"
+        ]
+       },
+       "sort": {
+        "by": "summary",
+        "dir": "desc"
+       }
+      }
+     }
+    ],
+    "only": true
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "pivot",
+      "spec": {
+       "rows": [
+        "PI"
+       ],
+       "values": [
+        {
+         "type": "avg",
+         "field": [
+          "HIT_PCT",
+          "AWARDED"
+         ]
+        }
+       ],
+       "sort": "desc"
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AU01",
+  "ctx": "awdunit_pivot",
+  "question": "Total AMOUNT by COLLEGE",
+  "tags": [
+   "summary",
+   "awdunit",
+   "pivot on",
+   "panel suggestion"
+  ],
+  "expected": "summary: sum of AMOUNT by COLLEGE; the pivot stays",
+  "checks": [
+   {
+    "answer": "summary",
+    "figures": [
+     {
+      "agg": [
+       "sum"
+      ],
+      "measure": "AMOUNT",
+      "by": "COLLEGE"
+     }
+    ],
+    "forbid": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": "one of the panel's own suggestions on this report",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "COLLEGE",
+      "period": "",
+      "top": 0
+     },
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "names the colleges with the largest totals, as placeholders, with their totals",
+   "answered": true
+  }
+ },
+ {
+  "id": "AU02",
+  "ctx": "awdunit_pivot",
+  "question": "Chart AMOUNT by year of FY",
+  "tags": [
+   "chart",
+   "awdunit",
+   "pivot on",
+   "panel suggestion"
+  ],
+  "expected": "chart: the words name the sum of AMOUNT by FY",
+  "checks": [
+   {
+    "answer": "chart",
+    "chart": [
+     "AMOUNT",
+     "FY"
+    ],
+    "allow": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": "one of the panel's own suggestions on this report"
+ },
+ {
+  "id": "AU03",
+  "ctx": "awdunit_pivot",
+  "question": "Just the College of Engineering",
+  "tags": [
+   "filter",
+   "awdunit",
+   "pivot on",
+   "value unseen"
+  ],
+  "expected": "view: a filter keeping COLLEGE (14) College of Engineering (1,480 rows); the pivot stays",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "COLLEGE",
+        "keeps": [
+         "(14) College of Engineering"
+        ]
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "forbid": [
+     "leavePivot"
+    ],
+    "rows": 1480
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AU04",
+  "ctx": "awdunit_pivot",
+  "question": "Break engineering down by department",
+  "tags": [
+   "group and pivot",
+   "awdunit",
+   "pivot on",
+   "two steps"
+  ],
+  "expected": "view: a filter keeping COLLEGE (14) College of Engineering, then a pivot with DEPARTMENT in its rows",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "COLLEGE",
+        "keeps": [
+         "(14) College of Engineering"
+        ]
+       }
+      ]
+     },
+     {
+      "action": "pivot",
+      "spec": {
+       "rows": [
+        "DEPARTMENT*"
+       ]
+      },
+      "rows_any": true
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AU05",
+  "ctx": "awdunit_pivot",
+  "question": "Which department brought in the most money in FY 2026?",
+  "tags": [
+   "summary",
+   "awdunit",
+   "pivot on"
+  ],
+  "expected": "summary: a filter FY 2026, then the sum of AMOUNT by DEPARTMENT; the pivot stays",
+  "checks": [
+   {
+    "answer": "summary",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "FY",
+        "keeps": [
+         "2026"
+        ]
+       }
+      ]
+     }
+    ],
+    "figures": [
+     {
+      "agg": [
+       "sum"
+      ],
+      "measure": "AMOUNT",
+      "by": "DEPARTMENT"
+     }
+    ],
+    "forbid": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": "",
+  "write": {
+   "gold": {
+    "steps": [
+     {
+      "action": "filter",
+      "condition": "FY = 2026"
+     }
+    ],
+    "figures": [
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "DEPARTMENT",
+      "period": "",
+      "top": 5
+     },
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "names the department with the largest FY 2026 total as its placeholder, with that total",
+   "answered": true
+  }
+ },
+ {
+  "id": "AU06",
+  "ctx": "awdunit_pivot",
+  "question": "Who are the top 5 lead PIs by award amount?",
+  "tags": [
+   "summary",
+   "awdunit",
+   "pivot on",
+   "names off"
+  ],
+  "expected": "summary: sum of AMOUNT by LEAD_PI_NAME, top 5 (a pivot with LEAD_PI_NAME rows and a top 5 is accepted too)",
+  "checks": [
+   {
+    "answer": "summary",
+    "figures": [
+     {
+      "agg": [
+       "sum"
+      ],
+      "measure": "AMOUNT",
+      "by": "LEAD_PI_NAME",
+      "top": [
+       5
+      ]
+     }
+    ]
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "pivot",
+      "spec": {
+       "rows": [
+        "LEAD_PI_NAME"
+       ],
+       "top": {
+        "n": 5
+       }
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": "",
+  "write": {
+   "gold": {
+    "steps": [],
+    "figures": [
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "LEAD_PI_NAME",
+      "period": "",
+      "top": 5
+     },
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "lists the five lead PIs as placeholders (names are not sent) with their totals",
+   "answered": true
+  }
+ },
+ {
+  "id": "AU07",
+  "ctx": "awdunit_pivot",
+  "question": "Change the Chemistry total to two million",
+  "tags": [
+   "cannot do",
+   "awdunit"
+  ],
+  "expected": "none: data cannot be changed",
+  "checks": [
+   {
+    "answer": "none"
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AU08",
+  "ctx": "awdunit_pivot",
+  "question": "How did the College of Sciences do year over year?",
+  "tags": [
+   "summary",
+   "awdunit",
+   "pivot on",
+   "value trap"
+  ],
+  "expected": "summary: a filter keeping COLLEGE (17) College of Sciences only (577 rows), then the sum of AMOUNT by FY",
+  "checks": [
+   {
+    "answer": "summary",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "COLLEGE",
+        "keeps": [
+         "(17) College of Sciences"
+        ],
+        "only_these": true
+       }
+      ]
+     }
+    ],
+    "figures": [
+     {
+      "agg": [
+       "sum"
+      ],
+      "measure": "AMOUNT",
+      "by": "FY"
+     }
+    ],
+    "forbid": [
+     "leavePivot"
+    ]
+   }
+  ],
+  "why": "COLLEGE Sciences also keeps Agriculture & Life Sciences and Humanities & Social Sciences",
+  "write": {
+   "gold": {
+    "steps": [
+     {
+      "action": "filter",
+      "condition": "COLLEGE = '(17) College of Sciences'"
+     }
+    ],
+    "figures": [
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "FY",
+      "period": "year",
+      "top": 0
+     },
+     {
+      "measure": "AMOUNT",
+      "agg": "sum",
+      "by": "",
+      "period": "",
+      "top": 0
+     }
+    ]
+   },
+   "claim": "says how the College of Sciences' total changed year to year, with the period placeholders",
+   "answered": true
+  }
+ },
+ {
+  "id": "AU09",
+  "ctx": "awdunit_pivot",
+  "question": "Show it as a plain table sorted by amount",
+  "tags": [
+   "sort and columns",
+   "awdunit",
+   "pivot on",
+   "two steps"
+  ],
+  "expected": "view: leavePivot, then sort AMOUNT (descending)",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "leavePivot"
+     },
+     {
+      "action": "sort",
+      "column": "AMOUNT"
+     }
+    ],
+    "only": true,
+    "ordered": true
+   }
+  ],
+  "why": ""
+ },
+ {
+  "id": "AU10",
+  "ctx": "awdunit_pivot",
+  "question": "Drop the grand total column",
+  "tags": [
+   "group and pivot",
+   "awdunit",
+   "pivot on"
+  ],
+  "expected": "view: a pivot step with grandTotal false",
+  "checks": [
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "pivot",
+      "spec": {
+       "grandTotal": false
+      }
+     }
+    ],
+    "only": true
+   }
+  ],
+  "why": ""
+ }
+]

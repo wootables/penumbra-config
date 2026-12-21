@@ -160,6 +160,14 @@ if (!function_exists('penumbraSchedulerEncryptPlainSftpKey')) {
     function penumbraSchedulerEncryptPlainSftpKey($options, $secret) { return array($options, false); }
 }
 function penumbraDenyUnauthenticated() {}
+// (2026-12-19, getwrite) manage_schedule.php refuses a scheduler write that is not a POST before its guard runs, with
+// db_connection.php's penumbraRefuseNonPost() - stripped here with the require. Its twin: every scenario is a POST
+// (below), so it lets the request through; anything else it refuses, as the real one does (405 there).
+function penumbraRefuseNonPost($message) {
+    if (isset($_SERVER['REQUEST_METHOD']) && strtoupper((string)$_SERVER['REQUEST_METHOD']) === 'POST') return;
+    echo json_encode(array('status' => 'error', 'message' => $message));
+    throw new PnbHarnessExit();
+}
 function penumbraReportGrantAllowsScheduler($g, $s) { return true; }
 function penumbra_cron_human($c) { return ''; }
 function penumbra_dbdump_destinations_conflict($a, $b) { return $a === $b; }

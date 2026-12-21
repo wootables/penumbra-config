@@ -196,7 +196,18 @@ if ($page !== '' && is_file($page)) {
         ok(strpos($pg, "'$act'") !== false, "audits $act");
     }
     ok(strpos($pg, "penumbra_tool_visit_beacon('tags')") !== false, 'logs the visit as the tags tool');
-    ok(strpos($pg, '$isAdmin') !== false && strpos($pg, 'http_response_code(403)') !== false, 'admin-only');
+    // (2026-12-20, suitefix) since errtheme (ec47f03, 2026-12-14) the page hands a non-admin to penumbra_refusal.php's
+    // admin-tool gate and stops; the gate answers 403 on every path (a script's sentence, the themed card, the
+    // signed-out card). The inline 403 is the build before it, and still passes.
+    $refSrc = is_file(dirname($page) . DIRECTORY_SEPARATOR . 'penumbra_refusal.php') ? file_get_contents(dirname($page) . DIRECTORY_SEPARATOR . 'penumbra_refusal.php') : '';
+    $gateFn = preg_match('/\nfunction penumbraRefusalAdminTool\(\$tool, \$signedIn\) \{\r?\n(.*?)\r?\n\}\r?\n/s', $refSrc, $gm) ? $gm[1] : '';
+    $outFn = preg_match('/\nfunction penumbraRefusalSignedOut\(\$what\) \{\r?\n(.*?)\r?\n\}\r?\n/s', $refSrc, $om) ? $om[1] : '';
+    $gate403 = $gateFn !== '' && strpos($gateFn, 'http_response_code(403);') !== false && preg_match('/penumbraRefusalPage\(403, /', $gateFn) === 1
+        && strpos($gateFn, 'http_response_code(') === strrpos($gateFn, 'http_response_code(') && !preg_match('/penumbraRefusalPage\((?!403, )/', $gateFn)
+        && (strpos($gateFn, 'penumbraRefusalSignedOut(') === false || preg_match('/^\s*penumbraRefusalPage\(403, [^\n]*\);\s*$/', $outFn) === 1);
+    ok((strpos($pg, '$isAdmin') !== false && strpos($pg, 'http_response_code(403)') !== false)
+       || (preg_match('/if \(empty\(\$currentUserKey\) \|\| !\$isAdmin\) \{ require_once __DIR__ \. \'\/penumbra_refusal\.php\'; penumbraRefusalAdminTool\(\'Tags\', [^;]*\); exit; \}/', $pg) === 1 && $gate403),
+       'admin-only');
     ok(strpos($pg, 'penumbraSessionStart();') !== false || strpos($pg, 'session_start();') !== false, 'starts the session itself (db_connection.php does not): the CSRF token and the flash live there (penumbraSessionStart() since 2026-10-01)');
     ok(strpos($pg, 'OCI_NO_AUTO_COMMIT') !== false, 'statements run without auto-commit (one commit per request)');
     ok(strpos($pg, 'penumbraPeopleLookupByUnity(') !== false, 'a pasted list resolves through the directory resolver, not its own SQL');

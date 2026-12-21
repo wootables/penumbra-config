@@ -126,6 +126,9 @@ m('snap-pair', 'snap-pair.moved', ("return x === y ? x : '';", "return '';"))
 m('state-spaces', 'state-spaces.rows', ("decompressString(sharedState.replace(/ /g, '+'))", 'decompressString(sharedState)'))
 m('state-cut', 'state-cut.said', ("                showQueryFeedback(pnbStateCard({ tone: 'warn', icon: 'unknown', role: 'alert',\n                    kicker: 'Not readable'", "                void (pnbStateCard({ tone: 'warn', icon: 'unknown', role: 'alert',\n                    kicker: 'Not readable'"))
 m('state-denied', 'state-denied.said', ("errorMsg === 'Access Denied: No Report ID specified.' && new URLSearchParams(window.location.search).has('state')", 'false'))
+# (2026-12-20, suitefix) linkhold (9cc0e05): the hold itself, and that only the reader's own click lets the link run
+m('hold-none', 'state-ok.held, state-spaces.held, state-denied.held, state-saved.held', ('if (stateToLoad && !_pnbStateLocalSave && !_pnbLinkPlainTable(stateToLoad) && (stateToLoad.query || stateToLoad.encrypted)) _pnbLinkHold = true;', 'if (false) _pnbLinkHold = true;'))
+m('hold-script', 'state-ok.script', ('            if (!(e.originalEvent && e.originalEvent.isTrusted)) return;\n            e.preventDefault();\n            _pnbLinkHold = false;', '            e.preventDefault();\n            _pnbLinkHold = false;'))
 
 # ---- 20. values nothing knows -----------------------------------------------------------------------------------------------------------------------
 m('val-rows', 'val-rows.why', ("if (has.length) _pnbLinkNote('rows', ", "if (false) _pnbLinkNote('rows', "))

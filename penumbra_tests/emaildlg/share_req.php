@@ -21,7 +21,7 @@ $_SERVER['REQUEST_METHOD'] = isset($zzReq['method']) ? $zzReq['method'] : 'POST'
 foreach ((isset($zzReq['server']) ? $zzReq['server'] : array()) as $k => $v) $_SERVER[$k] = $v;
 $currentUserKey = isset($zzReq['user']) ? $zzReq['user'] : 'jdoe';
 $config = isset($zzReq['config']) ? $zzReq['config'] : array();
-$isAdmin = false;
+$isAdmin = !empty($zzReq['admin']);   // (2026-12-20, suitefix) secaudit2: outside ncsu.edu is an admin's to send (part_php.py)
 
 function penumbraDenyUnauthenticated() { http_response_code(403); }
 function penumbraUnityEmail($u) {
@@ -55,14 +55,16 @@ function zz_mail($to, $subject, $message, $headers) {
     return true;
 }
 register_shutdown_function(function () use (&$zzPhp) {
-    global $zzMails, $zzAudit, $shareClaimFile;
+    global $zzMails, $zzAudit, $shareClaimFile, $shareQuotaFile;
     $body = '';
     while (ob_get_level() > 0) $body = ob_get_clean() . $body;
     $code = http_response_code();
     $fatal = error_get_last();
     $fatal = ($fatal && in_array($fatal['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR), true)) ? $fatal['message'] : null;
     echo json_encode(array('code' => $code === false ? 200 : $code, 'body' => $body, 'mails' => $zzMails, 'audit' => $zzAudit,
-        'claim' => isset($shareClaimFile) ? $shareClaimFile : null, 'php' => $zzPhp, 'fatal' => $fatal), JSON_INVALID_UTF8_SUBSTITUTE), "\n";
+        'claim' => isset($shareClaimFile) ? $shareClaimFile : null,
+        'quota' => isset($shareQuotaFile) ? $shareQuotaFile : null,   // (2026-12-20, suitefix) secaudit2's hourly claims, to clear away
+        'php' => $zzPhp, 'fatal' => $fatal), JSON_INVALID_UTF8_SUBSTITUTE), "\n";
 });
 ob_start();
 include $argv[1];

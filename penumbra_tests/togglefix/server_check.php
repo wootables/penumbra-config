@@ -1766,7 +1766,13 @@ foreach (array('journalReportStateFlags', 'journalReportJournalEnabled', 'journa
                'journalMentionMailBudget', 'journalMentionMailTake',
                // (2026-12-18, attsweep) the per-report note cap (notecap), the file's refusal card (errtheme), its audit and
                // size line, and the thread read every delete / edit / file open makes (journalNoteVisibleTo)
-               'journalNoteCap', 'journalAttachCard', 'journalFileAudit', 'journalFmtBytes', 'journalNoteVisibleTo') as $fn) {
+               'journalNoteCap', 'journalAttachCard', 'journalFileAudit', 'journalFmtBytes', 'journalNoteVisibleTo',
+               // (2026-12-20, suitefix) the file store's words the two reads now carry: row_notes the days a deleted note's file
+               // is kept (journalFilesKeptDays, jfdel 2b517fa) and the document types (journalDocTypesFor, jfdoc 2c1013f); list
+               // the Files panel's counts (journalFilesPanelInfo, jfdel) and each note's store row (journalFileIdSel, jfpanel
+               // 8b8248b); both the file's keep-until date (journalNotesKeep, jfkeep 3d4c113). Each asks journalFilesReady -
+               // false here - and then hands the read on as it was. Lifted, not faked (a build before them lifts nothing).
+               'journalFilesKeptDays', 'journalFilesPanelInfo', 'journalDocTypesFor', 'journalFileIdSel', 'journalNotesKeep') as $fn) {
     if (!function_exists($fn)) defineLifted($mj, $fn);
 }
 // (2026-12-18, notefast) row_notes / list read a CLOB inline up to 1,000 characters (journalClobSel) and the long ones after

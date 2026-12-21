@@ -45,6 +45,11 @@
  * --control runs one deliberately false assertion, which MUST report FAIL. A
  * harness that has never been seen to fail has not been seen to work.
  *
+ * LOOKUP (2026-12-19, TEXT_LOOKUP_SPEC.md part B, 7.2): a restore that brings in a Lookup column's source of its own
+ * is the restorer's own lookup, as changed SQL is their own SQL: five TL5 scenarios, on both branches. The rule's
+ * helpers (penumbraSavedSqlLookup*) are lifted from db_connection.php, and the parse they read a source with from
+ * report_auth.php (penumbraAutofillParse, penumbraValueLookupReportCovers).
+ *
  * SEC (2026-09-04): nine more scenarios cover the security sweep's two restore
  * holes - the tautological owner test on re-insert and the missing save-time
  * scope rule on both branches. Six more helpers are lifted for them.
@@ -177,7 +182,19 @@ $liftFile = sys_get_temp_dir() . '/pnb_restore_lift_' . getmypid() . '.php';
 // before does not call them); the stage constant is READ from db_connection.php, so the scenarios run at the stage
 // that ships ('log' today: the rule only writes to the error log, every answer is unchanged).
 $liftOpt = pnb_lift($SRC_DB, array('penumbraSavedSqlMode', 'penumbraSavedSqlOwnSqlBlocked', 'penumbraStateIsEncrypted', 'penumbraSystemShortIds',
-    'penumbraToolShortIds', 'penumbraToolPages'));
+    'penumbraToolShortIds', 'penumbraToolPages',
+    // (2026-12-19, TEXT_LOOKUP_SPEC.md 7.2) the rule's half for Lookup columns, both restore branches call it
+    'penumbraSavedSqlLookupBlocked', 'penumbraSavedSqlLookupMessage', 'penumbraSavedSqlLookupLog'));
+// ...which reads a Lookup's source with report_auth.php's parse and prompt-cover rule (it would require_once the file
+// from __DIR__, the temp folder here): lifted beside it when the app has them
+$SRC_AUTH = $APP . '/report_auth.php';
+$liftAuth = is_file($SRC_AUTH) ? pnb_lift($SRC_AUTH, array('penumbraAutofillParse', 'penumbraValueLookupReportCovers'))
+                               : array('code' => '', 'found' => array());
+if (in_array('penumbraSavedSqlLookupBlocked', $liftOpt['found'], true)) {
+    $lkNeed = array('penumbraAutofillParse', 'penumbraValueLookupReportCovers');
+    $lkGot = $liftAuth['found']; sort($lkGot);
+    eq($lkGot, $lkNeed, 'the lookup rule\'s two report_auth.php helpers lifted beside it');
+}
 if (!defined('PENUMBRA_HOME_SHORT_ID')
         && preg_match('/define\(\s*\'PENUMBRA_HOME_SHORT_ID\'\s*,\s*\'(\w+)\'\s*\)/', (string)file_get_contents($SRC_DB), $hsm)) {
     define('PENUMBRA_HOME_SHORT_ID', $hsm[1]);   // penumbraSystemShortIds() reads it (the reserved-ID rule on a re-create)
@@ -187,14 +204,15 @@ if (!defined('PENUMBRA_SAVED_SQL_MODE')
     define('PENUMBRA_SAVED_SQL_MODE', $ssm[1]);
 }
 echo '  (saved-SQL stage: ' . (defined('PENUMBRA_SAVED_SQL_MODE') ? PENUMBRA_SAVED_SQL_MODE : 'none, the app predates it')
-    . '; also lifted: ' . implode(', ', $liftOpt['found']) . ")\n";
-file_put_contents($liftFile, "<?php\n" . $lift['code'] . $liftOpt['code']);
+    . '; also lifted: ' . implode(', ', $liftOpt['found'])
+    . ($liftAuth['found'] ? '; from report_auth.php: ' . implode(', ', $liftAuth['found']) : '') . ")\n";
+file_put_contents($liftFile, "<?php\n" . $lift['code'] . $liftOpt['code'] . $liftAuth['code']);
 require $liftFile;
 
 // Global allow-lists the lifted scope helpers read (SEC 2026-09-04). Small and
 // explicit: AWARD is the table the fixture reports use; PS_PERSONAL_DATA stands
 // in for HR data nobody in these scenarios holds a grant for.
-$oracleTableNames = array('AWARD', 'DUAL');
+$oracleTableNames = array('AWARD', 'DUAL', 'FACULTY');   // (2026-12-19) FACULTY: the TL5 lookups' table, granted to no one here
 $hrTableNames     = array('PS_PERSONAL_DATA');
 $pinsTableNames   = array(); $infoEdTableNames = array(); $finTableNames = array();
 
@@ -1036,6 +1054,101 @@ $SCENARIOS['SEC a rollback within the live report\'s own tables succeeds'] = arr
             eq($resp['status'], 'success', 'sec in-scope rollback: success');
             eq(fx_count('UPDATE'), 1, 'sec in-scope rollback: written');
         }
+    }
+);
+
+// ---------------------------------------------------------------------------
+// LOOKUP (2026-12-19, TEXT_LOOKUP_SPEC.md 7.2, TL5). A Lookup column's source is a read of a table that every viewer's
+// type-ahead runs as a lookup the report makes, so a restore that brings in a source of its own needs what a save
+// needs: a prompt of the report that makes it, or the restorer's SQL grant on its table. A source the report already
+// has passes, as unchanged SQL does. FACULTY: an ieprd table no one here holds an SQL grant for.
+// ---------------------------------------------------------------------------
+function lk_state($query, $sources, $theme = 'light') {
+    $f = array();
+    foreach ($sources as $i => $src) {
+        $f[] = array('key' => $i ? 'reviewer' . ($i + 1) : 'reviewer', 'type' => 'lookup', 'label' => $i ? 'Approver' : 'Reviewer', 'source' => $src, 'strict' => false);
+    }
+    return array('query' => $query, 'theme' => $theme, 'viewOptions' => array('journalFields' => $f));   // (no journalEnabled: switching it on asks to confirm)
+}
+$LK_SRC = "FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID";
+$LK_PROMPT_SQL = "SELECT * FROM AWARD WHERE PI = [PROMPT name=pi; label=PI Name; autofill=FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID]";
+$AWGRANT = array('reports' => array(), 'sql' => array('ieprd' => array('AWARD')));
+
+$SCENARIOS['TL5 a rollback cannot bring in a lookup of its own'] = array(
+    'rows' => array(live_report(array('STATE_DATA' => '{"query":"SELECT * FROM AWARD","theme":"dark"}'))),
+    'in' => payload('UPDATE', array('state_data' => lk_state('SELECT * FROM AWARD', array($LK_SRC, 'FACULTY.EMAIL')))),
+    'user' => $OWNER, 'admin' => false, 'grants' => $NOGRANTS,
+    'check' => function ($resp) {
+        if (penumbraSavedSqlMode() === 'enforce') {
+            eq($resp['status'], 'error', 'tl5 rollback new lookup: refused under enforce');
+            eq(fx_writes(), 0, 'tl5 rollback new lookup: nothing written');
+            ok(strpos($resp['message'], 'That version has a lookup column of its own. The Reviewer lookup reads FACULTY, which your SQL grants do not cover.') !== false,
+               'tl5 rollback new lookup: says which lookup and which table');
+            ok(strpos($resp['message'], 'So do 1 more of its lookup columns.') !== false, 'tl5 rollback new lookup: counts the other one');
+            $a = fx_first('AUDIT');
+            eq($a ? $a['action'] : null, 'DENIED_SCOPE', 'tl5 rollback new lookup: audited as DENIED_SCOPE');
+            eq($a ? $a['report_id'] : null, 4242, 'tl5 rollback new lookup: audited against the live id');
+            eq(isset($a['after']['action']) ? $a['after']['action'] : null, 'restore_lookup', 'tl5 rollback new lookup: the audit names the rule');
+            eq(isset($a['after']['lookups']) ? $a['after']['lookups'] : null, array(array('key' => 'reviewer', 'label' => 'Reviewer', 'table' => 'FACULTY'),
+                                                        array('key' => 'reviewer2', 'label' => 'Approver', 'table' => 'FACULTY')),
+               'tl5 rollback new lookup: the audit lists both lookups');
+        } else {
+            eq($resp['status'], 'success', 'tl5 rollback new lookup: logged only, below enforce');
+            eq(fx_count('UPDATE'), 1, 'tl5 rollback new lookup: written below enforce');
+        }
+    }
+);
+
+$SCENARIOS['TL5 a rollback keeps a lookup the live report already has'] = array(
+    'rows' => array(live_report(array('STATE_DATA' => json_encode(lk_state('SELECT * FROM AWARD', array("  FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID  "), 'dark'))))),
+    'in' => payload('UPDATE', array('state_data' => lk_state('SELECT * FROM AWARD', array($LK_SRC)))),
+    'user' => $OWNER, 'admin' => false, 'grants' => $NOGRANTS,
+    'check' => function ($resp) {
+        eq($resp['status'], 'success', 'tl5 rollback same lookup: a source the report has passes (trimmed)');
+        eq(fx_count('UPDATE'), 1, 'tl5 rollback same lookup: written');
+        $a = fx_first('AUDIT');
+        eq($a ? $a['action'] : null, 'ROLLBACK', 'tl5 rollback same lookup: audited as a plain rollback');
+    }
+);
+
+$SCENARIOS['TL5 a rollback may add a lookup one of the report\'s prompts makes'] = array(
+    'rows' => array(live_report(array('STATE_DATA' => json_encode(array('query' => $LK_PROMPT_SQL, 'theme' => 'dark'))))),
+    'in' => payload('UPDATE', array('state_data' => lk_state($LK_PROMPT_SQL, array($LK_SRC)))),
+    'user' => $OWNER, 'admin' => false, 'grants' => $NOGRANTS,
+    'check' => function ($resp) {
+        eq($resp['status'], 'success', 'tl5 rollback prompt lookup: the report\'s own prompt makes it');
+        eq(fx_count('UPDATE'), 1, 'tl5 rollback prompt lookup: written');
+    }
+);
+
+$SCENARIOS['TL5 an undelete that is not the deleted report cannot add a lookup'] = array(
+    'rows' => array(),
+    'in' => payload('DELETE', array('state_data' => lk_state('SELECT * FROM AWARD', array($LK_SRC)))),
+    'lineage' => lineage_of($OWNER, array('query' => 'SELECT * FROM AWARD')),
+    'user' => $OWNER, 'admin' => false, 'grants' => $AWGRANT,
+    'check' => function ($resp) {
+        if (penumbraSavedSqlMode() === 'enforce') {
+            eq($resp['status'], 'error', 'tl5 undelete new lookup: refused under enforce (its SQL is granted, its lookup is not)');
+            eq(fx_writes(), 0, 'tl5 undelete new lookup: nothing written');
+            ok(strpos($resp['message'], 'That is not the deleted report as it was. The Reviewer lookup reads FACULTY') !== false,
+               'tl5 undelete new lookup: says why');
+            $a = fx_first('AUDIT');
+            eq($a ? $a['action'] : null, 'DENIED_SCOPE', 'tl5 undelete new lookup: audited as DENIED_SCOPE');
+            eq(isset($a['after']['action']) ? $a['after']['action'] : null, 'restore_create_lookup', 'tl5 undelete new lookup: the audit names the rule');
+        } else {
+            eq($resp['status'], 'success', 'tl5 undelete new lookup: logged only, below enforce');
+            eq(fx_count('INSERT'), 1, 'tl5 undelete new lookup: inserted below enforce');
+        }
+    }
+);
+
+$SCENARIOS['TL5 an admin rollback with a lookup of its own is not judged'] = array(
+    'rows' => array(live_report(array('STATE_DATA' => '{"query":"SELECT * FROM AWARD","theme":"dark"}'))),
+    'in' => payload('UPDATE', array('state_data' => lk_state('SELECT * FROM AWARD', array($LK_SRC)))),
+    'user' => 'admin@ncsu.edu', 'admin' => true, 'grants' => $NOGRANTS,
+    'check' => function ($resp) {
+        eq($resp['status'], 'success', 'tl5 admin rollback new lookup: an admin is not judged, as on save');
+        eq(fx_count('UPDATE'), 1, 'tl5 admin rollback new lookup: written');
     }
 );
 

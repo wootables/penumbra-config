@@ -100,6 +100,8 @@ $mutantDefs = [ordered]@{
   # shares the WHERE line, so the anchor carries the list's ORDER BY.
   'allbare'      = @{ t = 'all'; edits = @(,@(('WHERE $errorCondSqlA $timeFilterA $whenFilterA $userFilterA $reportFilterA' + $L + '          ORDER BY a.TIMESTAMP DESC'), ('WHERE a.ACTION IN ($errorActionsSql) $timeFilterA $whenFilterA $userFilterA $reportFilterA' + $L + '          ORDER BY a.TIMESTAMP DESC'))); red = @('C3', 'C5') }
   'healthbare'   = @{ t = 'hl';  edits = @(,@("WHERE `" . penumbraErrorCondSql() . `$tSql . `"", "WHERE ACTION IN (`" . penumbraErrorActionsSql() . `")`" . `$tSql . `"")); red = @('C4', 'C5') }
+  # 2026-12-20 (suitefix): the set as dbrestore (554af81) left it; S1 pins it exactly.
+  'norestore'    = @{ t = 'db';  edits = @(,@("'VERIFY_CHECK_FAIL', 'DB_RESTORE_FAIL', 'DB_RESTORE_DRILL_FAIL'", "'VERIFY_CHECK_FAIL'")); red = @('S1') }
   'collectorown' = @{ t = 'log'; edits = @(,@('return penumbraClientErrorIsBenign($message);   // the ONE rule (db_connection.php)', "return (bool)preg_match('/^(Transition was (skipped|aborted))/i', trim((string)`$message));")); red = @('R2') }
 }
 function Apply-Mutant([string]$text, [string]$name) {

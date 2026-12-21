@@ -4,6 +4,9 @@
 # The REAL main.js and js/penumbra_fields.js through the real run path, on jrowfeat's 36-row fixture
 # (stubbed query.php + manage_journal.php: harness.html is built from jrowfeat's at run time - see
 # build_harness - so the fixture and the fake server stay that suite's), with a "Status" pick list.
+# (2026-12-19) The text* scenarios add a "Next step" text column (TEXT_LOOKUP_SPEC.md part A); the lookup* scenarios a
+# "Reviewer" lookup column (part B), with a fake get_autofill_values.php for its searches.
+# (2026-12-20) textfix / lookupfix / datefix: the sweep's fixes (TEXT_LOOKUP_SPEC.md section 16).
 # driver.js runs one scenario per page and records its asserts.
 #
 #   py -3 run.py                                   candidate = the live webroot
@@ -13,6 +16,8 @@
 #   py -3 run.py --control --dir D                 the build BEFORE pick lists (main.js / index.php without
 #                                                  them, no add-on): EXACTLY CONTROL_GREEN pass
 #   py -3 run.py --scn a,b    --keep    --verbose
+#   py -3 run.py --lkcases F                       the autofill= readings LS-parse checks (default: the lookupsrv
+#                                                  suite's autofill_cases.json, beside this suite's folder)
 #
 # Headless Edge over CDP (jrowfeat's flags); stages into %TEMP%; writes nothing to the webroot.
 # Needs Python 3 + websocket-client.
@@ -31,6 +36,9 @@ ALL_SCN = ['flat', 'pick', 'conflict', 'failure', 'filter', 'group', 'sort', 'hi
            'rowmenu', 'bulk', 'cards']   # (phase 2, 2026-11-11) the row's menu, a heading's bulk set, cards
 ALL_SCN = ALL_SCN + ['date', 'datebox', 'datefilter', 'dategroup', 'datesetup', 'datewho']   # (2026-11-12) date columns, DATE_SPEC.md 3a
 ALL_SCN = ALL_SCN + ['datebulk', 'datebands', 'datenest', 'datecards']   # (2026-11-12) 3b: the heading's bulk set, period bands, cards
+ALL_SCN = ALL_SCN + ['text', 'textbox', 'textbulk', 'textfilter', 'textgroup', 'textsetup', 'textwho', 'textcards']   # (2026-12-19) text columns
+ALL_SCN = ALL_SCN + ['lookup', 'lookupbox', 'lookupbulk', 'lookupfilter', 'lookupgroup', 'lookupsetup', 'lookupwho', 'lookupcards']   # (2026-12-19) lookup columns
+ALL_SCN = ALL_SCN + ['textfix', 'lookupfix', 'datefix']   # (2026-12-20) the sweep's fixes (TEXT_LOOKUP_SPEC.md section 16)
 EXPECT = {
     'flat': ['F-head', 'F-cells', 'F-pill', 'F-toggles', 'F-resolver', 'F-labeller', 'F-values', 'F-friendly', 'F-export', 'F-isolation'],
     'pick': ['P-menu', 'P-save', 'P-shows', 'P-clear', 'P-checked', 'P-same'],
@@ -42,7 +50,7 @@ EXPECT = {
     'hist': ['H-pop', 'H-asked'],
     'kbd': ['K-down', 'K-open'],
     'who': ['W-cells', 'W-toggle'],
-    'notready': ['N-cell', 'N-add'],
+    'notready': ['N-cell', 'N-add', 'N-addtext'],
     'nofields': ['Z-none'],
     'setup': ['E-render', 'E-add', 'E-rename', 'E-retire', 'E-remove-saved', 'E-remove', 'E-save', 'E-clean'],
     # (phase 2) a table row's right-click: Progress > its options; a heading: Set Progress for N shown rows > (the
@@ -64,6 +72,43 @@ EXPECT = {
     'datebands': ['M-variants', 'M-bands', 'M-rows', 'M-moves'],
     'datenest': ['N-nested'],
     'datecards': ['DC-pill', 'DC-pick', 'DC-menu'],
+    # (2026-12-19, TEXT_LOOKUP_SPEC.md part A) a "Next step" text column: the cell, its box at once, the save, the row menu,
+    # history; the box (count, caps, suggestions, keys, paste, Clear / Cancel, a conflict); the heading's Set... and Clear;
+    # the filters and the sort; bands; the editor, the save, the caps; "Next step set by / on"; a card's pill and menu
+    'text': ['TX-head', 'TX-cells', 'TX-print', 'TX-safe', 'TX-resolver', 'TX-hlkind', 'TX-hist', 'TX-click', 'TX-save', 'TX-same', 'TX-edit', 'TX-rowmenu', 'TX-headbulk'],
+    'textbox': ['TB-opens', 'TB-count', 'TB-bytes', 'TB-order', 'TB-fold', 'TB-suggest', 'TB-eight', 'TB-pick', 'TB-escape', 'TB-ime', 'TB-paste', 'TB-trim', 'TB-clear',
+                'TB-clear-off', 'TB-cancel', 'TB-outside', 'TB-tab', 'TB-conflict', 'TB-anyway'],
+    'textbulk': ['TU-item', 'TU-sub', 'TU-box', 'TU-confirm', 'TU-post', 'TU-toast', 'TU-undo', 'TU-already', 'TU-long', 'TU-clear', 'TU-escape'],
+    'textfilter': ['TF-equals', 'TF-contains', 'TF-fold', 'TF-markup', 'TF-oldname', 'TF-empty', 'TF-notequals', 'TF-values', 'TF-sort'],
+    'textgroup': ['TG-bands', 'TG-safe', 'TG-moves'],
+    'textsetup': ['TS-render', 'TS-add', 'TS-rename', 'TS-save', 'TS-caps', 'TS-kept', 'TS-remove', 'TS-cap-btn'],
+    'textwho': ['TW-heads', 'TW-cells', 'TW-search', 'TW-snap'],
+    'textcards': ['TC-pill', 'TC-box', 'TC-menu'],
+    # (2026-12-19, TEXT_LOOKUP_SPEC.md part B) a "Reviewer" lookup column: the cell (the label; its ID in its name and
+    # history, never its text), what main.js's readers get, the box at once, a search by the saved lookup's key, a pick of
+    # one of two people of one name, the row menu; the box (typed, exact, strict, 50 of more, refusals, the sign-in run
+    # out, aborts, Escape, too long, a conflict); the heading's Set...; the filters, values and sort (labels); bands; the
+    # editor (Look up from, Add lookup, Custom... by grant, {name}, strict, Try it, the save, the caps, encrypted, remove,
+    # the parse the server's); "Reviewer set by / set on"; a card's pill
+    'lookup': ['LC-head', 'LC-cells', 'LC-safe', 'LC-readers', 'LC-resolver', 'LC-hist', 'LC-click', 'LC-search', 'LC-pick', 'LC-save', 'LC-same', 'LC-rowmenu', 'LC-headbulk'],
+    'lookupbox': ['LB-typed', 'LB-exact', 'LB-strict', 'LB-strict-pick', 'LB-many', 'LB-refused', 'LB-signin', 'LB-busy', 'LB-abort', 'LB-escape', 'LB-long', 'LB-conflict', 'LB-parts'],
+    'lookupbulk': ['LU-box', 'LU-confirm', 'LU-post', 'LU-undo'],
+    'lookupfilter': ['LF-equals', 'LF-contains', 'LF-noid', 'LF-oldname', 'LF-empty', 'LF-values', 'LF-sort'],
+    'lookupgroup': ['LG-bands', 'LG-moves'],
+    'lookupsetup': ['LS-render', 'LS-add', 'LS-from', 'LS-keep', 'LS-try', 'LS-custom', 'LS-custom-no', 'LS-named', 'LS-custom-keep', 'LS-strict', 'LS-rename', 'LS-save', 'LS-saved',
+                    'LS-saved-only', 'LS-caps', 'LS-kept', 'LS-enc', 'LS-remove', 'LS-cap-btn', 'LS-parse', 'LS-dateprompt'],
+    'lookupwho': ['LW-heads', 'LW-cells', 'LW-search', 'LW-snap'],
+    'lookupcards': ['LD-pill', 'LD-box'],
+    # (2026-12-20, TEXT_LOOKUP_SPEC.md section 16) the sweep's fixes. A text column: direction controls and text that shows
+    # nothing, the box's prev, Undo (and when not), history whole, Edit it again, the sign-in, the list's typed text, the
+    # sort's dates, the heading's focus, a heading's Set... that failed. A lookup column: twins read out, the line past the
+    # list, Enter before the matches, a report with a password, Edit it again, the editor under a load, the prompt's name
+    # clipped, Try it each, the Save refusal. A date column: the box's prev, the heading's focus.
+    'textfix': ['XF-clean', 'XF-clean-box', 'XF-prev', 'XF-undo', 'XF-undo-clear', 'XF-undo-not', 'XF-hist', 'XF-again', 'XF-signin', 'XF-signin-save', 'XF-arrows',
+                'XF-sort', 'XF-head', 'XF-again-bulk'],
+    'lookupfix': ['KF-twins', 'KF-arrows', 'KF-early', 'KF-early-now', 'KF-early-typed', 'KF-early-strict', 'KF-enc', 'KF-again', 'KF-editor', 'KF-fromprompt', 'KF-try-each',
+                  'KF-pwsave', 'KF-pwsave-off'],
+    'datefix': ['DF-prev', 'DF-head'],
 }
 # The build before pick lists: only the toggle-only checks pass - the toggles' marks, the toggle's who column, no
 # field column on a report without one. (Every E-* is red there: the hook cannot find penumbraCleanJournalFields.)
@@ -82,12 +127,15 @@ scn_arg = opt('--scn')
 control = flag('--control')
 keep = flag('--keep')
 verbose = flag('--verbose')
+lk_cases = opt('--lkcases', os.path.join(os.path.dirname(HERE), 'lookupsrv', 'autofill_cases.json'))   # (2026-12-19, part B)
 if args: raise SystemExit('unknown arguments: ' + ' '.join(args))
 
 def pick_file(rel):
     p = os.path.join(build_dir, rel)
     return p if os.path.isfile(p) else os.path.join(APP, rel)
 def read_b(p): return open(p, 'rb').read().decode('utf-8', 'surrogateescape')
+# (2026-12-19, part B) the readings LS-parse checks; none found: null, and LS-parse is red
+LKCASES_JS = (json.dumps(json.load(open(lk_cases, encoding='utf-8'))) if os.path.isfile(lk_cases) else 'null').replace('</', '<\\/')
 
 def lift_panel(index_text):
     a = index_text.find('<div id="journalRowConfig"')
@@ -151,14 +199,42 @@ FIELDS_JS = r"""
       window.__J.fields.due[K(22)] = { v: dIso(2), by: 'kim', at: '2026-11-11 09:30:00' };
       window.__J.fields.due[K(6)] = { v: dIso(9), by: 'pat', at: '2026-11-10 15:00:00' };
       window.__J.fields.due[K(9)] = { v: '2026-02-30', by: 'odd', at: '2026-11-10 15:00:00' };
-      if (S === 'datesetup') st.viewOptions.journalFields.push({ key: 'owner', type: 'lookup', label: 'Owner', autofill: 'PEOPLE.NAME' });
+      if (S === 'datesetup') st.viewOptions.journalFields.push({ key: 'owner', type: 'multi', label: 'Owner', autofill: 'PEOPLE.NAME' });   // (2026-12-19) a type no build knows
       if (S === 'dategroup') { st.groupBy = 'Due'; st.visibleColumns = [1, 0, 2, 3, 4]; }
       if (S === 'datebands') { st.groupBy = 'Due:ym'; st.visibleColumns = [1, 0, 2, 3, 4]; }
       if (S === 'datenest') { st.groupBy = 'PROTOCOL TYPE,Due:ym'; st.visibleColumns = [1, 0, 2, 3, 4]; }
       if (S === 'datewho') st.viewOptions.journalToggleWho = true;
     }
+    // (2026-12-19, TEXT_LOOKUP_SPEC.md part A) the text scenarios: a "Next step" text column (once "Todo") beside the pick
+    // list; K3 and K23 "Call the PI" (lee, kim), K7 an accented text (pat), K10 a text with markup in it (odd)
+    if (/^text/.test(S)) {
+      st.viewOptions.journalFields.push({ key: 'nextstep', type: 'text', label: 'Next step', oldLabels: ['Todo'] });
+      window.__J.fields.nextstep = {};
+      window.__J.fields.nextstep[K(2)] = { v: 'Call the PI', by: 'lee', at: '2026-12-18 09:00:00' };
+      window.__J.fields.nextstep[K(22)] = { v: 'Call the PI', by: 'kim', at: '2026-12-18 09:30:00' };
+      window.__J.fields.nextstep[K(6)] = { v: 'R\u00e9sum\u00e9 review with the dean', by: 'pat', at: '2026-12-17 15:00:00' };
+      window.__J.fields.nextstep[K(9)] = { v: 'Wait for the <b>sponsor</b> & reply', by: 'odd', at: '2026-12-17 16:00:00' };
+      if (S === 'textsetup') st.viewOptions.journalFields.push({ key: 'owner', type: 'multi', label: 'Owner', autofill: 'PEOPLE.NAME' });
+      if (S === 'textgroup') { st.groupBy = 'Next step'; st.visibleColumns = [1, 0, 2, 3, 4]; }
+      if (S === 'textwho') st.viewOptions.journalToggleWho = true;
+    }
+    // (2026-12-19, TEXT_LOOKUP_SPEC.md part B) the lookup scenarios: a "Reviewer" lookup column (once "Owner") beside the
+    // pick list, looking up from the report's "PI Name" prompt (a value column: each pick its ID, U+001F, its label); K3
+    // Smith, Jane (lee), K23 and K7 two people called Smith, John (kim, pat), K10 a label typed by hand, markup in it (odd)
+    if (/^lookup/.test(S)) {
+      st.viewOptions.journalFields.push({ key: 'reviewer', type: 'lookup', label: 'Reviewer', source: "FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID", strict: false,
+                                         fromPrompt: 'PI Name', oldLabels: ['Owner'] });
+      window.__J.fields.reviewer = {};
+      window.__J.fields.reviewer[K(2)] = { v: '001234\u001fSmith, Jane', by: 'lee', at: '2026-12-18 09:00:00' };
+      window.__J.fields.reviewer[K(22)] = { v: '004321\u001fSmith, John', by: 'kim', at: '2026-12-18 09:30:00' };
+      window.__J.fields.reviewer[K(6)] = { v: '009999\u001fSmith, John', by: 'pat', at: '2026-12-17 15:00:00' };
+      window.__J.fields.reviewer[K(9)] = { v: 'Dr. <b>Who</b> & co', by: 'odd', at: '2026-12-17 16:00:00' };
+      if (S === 'lookupgroup') { st.groupBy = 'Reviewer'; st.visibleColumns = [1, 0, 2, 3, 4]; }
+      if (S === 'lookupwho') st.viewOptions.journalToggleWho = true;
+      window.__LK_CASES = %LKCASES%;   // the lookupsrv suite's autofill_cases.json (run.py --lkcases)
+    }
   })();
-""".replace('%PICK%', PICK)
+""".replace('%PICK%', PICK).replace('%LKCASES%', LKCASES_JS)
 SERVER_JS = r"""
     // picklist suite: the field actions (manage_journal.php's set_field / set_fields_bulk / field_history / field_status)
     var FM = (J.fields = J.fields || {});
@@ -173,6 +249,7 @@ SERVER_JS = r"""
     }
     if (action === 'set_fields_bulk' && body) {
       J.fieldPosts.push(body);
+      if (window.__BULK_FAIL) return { status: 'error', message: 'The values could not be saved (harness).' };   // (2026-12-20, sweepfix FU3)
       var bm = FM[body.toggle_key] = FM[body.toggle_key] || {}, ch = [];
       Object.keys(body.values || {}).forEach(function (rk) {
         var c = bm[rk] ? bm[rk].v : null, v = body.values[rk] || null;
@@ -182,8 +259,59 @@ SERVER_JS = r"""
       });
       return { status: 'success', count: ch.length, skipped: Object.keys(body.values || {}).length - ch.length, changed: ch, by: 'harness' };
     }
+    // (2026-12-20, sweepfix FU4) a scenario's own history for a column: window.__HIST_EVENTS = {toggle_key: [events]}
+    if (action === 'field_history' && window.__HIST_EVENTS) {
+      var hkm = /[?&]toggle_key=([^&]*)/.exec(url), hev = hkm ? window.__HIST_EVENTS[decodeURIComponent(hkm[1])] : null;
+      if (hev) return { status: 'success', events: hev };
+    }
+    // (2026-12-19) a text column's history: from / to are the texts, no labels (TEXT_LOOKUP_SPEC.md 6.3)
+    if (action === 'field_history' && /[?&]toggle_key=nextstep(&|$)/.test(url)) return { status: 'success', events: [
+      { by: 'kim', at: '2026-12-17 09:00:00', from: null, to: 'Email the dept', from_label: null, to_label: null, bulk: false },
+      { by: 'lee', at: '2026-12-18 09:00:00', from: 'Email the dept', to: 'Call the PI', from_label: null, to_label: null, bulk: false }] };
+    // (2026-12-19, part B) a lookup column's history: from / to are the values (an ID, U+001F, its label), no labels
+    if (action === 'field_history' && /[?&]toggle_key=reviewer(&|$)/.test(url)) return { status: 'success', events: [
+      { by: 'kim', at: '2026-12-17 09:00:00', from: null, to: '002222\u001fDoe, Pat', from_label: null, to_label: null, bulk: false },
+      { by: 'lee', at: '2026-12-18 09:00:00', from: '002222\u001fDoe, Pat', to: '001234\u001fSmith, Jane', from_label: null, to_label: null, bulk: false }] };
     if (action === 'field_history') return { status: 'success', events: [{ by: 'lee', at: '2026-11-11 09:00:00', from: null, to: 'o2', from_label: null, to_label: 'Waiting', bulk: false }] };
     if (action === 'field_status') return { status: 'success', ready: window.__FIELD_READY !== false, known: true, can_install: true };
+"""
+# (2026-12-19, TEXT_LOOKUP_SPEC.md part B) get_autofill_values.php: the lookup columns' searches, from six people (an ID
+# each; two called Smith, John). Each ask's data is kept (window.__J_LOOKUPS); window.__LOOKUP_MODE gives a refusal
+# ('404': the column gone; '403scope': a table out of scope; '403': "Access Denied."), the sign-in run out ('signin': no
+# answer; 'html': the sign-in page; 'payload': "Access Denied." in a good answer), a slow answer ('slow', 700 ms) or 60
+# matches ('many'). An abort rejects as jQuery's does, and is counted (window.__J_LOOKUP_ABORTS).
+LOOKUP_JS = r"""
+  window.__J_LOOKUPS = []; window.__J_LOOKUP_ABORTS = 0;
+  (function () {
+    var PEOPLE = [['Smith, Jane', '001234'], ['Smith, John', '004321'], ['Smith, John', '009999'], ['Smithers, Waylon', '007777'], ['Doe, Pat', '002222'], ['Jones, Ann', '003333']];
+    var base = jQuery.ajax;
+    jQuery.ajax = function (a, b) {
+      var opts = (typeof a === 'string') ? jQuery.extend({ url: a }, b || {}) : (a || {});
+      if (!/get_autofill_values\.php/.test(String(opts.url || ''))) return base.apply(this, arguments);
+      window.__ajaxLog.push(String(opts.url));
+      var data = (opts.data && typeof opts.data === 'object') ? opts.data : {}, mode = window.__LOOKUP_MODE || '', d = jQuery.Deferred(), over = false;
+      window.__J_LOOKUPS.push(JSON.parse(JSON.stringify(data)));
+      var term = String(data.term || '').toLowerCase(), ids = !!data.jfield || !!data.valueColumn, rows = [];
+      if (mode === 'many') for (var i = 1; i <= 60; i++) rows.push({ label: 'Smith ' + (i < 10 ? '0' : '') + i, value: 'S' + i });
+      else PEOPLE.forEach(function (p) { if (p[0].toLowerCase().indexOf(term) >= 0) rows.push(ids ? { label: p[0], value: p[1] } : p[0]); });
+      var no = function (status, json, text, ts) { return { xhr: { status: status, statusText: ts || 'error', responseJSON: json, responseText: text != null ? text : (json ? JSON.stringify(json) : '') }, ts: ts || 'error' }; };
+      var bad = mode === '404' ? no(404, { error: 'This lookup column is not available on this report now. Reload the page.' })
+              : mode === '403scope' ? no(403, { error: 'Access Denied: this table is not in your report or grant scope.' })
+              : mode === '403' ? no(403, { error: 'Access Denied.' })
+              : mode === 'signin' ? no(0, null, '')
+              : mode === 'html' ? no(200, null, '<!DOCTYPE html><html><body>Sign in</body></html>', 'parsererror') : null;
+      var resp = mode === 'payload' ? { error: 'Access Denied.' } : rows;
+      var t = setTimeout(function () {
+        over = true;
+        if (bad) { try { if (opts.error) opts.error(bad.xhr, bad.ts, 'error'); } catch (e) { } d.reject(bad.xhr, bad.ts, 'error'); return; }
+        try { if (opts.success) opts.success(resp, 'success', { status: 200 }); } catch (e) { window.__errors.push('lookup success threw: ' + String(e)); }
+        d.resolve(resp, 'success', { status: 200 });
+      }, mode === 'slow' ? 700 : 20);
+      var p = d.promise();
+      p.abort = function () { if (over) return; over = true; clearTimeout(t); window.__J_LOOKUP_ABORTS++; d.reject({ status: 0, statusText: 'abort' }, 'abort', 'abort'); };
+      return p;
+    };
+  })();
 """
 
 def build_harness(panel, index_text=''):
@@ -199,9 +327,11 @@ def build_harness(panel, index_text=''):
         ("    if (action === 'toggles') return { status: 'success', installed: true, toggles: JSON.parse(JSON.stringify(J.toggles)) };",
          "    if (action === 'toggles') return { status: 'success', installed: true, toggles: JSON.parse(JSON.stringify(J.toggles)),"
          " fields: JSON.parse(JSON.stringify(J.fields || {})), field_ready: window.__FIELD_READY === false ? false : true };" + SERVER_JS),
+        # (2026-12-19, part B) the lookup columns' searches, before jQuery.getJSON and the rest call jQuery.ajax
+        ("  jQuery.getJSON = function (u, x, cb) {", LOOKUP_JS + "  jQuery.getJSON = function (u, x, cb) {"),
         # (phase 2) the card view for the cards scenario alone, before the menu engine, as index.php loads them
         ('<script src="main_jr.js"></script>', '<script src="main_jr.js"></script>\n'
-         '<script>if (/^(cards|datecards)$/.test(window.__SCN)) document.write(\'<link rel="stylesheet" href="penumbra_cards.css"><script src="penumbra_cards.js"></scr\' + \'ipt>\');</script>\n'
+         '<script>if (/^(cards|datecards|textcards|lookupcards)$/.test(window.__SCN)) document.write(\'<link rel="stylesheet" href="penumbra_cards.css"><script src="penumbra_cards.js"></scr\' + \'ipt>\');</script>\n'
          '<script src="penumbra_colmenu.js"></script>\n<script src="penumbra_fields.js"></script>'),
         ('<div id="groupedResultsContainer" style="display:none"></div>', '<div id="groupedResultsContainer" style="display:none"></div>' + host),
         ('<!--JR_VIEW_OPTIONS-->', panel),

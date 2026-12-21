@@ -74,15 +74,29 @@ $mutants = @(
     @{ Name = 'tagfix R9: a token that fits neither shape is dropped unsaid again';
        From = "if (count(`$info['bad']) < 50 && !in_array(`$tok, `$info['bad'], true)) `$info['bad'][] = `$tok;";   To = '';   Expect = 1 },
     @{ Name = 'tagfix R9: a sentence-ending dot sinks the address again';
-       From = "rtrim(`$tok, '.')";   To = '$tok';   Expect = 2 }
+       From = "rtrim(`$tok, '.')";   To = '$tok';   Expect = 2 },
+    # (2026-12-20, suitefix) tags_admin.php's admin gate as errtheme (ec47f03) left it: Page = the mutant edits the page
+    @{ Name = 'errtheme: a signed-in non-admin gets the page again (the gate tests sign-in only)'; Page = $true;
+       From = 'if (empty($currentUserKey) || !$isAdmin) {';   To = 'if (empty($currentUserKey)) {';   Expect = 1 },
+    @{ Name = 'errtheme: the refusal is drawn and the page goes on (no exit after the card)'; Page = $true;
+       From = "    penumbraRefusalAdminTool('Tags', !empty(`$currentUserKey));`n    exit;";   To = "    penumbraRefusalAdminTool('Tags', !empty(`$currentUserKey));";   Expect = 1 }
 )
+$pageText = [IO.File]::ReadAllText($page)
 $allGood = $true
 foreach ($m in $mutants) {
-    if ($text.IndexOf($m.From) -lt 0) { Write-Host ("MUTANT NOT APPLICABLE (anchor missing): " + $m.Name); $allGood = $false; continue }
-    $mutated = $text.Replace($m.From, $m.To)
+    $base = if ($m.Page) { $pageText } else { $text }
+    if ($base.IndexOf($m.From) -lt 0) { Write-Host ("MUTANT NOT APPLICABLE (anchor missing): " + $m.Name); $allGood = $false; continue }
+    $mutated = $base.Replace($m.From, $m.To)
+    if ($m.Page) {
+        $pfile = Join-Path $tmp 'tags_admin.php'
+        [IO.File]::WriteAllText($pfile, $mutated)
+        if (Test-Path (Join-Path $App 'penumbra_refusal.php')) { Copy-Item (Join-Path $App 'penumbra_refusal.php') (Join-Path $tmp 'penumbra_refusal.php') -Force }
+        $out  = & $php -n $test $src $pfile 2>&1 | Out-String
+    } else {
     $file = Join-Path $tmp 'penumbra_people_tags.php'
     [IO.File]::WriteAllText($file, $mutated)
     $out  = & $php -n $test $file $page 2>&1 | Out-String
+    }
     $fail = 0
     if ($out -match 'FAIL:\s+(\d+)') { $fail = [int]$Matches[1] }
     $verdict = if ($fail -eq $m.Expect) { 'OK  ' } else { 'BAD ' }

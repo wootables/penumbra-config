@@ -19,6 +19,9 @@
 //
 // R-* the resolver   X-* snapshot / strip / columns   S-* sort / group / list order   F-* task filters
 // H-* schedule_runner.php (summaries, highlight rules, the page's order, saved layout, snippets, wiring)
+// D-* date columns (2026-11-12, DATE_SPEC.md)   TX-* text columns (2026-12-19, TEXT_LOOKUP_SPEC.md part A)
+// LK-* lookup columns (2026-12-19, TEXT_LOOKUP_SPEC.md part B); TX-enc / LK-enc (2026-12-20, sweepfix SJ1): their values
+//      HTML-encoded in server rows, as every database cell
 // =============================================================================
 error_reporting(E_ALL);
 
@@ -39,16 +42,64 @@ $MUTANTS = array(
     // (2026-11-12, DATE_SPEC.md) date columns
     'd-gbsfx'     => array('journal_export.php', "            \$levels[\$i] = \$to . \$sfx;\n", "            \$levels[\$i] = \$to;\n", array('D-group')),
     'd-gbparse'   => array('journal_export.php', "            if (!isset(\$byWho[strtoupper(\$t)]) && preg_match(", "            if (false && preg_match(", array('D-group')),
-    'd-type'      => array('journal_export.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date')) continue;\n                if (\$fPer", "\$fd['type'] !== 'pick') continue;\n                if (\$fPer",
+    'd-type'      => array('journal_export.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                if (\$fPer", "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                if (\$fPer",
                            array('D-names', 'D-values', 'D-alias', 'D-alone', 'D-filter', 'D-caps', 'D-group', 'D-bucket')),
     'd-pass'      => array('journal_export.php', "                if (\$fieldDefs[\$fk]['type'] === 'date') {   // (2026-11-12)", "                if (false) {   // (2026-11-12)",
                            array('D-values', 'D-filter', 'D-bucket')),
-    'd-sfx'       => array('journal_export.php', "\$fSfx = \$fIsDate ? array('by' => ' SET BY', 'on' => ' SET ON') : array('by' => ' BY', 'on' => ' ON');", "\$fSfx = array('by' => ' BY', 'on' => ' ON');",
+    'd-sfx'       => array('journal_export.php', "\$fSfx = (\$fIsDate || \$fd['type'] === 'text' || \$fd['type'] === 'lookup') ? array(", "\$fSfx = (\$fd['type'] === 'text' || \$fd['type'] === 'lookup') ? array(",
                            array('D-names', 'D-values', 'D-alias')),
+    // (2026-12-19, TEXT_LOOKUP_SPEC.md part A) text columns
+    't-type'      => array('journal_export.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                if (\$fPer", "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'lookup')) continue;\n                if (\$fPer",
+                           array('TX-names', 'TX-values', 'TX-alias', 'TX-alone', 'TX-filter', 'TX-group', 'TX-sort', 'TX-sum', 'TX-caps', 'TX-enc')),
+    't-sfx'       => array('journal_export.php', "\$fSfx = (\$fIsDate || \$fd['type'] === 'text' || \$fd['type'] === 'lookup') ? array(", "\$fSfx = (\$fIsDate || \$fd['type'] === 'lookup') ? array(",
+                           array('TX-names', 'TX-values', 'TX-alias', 'TX-sort', 'TX-sum')),
+    't-def'       => array('journal_export.php', "                if (\$fd['type'] === 'text') {   // (2026-12-19, TEXT_LOOKUP_SPEC.md 8.2) a text column", "                if (false) {   // (2026-12-19, TEXT_LOOKUP_SPEC.md 8.2) a text column",
+                           array('TX-names', 'TX-values', 'TX-alias', 'TX-filter', 'TX-sort', 'TX-sum', 'TX-enc')),
+    't-pass'      => array('journal_export.php', "                } elseif (\$fieldDefs[\$fk]['type'] === 'text') {", "                } elseif (false) {",
+                           array('TX-values', 'TX-filter', 'TX-enc')),
+    't-safe'      => array('journal_export.php', "\$flbl = htmlspecialchars(journalNoteCellSafe(\$fv), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');", "\$flbl = htmlspecialchars(\$fv, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+                           array('TX-values')),
+    // (2026-12-20, sweepfix SJ1) a text value goes into server rows encoded, as every database cell
+    't-enc'       => array('journal_export.php', "\$flbl = htmlspecialchars(journalNoteCellSafe(\$fv), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');", "\$flbl = journalNoteCellSafe(\$fv);",
+                           array('TX-values', 'TX-enc')),
+    't-noorder'   => array('journal_export.php', "            if (\$fd['type'] === 'text' || \$fd['type'] === 'lookup') continue;   // (2026-12-19) no options either: natural text order\n",
+                           "            if (\$fd['type'] === 'lookup') continue;   // (2026-12-19) no options either: natural text order\n",
+                           array('TX-names')),
+    't-cap'       => array('journal_export.php', "\$fPer = array('pick' => 0, 'date' => 0, 'text' => 0, 'lookup' => 0);", "\$fPer = array('pick' => 0, 'date' => 0, 'text' => -9, 'lookup' => 0);",
+                           array('TX-caps')),
+    't-unread'    => array('journal_export.php', "\$isSet = (\$isDate || \$fd['type'] === 'text' || \$fd['type'] === 'lookup');", "\$isSet = (\$isDate || \$fd['type'] === 'lookup');",
+                           array('TX-unread')),
+    't-unreadtype' => array('journal_export.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                \$isDate", "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'lookup')) continue;\n                \$isDate",
+                           array('TX-unread')),
+    // (2026-12-19, TEXT_LOOKUP_SPEC.md part B) lookup columns
+    'l-type'      => array('journal_export.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                if (\$fPer", "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text')) continue;\n                if (\$fPer",
+                           array('LK-names', 'LK-values', 'LK-alias', 'LK-alone', 'LK-filter', 'LK-group', 'LK-sort', 'LK-sum', 'LK-caps', 'LK-enc')),
+    'l-sfx'       => array('journal_export.php', "\$fSfx = (\$fIsDate || \$fd['type'] === 'text' || \$fd['type'] === 'lookup') ? array(", "\$fSfx = (\$fIsDate || \$fd['type'] === 'text') ? array(",
+                           array('LK-names', 'LK-values', 'LK-alias', 'LK-sort', 'LK-sum')),
+    'l-def'       => array('journal_export.php', "                if (\$fd['type'] === 'lookup') {   // (2026-12-19, part B) a lookup column", "                if (false) {   // (2026-12-19, part B) a lookup column",
+                           array('LK-names', 'LK-values', 'LK-alias', 'LK-filter', 'LK-sort', 'LK-sum', 'LK-enc')),
+    'l-pass'      => array('journal_export.php', "                } elseif (\$fieldDefs[\$fk]['type'] === 'lookup') {", "                } elseif (false) {",
+                           array('LK-values', 'LK-filter', 'LK-enc')),
+    'l-label'     => array('journal_export.php', "\$flbl = htmlspecialchars(journalNoteCellSafe(\$fus === false ? \$fv : substr(\$fv, \$fus + 1)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');", "\$flbl = htmlspecialchars(journalNoteCellSafe(\$fv), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+                           array('LK-values', 'LK-filter', 'LK-enc')),
+    'l-safe'      => array('journal_export.php', "\$flbl = htmlspecialchars(journalNoteCellSafe(\$fus === false ? \$fv : substr(\$fv, \$fus + 1)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');", "\$flbl = htmlspecialchars((\$fus === false ? \$fv : substr(\$fv, \$fus + 1)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+                           array('LK-values')),
+    // (2026-12-20, sweepfix SJ1) a lookup label goes into server rows encoded, as a text
+    'l-enc'       => array('journal_export.php', "\$flbl = htmlspecialchars(journalNoteCellSafe(\$fus === false ? \$fv : substr(\$fv, \$fus + 1)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');", "\$flbl = journalNoteCellSafe(\$fus === false ? \$fv : substr(\$fv, \$fus + 1));",
+                           array('LK-values', 'LK-enc')),
+    'l-noorder'   => array('journal_export.php', "            if (\$fd['type'] === 'text' || \$fd['type'] === 'lookup') continue;   // (2026-12-19) no options either: natural text order\n",
+                           "            if (\$fd['type'] === 'text') continue;   // (2026-12-19) no options either: natural text order\n",
+                           array('LK-names')),
+    'l-cap'       => array('journal_export.php', "\$fPer = array('pick' => 0, 'date' => 0, 'text' => 0, 'lookup' => 0);", "\$fPer = array('pick' => 0, 'date' => 0, 'text' => 0, 'lookup' => -9);",
+                           array('LK-caps')),
+    'l-unread'    => array('journal_export.php', "\$isSet = (\$isDate || \$fd['type'] === 'text' || \$fd['type'] === 'lookup');", "\$isSet = (\$isDate || \$fd['type'] === 'text');",
+                           array('LK-unread')),
+    'l-unreadtype' => array('journal_export.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                \$isDate", "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text')) continue;\n                \$isDate",
+                           array('LK-unread')),
     'alone-gate'  => array('journal_export.php', 'if ((empty($toggles) && !$notesRead && !$fieldDefs) || empty($keyCols)) return null;', 'if ((empty($toggles) && !$notesRead) || empty($keyCols)) return null;',
-                           array('R-alone', 'S-sort-alone', 'S-group-alone', 'F-alone', 'H-sum-alone', 'H-snipcols', 'H-sniptree', 'D-alone', 'D-filter', 'D-group', 'D-bucket')),
+                           array('R-alone', 'S-sort-alone', 'S-group-alone', 'F-alone', 'H-sum-alone', 'H-snipcols', 'H-sniptree', 'D-alone', 'D-filter', 'D-group', 'D-bucket', 'TX-alone', 'TX-filter', 'TX-group', 'LK-alone', 'LK-filter', 'LK-group')),
     'alone-ret'   => array('journal_export.php', 'if (empty($colMeta) && empty($whoMeta) && $notesSearch === null) return null;', 'if (empty($colMeta) && $notesSearch === null) return null;',
-                           array('R-alone', 'S-sort-alone', 'S-group-alone', 'F-alone', 'H-sum-alone', 'H-snipcols', 'H-sniptree', 'D-alone', 'D-filter', 'D-group', 'D-bucket')),
+                           array('R-alone', 'S-sort-alone', 'S-group-alone', 'F-alone', 'H-sum-alone', 'H-snipcols', 'H-sniptree', 'D-alone', 'D-filter', 'D-group', 'D-bucket', 'TX-alone', 'TX-filter', 'TX-group', 'LK-alone', 'LK-filter', 'LK-group')),
     'label'       => array('journal_export.php', 'if ($fo[\'id\'] === $fv) { $flbl = $fo[\'label\']; break; }', 'if (false) { $flbl = $fo[\'label\']; break; }',
                            array('R-values', 'R-alone', 'X-columns', 'F-label', 'F-old', 'F-old-not', 'F-current-wins', 'F-oldname', 'F-retired', 'F-alone', 'F-grouped', 'F-other')),
     'unknown'     => array('journal_export.php', '$flbl = \'(unknown option)\';', '$flbl = $fv;',
@@ -58,26 +109,26 @@ $MUTANTS = array(
     'readfail'    => array('journal_export.php', 'if (!is_array($fr)) $fieldDefs = array();', 'if (!is_array($fr)) $fr = array();',
                            array('R-readfail')),
     'who'         => array('journal_export.php', "            if (\$who) {\n                foreach (\$fSfx as \$fkind => \$fsfx) {", "            if (true) {\n                foreach (\$fSfx as \$fkind => \$fsfx) {",   // (2026-11-12) re-anchored
-                           array('R-nowho', 'R-alone', 'D-alone')),
+                           array('R-nowho', 'R-alone', 'D-alone', 'TX-alone', 'LK-alone')),
     'clean-tk'    => array('journal_export.php', '|| isset($fTk[$fk]) ||', '||',
                            array('R-clean')),
     'clean-4'     => array('journal_export.php', "                if (\$fPer[\$fd['type']] >= 4) continue;\n", "",   // (2026-11-12) the cap is per type now
-                           array('R-clean', 'D-caps')),
+                           array('R-clean', 'D-caps', 'TX-caps', 'LK-caps')),
     'alias'       => array('journal_export.php', 'foreach ($fd[\'oldLabels\'] as $fol) {', 'foreach (array() as $fol) {',
-                           array('R-alias', 'S-sort', 'S-group', 'F-oldname', 'H-snipcols', 'H-sniptree', 'D-alias', 'D-filter', 'D-group')),
+                           array('R-alias', 'S-sort', 'S-group', 'F-oldname', 'H-snipcols', 'H-sniptree', 'D-alias', 'D-filter', 'D-group', 'TX-alias', 'TX-filter', 'TX-group', 'TX-sort', 'LK-alias', 'LK-filter', 'LK-group', 'LK-sort')),
     'order'       => array('journal_export.php', "'order' => array_merge(\$fLive, \$fRet)", "'order' => array_merge(\$fRet, \$fLive)",
                            array('R-clean', 'S-orders', 'S-orders-sort')),
     'orders-own'  => array('journal_export.php', 'if (isset($have[$own])) { $out[$name] = $out[$have[$own]]; continue; }', '',
                            array('S-orders-own')),
     'sort-map'    => array('journal_export.php', "            foreach (\$resolver['whoMeta'] as \$wm) \$map[strtoupper((\$wm['kind'] === 'field' ? '__JOURNAL_FIELD__' : (\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__')) . \$wm['key'])] = (string)\$wm['name'];",
                            "            foreach (\$resolver['whoMeta'] as \$wm) \$map[strtoupper((\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__') . \$wm['key'])] = (string)\$wm['name'];",
-                           array('S-sort', 'S-sort-alone')),
+                           array('S-sort', 'S-sort-alone', 'TX-sort', 'LK-sort')),
     'sort-gate'   => array('journal_export.php', 'if (!is_array($criteria) || !is_array($resolver) || (empty($resolver[\'colMeta\']) && empty($resolver[\'whoMeta\']))) return $criteria;', 'if (!is_array($criteria) || !is_array($resolver) || empty($resolver[\'colMeta\'])) return $criteria;',
                            array('S-sort-alone')),
     'group-map'   => array('journal_export.php', "\$byWho[strtoupper((\$wm['kind'] === 'field' ? '__JOURNAL_FIELD__' : (\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__')) . \$wm['key'])]", "\$byWho[strtoupper((\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__') . \$wm['key'])]",
-                           array('S-group', 'S-group-alone', 'D-group')),
+                           array('S-group', 'S-group-alone', 'D-group', 'TX-group', 'LK-group')),
     'group-gate'  => array('journal_export.php', 'if (!is_array($resolver) || (empty($resolver[\'colMeta\']) && empty($resolver[\'whoMeta\'])) || !is_string($groupBy)) return $groupBy;', 'if (!is_array($resolver) || empty($resolver[\'colMeta\']) || !is_string($groupBy)) return $groupBy;',
-                           array('S-group-alone', 'D-group')),
+                           array('S-group-alone', 'D-group', 'TX-group', 'LK-group')),
     'opt-call'    => array('penumbra_search.php', "    \$parsedQuery = _journal_field_option_conditions(\$parsedQuery, \$toggleResolver);\n", '',
                            array('F-old', 'F-old-not', 'F-oldname', 'F-alone', 'F-grouped')),
     'opt-cur'     => array('penumbra_search.php', "isset(\$fo['cur'][\$want]) || ", '',
@@ -85,11 +136,11 @@ $MUTANTS = array(
     'opt-ops'     => array('penumbra_search.php', "        if (!in_array(\$op, array('=', '==', '!=', '<>', \"\\xE2\\x89\\xA0\"), true)) continue;\n        \$bare", "        \$bare",
                            array('F-contains')),
     'filter-gate' => array('penumbra_search.php', "if (\$toggleResolver && (!empty(\$toggleResolver['colNames']) || !empty(\$toggleResolver['whoNames']))) {", "if (\$toggleResolver && !empty(\$toggleResolver['colNames'])) {",
-                           array('F-alone', 'D-filter', 'D-bucket')),
+                           array('F-alone', 'D-filter', 'D-bucket', 'TX-filter', 'LK-filter')),
     'sum-gate'    => array('schedule_runner.php', "if (!is_array(\$resolver) || (empty(\$resolver['colMeta']) && empty(\$resolver['whoMeta'])) || !is_array(\$state)) return \$state;", "if (!is_array(\$resolver) || empty(\$resolver['colMeta']) || !is_array(\$state)) return \$state;",
                            array('H-sum-alone')),
     'sum-map'     => array('schedule_runner.php', "\$from = strtoupper((\$wm['kind'] === 'field' ? '__JOURNAL_FIELD__' : (\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__')) . \$wm['key']);", "\$from = strtoupper((\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__') . \$wm['key']);",
-                           array('H-sum', 'H-sum-alone')),
+                           array('H-sum', 'H-sum-alone', 'TX-sum', 'LK-sum')),
     'hl-map'      => array('schedule_runner.php', "if (!empty(\$jt['whoMeta'])) foreach (\$jt['whoMeta'] as \$wm) \$map[strtoupper((\$wm['kind'] === 'field' ? '__JOURNAL_FIELD__' : (\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__')) . \$wm['key'])] = (string)\$wm['name'];", "if (!empty(\$jt['whoMeta'])) foreach (\$jt['whoMeta'] as \$wm) \$map[strtoupper((\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__') . \$wm['key'])] = (string)\$wm['name'];",
                            array('H-hl')),
     'screen'      => array('schedule_runner.php', "        if (\$fm['kind'] !== 'field') continue;", "        continue;",
@@ -110,7 +161,9 @@ $CONTROL_RED = array('R-names', 'R-values', 'R-parked', 'R-nowho', 'R-alone', 'R
     'S-sort', 'S-sort-alone', 'S-group', 'S-group-alone', 'S-orders', 'S-orders-own', 'S-orders-sort',
     'F-label', 'F-old', 'F-old-not', 'F-current-wins', 'F-oldname', 'F-retired', 'F-empty', 'F-alone', 'F-other', 'F-grouped',
     'H-sum', 'H-sum-alone', 'H-hl', 'H-order', 'H-places', 'H-places-hidden', 'H-snipcols', 'H-sniptree', 'H-wired',
-    'D-names', 'D-values', 'D-alias', 'D-noorder', 'D-alone', 'D-filter', 'D-caps', 'D-group', 'D-bucket');   // (2026-11-12) the build before pick lists reads no date column either
+    'D-names', 'D-values', 'D-alias', 'D-noorder', 'D-alone', 'D-filter', 'D-caps', 'D-group', 'D-bucket',   // (2026-11-12) the build before pick lists reads no date column either
+    'TX-names', 'TX-values', 'TX-alias', 'TX-noorder', 'TX-alone', 'TX-filter', 'TX-group', 'TX-sort', 'TX-sum', 'TX-caps', 'TX-unread', 'TX-enc',   // (2026-12-19) nor a text column
+    'LK-names', 'LK-values', 'LK-alias', 'LK-noorder', 'LK-alone', 'LK-filter', 'LK-group', 'LK-sort', 'LK-sum', 'LK-caps', 'LK-unread', 'LK-enc');   // nor a lookup column
 // ...every "as before" assert (R-toggles, R-alone-nokey, R-none, R-noquery, R-readfail, X-snapshot, X-strip, F-regex,
 // F-contains, F-bare, F-clean) PASSES on the old build.
 
@@ -120,7 +173,9 @@ $EXPECT = array('P-loaded', 'P-lifted',
     'S-sort', 'S-sort-alone', 'S-group', 'S-group-alone', 'S-orders', 'S-orders-own', 'S-orders-sort',
     'F-label', 'F-old', 'F-old-not', 'F-current-wins', 'F-regex', 'F-contains', 'F-oldname', 'F-retired', 'F-empty', 'F-alone', 'F-bare', 'F-other', 'F-grouped', 'F-clean',
     'H-sum', 'H-sum-alone', 'H-hl', 'H-order', 'H-places', 'H-places-hidden', 'H-snipcols', 'H-sniptree', 'H-wired',
-    'D-names', 'D-values', 'D-alias', 'D-noorder', 'D-alone', 'D-filter', 'D-caps', 'D-group', 'D-bucket');   // (2026-11-12) date columns
+    'D-names', 'D-values', 'D-alias', 'D-noorder', 'D-alone', 'D-filter', 'D-caps', 'D-group', 'D-bucket',   // (2026-11-12) date columns
+    'TX-names', 'TX-values', 'TX-alias', 'TX-noorder', 'TX-alone', 'TX-filter', 'TX-group', 'TX-sort', 'TX-sum', 'TX-caps', 'TX-unread', 'TX-enc',   // (2026-12-19) text columns
+    'LK-names', 'LK-values', 'LK-alias', 'LK-noorder', 'LK-alone', 'LK-filter', 'LK-group', 'LK-sort', 'LK-sum', 'LK-caps', 'LK-unread', 'LK-enc');   // (2026-12-19) lookup columns
 
 function plo_files($app, $APP) {
     $files = array();
@@ -275,11 +330,13 @@ function plo_child($dir) {
     $lifted = array();
     foreach (array('penumbra_sched_toggle_summaries', 'penumbra_hl_reads_column', 'penumbra_hl_journal_rules', 'penumbra_sched_journal_screen_order',
                    'penumbra_sched_journal_places', '_snippet_journal_toggles', '_snippet_merge_journal_cols', '_snippet_normalize_toggle_tree',
-                   'penumbra_custom_sort_entry', 'get_custom_sort_comparator') as $fn) {
+                   'penumbra_custom_sort_entry', 'get_custom_sort_comparator',
+                   // (2026-12-19) what get_custom_sort_comparator() calls since pvsweep2 (#38): main.js compareValues()'s twin
+                   'pvsw2_sort_key', 'pvsw2_val_info', 'pvsw2_compare_values', '_penumbra_summary_clean_number') as $fn) {
         $src = plo_lift($runner, $fn);
         if ($src !== null && !function_exists($fn)) { eval($src); $lifted[] = $fn; }
     }
-    $A('P-lifted', count($lifted) === 10, $lifted);
+    $A('P-lifted', count($lifted) === 14, $lifted);
     $col = function ($rows, $name) { return implode(',', array_map(function ($r) use ($name) { return isset($r[$name]) ? (string)$r[$name] : '-'; }, $rows)); };
     $vals = function ($res, $name) {
         $o = array();
@@ -326,7 +383,7 @@ function plo_child($dir) {
     plo_db_reset();
     $f = plo_fields();
     $messy = array(
-        array('key' => 'd1', 'type' => 'lookup', 'label' => 'When', 'options' => array()),   // (2026-11-12) 'date' is a type now: D-*
+        array('key' => 'd1', 'type' => 'multi', 'label' => 'When', 'options' => array()),   // (2026-11-12) 'date' is a type now: D-*; (2026-12-19) 'lookup' too: LK-*
         array('key' => 'REV', 'type' => 'pick', 'label' => 'Clash', 'options' => array()),
         array('key' => '__x', 'type' => 'pick', 'label' => 'Reserved', 'options' => array()),
         array('key' => 'F1', 'type' => 'pick', 'label' => 'Progress', 'oldLabels' => array('Stage'), 'options' => array_merge(
@@ -507,11 +564,159 @@ function plo_child($dir) {
     $A('D-bucket', $bgot === implode(',', $bw), array($ml, $bgot, $bw));
     $many = plo_fields();
     for ($di = 1; $di <= 5; $di++) $many[] = array('key' => 'd' . $di, 'type' => 'date', 'label' => 'Date ' . $di);
-    $many[] = array('key' => 'lk', 'type' => 'lookup', 'label' => 'Who');
+    $many[] = array('key' => 'lk', 'type' => 'multi', 'label' => 'Who');
     plo_db_reset();
     $cres = plo_res(array('journalFields' => $many));
     $A('D-caps', is_array($cres) && isset($cres['fieldNames']) && $cres['fieldNames'] === array('PROGRESS', 'STATUS_2', 'DATE 1', 'DATE 2', 'DATE 3', 'DATE 4'),
         is_array($cres) && isset($cres['fieldNames']) ? $cres['fieldNames'] : 'no resolver');
+
+    // ---- TX: text columns (2026-12-19, TEXT_LOOKUP_SPEC.md part A, 8.2) ------------------------------------------
+    // A field of type 'text': its value is the text as typed, never read as cell markup (journalNoteCellSafe: a word
+    // joiner between the two @ of @@HTML / @@JSON, as a row's notes); its who / when columns are "<LABEL> SET BY" /
+    // "SET ON"; no custom order (its texts sort as text); a renamed column's old name still finds it; four per report.
+    $textDef = array('key' => 'nx', 'type' => 'text', 'label' => 'Next step', 'oldLabels' => array('Todo'));
+    $wj = "\xE2\x81\xA0";
+    plo_db_reset();
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-1', 'FIELD_VALUE' => 'Call the PI', 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18');
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-2', 'FIELD_VALUE' => '@@HTML <img src=x onerror=alert(1)>', 'UPDATED_BY' => 'lee', 'UPDATED_ON' => '2026-12-17');
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-4', 'FIELD_VALUE' => "R\xC3\xA9union \xE2\x80\x94 call the PI", 'UPDATED_BY' => 'pat', 'UPDATED_ON' => '2026-12-16');
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-5', 'FIELD_VALUE' => 'see @@json{"a":1}', 'UPDATED_BY' => 'ann', 'UPDATED_ON' => '2026-12-15');
+    $tres = plo_res(array('journalFields' => array_merge(plo_fields(), array($textDef))));
+    $A('TX-names', is_array($tres) && isset($tres['fieldNames']) && $tres['fieldNames'] === array('PROGRESS', 'STATUS_2', 'NEXT STEP')
+        && array_slice($tres['whoNames'], -3) === array('NEXT STEP', 'NEXT STEP SET BY', 'NEXT STEP SET ON') && !isset($tres['fieldOpts']['NEXT STEP']),
+        is_array($tres) ? array($tres['whoNames'], isset($tres['fieldNames']) ? $tres['fieldNames'] : null, isset($tres['fieldOpts']) ? array_keys($tres['fieldOpts']) : null) : 'no resolver');
+    // (2026-12-20, sweepfix SJ1) ...and HTML-encoded, as query.php hands on every database cell
+    $tWant = 'Call the PI|@' . $wj . '@HTML &lt;img src=x onerror=alert(1)&gt;||R' . "\xC3\xA9" . 'union ' . "\xE2\x80\x94" . ' call the PI|see @' . $wj . '@json{&quot;a&quot;:1}';
+    $tGot = array(); foreach (plo_rows() as $r) { $v = is_array($tres) ? journalExportToggleRowValues($tres, $r) : array(); $tGot[] = array_key_exists('NEXT STEP', $v) ? $v['NEXT STEP'] : '-'; }
+    $A('TX-values', is_array($tres) && implode('|', $tGot) === $tWant
+        && $vals($tres, 'NEXT STEP SET BY') === 'kim,lee,,pat,ann' && $vals($tres, 'NEXT STEP SET ON') === '2026-12-18,2026-12-17,,2026-12-16,2026-12-15',
+        is_array($tres) ? array(implode('|', $tGot), $vals($tres, 'NEXT STEP SET BY'), $vals($tres, 'NEXT STEP SET ON')) : 'no resolver');
+    $A('TX-alias', is_array($tres) && isset($tres['aliasMap']['TODO'], $tres['aliasMap']['TODO SET BY']) && $tres['aliasMap']['TODO'] === 'NEXT STEP'
+        && $tres['aliasMap']['TODO SET BY'] === 'NEXT STEP SET BY' && !isset($tres['aliasMap']['TODO BY']),
+        is_array($tres) ? array_intersect_key($tres['aliasMap'], array('TODO' => 1, 'TODO SET BY' => 1, 'TODO SET ON' => 1, 'TODO BY' => 1)) : 'no resolver');
+    $so = (function_exists('journalExportFieldSortOrders') && is_array($tres)) ? journalExportFieldSortOrders(array(), $tres) : null;
+    $A('TX-noorder', is_array($so) && isset($so['PROGRESS']) && !isset($so['NEXT STEP']), is_array($so) ? array_keys($so) : $so);
+    plo_db_reset();
+    $GLOBALS['DB']['fields'] = array(
+        array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-1', 'FIELD_VALUE' => 'Call the PI', 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18'),
+        array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-2', 'FIELD_VALUE' => 'call the pi', 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18'),
+        array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-4', 'FIELD_VALUE' => 'Email the dean', 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18'),
+        array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-5', 'FIELD_VALUE' => 'Wait for the PI', 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18'));
+    $xres = plo_res(array('journalFields' => array($textDef), 'journalToggles' => null, 'journalToggleWho' => null));
+    $A('TX-alone', is_array($xres) && isset($xres['fieldNames']) && $xres['fieldNames'] === array('NEXT STEP') && $xres['whoNames'] === array('NEXT STEP'),
+        is_array($xres) ? array($xres['whoNames'], isset($xres['fieldNames']) ? $xres['fieldNames'] : null) : 'no resolver');
+    $xq = array('Next step = "Call the PI"' => 'P-1,P-2', 'Next step contains PI' => 'P-1,P-2,P-5', 'Next step = empty' => 'P-3',
+                'Next step != "Call the PI"' => 'P-3,P-4,P-5', 'Todo contains wait' => 'P-5', 'Next step = Done' => '');
+    $xgot = array(); foreach ($xq as $q => $w) $xgot[$q] = is_array($xres) ? $ids($q, $xres) : '-';
+    $A('TX-filter', $xgot === $xq, $xgot);
+    $gb = is_array($xres) ? array(journalExportToggleGroupBy('__JOURNAL_FIELD__nx,TITLE', $xres), journalExportToggleGroupBy('Todo', $xres)) : null;
+    $A('TX-group', is_array($gb) && $gb[0] === 'NEXT STEP,TITLE' && $gb[1] === 'NEXT STEP', $gb);
+    $sc = is_array($tres) ? journalExportMapSortCriteria(array(array('colIdentifier' => '__JOURNAL_FIELD__nx', 'direction' => 'asc'),
+        array('colIdentifier' => '__JOURNAL_BY__nx', 'direction' => 'asc'), array('colIdentifier' => 'Todo', 'direction' => 'desc')), $tres) : null;
+    $A('TX-sort', is_array($sc) && $sc[0]['colIdentifier'] === 'NEXT STEP' && $sc[1]['colIdentifier'] === 'NEXT STEP SET BY' && $sc[2]['colIdentifier'] === 'NEXT STEP',
+        is_array($sc) ? array_map(function ($c) { return $c['colIdentifier']; }, $sc) : null);
+    $sum = (function_exists('penumbra_sched_toggle_summaries') && is_array($tres))
+        ? penumbra_sched_toggle_summaries(array('columnSummaries' => array('__JOURNAL_FIELD__NX' => 'countDistinct', '__JOURNAL_ON__NX' => 'count')), $tres) : null;
+    $A('TX-sum', is_array($sum) && isset($sum['columnSummaries']['NEXT STEP'], $sum['columnSummaries']['NEXT STEP SET ON']) && $sum['columnSummaries']['NEXT STEP'] === 'countDistinct', $sum);
+    $many = plo_fields();
+    for ($ti = 1; $ti <= 5; $ti++) $many[] = array('key' => 't' . $ti, 'type' => 'text', 'label' => 'Text ' . $ti);
+    $many[] = array('key' => 'lk', 'type' => 'multi', 'label' => 'Owner');
+    plo_db_reset();
+    $cres = plo_res(array('journalFields' => $many));
+    $A('TX-caps', is_array($cres) && isset($cres['fieldNames']) && $cres['fieldNames'] === array('PROGRESS', 'STATUS_2', 'TEXT 1', 'TEXT 2', 'TEXT 3', 'TEXT 4'),
+        'four text columns; a type this build does not know is left out: ' . json_encode(is_array($cres) && isset($cres['fieldNames']) ? $cres['fieldNames'] : 'no resolver'));
+    $un = function_exists('journalUnreadNames') ? journalUnreadNames(array('journalToggleWho' => true, 'journalFields' => array($textDef)), array('TITLE'), array('fields')) : null;
+    $A('TX-unread', is_array($un) && isset($un['NEXT STEP'], $un['NEXT STEP SET BY'], $un['NEXT STEP SET ON'], $un['TODO'], $un['TODO SET ON']) && !isset($un['NEXT STEP BY']),
+        'a text column that could not be read: its names, a filter on them is false: ' . json_encode(is_array($un) ? array_keys($un) : $un));
+    // (2026-12-20, sweepfix SJ1) Typed markup comes out HTML-encoded, as query.php hands on a database cell: a scheduled
+    // email's rewrite(), {COLUMN} tokens, lookup() and group Mode read text, never a live link. A search reads it as it reads
+    // the same text in a database column (NOTE, encoded as query.php encodes it).
+    $typed = 'Send <draft v2> to "PI" & R&D'; $link = '<a href="https://evil.example/login">Sign in again</a>';
+    plo_db_reset();
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-1', 'FIELD_VALUE' => $typed, 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18');
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-3', 'FIELD_VALUE' => $link, 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18');
+    $eres = plo_res(array('journalFields' => array_merge(plo_fields(), array($textDef))));
+    $eGot = array(); foreach (plo_rows() as $r) { $v = is_array($eres) ? journalExportToggleRowValues($eres, $r) : array(); $eGot[] = array_key_exists('NEXT STEP', $v) ? $v['NEXT STEP'] : '-'; }
+    $eWant = htmlspecialchars($typed, ENT_QUOTES) . '||' . htmlspecialchars($link, ENT_QUOTES) . '||';
+    $eData = plo_rows();
+    foreach ($eData as $ei => $er) $eData[$ei]['NOTE'] = '';
+    $eData[0]['NOTE'] = htmlspecialchars($typed, ENT_QUOTES); $eData[2]['NOTE'] = htmlspecialchars($link, ENT_QUOTES);
+    $eIds = function ($q) use ($eData, $eres) {
+        $out = is_array($eres) ? php_apply_search_filter($eData, 'standard', $q, null, $eres) : array();
+        return implode(',', array_map(function ($x) { return $x['PROPOSAL ID']; }, is_array($out) ? $out : array()));
+    };
+    $ePar = array(); foreach (array('contains "R&D"', '= "Sign in again"', 'contains evil.example', 'contains PI') as $q) $ePar[$q] = array($eIds('Next step ' . $q), $eIds('Note ' . $q));
+    $eOk = true; foreach ($ePar as $pp) if ($pp[0] !== $pp[1]) $eOk = false;
+    $A('TX-enc', is_array($eres) && implode('|', $eGot) === $eWant && $eOk && $ePar['contains "R&D"'][0] === 'P-1' && $ePar['= "Sign in again"'][0] === 'P-3',
+        array(implode('|', $eGot), $ePar));
+
+    // ---- LK: lookup columns (2026-12-19, TEXT_LOOKUP_SPEC.md part B, 8.2) ---------------------------------------
+    // A field of type 'lookup': its value is a label typed or picked, or the lookup's ID, U+001F, the label picked. The
+    // output's column is the label (the ID is the page's and the history's), never read as cell markup; its who / when
+    // columns are "<LABEL> SET BY" / "SET ON"; no custom order (its labels sort as text); a renamed column's old name still
+    // finds it; a filter reads the label, so two people of one name are one value there; four per report.
+    $lkDef = array('key' => 'rv', 'type' => 'lookup', 'label' => 'Reviewer', 'oldLabels' => array('Owner'),
+                   'source' => "FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID", 'strict' => true);
+    plo_db_reset();
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-1', 'FIELD_VALUE' => "004321\x1FSmith, John", 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18');
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-2', 'FIELD_VALUE' => "009999\x1FSmith, John", 'UPDATED_BY' => 'lee', 'UPDATED_ON' => '2026-12-17');
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-4', 'FIELD_VALUE' => 'Typed by hand', 'UPDATED_BY' => 'pat', 'UPDATED_ON' => '2026-12-16');
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-5', 'FIELD_VALUE' => "X1\x1F@@HTML <img src=x onerror=alert(1)>", 'UPDATED_BY' => 'ann', 'UPDATED_ON' => '2026-12-15');
+    $lres = plo_res(array('journalFields' => array_merge(plo_fields(), array($lkDef))));
+    $A('LK-names', is_array($lres) && isset($lres['fieldNames']) && $lres['fieldNames'] === array('PROGRESS', 'STATUS_2', 'REVIEWER')
+        && array_slice($lres['whoNames'], -3) === array('REVIEWER', 'REVIEWER SET BY', 'REVIEWER SET ON') && !isset($lres['fieldOpts']['REVIEWER']),
+        is_array($lres) ? array($lres['whoNames'], isset($lres['fieldNames']) ? $lres['fieldNames'] : null, isset($lres['fieldOpts']) ? array_keys($lres['fieldOpts']) : null) : 'no resolver');
+    $lWant = 'Smith, John|Smith, John||Typed by hand|@' . $wj . '@HTML &lt;img src=x onerror=alert(1)&gt;';   // (sweepfix SJ1) encoded
+    $lGot = array(); foreach (plo_rows() as $r) { $v = is_array($lres) ? journalExportToggleRowValues($lres, $r) : array(); $lGot[] = array_key_exists('REVIEWER', $v) ? $v['REVIEWER'] : '-'; }
+    $A('LK-values', is_array($lres) && implode('|', $lGot) === $lWant
+        && $vals($lres, 'REVIEWER SET BY') === 'kim,lee,,pat,ann' && $vals($lres, 'REVIEWER SET ON') === '2026-12-18,2026-12-17,,2026-12-16,2026-12-15',
+        is_array($lres) ? array(str_replace("\x1F", '<US>', implode('|', $lGot)), $vals($lres, 'REVIEWER SET BY'), $vals($lres, 'REVIEWER SET ON')) : 'no resolver');
+    $A('LK-alias', is_array($lres) && isset($lres['aliasMap']['OWNER'], $lres['aliasMap']['OWNER SET BY']) && $lres['aliasMap']['OWNER'] === 'REVIEWER'
+        && $lres['aliasMap']['OWNER SET BY'] === 'REVIEWER SET BY' && !isset($lres['aliasMap']['OWNER BY']),
+        is_array($lres) ? array_intersect_key($lres['aliasMap'], array('OWNER' => 1, 'OWNER SET BY' => 1, 'OWNER SET ON' => 1, 'OWNER BY' => 1)) : 'no resolver');
+    $so = (function_exists('journalExportFieldSortOrders') && is_array($lres)) ? journalExportFieldSortOrders(array(), $lres) : null;
+    $A('LK-noorder', is_array($so) && isset($so['PROGRESS']) && !isset($so['REVIEWER']), is_array($so) ? array_keys($so) : $so);
+    plo_db_reset();
+    $GLOBALS['DB']['fields'] = array(
+        array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-1', 'FIELD_VALUE' => "004321\x1FSmith, John", 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18'),
+        array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-2', 'FIELD_VALUE' => "009999\x1FSmith, John", 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18'),
+        array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-4', 'FIELD_VALUE' => 'Doe, Pat', 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18'),
+        array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-5', 'FIELD_VALUE' => "001234\x1FSmith, Jane", 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18'));
+    $yres = plo_res(array('journalFields' => array($lkDef), 'journalToggles' => null, 'journalToggleWho' => null));
+    $A('LK-alone', is_array($yres) && isset($yres['fieldNames']) && $yres['fieldNames'] === array('REVIEWER') && $yres['whoNames'] === array('REVIEWER'),
+        is_array($yres) ? array($yres['whoNames'], isset($yres['fieldNames']) ? $yres['fieldNames'] : null) : 'no resolver');
+    $yq = array('Reviewer = "Smith, John"' => 'P-1,P-2', 'Reviewer contains smith' => 'P-1,P-2,P-5', 'Reviewer = empty' => 'P-3',
+                'Reviewer != "Smith, John"' => 'P-3,P-4,P-5', 'Owner = "Doe, Pat"' => 'P-4', 'Reviewer contains 004321' => '');
+    $ygot = array(); foreach ($yq as $q => $w) $ygot[$q] = is_array($yres) ? $ids($q, $yres) : '-';
+    $A('LK-filter', $ygot === $yq, $ygot);
+    $gb = is_array($yres) ? array(journalExportToggleGroupBy('__JOURNAL_FIELD__rv,TITLE', $yres), journalExportToggleGroupBy('Owner', $yres)) : null;
+    $A('LK-group', is_array($gb) && $gb[0] === 'REVIEWER,TITLE' && $gb[1] === 'REVIEWER', $gb);
+    $sc = is_array($lres) ? journalExportMapSortCriteria(array(array('colIdentifier' => '__JOURNAL_FIELD__rv', 'direction' => 'asc'),
+        array('colIdentifier' => '__JOURNAL_ON__rv', 'direction' => 'asc'), array('colIdentifier' => 'Owner', 'direction' => 'desc')), $lres) : null;
+    $A('LK-sort', is_array($sc) && $sc[0]['colIdentifier'] === 'REVIEWER' && $sc[1]['colIdentifier'] === 'REVIEWER SET ON' && $sc[2]['colIdentifier'] === 'REVIEWER',
+        is_array($sc) ? array_map(function ($c) { return $c['colIdentifier']; }, $sc) : null);
+    $sum = (function_exists('penumbra_sched_toggle_summaries') && is_array($lres))
+        ? penumbra_sched_toggle_summaries(array('columnSummaries' => array('__JOURNAL_FIELD__RV' => 'countDistinct', '__JOURNAL_BY__RV' => 'count')), $lres) : null;
+    $A('LK-sum', is_array($sum) && isset($sum['columnSummaries']['REVIEWER'], $sum['columnSummaries']['REVIEWER SET BY']) && $sum['columnSummaries']['REVIEWER'] === 'countDistinct', $sum);
+    $many = plo_fields();
+    for ($li = 1; $li <= 5; $li++) $many[] = array('key' => 'l' . $li, 'type' => 'lookup', 'label' => 'Lookup ' . $li, 'source' => 'PEOPLE.NAME');
+    $many[] = array('key' => 'mx', 'type' => 'multi', 'label' => 'Several');
+    plo_db_reset();
+    $cres = plo_res(array('journalFields' => $many));
+    $A('LK-caps', is_array($cres) && isset($cres['fieldNames']) && $cres['fieldNames'] === array('PROGRESS', 'STATUS_2', 'LOOKUP 1', 'LOOKUP 2', 'LOOKUP 3', 'LOOKUP 4'),
+        'four lookup columns; a type this build does not know is left out: ' . json_encode(is_array($cres) && isset($cres['fieldNames']) ? $cres['fieldNames'] : 'no resolver'));
+    $un = function_exists('journalUnreadNames') ? journalUnreadNames(array('journalToggleWho' => true, 'journalFields' => array($lkDef)), array('TITLE'), array('fields')) : null;
+    $A('LK-unread', is_array($un) && isset($un['REVIEWER'], $un['REVIEWER SET BY'], $un['REVIEWER SET ON'], $un['OWNER'], $un['OWNER SET ON']) && !isset($un['REVIEWER BY']),
+        'a lookup column that could not be read: its names, a filter on them is false: ' . json_encode(is_array($un) ? array_keys($un) : $un));
+    // (2026-12-20, sweepfix SJ1) a lookup's label comes out encoded, as a text's; the ID stays the page's and the history's
+    plo_db_reset();
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-2', 'FIELD_VALUE' => "X9\x1FO'Brien & <Co>", 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18');
+    $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'rv', 'ROW_KEY' => 'P-4', 'FIELD_VALUE' => 'Typed & "quoted"', 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18');
+    $kres = plo_res(array('journalFields' => array_merge(plo_fields(), array($lkDef))));
+    $kGot = array(); foreach (plo_rows() as $r) { $v = is_array($kres) ? journalExportToggleRowValues($kres, $r) : array(); $kGot[] = array_key_exists('REVIEWER', $v) ? $v['REVIEWER'] : '-'; }
+    $kq = is_array($kres) ? array($ids('Reviewer contains Brien', $kres), $ids('Reviewer contains X9', $kres), $ids('Reviewer contains quoted', $kres)) : null;
+    $A('LK-enc', is_array($kres) && implode('|', $kGot) === '|O&#039;Brien &amp; &lt;Co&gt;||Typed &amp; &quot;quoted&quot;|' && $kq === array('P-2', '', 'P-4'),
+        array(str_replace("\x1F", '<US>', implode('|', $kGot)), $kq));
 
     echo json_encode($R, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 }

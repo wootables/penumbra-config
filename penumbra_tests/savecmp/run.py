@@ -33,6 +33,10 @@
 #   table opened from the console during a comparison (flat and unsorted, unchanged); page ?mode=rqsnapab (Q8) a
 #   ?snapab= boot - its A-vs-B drawn before the report's query ever ran - then a new query: the saved view it armed.
 #
+#   linkhold (2026-12-20, suitefix): since 9cc0e05 (2026-12-19) a ?state= link that carries SQL runs only on the reader's
+#   own click on the card's Run it (a script's click does nothing). run_page gives the R-*-state pages that click as CDP
+#   input (isTrusted) the first time the card shows; a build before linkhold shows none. m-holdrun: a Run it that runs nothing.
+#
 #   py -3 run.py [--stage DIR]       the candidate's js\main.js from DIR, else live
 #   py -3 run.py --control           live js\main.js: red on the checks of each fix it does not hold (NEW_SETS), the rest green
 #   py -3 run.py --mutant NAME | --mutants     edits on the candidate main.js (must turn their asserts red)
@@ -64,6 +68,10 @@ NEW_SETS = [
     ('cmprq', 'function _pnbCmpStashReportGrouping(', ['F8', 'F10', 'Q1', 'Q2', 'Q3', 'Q5', 'Q6', 'Q8']),
 ]
 PAGES = ['grouped', 'flat', 'rqgrouped', 'rqsnapab', 'R-G-saved', 'R-G-state', 'R-F-saved', 'R-F-state']
+# (2026-12-20, suitefix) where a held link's Run it is, and whether a click there reaches it (linkhold)
+HOLD_AT = ('(() => { const e = document.getElementById("pnbLinkHoldRun"); if (!e || !e.getClientRects().length) return null; '
+           'e.scrollIntoView({block: "center", inline: "center", behavior: "instant"}); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, '
+           't = document.elementFromPoint(x, y); return [x, y, !!t && e.contains(t), t ? (t.id || t.tagName) + "." + String(t.className) : null]; })()')
 
 # --- mutants: name -> (edits on the candidate main.js, assert ids that MUST go red, pages to run) ------------------
 MUTANTS = {
@@ -182,6 +190,9 @@ MUTANTS = {
                       "            // new query run during the comparison puts it back with the rest\n"
                       "            layoutChosen: _groupLayoutChosen\n",
                       "            layout: currentGroupLayout   // grplist2\n")], ['Q1'], ['rqgrouped']),
+    # (2026-12-20, suitefix) linkhold: the card's Run it lets the link go but runs nothing - the ?state= pages never load
+    'm-holdrun': ([("            $box.empty();\n            $('#executeQuery').click();\n", "            $box.empty();\n")],
+                  ['R-G-state', 'R-F-state'], ['R-G-state', 'R-F-state']),
 }
 
 args = sys.argv[1:]
@@ -299,9 +310,17 @@ def run_page(path):
         call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s' % (hp, path)})
         t0 = time.time()
+        held = '&mode=state&' in path   # (2026-12-20, suitefix) a ?state= link waits for the reader's own Run it (linkhold)
         while time.time() - t0 < 240:
             time.sleep(0.25)
             try:
+                if held:
+                    at = call('Runtime.evaluate', {'expression': HOLD_AT, 'returnByValue': True}).get('result', {}).get('value')
+                    if at:
+                        held = False
+                        if not at[2]: print('  [%s] a click on Run it lands on %s, which lies over it' % (path.split('&mode=', 1)[1][:24], at[3]), flush=True)
+                        call('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': at[0], 'y': at[1]})
+                        for ty in ('mousePressed', 'mouseReleased'): call('Input.dispatchMouseEvent', {'type': ty, 'x': at[0], 'y': at[1], 'button': 'left', 'clickCount': 1})
                 r = call('Runtime.evaluate', {'expression': 'window.__CFDONE ? JSON.stringify(window.__CFRESULT) : null', 'returnByValue': True})
                 v = r.get('result', {}).get('value')
                 if v: return json.loads(v)
