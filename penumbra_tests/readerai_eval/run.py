@@ -430,9 +430,10 @@ def load_env(args, transport):
     env.lib = args.lib
     env.lib_sha = sha_file(args.lib)
     env.settings = {}
-    env.settings_used = {'model': 'claude-haiku-5-5', 'fallback_model': 'claude-sonnet-5-5', 'effort': 'low', 'fallback_effort': 'medium',
-                         'note': "pnb_rai_settings' defaults: penumbra_config.php's ai_reader_* keys, if any, are not read"}
     env.transport, env.timeout_s, env.variant = transport, args.timeout_s, args.variant
+    http, used = run_phase(env, '-', 'settings', {}, time.monotonic() + 60, [])   # the models and efforts this lib asks for
+    env.settings_used = dict({k: used[k] for k in ('model', 'fallback_model', 'effort', 'fallback_effort')},
+                             note="pnb_rai_settings' defaults: penumbra_config.php's ai_reader_* keys, if any, are not read")
     env.prices = read_json(STATE)['prices']
     return env
 

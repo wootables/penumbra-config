@@ -19,6 +19,9 @@ import pnblift
 HERE = os.path.dirname(os.path.abspath(__file__))
 PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
 SHIB = {'HTTP_SHIB_GIVENNAME': 'Jane', 'HTTP_SHIB_SN': 'Doe', 'HTTP_SHIB_MAIL': 'jdoe@ncsu.edu'}
+# (2026-12-21, sgmem) the hand-written bodies of guard_prep.php the pre-pass is to refuse: too irregular to check
+PREP_REFUSED = ['<select>x<td a=1>y</select>z', '<select><div>x</div></select>y', '<svg><b>x</b></svg>y',
+                '<svg><foreignObject><div>x</div></foreignObject></svg>y', '<template><td>x</td></template>y']
 
 
 def read(p):
@@ -32,8 +35,9 @@ def once(text, old, new):
     return text.replace(old, new)
 
 
-def run(app, m, share=None):
-    """[(name, ok, info)]; m: main.js's text (f_wire); share: share.php's text (a mutant's), else the folder's own"""
+def run(app, m, share=None, guard=None):
+    """[(name, ok, info)]; m: main.js's text (f_wire); share: share.php's text (a mutant's), else the folder's own; guard:
+    share_guard.php's text (a mutant's, 2026-12-21 sgmem), else the folder's own"""
     rows = []
 
     def ok(name, cond, info=None):
@@ -63,7 +67,10 @@ def run(app, m, share=None):
             # (2026-12-20, suitefix) secaudit2 (c71c619): share.php requires share_guard.php beside it (the HTML rebuild,
             # the attachment types, the hourly claim, inside / outside). A build from before it has none, and its share.php
             # does not ask for it.
-            if os.path.isfile(os.path.join(app, 'share_guard.php')):
+            if guard is not None:
+                with open(os.path.join(d, 'share_guard.php'), 'w', encoding='utf-8', newline='') as f:
+                    f.write(guard)
+            elif os.path.isfile(os.path.join(app, 'share_guard.php')):
                 shutil.copy(os.path.join(app, 'share_guard.php'), d)
         n[0] += 1
         rp = os.path.join(d, 'req%d_%d.json' % (n[0], time.time_ns() % 1000000))
@@ -288,7 +295,8 @@ def run(app, m, share=None):
         row = '<tr>' + cell.replace('%d', '1') + '</tr>'
         # (2026-12-20, suitefix) secaudit2: share.php parses the body and rebuilds it, as a browser would. Rows outside a table
         # lose their tags there (so the body would weigh far less than it was posted at), and cost the parser memory that grows
-        # with the square of their number; the page always sends its rows in a table, and so does this test.
+        # with the square of their number (until the pre-pass, 2026-12-21 sgmem: f_stray); the page always sends its rows in a
+        # table, and so does this test.
         tab = lambda n: '<table>' + row * n + '</table>'
         big = [{'filename': 'data.csv', 'content': 'A' * 400000, 'encoding': 'base64'}]
         got = []
@@ -299,6 +307,46 @@ def run(app, m, share=None):
             got.append([n_rows, a['code'], len(a['mails']), b['code'], b['body'].get('message_bytes')])
         ok('size: the most rows the page sends again are taken by share.php, with an attachment and without; 5% more are refused',
            all(g[0] > 100 and g[1] == 200 and g[2] == 1 and g[3] == 413 for g in got) and got[1][0] < got[0][0], got)
+
+    # ---- (2026-12-21, sgmem) table rows outside any table: the clean-up takes memory in step with their number. The parser
+    # (lexbor) grows a text node in place only while nothing was stored after it, and a cell's style is; the tree builder
+    # joins the rows' text across the <tr> and <td> it ignores, so each row copied all the text before it: 5,904 rows
+    # (957 KB) went past the 256M memory_limit, and nothing was sent. share_guard.php's pre-pass puts a <meta> in front of
+    # such text, which the clean-up drops again.
+    def f_stray():
+        row = ('<tr><td style="font-family:Arial,sans-serif;font-size:12px;color:#1f2937;padding:4px 8px;border-bottom:1px solid #e5e7eb">'
+               'Grant 1, Université – $1,204.50</td></tr>')
+        a = request('stray', post=post(sid='tok-stry0001.aaaa', html_content=row * 6000), memory_limit='64M')
+        note(a)
+        body = html(a['mails'][0]) if a['mails'] else ''
+        ok('rows outside a table: 6,000 of them (1 MB) are cleaned and sent under a 64 MB memory_limit, their text joined up as the parser joins it',
+           a['code'] == 200 and len(a['mails']) == 1 and not a.get('fatal') and ('Grant 1, Université – $1,204.50' * 6000) in body,
+           [a['code'], a.get('fatal'), 'peak %.1f MB' % ((a.get('peak') or 0) / 1048576), len(body), a.get('raw', '')[:300]])
+
+    # ---- (2026-12-21, sgmem) the pre-pass changes nothing a body comes to (guard_prep.php): hand-written bodies and 1,500
+    # random ones of fragments, with it on every body and without it, and full-size ones through the guard as it is
+    def f_prep():
+        g = guard
+        if g is None:
+            g = read(os.path.join(app, 'share_guard.php')) if os.path.isfile(os.path.join(app, 'share_guard.php')) else ''
+        d = os.path.join(work, 'prep')
+        os.makedirs(d, exist_ok=True)
+        gp = os.path.join(d, 'share_guard.php')
+        with open(gp, 'w', encoding='utf-8', newline='') as f:
+            f.write(g)
+        r = subprocess.run([PHP, '-n', '-d', 'memory_limit=512M', os.path.join(HERE, 'guard_prep.php'), gp, '1', '1500'], capture_output=True, timeout=300)
+        err = r.stderr.decode('utf-8', 'replace').strip()
+        try:
+            a = json.loads(r.stdout.decode('utf-8', 'replace').strip().splitlines()[-1])
+        except Exception:
+            a = {'error': (r.stdout.decode('utf-8', 'replace') + err)[:600]}
+        good = not a.get('error') and not err
+        ok('the pre-pass: %s bodies (%s hand-written, %s random, %s full-size, %s KB) come out byte for byte as without it'
+           % (a.get('hand', 0) + a.get('random', 0) + a.get('big', 0), a.get('hand'), a.get('random'), a.get('big'), (a.get('bytes') or 0) // 1024),
+           good and a.get('hand', 0) >= 90 and a.get('random') == 1500 and a.get('big', 0) >= 7 and not a.get('differ'), a.get('error') or err or a.get('differ'))
+        ok('the pre-pass: ...it refuses only a <template>, and an <svg> or <select> it cannot read through (five hand-written; random ones only with those)',
+           good and sorted(a.get('refused') or []) == sorted(PREP_REFUSED), a.get('refused'))
+        ok('the pre-pass: ...and sets text apart in a quarter of them or more', good and a.get('changed', 0) * 4 >= a.get('hand', 0) + a.get('random', 0), a.get('changed'))
 
     # ---- old claims go
     def f_sweep():
@@ -316,7 +364,7 @@ def run(app, m, share=None):
         ok('claims more than two days old go, younger ones stay', not os.path.exists(old) and os.path.exists(young), i)
 
     try:
-        flows = [f_once, f_state, f_race, f_refused, f_from, f_quota, f_inside, f_without, f_split, f_wire, f_sweep]
+        flows = [f_once, f_state, f_race, f_refused, f_from, f_quota, f_inside, f_without, f_split, f_wire, f_stray, f_prep, f_sweep]
         with concurrent.futures.ThreadPoolExecutor(4) as ex:
             for fu, f in [(ex.submit(f), f) for f in flows]:
                 try:

@@ -184,7 +184,10 @@ $liftFile = sys_get_temp_dir() . '/pnb_restore_lift_' . getmypid() . '.php';
 $liftOpt = pnb_lift($SRC_DB, array('penumbraSavedSqlMode', 'penumbraSavedSqlOwnSqlBlocked', 'penumbraStateIsEncrypted', 'penumbraSystemShortIds',
     'penumbraToolShortIds', 'penumbraToolPages',
     // (2026-12-19, TEXT_LOOKUP_SPEC.md 7.2) the rule's half for Lookup columns, both restore branches call it
-    'penumbraSavedSqlLookupBlocked', 'penumbraSavedSqlLookupMessage', 'penumbraSavedSqlLookupLog'));
+    'penumbraSavedSqlLookupBlocked', 'penumbraSavedSqlLookupMessage', 'penumbraSavedSqlLookupLog',
+    // (2026-12-21, lookfix) the extractor reads autofill= targets through the shared reader (it reads the tags through
+    // report_auth.php's parse, lifted below)
+    'penumbraAutofillTargetTables'));
 // ...which reads a Lookup's source with report_auth.php's parse and prompt-cover rule (it would require_once the file
 // from __DIR__, the temp folder here): lifted beside it when the app has them
 $SRC_AUTH = $APP . '/report_auth.php';

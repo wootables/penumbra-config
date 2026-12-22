@@ -119,6 +119,20 @@ ok('P-chips', substr_count($cs[0], 'border-radius:9px;') === 2 && strpos($cs[0],
     && strpos($cs[0], 'background-color:' . $th['alt'] . ';color:' . $th['text'] . ';">Palmtag') !== false, substr($cs[0], 0, 900));
 ok('P-chipsHtmlKept', substr_count($cs[1], 'border-radius:9px;') === 0 && strpos($cs[1], '<a href="#">Kumar, Ravi;Okafor, Ada</a>') !== false);
 ok('P-chipsOther', substr_count($cs[4], 'border-radius:9px;') === 1 && strpos($cs[4], '>Byrne, Cara|Tanaka, Yui</span>') !== false);   // dsemi: a pipe is not its delimiter - one value, one chip (the screen's oneValue)
+// (2026-12-21, sumdec) a list's chips from the cell as query.php hands it (htmlspecialchars()-encoded), its value as the
+// runner makes it (formatCellContent: decoded once, escaped once): the card's split, js chipParts() on the shown text -
+// "budget <50k, wait>" is two chips, its text kept (the grouping's split took "<50k, wait>" off as a tag and left
+// "budget"); the text "AT&amp;T" is decoded once (AT&amp;T, not AT&T), a repeated value counted once
+$encRows = array(array('ID' => 'E-1', 'TAGS' => 'budget <50k, wait>'), array('ID' => 'E-2', 'TAGS' => 'AT&amp;T, R&D,R&D'));
+foreach ($encRows as &$er) foreach ($er as $k => $v) $er[$k] = htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+unset($er);
+$encFn = function ($row, $idx, $cols) { $o = array('row' => array(), 'cells' => array()); foreach ($cols as $c) { if (!array_key_exists($c, $row)) continue; $raw = $row[$c];
+    $o['cells'][strtoupper($c)] = array('raw' => $raw, 'html' => htmlspecialchars(html_entity_decode($raw, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8'), 'css' => array()); } return $o; };
+$encCfg = penumbra_cards_email_cfg($st(array('open' => 1, 'sent' => array('title' => 'ID', 'fields' => array('TAGS'), 'lists' => array('TAGS' => 'dcomma')))));
+$ecs = $cards(penumbra_cards_email_html($encRows, false, $encCfg, 'theme-default', $encFn, 0)['html']);
+$chipsIn = function ($c) { preg_match_all('#border-radius:9px;[^"]*">(.*?)</span>#s', (string)$c, $m); return $m[1]; };
+ok('P-chipsText', count($ecs) === 2 && $chipsIn($ecs[0]) === array('budget &lt;50k', 'wait&gt;'), json_encode($ecs ? $chipsIn($ecs[0]) : $ecs));
+ok('P-chipsOnce', count($ecs) === 2 && $chipsIn($ecs[1]) === array('AT&amp;amp;T', 'R&amp;D'), json_encode(count($ecs) > 1 ? $chipsIn($ecs[1]) : $ecs));
 ok('P-hiddenLeftOff', strpos($h, 'GONE') === false);
 ok('P-labels', strpos($cs[0], 'white-space:nowrap;">PEOPLE</td>') !== false && strpos($cs[0], '>NOTE</td>') !== false && strpos($cs[1], '>NOTE</td>') === false);
 ok('P-rowCss', strpos($h, 'font-family:Verdana,sans-serif;background-color:#fff3e0;">') !== false);

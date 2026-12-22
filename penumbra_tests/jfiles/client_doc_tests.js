@@ -342,9 +342,13 @@ function runVersion() {
     pickFile($f.find('.jf-nv-file')[0], new File(['x'], 'tool.exe'));
     $f = item(1).find('.jf-nvform');
     ok('H-bad-type', /"tool\.exe" is not a type a note can carry/.test($f.find('.jf-err').text()) && $f.find('.jf-nv-go').prop('disabled') && $f.find('.journal-doc-date').val() === '2026-11-30', $f.find('.jf-err').text());
-    pickFile($f.find('.jf-nv-file')[0], new File([new Uint8Array(25 * 1048576 + 1)], 'huge.pdf'));
+    // (jfbig) a version over 25 MB is taken (sent in pieces); over 100 MB, refused
+    pickFile($f.find('.jf-nv-file')[0], new File([new Uint8Array(25 * 1048576 + 1)], 'big.pdf'));
     $f = item(1).find('.jf-nvform');
-    ok('H-too-big', /"huge\.pdf" is too large \(max 25 MB\)/.test($f.find('.jf-err').text()), $f.find('.jf-err').text());
+    ok('H-over-25-taken', $f.find('.jf-err').text() === '', $f.find('.jf-err').text());
+    pickFile($f.find('.jf-nv-file')[0], new File([new Uint8Array(100 * 1048576 + 1)], 'huge.pdf'));
+    $f = item(1).find('.jf-nvform');
+    ok('H-too-big', /"huge\.pdf" is too large \(max 100 MB\)/.test($f.find('.jf-err').text()), $f.find('.jf-err').text());
     pickFile($f.find('.jf-nv-file')[0], new File([], 'empty.pdf'));
     $f = item(1).find('.jf-nvform');
     ok('H-empty', /"empty\.pdf" is empty/.test($f.find('.jf-err').text()));
@@ -553,11 +557,24 @@ function runMisc() {
     ok('K-tab-none', filesTabWanted() === false);
     return Promise.resolve();
 }
+// (2026-12-21, jfbig) sendWithFile hands a request with its file to main.js's journalSend (a file over 25 MB goes in
+// pieces first), as it is; with a main.js of before the deploy (none), the request goes as it always went
+function runSend() {
+    var was = P.journalSend, got = null, opts = { url: API, data: 'D' }, up = { xhr: function () { }, bind: function (j) { T.bound = j; return j; } };
+    P.journalSend = function (o, f, u) { got = [o, f, u]; return 'R'; };
+    var r = sendWithFile(opts, 'F', up);
+    ok('S-send-through', r === 'R' && !!got && got[0] === opts && got[1] === 'F' && got[2] === up && !opts.xhr, JSON.stringify(got));
+    P.journalSend = null; T.ajax = []; T.bound = null; T.reply = null;
+    var o2 = { url: API, data: 'D2' }, r2 = sendWithFile(o2, 'F', up);
+    ok('S-send-old-main', T.ajax.length === 1 && T.ajax[0].o === o2 && o2.xhr === up.xhr && T.bound === r2, String(T.ajax.length));
+    P.journalSend = was;
+    return wait(5);
+}
 function finish() {
     var el = document.getElementById('out');
     el.textContent = OUT.join('\n') + '\nTOTAL pass=' + NPASS + ' fail=' + NFAIL;
 }
 window.addEventListener('error', function (e) { ok('E-page-error', false, e.message + ' @' + e.lineno); });
 window.addEventListener('unhandledrejection', function (e) { ok('E-unhandled', false, String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
-runDoc().then(runList).then(runDetails).then(runVersion).then(runSettings).then(runMisc)
+runDoc().then(runList).then(runDetails).then(runVersion).then(runSettings).then(runMisc).then(runSend)
     .catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);

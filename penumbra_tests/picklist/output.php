@@ -22,6 +22,7 @@
 // D-* date columns (2026-11-12, DATE_SPEC.md)   TX-* text columns (2026-12-19, TEXT_LOOKUP_SPEC.md part A)
 // LK-* lookup columns (2026-12-19, TEXT_LOOKUP_SPEC.md part B); TX-enc / LK-enc (2026-12-20, sweepfix SJ1): their values
 //      HTML-encoded in server rows, as every database cell
+// PK-* / NT-* (2026-12-20, sibenc): SJ1's siblings - a pick list's label (and the list's order) and a row's notes encoded too
 // =============================================================================
 error_reporting(E_ALL);
 
@@ -100,8 +101,8 @@ $MUTANTS = array(
                            array('R-alone', 'S-sort-alone', 'S-group-alone', 'F-alone', 'H-sum-alone', 'H-snipcols', 'H-sniptree', 'D-alone', 'D-filter', 'D-group', 'D-bucket', 'TX-alone', 'TX-filter', 'TX-group', 'LK-alone', 'LK-filter', 'LK-group')),
     'alone-ret'   => array('journal_export.php', 'if (empty($colMeta) && empty($whoMeta) && $notesSearch === null) return null;', 'if (empty($colMeta) && $notesSearch === null) return null;',
                            array('R-alone', 'S-sort-alone', 'S-group-alone', 'F-alone', 'H-sum-alone', 'H-snipcols', 'H-sniptree', 'D-alone', 'D-filter', 'D-group', 'D-bucket', 'TX-alone', 'TX-filter', 'TX-group', 'LK-alone', 'LK-filter', 'LK-group')),
-    'label'       => array('journal_export.php', 'if ($fo[\'id\'] === $fv) { $flbl = $fo[\'label\']; break; }', 'if (false) { $flbl = $fo[\'label\']; break; }',
-                           array('R-values', 'R-alone', 'X-columns', 'F-label', 'F-old', 'F-old-not', 'F-current-wins', 'F-oldname', 'F-retired', 'F-alone', 'F-grouped', 'F-other')),
+    'label'       => array('journal_export.php', 'if ($fo[\'id\'] === $fv) { $flbl = htmlspecialchars(journalNoteCellSafe($fo[\'label\']), ENT_QUOTES | ENT_SUBSTITUTE, \'UTF-8\'); break; }', 'if (false) { $flbl = $fo[\'label\']; break; }',   // (sibenc) re-anchored
+                           array('R-values', 'R-alone', 'X-columns', 'F-label', 'F-old', 'F-old-not', 'F-current-wins', 'F-oldname', 'F-retired', 'F-alone', 'F-grouped', 'F-other', 'PK-enc', 'PK-order', 'PK-own')),
     'unknown'     => array('journal_export.php', '$flbl = \'(unknown option)\';', '$flbl = $fv;',
                            array('R-values', 'R-alone', 'X-columns')),
     'parked'      => array('journal_export.php', "                if (defined('JOURNAL_PARK_OPEN') && strpos(\$rk, JOURNAL_PARK_OPEN) === 0) continue;   // filed under another key\n                if (\$fieldDefs", "                if (\$fieldDefs",   // (2026-11-12) the date branch follows it now
@@ -117,9 +118,29 @@ $MUTANTS = array(
     'alias'       => array('journal_export.php', 'foreach ($fd[\'oldLabels\'] as $fol) {', 'foreach (array() as $fol) {',
                            array('R-alias', 'S-sort', 'S-group', 'F-oldname', 'H-snipcols', 'H-sniptree', 'D-alias', 'D-filter', 'D-group', 'TX-alias', 'TX-filter', 'TX-group', 'TX-sort', 'LK-alias', 'LK-filter', 'LK-group', 'LK-sort')),
     'order'       => array('journal_export.php', "'order' => array_merge(\$fLive, \$fRet)", "'order' => array_merge(\$fRet, \$fLive)",
-                           array('R-clean', 'S-orders', 'S-orders-sort')),
-    'orders-own'  => array('journal_export.php', 'if (isset($have[$own])) { $out[$name] = $out[$have[$own]]; continue; }', '',
-                           array('S-orders-own')),
+                           array('R-clean', 'S-orders', 'S-orders-sort', 'PK-order')),
+    'orders-own'  => array('journal_export.php', 'if (isset($have[$own])) { $out[$name] = $fEncOrd($out[$have[$own]]); continue; }', '',   // (sibenc) re-anchored
+                           array('S-orders-own', 'PK-own')),
+    // (2026-12-20, sibenc) SJ1's siblings: a pick list's label, the list's order, the report's own order, a row's notes
+    'p-enc'       => array('journal_export.php', "{ \$flbl = htmlspecialchars(journalNoteCellSafe(\$fo['label']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); break; }", "{ \$flbl = journalNoteCellSafe(\$fo['label']); break; }",
+                           array('PK-enc', 'PK-order', 'PK-own')),
+    'p-safe'      => array('journal_export.php', "{ \$flbl = htmlspecialchars(journalNoteCellSafe(\$fo['label']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); break; }", "{ \$flbl = htmlspecialchars(\$fo['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); break; }",
+                           array('PK-enc', 'PK-order')),
+    'p-order'     => array('journal_export.php', "if (\$fo['retired']) \$fRet[] = \$fEnc; else \$fLive[] = \$fEnc;", "if (\$fo['retired']) \$fRet[] = \$fo['label']; else \$fLive[] = \$fo['label'];",
+                           array('PK-order')),
+    'p-own'       => array('journal_export.php', '$out[$name] = $fEncOrd($out[$have[$own]]);', '$out[$name] = $out[$have[$own]];',
+                           array('PK-own')),
+    'p-cmp'       => array('journal_export.php', "\$k = strtolower(trim(html_entity_decode((string)\$v, ENT_QUOTES | ENT_HTML5, 'UTF-8')));", "\$k = strtolower(trim((string)\$v));",
+                           array('PK-order')),   // the API's flat sort hands it decoded text
+    'p-old'       => array('journal_export.php', "if (!isset(\$fOldMap[\$fu])) \$fOldMap[\$fu] = \$fo['label'];", "if (!isset(\$fOldMap[\$fu])) \$fOldMap[\$fu] = htmlspecialchars(\$fo['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+                           array('PK-enc')),   // the labels a typed value is matched against stay as typed
+    'n-enc'       => array('journal_export.php', "\$out[\$resolver['notesName']] = isset(\$resolver['notesMap'][\$rk]) ? htmlspecialchars((string)\$resolver['notesMap'][\$rk], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '';",
+                           "\$out[\$resolver['notesName']] = isset(\$resolver['notesMap'][\$rk]) ? (string)\$resolver['notesMap'][\$rk] : '';",
+                           array('NT-enc', 'NT-shared')),
+    'n-search'    => array('journal_export.php', "\$notesMap[(string)\$rk] = journalNoteCellSafe(journalNotesFlatten(\$list));", "\$notesMap[(string)\$rk] = htmlspecialchars(journalNoteCellSafe(journalNotesFlatten(\$list)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+                           array('NT-enc')),   // encoded where a search reads it: "Notes contains R&D" finds nothing
+    'n-shsearch'  => array('journal_export.php', "\$notesMap[(string)\$rk] = journalNoteCellSafe(journalSharedNoteText(\$list));", "\$notesMap[(string)\$rk] = htmlspecialchars(journalNoteCellSafe(journalSharedNoteText(\$list)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+                           array('NT-shared')),
     'sort-map'    => array('journal_export.php', "            foreach (\$resolver['whoMeta'] as \$wm) \$map[strtoupper((\$wm['kind'] === 'field' ? '__JOURNAL_FIELD__' : (\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__')) . \$wm['key'])] = (string)\$wm['name'];",
                            "            foreach (\$resolver['whoMeta'] as \$wm) \$map[strtoupper((\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__') . \$wm['key'])] = (string)\$wm['name'];",
                            array('S-sort', 'S-sort-alone', 'TX-sort', 'LK-sort')),
@@ -130,7 +151,7 @@ $MUTANTS = array(
     'group-gate'  => array('journal_export.php', 'if (!is_array($resolver) || (empty($resolver[\'colMeta\']) && empty($resolver[\'whoMeta\'])) || !is_string($groupBy)) return $groupBy;', 'if (!is_array($resolver) || empty($resolver[\'colMeta\']) || !is_string($groupBy)) return $groupBy;',
                            array('S-group-alone', 'D-group', 'TX-group', 'LK-group')),
     'opt-call'    => array('penumbra_search.php', "    \$parsedQuery = _journal_field_option_conditions(\$parsedQuery, \$toggleResolver);\n", '',
-                           array('F-old', 'F-old-not', 'F-oldname', 'F-alone', 'F-grouped')),
+                           array('F-old', 'F-old-not', 'F-oldname', 'F-alone', 'F-grouped', 'PK-enc')),   // (sibenc) PK-enc types an old label
     'opt-cur'     => array('penumbra_search.php', "isset(\$fo['cur'][\$want]) || ", '',
                            array('F-current-wins')),
     'opt-ops'     => array('penumbra_search.php', "        if (!in_array(\$op, array('=', '==', '!=', '<>', \"\\xE2\\x89\\xA0\"), true)) continue;\n        \$bare", "        \$bare",
@@ -163,7 +184,8 @@ $CONTROL_RED = array('R-names', 'R-values', 'R-parked', 'R-nowho', 'R-alone', 'R
     'H-sum', 'H-sum-alone', 'H-hl', 'H-order', 'H-places', 'H-places-hidden', 'H-snipcols', 'H-sniptree', 'H-wired',
     'D-names', 'D-values', 'D-alias', 'D-noorder', 'D-alone', 'D-filter', 'D-caps', 'D-group', 'D-bucket',   // (2026-11-12) the build before pick lists reads no date column either
     'TX-names', 'TX-values', 'TX-alias', 'TX-noorder', 'TX-alone', 'TX-filter', 'TX-group', 'TX-sort', 'TX-sum', 'TX-caps', 'TX-unread', 'TX-enc',   // (2026-12-19) nor a text column
-    'LK-names', 'LK-values', 'LK-alias', 'LK-noorder', 'LK-alone', 'LK-filter', 'LK-group', 'LK-sort', 'LK-sum', 'LK-caps', 'LK-unread', 'LK-enc');   // nor a lookup column
+    'LK-names', 'LK-values', 'LK-alias', 'LK-noorder', 'LK-alone', 'LK-filter', 'LK-group', 'LK-sort', 'LK-sum', 'LK-caps', 'LK-unread', 'LK-enc',   // nor a lookup column
+    'PK-enc', 'PK-order', 'PK-own', 'NT-enc', 'NT-shared');   // (2026-12-20, sibenc) nor an encoded pick label or note
 // ...every "as before" assert (R-toggles, R-alone-nokey, R-none, R-noquery, R-readfail, X-snapshot, X-strip, F-regex,
 // F-contains, F-bare, F-clean) PASSES on the old build.
 
@@ -175,7 +197,8 @@ $EXPECT = array('P-loaded', 'P-lifted',
     'H-sum', 'H-sum-alone', 'H-hl', 'H-order', 'H-places', 'H-places-hidden', 'H-snipcols', 'H-sniptree', 'H-wired',
     'D-names', 'D-values', 'D-alias', 'D-noorder', 'D-alone', 'D-filter', 'D-caps', 'D-group', 'D-bucket',   // (2026-11-12) date columns
     'TX-names', 'TX-values', 'TX-alias', 'TX-noorder', 'TX-alone', 'TX-filter', 'TX-group', 'TX-sort', 'TX-sum', 'TX-caps', 'TX-unread', 'TX-enc',   // (2026-12-19) text columns
-    'LK-names', 'LK-values', 'LK-alias', 'LK-noorder', 'LK-alone', 'LK-filter', 'LK-group', 'LK-sort', 'LK-sum', 'LK-caps', 'LK-unread', 'LK-enc');   // (2026-12-19) lookup columns
+    'LK-names', 'LK-values', 'LK-alias', 'LK-noorder', 'LK-alone', 'LK-filter', 'LK-group', 'LK-sort', 'LK-sum', 'LK-caps', 'LK-unread', 'LK-enc',   // (2026-12-19) lookup columns
+    'PK-enc', 'PK-order', 'PK-own', 'NT-enc', 'NT-shared');   // (2026-12-20, sibenc) a pick label and a row's notes encoded
 
 function plo_files($app, $APP) {
     $files = array();
@@ -258,13 +281,15 @@ function queryViaOci8($sql, $binds = array()) {
         return $GLOBALS['DB']['fields'];
     }
     if (strpos($sql, 'STATE = 1') !== false) return $GLOBALS['DB']['marks'];
+    // (2026-12-20, sibenc) row notes: a check's own (NT-*), else none
+    if (stripos($sql, 'NOTE_TEXT') !== false && stripos($sql, 'FROM PENUMBRA_JOURNAL') !== false) return $GLOBALS['DB']['notes'];
     if (stripos($sql, 'FROM PENUMBRA_JOURNAL') !== false) return array();   // row notes: none
     return array();
 }
 function plo_db_reset() {
     $park = defined('JOURNAL_PARK_OPEN') ? JOURNAL_PARK_OPEN : "\xE2\x90\x82";
     $GLOBALS['Q'] = array();
-    $GLOBALS['DB'] = array('fieldFail' => null,
+    $GLOBALS['DB'] = array('fieldFail' => null, 'notes' => array(),
         'marks' => array(array('TOGGLE_KEY' => 'rev', 'ROW_KEY' => 'P-1', 'UPDATED_BY' => 'ann', 'UPDATED_ON' => '2026-11-09')),
         'fields' => array(
             array('TOGGLE_KEY' => 'f1', 'ROW_KEY' => 'P-1', 'FIELD_VALUE' => 'o2', 'UPDATED_BY' => 'jdoe', 'UPDATED_ON' => '2026-11-10'),
@@ -717,6 +742,101 @@ function plo_child($dir) {
     $kq = is_array($kres) ? array($ids('Reviewer contains Brien', $kres), $ids('Reviewer contains X9', $kres), $ids('Reviewer contains quoted', $kres)) : null;
     $A('LK-enc', is_array($kres) && implode('|', $kGot) === '|O&#039;Brien &amp; &lt;Co&gt;||Typed &amp; &quot;quoted&quot;|' && $kq === array('P-2', '', 'P-4'),
         array(str_replace("\x1F", '<US>', implode('|', $kGot)), $kq));
+
+    // ---- PK / NT: SJ1's siblings (2026-12-20, sibenc) -------------------------------------------------------------------
+    // A pick list's option label and a row's notes went into server rows as typed while a text and a lookup label (SJ1) and
+    // every database cell (query.php) go encoded: a label's or a note's <b> or link was live markup in a scheduled email's
+    // rewrite(), {COLUMN} token, Custom Code lookup() or group Mode of. Now the same: htmlspecialchars after
+    // journalNoteCellSafe. The list's order is encoded alike (the sorts compare it with the rows' values as they are); an
+    // option's old labels and its labels now stay as typed (a filter's value is typed, and the search decodes a cell first).
+    $pkDef = array('key' => 'sg', 'type' => 'pick', 'label' => 'Sign off', 'options' => array(
+        array('id' => 'o1', 'label' => 'R&D review', 'oldLabels' => array('R&D')),
+        array('id' => 'o2', 'label' => "PI's <b>OK</b>"),
+        array('id' => 'o3', 'label' => '@@HTML <img src=x onerror=alert(1)>'),
+        array('id' => 'o4', 'label' => '"Final" <a href="https://evil.example/">sign</a>', 'retired' => true)));
+    $pkEnc = array('R&amp;D review', 'PI&#039;s &lt;b&gt;OK&lt;/b&gt;', '@' . $wj . '@HTML &lt;img src=x onerror=alert(1)&gt;',
+                   '&quot;Final&quot; &lt;a href=&quot;https://evil.example/&quot;&gt;sign&lt;/a&gt;');   // the list's order: o4 retired, last
+    plo_db_reset();
+    foreach (array('P-1' => 'o1', 'P-2' => 'o2', 'P-3' => 'o3', 'P-5' => 'o4') as $prk => $pov) {
+        $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'sg', 'ROW_KEY' => $prk, 'FIELD_VALUE' => $pov, 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18');
+    }
+    $pres = plo_res(array('journalFields' => array_merge(plo_fields(), array($pkDef))));
+    $pGot = array(); foreach (plo_rows() as $r) { $v = is_array($pres) ? journalExportToggleRowValues($pres, $r) : array(); $pGot[] = array_key_exists('SIGN OFF', $v) ? $v['SIGN OFF'] : '-'; }
+    $pWant = array($pkEnc[0], $pkEnc[1], $pkEnc[2], '', $pkEnc[3]);
+    // the same labels in a database column (LABEL), as query.php encodes a cell: a filter reads both alike
+    $pData = plo_rows();
+    foreach (array('R&D review', "PI's <b>OK</b>", '', '', '"Final" <a href="https://evil.example/">sign</a>') as $pi => $pl) $pData[$pi]['LABEL'] = htmlspecialchars($pl, ENT_QUOTES);
+    $pIds = function ($q) use ($pData, $pres) {
+        $out = is_array($pres) ? php_apply_search_filter($pData, 'standard', $q, null, $pres) : array();
+        return implode(',', array_map(function ($x) { return $x['PROPOSAL ID']; }, is_array($out) ? $out : array()));
+    };
+    $pPar = array(); foreach (array('contains "R&D"', 'contains OK', 'contains Final', 'contains evil.example', 'contains onerror') as $q) $pPar[$q] = array($pIds('Sign off ' . $q), $pIds('Label ' . $q));
+    $pOk = true; foreach ($pPar as $pp) if ($pp[0] !== $pp[1]) $pOk = false;
+    $pOld = array($pIds('Sign off = "R&D review"'), $pIds('Sign off = "R&D"'), $pIds('Sign off != "R&D"'));   // the label now; an old label; not it
+    $A('PK-enc', is_array($pres) && $pGot === $pWant && $pOk && $pPar['contains "R&D"'][0] === 'P-1' && $pPar['contains Final'][0] === 'P-5'
+        && $pOld === array('P-1', 'P-1', 'P-2,P-3,P-4,P-5'),
+        array(implode('|', $pGot), $pPar, $pOld));
+    // the order: the rows' own values, sorted by the scheduler's comparator (get_custom_sort_comparator) and the API's
+    // (journalExportFieldOrderCmp): the list's labels in its order, then a row without one
+    $pso = (function_exists('journalExportFieldSortOrders') && is_array($pres)) ? journalExportFieldSortOrders(array(), $pres) : null;
+    $pShuf = array($pGot[4], $pGot[3], $pGot[2], $pGot[0], $pGot[1]);
+    $pS1 = $pShuf; $pC1 = (is_array($pso) && function_exists('get_custom_sort_comparator')) ? get_custom_sort_comparator($pso, 'Sign off') : null; if ($pC1) usort($pS1, $pC1);
+    $pS2 = $pShuf; $pC2 = (is_array($pres) && function_exists('journalExportFieldOrderCmp')) ? journalExportFieldOrderCmp(array(), $pres, 'SIGN OFF') : null; if ($pC2) usort($pS2, $pC2);
+    $pSorted = array_merge($pkEnc, array(''));
+    // ...and index.php's flat sort hands the API's comparator the text the page shows (penumbraApiSortText: decoded), its
+    // grouping a band's label as the rows carry it (encoded, $pS2)
+    $pDec = function ($v) { return trim(html_entity_decode((string)$v, ENT_QUOTES | ENT_HTML5, 'UTF-8')); };
+    $pS4 = array_map($pDec, $pShuf); if ($pC2) usort($pS4, $pC2);
+    $A('PK-order', is_array($pso) && isset($pso['SIGN OFF']['values']) && $pso['SIGN OFF']['values'] === $pkEnc && $pC1 && $pC2 && $pS1 === $pSorted && $pS2 === $pSorted
+        && $pS4 === array_map($pDec, $pSorted),
+        array(is_array($pso) && isset($pso['SIGN OFF']) ? $pso['SIGN OFF'] : null, $pS1, $pS2, $pS4));
+    // the report's own order for the column, saved under its page name as the page shows the labels (typed): encoded too
+    $pOwn = array('__JOURNAL_FIELD__SG' => array('values' => array('"Final" <a href="https://evil.example/">sign</a>', "PI's <b>OK</b>")));
+    $pso2 = (function_exists('journalExportFieldSortOrders') && is_array($pres)) ? journalExportFieldSortOrders($pOwn, $pres) : null;
+    $pS3 = $pShuf; $pC3 = (is_array($pso2) && function_exists('get_custom_sort_comparator')) ? get_custom_sort_comparator($pso2, 'SIGN OFF') : null; if ($pC3) usort($pS3, $pC3);
+    $A('PK-own', is_array($pso2) && isset($pso2['SIGN OFF']['values']) && $pso2['SIGN OFF']['values'] === array($pkEnc[3], $pkEnc[1]) && $pC3
+        && array_slice($pS3, 0, 2) === array($pkEnc[3], $pkEnc[1]),
+        array(is_array($pso2) && isset($pso2['SIGN OFF']) ? $pso2['SIGN OFF'] : null, $pS3));
+    // A row's notes (the Notes column: "Include notes in downloads and emails"), a thread flattened one note a line: encoded
+    // as a database cell, its line breaks kept (the email and PDF tables print one note a line). A notes search reads the
+    // notes as typed, as the page reads its own, and answers as before: a typed "&amp;" is found as typed, a link's address
+    // as written (it never reads them through the decoding a database cell takes).
+    $ntNotes = array(
+        array('ID' => '11', 'ROW_KEY' => 'P-1', 'NOTE_TEXT' => "Budget <50k, wait for sponsor>\nthen R&D", 'CREATED_BY' => 'kim', 'AUTHOR_NAME' => "Kim O'Neil",
+              'PARENT_ID' => null, 'ATTACH_NAME' => 'q&a.pdf', 'CREATED_AT' => '2026-12-18 09:00:00'),
+        array('ID' => '12', 'ROW_KEY' => 'P-1', 'NOTE_TEXT' => 'Use &amp; as typed', 'CREATED_BY' => 'lee', 'AUTHOR_NAME' => 'Lee',
+              'PARENT_ID' => '11', 'ATTACH_NAME' => null, 'CREATED_AT' => '2026-12-19 10:00:00'),
+        array('ID' => '13', 'ROW_KEY' => 'P-3', 'NOTE_TEXT' => '@@HTML <a href="https://evil.example/login">Sign in again</a>', 'CREATED_BY' => 'pat', 'AUTHOR_NAME' => '',
+              'PARENT_ID' => null, 'ATTACH_NAME' => null, 'CREATED_AT' => '2026-12-17 08:00:00'));
+    $ntP1 = '2026-12-18 Kim O&#039;Neil: Budget &lt;50k, wait for sponsor&gt; then R&amp;D [file: q&amp;a.pdf]' . "\n  \xE2\x86\xB3 " . '2026-12-19 Lee: Use &amp;amp; as typed';
+    $ntP3 = '2026-12-17 pat: @' . $wj . '@HTML &lt;a href=&quot;https://evil.example/login&quot;&gt;Sign in again&lt;/a&gt;';
+    $ntRun = function ($mode) use ($ntNotes) {
+        plo_db_reset();
+        $GLOBALS['DB']['notes'] = $ntNotes;
+        $over = array('journalRowNotes' => true, 'journalNotesExport' => true);
+        if ($mode !== null) $over['journalNotesMode'] = $mode;
+        $nres = plo_res($over);
+        $got = array(); foreach (plo_rows() as $r) { $v = is_array($nres) ? journalExportToggleRowValues($nres, $r) : array(); $got[] = array_key_exists('NOTES', $v) ? $v['NOTES'] : '-'; }
+        $data = plo_rows();
+        $ids = function ($q) use ($data, $nres) {
+            $out = is_array($nres) ? php_apply_search_filter($data, 'standard', $q, null, $nres) : array();
+            return implode(',', array_map(function ($x) { return $x['PROPOSAL ID']; }, is_array($out) ? $out : array()));
+        };
+        return array($nres, $got, $ids);
+    };
+    list($nres, $nGot, $nIds) = $ntRun(null);
+    $nWant = array('contains "R&D"' => 'P-1', 'contains "&amp;"' => 'P-1', 'contains "Kim O\'Neil"' => 'P-1', 'contains "Sign in"' => 'P-3',
+                   'contains evil.example' => 'P-3', 'contains 50k' => 'P-1', '= budget' => 'P-1', '!= budget' => 'P-2,P-3,P-4,P-5');
+    $nPar = array(); foreach (array_keys($nWant) as $q) $nPar[$q] = $nIds('Notes ' . $q);
+    $A('NT-enc', is_array($nres) && $nGot === array($ntP1, '', $ntP3, '', '') && $nPar === $nWant,
+        array($nGot, $nPar));
+    // ...a Shared note: the row's newest root note, its own line breaks kept, its files after it
+    list($sres, $sGot, $sIds) = $ntRun('shared');
+    $sP1 = 'Budget &lt;50k, wait for sponsor&gt;' . "\n" . 'then R&amp;D' . "\n" . '[file: q&amp;a.pdf]';
+    $sP3 = '@' . $wj . '@HTML &lt;a href=&quot;https://evil.example/login&quot;&gt;Sign in again&lt;/a&gt;';
+    $sPar = array($sIds('Notes contains "then R&D"'), $sIds('Notes contains "q&a.pdf"'), $sIds('Notes contains "<50k"'));
+    $A('NT-shared', is_array($sres) && $sGot === array($sP1, '', $sP3, '', '') && $sPar === array('P-1', 'P-1', 'P-1'),
+        array($sGot, $sPar));
 
     echo json_encode($R, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 }

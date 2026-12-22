@@ -1,6 +1,6 @@
 """readerai eval: the grader (eval_plan.md, "How each answer is graded").
 
-Free and the same every time, except the judge (judge_request), which run.py sends to Sonnet 5.5.
+Free and the same every time, except the judge (judge_request), which run.py sends to Sonnet 5.6.
 
 What it copies from the page, so an answer is scored as the reader would get it:
   - the panel's check of the steps (js/penumbra_actions.js check): a step that is not available now, walking the view
@@ -674,7 +674,7 @@ def grade_write_code(case, reply, flow_error=None):
     if not 2 <= n <= 5: return {'code_ok': 0, 'why': '%d sentences, not two to five' % n, 'needs_judge': False}
     return {'code_ok': 1, 'why': '', 'needs_judge': True}
 
-JUDGE_MODEL = 'claude-sonnet-5-5'
+JUDGE_MODEL = 'claude-sonnet-5-6'
 JUDGE_SYSTEM = """You grade one short paragraph that an AI wrote for a reader of a report in Penumbra, a reporting web app.
 
 The writer was given the reader's question and a list of figures Penumbra worked out, each with an id: {f1} for a number, {g1} for a group, {p1} for a period. It had to write every number, group and period as its placeholder, and the reader's page puts the real value in place of each one. You get exactly what the writer was given, the claim a right paragraph must make, and the paragraph.
@@ -695,8 +695,8 @@ def judge_user(case, writer_input, text):
             'The paragraph:\n<paragraph>\n' + str(text) + '\n</paragraph>')
 
 def judge_body(case, writer_input, text):
-    """The judge's Messages API request (Sonnet 5.5, structured output; the server-side fallback on, as the skill's
-    default for Sonnet 5.5: a judge that a fallback model answered is marked in the row)."""
+    """The judge's Messages API request (Sonnet 5.6, structured output; the server-side fallback on: a judge that a
+    fallback model answered is marked in the row)."""
     return {'model': JUDGE_MODEL, 'max_tokens': 4000,
             'system': [{'type': 'text', 'text': JUDGE_SYSTEM, 'cache_control': {'type': 'ephemeral'}}],
             'messages': [{'role': 'user', 'content': judge_user(case, writer_input, text)}],

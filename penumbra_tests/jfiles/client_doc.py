@@ -22,6 +22,10 @@ def fn(src, name):
     if not m: red(name + ' not found')
     return m.group(0)
 helpers = fn(js, 'noteRootOf') + fn(js, 'threadIsPrivate') + fn(js, 'failJson')
+# (jfbig) the Files tab's new version goes through sendWithFile (main.js's journalSend), outside the block; and journalSend
+# reads main.js's file caps, which sit after the upload bar. Both lifted when the app has them (a build before jfbig: not)
+_sw = re.search(r'\n    function sendWithFile\(.*?\n    \}\n', js, re.S)
+helpers += _sw.group(0) if _sw else ''
 mj = open(os.path.join(ST, 'js/main.js'), 'rb').read().replace(b'\x00', b'').decode('utf-8', 'replace').replace('\r\n', '\n')
 try:
     i = mj.index('        // (2026-12-19, jfpanel) A file on its way up')
@@ -35,6 +39,7 @@ except ValueError: red('a main.js block is missing (the upload bar, _journalFmtS
 m = re.search(r'function _journalFmtSize\(.*?\n        \}\n', mj[k - 8:], re.S)
 if not m: red('_journalFmtSize not found')
 fmt = m.group(0)
+fmt += ''.join(re.findall(r'\n(        var JOURNAL_ATTACH_(?:BIG_)?MAX_BYTES = [^;\n]+;)', mj))   # (jfbig)
 # the server's month count, for the vectors the page must match
 mp = open(os.path.join(ST, 'manage_journal.php'), 'rb').read().decode('utf-8', 'surrogateescape').replace('\r\n', '\n')
 m = re.search(r'\nfunction journalAddMonths\(.*?\n\}\n', mp, re.S)

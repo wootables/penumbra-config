@@ -7,6 +7,8 @@ ini_set('display_errors', 'stderr');
 ini_set('log_errors', '0');
 date_default_timezone_set('America/New_York');
 $zzReq = json_decode((string)file_get_contents($argv[2]), true);
+// (2026-12-21, sgmem) a ceiling of the request's own (f_stray: the clean-up of rows outside a table); the peak comes back
+if (!empty($zzReq['memory_limit'])) ini_set('memory_limit', (string)$zzReq['memory_limit']);
 $zzPhp = array();   // warnings and notices of share.php's own (none is right)
 set_error_handler(function ($no, $msg, $file, $line) use (&$zzPhp) {
     if (strpos($msg, 'SMTP server response') === 0 || strpos($msg, 'mail(): ') === 0) return false;   // zz_mail's: error_get_last must have it
@@ -64,7 +66,7 @@ register_shutdown_function(function () use (&$zzPhp) {
     echo json_encode(array('code' => $code === false ? 200 : $code, 'body' => $body, 'mails' => $zzMails, 'audit' => $zzAudit,
         'claim' => isset($shareClaimFile) ? $shareClaimFile : null,
         'quota' => isset($shareQuotaFile) ? $shareQuotaFile : null,   // (2026-12-20, suitefix) secaudit2's hourly claims, to clear away
-        'php' => $zzPhp, 'fatal' => $fatal), JSON_INVALID_UTF8_SUBSTITUTE), "\n";
+        'php' => $zzPhp, 'fatal' => $fatal, 'peak' => memory_get_peak_usage()), JSON_INVALID_UTF8_SUBSTITUTE), "\n";
 });
 ob_start();
 include $argv[1];

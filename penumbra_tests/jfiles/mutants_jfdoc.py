@@ -66,8 +66,8 @@ M = [
                             "            if (false) journalOciRun($oci, \"UPDATE PENUMBRA_FILES n SET HOLD_AT = (SELECT h.HOLD_AT FROM PENUMBRA_FILES h WHERE h.ID = :old),\""),
  ('ver-private-name', MJ, "+ ($isPriv ? array('private' => 1) : array('name' => $attach['name'], 'was_name' => (string)$head['FILE_NAME']))",
                          "+ array('name' => $attach['name'], 'was_name' => (string)$head['FILE_NAME'])"),
- ('ver-upload-unchecked', MJ, "        $up = journalUploadCheck(isset($_FILES['attachment']) ? $_FILES['attachment'] : null);\n        if (isset($up['error'])) {",
-                             "        $up = journalUploadCheck(isset($_FILES['attachment']) ? $_FILES['attachment'] : null);\n        if (false) {"),
+ ('ver-upload-unchecked', MJ, "journalUploadCheck(isset($_FILES['attachment']) ? $_FILES['attachment'] : null);\n        if (isset($up['error'])) {\n            http_response_code(isset($up['http']) ? (int)$up['http'] : 400);\n            echo json_encode(array('status' => 'error', 'code' => 'file',",
+                             "journalUploadCheck(isset($_FILES['attachment']) ? $_FILES['attachment'] : null);\n        if (false) {\n            http_response_code(isset($up['http']) ? (int)$up['http'] : 400);\n            echo json_encode(array('status' => 'error', 'code' => 'file',"),   # (jfbig) the line now also takes a file sent in pieces
  # an earlier version downloaded (&vid=)
  ('vid-any-file', MJ, " AND (v.ID = NVL(h.VERSION_OF, h.ID) OR v.VERSION_OF = NVL(h.VERSION_OF, h.ID))\", array(':cur' => $cur, ':vid' => $vid))",
                      " AND (1 = 1 OR v.ID = NVL(h.VERSION_OF, h.ID) OR v.VERSION_OF = NVL(h.VERSION_OF, h.ID))\", array(':cur' => $cur, ':vid' => $vid))"),

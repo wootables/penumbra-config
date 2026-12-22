@@ -16,6 +16,10 @@ def fn(src, name):
     if not m: sys.exit(name + ' not found')
     return m.group(0)
 helpers = fn(js, 'noteRootOf') + fn(js, 'threadIsPrivate') + fn(js, 'failJson')
+# (jfbig) the Files tab's new version goes through sendWithFile (main.js's journalSend), outside the block; and journalSend
+# reads main.js's file caps, which sit after the upload bar. Both lifted when the app has them (a build before jfbig: not)
+_sw = re.search(r'\n    function sendWithFile\(.*?\n    \}\n', js, re.S)
+helpers += _sw.group(0) if _sw else ''
 mj = open(os.path.join(ST, 'js/main.js'), 'rb').read().replace(b'\x00', b'').decode('utf-8', 'replace').replace('\r\n', '\n')
 i = mj.index('        // (2026-12-19, jfpanel) A file on its way up')
 j = mj.index('        var _$attPop = null, _attHideTimer = null, _attShowTimer = null;')
@@ -24,6 +28,7 @@ k = mj.index('function _journalFmtSize(')
 m = re.search(r'function _journalFmtSize\(.*?\n        \}\n', mj[k - 8:], re.S)
 fmt = m.group(0) if m else None
 if not fmt: sys.exit('_journalFmtSize not found')
+fmt += ''.join(re.findall(r'\n(        var JOURNAL_ATTACH_(?:BIG_)?MAX_BYTES = [^;\n]+;)', mj))   # (jfbig)
 jq = open(os.path.join(ST, 'js/jquery-3.7.1.min.js'), encoding='utf-8').read()
 tests = open(os.path.join(HERE, 'client_tests.js'), encoding='utf-8').read()
 stubs = r'''

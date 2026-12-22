@@ -105,7 +105,7 @@ $MUTANTS = array(
     'm-writecols'  => array("if (\$n !== '' && count(\$colNames) < 250) \$colNames[] = \$n;", '', array('FW7')),
 );
 // the asserts live fails until their change is deployed (--control); empty it once it is
-$LIVE_RED = array();   // empty once its change is live (libmove 12-20: the two phases in the lib, FL / FW / S-flow)
+$LIVE_RED = array();   // empty once its change is live (sonnet56 16d37d8 12-22: ST1, the fallback model's default claude-sonnet-5-6, is live)
 
 function run($LIB, $mutant, $MUTANTS, $NAMES, $CASES, $quiet) {
     // (2026-12-20, libmove) the two phases, moved into the lib: a lib from before the move has none of them (FL / FW red)
@@ -133,7 +133,7 @@ function run($LIB, $mutant, $MUTANTS, $NAMES, $CASES, $quiet) {
 
     // --- settings ---
     $s = $call('settings', null);
-    $ok('ST1', $s['model'] === 'claude-haiku-5-5' && $s['fallback_model'] === 'claude-sonnet-5-5' && $s['effort'] === 'low' && $s['fallback_effort'] === 'medium'
+    $ok('ST1', $s['model'] === 'claude-haiku-5-5' && $s['fallback_model'] === 'claude-sonnet-5-6' && $s['effort'] === 'low' && $s['fallback_effort'] === 'medium'
         && $s['per_minute'] === 10 && $s['per_day'] === 2000 && $s['per_person_day'] === 150, $s);
     $s = $call('settings', array('ai_reader_model' => ' claude-x ', 'ai_reader_effort' => 'HIGH', 'ai_reader_fallback_effort' => 'max', 'ai_reader_per_day' => '-5', 'ai_reader_per_minute' => 'x'));
     $ok('ST2', $s['model'] === 'claude-x' && $s['effort'] === 'high' && $s['fallback_effort'] === 'medium' && $s['per_day'] === 0 && $s['per_minute'] === 10, $s);

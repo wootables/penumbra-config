@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), '_lib'))
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 PARTS = ['send', 'recip', 'est', 'safe', 'php', 'look']
-MAIN, SHARE = 'js/main.js', 'share.php'
+MAIN, SHARE, GUARD = 'js/main.js', 'share.php', 'share_guard.php'
 
 # (part, file, what breaks, old text (once), new text, a pattern one failing check's name must match)
 MUTANTS = [
@@ -83,6 +83,22 @@ MUTANTS = [
      r'^from: the body opens'),
     ('php', SHARE, 'a count that fails reads as none used', 'echo json_encode(array("error" => "This hour\'s sends could not be counted just now."));\n        exit;',
      '$quotaAudit = 0; $quotaAuditNext = null; http_response_code(200);', r'^limits: a count that fails'),
+    # (2026-12-21, sgmem) share_guard.php's pre-pass: the clean-up's memory in step with the body (f_stray), what it comes to
+    # unchanged (f_prep)
+    ('php', GUARD, 'the clean-up goes without its pre-pass', '$prep = penumbra_share_parse_prep($html, $prepWhy);', '$prep = $html;', r'^rows outside a table'),
+    ('php', GUARD, 'text after a tag the tree builder ignores is never set apart outside a table', "$sep = ($prev === 'o' && $alloc);", '$sep = false;',
+     r'^rows outside a table'),
+    ('php', GUARD, 'the pre-pass sets text apart with a tag that stays', "$r .= substr($s, $pos, $at - $pos) . '<meta>';",
+     "$r .= substr($s, $pos, $at - $pos) . '<span>';", r'^the pre-pass: \d+ bodies'),
+    ('php', GUARD, 'a form feed stays in a column group', r'$set = $tt ? " \t\n\f\r\0" : " \t\n\r";', r'$set = $tt ? " \t\n\f\r\0" : " \t\n\f\r";',
+     r'^the pre-pass: \d+ bodies'),
+    ('php', GUARD, 'a column group stays open after a form feed', "if ($cg && penumbra_share_prep_ws($s, $a, $b, false) < $b) $cg = false;", '',
+     r'^the pre-pass: \d+ bodies'),
+    ('php', GUARD, 'white space in a column group is set apart with the rest of the run', '$at = penumbra_share_prep_ws($s, $a, $b, false);', '$at = $a;',
+     r'^the pre-pass: \d+ bodies'),
+    ('php', GUARD, 'the pre-pass reads on through a <select> it cannot read through',
+     "if ($e < 0) { $why = 'too irregular to check: the <' . $name . '> at byte ' . $lt; return null; }", 'if ($e < 0) $e = $n;',
+     r'^the pre-pass: \.\.\.it refuses only'),
 ]
 
 
@@ -91,10 +107,10 @@ def read(p):
         return f.read()
 
 
-def run_part(part, app, main_text, share_text=None):
+def run_part(part, app, main_text, share_text=None, guard_text=None):
     mod = importlib.import_module('part_' + part)
     try:
-        return mod.run(app, main_text, share_text) if part == 'php' else mod.run(app, main_text)
+        return mod.run(app, main_text, share_text, guard_text) if part == 'php' else mod.run(app, main_text)
     except Exception as e:
         return [(part + ' ran', False, '%s: %s' % (type(e).__name__, e))]
 
@@ -127,6 +143,7 @@ def main(argv):
     print('emaildlg on', app)
     m = read(os.path.join(app, 'js', 'main.js'))
     share = read(os.path.join(app, 'share.php'))
+    guard = read(os.path.join(app, GUARD)) if os.path.isfile(os.path.join(app, GUARD)) else ''   # (2026-12-21, sgmem) its mutants
     npass = nfail = 0
     with concurrent.futures.ThreadPoolExecutor(4) as ex:
         for part, fu in [(p, ex.submit(run_part, p, app, m)) for p in parts]:
@@ -143,11 +160,11 @@ def main(argv):
     if mutants:
         def one(mu):
             part, f, what, old, new, want = mu
-            text = m if f == MAIN else share
+            text = m if f == MAIN else share if f == SHARE else guard
             if text.count(old) != 1:
                 return 'the line is there %d times' % text.count(old)
             t = text.replace(old, new)
-            rows = run_part(part, app, t if f == MAIN else m, t if f == SHARE else None)
+            rows = run_part(part, app, t if f == MAIN else m, t if f == SHARE else None, t if f == GUARD else None)
             red = [r[0] for r in rows if not r[1]]
             if any(re.search(want, n) for n in red):
                 return None

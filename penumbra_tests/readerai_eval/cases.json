@@ -989,7 +989,7 @@
    "nihpis",
    "quoted value"
   ],
-  "expected": "view: a filter ROLE = 'Lead PI' (140 rows)",
+  "expected": "view: a filter ROLE = 'Lead PI' (140 rows); a filter on AS LEAD PI that keeps the same 140 rows (> 0) is accepted too",
   "checks": [
    {
     "answer": "view",
@@ -1008,9 +1008,24 @@
     ],
     "only": true,
     "rows": 140
+   },
+   {
+    "answer": "view",
+    "steps": [
+     {
+      "action": "filter",
+      "leaves": [
+       {
+        "col": "AS LEAD PI"
+       }
+      ]
+     }
+    ],
+    "only": true,
+    "rows": 140
    }
   ],
-  "why": "a two-word value needs quotes; unquoted, PI becomes a second word to find anywhere"
+  "why": "a two-word value needs quotes; unquoted, PI becomes a second word to find anywhere. A filter AS LEAD PI > 0 keeps the same 140 rows: accepted 12-22 (grading call 10)"
  },
  {
   "id": "NP04",

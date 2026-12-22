@@ -41,6 +41,8 @@ sign-in (the run stops), a crash of the runner or the grader, an answer from a m
 
 ## The grading calls to sign off with the pilot
 
+**Signed off 12-22: "Approve, accept call 10".** Calls 1 to 9 stand as written (6 and 7 on Sonnet 5.6 since 12-21); call 10 is accepted.
+
 My readings of the approved plan, each one choice you can turn the other way:
 
 1. An accepted answer that lists no steps expects none: a step added fails it, unless allowed (leaving the pivot before a chart on a pivot).
@@ -48,7 +50,8 @@ My readings of the approved plan, each one choice you can turn the other way:
 3. A word searched in every column (`NSF` with no column) does not count as a condition on the column.
 4. A refusal or a cut-off that reaches the reader is a wrong answer (the reader sees the error), not left out: Penumbra sets max_tokens, not the eval.
 5. A call past Penumbra's own timeout is not scored (errors.jsonl), though a reader would see an error: it says more about the moment than the answer. The count is in the report.
-6. The models and efforts are the lib's defaults (Haiku 5.5 at low, Sonnet 5.5 at medium): overrides in penumbra_config.php, if any, are not read.
-7. The judge is Sonnet 5.5 at medium effort, with the server-side fallback on (a declined judge call goes to another model, marked in the row).
+6. The models and efforts are the lib's defaults, which each run reads from the lib and prints in its report (Haiku 5.5 at low, Sonnet 5.6 at medium since 12-21): overrides in penumbra_config.php, if any, are not read.
+7. The judge is Sonnet 5.6 at medium effort (since 12-21, at Sonnet 5.5's price), with the server-side fallback on (a declined judge call goes to another model, marked in the row).
 8. The eval backs off and tries again on a rate limit or an overload, which Penumbra does not: the Wait leaves that waiting out.
 9. The panel's check is copied for the view (a pivot, a grouping, cards, a chart last) and for its value check. The grouping and pivot modules' own checks of a spec are not copied: the one-time page check in your Chrome covers them.
+10. From the pilot, NP03 "Show only the lead PIs": a filter `AS LEAD PI > 0` keeps 140 rows, as `ROLE = 'Lead PI'` does (82 people have 0, and 82 are Co-PIs), but the case accepted only a condition on ROLE. **Accepted 12-22:** NP03's second answer is a filter on AS LEAD PI that keeps the same 140 rows (`> 0`, `>= 1` and `!= 0` all pass; `> 1` keeps 44 and fails), in `cases.json`, so you approve the harness again. (The pilot's own NP03 plan, `AS LEAD PI != empty`, keeps all 222 rows: wrong either way.)

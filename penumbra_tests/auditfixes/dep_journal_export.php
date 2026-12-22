@@ -42,7 +42,12 @@ function journalSharedNoteText($notes) {
         }
         if ($best === null) return '';
         $t = preg_replace('/\r\n|\r/', "\n", isset($best['NOTE_TEXT']) ? (string)$best['NOTE_TEXT'] : '');
-        return preg_replace('/^[ \t\n]+|[ \t\n]+$/', '', $t);
+        $t = preg_replace('/^[ \t\n]+|[ \t\n]+$/', '', $t);
+        // (2026-12-18, attsweep #10) ...and the row's files after it, "[file: name]" each, on a line of their own (twin: main.js)
+        $fl = array();
+        foreach ($notes as $n) { if (is_array($n) && isset($n['ATTACH_NAME']) && (string)$n['ATTACH_NAME'] !== '') $fl[] = '[file: ' . (string)$n['ATTACH_NAME'] . ']'; }
+        $fl = implode(' ', $fl);
+        return $t . ($t !== '' && $fl !== '' ? "\n" : '') . $fl;
     }
 }
 
@@ -695,12 +700,13 @@ function journalUnreadNames($vo, $existingCols, $what) {
         }
         if (in_array('fields', $what, true) && isset($vo['journalFields']) && is_array($vo['journalFields'])) {
             foreach ($vo['journalFields'] as $fd) {
-                if (!is_array($fd) || !isset($fd['type']) || ($fd['type'] !== 'pick' && $fd['type'] !== 'date')) continue;
+                if (!is_array($fd) || !isset($fd['type']) || ($fd['type'] !== 'pick' && $fd['type'] !== 'date' && $fd['type'] !== 'text' && $fd['type'] !== 'lookup')) continue;
                 $isDate = ($fd['type'] === 'date');
-                $l = (isset($fd['label']) && is_scalar($fd['label']) && trim((string)$fd['label']) !== '') ? (string)$fd['label'] : ($isDate ? 'Due' : 'Status');
+                $isSet = ($isDate || $fd['type'] === 'text' || $fd['type'] === 'lookup');   // (2026-12-19, TEXT_LOOKUP_SPEC.md TL8) "NEXT STEP SET BY", "REVIEWER SET BY" too
+                $l = (isset($fd['label']) && is_scalar($fd['label']) && trim((string)$fd['label']) !== '') ? (string)$fd['label'] : ($isDate ? 'Due' : ($fd['type'] === 'text' ? 'Next step' : ($fd['type'] === 'lookup' ? 'Reviewer' : 'Status')));
                 foreach (array_merge(array($l), $olds(isset($fd['oldLabels']) ? $fd['oldLabels'] : null)) as $n) {
                     $add($n);
-                    if ($who) { $add($n . ($isDate ? ' SET BY' : ' BY')); $add($n . ($isDate ? ' SET ON' : ' ON')); }
+                    if ($who) { $add($n . ($isSet ? ' SET BY' : ' BY')); $add($n . ($isSet ? ' SET ON' : ' ON')); }
                 }
             }
         }
@@ -797,9 +803,9 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
                 $k = strtolower((string)preg_replace('/[^a-zA-Z0-9_\-]/', '', (is_array($t) && isset($t['key']) && is_scalar($t['key'])) ? (string)$t['key'] : ''));
                 $fTk[($k === '') ? 'done' : $k] = true;
             }
-            $fPer = array('pick' => 0, 'date' => 0);   // (2026-11-12, DATE_SPEC.md) at most four of each type
+            $fPer = array('pick' => 0, 'date' => 0, 'text' => 0, 'lookup' => 0);   // (2026-11-12, DATE_SPEC.md) at most four of each type; (2026-12-19) text and lookup columns too
             foreach ($vo['journalFields'] as $fd) {
-                if (!is_array($fd) || !isset($fd['type']) || ($fd['type'] !== 'pick' && $fd['type'] !== 'date')) continue;
+                if (!is_array($fd) || !isset($fd['type']) || ($fd['type'] !== 'pick' && $fd['type'] !== 'date' && $fd['type'] !== 'text' && $fd['type'] !== 'lookup')) continue;
                 if ($fPer[$fd['type']] >= 4) continue;
                 $fk = strtolower((string)preg_replace('/[^a-zA-Z0-9_\-]/', '', (isset($fd['key']) && is_scalar($fd['key'])) ? (string)$fd['key'] : ''));
                 if (strlen($fk) > 100) $fk = substr($fk, 0, 100);
@@ -807,6 +813,16 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
                 $fPer[$fd['type']]++;
                 if ($fd['type'] === 'date') {   // a date column: a label, no options; its values pass through as days
                     $fieldDefs[$fk] = array('key' => $fk, 'type' => 'date', 'label' => $fClip(isset($fd['label']) ? $fd['label'] : null, 'Due'),
+                                            'oldLabels' => $fOld(isset($fd['oldLabels']) ? $fd['oldLabels'] : null), 'options' => array());
+                    continue;
+                }
+                if ($fd['type'] === 'text') {   // (2026-12-19, TEXT_LOOKUP_SPEC.md 8.2) a text column: a label, no options; its values are its texts
+                    $fieldDefs[$fk] = array('key' => $fk, 'type' => 'text', 'label' => $fClip(isset($fd['label']) ? $fd['label'] : null, 'Next step'),
+                                            'oldLabels' => $fOld(isset($fd['oldLabels']) ? $fd['oldLabels'] : null), 'options' => array());
+                    continue;
+                }
+                if ($fd['type'] === 'lookup') {   // (2026-12-19, part B) a lookup column: a label, no options; its values are their labels
+                    $fieldDefs[$fk] = array('key' => $fk, 'type' => 'lookup', 'label' => $fClip(isset($fd['label']) ? $fd['label'] : null, 'Reviewer'),
                                             'oldLabels' => $fOld(isset($fd['oldLabels']) ? $fd['oldLabels'] : null), 'options' => array());
                     continue;
                 }
@@ -952,9 +968,21 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
                 if (defined('JOURNAL_PARK_OPEN') && strpos($rk, JOURNAL_PARK_OPEN) === 0) continue;   // filed under another key
                 if ($fieldDefs[$fk]['type'] === 'date') {   // (2026-11-12) a day, as stored; anything else as the page shows it
                     $flbl = (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fv, $fdm) && checkdate((int)$fdm[2], (int)$fdm[3], (int)$fdm[1])) ? $fv : '(not a date)';
+                } elseif ($fieldDefs[$fk]['type'] === 'text') {   // (2026-12-19, TEXT_LOOKUP_SPEC.md 8.2) the text as typed, never read as cell markup (@@HTML / @@JSON)
+                    // (2026-12-20, sweepfix SJ1) ...and HTML-encoded, as query.php hands on every database cell
+                    // (penumbraProcessOutputRow): every server sink reads a cell as encoded text. Raw, a typed <a href=...> was a
+                    // live link in a scheduled email's rewrite(), {COLUMN} token, Custom Code lookup() or group Mode of, and
+                    // "budget <50k, wait for sponsor>" read "budget" on the cards email; CSV and &plain=1 decode it back as typed.
+                    $flbl = htmlspecialchars(journalNoteCellSafe($fv), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                } elseif ($fieldDefs[$fk]['type'] === 'lookup') {   // (2026-12-19, part B) the label: after the ID's U+001F, or the whole value
+                    $fus = strpos($fv, "\x1F");
+                    $flbl = htmlspecialchars(journalNoteCellSafe($fus === false ? $fv : substr($fv, $fus + 1)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');   // (sweepfix SJ1) encoded, as a text
                 } else {
                     $flbl = '(unknown option)';   // an id the list no longer has, as the page shows it
-                    foreach ($fieldDefs[$fk]['options'] as $fo) { if ($fo['id'] === $fv) { $flbl = $fo['label']; break; } }
+                    // (2026-12-20, sibenc) ...the option's label never read as cell markup and HTML-encoded, as a text's (SJ1) and
+                    // every database cell: raw, a label's <b> or link was live markup in a scheduled email's rewrite(), {COLUMN}
+                    // token, Custom Code lookup() or group Mode of. The list's order (fieldOpts 'order', below) is encoded alike.
+                    foreach ($fieldDefs[$fk]['options'] as $fo) { if ($fo['id'] === $fv) { $flbl = htmlspecialchars(journalNoteCellSafe($fo['label']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); break; } }
                 }
                 $whoMap[$fk][$rk] = array('field' => $flbl,
                                           'by' => isset($frow['UPDATED_BY']) ? (string)$frow['UPDATED_BY'] : '',
@@ -1026,7 +1054,7 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
             // (2026-11-12, DATE_SPEC.md DD6) a date column's who / when columns are "<LABEL> SET BY" / "SET ON": "DUE ON"
             // would read as the due day itself
             $fIsDate = ($fd['type'] === 'date');
-            $fSfx = $fIsDate ? array('by' => ' SET BY', 'on' => ' SET ON') : array('by' => ' BY', 'on' => ' ON');
+            $fSfx = ($fIsDate || $fd['type'] === 'text' || $fd['type'] === 'lookup') ? array('by' => ' SET BY', 'on' => ' SET ON') : array('by' => ' BY', 'on' => ' ON');   // (2026-12-19, TL8) a text or lookup column's too
             $outByKey[$fk] = array('name' => $name, 'sfx' => $fSfx);
             if ($who) {
                 foreach ($fSfx as $fkind => $fsfx) {
@@ -1040,9 +1068,14 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
             }
             if ($fIsDate) $fieldDates[$name] = true;
             if ($fIsDate) continue;   // no options: its order is the days' own (natural text order, chronological for ISO)
+            if ($fd['type'] === 'text' || $fd['type'] === 'lookup') continue;   // (2026-12-19) no options either: natural text order
             $fLive = array(); $fRet = array(); $fCur = array(); $fOldMap = array();
             foreach ($fd['options'] as $fo) {
-                if ($fo['retired']) $fRet[] = $fo['label']; else $fLive[] = $fo['label'];
+                // (2026-12-20, sibenc) the order holds the labels as the rows carry them, encoded (above): the scheduled sort and
+                // grouping (get_custom_sort_comparator) and the API's (journalExportFieldOrderCmp) compare the two as they are.
+                // 'cur' and 'old' stay as typed: a filter's value is typed, and the search decodes a cell before it compares.
+                $fEnc = htmlspecialchars(journalNoteCellSafe($fo['label']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                if ($fo['retired']) $fRet[] = $fEnc; else $fLive[] = $fEnc;
                 $fCur[journalUpperKey($fo['label'])] = true;
             }
             foreach ($fd['options'] as $fo) {
@@ -1280,8 +1313,11 @@ function journalExportToggleRowValues($resolver, $row, $withWho = true) {
             }
         }
         // The row's notes as text (2026-10-14), with the who / when values: a snapshot takes none.
+        // (2026-12-20, sibenc) ...HTML-encoded, as a text value (SJ1) and every database cell going out. notesMap itself stays
+        // the text as typed: a notes search reads it there (journalExportNotesSearchValues), word for word, as the page reads
+        // its own notes - encoded, "Notes contains R&D" found nothing.
         if ($withWho && !empty($resolver['notesName'])) {
-            $out[$resolver['notesName']] = isset($resolver['notesMap'][$rk]) ? (string)$resolver['notesMap'][$rk] : '';
+            $out[$resolver['notesName']] = isset($resolver['notesMap'][$rk]) ? htmlspecialchars((string)$resolver['notesMap'][$rk], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '';
         }
         return $out;
     }
@@ -1544,12 +1580,22 @@ function journalExportFieldSortOrders($customSortOrders, $resolver) {
         if (!is_array($resolver) || empty($resolver['fieldOpts']) || !is_array($resolver['fieldOpts']) || empty($resolver['whoMeta'])) return $out;
         $have = array();
         foreach ($out as $k => $v) $have[strtoupper((string)$k)] = $k;
+        // (2026-12-20, sibenc) The report's own order, saved under the column's internal name (the name the page keys it by),
+        // holds its values as the page shows them, as typed; the rows carry a pick label, a text and a lookup label
+        // HTML-encoded (the resolver, SJ1): the same encoding, so the comparator finds them. A day has nothing to encode.
+        $fEncOrd = function ($e) {
+            if (!is_array($e) || !isset($e['values']) || !is_array($e['values'])) return $e;
+            foreach ($e['values'] as $i => $v) {
+                if (is_scalar($v)) $e['values'][$i] = htmlspecialchars(function_exists('journalNoteCellSafe') ? journalNoteCellSafe((string)$v) : (string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            }
+            return $e;
+        };
         foreach ($resolver['whoMeta'] as $wm) {
             if (!isset($wm['kind']) || $wm['kind'] !== 'field') continue;
             $name = (string)$wm['name'];
             if (isset($have[strtoupper($name)])) continue;
             $own = strtoupper('__JOURNAL_FIELD__' . $wm['key']);
-            if (isset($have[$own])) { $out[$name] = $out[$have[$own]]; continue; }
+            if (isset($have[$own])) { $out[$name] = $fEncOrd($out[$have[$own]]); continue; }
             $fo = isset($resolver['fieldOpts'][$name]) ? $resolver['fieldOpts'][$name] : null;
             if ($fo && !empty($fo['order'])) $out[$name] = array('values' => array_values($fo['order']));
         }
@@ -1570,6 +1616,14 @@ function journalExportFieldOrderCmp($customSortOrders, $resolver, $name) {
         $values = array_values($entry['values']);
         $orderMap = array();
         foreach ($values as $i => $v) { $k = strtolower(trim((string)$v)); if (!isset($orderMap[$k])) $orderMap[$k] = $i; }   // first one wins
+        // (2026-12-20, sibenc) ...and each label decoded once: the order holds the labels encoded, as the rows carry them
+        // (journalExportFieldSortOrders), and index.php hands this two forms - its flat sort the text the page shows
+        // (penumbraApiSortText, decoded), its grouping a band's label as the rows carry it (encoded)
+        foreach ($values as $i => $v) {
+            if (strpos((string)$v, '&') === false) continue;
+            $k = strtolower(trim(html_entity_decode((string)$v, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            if (!isset($orderMap[$k])) $orderMap[$k] = $i;
+        }
         $maxIndex = count($values);
         return function ($a, $b) use ($orderMap, $maxIndex) {
             $al = strtolower(trim((string)$a)); $bl = strtolower(trim((string)$b));

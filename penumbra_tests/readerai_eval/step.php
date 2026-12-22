@@ -5,7 +5,8 @@
  * (run.py) over stdin and stdout. This file touches no network, no key and no log.
  *
  * argv[1] = ai_reader_lib.php (the live one unless run.py is told otherwise).
- * stdin line 1: {"phase": "plan" | "write", "input": {... as the page posts it}, "names": bool, "settings": {}}.
+ * stdin line 1: {"phase": "plan" | "write", "input": {... as the page posts it}, "names": bool, "settings": {}}. The phase
+ * "settings" answers {"done": {"http": 200, "body": pnb_rai_settings' answer}} at once: run.py's record of the models.
  * For each model call: out {"call": {"model", "fallback", "timeout", "headers", "raw", "body"}}; in {"http", "response",
  * "net"} (response: the API's reply as text; net: the call never got an answer). Last line out: {"done": {"http", "body"}}.
  *
@@ -29,6 +30,7 @@ $out = function ($a) {
     fwrite(STDOUT, json_encode($a, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
     fflush(STDOUT);
 };
+if ($req['phase'] === 'settings') { $out(array('done' => array('http' => 200, 'body' => $S))); exit(0); }
 $send = function ($fallback, $system, $user, $schema, $maxTokens) use ($S, $out) {
     $model = $fallback ? $S['fallback_model'] : $S['model'];
     $body = pnb_rai_body($model, $system, $user, $schema, $fallback ? $S['fallback_effort'] : $S['effort'], $maxTokens, $fallback);

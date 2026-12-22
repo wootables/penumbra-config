@@ -235,7 +235,11 @@ if (getenv('FX_DEBUG') && false) { fwrite(STDERR, json_encode(array($rows6, $GLO
 $html = fx_call($sr, function () use ($cell) { return formatCellContent($cell); });
 A('I6-shared-html', is_string($cell) && strpos($cell, '@@HTML') !== 0 && strpos($html, '<img') === false && strpos($html, '<a ') === false && strpos($html, 'click') !== false,
     'a Shared note "@@HTML<img..><a..>" in the email cell: ' . json_encode($html));
-A('I6-visible', is_string($cell) && str_replace("\xE2\x81\xA0", '', $cell) === $GLOBALS['EXPORT_NOTES'][0]['NOTE_TEXT'], 'the text reads as typed (a zero-width joiner only): ' . json_encode($cell));
+// (2026-12-20, sibenc) the cell is HTML-encoded, as every database cell going out (journalExportToggleRowValues): decoded
+// once, it reads as typed
+A('I6-visible', is_string($cell) && strpos($cell, '<') === false
+    && str_replace("\xE2\x81\xA0", '', html_entity_decode($cell, ENT_QUOTES, 'UTF-8')) === $GLOBALS['EXPORT_NOTES'][0]['NOTE_TEXT'],
+    'the text reads as typed once decoded (encoded as a database cell; a zero-width joiner only): ' . json_encode($cell));
 $rows6 = array(array('PROPOSAL ID' => 'P-1', 'TITLE' => 'Alpha'), array('PROPOSAL ID' => 'P-2', 'TITLE' => 'Bravo'));
 $GLOBALS['penumbra_jt_resolver_memo'] = array();
 journalExportToggleColumns('rpt6b', array('viewOptions' => $vo6), $rows6);

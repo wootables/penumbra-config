@@ -13,6 +13,10 @@
 //   F-*  save_server_state.php and restore_server_report.php ask the rule where the SQL rule is asked (source pins;
 //        suite restore runs the restore paths)
 //   H-*  the harness itself: the lift, the endpoint's rewrites, the fixture's sign-ins
+//   G-*  (2026-12-21, lookfix: the lookup security review's #1) db_connection.php penumbraAutofillTargetTables(), the one
+//        reader of autofill= targets (the extractor, report_auth.php's lending, the scope lists of save_server_state.php,
+//        query.php and index.php), its split pinned to the cover rule's; D-hidden-* and C-hidden: the review's case, a
+//        prompt read past a leading NUL / U+FEFF / U+00A0 / U+2028 / U+3000
 //
 //   php -n -d extension_dir=//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/ext -d extension=mbstring run.php
 //        [--app DIR]          the build under test (default: the live webroot)
@@ -40,11 +44,13 @@ $allMutants = $flag('--mutants');
 $control = $flag('--control');
 $listOnly = $flag('--list');
 if ($args) { fwrite(STDERR, 'unknown arguments: ' . implode(' ', $args) . "\n"); exit(2); }
-$FILES = array('report_auth.php', 'db_connection.php', 'get_autofill_values.php', 'save_server_state.php', 'restore_server_report.php', 'penumbra_search.php');
+$FILES = array('report_auth.php', 'db_connection.php', 'get_autofill_values.php', 'save_server_state.php', 'restore_server_report.php', 'penumbra_search.php',
+    'query.php', 'index.php');   // (2026-12-21, lookfix) G-sites reads the two scope lists there
 $DBFN = array('penumbraSavedSqlMode', 'penumbraSavedSqlLookupBlocked', 'penumbraSavedSqlLookupMessage', 'penumbraSavedSqlLookupLog',
     'penumbraStateIsEncrypted', 'penumbraTablesOutOfScope', 'penumbraScopeTableSet', 'penumbraHiddenAllowList', 'penumbraWildcardMatch',
     'penumbraIsReportOwner', 'penumbraReportGrantMatches', 'penumbraExtractReportTables', 'penumbraExtractSqlTables',
-    'penumbraExtractSqlTablesUncached', 'penumbraSqlScrub', 'penumbraSqlForbiddenFunction', 'penumbraAuthListIsPublic', 'penumbraCp1252ToUtf8');
+    'penumbraExtractSqlTablesUncached', 'penumbraSqlScrub', 'penumbraSqlForbiddenFunction', 'penumbraAuthListIsPublic', 'penumbraCp1252ToUtf8',
+    'penumbraAutofillTargetTables', 'penumbraSavedSqlOwnSqlBlocked');   // (2026-12-21, lookfix) the shared reader; the SQL rule beside the lookup rule
 
 // --- mutants: name => [file, old, new, must-red] ------------------------------------------------------------------------
 $MUTANTS = array(
@@ -82,7 +88,8 @@ $MUTANTS = array(
     // (2026-12-20, sweepfix) SL4: a failed read answers 500; SL1: the parse trims as the page's String.trim
     'ep-dbfail'        => array('get_autofill_values.php', "            error_log('Lookup column read failed: ' . \$e->getMessage());\n            http_response_code(500);\n            echo json_encode(['error' => 'A database error occurred.']);\n            exit;\n",
                                 "            error_log('Lookup column read failed: ' . \$e->getMessage());\n", array('E-db-fail')),
-    'af-trim'          => array('report_auth.php', "            \$r = preg_replace('/^[\\s\\x{FEFF}]+|[\\s\\x{FEFF}]+\$/u', '', \$s);\n", "            \$r = \$s;\n", array('A-parse')),
+    'af-trim'          => array('report_auth.php', "            \$r = preg_replace('/^[\\s\\x{FEFF}]+|[\\s\\x{FEFF}]+\$/u', '', \$s);\n", "            \$r = \$s;\n",
+                                array('A-parse', 'G-reader', 'G-extract', 'D-hidden-sql', 'C-hidden')),   // (lookfix) the shared reader trims through the parse
     'ep-404'           => array('get_autofill_values.php', "    if (!is_array(\$pnbJf)) {\n        http_response_code(404);", "    if (!is_array(\$pnbJf)) {\n        http_response_code(403);",
                                 array('E-unknown', 'E-notlookup', 'E-stranger', 'E-stranger-hostile', 'E-meta-stranger', 'E-meta-name-stranger', 'E-encrypted',
                                       'E-journal-off', 'E-name-token', 'E-fifth', 'E-toggle-key', 'E-no-sid', 'E-no-report', 'E-key-shape', 'E-jfield-array',
@@ -94,8 +101,8 @@ $MUTANTS = array(
     // db_connection.php: the save rule
     'ss-unchanged'     => array('db_connection.php', "if (\$src === '' || strlen(\$src) > 1000 || isset(\$had[\$src])) continue;", "if (\$src === '' || strlen(\$src) > 1000) continue;",
                                 array('D-unchanged', 'D-trim', 'D-moved-key')),
-    'ss-covers'        => array('db_connection.php', "array('kind' => 'autofill', 'texts' => array(\$p['column'], (string)\$p['valueColumn'], \$p['condition'])))) continue;",
-                                "array('kind' => 'autofill', 'texts' => array(\$p['column'], (string)\$p['valueColumn'], \$p['condition'])))) {}", array('D-covered')),
+    'ss-covers'        => array('db_connection.php', "                if (in_array(\$norm, \$sqlTables, true)) continue;\n",   // (lookfix) re-anchored: a covered lookup now passes through the SQL rule's tables
+                                "                if (in_array(\$norm, \$sqlTables, true)) {}\n", array('D-covered')),
     'ss-grants'        => array('db_connection.php', "            if (!penumbraTablesOutOfScope(\$grants, array(\$norm), array())) continue;\n", "", array('D-grant', 'D-norm', 'D-star')),
     'ss-name'          => array('db_connection.php', "            if (\$p === null || preg_match('/\\{[a-zA-Z0-9_-]+\\}/', \$p['condition'])) continue;\n            \$norm",
                                 "            if (\$p === null) continue;\n            \$norm", array('D-name')),
@@ -113,6 +120,26 @@ $MUTANTS = array(
                                 "                    \$pnbSsLk = array();", array('F-restore-update')),
     'rs-create'        => array('restore_server_report.php', "                \$pnbSsLk = penumbraSavedSqlLookupBlocked('', (string)\$state_data, \$userGrants);", "                \$pnbSsLk = array();",
                                 array('F-restore-create')),
+    // (2026-12-21, lookfix) the shared reader and the second lock. Either layer alone keeps the review's case refused
+    // (D-hidden-refused stays green under lf-tags and lf-sqlsaw); only both gone (lf-both) let it save.
+    'lf-tags'          => array('db_connection.php', "        if (function_exists('penumbraAutofillParse') && preg_match_all(",
+                                "        if (false && function_exists('penumbraAutofillParse') && preg_match_all(", array('G-reader', 'G-extract', 'D-hidden-sql', 'C-hidden')),
+    'lf-sqlsaw'        => array('db_connection.php', "                if (in_array(\$norm, \$sqlTables, true)) continue;\n", "                continue;\n", array()),
+    'lf-both'          => array('db_connection.php',
+                                array("        if (function_exists('penumbraAutofillParse') && preg_match_all(", "                if (in_array(\$norm, \$sqlTables, true)) continue;\n"),
+                                array("        if (false && function_exists('penumbraAutofillParse') && preg_match_all(", "                continue;\n"),
+                                array('G-reader', 'G-extract', 'D-hidden-sql', 'C-hidden', 'D-hidden-refused')),
+    'lf-split'         => array('db_connection.php', "\\s*\\bokonly\\b|\\s*\\bshare\\b)[^;]*)*)/', (string)\$inner, \$pairs, PREG_SET_ORDER)) continue;",
+                                "\\s*\\bokonly\\b)[^;]*)*)/', (string)\$inner, \$pairs, PREG_SET_ORDER)) continue;", array('G-split')),
+    // ...and each of the five sites reads through it (an extractor without it loses even the prompts the cover reads plainly)
+    'lf-extract'       => array('db_connection.php', "        foreach (penumbraAutofillTargetTables(\$sql) as \$t) \$tables[] = \$t;\n",
+                                "        foreach (array() as \$t) \$tables[] = \$t;\n", array('G-extract', 'G-sites', 'D-hidden-sql', 'D-covered')),
+    'lf-lend'          => array('report_auth.php', "foreach (penumbraAutofillTargetTables(\$rq) as \$av) { \$allowedTables[] = \$av; }",
+                                "foreach (array() as \$av) { \$allowedTables[] = \$av; }", array('G-sites')),
+    'lf-save'          => array('save_server_state.php', "foreach (penumbraAutofillTargetTables(\$scope_src) as \$pnbAfT) {", "foreach (array() as \$pnbAfT) {", array('G-sites')),
+    'lf-query'         => array('query.php', "foreach (penumbraAutofillTargetTables(isset(\$pnbSsState['query']) ? \$pnbSsState['query'] : '') as \$pnbSsT)",
+                                "foreach (array() as \$pnbSsT)", array('G-sites')),
+    'lf-index'         => array('index.php', "foreach (penumbraAutofillTargetTables(\$pnbScopeState['query']) as \$pnbScopeT)", "foreach (array() as \$pnbScopeT)", array('G-sites')),
 );
 
 // --- harness: lift, fakes ------------------------------------------------------------------------------------------------
@@ -346,10 +373,19 @@ if ($oneMutant !== null || $allMutants) {
         rm_tree($tmp); @mkdir($tmp);
         foreach ($FILES as $f) copy(app_file($app, $f), "$tmp/$f");
         $t = file_get_contents("$tmp/$mf");
-        if (strpos($t, "\r\n") !== false) { $mo = str_replace("\n", "\r\n", $mo); $mnew = str_replace("\n", "\r\n", $mnew); }
-        $c = substr_count($t, $mo);
-        if ($c !== 1) { echo "  STALE  $mn: the anchor is in $mf $c times\n"; $bad++; rm_tree($tmp); continue; }
-        file_put_contents("$tmp/$mf", str_replace($mo, $mnew, $t));
+        // (2026-12-21, lookfix) an anchor may be a list of pairs, applied in order in one file (lf-both: two layers at once)
+        $mPairs = is_array($mo) ? array_map(null, $mo, $mnew) : array(array($mo, $mnew));
+        $mStale = '';
+        $mCrlf = strpos($t, "\r\n") !== false;
+        foreach ($mPairs as $mPair) {
+            list($po, $pn) = $mPair;
+            if ($mCrlf) { $po = str_replace("\n", "\r\n", $po); $pn = str_replace("\n", "\r\n", $pn); }
+            $c = substr_count($t, $po);
+            if ($c !== 1) { $mStale = "  STALE  $mn: the anchor is in $mf $c times\n"; break; }
+            $t = str_replace($po, $pn, $t);
+        }
+        if ($mStale !== '') { echo $mStale; $bad++; rm_tree($tmp); continue; }
+        file_put_contents("$tmp/$mf", $t);
         list($rc, $out) = run_self(array('--app', $tmp, '--list'), $tmp . '/stderr.txt');
         $red = array_values(array_filter(array_map('trim', explode("\n", trim($out))), 'strlen'));
         sort($red); $w = $want; sort($w);
@@ -403,6 +439,59 @@ foreach (array_merge($cases['cases'], $cases['serverOnly']) as $c) {
 }
 A('A-parse', count($cases['cases']) === 25 && count($cases['serverOnly']) === 2 && !$aBad, implode('; ', $aBad));   // (2026-12-20) 7 trim cases
 A('A-nonstring', penumbraAutofillParse(null) === null && penumbraAutofillParse(array('PEOPLE.NAME')) === null && penumbraAutofillParse(7) === null);
+
+// G: the one reader of autofill= targets (2026-12-21, lookfix: the lookup security review's #1)
+$HID = array('nul' => "\x00", 'feff' => "\u{FEFF}", 'nbsp' => "\u{00A0}", 'ls' => "\u{2028}", 'ideo' => "\u{3000}");
+$gq = function ($c, $src = 'PEOPLE.NAME') { return 'SELECT 1 AS X FROM DUAL WHERE 1 = [PROMPT name=x; label=Who; autofill=' . $c . $src . ']'; };
+$gBad = array();
+foreach (array('plain' => '') + $HID as $hn => $hc) {
+    $r = penumbraAutofillTargetTables($gq($hc));
+    if ($r !== array('PEOPLE')) $gBad[] = $hn . '=' . json_encode($r);
+}
+$gEx = penumbraAutofillTargetTables("SELECT 1 FROM DUAL WHERE 1 = [PROMPT name=x; autofill=\u{FEFF}FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID]");
+$gSc = penumbraAutofillTargetTables("SELECT 1 FROM DUAL WHERE 1 = [PROMPT name=x; autofill=\u{00A0}NC_REPORTING.PEOPLE.NAME:ID|STATUS = 'A']");
+$gTwo = penumbraAutofillTargetTables("SELECT * FROM AWARD WHERE A = [PROMPT name=a; autofill=FACULTY.NAME] AND B = [PROMPT name=b; autofill=\x00PEOPLE.NAME]"
+    . " AND C = [PROMPT name=c; autofill=faculty.LNAME]");
+A('G-reader', !$gBad && $gEx === array('FACULTY') && $gSc === array('PEOPLE') && $gTwo === array('FACULTY', 'PEOPLE')
+    && penumbraAutofillTargetTables($gq("\u{200B}")) === array()   // the page's trim keeps a zero-width space: no prompt runs, none is read
+    && penumbraAutofillTargetTables('SELECT * FROM AWARD') === array() && penumbraAutofillTargetTables('') === array()
+    && penumbraAutofillTargetTables(null) === array() && penumbraAutofillTargetTables(array('autofill=PEOPLE.NAME')) === array(),
+    implode(' ', $gBad) . ' expr=' . json_encode($gEx) . ' schema=' . json_encode($gSc) . ' two=' . json_encode($gTwo));
+$gXBad = array();
+foreach (array('plain' => '') + $HID as $hn => $hc) {
+    $r = penumbraExtractReportTables(json_encode(array('query' => $gq($hc))));
+    sort($r);
+    if ($r !== array('DUAL', 'PEOPLE')) $gXBad[] = $hn . '=' . json_encode($r);
+}
+A('G-extract', !$gXBad, implode(' ', $gXBad));
+$gLit = function ($code, $prefix) {
+    $p = strpos($code, "'" . $prefix);
+    if ($p === false) return '';
+    $e = strpos($code, "'", $p + 1);
+    return $e === false ? '' : substr($code, $p, $e - $p + 1);
+};
+$gCover = pnb_lift($app . '/report_auth.php', array('penumbraValueLookupReportCovers'));
+$gReader = pnb_lift($app . '/db_connection.php', array('penumbraAutofillTargetTables'));
+$gL = array($gLit($gCover['code'], '/\[\s*PROMPT\b(?:'), $gLit($gCover['code'], '/^\[\s*PROMPT\b/i'), $gLit($gCover['code'], '/([a-zA-Z0-9_-]+)=('));
+A('G-split', $gL[0] !== '' && $gL[1] !== '' && $gL[2] !== '' && $gReader['found'] === array('penumbraAutofillTargetTables')
+    && strpos($gReader['code'], $gL[0]) !== false && strpos($gReader['code'], $gL[1]) !== false && strpos($gReader['code'], $gL[2]) !== false,
+    'the tag regex and the attribute split, byte for byte as penumbraValueLookupReportCovers has them: ' . json_encode($gL));
+$gSite = array(
+    'db_connection.php'     => 'foreach (penumbraAutofillTargetTables($sql) as $t) $tables[] = $t;',
+    'report_auth.php'       => 'foreach (penumbraAutofillTargetTables($rq) as $av) { $allowedTables[] = $av; }',
+    'save_server_state.php' => 'foreach (penumbraAutofillTargetTables($scope_src) as $pnbAfT) {',
+    'query.php'             => "foreach (penumbraAutofillTargetTables(isset(\$pnbSsState['query']) ? \$pnbSsState['query'] : '') as \$pnbSsT) \$reportTables[] = \$pnbSsT;",
+    'index.php'             => "foreach (penumbraAutofillTargetTables(\$pnbScopeState['query']) as \$pnbScopeT) \$pnbScopeTables[] = \$pnbScopeT;",
+);
+$gSiteBad = array();
+foreach ($gSite as $gf => $gNeedle) {
+    $gTxt = (string)file_get_contents($app . '/' . $gf);
+    $gScans = preg_match_all('/preg_match_all\(\s*\'\/autofill/i', $gTxt);
+    if (strpos($gTxt, $gNeedle) === false || $gScans !== ($gf === 'db_connection.php' ? 1 : 0)) {
+        $gSiteBad[] = $gf . ': ' . (strpos($gTxt, $gNeedle) === false ? 'no call to the reader' : 'calls it') . ', ' . $gScans . ' scan(s) of its own';
+    }
+}
+A('G-sites', !$gSiteBad, implode('; ', $gSiteBad));
 
 // B: a saved column's source
 $B = function ($state, $key) { return penumbraJournalLookupSource($state, $key); };
@@ -473,6 +562,12 @@ A('C-fallthrough-log', $C('viewer1', 'AWARD', array('PI', '', ''), 'reviewer', $
 $stMeta = array('lkrep' => fx_state(array(fx_lk('mt', 'PENUMBRA_REPORTS.TITLE'))));
 A('C-meta', $C('stranger', 'PENUMBRA_REPORTS', array('TITLE', '', ''), 'mt', $stMeta) === false && $C('viewer1', 'PENUMBRA_REPORTS', array('TITLE', '', ''), 'mt', $stMeta) === true
     && $C('stranger', 'PENUMBRA_REPORTS', array('TITLE', '', ''), null, $stMeta) === true, 'the plain picker stays open; a column\'s lookup is confirmed');
+// C-hidden (2026-12-21, lookfix): a prompt's own type-ahead (no jfield) on a report whose prompt reads past a leading U+FEFF.
+// The page runs that prompt, so its table is lent as the save rule judged it, and only for that prompt's own lookup.
+$stHid = array('lkrep' => fx_state(array(), array(), array('query' => $gq("\u{FEFF}"))));
+$stPln = array('lkrep' => fx_state(array(), array(), array('query' => $gq(''))));
+A('C-hidden', $C('viewer1', 'PEOPLE', array('NAME', '', ''), null, $stHid) === true && $C('viewer1', 'PEOPLE', array('NAME', '', ''), null, $stPln) === true
+    && $C('viewer1', 'PEOPLE', array('SSN', '', ''), null, $stHid) === false && $C('stranger', 'PEOPLE', array('NAME', '', ''), null, $stHid) === false);
 
 // D: the save rule's decision
 $D = function ($before, $after, $grants) { return penumbraSavedSqlLookupBlocked($before === null ? '' : json_encode($before), json_encode($after), $grants); };
@@ -511,6 +606,26 @@ A('D-msg1', penumbraSavedSqlLookupMessage($blk) === "The Reviewer lookup reads P
 A('D-msg2', penumbraSavedSqlLookupMessage($two) === "The Reviewer lookup reads PEOPLE, which your SQL grants do not cover. Use one of the report's prompts. So do 1 more of its lookup columns. Nothing was saved.",
     penumbraSavedSqlLookupMessage($two));
 A('D-log', penumbraSavedSqlLookupLog($two) === 'lookups=reviewer=PEOPLE,r2=FACULTY', penumbraSavedSqlLookupLog($two));
+// D-hidden (2026-12-21, lookfix): the review's case. SQL that reads only DUAL, a prompt on PEOPLE behind a leading NUL /
+// U+FEFF / U+00A0 / U+2028 / U+3000, and a Lookup column over PEOPLE, saved by an editor with no SQL grant. Before, the SQL
+// rule saw only DUAL and the lookup rule counted the prompt: saved. Now the SQL rule sees PEOPLE (the shared reader), and
+// the lookup rule counts the prompt only over a table the SQL rule sees (the second lock): either layer alone refuses it
+// (mutants lf-tags, lf-sqlsaw, lf-both).
+$dHid = function ($c, $grants) use ($gq) {
+    $st = json_encode(fx_state(array(fx_lk('reviewer', 'PEOPLE.NAME')), array(), array('query' => $gq($c))));
+    return array(array_values(penumbraSavedSqlOwnSqlBlocked('', $st, $grants)), penumbraSavedSqlLookupBlocked('', $st, $grants));
+};
+$dW = array(); $dSql = true; $dRef = true; $dGr = true;
+foreach (array('plain' => '') + $HID as $hn => $hc) {
+    list($s0, $l0) = $dHid($hc, $G0);
+    list($s1, $l1) = $dHid($hc, $GP);
+    if ($s0 !== array('PEOPLE')) { $dSql = false; $dW[] = $hn . ': the SQL rule gave ' . json_encode($s0); }
+    if (!$s0 && !$l0) { $dRef = false; $dW[] = $hn . ': both rules passed it'; }
+    if ($s1 !== array() || $l1 !== array()) { $dGr = false; $dW[] = $hn . ' with a PEOPLE grant: ' . json_encode(array($s1, $l1)); }
+}
+A('D-hidden-sql', $dSql, implode('; ', $dW));
+A('D-hidden-refused', $dRef, implode('; ', $dW));
+A('D-hidden-granted', $dGr, implode('; ', $dW));
 
 // E / N: the endpoint, one child process a run
 $runs = array();

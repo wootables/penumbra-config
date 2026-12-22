@@ -21,6 +21,12 @@
  * (jfkeep) KP keep periods: the rule's keep-until dates as a file is added, in Edit details, for a new version and when
  * the rule changes; every removal keeping a file to its date; the clean-up job's count; the expiry email's word.
  * (delwords) KP11: the notes' keep-until dates the page's delete question reads (list, row_notes, row_notes_one).
+ * (jfbig) BG files over 25 MB: sent in pieces (upload_start, upload_piece, upload_cancel), named by add and file_version
+ * (attach_upload), written into the store a megabyte at a time with no note copy; downloaded in parts (Range, If-Range,
+ * 206 / 416, one audit row a download); left to the files_text job when a page's reading meets one.
+ * (fhealth) FH the Health page's File storage card (penumbra_files_health.php): the store's figures, the uploads waiting,
+ * the backup's file store, Oracle's own count, the nightly totals the clean-up job writes, the growth that warns, the card.
+ * (fhealth) BG-drop-held: a meta another program holds open - journalBigDrop's mark is what makes the one Windows keeps read as gone.
  * Tail must read "PASS: N   FAIL: 0" then "RESULT: GREEN".
  */
 error_reporting(E_ALL & ~E_DEPRECATED);
@@ -47,6 +53,7 @@ define('JOURNAL_FILES_TEXT_PAGE_SECS', 4); define('JOURNAL_FILES_TEXT_FILE_SECS'
 define('OCI_DEFAULT', 0); define('OCI_NO_AUTO_COMMIT', 0); define('OCI_COMMIT_ON_SUCCESS', 32);
 define('OCI_D_LOB', 50); define('OCI_B_BLOB', 113); define('OCI_B_CLOB', 112); define('OCI_TEMP_BLOB', 1); define('OCI_TEMP_CLOB', 2);
 define('SQLT_CHR', 1);
+define('OCI_SEEK_SET', 0);   // (jfbig) a LOB's place, for a part of a download
 class JfExit extends Exception {}
 class JfLob {
     public $data = null; public $o = 0; public $reads = 0;
@@ -57,6 +64,27 @@ class JfLob {
     function load() { return $this->data; }
     function free() { return true; }
     function close() { return true; }   // (jftext) a temporary CLOB's
+    // (jfbig) a part of a download: where the next read starts. JF_SEEK_FAIL: refused
+    public $loc = null;   // the row's BLOB this one is - (table, column, ID) - from an INSERT's RETURNING ... INTO
+    function seek($off, $w = 0) { if (!empty($GLOBALS['JF_SEEK_FAIL'])) return false; $this->o = (int)$off; return true; }
+    // (jfbig) a file sent in pieces, written in at the place the last write left - its row's BLOB changed with it, inside the
+    // open transaction. JF_LOBWRITE_FAIL n: the nth write of the request refused; JF_LOBWRITE_SPOIL(bytes, at): what goes in, changed
+    function write($d, $len = null) {
+        $GLOBALS['JF_LOBWRITES'] = (isset($GLOBALS['JF_LOBWRITES']) ? (int)$GLOBALS['JF_LOBWRITES'] : 0) + 1;
+        if (!empty($GLOBALS['JF_LOBWRITE_FAIL']) && $GLOBALS['JF_LOBWRITES'] >= (int)$GLOBALS['JF_LOBWRITE_FAIL']) return false;
+        $d = (string)$d; if ($len !== null) $d = (string)substr($d, 0, (int)$len);
+        if (isset($GLOBALS['JF_LOBWRITE_SPOIL'])) $d = (string)call_user_func($GLOBALS['JF_LOBWRITE_SPOIL'], $d, $this->o);
+        $this->data = (string)$this->data;
+        if ($this->o >= strlen($this->data)) $this->data .= $d;   // at its end, the usual: added to in place
+        else $this->data = substr_replace($this->data, $d, $this->o, strlen($d));
+        $this->o += strlen($d);
+        $GLOBALS['JF_LOBWRITE_SIZES'][] = strlen($d);
+        if ($this->loc) {
+            $st = $GLOBALS['DB']->db->prepare('UPDATE ' . $this->loc[0] . ' SET ' . $this->loc[1] . ' = ? WHERE ID = ?');
+            $st->bindValue(1, $this->data, PDO::PARAM_LOB); $st->bindValue(2, $this->loc[2], PDO::PARAM_INT); $st->execute();
+        }
+        return strlen($d);
+    }
 }
 class JfStmt { public $sql; public $binds = array(); public $types = array(); public $rows = 0; public $out = null; public $i = 0; public $err = null; }
 class JfDb {
@@ -85,6 +113,7 @@ class JfDb {
         $this->db->createFunction('REGEXP_LIKE', function ($v, $p) { return ($v !== null && preg_match('/' . str_replace('/', '\/', $p) . '/', $v)) ? 1 : 0; }, 2, $D);
         $this->db->createFunction('SYS_CONTEXT', function ($a, $b) { return (strtoupper($a) === 'USERENV' && strtoupper($b) === 'CURRENT_SCHEMA') ? 'NC_REPORTING' : null; }, 2, $D);
         $this->db->createFunction('EMPTY_CLOB', function () { return ''; }, 0, $D);
+        $this->db->createFunction('EMPTY_BLOB', function () { return ''; }, 0, $D);   // (jfbig) a row's BLOB written in after
         $this->db->createFunction('SYSTS', function () use ($self) { return $self->now(); }, 0);
         // (jfdel) the clean-up job's clock: SYSTIMESTAMP - NUMTODSINTERVAL(:d, 'DAY'), SYSDATE, TO_DATE
         $this->db->createFunction('SYSTS_MINUS_DAYS', function ($d) use ($self) {
@@ -138,8 +167,11 @@ class JfDb {
         }
         if (preg_match('/\b(FROM|JOIN|UPDATE)\s+[A-Za-z_][A-Za-z0-9_$#.]*\s+AS\s+[A-Za-z_]/i', $noStr)) throw new Exception('ORA-00933: SQL command not properly ended (AS before a table alias)');
         if (preg_match('/\bLIMIT\s+\d/i', $noStr)) throw new Exception('ORA-00933: SQL command not properly ended (LIMIT)');
-        $ret = null;
-        if (preg_match('/\s+RETURNING\s+ID\s+INTO\s+:(\w+)\s*$/i', $sql, $rm)) { $ret = strtolower($rm[1]); $sql = substr($sql, 0, -strlen($rm[0])); unset($places[$ret]); }
+        $ret = null; $retLob = null;
+        // (jfbig) ...or RETURNING ID, <a BLOB column> INTO :id, :lob - the new row's BLOB, its locator back to write it in
+        if (preg_match('/\s+RETURNING\s+ID\s*,\s*([A-Za-z_]\w*)\s+INTO\s+:(\w+)\s*,\s*:(\w+)\s*$/i', $sql, $rm)) {
+            $ret = strtolower($rm[2]); $retLob = array(strtoupper($rm[1]), strtolower($rm[3])); $sql = substr($sql, 0, -strlen($rm[0])); unset($places[$ret], $places[$retLob[1]]);
+        } elseif (preg_match('/\s+RETURNING\s+ID\s+INTO\s+:(\w+)\s*$/i', $sql, $rm)) { $ret = strtolower($rm[1]); $sql = substr($sql, 0, -strlen($rm[0])); unset($places[$ret]); }
         $sql = preg_replace('/\bFETCH\s+FIRST\s+(\d+)\s+ROWS\s+ONLY\b/i', 'LIMIT $1', $sql);
         $sql = preg_replace('/\s+FOR\s+UPDATE\s*$/i', '', $sql);
         $sql = preg_replace("/\bSYSTIMESTAMP\s*-\s*NUMTODSINTERVAL\(\s*(:\w+)\s*,\s*'DAY'\s*\)/i", 'SYSTS_MINUS_DAYS($1)', $sql);
@@ -150,7 +182,7 @@ class JfDb {
         $sql = str_ireplace(array('DBMS_LOB.GETLENGTH(', 'DBMS_LOB.COMPARE(', 'DBMS_LOB.SUBSTR('), array('DBMS_LOB_GETLENGTH(', 'DBMS_LOB_COMPARE(', 'DBMS_LOB_SUBSTR('), $sql);
         $sql = preg_replace('/^(\s*UPDATE\s+\w+)\s+(?!SET\b)(\w+)\s+SET\b/i', '$1 AS $2 SET', $sql);
         $sql = preg_replace('/^(\s*DELETE\s+FROM\s+\w+)\s+(?!WHERE\b)(\w+)\s+WHERE\b/i', '$1 AS $2 WHERE', $sql);
-        return array($sql, $places, $ret);
+        return array($sql, $places, $ret, $retLob);
     }
     function begin() { if (!$this->open) { $this->db->beginTransaction(); $this->open = true; } }
     function commit() { if (!empty($GLOBALS['JF_COMMIT_FAIL'])) return false; if ($this->open) { $this->db->commit(); $this->open = false; } $this->dirty = false; $this->commits++; return true; }
@@ -159,8 +191,8 @@ class JfDb {
     function execute(JfStmt $s, $mode) {
         $s->err = null; $s->rows = 0; $s->out = null; $s->i = 0;
         try {
-            list($sql, $places, $ret) = $this->translate($s->sql);
-            foreach ($s->binds as $k => $v) if (!isset($places[$k]) && $k !== $ret) throw new Exception('ORA-01036: illegal variable name/number (:' . $k . ')');
+            list($sql, $places, $ret, $retLob) = $this->translate($s->sql);
+            foreach ($s->binds as $k => $v) if (!isset($places[$k]) && $k !== $ret && !($retLob && $k === $retLob[1])) throw new Exception('ORA-01036: illegal variable name/number (:' . $k . ')');
             foreach ($places as $k => $x) if (!array_key_exists($k, $s->binds)) throw new Exception('ORA-01008: not all variables bound (:' . $k . ')');
             if ($this->dictFail && stripos($sql, 'ALL_TAB_COLUMNS') !== false) throw new Exception('ORA-01013: user requested cancel of current operation');
             if ($this->fail && call_user_func($this->fail, $s->sql)) throw new Exception('ORA-20000: refused here (a test)');
@@ -180,6 +212,10 @@ class JfDb {
             if (preg_match('/^\s*(SELECT|WITH)\b/i', $sql)) $s->out = $st->fetchAll(PDO::FETCH_ASSOC);
             else $s->rows = $st->rowCount();
             if ($ret !== null) $s->binds[$ret] = (string)$this->db->lastInsertId();
+            // (jfbig) the new row's BLOB, as its locator: written in after (JfLob::write)
+            if ($retLob && isset($s->binds[$retLob[1]]) && $s->binds[$retLob[1]] instanceof JfLob && preg_match('/^\s*INSERT\s+INTO\s+(\w+)/i', $sql, $tm)) {
+                $lb = $s->binds[$retLob[1]]; $lb->data = ''; $lb->o = 0; $lb->loc = array($tm[1], $retLob[0], (int)$this->db->lastInsertId());
+            }
             $this->log[] = $s->sql;
             if (!preg_match('/^\s*(SELECT|WITH)\b/i', $sql) || preg_match('/\bFOR\s+UPDATE\b/i', $s->sql)) $this->dirty = true;   // (jftext)
             if ($this->after) call_user_func($this->after, $s->sql, $this);
@@ -196,7 +232,9 @@ class JfDb {
     function one($sql, $b = array()) { $r = $this->q($sql, $b); return $r ? $r[0] : null; }
 }
 function oci_parse($c, $sql) { $s = new JfStmt(); $s->sql = $sql; return $s; }
-function oci_bind_by_name($s, $name, &$var, $len = -1, $type = 0) { $k = strtolower(ltrim($name, ':')); $s->binds[$k] = &$var; $s->types[$k] = $type; return true; }
+// (jfbig) a LOB descriptor is taken as it is when bound, as oci8 takes it - a variable bound and then given another
+// descriptor (the next CLOB's) still binds the first; anything else by reference, read when the statement runs
+function oci_bind_by_name($s, $name, &$var, $len = -1, $type = 0) { $k = strtolower(ltrim($name, ':')); if ($var instanceof JfLob) $s->binds[$k] = $var; else $s->binds[$k] = &$var; $s->types[$k] = $type; return true; }
 function oci_execute($s, $mode = OCI_COMMIT_ON_SUCCESS) { return $GLOBALS['DB']->execute($s, $mode); }
 function oci_fetch_assoc($s) {
     if (!is_array($s->out) || $s->i >= count($s->out)) return false;
@@ -247,12 +285,14 @@ function jf_log($m) { $GLOBALS['LOGS'][] = $m; return true; }
 function jf_keep() { return !empty($GLOBALS['JF_KEEP']); }
 function jf_noop() { return true; }
 function utf8ize($x) { return $x; }
+// (jfbig) the PHP session a download in parts keeps its parts in: none unless a test turns it on (JF_SESS)
+function penumbraSessionStart() { if (empty($GLOBALS['JF_SESS'])) return false; if (!isset($_SESSION) || !is_array($_SESSION)) $_SESSION = array(); return true; }
 function journalGetReport($conn, $id) { return array('ID' => isset($GLOBALS['JF_RID']) ? $GLOBALS['JF_RID'] : 100, 'SHORT_ID' => 'jj', 'TITLE' => 'Journal test', 'OWNER_ID' => 'owner', 'IS_PUBLIC' => 0); }
 function journalCallerCanView($r, $u, $o, $a) { return empty($GLOBALS['JF_NOVIEW']); }   // (jfpanel) refused by switch
 function journalCallerCanReadJournal($r, $u, $a) { return empty($GLOBALS['JF_JOFF']); }
 function journalCallerCanEditReport($r, $u, $a) { return $a || $u === 'owner'; }
 function journalAttachCard($code, $t = '', $b = '') { $GLOBALS['CARD'] = array($code, $t, $b); return false; }
-function journalSniffMime($p) { return 'application/pdf'; }
+function journalSniffMime($p) { return isset($GLOBALS['JF_SNIFF']) ? (string)$GLOBALS['JF_SNIFF'] : 'application/pdf'; }   // (jfbig) another type by switch
 function journalHasAttachColumn() { return true; }
 function journalHasShaColumn() { return true; }
 function journalHasParentColumn() { return true; }
@@ -379,7 +419,10 @@ $FNS = array('journalFilesReady', 'journalLobRead', 'journalFileVerify', 'journa
     'journalFilesTextReady', 'journalFilesTextRequest', 'journalFilesVisibleIds',
     // (jfkeep) keep periods
     'journalKeepClean', 'journalKeepFromClean', 'journalKeepYmd', 'journalKeepRuleDate', 'journalKeepShorter', 'journalKeepSql', 'journalOciRows', 'journalKeepRow',
-    'journalKeepWrite', 'journalKeepStamp', 'journalKeepMoves', 'journalKeepApply', 'journalKeepPair');
+    'journalKeepWrite', 'journalKeepStamp', 'journalKeepMoves', 'journalKeepApply', 'journalKeepPair',
+    // (jfbig) files over 25 MB: sent in pieces, written in a megabyte at a time, downloaded in parts
+    'journalLobSlice', 'journalIfRangeOk', 'journalLobWriteFile', 'journalAttachTypeOf', 'journalBigDir', 'journalBigOpen', 'journalBigSave', 'journalBigClose',
+    'journalBigDrop', 'journalBigDropAll', 'journalBigList', 'journalBigTake');
 $lifted = array();
 foreach ($FNS as $fn) {
     $code = jf_lift($MJ, "function $fn(", true);
@@ -398,6 +441,7 @@ $BODIES['jfdel'] = jf_lift($MJ, "if (\$action === 'files_deleted' || \$action ==
 $BODIES['jfpanel'] = jf_lift($MJ, "if (\$action === 'files_zip' || \$action === 'file_history') {", false);   // (jfpanel)
 $BODIES['jfdoc'] = jf_lift($MJ, "if (\$action === 'files_settings' || \$action === 'file_details' || \$action === 'file_version') {", false);   // (jfdoc)
 $BODIES['jftext'] = jf_lift($MJ, "if (\$action === 'files_text_read' || \$action === 'files_search' || \$action === 'files_text_reset') {", false);   // (jftext)
+$BODIES['jfbig'] = jf_lift($MJ, "if (\$action === 'upload_start' || \$action === 'upload_piece' || \$action === 'upload_cancel') {", false);   // (jfbig)
 // (jfdoc) the real target rules, beside the stubs the other actions use: the expiry job is checked against them
 foreach (array('journalTargetCanOpenJournal') as $fn) { $code = jf_lift($MJ, "function $fn(", true); if ($code !== '') eval(str_replace("function $fn(", "function jfReal_$fn(", $code)); }
 // (jfdel) the clean-up job, its log kept here (the job's own goes to the app's log folder)
@@ -517,17 +561,25 @@ function jf_run($action, $user, array $setup = array()) {
     $_POST = isset($setup['post']) ? $setup['post'] : array();
     $_FILES = isset($setup['files']) ? $setup['files'] : array();
     $_SERVER['REQUEST_METHOD'] = isset($setup['method']) ? $setup['method'] : 'POST';
+    // (jfbig) a download's part (Range, If-Range), a request's length: by request (a length set before the call stays)
+    foreach (array('HTTP_RANGE', 'HTTP_IF_RANGE') as $sk) unset($_SERVER[$sk]);
+    $srv = isset($setup['server']) ? $setup['server'] : array();
+    foreach ($srv as $sk => $sv) $_SERVER[$sk] = $sv;
+    $GLOBALS['JF_LOBWRITES'] = 0; $GLOBALS['JF_LOBWRITE_SIZES'] = array();
     $GLOBALS['currentUserKey'] = $user;
     $key = in_array($action, array('files_status', 'files_move', 'files_release'), true) ? 'files'
         : (in_array($action, array('files_deleted', 'file_restore', 'file_hold'), true) ? 'jfdel'
         : (in_array($action, array('files_zip', 'file_history'), true) ? 'jfpanel'
         : (in_array($action, array('files_settings', 'file_details', 'file_version'), true) ? 'jfdoc'   // (jfdoc)
-        : (in_array($action, array('files_text_read', 'files_search', 'files_text_reset'), true) ? 'jftext' : $action))));   // (jftext)
+        : (in_array($action, array('files_text_read', 'files_search', 'files_text_reset'), true) ? 'jftext'   // (jftext)
+        : (in_array($action, array('upload_start', 'upload_piece', 'upload_cancel'), true) ? 'jfbig' : $action)))));   // (jfbig)
     $fn = eval('return function ($_JSON_BODY, $conn, $currentUserKey, $user_ouc, $isAdmin, $action) { ' . $BODIES[$key] . ' };');
     ob_start(); $thrown = '';
     try { $fn(isset($setup['body']) ? $setup['body'] : null, 'conn', $user, '', !empty($setup['admin']), $action); }
     catch (JfExit $e) { } catch (Throwable $e) { $thrown = $e->getMessage(); }
     $out = ob_get_clean();
+    if (function_exists('journalBigDropAll')) journalBigDropAll();   // (jfbig) the request's end: what it took of a file sent in pieces is dropped
+    foreach ($srv as $sk => $sv) unset($_SERVER[$sk]);
     $open = $DB->open && $DB->dirty;   // (jftext) left open: a write not committed (a query after the commit leaves nothing open in Oracle)
     $DB->endRequest();
     $DB->fail = null; $DB->after = null; $DB->spoil = null;
@@ -543,6 +595,8 @@ $TMP = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'jfiles_' . getmypid();
 // (jftext) the maintenance flags (an upload asks for the files_text job) in this folder, never the server's; PHP's own log too
 if (!isset($GLOBALS['config']) || !is_array($GLOBALS['config'])) $GLOBALS['config'] = array();
 $GLOBALS['config']['maintenance_state_dir'] = $TMP;
+$GLOBALS['config']['journal_upload_dir'] = $TMP;   // (jfbig) where files sent in pieces wait: this test's folder
+$GLOBALS['config']['db_backup'] = array('dir' => $TMP . DIRECTORY_SEPARATOR . 'fhbk');   // (fhealth) the backup's file store the clean-up job counts: never the server's
 ini_set('error_log', $TMP . DIRECTORY_SEPARATOR . 'php_error.log');
 function jf_upload($bytes, $name = 'scan.pdf', array $post = array()) {
     $p = $GLOBALS['TMP'] . DIRECTORY_SEPARATOR . 'up' . mt_rand() . '.bin'; file_put_contents($p, $bytes);
@@ -3518,10 +3572,922 @@ list($r, $by) = kp_list('kim'); $r2 = kp_rows('kim'); list($r3, $by3) = kp_one('
 A('KP-keep-store-off', ($r['j']['status'] ?? '') === 'success' && isset($by[$a1]) && strpos($r['out'], 'ATTACH_KEEP') === false
     && ($r2['j']['status'] ?? '') === 'success' && strpos($r2['out'], 'ATTACH_KEEP') === false && isset($by3[$b3]) && strpos($r3['out'], 'ATTACH_KEEP') === false, jf_brief($r) . jf_brief($r2));
 jf_dict(true);
+// ============================================================================================ BG: files over 25 MB (jfbig)
+// A file over JOURNAL_ATTACH_MAX_BYTES, to JOURNAL_ATTACH_BIG_MAX_BYTES, sent in pieces of JOURNAL_BIG_PIECE_BYTES
+// (upload_start, upload_piece each in turn, upload_cancel) and named by the note's own request (add, file_version:
+// attach_upload); written into the file store a megabyte at a time, no copy on its note; downloaded in parts (Range);
+// left to the files_text job when a page's reading meets one. The real constants; a file of 9 MB (3 pieces) for most of
+// it - the server takes pieces of any file - and one over 25 MB where that line is what is tested.
+ini_set('memory_limit', '1024M');   // a few files of 9 and 25 MB held at once, here and in the stand-in
+$BGB = jf_bytes(9 * 1048576 + 123457, 'bg');    // 2 pieces of 4 MB and one of 1.1 MB
+$BGB2 = 'Z' . substr($BGB, 1);                  // another file, the same size
+$BGP = JOURNAL_BIG_PIECE_BYTES;
+$NP = (int)ceil(strlen($BGB) / $BGP);
+$HUGE = substr(str_repeat("payroll ledger line ", 1400000), 0, 25 * 1048576 + 1000);   // over 25 MB: text, so the files_text job reads it
+function bg_start($user = 'kim', array $body = array(), array $more = array()) {
+    return jf_run('upload_start', $user, $more + array('body' => $body + array('report_id' => 'jj', 'name' => 'big.pdf', 'size' => strlen($GLOBALS['BGB']))));
+}
+function bg_piece($tok, $i, $bytes, $user = 'kim', $sha = null) {
+    $p = $GLOBALS['TMP'] . DIRECTORY_SEPARATOR . 'pc' . mt_rand() . '.bin'; file_put_contents($p, $bytes);
+    $r = jf_run('upload_piece', $user, array('post' => array('token' => $tok, 'index' => (string)$i, 'sha256' => $sha === null ? hash('sha256', $bytes) : $sha),
+        'files' => array('piece' => array('name' => 'piece', 'type' => 'application/octet-stream', 'tmp_name' => $p, 'error' => UPLOAD_ERR_OK, 'size' => strlen($bytes)))));
+    @unlink($p);
+    return $r;
+}
+// begun and its pieces sent - all, or the first $upto: array(token, the last answer)
+function bg_send($bytes, $user = 'kim', $name = 'big.pdf', $upto = null) {
+    $r = bg_start($user, array('name' => $name, 'size' => strlen($bytes)));
+    $tok = isset($r['j']['token']) ? (string)$r['j']['token'] : '';
+    $P = JOURNAL_BIG_PIECE_BYTES; $n = (int)ceil(strlen($bytes) / $P);
+    for ($i = 0; $i < ($upto === null ? $n : $upto); $i++) {
+        $x = bg_piece($tok, $i, substr($bytes, $i * $P, $P), $user);
+        if (!isset($x['j']['status']) || $x['j']['status'] !== 'success') return array($tok, $x);
+        $r = $x;
+    }
+    return array($tok, $r);
+}
+function bg_left() { $d = journalBigDir(); clearstatcache(); return $d === '' ? array('no folder') : array_values(array_diff((array)@scandir($d), array('.', '..'))); }
+function bg_meta($tok) { clearstatcache(); $p = journalBigDir() . '/' . $tok . '.json'; return is_file($p) ? json_decode((string)file_get_contents($p), true) : null; }
+function bg_part_size($tok) { clearstatcache(); $p = journalBigDir() . '/' . $tok . '.part'; return is_file($p) ? filesize($p) : -1; }
+function bg_add($tok, $user = 'kim', array $post = array()) {
+    return jf_run('add', $user, array('post' => $post + array('report_id' => 'jj', 'note_text' => 'the big scan', 'attach_upload' => $tok), 'files' => array()));
+}
+function bg_version($tok, $nid, $user = 'kim') {
+    return jf_run('file_version', $user, array('post' => array('report_id' => 'jj', 'note_id' => (string)$nid, 'attach_upload' => $tok), 'files' => array()));
+}
+function bg_setdata($fid, $bytes) {   // a store row's bytes, changed under it
+    $st = $GLOBALS['DB']->db->prepare('UPDATE PENUMBRA_FILES SET FILE_DATA = ? WHERE ID = ?');
+    $st->bindValue(1, $bytes, PDO::PARAM_LOB); $st->bindValue(2, (int)$fid, PDO::PARAM_INT); $st->execute();
+}
+function bg_cancel($tok, $user = 'kim') { return jf_run('upload_cancel', $user, array('body' => array('token' => $tok))); }
+
+jf_reset(true);
+$bgDir = journalBigDir();
+foreach (bg_left() as $f) @unlink($bgDir . '/' . $f);
+A('BG-dir', $bgDir !== '' && is_dir($bgDir) && strpos(str_replace('\\', '/', $bgDir), str_replace('\\', '/', $TMP)) === 0 && preg_match('/penumbra_uploads_[0-9a-f]{12}$/', $bgDir), $bgDir);
+
+// ---- BG1 upload_start
+$r = bg_start();
+$tok = isset($r['j']['token']) ? (string)$r['j']['token'] : '';
+$m = bg_meta($tok);
+A('BG-start', ($r['j']['status'] ?? '') === 'success' && preg_match('/^[0-9a-f]{32}$/', $tok) && (int)$r['j']['piece_bytes'] === $BGP && (int)$r['j']['pieces'] === $NP && $NP === 3
+    && (int)$r['j']['max_bytes'] === 100 * 1048576 && $m && $m['user'] === 'kim' && (int)$m['report_id'] === 100 && (int)$m['size'] === strlen($BGB) && (int)$m['pieces'] === $NP
+    && (int)$m['next'] === 0 && $m['name'] === 'big.pdf' && $m['shas'] === array() && bg_part_size($tok) === 0, jf_brief($r));
+$bad = array();
+foreach (array('empty' => array(array('size' => 0), 400, 'The file is empty.'),
+               'too-big' => array(array('size' => 100 * 1048576 + 1), 400, 'The file is too large (max 100 MB).'),
+               'size-text' => array(array('size' => '12MB'), 400, 'The file is empty.'),
+               'no-name' => array(array('name' => '  '), 400, 'The file has no name.'),
+               'no-report' => array(array('report_id' => ''), 400, 'report_id is required.')) as $k => $c) {
+    $x = bg_start('kim', $c[0]);
+    if ($x['code'] !== $c[1] || ($x['j']['message'] ?? '') !== $c[2]) $bad[] = $k . ' ' . jf_brief($x);
+}
+$x = bg_start('kim', array(), array('method' => 'GET')); if ($x['code'] !== 405) $bad[] = 'get ' . jf_brief($x);
+$GLOBALS['JF_NOVIEW'] = true; $x = bg_start(); $GLOBALS['JF_NOVIEW'] = false; if ($x['code'] !== 403) $bad[] = 'noview ' . jf_brief($x);
+$GLOBALS['JF_JOFF'] = true; $x = bg_start(); $GLOBALS['JF_JOFF'] = false; if ($x['code'] !== 403) $bad[] = 'joff ' . jf_brief($x);
+jf_dict(false); $x = bg_start(); jf_dict(true); if ($x['code'] !== 400 || ($x['j']['code'] ?? '') !== 'upload') $bad[] = 'store-off ' . jf_brief($x);
+A('BG-start-refused', !$bad && count(bg_left()) === 2, implode(' | ', $bad) . ' left ' . json_encode(bg_left()));
+// three in progress at once, a person: a fourth refused; another person's still taken
+$t2 = (string)(bg_start()['j']['token'] ?? ''); $t3 = (string)(bg_start()['j']['token'] ?? '');
+$x = bg_start(); $y = bg_start('lee'); $tLee = (string)($y['j']['token'] ?? '');
+A('BG-start-per-person', $x['code'] === 429 && ($x['j']['code'] ?? '') === 'busy' && strpos($x['j']['message'] ?? '', '15 minutes') !== false
+    && ($y['j']['status'] ?? '') === 'success' && $t2 !== '' && $t3 !== '', jf_brief($x) . jf_brief($y));
+// one 15 minutes without a piece: dropped by the next start, and a piece's file with no meta beside it once as old; a new one kept
+touch($bgDir . '/' . $t3 . '.json', time() - 16 * 60);
+$orphan = $bgDir . '/' . str_repeat('a', 32) . '.part'; file_put_contents($orphan, 'x'); touch($orphan, time() - 16 * 60);
+$fresh = $bgDir . '/' . str_repeat('b', 32) . '.part'; file_put_contents($fresh, 'x');   // begun this moment: its meta not written yet
+$x = bg_start();   // kim's third again
+clearstatcache();
+A('BG-start-sweep', ($x['j']['status'] ?? '') === 'success' && bg_meta($t3) === null && bg_part_size($t3) === -1 && !is_file($orphan) && is_file($fresh) && bg_meta($tok) !== null,
+    jf_brief($x) . json_encode(bg_left()));
+@unlink($fresh);
+$t4 = (string)($x['j']['token'] ?? '');
+// every upload in progress together: at most JOURNAL_BIG_STAGE_MAX_BYTES
+$gb = str_repeat('c', 32);
+file_put_contents($bgDir . '/' . $gb . '.json', json_encode(array('v' => 1, 'user' => 'pat', 'report_id' => 100, 'name' => 'x', 'size' => JOURNAL_BIG_STAGE_MAX_BYTES - 1000, 'pieces' => 256, 'next' => 0, 'shas' => array())));
+file_put_contents($bgDir . '/' . $gb . '.part', '');
+$x = bg_start('sam');
+$gbDrop = journalBigDrop($gb);
+A('BG-start-all-full', $x['code'] === 503 && ($x['j']['code'] ?? '') === 'busy' && $gbDrop && bg_meta($gb) === null, jf_brief($x));
+// a meta marked dropped that Windows kept (another request had it open): not counted, not used, gone at the next sweep
+$dt = str_repeat('f', 32);
+file_put_contents($bgDir . '/' . $dt . '.json', json_encode(array('v' => 1, 'user' => 'kim', 'report_id' => 100, 'name' => 'x', 'size' => 999, 'pieces' => 1, 'next' => 0, 'shas' => array(), 'dropped' => time())));
+file_put_contents($bgDir . '/' . $dt . '.part', '');
+$lst = journalBigList(false); $inList = isset($lst[$dt]);
+$x = bg_piece($dt, 0, 'z');
+journalBigList(true); clearstatcache();
+A('BG-list-dropped', !$inList && $x['code'] === 404 && !is_file($bgDir . '/' . $dt . '.json'), json_encode(array($inList, $x['code'])) . json_encode(bg_left()));
+@unlink($bgDir . '/' . $dt . '.part');
+
+// (fhealth) A file another program holds open and will not let be deleted, as a scanner may: a PowerShell child opens it
+// to read, sharing reading and writing but not deleting, says "held", and lets go when told. Windows refuses to delete
+// the file until then. PHP's own handles always share deleting, so PHP itself cannot stand in for that program.
+function jf_hold_open($path) {
+    $win = str_replace('/', '\\', (string)$path);
+    $ps = "\$f = [IO.File]::Open('" . str_replace("'", "''", $win) . "', 'Open', 'Read', 'ReadWrite'); [Console]::Out.WriteLine('held'); "
+        . "[Console]::Out.Flush(); [void][Console]::In.ReadLine(); \$f.Close()";
+    $pipes = array();
+    $p = @proc_open(array('powershell.exe', '-NoProfile', '-NonInteractive', '-Command', $ps), array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+    if (!is_resource($p)) return array('held' => false, 'p' => null, 'pipes' => array(), 'why' => 'PowerShell would not start');
+    $line = trim((string)fgets($pipes[1]));
+    if ($line === 'held') return array('held' => true, 'p' => $p, 'pipes' => $pipes, 'why' => '');
+    $why = trim($line . ' ' . (string)stream_get_contents($pipes[2]));
+    jf_let_go(array('p' => $p, 'pipes' => $pipes));
+    return array('held' => false, 'p' => null, 'pipes' => array(), 'why' => 'not held: ' . substr(preg_replace('/\s+/', ' ', $why), 0, 300));
+}
+function jf_let_go($h) {
+    if (empty($h['p'])) return;
+    @fwrite($h['pipes'][0], "\n"); @fclose($h['pipes'][0]);
+    @stream_get_contents($h['pipes'][1]); @fclose($h['pipes'][1]); @fclose($h['pipes'][2]);
+    proc_close($h['p']);
+}
+// (bigdir) A folder this account may not list - as C:\Windows\Temp to the web account - or not open, as the backup folder to
+// it: an icacls deny of its listing ('(RD)'), with SYNCHRONIZE ('(RD,S)') to stop its opening, taken off by jf_undeny (and
+// at the end, should a check stop between the two). Never the rights to read or change the folder's own rights (RC, WDAC,
+// WO - nor F or M, which hold them): in a folder whose rights grant OWNER RIGHTS, as Python 3.13's mkdtemp makes, its
+// owner could not take such a deny off again. Only the rights named below are denied.
+function jf_who() { return getenv('USERDOMAIN') . '\\' . getenv('USERNAME'); }
+function jf_icacls(array $args) {
+    $pipes = array();
+    $p = @proc_open(array_merge(array('icacls'), $args), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+    if (!is_resource($p)) return false;
+    stream_get_contents($pipes[1]); stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]);
+    return proc_close($p) === 0;
+}
+function jf_deny($dir, $rights = '(RD)') {
+    if (!preg_match('/^\((?:RD|S|X|RA|REA)(?:,(?:RD|S|X|RA|REA))*\)$/D', (string)$rights)) return false;
+    $ok = jf_icacls(array(str_replace('/', '\\', (string)$dir), '/deny', jf_who() . ':' . $rights));
+    if ($ok) $GLOBALS['JF_DENIED'][(string)$dir] = true;
+    clearstatcache(true);   // and the paths PHP has worked out: one kept from before would list it still
+    return $ok;
+}
+function jf_undeny($dir) {
+    $ok = jf_icacls(array(str_replace('/', '\\', (string)$dir), '/remove:d', jf_who()));
+    if ($ok) unset($GLOBALS['JF_DENIED'][(string)$dir]);
+    clearstatcache(true);
+    return $ok;
+}
+$GLOBALS['JF_DENIED'] = array();
+register_shutdown_function(function () { foreach (array_keys($GLOBALS['JF_DENIED']) as $d) jf_undeny($d); });
+// a meta another program holds open (a scanner, say): journalBigDrop marks it dropped before anything goes, so the one
+// Windows keeps reads as gone - not listed, its token refused - and the next sweep, once it is let go, takes it
+$ht = str_repeat('e', 32);
+file_put_contents($bgDir . '/' . $ht . '.json', json_encode(array('v' => 1, 'user' => 'kim', 'report_id' => 100, 'name' => 'x', 'size' => 999, 'pieces' => 1, 'next' => 0, 'shas' => array())));
+file_put_contents($bgDir . '/' . $ht . '.part', '');
+$hh = jf_hold_open($bgDir . '/' . $ht . '.json');
+$hDrop = journalBigDrop($ht);
+$hm = bg_meta($ht);
+$lst = journalBigList(false); $hInList = isset($lst[$ht]);
+$hx = bg_piece($ht, 0, 'z');
+jf_let_go($hh);
+journalBigList(true); clearstatcache();
+A('BG-drop-held', $hh['held'] && $hDrop && is_array($hm) && !empty($hm['dropped']) && !$hInList && $hx['code'] === 404 && bg_meta($ht) === null && bg_part_size($ht) === -1,
+    json_encode(array($hh['held'] ? 'held' : $hh['why'], $hDrop, $hm, $hInList, $hx['code'])) . json_encode(bg_left()));
+@unlink($bgDir . '/' . $ht . '.json'); @unlink($bgDir . '/' . $ht . '.part');
+
+// (bigdir) with no journal_upload_dir set, the maintenance state folder's - not the system's temp folder, where the web
+// account may make files but not list them
+$bgUd = $GLOBALS['config']['journal_upload_dir']; $bgSd = $GLOBALS['config']['maintenance_state_dir'];
+$bgS2 = $TMP . DIRECTORY_SEPARATOR . 'bgstate2'; @mkdir($bgS2);
+unset($GLOBALS['config']['journal_upload_dir']); $GLOBALS['config']['maintenance_state_dir'] = $bgS2;
+$bgDef = journalBigDir();
+$GLOBALS['config']['journal_upload_dir'] = $bgUd; $GLOBALS['config']['maintenance_state_dir'] = $bgSd;
+A('BG-dir-default', strpos($bgDef, str_replace('\\', '/', $bgS2) . '/penumbra_uploads_') === 0 && preg_match('/penumbra_uploads_[0-9a-f]{12}$/', $bgDef) && is_dir($bgDef), $bgDef);
+if ($bgDef !== '') @rmdir($bgDef);   // made by this check (or a mutant's, somewhere else): empty, taken away
+@rmdir($bgS2);
+// (bigdir) a folder that can't be listed - the one above it may not be, as C:\Windows\Temp may not be by the web account:
+// PHP works out a folder's whole path before listing it, so this one can't be listed, though files may still be made in
+// it. With no upload counted no limit would be kept: none begun (503, the log says why) until it can be listed
+$bgNl = $TMP . DIRECTORY_SEPARATOR . 'bgnolist'; @mkdir($bgNl);
+$GLOBALS['config']['journal_upload_dir'] = $bgNl;
+$bgNlDir = journalBigDir();
+$bgDeny = jf_deny($bgNl);
+$bgNlList = journalBigList(true);
+$nx = bg_start();
+$bgLogNew = implode("\n", (array)$GLOBALS['LOGS']);   // its error_log lines (jf_log; each jf_run starts them afresh)
+$bgNlMade = @file_put_contents($bgNlDir . '/' . str_repeat('8', 32) . '.part', 'x') === 1;   // making a file there still works: only listing fails
+$bgAllow = jf_undeny($bgNl);
+$ny = bg_start();
+$nyTok = (string)($ny['j']['token'] ?? '');
+$nyList = journalBigList(false);
+A('BG-list-unlisted', $bgDeny && $bgAllow && $bgNlMade && $bgNlList === null && $nx['code'] === 503 && ($nx['j']['status'] ?? '') === 'error'
+    && ($nx['j']['message'] ?? '') === 'The server cannot take a large file just now. Try again later, or send a file of 25 MB or less.'
+    && strpos($bgLogNew, '[PENUMBRA JOURNAL] upload_start: the folder for files sent in pieces could not be listed') !== false
+    && ($ny['j']['status'] ?? '') === 'success' && is_array($nyList) && isset($nyList[$nyTok]), jf_brief($nx) . jf_brief($ny) . ' log ' . substr($bgLogNew, 0, 200));
+if ($nyTok !== '') journalBigDrop($nyTok);
+foreach ((array)@scandir($bgNlDir) as $f) { if ($f !== '.' && $f !== '..') @unlink($bgNlDir . '/' . $f); }
+@rmdir($bgNlDir); @rmdir($bgNl);
+$GLOBALS['config']['journal_upload_dir'] = $bgUd;
+
+// ---- BG2 upload_cancel: the caller's dropped; another person's left alone
+$x = bg_cancel($t2, 'lee'); $still = bg_meta($t2) !== null;
+$y = bg_cancel($t2); $z = bg_cancel('nonsense');
+A('BG-cancel', ($x['j']['status'] ?? '') === 'success' && $still && ($y['j']['status'] ?? '') === 'success' && bg_meta($t2) === null && bg_part_size($t2) === -1
+    && ($z['j']['status'] ?? '') === 'success', jf_brief($x) . json_encode(bg_left()));
+bg_cancel($t4); bg_cancel($tLee, 'lee');
+$x = jf_run('upload_cancel', 'kim', array('body' => array('token' => $t4), 'method' => 'GET'));
+A('BG-cancel-post-only', $x['code'] === 405 && bg_meta($t4) === null && bg_meta($tLee) === null, jf_brief($x));
+
+// ---- BG3 upload_piece: each in turn, checked as it arrives
+$pc = function ($i) use ($BGB, $BGP) { return substr($BGB, $i * $BGP, $BGP); };
+$x = bg_piece($tok, 1, $pc(1));
+A('BG-piece-order', $x['code'] === 409 && ($x['j']['code'] ?? '') === 'order' && (int)bg_meta($tok)['next'] === 0 && bg_part_size($tok) === 0, jf_brief($x));
+$x = bg_piece($tok, 0, $pc(0), 'kim', str_repeat('0', 64));
+A('BG-piece-damaged', $x['code'] === 422 && ($x['j']['code'] ?? '') === 'damaged' && (int)bg_meta($tok)['next'] === 0 && bg_part_size($tok) === 0, jf_brief($x));
+$x = bg_piece($tok, 0, substr($pc(0), 0, -1));
+A('BG-piece-short', $x['code'] === 422 && ($x['j']['code'] ?? '') === 'damaged' && bg_part_size($tok) === 0, jf_brief($x));
+$p = $TMP . DIRECTORY_SEPARATOR . 'cut.bin'; file_put_contents($p, $pc(0));
+$x = jf_run('upload_piece', 'kim', array('post' => array('token' => $tok, 'index' => '0', 'sha256' => hash('sha256', $pc(0))),
+    'files' => array('piece' => array('name' => 'piece', 'type' => 'application/octet-stream', 'tmp_name' => $p, 'error' => UPLOAD_ERR_PARTIAL, 'size' => 10))));
+@unlink($p);
+A('BG-piece-cut', $x['code'] === 422 && ($x['j']['code'] ?? '') === 'damaged', jf_brief($x));
+$x = bg_piece($tok, 0, $pc(0));
+$m = bg_meta($tok);
+A('BG-piece-in', ($x['j']['status'] ?? '') === 'success' && (int)$x['j']['next'] === 1 && empty($x['j']['done']) && (int)$m['next'] === 1 && $m['shas'][0] === hash('sha256', $pc(0))
+    && bg_part_size($tok) === $BGP, jf_brief($x));
+$x = bg_piece($tok, 0, $pc(0));   // its first answer lost on the way: the same bytes again
+A('BG-piece-again-same', ($x['j']['status'] ?? '') === 'success' && !empty($x['j']['again']) && (int)bg_meta($tok)['next'] === 1 && bg_part_size($tok) === $BGP, jf_brief($x));
+$x = bg_piece($tok, 0, $pc(1));
+A('BG-piece-again-other', $x['code'] === 409 && ($x['j']['code'] ?? '') === 'order' && bg_part_size($tok) === $BGP, jf_brief($x));
+$x = bg_piece($tok, $NP, $pc(0));
+A('BG-piece-past-end', $x['code'] === 400 && ($x['j']['code'] ?? '') === 'order', jf_brief($x));
+$x = bg_piece($tok, 1, $pc(1), 'lee'); $y = bg_piece('../../windows', 1, $pc(1)); $z = bg_piece($tok . 'a', 1, $pc(1));
+A('BG-piece-not-theirs', $x['code'] === 404 && ($x['j']['code'] ?? '') === 'gone' && $y['code'] === 404 && $z['code'] === 404 && (int)bg_meta($tok)['next'] === 1,
+    jf_brief($x) . jf_brief($y) . jf_brief($z));
+$x = jf_run('upload_piece', 'kim', array('post' => array('token' => $tok, 'index' => 'one', 'sha256' => hash('sha256', 'x'))));
+$y = jf_run('upload_piece', 'kim', array('post' => array('token' => $tok, 'index' => '1', 'sha256' => 'abc')));
+$z = jf_run('upload_piece', 'kim', array('post' => array(), 'server' => array('CONTENT_LENGTH' => '99999999')));
+$w = jf_run('upload_piece', 'kim', array('post' => array('token' => $tok, 'index' => '1', 'sha256' => hash('sha256', $pc(1))), 'method' => 'GET'));
+A('BG-piece-malformed', $x['code'] === 400 && $y['code'] === 400 && $z['code'] === 413 && $w['code'] === 405 && !isset($_SERVER['CONTENT_LENGTH']), jf_brief($x) . jf_brief($y) . jf_brief($z));
+for ($i = 1; $i < $NP; $i++) $x = bg_piece($tok, $i, $pc($i));
+A('BG-pieces-all', ($x['j']['status'] ?? '') === 'success' && !empty($x['j']['done']) && (int)bg_meta($tok)['next'] === $NP && bg_part_size($tok) === strlen($BGB)
+    && file_get_contents($bgDir . '/' . $tok . '.part') === $BGB, jf_brief($x));
+
+// ---- BG4 add: put together, checked, into the file store a megabyte at a time, no copy on its note, its pieces dropped
+$x = bg_add($tok, 'lee');   // another person's: as missing, and kim's still there to use
+A('BG-add-not-theirs', $x['code'] === 404 && ($x['j']['code'] ?? '') === 'upload' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 0 && bg_meta($tok) !== null
+    && empty(bg_meta($tok)['taken']), jf_brief($x));
+jf_flag_clear();
+$r = bg_add($tok);
+$n = $DB->one('SELECT * FROM PENUMBRA_JOURNAL'); $f = $n ? jf_row('PENUMBRA_FILES', $n['ATTACH_FILE_ID']) : null;
+A('BG-add', ($r['j']['status'] ?? '') === 'success' && !$r['thrown'] && !$r['left_open'], jf_brief($r));
+A('BG-add-file-row', $f && $f['FILE_DATA'] === $BGB && (int)$f['FILE_SIZE'] === strlen($BGB) && $f['SHA256'] === hash('sha256', $BGB) && $f['FILE_NAME'] === 'big.pdf'
+    && $f['MIME_TYPE'] === 'application/pdf' && $f['SOURCE'] === 'upload' && $f['CREATED_BY'] === 'kim' && $f['OWNER_KIND'] === 'note',
+    $f ? json_encode(array_diff_key($f, array('FILE_DATA' => 1))) : 'no file row');
+A('BG-add-no-copy', $n && $n['ATTACH_DATA'] === null && (int)$n['ATTACH_SIZE'] === strlen($BGB) && $n['ATTACH_SHA256'] === hash('sha256', $BGB) && $n['NOTE_TEXT'] === 'the big scan'
+    && jf_keep(), $n ? json_encode(array_diff_key($n, array('ATTACH_DATA' => 1))) : 'no note');
+$sz = $GLOBALS['JF_LOBWRITE_SIZES'];
+A('BG-add-streamed', count($sz) === (int)ceil(strlen($BGB) / 1048576) && count($sz) === 10 && max($sz) === 1048576 && array_sum($sz) === strlen($BGB), json_encode(array(count($sz), $sz ? max($sz) : 0, array_sum($sz))));
+A('BG-add-dropped', bg_meta($tok) === null && bg_part_size($tok) === -1 && (!$stateHere || jf_flag('request') === 'on'), json_encode(bg_left()));
+$x = bg_add($tok);
+A('BG-add-once', $x['code'] === 404 && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1, jf_brief($x));
+// refused, nothing kept, its pieces dropped all the same (the next try starts over)
+list($t5, $x) = bg_send($BGB2, 'kim', 'big.pdf', $NP - 1);
+$r = bg_add($t5);
+A('BG-add-incomplete', $r['code'] === 409 && strpos($r['j']['message'] ?? '', 'Not all of the file has arrived') === 0 && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1
+    && bg_meta($t5) === null, jf_brief($r));
+list($t6, $x) = bg_send($BGB2);
+$GLOBALS['JF_RID'] = 200; $r = bg_add($t6); $GLOBALS['JF_RID'] = 100;
+A('BG-add-other-report', $r['code'] === 409 && strpos($r['j']['message'] ?? '', 'another report') !== false && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1 && bg_meta($t6) === null, jf_brief($r));
+list($t7, $x) = bg_send($BGB2, 'kim', 'big.exe');
+$GLOBALS['JF_SNIFF'] = 'application/x-dosexec'; $r = bg_add($t7); unset($GLOBALS['JF_SNIFF']);
+A('BG-add-type', $r['code'] === 400 && strpos($r['j']['message'] ?? '', 'That file type is not allowed') === 0 && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1 && bg_meta($t7) === null, jf_brief($r));
+list($t8, $x) = bg_send($BGB2);
+$at = 1 * $BGP + 77; $fh = ($t8 !== '' && is_file($bgDir . '/' . $t8 . '.part')) ? fopen($bgDir . '/' . $t8 . '.part', 'r+b') : false;   // (none: the upload was refused - the case fails, the run goes on)
+if ($fh) { fseek($fh, $at); fwrite($fh, chr(ord($BGB2[$at]) ^ 1)); fclose($fh); }
+$r = bg_add($t8);
+A('BG-add-changed-on-disk', $r['code'] === 409 && strpos($r['j']['message'] ?? '', 'not as it arrived') !== false && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1 && bg_meta($t8) === null
+    && preg_grep('/piece 1 read back/', $r['logs']), jf_brief($r) . json_encode($r['logs']));
+// ...or grown on disk past its size (the pieces read back alone would pass)
+list($t8b, $x) = bg_send($BGB2);
+if ($t8b !== '' && is_file($bgDir . '/' . $t8b . '.part')) file_put_contents($bgDir . '/' . $t8b . '.part', 'x', FILE_APPEND);
+$r = bg_add($t8b);
+A('BG-add-grown-on-disk', $r['code'] === 409 && strpos($r['j']['message'] ?? '', 'did not arrive whole') !== false && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1 && bg_meta($t8b) === null, jf_brief($r));
+list($t9, $x) = bg_send($BGB2, 'kim', 'Big deck.pptx');
+$GLOBALS['JF_SNIFF'] = 'application/zip'; $r = bg_add($t9); unset($GLOBALS['JF_SNIFF']);
+$n9 = $DB->one('SELECT * FROM PENUMBRA_JOURNAL ORDER BY ID DESC');
+A('BG-add-office', ($r['j']['status'] ?? '') === 'success' && $n9['ATTACH_MIME'] === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    && substr($n9['ATTACH_NAME'], -5) === '.pptx', jf_brief($r) . json_encode(array($n9['ATTACH_MIME'], $n9['ATTACH_NAME'])));
+list($t10, $x) = bg_send($BGB2);
+$GLOBALS['JF_LOBWRITE_FAIL'] = 3; $r = bg_add($t10); $GLOBALS['JF_LOBWRITE_FAIL'] = 0;
+A('BG-add-write-fails', $r['thrown'] === 'The file was not stored whole. Nothing was saved: try again.' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 2
+    && jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES') === 2 && bg_meta($t10) === null && preg_grep('/could not be written in/', $r['logs']), jf_brief($r));
+list($t11, $x) = bg_send($BGB2);
+$GLOBALS['JF_LOBWRITE_SPOIL'] = function ($d, $at) { if ($at === 3 * 1048576) $d[9] = chr(ord($d[9]) ^ 1); return $d; };
+$r = bg_add($t11); unset($GLOBALS['JF_LOBWRITE_SPOIL']);
+A('BG-add-write-spoiled', $r['thrown'] === 'The file was not stored whole. Nothing was saved: try again.' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 2
+    && jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES') === 2 && bg_meta($t11) === null, jf_brief($r));
+// the writer itself: exactly the size it is told - one byte more on disk, or one short, or no file, refused
+$lwp = $TMP . DIRECTORY_SEPARATOR . 'lw.bin'; file_put_contents($lwp, str_repeat('q', 3000));
+$lw1 = new JfLob(''); $lwMore = journalLobWriteFile($lw1, $lwp, 2999);
+$lw2 = new JfLob(''); $lwShort = journalLobWriteFile($lw2, $lwp, 3001);
+$lw3 = new JfLob(''); $lwExact = journalLobWriteFile($lw3, $lwp, 3000);
+@unlink($lwp);
+A('BG-lobwrite-exact', $lwMore === false && $lwShort === false && $lwExact === true && $lw3->data === str_repeat('q', 3000)
+    && journalLobWriteFile(new JfLob(''), $TMP . DIRECTORY_SEPARATOR . 'no-such.bin', 1) === false, json_encode(array($lwMore, $lwShort, $lwExact)));
+list($t12, $x) = bg_send($BGB2);
+jf_dict(false); $r = bg_add($t12); jf_dict(true);
+A('BG-add-store-off', $r['code'] === 400 && ($r['j']['code'] ?? '') === 'upload' && bg_meta($t12) !== null && empty(bg_meta($t12)['taken']), jf_brief($r));
+bg_cancel($t12);
+// taken by a request still running: Cancel leaves it to that request, which drops it as it ends; a second take refused
+list($t13, $x) = bg_send($BGB2);
+$tk = journalBigTake($t13, 'kim', 100); $tk2 = journalBigTake($t13, 'kim', 100);
+$held = $GLOBALS['journalBigTaken']; $GLOBALS['journalBigTaken'] = array();
+$pz = bg_piece($t13, 0, substr($BGB2, 0, $BGP));   // a piece sent again once it is taken: refused
+$y = bg_cancel($t13); $still = bg_meta($t13) !== null && bg_part_size($t13) === strlen($BGB2);
+$GLOBALS['journalBigTaken'] = $held; journalBigDropAll();
+A('BG-taken', isset($tk['attach']) && $tk['attach']['big'] === true && $tk['attach']['bytes']['size'] === strlen($BGB2) && $tk['attach']['sha256'] === hash('sha256', $BGB2)
+    && ($tk2['http'] ?? 0) === 409 && $pz['code'] === 404 && ($pz['j']['code'] ?? '') === 'gone' && ($y['j']['status'] ?? '') === 'success' && $still && bg_meta($t13) === null && bg_part_size($t13) === -1, json_encode(array($tk2, $still)));
+// a type read as one sent whole is read: the three places agree
+$bad = array();
+foreach (array(array('application/pdf', 'a.pdf'), array('application/zip', 'a.docx'), array('application/zip', 'a.zip'), array('application/cdfv2', 'a.xls'),
+               array('application/cdfv2', 'a.msi'), array('text/plain', 'a.csv'), array('image/tiff', 'a.tif'), array('', 'a.pdf')) as $c) {
+    $GLOBALS['JF_SNIFF'] = $c[0];
+    $p = $TMP . DIRECTORY_SEPARATOR . 'ty.bin'; file_put_contents($p, 'x');
+    $u = journalUploadCheck(array('name' => $c[1], 'tmp_name' => $p, 'error' => UPLOAD_ERR_OK, 'size' => 1));
+    $t = journalAttachTypeOf($p, $c[1]);
+    if ((isset($u['attach']) ? $u['attach']['mime'] : '') !== $t) $bad[] = implode(' ', $c) . ': ' . json_encode($u) . ' vs ' . $t;
+    @unlink($p);
+}
+unset($GLOBALS['JF_SNIFF']);
+A('BG-type-rule-agrees', !$bad, implode(' | ', $bad));
+// a restored note: no copy of a file over 25 MB on it; one of 25 MB or less gets its copy, as before
+list($bigNote, $bigFid) = jf_stored(array(), $HUGE, false);
+$d1 = jf_del($bigNote); $s1 = jf_rs($bigFid);
+$nb = $DB->one('SELECT ID, ATTACH_SIZE, ATTACH_DATA IS NULL AS NOCOPY FROM PENUMBRA_JOURNAL WHERE ATTACH_FILE_ID = ?', array($bigFid));
+list($sn, $sf) = jf_stored(array(), $SMALL);
+$d2 = jf_del($sn); $s2 = jf_rs($sf);
+$ns = $DB->one('SELECT * FROM PENUMBRA_JOURNAL WHERE ATTACH_FILE_ID = ?', array($sf));
+A('BG-restore-no-copy', ($d1['j']['status'] ?? '') === 'success' && ($s1['j']['status'] ?? '') === 'success' && $nb && (int)$nb['NOCOPY'] === 1 && (int)$nb['ATTACH_SIZE'] === strlen($HUGE)
+    && ($s2['j']['status'] ?? '') === 'success' && $ns && $ns['ATTACH_DATA'] === $SMALL, jf_brief($d1) . jf_brief($s1) . jf_brief($s2));
+
+// ---- BG5 file_version: a new version sent in pieces - the note's file is it, no copy on the note, the earlier one kept
+list($vn, $vf) = jf_stored(array(), $SMALL);
+list($t14, $x) = bg_send($BGB2, 'kim', 'big v2.pdf');
+$r = bg_version($t14, $vn);
+$nv = jf_row('PENUMBRA_JOURNAL', $vn); $fv = $nv ? jf_row('PENUMBRA_FILES', $nv['ATTACH_FILE_ID']) : null;
+A('BG-version', ($r['j']['status'] ?? '') === 'success' && $nv && (int)$nv['ATTACH_FILE_ID'] !== $vf && $nv['ATTACH_DATA'] === null && (int)$nv['ATTACH_SIZE'] === strlen($BGB2)
+    && $fv && $fv['FILE_DATA'] === $BGB2 && jf_row('PENUMBRA_FILES', $vf) !== null && jf_row('PENUMBRA_FILES', $vf)['OWNER_KIND'] === JOURNAL_FILES_VERSION_KIND
+    && bg_meta($t14) === null && !$r['left_open'], jf_brief($r));
+list($t15, $x) = bg_send($BGB2);
+$r2 = bg_version($t15, $vn);
+$r3 = bg_version(str_repeat('d', 32), $vn);
+list($t16, $x) = bg_send($SMALL . $BGB2, 'lee');
+$r4 = bg_version($t16, $vn, 'kim');   // lee's upload named by kim
+A('BG-version-refused', $r2['code'] === 409 && ($r2['j']['code'] ?? '') === 'same' && bg_meta($t15) === null && $r3['code'] === 404 && ($r3['j']['code'] ?? '') === 'file'
+    && $r4['code'] === 404 && bg_meta($t16) !== null, jf_brief($r2) . jf_brief($r3) . jf_brief($r4));
+bg_cancel($t16, 'lee');
+A('BG-nothing-left', bg_left() === array(), json_encode(bg_left()));
+
+// ---- BG6 a download in parts (Range): 206, where the part sits, the file's checksum, its ETag; a later part read alone
+jf_reset(true);
+list($gn, $gf) = jf_stored(array(), $BGB, false);
+$sha = hash('sha256', $BGB); $L = strlen($BGB); $P8 = 2 * 1048576;   // parts of 2 MB here
+$part = function ($from, $to, array $srv = array(), $nid = null) use ($gn) {
+    return jf_run('attachment', 'kim', array('get' => array('note_id' => (string)($nid === null ? $gn : $nid)), 'method' => 'GET',
+        'server' => array('HTTP_RANGE' => 'bytes=' . $from . '-' . $to) + $srv));
+};
+$ir = array('HTTP_IF_RANGE' => '"' . $sha . '"');
+$r = $part(0, $P8 - 1);
+A('BG-part-first', $r['code'] === 206 && $r['out'] === substr($BGB, 0, $P8) && strpos($r['hdr'], 'Content-Range: bytes 0-' . ($P8 - 1) . '/' . $L) !== false
+    && strpos($r['hdr'], 'Content-Length: ' . $P8) !== false && strpos($r['hdr'], 'ETag: "' . $sha . '"') !== false && strpos($r['hdr'], 'Accept-Ranges: bytes') !== false
+    && strpos($r['hdr'], 'X-Penumbra-Sha256: ' . $sha) !== false, jf_brief($r) . ' ' . str_replace("\n", ' | ', $r['hdr']));
+$a = jf_aud($r, 'JOURNAL_FILE');
+A('BG-part-audit', $a && ($a['after']['range'] ?? '') === '0-' . ($P8 - 1) && (int)$a['after']['size'] === $L && ($a['after']['sha256'] ?? '') === $sha, json_encode($a));
+$r = $part($P8, 2 * $P8 - 1, $ir);
+A('BG-part-later', $r['code'] === 206 && $r['out'] === substr($BGB, $P8, $P8) && strpos($r['hdr'], 'Content-Range: bytes ' . $P8 . '-' . (2 * $P8 - 1) . '/' . $L) !== false
+    && strpos($r['hdr'], 'X-Penumbra-Sha256: ' . $sha) !== false, jf_brief($r));
+$r = $part(3 * $P8, '', $ir);
+A('BG-part-open-end', $r['code'] === 206 && $r['out'] === substr($BGB, 3 * $P8) && strpos($r['hdr'], 'Content-Range: bytes ' . (3 * $P8) . '-' . ($L - 1) . '/' . $L) !== false, jf_brief($r));
+$r = $part(3 * $P8, 99999999999, $ir);
+A('BG-part-past-end-cut', $r['code'] === 206 && $r['out'] === substr($BGB, 3 * $P8) && strpos($r['hdr'], 'Content-Length: ' . ($L - 3 * $P8)) !== false, jf_brief($r));
+$r = $part($L, '', $ir);
+A('BG-part-416', $r['code'] === 416 && strpos($r['hdr'], 'Content-Range: bytes */' . $L) !== false && ($r['j']['status'] ?? '') === 'error', jf_brief($r) . ' ' . $r['hdr']);
+$r = $part($P8, 2 * $P8 - 1, array('HTTP_IF_RANGE' => '"' . str_repeat('e', 64) . '"'));
+A('BG-part-if-range-stale', $r['code'] === 200 && $r['out'] === $BGB && strpos($r['hdr'], 'Content-Range') === false && strpos($r['hdr'], 'Content-Length: ' . $L) !== false, jf_brief($r));
+$r = $part($P8, 2 * $P8 - 1);   // no If-Range: the part as asked
+A('BG-part-no-if-range', $r['code'] === 206 && $r['out'] === substr($BGB, $P8, $P8), jf_brief($r));
+$bad = array();
+foreach (array('bytes=5-2', 'bytes=0-1,5-6', 'items=0-5', 'bytes=-500', 'bytes=abc', 'bytes=1234567890123456-') as $rg) {
+    $x = jf_run('attachment', 'kim', array('get' => array('note_id' => (string)$gn), 'method' => 'GET', 'server' => array('HTTP_RANGE' => $rg)));
+    if ($x['code'] !== 200 || $x['out'] !== $BGB) $bad[] = $rg . ' ' . $x['code'];
+}
+$x = jf_run('attachment', 'kim', array('get' => array('note_id' => (string)$gn, 'inline' => '1'), 'method' => 'GET', 'server' => array('HTTP_RANGE' => 'bytes=0-9')));
+if ($x['code'] !== 200 || $x['out'] !== $BGB) $bad[] = 'inline ' . $x['code'];
+$x = jf_run('attachment', 'kim', array('get' => array('note_id' => (string)$gn), 'method' => 'GET'));
+if ($x['code'] !== 200 || $x['out'] !== $BGB || strpos($x['hdr'], 'Accept-Ranges: bytes') === false || jf_aud($x, 'JOURNAL_FILE') === null || isset(jf_aud($x, 'JOURNAL_FILE')['after']['range'])) $bad[] = 'whole ' . $x['code'];
+A('BG-part-not-a-range', !$bad, implode(', ', $bad));
+// a later part is read alone: a byte changed in another part does not stop it, where the first part - read and checked whole - is refused
+bg_setdata($gf, substr_replace($BGB, chr(ord($BGB[100]) ^ 1), 100, 1));
+$r1 = $part(0, $P8 - 1); $r2 = $part($P8, 2 * $P8 - 1, $ir);
+A('BG-part-read-alone', $r1['code'] === 500 && !empty($r1['j']['damaged']) && $r2['code'] === 206 && $r2['out'] === substr($BGB, $P8, $P8), jf_brief($r1) . jf_brief($r2));
+// ...from a file the size its note says: one cut short is not read from
+bg_setdata($gf, substr($BGB, 0, -5));
+$r = $part($P8, 2 * $P8 - 1, $ir);
+A('BG-part-size-checked', $r['code'] === 500 && preg_grep('/\(a part\)/', $r['logs']), jf_brief($r) . json_encode($r['logs']));
+bg_setdata($gf, $BGB);
+$GLOBALS['JF_SEEK_FAIL'] = true; $r = $part($P8, 2 * $P8 - 1, $ir); $GLOBALS['JF_SEEK_FAIL'] = false;
+A('BG-part-seek-fails', $r['code'] === 500 && $r['out'] !== substr($BGB, $P8, $P8), jf_brief($r));
+// one download in parts is one download in the audit: its first part; a later one only when no first part was seen
+$GLOBALS['JF_SESS'] = true; $_SESSION = array();
+$a1 = jf_aud($part(0, $P8 - 1), 'JOURNAL_FILE');
+$a2 = jf_aud($part($P8, 2 * $P8 - 1, $ir), 'JOURNAL_FILE');
+$a3 = jf_aud($part(0, $P8 - 1), 'JOURNAL_FILE');   // downloaded again
+$_SESSION = array();
+$a4 = jf_aud($part(2 * $P8, 3 * $P8 - 1, $ir), 'JOURNAL_FILE');   // a part asked for alone
+$a5 = jf_aud($part(2 * $P8, 3 * $P8 - 1, $ir), 'JOURNAL_FILE');
+$a6 = jf_aud(jf_run('attachment', 'kim', array('get' => array('note_id' => (string)$gn), 'method' => 'GET')), 'JOURNAL_FILE');   // a whole download: written
+$GLOBALS['JF_SESS'] = false; $_SESSION = array();
+A('BG-part-audit-once', $a1 && !$a2 && $a3 && $a4 && ($a4['after']['range'] ?? '') === (2 * $P8) . '-' . (3 * $P8 - 1) && !$a5 && $a6,
+    json_encode(array(!!$a1, !!$a2, !!$a3, !!$a4, !!$a5, !!$a6)));
+// a file of 25 MB or less in parts too: the part from 0 cut from the whole read, a later one read alone
+list($sn2, $sf2) = jf_stored(array(), $SMALL);
+$sir = array('HTTP_IF_RANGE' => '"' . hash('sha256', $SMALL) . '"');
+$r1 = $part(0, 9, array(), $sn2); $r2 = $part(10, 19, $sir, $sn2);
+A('BG-part-small', $r1['code'] === 206 && $r1['out'] === substr($SMALL, 0, 10) && $r2['code'] === 206 && $r2['out'] === substr($SMALL, 10, 10)
+    && strpos($r2['hdr'], 'Content-Range: bytes 10-19/' . strlen($SMALL)) !== false, jf_brief($r1) . jf_brief($r2));
+// an earlier version's part (&vid=), and a deleted file's (&file_id=)
+list($vn2, $vf2) = jf_stored(array(), $SMALL);
+$rv = jf_run('file_version', 'kim', jf_upload($OTHER, 'scan.pdf', array('note_id' => (string)$vn2)));
+$r1 = jf_run('attachment', 'kim', array('get' => array('note_id' => (string)$vn2, 'vid' => (string)$vf2), 'method' => 'GET', 'server' => array('HTTP_RANGE' => 'bytes=10-19') + $sir));
+jf_del($sn2);
+$r2 = jf_run('attachment', 'kim', array('get' => array('file_id' => (string)$sf2), 'method' => 'GET', 'server' => array('HTTP_RANGE' => 'bytes=10-19') + $sir));
+A('BG-part-version-kept', ($rv['j']['status'] ?? '') === 'success' && $r1['code'] === 206 && $r1['out'] === substr($SMALL, 10, 10) && $r2['code'] === 206 && $r2['out'] === substr($SMALL, 10, 10),
+    jf_brief($rv) . jf_brief($r1) . jf_brief($r2));
+
+// a file kept on its note row from before checksums (none to name it by): a later part cut from the file read whole
+$on = jf_note(array('FILE' => $BGB, 'ATTACH_SHA256' => null));
+$r = $part($P8, 2 * $P8 - 1, array(), $on);
+A('BG-part-no-sha', $r['code'] === 206 && $r['out'] === substr($BGB, $P8, $P8) && strpos($r['hdr'], 'Content-Range: bytes ' . $P8 . '-' . (2 * $P8 - 1) . '/' . $L) !== false
+    && strpos($r['hdr'], 'ETag: "' . $sha . '"') !== false, jf_brief($r));
+
+// ---- BG7 a page's reading leaves a file over 25 MB to the files_text job (its time, the CLI's memory); the job reads it
+jf_reset(true);
+list($tn, $tf) = jf_txt($HUGE, array(), 'ledger.txt');
+list($tn2, $tf2) = jf_txt("plain words here\n", array(), 'small.txt');
+$sel = function () { $c = 0; foreach ($GLOBALS['DB']->log as $q) if (strpos($q, 'SELECT FILE_NAME, MIME_TYPE, FILE_DATA, ENC FROM PENUMBRA_FILES') !== false) $c++; return $c; };
+$c0 = $sel(); $r = jf_read('kim', array($tf, $tf2)); $c1 = $sel();
+A('BG-text-page-later', ($r['j']['status'] ?? '') === 'success' && jf_text($tf) === 'later' && jf_text($tf2) === 'ok' && $c1 - $c0 === 1, jf_brief($r) . ' ' . jf_text($tf) . ' ' . jf_text($tf2) . ' ' . ($c1 - $c0));
+$j = $stateHere ? jf_tjob() : null;
+A('BG-text-job-reads', !$stateHere || (in_array(jf_text($tf), array('ok', 'cut'), true) && $sel() > $c1), $stateHere ? json_encode($j['log']) . ' ' . jf_text($tf) : 'no state folder');
+jf_flag_clear();
+A('BG-page-cap-25mb', PNBFT_PAGE_MAX_BYTES === 25 * 1048576 && JOURNAL_ATTACH_BIG_MAX_BYTES === 100 * 1048576 && JOURNAL_BIG_PIECE_BYTES === 4 * 1048576 && JOURNAL_BIG_IDLE_MIN === 15
+    && JOURNAL_BIG_PER_USER === 3, 'peak ' . round(memory_get_peak_usage(true) / 1048576) . ' MB');
+unset($BGB, $BGB2, $HUGE);
+foreach (bg_left() as $f) @unlink($bgDir . '/' . $f);
+
+// ============================================================================================ FH: the File storage card (fhealth)
+// penumbra_files_health.php against the stand-in: the store's figures (its totals, the notes' own copies, the last 7 days,
+// the months, the reports with the most, the words-read states), the uploads waiting (journalBig*'s folder and minutes,
+// swept as journalBigList sweeps), the backup's file store, Oracle's own count (refused, then allowed; asked again a day /
+// an hour later), the nightly totals (written by the clean-up job, the days past those kept dropped), the growth that
+// warns, and the card drawn from it all - no file's name and no sender anywhere in it.
+$FHL = $app . '/penumbra_files_health.php';
+$fhNamed = is_file($app . '/penumbra_health.php') && strpos((string)file_get_contents($app . '/penumbra_health.php'), 'penumbra_files_health.php') !== false;
+if (is_file($FHL) || $fhNamed) A('FH-lib-here', is_file($FHL), $FHL);   // the Health page names it: it must be here
+else echo "SKIP FH: this app folder has no penumbra_files_health.php and its Health page does not name one (a mutant runner's partial copy)\n";
+if (is_file($FHL)) {
+require_once $FHL;
+$HP = is_file($app . '/health.php') ? str_replace("\r\n", "\n", file_get_contents($app . '/health.php')) : '';
+foreach (array('pnb_h', 'pnb_dot', 'pnb_fold_btn', 'pnb_info', 'pnb_ago') as $fn) { $code = jf_lift($HP, "function $fn(", true); if ($code !== '' && !function_exists($fn)) eval($code); }
+A('FH-helpers', function_exists('pnb_h') && function_exists('pnb_dot') && function_exists('pnb_fold_btn') && function_exists('pnb_info') && function_exists('pnb_ago'));
+$fhHas = function ($hay, array $needles) { $miss = array(); foreach ($needles as $n) if (strpos($hay, $n) === false) $miss[] = $n; return $miss; };
+$fhJ = function ($x) { return json_encode($x, JSON_UNESCAPED_SLASHES); };
+
+// ---- FH1 small pieces: sizes, a chart's scale, the months, the nights shown, the words-read line
+A('FH-size', pnb_fh_size(0) === '0 B' && pnb_fh_size(1023) === '1023 B' && pnb_fh_size(1024) === '1 KB' && pnb_fh_size(1536) === '1.5 KB'
+    && pnb_fh_size(41943040) === '40 MB' && pnb_fh_size(2.5 * 1073741824) === '2.5 GB' && pnb_fh_size(1048575) === '1 MB' && pnb_fh_size(1023.6 * 1048576) === '1023.6 MB'
+    && pnb_fh_size(5000 * 1073741824) === '4.9 TB' && pnb_fh_size(-5) === '0 B',
+    implode(' | ', array(pnb_fh_size(1536), pnb_fh_size(41943040), pnb_fh_size(1048575))));
+$nz = pnb_fh_nice(0); $n72 = pnb_fh_nice(71.8 * 1048576); $n2g = pnb_fh_nice(2.3 * 1073741824); $n5 = pnb_fh_nice(500);
+A('FH-nice', $nz[0] == 1024 && $nz[3] === 'KB' && abs($n72[0] - 75 * 1048576) < 1 && abs($n72[1] - 25 * 1048576) < 1 && $n72[3] === 'MB'
+    && abs($n2g[0] - 3 * 1073741824) < 1 && abs($n2g[1] - 1073741824) < 1 && $n2g[3] === 'GB' && $n5[0] == 600 && $n5[1] == 200 && $n5[3] === 'B'
+    && pnb_fh_tick(25 * 1048576, 1048576, 'MB') === '25 MB' && pnb_fh_tick(0, 1048576, 'MB') === '0' && pnb_fh_tick(2.5 * 1073741824, 1073741824, 'GB') === '2.5 GB',
+    $fhJ(array($nz, $n72, $n2g, $n5)));
+$mf = pnb_fh_months_fill(array('2025-12' => array(2, 30), '2026-02' => array(1, 7), '2025-10' => array(9, 9)), '2026-02-10', 3);
+A('FH-months-fill', $mf === array(array('m' => '2025-12', 'files' => 2, 'bytes' => 30), array('m' => '2026-01', 'files' => 0, 'bytes' => 0), array('m' => '2026-02', 'files' => 1, 'bytes' => 7))
+    && count(pnb_fh_months_fill(array(), '2026-12-19')) === 12 && pnb_fh_months_fill(array(), '2026-12-19')[0]['m'] === '2026-01' && pnb_fh_months_fill(array(), 'nope') === array(), $fhJ($mf));
+$dsh = pnb_fh_daily_shown(array('2026-09-20' => array('b' => 1, 'n' => 1), '2026-09-21' => array('b' => 2, 'n' => 1), '2026-12-19' => array('b' => 3, 'n' => 2), '2026-12-20' => array('b' => 4, 'n' => 2)), '2026-12-19');
+A('FH-daily-window', count($dsh) === 2 && $dsh[0]['d'] === '2026-09-21' && $dsh[1] === array('d' => '2026-12-19', 'bytes' => 3, 'files' => 2), $fhJ($dsh));
+$lbOf = function ($svg) { preg_match_all('/<text class="pnb-fh-ax" x="[^"]*" y="[^"]*" text-anchor="middle">([^<]*)<\/text>/', $svg, $m); return array_map(function ($t) { return html_entity_decode($t, ENT_QUOTES, 'UTF-8'); }, $m[1]); };
+$lb12 = $lbOf(pnb_fh_cols_svg(pnb_fh_months_fill(array('2026-12' => array(1, 10)), '2026-12-19'), 'x'));
+$lbY = $lbOf(pnb_fh_cols_svg(pnb_fh_months_fill(array('2027-01' => array(1, 10)), '2027-04-02'), 'x'));
+$lb6 = $lbOf(pnb_fh_cols_svg(array_slice(pnb_fh_months_fill(array('2026-12' => array(1, 10)), '2026-12-19'), 6), 'x'));
+A('FH-cols-labels', $lb12 === array("Feb '26", 'Apr', 'Jun', 'Aug', 'Oct', 'Dec') && $lbY === array("Jun '26", 'Aug', 'Oct', 'Dec', "Feb '27", 'Apr')
+    && $lb6 === array("Jul '26", 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'), $fhJ(array($lb12, $lbY, $lb6)));
+$tl = pnb_fh_text_line(array('ok' => 3, 'cut' => 1, 'not read' => 2, 'later' => 1, 'reading' => 1, 'failed' => 1, 'skip' => 5, 'none' => 1, 'locked' => 1, 'odd' => 2));
+A('FH-text-line', strpos($tl, '4 read (1 of them in part') === 0 && strpos($tl, '4 waiting to be read') !== false && strpos($tl, '1 failed') !== false
+    && strpos($tl, '5 of kinds not read (pictures and the like)') !== false && strpos(pnb_fh_text_line(array('skip' => 1)), '1 of a kind not read (a picture, say)') !== false && strpos($tl, '1 with no words') !== false && strpos($tl, '1 locked by a password') !== false && strpos($tl, '2 other') !== false
+    && pnb_fh_text_line(array()) === '0 read &middot; 0 waiting to be read &middot; 0 failed', $tl);
+
+// ---- FH2 the uploads waiting: journalBig*'s folder, minutes and sweep
+A('FH-idle-pinned', PNB_FH_UPLOAD_IDLE_MIN === JOURNAL_BIG_IDLE_MIN, PNB_FH_UPLOAD_IDLE_MIN . ' / ' . JOURNAL_BIG_IDLE_MIN);
+$fhDir = pnb_fh_upload_dir();
+foreach ((array)glob($fhDir . '/*') as $p) @unlink($p);
+@rmdir($fhDir); clearstatcache();
+$u0 = pnb_fh_uploads(true); clearstatcache();
+A('FH-up-no-folder', $u0['folder'] === false && $u0['count'] === 0 && $u0['error'] === null && !is_dir($fhDir) && $u0['free'] !== null, $fhJ($u0));
+$bdSrc = jf_lift($MJ, 'function journalBigDir(', true);
+$appDir = dirname(realpath($FHL));   // the app's folder as PHP has it in __DIR__
+if ($bdSrc !== '' && !function_exists('jfFh_journalBigDir')) eval(str_replace(array('function journalBigDir(', '__DIR__'), array('function jfFh_journalBigDir(', var_export($appDir, true)), $bdSrc));
+A('FH-dir-pinned', function_exists('jfFh_journalBigDir') && jfFh_journalBigDir() === $fhDir && strpos($fhDir, str_replace('\\', '/', $TMP)) === 0 && is_dir($fhDir), $fhDir);
+// (bigdir) with no journal_upload_dir, both in the maintenance state folder - not the system's temp folder, where the web
+// account may make files but not list them
+$fhUd = $GLOBALS['config']['journal_upload_dir']; $fhSd = $GLOBALS['config']['maintenance_state_dir'];
+$fhS2 = $TMP . DIRECTORY_SEPARATOR . 'fhstate2'; @mkdir($fhS2);
+unset($GLOBALS['config']['journal_upload_dir']); $GLOBALS['config']['maintenance_state_dir'] = $fhS2;
+$fhDef = function_exists('jfFh_journalBigDir') ? jfFh_journalBigDir() : ''; $fhDefH = pnb_fh_upload_dir();
+$GLOBALS['config']['journal_upload_dir'] = $fhUd; $GLOBALS['config']['maintenance_state_dir'] = $fhSd;
+A('FH-dir-default', $fhDef !== '' && $fhDef === $fhDefH && strpos($fhDef, str_replace('\\', '/', $fhS2) . '/penumbra_uploads_') === 0 && is_dir($fhDef), $fhJ(array($fhDef, $fhDefH)));
+if ($fhDef !== '') @rmdir($fhDef);   // made by this check (or a mutant's, somewhere else): empty, taken away
+@rmdir($fhS2);
+if (!is_dir($fhDir)) @mkdir($fhDir, 0700, true);
+$fhMk = function ($meta, $part, $age = 0) use ($fhDir) {
+    $tok = md5('fh' . mt_rand() . microtime(true));
+    if ($part !== null) file_put_contents($fhDir . '/' . $tok . '.part', $part);
+    if ($meta !== null) file_put_contents($fhDir . '/' . $tok . '.json', is_string($meta) ? $meta : json_encode($meta));
+    foreach (array('.part', '.json') as $x) { if ($age && is_file($fhDir . '/' . $tok . $x)) touch($fhDir . '/' . $tok . $x, time() - $age); }
+    clearstatcache();
+    return $tok;
+};
+$fhGone = function ($tok, $x = null) use ($fhDir) { clearstatcache(); return $x === null ? (!is_file($fhDir . '/' . $tok . '.json') && !is_file($fhDir . '/' . $tok . '.part')) : !is_file($fhDir . '/' . $tok . $x); };
+$fhMeta = function ($user, $size, $at, array $more = array()) { return $more + array('v' => 1, 'user' => $user, 'report_id' => 100, 'name' => 'zq-up-secret.pdf', 'size' => $size, 'pieces' => 3, 'next' => 1, 'shas' => array(), 'at' => $at); };
+// a real one: begun and one piece sent by upload_start / upload_piece, moved into the app's folder
+jf_reset(true);
+$BGB = jf_bytes(5 * 1048576 + 777, 'fh');
+list($rt, $rr) = bg_send($BGB, 'kim', 'zq-up-secret.pdf', 1);
+$moved = $rt !== '' && @rename(journalBigDir() . '/' . $rt . '.json', $fhDir . '/' . $rt . '.json') && @rename(journalBigDir() . '/' . $rt . '.part', $fhDir . '/' . $rt . '.part');
+$u1 = pnb_fh_uploads(false);
+A('FH-up-real', $moved && $u1['folder'] === true && $u1['count'] === 1 && $u1['sent'] === JOURNAL_BIG_PIECE_BYTES && $u1['size'] === strlen($BGB) && $u1['oldest_secs'] !== null && $u1['oldest_secs'] < 120
+    && $u1['swept'] === 0 && strpos($fhJ($u1), 'zq-up') === false && strpos($fhJ($u1), 'kim') === false && strpos($fhJ($u1), $rt) === false, $fhJ($u1) . ' ' . jf_brief($rr));
+// one left 16 minutes, an orphan piece as old and one young, a dropped meta, a meta that is no upload, one taken, one begun 2 minutes ago
+$tOld = $fhMk($fhMeta('zqupper', 9000000, time() - 2000), str_repeat('x', 4096), 16 * 60);
+$tOrph = $fhMk(null, str_repeat('y', 3000), 16 * 60);
+$tOrphY = $fhMk(null, str_repeat('y', 100));
+$tDrop = $fhMk($fhMeta('zqupper', 50, time(), array('dropped' => time())), str_repeat('z', 10));
+$tBad = $fhMk('{not json', null);
+$tTaken = $fhMk($fhMeta('zqupper', 8000, time() - 30, array('taken' => time())), str_repeat('t', 8000));
+$tTwo = $fhMk($fhMeta('zqupper', 6000, time() - 125), str_repeat('w', 1000));
+$u2 = pnb_fh_uploads(false);
+A('FH-up-count-no-sweep', $u2['count'] === 4 && $u2['sent'] === JOURNAL_BIG_PIECE_BYTES + 4096 + 8000 + 1000 && $u2['size'] === strlen($BGB) + 9000000 + 8000 + 6000
+    && $u2['oldest_secs'] >= 1999 && $u2['quiet_secs'] >= 16 * 60 - 5 && $u2['swept'] === 0 && !$fhGone($tOld) && !$fhGone($tOrph) && !$fhGone($tDrop, '.json') && !$fhGone($tBad, '.json'), $fhJ($u2));
+$u3 = pnb_fh_uploads(true);
+A('FH-up-sweep', $u3['count'] === 3 && $u3['swept'] === 2 && $u3['swept_bytes'] === 4096 + 3000 && $fhGone($tOld) && $fhGone($tOrph) && !$fhGone($tOrphY, '.part')
+    && $fhGone($tDrop, '.json') && $fhGone($tBad, '.json') && !$fhGone($tTaken) && !$fhGone($tTwo) && !$fhGone($rt) && $u3['oldest_secs'] >= 120 && $u3['oldest_secs'] < 200
+    && $u3['size'] === strlen($BGB) + 8000 + 6000, $fhJ($u3));
+$u3b = pnb_fh_uploads(true);
+A('FH-up-sweep-once', $u3b['swept'] === 0 && $u3b['count'] === 3, $fhJ($u3b));
+// one with no piece for 16 minutes while a piece is being written to it (its meta locked): left, counted, said
+$tHeld = $fhMk($fhMeta('zqupper', 7000, time() - 1000), str_repeat('h', 700), 16 * 60);
+$hfp = @fopen($fhDir . '/' . $tHeld . '.json', 'r+b'); $locked = $hfp && flock($hfp, LOCK_EX);
+$u4 = pnb_fh_uploads(true);
+$heldLeft = !$fhGone($tHeld, '.json') && !$fhGone($tHeld, '.part');
+if ($hfp) { flock($hfp, LOCK_UN); fclose($hfp); }
+$u5 = pnb_fh_uploads(true);
+A('FH-up-held', $locked && $u4['held'] === 1 && $u4['count'] === 4 && $u4['swept'] === 0 && $heldLeft && $u5['held'] === 0 && $u5['swept'] === 1 && $u5['swept_bytes'] === 700 && $fhGone($tHeld) && $u5['count'] === 3,
+    $fhJ(array($u4, $u5)));
+// one whose meta another program holds open and will not let be deleted (a scanner, say): marked dropped before anything
+// goes, so the meta Windows keeps is never counted again - and the next sweep, once it is let go, takes it
+$tOpen = $fhMk($fhMeta('zqupper', 5000, time() - 1000), str_repeat('o', 500), 16 * 60);
+$oh = jf_hold_open($fhDir . '/' . $tOpen . '.json');
+$u6 = pnb_fh_uploads(true); clearstatcache();
+$om = is_file($fhDir . '/' . $tOpen . '.json') ? json_decode((string)file_get_contents($fhDir . '/' . $tOpen . '.json'), true) : 'gone';
+$u7 = pnb_fh_uploads(false);
+jf_let_go($oh);
+$u8 = pnb_fh_uploads(true); clearstatcache();
+A('FH-up-open-meta', $oh['held'] && $u6['swept'] === 1 && $u6['count'] === 3 && $fhGone($tOpen, '.part') && is_array($om) && !empty($om['dropped']) && $u7['count'] === 3
+    && $fhGone($tOpen, '.json') && $u8['count'] === 3, $fhJ(array($oh['held'] ? 'held' : $oh['why'], $u6, $om, $u7)));
+$opened = jfFh_journalBigDir() === $fhDir;   // the app's own reader refuses a dropped meta too
+A('FH-up-drop-like-app', $opened && strpos($MJ, "if (!is_array(\$m) || !empty(\$m['dropped']) || !isset(\$m['user'])") !== false);
+// (bigdir) a folder that can't be listed (the one above it may not be, as C:\Windows\Temp by the web account): said so -
+// what waits there can't be counted, and upload_start takes none over 25 MB until it can be
+$fhNl = $TMP . DIRECTORY_SEPARATOR . 'fhnolist'; @mkdir($fhNl);
+$GLOBALS['config']['journal_upload_dir'] = $fhNl;
+$fhNlDir = pnb_fh_upload_dir(); @mkdir($fhNlDir);
+$fhNlTok = str_repeat('7', 32);
+file_put_contents($fhNlDir . '/' . $fhNlTok . '.json', json_encode($fhMeta('kim', 9000, time()))); file_put_contents($fhNlDir . '/' . $fhNlTok . '.part', 'x');
+$fhDeny = jf_deny($fhNl);
+$u8 = pnb_fh_uploads(true);
+$fhAllow = jf_undeny($fhNl);
+$u9 = pnb_fh_uploads(false);
+$GLOBALS['config']['journal_upload_dir'] = $fhUd;
+A('FH-up-unlisted', $fhDeny && $fhAllow && $u8['folder'] === true && $u8['count'] === 0 && $u8['free'] !== null
+    && $u8['error'] === 'the folder could not be listed by the web account: files over 25 MB are refused until it can be' && $u9['error'] === null && $u9['count'] === 1, $fhJ(array($u8, $u9)));
+@unlink($fhNlDir . '/' . $fhNlTok . '.json'); @unlink($fhNlDir . '/' . $fhNlTok . '.part'); @rmdir($fhNlDir); @rmdir($fhNl);
+foreach ((array)glob($fhDir . '/*') as $p) @unlink($p);
+unset($BGB);
+
+// ---- FH3 the store's figures
+jf_reset(true);
+$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+$DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (100, 'jj ', 'Journal <test> & co')");
+$DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (200, 'kk', 'Other')");
+$fh1 = jf_file(array('FILE_NAME' => 'zq-secret-name.pdf', 'CREATED_BY' => 'zqsender', 'CREATED_AT' => '2026-11-03 09:00:00.000000', 'TEXT_STATE' => 'ok'), str_repeat('a', 1000));
+$fh2 = jf_file(array('CREATED_AT' => '2026-12-15 09:00:00.000000', 'TEXT_STATE' => 'cut', 'CREATED_BY' => 'zqsender'), str_repeat('b', 2000));
+$fh3 = jf_file(array('OWNER_KIND' => 'note_version', 'VERSION_OF' => $fh2, 'CREATED_AT' => '2026-12-16 09:00:00.000000', 'FILE_NAME' => 'zq-secret-old.pdf'), str_repeat('c', 3000));
+$fh4 = jf_file(array('DELETED_AT' => '2026-12-17 09:00:00.000000', 'DELETED_BY' => 'zqsender', 'HOLD_AT' => '2026-12-18 09:00:00.000000', 'HOLD_BY' => 'adm',
+                     'CREATED_AT' => '2026-10-02 09:00:00.000000', 'TEXT_STATE' => 'failed'), str_repeat('d', 500));
+$fh5 = jf_file(array('REPORT_ID' => 200, 'CREATED_AT' => '2026-12-18 09:00:00.000000', 'TEXT_STATE' => 'reading 2026-12-19 10:00:00'), str_repeat('e', 7000));
+$fh6 = jf_file(array('REPORT_ID' => 300, 'CREATED_AT' => '2025-06-01 09:00:00.000000', 'MIME_TYPE' => 'image/png', 'TEXT_STATE' => 'skip'), str_repeat('f', 100));
+$fh7 = jf_file(array('REPORT_ID' => 200, 'TEXT_STATE' => null), str_repeat('g', 300));   // now: 2026-12-19
+jf_file(array('OWNER_KIND' => 'report_hold', 'FILE_SIZE' => 99999, 'FILE_NAME' => '-', 'CREATED_AT' => '2026-12-18 09:00:00.000000'), '');   // a report's hold: no file
+jf_file(array('OWNER_KIND' => 'file_settings', 'FILE_SIZE' => 88888, 'FILE_NAME' => '-'), '');
+jf_note(array('FILE' => str_repeat('n', 400), 'ATTACH_FILE_ID' => $fh1));   // a copy kept beside the store
+jf_note(array('FILE' => str_repeat('m', 50)));                               // a file not moved yet
+jf_note(array('ATTACH_NAME' => 'x.pdf', 'ATTACH_FILE_ID' => $fh2));          // copy released
+jf_note(array('NOTE_TEXT' => 'no file at all'));
+$fx = pnb_fh_db();
+$tt = $fx['totals'];
+A('FH-db-ready', $fx['ready'] === true && $fx['error'] === null && $fx['today'] === '2026-12-19', $fhJ($fx));
+A('FH-db-totals', $tt === array('files' => 7, 'bytes' => 13900, 'live' => 5, 'live_bytes' => 10400, 'versions' => 1, 'versions_bytes' => 3000, 'deleted' => 1, 'deleted_bytes' => 500,
+    'held' => 1, 'held_bytes' => 500, 'copies' => 2, 'copies_bytes' => 450, 'not_moved' => 1), $fhJ($tt));
+A('FH-db-week', $fx['week'] === array('files' => 4, 'bytes' => 12300), $fhJ($fx['week']));
+$mm = array(); foreach ($fx['months'] as $m) $mm[$m['m']] = array($m['files'], $m['bytes']);
+A('FH-db-months', count($fx['months']) === 12 && $fx['months'][0]['m'] === '2026-01' && $fx['months'][11]['m'] === '2026-12' && $mm['2026-12'] === array(4, 12300)
+    && $mm['2026-11'] === array(1, 1000) && $mm['2026-10'] === array(1, 500) && $mm['2026-09'] === array(0, 0) && !isset($mm['2025-06']) && $fx['first_month'] === '2025-06', $fhJ($fx['months']));
+$tp = $fx['top'];
+A('FH-db-top', count($tp) === 3 && $fx['reports'] === 3 && $tp[0]['rid'] === 200 && $tp[0]['bytes'] === 7300 && $tp[0]['files'] === 2 && $tp[0]['id'] === 'kk' && $tp[0]['title'] === 'Other'
+    && $tp[1] === array('rid' => 100, 'id' => 'jj', 'title' => 'Journal <test> & co', 'gone' => false, 'files' => 4, 'bytes' => 6500, 'versions' => 1, 'versions_bytes' => 3000, 'deleted' => 1, 'deleted_bytes' => 500)
+    && $tp[2]['rid'] === 300 && $tp[2]['gone'] === true && $tp[2]['title'] === '' && $tp[2]['bytes'] === 100, $fhJ($tp));
+A('FH-db-text', $fx['text'] === array('cut' => 1, 'not read' => 1, 'ok' => 1, 'reading' => 1, 'skip' => 1) && $fx['text_error'] === null, $fhJ($fx['text']));
+A('FH-db-no-names', strpos($fhJ($fx), 'zq-secret') === false && strpos($fhJ($fx), 'zqsender') === false, '');
+// twelve reports: the ten with the most bytes
+for ($i = 1; $i <= 9; $i++) jf_file(array('REPORT_ID' => 400 + $i, 'CREATED_AT' => '2026-12-01 09:00:00.000000'), str_repeat('q', 10 * $i));
+$fy = pnb_fh_db();
+A('FH-db-top-ten', count($fy['top']) === 10 && $fy['reports'] === 12 && $fy['top'][9]['rid'] === 403 && $fy['top'][2]['rid'] === 300 && $fy['top'][3]['rid'] === 409, $fhJ(array_column($fy['top'], 'bytes', 'rid')));
+$DB->x('DELETE FROM PENUMBRA_FILES WHERE REPORT_ID > 400');
+// a store that cannot be read, a store without the words-read columns, no store at all
+$DB->fail = function ($sql) { return strpos($sql, 'AS AN') !== false; };
+$fe = pnb_fh_db(); $ce = pnb_files_health(array('sweep' => false));
+$DB->fail = function ($sql) { return strpos($sql, 'TEXT_STATE LIKE') !== false; };
+$ft = pnb_fh_db();
+$DB->fail = null;
+A('FH-db-unreadable', $fe['ready'] === true && strpos((string)$fe['error'], 'ORA-20000') !== false && $ce['status'] === 'unknown' && $ce['word'] === 'UNREADABLE' && !$ce['over']
+    && $ft['error'] === null && $ft['text'] === null && $ft['text_error'] === 'not read here' && $ft['totals']['files'] === 7, $fhJ(array($fe['error'], $ce['word'], $ft['text_error'])));
+// an earlier version in Deleted files counts once, as deleted - in the totals and in its report's row alike
+jf_reset(true);
+$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+$DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (100, 'jj', 'Journal')");
+$vk = jf_file(array(), str_repeat('k', 900));
+jf_file(array('OWNER_KIND' => 'note_version', 'VERSION_OF' => $vk), str_repeat('v', 70));
+jf_file(array('OWNER_KIND' => 'note_version', 'VERSION_OF' => $vk, 'DELETED_AT' => '2026-12-17 09:00:00.000000', 'DELETED_BY' => 'zqsender'), str_repeat('w', 600));
+$fv = pnb_fh_db(); $tv = (array)$fv['totals']; $rv = isset($fv['top'][0]) ? $fv['top'][0] : array();
+A('FH-db-deleted-version', ($tv['files'] ?? 0) === 3 && ($tv['bytes'] ?? 0) === 1570 && ($tv['live'] ?? 0) === 1 && ($tv['versions'] ?? 0) === 1 && ($tv['versions_bytes'] ?? 0) === 70
+    && ($tv['deleted'] ?? 0) === 1 && ($tv['deleted_bytes'] ?? 0) === 600 && count($fv['top']) === 1 && ($rv['files'] ?? 0) === 3 && ($rv['versions'] ?? 0) === 1
+    && ($rv['versions_bytes'] ?? 0) === 70 && ($rv['deleted'] ?? 0) === 1 && ($rv['deleted_bytes'] ?? 0) === 600, $fhJ(array($tv, $rv)));
+jf_reset(false);
+$fn0 = pnb_fh_db(); $cn0 = pnb_files_health(array('sweep' => false));
+A('FH-db-no-store', $fn0['ready'] === false && $fn0['totals'] === null && $cn0['status'] === 'unknown' && $cn0['word'] === 'NO FILE STORE' && $cn0['oracle'] === null, $fhJ($cn0));
+
+// ---- FH4 the growth that warns (config files_health week_warn_gb; 2 when not set, 0 never)
+jf_reset(true);
+$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+jf_file(array(), str_repeat('w', 12300));   // this week
+$fhW = function ($gb) { if ($gb === null) unset($GLOBALS['config']['files_health']); else $GLOBALS['config']['files_health'] = array('week_warn_gb' => $gb); $c = pnb_files_health(array('sweep' => false)); return array($c['status'], $c['word'], $c['over'], $c['warn_bytes']); };
+$w0 = $fhW(null); $w1 = $fhW(0.00001); $wEq = $fhW(12300 / 1073741824); $wZ = $fhW(0); $wNeg = $fhW(-3); $wTxt = $fhW('lots');
+unset($GLOBALS['config']['files_health']);
+A('FH-warn', $w0 === array('ok', 'OK', false, 2 * 1073741824) && $w1 === array('degraded', 'FAST GROWTH', true, 10737) && $wEq === array('ok', 'OK', false, 12300)
+    && $wZ === array('ok', 'OK', false, 0) && $wNeg === array('ok', 'OK', false, 0) && $wTxt === array('ok', 'OK', false, 2 * 1073741824), $fhJ(array($w0, $w1, $wEq, $wZ, $wNeg, $wTxt)));
+
+// ---- FH5 the backup's file store (one copy a checksum), its count kept 15 minutes
+$BK = $TMP . DIRECTORY_SEPARATOR . 'fhbk';
+$GLOBALS['config']['db_backup'] = array('dir' => $BK);
+@unlink($TMP . DIRECTORY_SEPARATOR . 'files_health_backup.json');
+$b0 = pnb_fh_backup_store();
+@mkdir($BK . '/files/ab', 0777, true); @mkdir($BK . '/files/0f', 0777, true); @mkdir($BK . '/files/zz', 0777, true);
+file_put_contents($BK . '/files/ab/' . str_repeat('ab', 32) . '.bin', str_repeat('1', 10));
+file_put_contents($BK . '/files/ab/' . str_repeat('a1', 32) . '.bin', str_repeat('2', 20));
+file_put_contents($BK . '/files/0f/' . str_repeat('0f', 32) . '.bin', str_repeat('3', 30));
+file_put_contents($BK . '/files/ab/notes.txt', 'not a file of the store');
+file_put_contents($BK . '/files/ab/' . str_repeat('CD', 32) . '.bin', 'upper case: not one');
+file_put_contents($BK . '/files/zz/' . str_repeat('cd', 32) . '.bin', 'not a checksum folder');
+file_put_contents($BK . '/files/ab/' . str_repeat('ab', 31) . '.bin', 'too short');
+$b1 = pnb_fh_backup_store(true);
+file_put_contents($BK . '/files/0f/' . str_repeat('0e', 32) . '.bin', str_repeat('4', 40));
+$b2 = pnb_fh_backup_store();
+$b3 = pnb_fh_backup_store(true);
+$kc = json_decode((string)@file_get_contents($TMP . DIRECTORY_SEPARATOR . 'files_health_backup.json'), true);
+if (is_array($kc)) { $kc['at'] = time() - 901; file_put_contents($TMP . DIRECTORY_SEPARATOR . 'files_health_backup.json', json_encode($kc)); }
+file_put_contents($BK . '/files/0f/' . str_repeat('0d', 32) . '.bin', str_repeat('5', 50));
+$b4 = pnb_fh_backup_store();
+$GLOBALS['config']['db_backup'] = array('dir' => $BK . DIRECTORY_SEPARATOR . 'files');   // another folder: the kept count is not its
+$b5 = pnb_fh_backup_store();
+$GLOBALS['config']['db_backup'] = array('dir' => $BK);
+A('FH-backup', $b0['error'] === 'no backup folder yet' && $b1['error'] === null && $b1['files'] === 3 && $b1['bytes'] === 60 && $b1['free'] !== null && $b1['total'] !== null && $b1['capped'] === false
+    && $b2['files'] === 3 && $b2['bytes'] === 60 && $b3['files'] === 4 && $b3['bytes'] === 100 && $b4['files'] === 5 && $b4['bytes'] === 150 && $b5['files'] === 0 && $b5['error'] === null,
+    $fhJ(array($b0['error'], $b1, $b2['files'], $b3['files'], $b4['files'], $b5)));
+// (bigdir) a backup folder this account may not open (on the server the web account may not open the backup's - here its
+// listing and SYNCHRONIZE denied: opendir and its disk's space fail, is_dir still answers): not walked
+// - the count the nightly clean-up job wrote, the latest night with one (a count at the cap read as "at least"), the disk's
+// space by the folder above; none yet said so; once it may be opened, walked again
+$fhDf = $TMP . DIRECTORY_SEPARATOR . 'files_daily.json';
+$fhDfWas = is_file($fhDf) ? file_get_contents($fhDf) : null;
+$fhNights = function (array $days) use ($fhDf) { file_put_contents($fhDf, json_encode(array('v' => 1, 'days' => $days))); };
+$fhNights(array('2026-12-17' => array('n' => 1, 'b' => 1, 'bkn' => 3, 'bkb' => 30), '2026-12-18' => array('n' => 1, 'b' => 1, 'bkn' => 7, 'bkb' => 700),
+                '2026-12-19' => array('n' => 1, 'b' => 1, 'bkn' => null, 'bkb' => null)));
+$bkDeny = jf_deny($BK, '(RD,S)');
+$bkN1 = pnb_fh_backup_store(true);
+$fhNights(array('2026-12-18' => array('n' => 1, 'b' => 1, 'bkn' => PNB_FH_WALK_MAX, 'bkb' => 9000)));
+$bkN2 = pnb_fh_backup_store();
+$fhNights(array('2026-12-19' => array('n' => 1, 'b' => 1, 'bkn' => null, 'bkb' => null)));
+$bkN3 = pnb_fh_backup_store(true);
+$bkAllow = jf_undeny($BK);
+$bkN4 = pnb_fh_backup_store(true);
+if ($fhDfWas === null) @unlink($fhDf); else file_put_contents($fhDf, $fhDfWas);
+A('FH-backup-unlisted', $bkDeny && $bkAllow && $bkN1['error'] === null && $bkN1['files'] === 7 && $bkN1['bytes'] === 700 && $bkN1['night'] === '2026-12-18' && $bkN1['capped'] === false
+    && $bkN1['free'] !== null && $bkN1['total'] !== null && $bkN2['files'] === PNB_FH_WALK_MAX && $bkN2['capped'] === true
+    && $bkN3['files'] === 0 && $bkN3['night'] === null && $bkN3['error'] === 'not counted yet: the web account may not read the backup folder, and the nightly clean-up job counts it'
+    && $bkN3['free'] !== null && $bkN4['error'] === null && $bkN4['night'] === null && $bkN4['files'] === 5 && $bkN4['bytes'] === 150,
+    $fhJ(array($bkN1, $bkN2['capped'], $bkN3, $bkN4['files'])));
+
+// ---- FH6 Oracle's own count: refused (asked again a day later), then allowed (an hour)
+$OC = $TMP . DIRECTORY_SEPARATOR . 'files_health_oracle.json';
+@unlink($OC);
+$asked = 0;   // each time Oracle is asked (a refused query is not in the stand-in's log)
+$DB->fail = function ($sql) use (&$asked) { if (strpos($sql, 'DBA_SEGMENTS') !== false) $asked++; return false; };
+$dq = function () use (&$asked) { return $asked; };
+$q0 = $dq(); $o1 = pnb_fh_oracle(); $q1 = $dq(); $o2 = pnb_fh_oracle(); $q2 = $dq();
+$k = json_decode((string)file_get_contents($OC), true); $k['at'] = time() - 7200; file_put_contents($OC, json_encode($k));
+$o2b = pnb_fh_oracle(); $q2b = $dq();   // two hours on: still the day's answer, Oracle not asked again
+$k = json_decode((string)file_get_contents($OC), true); $k['at'] = time() - 86401; file_put_contents($OC, json_encode($k));
+$o3 = pnb_fh_oracle(); $q3 = $dq();
+A('FH-oracle-refused', $o1['allowed'] === false && $o1['cached'] === false && $o1['files_bytes'] === null && $o1['why'] !== '' && $q1 > $q0 && $o2['cached'] === true && $o2['allowed'] === false
+    && $q2 === $q1 && $o2b['cached'] === true && $o2b['allowed'] === false && $q2b === $q2 && $o3['cached'] === false && $q3 > $q2b,
+    $fhJ(array($o1, $o2['cached'], $o2b['cached'], $q0, $q1, $q2, $q2b, $q3)));
+$DB->db->exec('CREATE TABLE DBA_SEGMENTS (OWNER TEXT, SEGMENT_NAME TEXT, SEGMENT_TYPE TEXT, BYTES NUMERIC)');
+$DB->db->exec('CREATE TABLE DBA_LOBS (OWNER TEXT, TABLE_NAME TEXT, COLUMN_NAME TEXT, SEGMENT_NAME TEXT, INDEX_NAME TEXT)');
+foreach (array(array('NC_REPORTING', 'PENUMBRA_FILES', 'TABLE', 65536), array('NC_REPORTING', 'SYS_LOB1', 'LOBSEGMENT', 41943040), array('NC_REPORTING', 'SYS_IL1', 'LOBINDEX', 65536),
+               array('NC_REPORTING', 'SYS_LOB2', 'LOBSEGMENT', 1048576), array('NC_REPORTING', 'SYS_IL2', 'LOBINDEX', 65536),
+               array('NC_REPORTING', 'SYS_LOB3', 'LOBSEGMENT', 2097152), array('NC_REPORTING', 'SYS_IL3', 'LOBINDEX', 65536),
+               array('NC_REPORTING', 'SYS_LOB4', 'LOBSEGMENT', 5000000), array('NC_REPORTING', 'PENUMBRA_REPORTS', 'TABLE', 999),
+               array('OTHER', 'PENUMBRA_FILES', 'TABLE', 777), array('OTHER', 'SYS_LOB1', 'LOBSEGMENT', 555)) as $sr) {
+    $DB->x('INSERT INTO DBA_SEGMENTS (OWNER, SEGMENT_NAME, SEGMENT_TYPE, BYTES) VALUES (?, ?, ?, ?)', $sr);
+}
+foreach (array(array('NC_REPORTING', 'PENUMBRA_FILES', 'FILE_DATA', 'SYS_LOB1', 'SYS_IL1'), array('NC_REPORTING', 'PENUMBRA_FILES', 'TEXT_BODY', 'SYS_LOB2', 'SYS_IL2'),
+               array('NC_REPORTING', 'PENUMBRA_JOURNAL', 'ATTACH_DATA', 'SYS_LOB3', 'SYS_IL3'), array('NC_REPORTING', 'PENUMBRA_JOURNAL', 'NOTE_TEXT', 'SYS_LOB4', 'SYS_IL4'),
+               array('OTHER', 'PENUMBRA_FILES', 'FILE_DATA', 'SYS_LOB9', 'SYS_IL9')) as $lr) {
+    $DB->x('INSERT INTO DBA_LOBS (OWNER, TABLE_NAME, COLUMN_NAME, SEGMENT_NAME, INDEX_NAME) VALUES (?, ?, ?, ?, ?)', $lr);
+}
+$o4 = pnb_fh_oracle(); $q4 = $dq();
+$o5 = pnb_fh_oracle(true);
+$o6 = pnb_fh_oracle(); $q6 = $dq();
+$k = json_decode((string)file_get_contents($OC), true); $k['at'] = time() - 3601; file_put_contents($OC, json_encode($k));
+$o7 = pnb_fh_oracle(); $q7 = $dq();
+A('FH-oracle-allowed', $o4['cached'] === true && $o4['allowed'] === false && $q4 === $q3
+    && $o5['allowed'] === true && $o5['cached'] === false && $o5['files_bytes'] === 65536 + 41943040 + 65536 + 1048576 + 65536 && $o5['copies_bytes'] === 2097152 + 65536
+    && $o6['cached'] === true && $o6['files_bytes'] === $o5['files_bytes'] && $q7 > $q6 && $o7['cached'] === false && $o7['allowed'] === true, $fhJ(array($o4, $o5, $o6['cached'], $o7['cached'])));
+// (bigdir) a refusal - of either part - is the card's to show, not the PHP log's: oci_execute warns on each statement that fails
+$fhLoud = array();
+set_error_handler(function ($no, $str) use (&$fhLoud) { if (error_reporting() & $no) $fhLoud[] = $str; return true; });
+$oqs = array();
+foreach (array("SEGMENT_NAME = 'PENUMBRA_FILES'", "COLUMN_NAME = 'ATTACH_DATA'") as $fhPart) {
+    $DB->fail = function ($sql) use ($fhPart) { if (strpos($sql, $fhPart) === false) return false; trigger_error('oci_execute(): ORA-00942: table or view does not exist', E_USER_WARNING); return true; };
+    $oqs[] = pnb_fh_oracle(true);
+}
+restore_error_handler();
+$DB->fail = null; $oqBack = pnb_fh_oracle(true);   // allowed again, as before
+A('FH-oracle-quiet', $oqs[0]['allowed'] === false && $oqs[0]['why'] === 'ORA-20000' && $oqs[1]['allowed'] === false && $oqs[1]['why'] === 'ORA-20000' && $fhLoud === array()
+    && $oqBack['allowed'] === true, $fhJ(array($oqs, $fhLoud)));
+$DB->fail = null;
+
+// ---- FH7 the nightly totals: today's line, the days past those kept dropped, written whole
+$DF = $TMP . DIRECTORY_SEPARATOR . 'files_daily.json';
+jf_reset(true);
+$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+jf_file(array(), str_repeat('a', 1000)); jf_file(array('OWNER_KIND' => 'note_version'), str_repeat('b', 200)); jf_file(array('DELETED_AT' => '2026-12-18 09:00:00.000000'), str_repeat('c', 30));
+jf_note(array('FILE' => str_repeat('n', 40)));
+file_put_contents($DF, json_encode(array('v' => 1, 'days' => array('2025-12-18' => array('n' => 1, 'b' => 1), '2025-12-19' => array('n' => 2, 'b' => 2), '2026-12-01' => array('n' => 3, 'b' => 3), 'junk' => array('n' => 9)))));
+$GLOBALS['config']['files_health'] = array('daily_keep_days' => 366);
+$dw = pnb_fh_daily_write('2026-12-19');
+$dd = json_decode((string)file_get_contents($DF), true);
+A('FH-daily-write', $dw === array('day' => '2026-12-19', 'files' => 3, 'bytes' => 1230, 'kept' => 3) && $dd['v'] === 1 && array_keys($dd['days']) === array('2025-12-19', '2026-12-01', '2026-12-19')
+    && $dd['days']['2026-12-19'] === array('n' => 3, 'b' => 1230, 'ln' => 1, 'lb' => 1000, 'vn' => 1, 'vb' => 200, 'dn' => 1, 'db' => 30, 'hn' => 0, 'hb' => 0, 'cn' => 1, 'cb' => 40, 'bkn' => 5, 'bkb' => 150)
+    && !glob($DF . '.tmp*'), $fhJ(array($dw, $dd)));
+$GLOBALS['config']['files_health'] = array('daily_keep_days' => 5);   // at least 30
+$dw2 = pnb_fh_daily_write('2026-12-20');
+$dd2 = json_decode((string)file_get_contents($DF), true);
+A('FH-daily-keep-days', $dw2['kept'] === 3 && array_keys($dd2['days']) === array('2026-12-01', '2026-12-19', '2026-12-20'), $fhJ(array_keys($dd2['days'])));
+unset($GLOBALS['config']['files_health']);
+$rd = pnb_fh_daily_read();
+A('FH-daily-read', array_keys($rd) === array('2026-12-01', '2026-12-19', '2026-12-20') && $rd['2026-12-19']['b'] === 1230, $fhJ(array_keys($rd)));
+// (bigdir) a night the backup folder can't be opened (the job's account may not): no count of it - not an earlier night's again
+$bkDeny2 = jf_deny($BK, '(RD,S)');
+$dw4 = pnb_fh_daily_write('2026-12-20');
+$bkAllow2 = jf_undeny($BK);
+$dd4 = json_decode((string)file_get_contents($DF), true);
+A('FH-daily-bk-unlisted', $bkDeny2 && $bkAllow2 && ($dw4['day'] ?? '') === '2026-12-20' && array_key_exists('bkn', $dd4['days']['2026-12-20']) && $dd4['days']['2026-12-20']['bkn'] === null
+    && $dd4['days']['2026-12-20']['bkb'] === null && $dd4['days']['2026-12-19']['bkn'] === 5, $fhJ($dd4['days']));
+jf_reset(false);
+$before = file_get_contents($DF);
+$dw3 = pnb_fh_daily_write('2026-12-21');
+A('FH-daily-no-store', isset($dw3['error']) && file_get_contents($DF) === $before, $fhJ($dw3));
+// written by the clean-up job, after it has cleaned up - and not on a dry run
+jf_reset(true);
+$jd1 = jf_file(array(), str_repeat('a', 2000)); jf_file(array('DELETED_AT' => '2026-11-01 09:00:00.000000'), str_repeat('b', 64));   // due: removed first
+@unlink($DF);
+$jr = jf_job(array('dry-run' => true));
+$noDaily = !is_file($DF) && !preg_grep('/Nightly totals/', $jr['log']);
+$jr = jf_job(array());
+$dj = json_decode((string)@file_get_contents($DF), true);
+A('FH-job-writes', $noDaily && $jr['code'] === 0 && (bool)preg_grep('/^Nightly totals for the Health page: 1 file\(s\)/', $jr['log']) && isset($dj['days'][date('Y-m-d')])
+    && $dj['days'][date('Y-m-d')]['n'] === 1 && $dj['days'][date('Y-m-d')]['b'] === 2000 && $jr['echo'] === '', $fhJ(array($jr['log'], $dj)));
+// a night whose totals cannot be written (the file's name taken by a folder): said in the job's log, its result the same
+@unlink($DF); @mkdir($DF);
+$jr2 = jf_job(array());
+clearstatcache(); $dfDir = is_dir($DF); @rmdir($DF);
+$tmpLeft = preg_grep('/^files_daily\.json\.tmp/', (array)@scandir($TMP));
+A('FH-job-write-fails', $dfDir && $jr2['code'] === 0 && (bool)preg_grep('/^Nightly totals for the Health page not written: the file could not be written/', $jr2['log'])
+    && !preg_grep('/^Nightly totals for the Health page: /', $jr2['log']) && $jr2['echo'] === '' && !$tmpLeft, $fhJ(array($jr2['log'], array_values($tmpLeft))));
+$jtxt = str_replace("\r\n", "\n", file_get_contents($app . '/files_purge_job.php'));
+A('FH-job-after-purge', strpos($jtxt, "if (!\$opts['dry-run']) {\n            try {\n                if (!function_exists('pnb_fh_daily_write') && is_file(__DIR__ . '/penumbra_files_health.php'))") !== false
+    && strpos($jtxt, 'Nightly totals') > strpos($jtxt, "files_purge_log('ERROR: '") && strpos($jtxt, 'Nightly totals') < strpos($jtxt, "logPenumbraAudit(null, \$exit === 0 ? 'FILES_PURGE'"), '');
+
+// ---- FH8 the card, and the strip's chip
+jf_reset(true);
+$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+$DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (100, 'jj ', 'Journal <test> & co')");
+for ($i = 0; $i < 7; $i++) jf_file(array('REPORT_ID' => 100 + $i, 'FILE_NAME' => 'zq-secret-' . $i . '.pdf', 'CREATED_BY' => 'zqsender',
+                                         'CREATED_AT' => sprintf('2026-%02d-10 09:00:00.000000', 6 + $i % 7), 'TEXT_STATE' => 'ok'), str_repeat('a', 1000 * ($i + 1)));
+jf_file(array('OWNER_KIND' => 'note_version', 'CREATED_AT' => '2026-12-18 09:00:00.000000'), str_repeat('v', 5000));
+jf_file(array('DELETED_AT' => '2026-12-18 09:00:00.000000', 'CREATED_AT' => '2026-12-18 09:00:00.000000'), str_repeat('d', 700));
+file_put_contents($DF, json_encode(array('v' => 1, 'days' => array('2026-12-17' => array('n' => 8, 'b' => 30000), '2026-12-18' => array('n' => 9, 'b' => 39000)))));
+$fhMk($fhMeta('zqupper', 9000000, time() - 300), str_repeat('x', 4096));
+$c = pnb_files_health(array('sweep' => true));
+$h = pnb_fh_card($c);
+$miss = $fhHas($h, array('id="pnbCardFiles"', 'class="pnb-adm-card pnb-foldable pnb-fh"', 'data-open="0"', '>File storage</button>', 'pnb-adm-dot ok', '>OK</span>',
+    '<span class="k">In the store</span>', '<span class="k">Last 7 days</span>', '<span class="k">Uploads waiting</span>', '<span class="k">Backup file store</span>',
+    '<span class="k">Search inside files</span>', '<span class="k">Oracle space</span>', '1 upload over 25 MB, 4 KB of 8.6 MB sent so far', 'the oldest began 5m ago',
+    'Journal &lt;test&gt; &amp; co', 'href="index.php?id=jj"', '<span class="c">6.5 KB</span><span class="p">3 files, including 1 earlier version (4.9 KB) and 1 in Deleted files (700 B)</span>',
+    '<span class="p">1 file</span>', 'role="list"', 'role="listitem"', 'a deleted report (number 101)', 'class="pnb-rows-more"', 'show 2 more', '7 reports have files',
+    'class="pnb-fh-svg pnb-fh-line"', 'class="pnb-fh-svg pnb-fh-cols"', 'warns past 2 GB a week', '7 read', 'Size of the store, since Dec 17', 'as a table'));
+A('FH-card', !$miss && strpos($h, 'data-force') === false, implode(' | ', $miss));
+$cN = $c; $cN['backup'] = $bkN1; $hN1 = pnb_fh_card($cN);
+$cN['backup'] = $bkN2; $hN2 = pnb_fh_card($cN); $cN['backup'] = $bkN3; $hN3 = pnb_fh_card($cN);
+A('FH-card-backup-night', strpos($hN1, '>7 files, 700 B (one copy of each, by checksum) &middot; as the nightly clean-up job counted it, Dec 18 &middot; ') !== false
+    && preg_match('/as the nightly clean-up job counted it, Dec 18 &middot; [0-9.]+ [KMGT]?B free of [0-9.]+ [KMGT]?B on its disk<\/span>/', $hN1)
+    && strpos($hN2, '>at least ') !== false && strpos($hN3, '>not counted yet: the web account may not read the backup folder, and the nightly clean-up job counts it &middot; ') !== false
+    && strpos($hN3, ' free of ') !== false, '');
+A('FH-card-no-names', strpos($h, 'zq-secret') === false && strpos($h, 'zqsender') === false && strpos($h, 'zqupper') === false && strpos($fhJ($c), 'zq') === false
+    && strpos($h, '<script') === false, '');
+preg_match_all('/data-pts="([^"]*)"/', $h, $dp);
+$pl = isset($dp[1][0]) ? json_decode(html_entity_decode($dp[1][0], ENT_QUOTES, 'UTF-8'), true) : null;
+$pc = isset($dp[1][1]) ? json_decode(html_entity_decode($dp[1][1], ENT_QUOTES, 'UTF-8'), true) : null;
+A('FH-card-points', is_array($pl) && count($pl) === 2 && $pl[1][2] === 'Fri Dec 18' && $pl[1][3] === '38.1 KB in 9 files' && is_array($pc) && count($pc) === 7 && $pc[0][2] === 'June 2026'
+    && $pc[6][2] === 'December 2026' && $pc[6][3] === '12.4 KB added, in 3 files', $fhJ(array($pl, $pc)));
+$xmlOk = true;
+if (class_exists('DOMDocument')) {
+    preg_match_all('/<svg\b.*?<\/svg>/s', $h, $sv);
+    foreach ($sv[0] as $one) { $dx = new DOMDocument(); if (!@$dx->loadXML(str_replace('&middot;', '&#183;', $one))) $xmlOk = false; }
+    $xmlOk = $xmlOk && count($sv[0]) === 2;
+}
+A('FH-card-svg-xml', $xmlOk, class_exists('DOMDocument') ? '' : 'no DOM here');
+$GLOBALS['config']['files_health'] = array('week_warn_gb' => 0.000001);
+$cw = pnb_files_health(array('sweep' => false)); $hw = pnb_fh_card($cw);
+unset($GLOBALS['config']['files_health']);
+$miss = $fhHas($hw, array('data-open="1" data-force="1"', 'pnb-adm-dot warn', '>FAST GROWTH</span>', '<span class="pnb-fh-warn">+2 files, 5.6 KB: more than the 1 KB a week that warns</span>'));
+A('FH-card-fast', !$miss, implode(' | ', $miss));
+file_put_contents($DF, json_encode(array('v' => 1, 'days' => array('2026-12-18' => array('n' => 9, 'b' => 39000)))));
+$h1 = pnb_fh_card(pnb_files_health(array('sweep' => false)));
+@unlink($DF);
+$h0 = pnb_fh_card(pnb_files_health(array('sweep' => false)));
+A('FH-card-few-nights', strpos($h1, 'One night recorded so far (Dec 18: 38.1 KB)') !== false && strpos($h1, 'pnb-fh-line') === false
+    && strpos($h0, 'writes the first point tonight') !== false && strpos($h0, 'pnb-fh-line') === false && strpos($h0, 'pnb-fh-cols') !== false, '');
+jf_reset(false);
+$hn = pnb_fh_card(pnb_files_health(array('sweep' => false)));
+A('FH-card-no-store', strpos($hn, '>NO FILE STORE</span>') !== false && strpos($hn, 'In the store') === false && strpos($hn, 'pnb-fh-svg') === false && strpos($hn, 'Uploads waiting') !== false, '');
+jf_reset(true);
+$DB->fail = function ($sql) { return strpos($sql, 'AS AN') !== false; };
+$hx = pnb_fh_card(pnb_files_health(array('sweep' => false)));
+$DB->fail = null;
+A('FH-card-unreadable', strpos($hx, '>UNREADABLE</span>') !== false && strpos($hx, 'data-force="1"') !== false && strpos($hx, 'The file store could not be read: ') !== false, '');
+$ch = pnb_fh_chip($c); $cf = pnb_fh_chip($cw); $cu = pnb_fh_chip(array('status' => 'unknown', 'word' => 'NO FILE STORE', 'detail' => 'x'));
+A('FH-chip', $ch[0] === "files \xC2\xB7 +5.6 KB in 7 days" && $ch[1] === '32.9 KB' && $ch[2] === 'ok' && $cf[1] === 'FAST GROWTH' && $cf[2] === 'warn' && $cu === array('files', 'NO FILE STORE', '', 'x'),
+    $fhJ(array($ch, $cf, $cu)));
+
+// ---- FH9 the page and the snapshot: for an administrator, never part of 'ok', the warning line, the card in place
+$PH = is_file($app . '/penumbra_health.php') ? str_replace("\r\n", "\n", file_get_contents($app . '/penumbra_health.php')) : '';
+$ok0 = strpos($PH, '$ok = true;'); $ok1 = strpos($PH, "\$snap['ok'] = \$ok;");
+A('FH-snap', strpos($PH, "if (!empty(\$opts['files'])) {") !== false && strpos($PH, "pnb_files_health(array('sweep' => !empty(\$opts['files_sweep'])))") !== false
+    && $ok0 !== false && $ok1 > $ok0 && strpos(substr($PH, $ok0, $ok1 - $ok0), "['files']") === false
+    && strpos($PH, "if (!empty(\$snap['components']['files']['over']) && function_exists('pnb_fh_size')) {\n        \$warn[] = 'file storage grew '") !== false, '');
+A('FH-page', strpos($HP, "    'files'       => \$wantDetail && !empty(\$isAdmin),\n    'files_sweep' => !\$wantJson,\n") !== false
+    && strpos($HP, "if (isset(\$snap['components']['files']['status']) && function_exists('pnb_fh_card')) echo pnb_fh_card(\$snap['components']['files']);") !== false
+    && preg_match("/if \\(strpos\\(\\\$w, 'file storage'\\) === 0\\)\\s+return array\\('pnbCardFiles', ''\\);/", $HP)
+    && strpos($HP, "pnb_chip(\$fhL, pnb_h(\$fhV), \$fhTone, \$fhTitle, 'pnbCardFiles');") !== false && strpos($HP, 'FILE STORAGE CHARTS (2026-12-21, fhealth)') !== false, '');
+
+// ---- leftovers of this section
+foreach (array($BK . '/files/ab', $BK . '/files/0f', $BK . '/files/zz') as $dx) { foreach ((array)glob($dx . '/*') as $p) @unlink($p); @rmdir($dx); }
+@rmdir($BK . '/files'); @rmdir($BK);
+foreach ((array)glob($fhDir . '/*') as $p) @unlink($p);
+unset($GLOBALS['config']['db_backup']);
+}
+
 // ---- what PHP said along the way (not counted: read it)
 foreach ($WARN as $w) $ALLWARN[$w] = true;
 echo "\nPHP notices and warnings: " . count($ALLWARN) . "\n"; foreach (array_slice(array_keys($ALLWARN), 0, 30) as $w) echo '  ' . $w . "\n";
 // ---- leftovers
+foreach ((array)glob($TMP . DIRECTORY_SEPARATOR . 'penumbra_uploads_*' . DIRECTORY_SEPARATOR . '*') as $p) @unlink($p);   // (jfbig)
+foreach ((array)glob($TMP . DIRECTORY_SEPARATOR . 'penumbra_uploads_*', GLOB_ONLYDIR) as $p) @rmdir($p);
 foreach ((array)glob($TMP . DIRECTORY_SEPARATOR . '*') as $p) @unlink($p);
 @rmdir($TMP);
 echo "\nPASS: $PASS   FAIL: $FAIL\n";

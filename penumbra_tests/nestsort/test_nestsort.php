@@ -121,6 +121,41 @@ try {
     }
     chk($out, 'R-grouped', $gOk, $gN . ' groups, each most rows first');
 
+    // ---- (2026-12-21, sumdec2) a custom order on values that hold & in the scheduled email: the rows as query.php hands
+    // them (htmlspecialchars()-encoded), the order saved three ways - as the old Load from Data saved it (the cells as they
+    // came: "R&amp;D"), typed (as the cells read: "R&D") and mixed - in the flat sort and a grouping (the cell as it
+    // comes), a level split by | (its pieces decoded by the split) and the pivot's comparator (pvsw2_custom_sort_comparator,
+    // a key as the cell carries it). The text "AT&amp;T" spells an entity; Mid is listed nowhere and comes last.
+    $amp = array();
+    foreach (array('c1' => 'Zeta', 'c2' => 'R&D', 'c3' => 'Alpha', 'c4' => 'Q&A', 'c5' => 'AT&amp;T', 'c6' => 'Mid') as $cid => $team)
+        $amp[] = array('V_ID' => $cid, 'TEAM' => htmlspecialchars($team, ENT_QUOTES, 'UTF-8'), 'TAGS' => htmlspecialchars($team . '|Zeta', ENT_QUOTES, 'UTF-8'));
+    $ampBase = array('visibleColumns' => array(0, 1, 2), 'columnOrder' => array(0, 1, 2));
+    $ampOrders = array(
+        'Loaded' => array('values' => array('R&amp;D', 'Zeta', 'AT&amp;amp;T', 'Q&amp;A', 'Alpha')),
+        'Typed'  => array('values' => array('R&D', 'Zeta', 'AT&amp;T', 'Q&A', 'Alpha')),
+        'Mixed'  => array('values' => array('R&amp;D', 'Zeta', 'AT&amp;amp;T', 'Q&A', 'Alpha')),
+    );
+    $ampWant = 'c2,c1,c5,c4,c3,c6';
+    $ampWantS = 'c2|c1+c2+c3+c4+c5+c6|c5|c4|c3|c6';
+    $ampTeam = array(); foreach ($amp as $r0) $ampTeam[$r0['TEAM']] = $r0['V_ID'];
+    foreach ($ampOrders as $on => $ord) {
+        $r = apply_state_logic($amp, $ampBase + array('sortCriteria' => array($crit('TEAM', 1, 'asc')), 'customSortOrders' => array('TEAM' => $ord)));
+        $got = implode(',', array_map(function ($x) { return $x['V_ID']; }, array_values((array)$r['data'])));
+        chk($out, 'R-ampFlat' . $on, $got === $ampWant, 'got ' . $got . ', want ' . $ampWant);
+        $r = apply_state_logic($amp, $ampBase + array('groupBy' => 'TEAM', 'customSortOrders' => array('TEAM' => $ord)));
+        $got = array(); foreach ((array)$r['data'] as $g) { $l = (is_array($g) && isset($g['rows'])) ? $g['rows'] : $g; $got[] = $l[0]['V_ID']; }
+        chk($out, 'R-ampGroup' . $on, implode(',', $got) === $ampWant, 'got ' . implode(',', $got) . ', want ' . $ampWant);
+        $r = apply_state_logic($amp, $ampBase + array('groupBy' => 'TAGS:dpipe', 'customSortOrders' => array('TAGS' => $ord)));
+        $got = array();
+        foreach ((array)$r['data'] as $g) { $l = (is_array($g) && isset($g['rows'])) ? $g['rows'] : $g; $m = array_map(function ($x) { return $x['V_ID']; }, $l); sort($m); $got[] = implode('+', $m); }
+        chk($out, 'R-ampSplit' . $on, implode('|', $got) === $ampWantS, 'got ' . implode('|', $got) . ', want ' . $ampWantS);
+        $keys = array_keys($ampTeam);
+        $pc = function_exists('pvsw2_custom_sort_comparator') ? pvsw2_custom_sort_comparator(array('TEAM' => $ord), 'TEAM') : null;
+        if ($pc) usort($keys, $pc);
+        $got = implode(',', array_map(function ($k) use ($ampTeam) { return $ampTeam[$k]; }, $keys));
+        chk($out, 'R-ampPivot' . $on, $pc !== null && $got === $ampWant, 'got ' . $got . ', want ' . $ampWant);
+    }
+
     // ---- ?json=1: index.php's saved-sort block, cut out by its own comments and run here
     $ix = file_get_contents($app . '/index.php');
     $a = strpos($ix, '// --- APPLY SAVED SORT ORDER (Enhanced with Date Support) ---');
@@ -144,6 +179,52 @@ try {
     chk($out, 'J-chain', $ids($api(array($crit('N_JSON', 3, 'desc'), $crit('V_NUM', 4, 'asc')))) === ns_order($all, $chain($byN('desc'), $byNum('asc'))), 'N_JSON most first, then V_NUM');
     chk($out, 'J-hidden', $ids($api(array($crit('H_JSON', 6, 'asc')))) === ns_order($all, $byN('asc', 'H_JSON')), 'H_JSON fewest first');
     chk($out, 'J-plain', $ids($api(array($crit('V_NUM', 4, 'desc')))) === ns_order($all, $byNum('desc')), 'a number column sorts as before');
+    // (2026-12-21, sumdec) a custom order on values that hold & < > " ': the rows as query.php hands them
+    // (htmlspecialchars()-encoded), the order as the page saves it - Load from Data the cells as they are (encoded), a
+    // typed value as typed. Each listed value takes its place in the flat sort (this block: the text decoded once) and
+    // in the grouping (penumbraApiGroupRows: the band label as the row carries it); the text "AT&amp;T" is read once
+    // (decoded again it read AT&T, which the list does not name); an unlisted value comes last
+    $csRows = array();
+    foreach (array('c1' => 'Zeta', 'c2' => 'R&D', 'c3' => 'Alpha', 'c4' => 'Q&A', 'c5' => 'AT&amp;T', 'c6' => 'Mid') as $cid => $team)
+        $csRows[] = array('V_ID' => $cid, 'TEAM' => htmlspecialchars($team, ENT_QUOTES, 'UTF-8'));
+    $csOrder = array('TEAM' => array('values' => array('R&amp;D', 'Zeta', 'AT&amp;amp;T', 'Q&A', 'Alpha')));   // loaded: R&D, AT&amp;T; typed: the rest
+    $csWant = array('c2', 'c1', 'c5', 'c4', 'c3', 'c6');
+    $csApi = function ($criteria) use ($csRows, $csOrder, $block) {
+        $response = array('data' => $csRows);
+        $state = array('sortCriteria' => $criteria, 'customSortOrders' => $csOrder);
+        eval($block);
+        return array_map(function ($r) { return $r['V_ID']; }, array_values($response['data']));
+    };
+    $csGot = $csApi(array($crit('TEAM', 1, 'asc')));
+    chk($out, 'J-customFlat', $csGot === $csWant, 'got ' . implode(',', $csGot) . ', want ' . implode(',', $csWant));
+    $csGot = array();
+    if (function_exists('penumbraApiGroupRows') && function_exists('penumbraApiCustomOrderCmp')) {
+        $csG = penumbraApiGroupRows($csRows, array('TEAM'), array('key' => 'label', 'dir' => 'asc'), null, penumbraApiCustomOrderCmp($csOrder, 'TEAM'));
+        foreach ($csG as $csL => $csM) $csGot[] = $csM[0]['V_ID'];
+    }
+    chk($out, 'J-customGroup', $csGot === $csWant, 'got ' . implode(',', $csGot) . ', want ' . implode(',', $csWant));
+    // (2026-12-21, sumdec2) ...a TYPED order (every value as it reads; "AT&amp;T" the text that spells an entity) and one the
+    // old Load from Data saved (every value as the cell came), in the grouping (the band label as the row carries it) and
+    // in the flat sort (the text decoded once)
+    $csTyped = array('TEAM' => array('values' => array('R&D', 'Zeta', 'AT&amp;T', 'Q&A', 'Alpha')));
+    $csLoaded = array('TEAM' => array('values' => array('R&amp;D', 'Zeta', 'AT&amp;amp;T', 'Q&amp;A', 'Alpha')));
+    $csGroupIds = function ($ord) use ($csRows) {
+        $o = array();
+        if (function_exists('penumbraApiGroupRows') && function_exists('penumbraApiCustomOrderCmp'))
+            foreach (penumbraApiGroupRows($csRows, array('TEAM'), array('key' => 'label', 'dir' => 'asc'), null, penumbraApiCustomOrderCmp($ord, 'TEAM')) as $csL => $csM) $o[] = $csM[0]['V_ID'];
+        return $o;
+    };
+    $csFlatIds = function ($ord) use ($csRows, $block, $crit) {
+        $response = array('data' => $csRows);
+        $state = array('sortCriteria' => array($crit('TEAM', 1, 'asc')), 'customSortOrders' => $ord);
+        eval($block);
+        return array_map(function ($r) { return $r['V_ID']; }, array_values($response['data']));
+    };
+    foreach (array('J-customTyped' => array($csGroupIds, $csTyped), 'J-customLoaded' => array($csGroupIds, $csLoaded),
+                   'J-customTypedFlat' => array($csFlatIds, $csTyped), 'J-customLoadedFlat' => array($csFlatIds, $csLoaded)) as $csId => $csCase) {
+        $csGot = $csCase[0]($csCase[1]);
+        chk($out, $csId, $csGot === $csWant, 'got ' . implode(',', $csGot) . ', want ' . implode(',', $csWant));
+    }
 } catch (Throwable $ex) {
     $out['fatal'] = get_class($ex) . ': ' . $ex->getMessage() . ' @' . basename($ex->getFile()) . ':' . $ex->getLine();
 }

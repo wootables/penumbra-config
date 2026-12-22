@@ -14,6 +14,11 @@
 #               pivotparity\extract_mirror.php (the runner is NEVER included) -
 #               apply_state_logic's sort (the scheduled email), index.php's ?json=1
 #               saved-sort block cut out and run, the count rule        P-* R-* J-* W-php
+#   & page      (2026-12-21, sumdec2) amp.html (harness.html on amp_fixture.json) + amp_driver.js: a custom ORDER over
+#               cells that hold & (as query.php sends them, encoded), saved as the old Load from Data saved it, typed,
+#               or mixed - a flat sort, a grouping, a split level - and the Custom Sort dialog (Load from Data, its
+#               "not in data" flags)                                    L-amp<scn>-<check>, E-amp<scn>
+#               (the PHP half's R-amp* / J-customTyped are the same orders in the email and in ?json=1)
 #   both        corpus.json case by case in each engine; fuzz: the two engines give
 #               the same count on ~550 generated strings                Z-fuzz
 #   static      the help names it                                       S-*
@@ -25,7 +30,7 @@
 #                                          penumbra_search.php index.php help\topics\*.php
 #   py -3 run.py --control --app DIR       the PRE-fix build: every NEW check red, every guard green
 #   py -3 run.py --mutants --app DIR       each mutant against the checks it must turn red
-#   py -3 run.py --mutant NAME --app DIR   one of them
+#   py -3 run.py --mutant NAME --app DIR   one of them ((2026-12-21, sumdec2) or several: NAME,NAME)
 #   --scn S   one page scenario (and no PHP half);   --php   the PHP half only
 # Headless Edge over CDP; stages into %TEMP%\pnb_ns_*; writes nothing to the webroot.
 # =============================================================================
@@ -45,6 +50,8 @@ UNDER_TEST = ['js/main.js', 'js/penumbra_colmenu.js', 'schedule_runner.php', 'pe
               'help/topics/userSettingsHelpLightbox.php', 'help/topics/powerFeaturesHelpLightbox.php', 'penumbra_api.php']
 SCN = [('unit', ''), ('click', ''), ('chain', ''), ('saved', ''), ('savedhidden', ''), ('url', '&sort=N_JSON%7Cdesc'),
        ('grouped', ''), ('menu', ''), ('breakdown', ''), ('custom', ''), ('plain', '')]
+# (2026-12-21, sumdec2) the & page (amp.html): its scenarios' names start with "amp"
+SCN += [('amp%s%s' % (m, f), '') for m in ('Flat', 'Group', 'Split') for f in ('Loaded', 'Typed', 'Mixed')] + [('ampDialog', '')]
 # what this change brings (red on the pre-fix build); every other check is a GUARD
 # (what the page already does, which must hold on both builds)
 NEW = {
@@ -61,6 +68,18 @@ NEW = {
     'J-desc', 'J-chain', 'J-hidden',
     'S-helpMenu', 'S-helpSort',
 }
+NEW |= {'J-customFlat', 'J-customGroup'}   # (2026-12-21, sumdec) a custom order's values with & < > " ' in their places (?json=1)
+# (2026-12-21, sumdec2) nestsort and sumdec are LIVE (e6782ec): the control on live expects their checks green; the sets
+# above name what each brought. What this one brings: a custom order's values with & - the email (typed ones), a split
+# level / the page (loaded ones), the dialog; ?json=1's grouping (a typed value that spells an entity)
+NEW = set()
+NEW |= {'R-ampFlatTyped', 'R-ampFlatMixed', 'R-ampGroupTyped', 'R-ampGroupMixed', 'R-ampSplitLoaded', 'R-ampSplitMixed',
+        'R-ampPivotTyped', 'R-ampPivotMixed', 'J-customTyped',
+        'L-ampFlatLoaded-order', 'L-ampFlatMixed-order', 'L-ampGroupLoaded-order', 'L-ampGroupMixed-order',
+        'L-ampSplitLoaded-order', 'L-ampSplitMixed-order', 'L-ampDialog-values', 'L-ampDialog-flagsTyped'}
+NEW = set()   # (sumdec2 is LIVE since 80781cb: the control expects every check green; the set above names what it brought)
+AMP_LOADED = ['L-ampFlatLoaded-order', 'L-ampFlatMixed-order', 'L-ampGroupLoaded-order', 'L-ampGroupMixed-order',
+              'L-ampSplitLoaded-order', 'L-ampSplitMixed-order']
 M, CM, SR, PS, IX = 'js/main.js', 'js/penumbra_colmenu.js', 'schedule_runner.php', 'penumbra_search.php', 'index.php'
 # name: (half, file, old, new, how many times old occurs, the checks it must turn red)
 MUTANTS = {
@@ -100,6 +119,32 @@ MUTANTS = {
                         "    if ($o === 123) return 0;                                  // {\n", 1, ['P-corpus', 'P-walkSame']),
     'php-decode-only': ('php', PS, "    return _penumbra_json_rows($s, $p + 6);\n}\n", "    return 0;\n}\n", 1, ['P-corpus', 'P-fixture', 'R-desc']),
     'php-api': ('php', IX, "{ $_nsNested[$ci] = true; break; }", "{ $_nsNested[$ci] = false; break; }", 1, ['J-desc', 'J-chain', 'J-hidden']),
+    # (2026-12-21, sumdec) the API's custom order: its list under one form again / its input decoded again (twice, flat)
+    # ((2026-12-21, sumdec2) re-anchored: every value as saved, then its decoded and encoded forms - none of them now)
+    'php-apiorder': ('php', 'penumbra_api.php', "        foreach (array(html_entity_decode($s, ENT_QUOTES, 'UTF-8'), htmlspecialchars($s, ENT_QUOTES, 'UTF-8')) as $f) {\n",
+                     "        foreach (array() as $f) {\n", 1, ['J-customFlat', 'J-customGroup', 'J-customTyped', 'J-customLoadedFlat']),
+    # (2026-12-21, sumdec2) the API's list without each value's encoded form: a typed one misses its band (encoded label)
+    'php-apienc': ('php', 'penumbra_api.php', "        foreach (array(html_entity_decode($s, ENT_QUOTES, 'UTF-8'), htmlspecialchars($s, ENT_QUOTES, 'UTF-8')) as $f) {\n",
+                   "        foreach (array(html_entity_decode($s, ENT_QUOTES, 'UTF-8')) as $f) {\n", 1, ['J-customGroup', 'J-customTyped']),
+    # (2026-12-21, sumdec2) the scheduler's list without each value's decoded form (a split level's pieces miss a loaded
+    # value), without its encoded form (a cell as it comes misses a typed one), the pivot's comparator on its own map again
+    'php-ampdec': ('php', SR, "        foreach (array(html_entity_decode($s, ENT_QUOTES, 'UTF-8'), htmlspecialchars($s, ENT_QUOTES, 'UTF-8')) as $f) {\n",
+                   "        foreach (array(htmlspecialchars($s, ENT_QUOTES, 'UTF-8')) as $f) {\n", 1, ['R-ampSplitLoaded', 'R-ampSplitMixed']),
+    'php-ampenc': ('php', SR, "        foreach (array(html_entity_decode($s, ENT_QUOTES, 'UTF-8'), htmlspecialchars($s, ENT_QUOTES, 'UTF-8')) as $f) {\n",
+                   "        foreach (array(html_entity_decode($s, ENT_QUOTES, 'UTF-8')) as $f) {\n", 1,
+                   ['R-ampFlatTyped', 'R-ampFlatMixed', 'R-ampGroupTyped', 'R-ampGroupMixed', 'R-ampPivotTyped', 'R-ampPivotMixed']),
+    'php-amppivot': ('php', SR, "    $orderMap = penumbra_custom_order_map($values);   // (2026-12-21, sumdec2) as get_custom_sort_comparator()\n",
+                     "    $orderMap = array(); foreach ($values as $i => $v) { $k = strtolower(trim((string)$v)); if (!isset($orderMap[$k])) $orderMap[$k] = $i; }\n", 1,
+                     ['R-ampPivotTyped', 'R-ampPivotMixed']),
+    # (2026-12-21, sumdec2) the page's list under its values as saved only / Load from Data the cells as they came / the
+    # dialog's flags against those only / Load from Data onto an old list adding what it holds encoded a second time
+    'js-ampmap': ('js', M, "            if (!/[&<>\"']/.test(vals[i])) continue;   // no other form\n", "            continue;\n", 1, AMP_LOADED),
+    'js-ampload': ('js', M, "                if (String(val).substring(0, 6) !== '@@JSON') key = decodeHtmlEntities(key);\n", "", 1,
+                   ['L-ampDialog-values', 'L-ampDialog-flagsTyped']),
+    'js-ampflag': ('js', M, " || (decodeHtmlEntities(v).trim().toLowerCase() in known)) : true;", ") : true;", 1, ['L-ampDialog-flagsLoaded']),
+    'js-amptopup': ('js', M, "            have[decodeHtmlEntities(String(values[h])).trim().toLowerCase()] = true;\n", "", 1, ['L-ampDialog-topUp']),
+    'php-apilookup': ('php', 'penumbra_api.php', "        $ak = strtolower(trim((string)$a)); $bk = strtolower(trim((string)$b));\n",
+                      "        $ak = strtolower(penumbraApiSortText($a)); $bk = strtolower(penumbraApiSortText($b));\n", 1, ['J-customFlat', 'J-customLoadedFlat']),   # ((2026-12-21, sumdec2) + a loaded order's flat sort)
     # (2026-11-29) jsonsweep2 B16 e42ff7e: @@JSON is a table only at the value's start - back to anywhere in it
     'js-at-anywhere': ('js', M, "        return s.startsWith('@@JSON', i) ? i : -1;\n", "        return s.indexOf('@@JSON');\n", 1, ['L-unit-corpus']),
     'php-at-anywhere': ('php', PS, "    return (substr($s, $p, 6) === '@@JSON') ? $p : -1;\n", "    $p = strpos($s, '@@JSON'); return $p === false ? -1 : $p;\n", 1, ['P-corpus']),
@@ -195,7 +240,11 @@ def hook(src):
          ' fmt: function (v) { return formatCellContent(v); },'
          ' sortRows: function (rows) { sortRows(rows); return rows; },'
          ' setSort: function (c) { sortCriteria = c; },'
-         ' breakdown: function (rows, t) { _showChartDrillBreakdown(rows, [t || "Test"], [], null); } };'
+         ' breakdown: function (rows, t) { _showChartDrillBreakdown(rows, [t || "Test"], [], null); },'
+         # (2026-12-21, sumdec2) the Custom Sort dialog's list, for the & page
+         ' distinct: (typeof _csDistinctDataValues === "function") ? _csDistinctDataValues : null,'
+         ' render: (typeof renderCSValuesList === "function") ? renderCSValuesList : null,'
+         ' listValues: (typeof getCSValuesFromList === "function") ? getCSValuesFromList : null };'
          ' } catch (e) { window.__HC_ERR = String(e); }\r\n')
     out = src[:i] + ';(function () {' + h + src[i + len(anchor):]
     j = out.rfind('});')
@@ -237,7 +286,8 @@ class Browser:
         try:
             call('Network.enable')
             call('Network.setCacheDisabled', {'cacheDisabled': True})   # every build is the same main_hc.js
-            call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?scn=%s%s' % (self.hp, scn, extra)})
+            page = 'amp.html' if scn.startswith('amp') else 'harness.html'   # (2026-12-21, sumdec2) the & page
+            call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s?scn=%s%s' % (self.hp, page, scn, extra)})
             t0 = time.time()
             while time.time() - t0 < 180:
                 time.sleep(0.25)
@@ -263,6 +313,58 @@ def stage_page(stage, appdir):
     for f in ('harness.html', 'driver.js', 'corpus.json'): shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
     open(os.path.join(stage, 'main_hc.js'), 'wb').write(hook(read_b(os.path.join(appdir, 'js', 'main.js'))).encode('utf-8', 'surrogateescape'))
     shutil.copyfile(os.path.join(appdir, 'js', 'penumbra_colmenu.js'), os.path.join(stage, 'penumbra_colmenu.js'))
+    # (2026-12-21, sumdec2) the & page: harness.html on its own fixture and driver, with the Custom Sort dialog's list
+    shutil.copyfile(os.path.join(HERE, 'amp_driver.js'), os.path.join(stage, 'amp_driver.js'))
+    open(os.path.join(stage, 'amp_fixture.json'), 'w', encoding='utf-8').write(json.dumps(make_amp_fixture()))
+    open(os.path.join(stage, 'amp.html'), 'wb').write(amp_page(read_b(os.path.join(HERE, 'harness.html'))).encode('utf-8'))
+
+
+# (2026-12-21, sumdec2) the & page's fixture: TEAM as query.php sends it (htmlspecialchars, ENT_QUOTES), TAGS = TEAM|Zeta
+def make_amp_fixture():
+    def esc(s): return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;').replace("'", '&#039;')
+    teams = [('c1', 'Zeta'), ('c2', 'R&D'), ('c3', 'Alpha'), ('c4', 'Q&A'), ('c5', 'AT&amp;T'), ('c6', 'Mid')]   # the database's text
+    rows = [{'V_ID': c, 'TEAM': esc(t), 'TAGS': esc(t + '|Zeta'), 'AMT': str((i + 1) * 100)} for i, (c, t) in enumerate(teams)]
+    return {'cols': ['V_ID', 'TEAM', 'TAGS', 'AMT'], 'rows': rows,
+            'orders': {'loaded': ['R&amp;D', 'Zeta', 'AT&amp;amp;T', 'Q&amp;A', 'Alpha'],   # the old Load from Data: the cells as they came
+                       'typed': ['R&D', 'Zeta', 'AT&amp;T', 'Q&A', 'Alpha'],                # as the cells read
+                       'mixed': ['R&amp;D', 'Zeta', 'AT&amp;amp;T', 'Q&A', 'Alpha']},
+            'want': {'flat': ['c2', 'c1', 'c5', 'c4', 'c3', 'c6'], 'group': ['c2', 'c1', 'c5', 'c4', 'c3', 'c6'],
+                     'split': ['c2', 'c1+c2+c3+c4+c5+c6', 'c5', 'c4', 'c3', 'c6']}}
+
+
+AMP_STATE = '''    var COLS = FX.cols;   // V_ID TEAM TAGS AMT
+    var order = []; for (var c = 0; c < COLS.length; c++) order.push(c);
+    var st = {
+      name: 'nsamp', query: 'SELECT * FROM NS_AMP', reportTitle: 'Custom order fixture',
+      theme: 'theme-default', density: 'standard',
+      visibleColumns: ['#', 0, 1, 2, 3], columnOrder: order,
+      sortCriteria: [], noLimit: true, rowExpandDefault: false, resolverLinksDefault: true,
+      rowsPerPage: '200', reportSnippet: ''
+    };
+    var S = window.__SCN, mm = /^amp(Flat|Group|Split)(Loaded|Typed|Mixed)$/.exec(S);
+    if (mm) {
+      var ORD = FX.orders[mm[2].toLowerCase()];
+      if (mm[1] === 'Flat') { st.customSortOrders = { TEAM: { values: ORD } }; st.sortCriteria = [{ colIdentifier: 'TEAM', colIndex: 1, direction: 'asc' }]; }
+      if (mm[1] === 'Group') { st.customSortOrders = { TEAM: { values: ORD } }; st.groupBy = 'TEAM'; }
+      if (mm[1] === 'Split') { st.customSortOrders = { TAGS: { values: ORD } }; st.groupBy = 'TAGS:dpipe'; }
+    }
+    window.__STORED = st;'''
+AMP_DIALOG = ('<div id="csDialogHarness"><select id="csColumnSelect"><option value="TEAM" selected>TEAM</option></select>'
+              '<select id="csPresetSelect"><option value=""></option></select><span id="csValuesCount"></span>'
+              '<button id="csLoadFromDataBtn" type="button">Load from Data</button><button id="csClearValuesBtn" type="button">Clear</button>'
+              '<button id="csSaveBtn" type="button">Save</button><ul id="csValuesList"></ul><p id="csValuesEmpty"></p><span id="csFootNote"></span></div>\n')
+
+
+def amp_page(h):
+    a = h.index('    var COLS = FX.cols;')
+    b = h.index('    window.__STORED = st;') + len('    window.__STORED = st;')
+    h = h[:a] + AMP_STATE + h[b:]
+    for o, n in (("var FX = getJson('fixture.json');", "var FX = getJson('amp_fixture.json');"),
+                 ('<script src="driver.js"></script>', '<script src="amp_driver.js"></script>'),
+                 ('<pre id="out">running</pre>', AMP_DIALOG + '<pre id="out">running</pre>')):
+        if h.count(o) != 1: raise SystemExit('amp page: anchor %r found %d times' % (o, h.count(o)))
+        h = h.replace(o, n)
+    return h
 
 
 def page_checks(results):
@@ -287,6 +389,12 @@ def page_checks(results):
             elif k == 'groupedSaved': detail = '%s groups' % r.get('groups')
             elif k == 'bdLabels': detail = '%s' % r.get('bdLabels')
             elif k == 'bdPlainLabels': detail = '%s' % r.get('bdPlainLabels')
+            # (2026-12-21, sumdec2) the & page
+            elif scn.startswith('amp') and k == 'order': detail = '%s' % r.get('order')
+            elif k == 'values': detail = 'Load from Data %s, the cells %s' % (r.get('values'), r.get('cells'))
+            elif k == 'flagsTyped': detail = '%s typed value(s) flagged "not in data"' % r.get('typedOrphans')
+            elif k == 'flagsLoaded': detail = '%s loaded value(s) flagged "not in data"' % r.get('loadedOrphans')
+            elif k == 'topUp': detail = '%s' % r.get('topUp')
             out.append(('L-%s-%s' % (scn, k), bool(v), detail))
         out.append(('E-' + scn, not r.get('errors') and not r.get('hookErr'), 'errors %s %s' % (r.get('errors'), r.get('hookErr') or '')))
     return out
@@ -377,7 +485,7 @@ if __name__ == '__main__':
     print('build under test: %s%s' % (app, '   (CONTROL: the pre-fix build)' if control else ''))
     if mutants or one_mutant:
         ok = bad = 0
-        for name in ([one_mutant] if one_mutant else list(MUTANTS)):
+        for name in (one_mutant.split(',') if one_mutant else list(MUTANTS)):
             tmp, half, must = mutate_app(app, name)
             try:
                 scns = [s for s, _ in SCN] if half == 'js' else []

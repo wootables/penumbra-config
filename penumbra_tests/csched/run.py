@@ -64,6 +64,9 @@ NEW_EMAILTWO = {'T-have'} | {'T-' + x for x in ('style cfg askNoData askSheets a
                 'barWords tileHidden tileAllHidden cut sameWhenNothing askNoStyle fail capCounted cap tooMany noSheet once onceBound asBrowser asBrowserHides noWarnings').split()} | {'S-tsClient'}
 NEW = NEW | NEW_EMAILTWO   # (emailtwo) a report's own <style> on the scheduled tiles: add, never replace
 NEW = NEW - NEW_EMAILTWO   # (emailtwo is LIVE since 4a3a8c5: the control expects every check green)
+NEW_SUMDEC = {'P-chipsText'}   # (2026-12-21, sumdec) a list's chips keep their text, as on screen (P-chipsOnce holds on live)
+NEW = NEW | NEW_SUMDEC   # (sumdec) add, never replace
+NEW = NEW - NEW_SUMDEC   # (sumdec is LIVE since e6782ec: the control expects every check green)
 EITHER = {'P-budget'}
 MUTANTS = {
     'm-open': ([('inc', "    if (!$c || empty($c['open']) || !isset($c['sent']) || !is_array($c['sent'])) return null;", "    if (!$c || !isset($c['sent']) || !is_array($c['sent'])) return null;")], ['P-cfgNoOpen']),
@@ -165,6 +168,11 @@ MUTANTS.update({
     'pg-drop': ([('run', "$GLOBALS['penumbra_cards_tiles_ctx'] = array('theme' => $themeName,", "$GLOBALS['penumbra_cards_tiles_ctxX'] = array('theme' => $themeName,")], ['S-pvDropCtx']),
     'pg-pdfhid': ([('inc', "(_pnb_cm_hid(_pnb_pv_cssarr($fd['css'])) ? '' : _pnb_cm_h($fv)) . '</td></tr>';", "(_pnb_cm_h($fv)) . '</td></tr>';")], ['P-pvPdfHid']),
     'pg-log': ([('pdf', "        if (function_exists('log_scheduler') && empty($options['card_pages'])) {", "        if (function_exists('log_scheduler')) {")], ['P-pdfLogTable']),
+    # (2026-12-21, sumdec) the chips by the grouping's split again (tags off) / decoded twice / not decoded
+    'sd-chips': ([('inc', "foreach (_pnb_cm_chip_pieces($id, $raw) as $p) {", "foreach (penumbra_group_delim_pieces($id, $raw) as $p) {")], ['P-chipsText']),
+    'sd-chipsonce': ([('inc', "    $s = html_entity_decode((string)$raw, ENT_QUOTES, 'UTF-8');\n    if ($id === 'dnl')",
+                      "    $s = html_entity_decode(html_entity_decode((string)$raw, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');\n    if ($id === 'dnl')")], ['P-chipsOnce']),
+    'sd-chipsraw': ([('inc', "    $s = html_entity_decode((string)$raw, ENT_QUOTES, 'UTF-8');\n    if ($id === 'dnl')", "    $s = (string)$raw;\n    if ($id === 'dnl')")], ['P-chipsText', 'P-chipsOnce']),
 })
 
 # (emailtwo, 2026-12-06) a report's own <style> on its scheduled tiles (test_tilestyle.php; these run that test alone)

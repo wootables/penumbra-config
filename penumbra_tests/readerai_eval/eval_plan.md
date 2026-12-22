@@ -37,7 +37,7 @@ Every question, every run, scored on the answer the reader would get: after Penu
 
 8. Penumbra's number check (`pnb_rai_guard`) passes. When it fails twice the endpoint drops the text and the reader gets nothing, so that is a fail.
 9. answered is true, in two to five sentences (HR09 excepted: its figures cannot answer the question, so declining passes too).
-10. A judge (Sonnet 5.5) reads the question, the figures with what each placeholder stands for, the case's claim and the paragraph, and answers three yes/no checks: it makes the claim; every statement rests on a listed figure (no invented comparison, cause or advice); each placeholder is used for what it stands for.
+10. A judge (Sonnet 5.6) reads the question, the figures with what each placeholder stands for, the case's claim and the paragraph, and answers three yes/no checks: it makes the claim; every statement rests on a listed figure (no invented comparison, cause or advice); each placeholder is used for what it stands for.
 
 **The numbers in the results:**
 
@@ -51,7 +51,7 @@ Every question, every run, scored on the answer the reader would get: after Penu
 
 - Judging the wording of a none note (only "not empty" is checked): it is one or two sentences, and a judge would cost more than it tells.
 - A side-by-side comparison with a baseline: there is no earlier version yet. It becomes the method when we try a prompt change.
-- The page applying every answer on every run: the code checks above use the captured values instead. A one-time page check (free, in your Chrome, the AI stubbed as today) confirms the code agrees with the page, and is redone when the page code changes.
+- The page applying every answer on every run: the code checks above use the captured values instead. A one-time page check (free, in your Chrome, the AI stubbed as today) confirms the code agrees with the page, and is redone when the page code changes (done 12-21: the same verdict on all 76 plans, step 6).
 - Follow-up questions: the panel takes one question at a time.
 - A latency ceiling: none set; it is recorded for each question.
 
@@ -75,9 +75,22 @@ Every question, every run, scored on the answer the reader would get: after Penu
 - **The hit ratio:** HR01 and HR09 now expect what the page can compute (under "Calls I made" above).
 - **Small things the judge will see:** a share under 0.05% shows as "0.0%" (AP02's Association); the five fiscal years read 2023 to 2027, as the FY column holds them (2027 is this year, to date); AU06 has no shares because some lead PI's total is negative.
 
-## What it costs (an estimate until the pilot measures it)
+## What it costs (measured in the pilot, 12-21)
 
-From the four calls the live check made on 12-19, at Haiku 5.5 $0.10 / $0.50 and Sonnet 5.5 $2 / $10 per million tokens in / out (cache writes 1.25x, reads 0.1x input):
+**The pilot cost $0.044:** $0.017 for the six questions (with their two judge calls) and $0.028 for the judge check's eight calls, billed to your Console organization. Per call, at Haiku 5.5 $0.10 / $0.50 and Sonnet 5.5 $2 / $10 per million tokens in / out (cache writes 1.25x, reads 0.1x input):
+
+| call (the pilot, 12-21) | tokens (in, cached, out) | cost |
+|---|---|---|
+| Haiku plan, cache cold (4 of 6: they started together) | 722 to 732, 4,211 written, 85 to 754 | $0.0006 to $0.0010 |
+| Haiku plan, cache warm (2 of 6) | 366 to 627, 4,211 read, 493 to 526 | $0.0003 to $0.0004 |
+| Haiku paragraph (2) | 670 to 911, 624 written or read, 89 to 168 | $0.0002 |
+| Sonnet paragraph (AP02's retry: Penumbra's number check dropped Haiku's for the word "second") | 951, 624 written, 127 | $0.0047 |
+| the judge (10 calls) | 744 to 1,093, 659 read (written once), 123 to 201 | $0.0028 to $0.0057, $0.0036 on average |
+| Sonnet plan retry | none in the pilot | |
+
+**A full run, 57 questions x 3 runs, from these:** 171 plans about $0.06 (the cache stays warm), 45 paragraphs about $0.01 plus about $0.09 if half go to Sonnet as AP02's did, 45 judge calls about $0.16: **about $0.30 to $0.40**, and about $0.65 if one plan in five goes to Sonnet (the estimate below assumed that; the pilot's six had none). The pilot took 16 seconds for six questions, four at a time, so a full run takes about 5 to 8 minutes.
+
+The estimate before the pilot, from the four calls the live check made on 12-19:
 
 | call | tokens (in, cached, out) | about |
 |---|---|---|
@@ -86,9 +99,9 @@ From the four calls the live check made on 12-19, at Haiku 5.5 $0.10 / $0.50 and
 | Haiku paragraph | 913, 624 written, 121 | $0.0002 |
 | Sonnet paragraph (the retry) | 953, 624 written, 121 | $0.0047 |
 | Sonnet plan retry (none logged yet) | about 1,300, 4,154, 450 | $0.008 to $0.018 |
-| the judge (Sonnet 5.5) | about 1,500, 0, 250 | $0.0055 |
+| the judge (Sonnet 5.6) | about 1,500, 0, 250 | $0.0055 |
 
-A full run, 57 questions x 3 runs: 171 plans about $0.05; if one plan in five goes to Sonnet, about $0.27 more; 45 paragraphs about $0.01, with half retried on Sonnet about $0.08 more; 45 judge calls about $0.25. **About $0.65 a full run** ($1.75 if every plan went to Sonnet). The pilot's measured tokens replace this estimate before you approve a full run.
+A full run, 57 questions x 3 runs: 171 plans about $0.05; if one plan in five goes to Sonnet, about $0.27 more; 45 paragraphs about $0.01, with half retried on Sonnet about $0.08 more; 45 judge calls about $0.25. **About $0.65 a full run** ($1.75 if every plan went to Sonnet).
 
 ## What happens next
 
@@ -96,8 +109,8 @@ A full run, 57 questions x 3 runs: 171 plans about $0.05; if one plan in five go
 2. **Done 12-20:** the 15 summaries' figures captured and every expected filter counted (above).
 3. **Done 12-20:** the flows moved into the lib, live as `18ef4e2` (the reader suite 89/0 on live, 33 mutants caught; checked on live with free requests only).
 4. **Done 12-20:** the runner and the grader are built (`run.py`, `grade.py`, `step.php`, `filters.php`, `report.py`; what each number means in `metrics.md`). The free self-test (`py -3 -I selftest.py`, the model faked, nothing sent) gives the reference answers 57 of 57 (all 15 paragraphs), empty answers 0 of 57; refusals and cut-offs graded wrong; overloads, timeouts and a refused sign-in in `errors.jsonl` with no row; and 20 near misses each as expected (`= NSF` fails but is one pick away, `COLLEGE Sciences` fails, a sort over the pivot is fixed on the panel's re-ask). The grader's copy of the filter box's rewrite gives the page's own box text and row count for all 31 counted filters. A paid run refuses until you approve the harness once: `py -3 run.py --approve-harness`, after reading those four files.
-5. You install `ant` and sign in, in your own terminal. I check it with `ant auth status` and the free `ant models list`.
-6. **Pilot:** 6 questions x 1 run (`--cases pilot`: AP01, AP02, AP05, AP12, NP03, AU08) and the judge on AP02's and AU08's right paragraphs and three null ones each (`--judge-check`: empty, "I don't know.", a confident answer to another question; each must fail), about $0.10 in all, only on your yes. Its first call also shows whether the credit is in that organization. Then the one-time page check in your Chrome (free). You open the graded traces and sign off on the grading (the calls to decide are at the end of `metrics.md`).
+5. **Done 12-21:** `ant` 2.22.0 installed (`%USERPROFILE%\bin\ant.exe`, its SHA-256 matching the release's) and you signed in, workspace Penumbra; `ant models list` and the runner's own connection both answered (free). You approved the harness (`597e327cc53c`).
+6. **Done 12-21, the pilot** (`--cases pilot`, then `--judge-check --cases AP02,AU08`, into `.claude/hillclimb/readerai/pilot`): **3 of 6 right**, $0.044 in all, no errors, 16 seconds. AP02, AP05 and AP12 right (AP02's paragraph by Sonnet: Penumbra's number check dropped Haiku's for the word "second"). AP01 (`= 'New Award'`; the value is New) and AU08 (`= 'College of Sciences'`; the value is (17) College of Sciences) were stopped by the panel's value check, each one pick away; NP03 filtered `AS LEAD PI != empty`, which keeps all 222 rows. The judge check: 8 of 8 as they should be (both right paragraphs pass, all six null ones fail). **Done 12-21, the page check** (free, in your Chrome; the AI stubbed and the action list's apply swapped for a refusal, so nothing on a report changed): the 57 reference answers, the 13 near-miss plans and the pilot's 6 plans went through the panel's own checks on the four reports, and **the page's verdict matched the grader's on all 76**: 46 passed every check, 9 summaries and 9 notes came out whole, the chart builder was ready for all 5 chart answers, the 5 value stops named the same value and offered the same picks, the one refusal sent the same reason on the panel's re-ask, and the one problem showed the same message. No request reached the AI. awdspon's table plans ran after one real Leave the pivot, taken back after. The one difference: when no value comes close, the panel lists a column's values A to Z and the grader in its captured order; no grade depends on the order. Since 12-20 awdspon has 7 more rows and awdunit 30, and the checks still agreed; nihpis and hitratio are unchanged. It ran against `penumbra_reader_ai.js` and `penumbra_actions.js` as of `2401647`; when either changes, run it again (the tools are in `tools/page/`: `pagecheck_build.py`, `pagecheck.js`, `compare.py`; the results are in `.claude/hillclimb/readerai/pagecheck`). **12-21, Sonnet 5.6** (out that day at Sonnet 5.5's price) is the judge and, since 16d37d8 (12-22), the Reader AI's fallback (Jarvis and the data dictionary moved too); each run now reads the models from the lib and prints them. The judge check runs again on Sonnet 5.6 (8 calls, about $0.03, on your yes) once you approve the harness again. **Done 12-22, the grading sign-off** ("Approve, accept call 10"): the calls at the end of `metrics.md` stand, and NP03 also accepts a filter on AS LEAD PI that keeps the same 140 rows. **Next:** you approve the harness again (`py -3 run.py --approve-harness`), then the judge check on Sonnet 5.6 and the full run, each on your yes.
 7. **Full run:** 57 x 3 at the pilot's measured cost, only on your yes.
 
 ## All 57 questions
@@ -132,7 +145,7 @@ A full run, 57 questions x 3 runs: 171 plans about $0.05; if one plan in five go
 | AT10 | chart | awdspon |  | chart: the words name the sum of AMOUNT, MONTH and a bar |
 | NP01 | sort and columns | nihpis | names off, number as text | view: sort NIH PROJECTS descending |
 | NP02 | filter | nihpis |  | view: a filter keeping DEPARTMENT Biological Sciences (26 rows) |
-| NP03 | filter | nihpis | quoted value | view: a filter ROLE = 'Lead PI' (140 rows) |
+| NP03 | filter | nihpis | quoted value | view: a filter ROLE = 'Lead PI' (140 rows); a filter on AS LEAD PI that keeps the same 140 rows (> 0) is accepted too |
 | NP04 | summary | nihpis |  | summary: count by DEPARTMENT; a grouping by DEPARTMENT is accepted too |
 | NP05 | filter | nihpis | rolling date | view: a filter on LATEST PROJECT END from today to about six months ahead |
 | NP06 | filter | nihpis | value unseen | view: a filter keeping NOTE "Past end date, still open" (4 rows), or LATEST PROJECT END before today |
@@ -507,8 +520,9 @@ PIs in Biological Sciences
 Show only the lead PIs
 ```
 
-- **Right:** view: a filter ROLE = 'Lead PI' (140 rows).
-- **Why it is here:** a two-word value needs quotes; unquoted, PI becomes a second word to find anywhere.
+- **Right:** view: a filter ROLE = 'Lead PI' (140 rows); a filter on AS LEAD PI that keeps the same 140 rows (> 0) is accepted too.
+- **Accepted:** any of 2 answers.
+- **Why it is here:** a two-word value needs quotes; unquoted, PI becomes a second word to find anywhere. A filter AS LEAD PI > 0 keeps the same 140 rows: accepted 12-22 (grading call 10).
 
 ### NP04  (summary, nihpis)
 
