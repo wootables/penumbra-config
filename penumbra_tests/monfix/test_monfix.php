@@ -22,7 +22,8 @@
  * Everything under test is LIFTED FROM THE SHIPPED FILES by the tokenizer - a
  * test of a pasted copy proves nothing about the code that runs.
  *
- *   php.exe test_monfix.php [--control]
+ *   php.exe -n test_monfix.php [--control]
+ *       [--app=<the app>] [--phpdir=<php.exe's folder>] [--homedir=<penumbra_monitor.php's folder>]   each: live
  *
  * --control runs a deliberately false assertion, which MUST report FAIL. A
  * harness that has never been seen to fail has not been seen to work.
@@ -30,9 +31,14 @@
 
 date_default_timezone_set('America/New_York');
 
-$APP = 'C:\\inetpub\\wwwroot\\sponsor_migration\\penumbra';
-$PHPDIR = 'D:\\Utilities\\PHP_penumbra';
-$HOMEDIR = 'D:\\Utilities\\PHP_penumbra';
+// (2026-12-22, directcall) On the server these are local drives. A workstation has neither, so a path that is not given is
+// then the server's share: a run with --app alone used to stop at "cannot read D:\...\penumbra_monitor.php" (exit 2),
+// which reads as a red suite. A path that is given is used as it is, right or wrong.
+function local_or_share($local, $share, $file) { return is_file($local . '\\' . $file) ? $local : $share; }
+$APP = local_or_share('C:\\inetpub\\wwwroot\\sponsor_migration\\penumbra',
+    '\\\\oitras.oit.ncsu.edu\\c$\\inetpub\\wwwroot\\sponsor_migration\\penumbra', 'db_connection.php');
+$PHPDIR = local_or_share('D:\\Utilities\\PHP_penumbra', '\\\\oitras.oit.ncsu.edu\\d$\\Utilities\\PHP_penumbra', 'php.exe');
+$HOMEDIR = local_or_share('D:\\Utilities\\PHP_penumbra', '\\\\oitras.oit.ncsu.edu\\d$\\Utilities\\PHP_penumbra', 'penumbra_monitor.php');
 foreach ($argv as $a) {
     if (strpos($a, '--app=') === 0)    $APP    = substr($a, 6);
     if (strpos($a, '--phpdir=') === 0) $PHPDIR = substr($a, 9);

@@ -101,6 +101,8 @@ var isNoAdmView = false;
     grantonly:   { isAdmin: true,  isGlobalAdmin: false, noadm: false, journalAccess: true },   // a grant holder off the access list: the API accepts a grant since 2026-10-02
     noadm:       { isAdmin: false, isGlobalAdmin: false, noadm: true,  journalAccess: true },   // anyone with &noadm, owners included
     noadmeditor: { isAdmin: true,  isGlobalAdmin: false, noadm: true,  journalAccess: true },   // unreachable now; the client must hold on its own
+    // (2026-12-22, directcall) an editor the journal API would refuse: unreachable since 2026-10-02; the client must hold on its own
+    editorrefused: { isAdmin: true, isGlobalAdmin: false, noadm: false, journalAccess: false },
     viewer:      { isAdmin: false, isGlobalAdmin: false, noadm: false, journalAccess: true }
   };
   function role(r, journal) {
@@ -151,7 +153,7 @@ var isNoAdmView = false;
       });
       done();
 
-    } else if (c === 'gadmin' || c === 'editor' || c === 'grantonly' || c === 'noadm' || c === 'noadmeditor' || c === 'viewer') {
+    } else if (c === 'gadmin' || c === 'editor' || c === 'grantonly' || c === 'noadm' || c === 'noadmeditor' || c === 'editorrefused' || c === 'viewer') {
       // null = what index.php sends when it skips the preload (no peek, journal off).
       role(c, (c === 'noadm' || c === 'viewer') ? null : undefined);
       // (2026-11-29) gatewhen f69b51d (2026-11-18): the summary now says how many notes were written while the journal
@@ -229,6 +231,8 @@ var isNoAdmView = false;
           && g6c.confirms.length === 1 && g6c.proceed === 0 && g6c.cancel === 1 && g6c.wipe === 0, J({ ok: g6, cancel: g6c }));
       } else if (c === 'noadmeditor') {
         T('J4', '&noadm with the editor flag still set (the client\'s own guard): no peek, no J button', noPeek, J(b));
+      } else if (c === 'editorrefused') {
+        T('J9', 'an editor the journal API would refuse (the client\'s own guard): no peek, no J button', noPeek, J(b));
       } else {
         T('J5', 'a plain viewer on a journal-OFF report: no J button, no peek', noPeek, J(b));
       }
@@ -279,7 +283,7 @@ var isNoAdmView = false;
       role('editor');
       loadMarkers(); loadJournalIife();
       var fb = fallbackPeek(), rows = [], agree = true, f1 = null, f2 = [];
-      [['gadmin', true], ['editor', true], ['grantonly', true], ['noadm', true], ['noadmeditor', true], ['viewer', true], ['editor', false], ['gadmin', false]].forEach(function (r) {
+      [['gadmin', true], ['editor', true], ['grantonly', true], ['noadm', true], ['noadmeditor', true], ['editorrefused', true], ['viewer', true], ['editor', false], ['gadmin', false]].forEach(function (r) {
         role(r[0]); window._penumbraJournalHidden = r[1];
         var a = !!window.Penumbra.journalAdminPeek(), b2 = !!fb();
         rows.push(r[0] + (r[1] ? '/off' : '/on') + ' main=' + a + ' fallback=' + b2);
@@ -288,7 +292,7 @@ var isNoAdmView = false;
         if (r[0] !== 'gadmin' && !((r[0] === 'editor' || r[0] === 'grantonly') && r[1])) f2.push(b2);
       });
       T('F1', 'penumbra_journal.js fallback rule: an editor (an owner or a grant holder, not a global admin) peeks at a journal-OFF report', f1 === true, rows.join('; '));
-      T('F2', '...and nobody else does: not under &noadm (editor flag or not), not a viewer, not with the journal on', f2.every(function (x) { return x === false; }), rows.join('; '));
+      T('F2', '...and nobody else does: not under &noadm (editor flag or not), not an editor the journal would refuse, not a viewer, not with the journal on', f2.every(function (x) { return x === false; }), rows.join('; '));
       T('F3', 'the fallback and main.js\'s journalAdminPeek agree for every role', agree, rows.join('; '));
       done();
 

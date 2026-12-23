@@ -43,14 +43,15 @@ CHK = {
     'xdens': ['dnSetup', 'dnApply', 'dnUndo'],
     'xcards': ['cdOn', 'cdUndoView', 'cdUndoSize', 'cdFreeze'],
     'xchart': ['chApply', 'chOpenRefused', 'chUndo'],
-    'xrestrict': ['rsDesc', 'rsHide', 'rsSort'],
+    'xrestrict': ['rsDesc', 'rsHide', 'rsSort', 'rsClosed', 'rsOpen'],   # rsClosed, rsOpen, pKept: (2026-12-22, viewfix)
     'gstep': ['gDesc', 'gLayout', 'gLayoutUndo', 'gCollapse', 'gCollapseUndo', 'gExpandUndo', 'gSort', 'gSortUndo', 'gUngroup', 'gUngroupUndo',
               'gGroup', 'gGroupUndo', 'gFreeze'],
-    'pstep': ['pRefuse', 'pChain', 'pLeave', 'pLeaveUndo', 'pFilter', 'pFilterUndo', 'pClear'],
+    'pstep': ['pRefuse', 'pChain', 'pLeave', 'pLeaveUndo', 'pFilter', 'pFilterUndo', 'pClear', 'pKept'],
 }
 QS = {}
 # the checks live fails until their fix is deployed (see --control). Empty: raifix (12-20) is live (before it, the step
 # went through Quick actions, which wrote (A = x or A = y) and B > 0 as ONE quoted phrase, kept 0 rows and said ok)
+# live too, viewfix 2026-12-22: a viewer's question first in Quick actions; the day, the years and what is closed told to the plan
 LIVE_RED = []
 STATIC = ['S-asset', 'S-loader', 'S-hook', 'S-doc', 'S-emdash']
 NEW = None   # every check is new: live has no action list
@@ -67,6 +68,12 @@ MUTANTS = {
     'm-hidden': ([('mod', "        if (!c.visible) return c.colName + ' is hidden: show it first, then ' + verb + ' it.';\n", "")], ['L-xcheck-ckHidden', 'L-xcheck-ckChainHide'], ['xcheck']),
     'm-keys': ([('mod', "            if (allowed.indexOf(keys[k]) < 0) return", "            if (false) return")], ['L-xcheck-ckSetting', 'L-xcheck-ckNoSettings'], ['xcheck']),
     'm-chartlast': ([('mod', "        if (a.id === 'chart' && i < n - 1) return", "        if (false) return")], ['L-xcheck-ckChartLast'], ['xcheck']),
+    # (2026-12-22, viewfix) what the report closes to its viewers
+    'm-shutgroup': ([('mod', "(closed(W().groupApi) ? CLOSED_GROUPS : true)", "true")], ['L-xrestrict-rsClosed'], ['xrestrict']),
+    'm-shutpivot': ([('mod', "(closed(W().pivotApi) ? CLOSED_PIVOTS : true)", "true")], ['L-xrestrict-rsClosed', 'L-pstep-pKept'], ['xrestrict', 'pstep']),
+    'm-shutleave': ([('mod', "(closed(W().pivotApi) ? KEPT_PIVOT + '.' : true)", "true")], ['L-pstep-pKept'], ['pstep']),
+    'm-shutsay': ([('mod', "(closed(W().pivotApi) ? KEPT_PIVOT + ': ' : 'Leave the pivot first: ')", "'Leave the pivot first: '")], ['L-pstep-pKept'], ['pstep']),
+    'm-shutall': ([('mod', "    function closed(api) { try { return !!(api && api.state().restricted); }", "    function closed(api) { try { return true; }")], ['L-xrestrict-rsOpen', 'L-pstep-pRefuse'], ['xrestrict', 'pstep']),
     'm-pivotgate': ([('mod', "    function notPivot(S, what) { return S.mode === 'pivot' ?", "    function notPivot(S, what) { return false ?")], ['L-pstep-pRefuse'], ['pstep']),
     'm-restrict': ([('mod', "    function columnsOpen() { var H = W().headerMenu; try { return !(H && H.restricted && H.restricted()); } catch (e) { return true; } }",
                     "    function columnsOpen() { return true; }")], ['L-xrestrict-rsDesc', 'L-xrestrict-rsHide'], ['xrestrict']),
@@ -346,7 +353,7 @@ try:
     print('under test: %s' % json.dumps(cand))
     if all_mutants or one_mutant:
         okc = bad = 0
-        for m in ([one_mutant] if one_mutant else list(MUTANTS)):
+        for m in (one_mutant.split(',') if one_mutant else list(MUTANTS)):   # (viewfix) --mutant a,b
             edits, must, scns = MUTANTS[m]
             mt = mutate(texts, m)
             write_stage(mt)

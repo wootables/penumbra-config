@@ -10,6 +10,10 @@ $mjf = (isset($argv[1]) && is_dir($argv[1])) ? rtrim($argv[1], '/\\') . '/manage
 $src = ($mjf !== '' && is_file($mjf)) ? file_get_contents($mjf) : false;
 if ($src === false || strpos($src, "if (\$action === 'attachment') {") === false) { echo 'FAIL setup no attachment action in ' . ($mjf === '' ? '(no file named)' : $mjf) . "\nTOTAL pass=0 fail=1\n"; exit(1); }
 $src = str_replace("\r\n", "\n", $src);
+// (2026-12-22, nocopy) the page's own size limits: since jfbig the download asks JOURNAL_ATTACH_MAX_BYTES how long it may
+// take, and without it this suite stopped at its first check
+preg_match_all("/^define\('(JOURNAL_ATTACH_\w+)', [\d* ]+\);/m", $src, $fxc, PREG_SET_ORDER);
+foreach ($fxc as $c) if (!defined($c[1])) eval($c[0]);
 class FxExit extends Exception {} define("OCI_NO_AUTO_COMMIT", 0);
 $p = strpos($src, "if (\$action === 'attachment') {");
 $toks = token_get_all('<?php ' . substr($src, $p)); $d = 0; $out = ''; $st = false;

@@ -22,18 +22,25 @@
 //                  View Options and Report Journal topics reach both
 //
 // usage: php -n test.php <dir holding index.php dashboard.php query.php
-//                          help_content.php main.js>
+//                          help_content.php main.js>       (how run.ps1 calls it)
+//        php -n test.php [<app folder>]                    (none given: live)
+//   (2026-12-22, directcall) An app folder has main.js in js\ and its help text in help\topics and help\tips: read from there,
+//   as run.ps1 reads them. Such a call used to stop at "FATAL|missing ...\main.js", which reads as a red suite. It is the
+//   PHP half only (run.ps1 is the whole suite): a last line says so, and the exit code is 1 when a check failed.
 // Prints one line per assertion:  A|<id>|<1 pass, 0 fail>|<name>|<detail>
 // then "<n> assertions, <m> failed", or FATAL|<why> when an anchor is gone.
 // =============================================================================
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
-$dir = isset($argv[1]) ? rtrim($argv[1], "\\/") : '';
+$dir = isset($argv[1]) ? rtrim($argv[1], "\\/") : '\\\\oitras.oit.ncsu.edu\\c$\\inetpub\\wwwroot\\sponsor_migration\\penumbra';
+$isApp = is_dir($dir . '/help/topics');   // an app folder, not the flat one run.ps1 makes
 $A = array();
 function T($id, $name, $pass, $detail = '') { global $A; $A[] = array($id, $name, (bool)$pass, (string)$detail); }
 function fatal($m) { echo 'FATAL|' . str_replace(array("\r", "\n"), ' ', $m) . "\n"; exit(2); }
 function rd($dir, $f) {
     $p = $dir . DIRECTORY_SEPARATOR . $f;
+    $j = $dir . DIRECTORY_SEPARATOR . 'js' . DIRECTORY_SEPARATOR . $f;
+    if (!is_file($p) && is_file($j)) $p = $j;
     if (!is_file($p)) fatal("missing $p");
     return str_replace("\r\n", "\n", file_get_contents($p));
 }
@@ -47,6 +54,12 @@ $idx  = rd($dir, 'index.php');
 $dash = rd($dir, 'dashboard.php');
 $qry  = rd($dir, 'query.php');
 $help = rd($dir, 'help_content.php');
+if ($isApp) {   // help_content.php is a shim there: the help text under test is every fragment, raw
+    $help = '';
+    foreach (array('topics', 'tips') as $sub) foreach ((array)@scandir("$dir/help/$sub") as $f) {
+        if (substr((string)$f, -4) === '.php') $help .= rd("$dir/help/$sub", $f) . "\n";
+    }
+}
 $mjs  = rd($dir, 'main.js');
 
 // ---- stubs: the same semantics as db_connection.php / report_auth.php -------
@@ -203,6 +216,25 @@ foreach (array(0, 1) as $na) foreach (array(0, 1) as $au) foreach (array(false, 
     $n++;
 }
 
+// P10 (2026-12-22, directcall) the journal block's own guard. Everyone the page makes an editor may open its journal (a report
+// grant does too since 2026-10-02), so no row above can tell "an editor" from "an editor the journal lets in". Before that
+// day a grant holder got a J button whose every request was refused; a new way to become an editor could bring that back.
+// So: the editor flag on for someone with no way into the journal, which the page cannot make today.
+function jrn_guard($code, $on, $auth) {
+    global $isAdmin;
+    $isAdmin = false; $GLOBALS['isAdmin'] = false;
+    $canEditLoadedReport = true; $loadedShortId = 'R1'; $owner_id = 'zed';
+    $userGrants = array('reports' => array(), 'sql' => array());
+    $currentUserKey = 'ada'; $user_ouc = '140101';
+    $authorized_list = $auth ? 'bob, ada' : 'adminonly';
+    $preloaded_state_json = $on ? '{"viewOptions":{"journalEnabled":true}}' : '{"viewOptions":{}}';
+    eval($code['jrn']);
+    return array((bool)$pnbJrnWanted, isset($pnbJrnAccess) ? (bool)$pnbJrnAccess : null);
+}
+$g = array(jrn_guard($code, false, false), jrn_guard($code, true, false), jrn_guard($code, false, true));
+T('P10', 'journal badge: not preloaded for an editor the journal would refuse; preloaded once they are on the access list, or the journal is on',
+  $g === array(array(false, false), array(true, false), array(true, true)), 'got ' . json_encode($g));
+
 // ---- dashboard.php ----------------------------------------------------------------
 function dash_run($code, $sc) {
     global $isAdmin;
@@ -347,3 +379,4 @@ foreach ($A as $a) {
     echo 'A|' . $a[0] . '|' . ($a[2] ? 1 : 0) . '|' . str_replace(array('|', "\n"), array('/', ' '), $a[1]) . '|' . str_replace(array('|', "\n"), array('/', ' '), $a[3]) . "\n";
 }
 echo count($A) . " assertions, $fail failed\n";
+if ($isApp) { echo "(the PHP half only: run.ps1 also runs the browser half)\n"; exit($fail ? 1 : 0); }

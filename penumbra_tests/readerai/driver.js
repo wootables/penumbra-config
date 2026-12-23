@@ -30,6 +30,15 @@
 //             where there is no room, back in its corner once they are hidden
 //   pfilt     (raifix) over a pivot: a filter step narrows the rows it counts (the pivot kept), the summary's figures
 //             from those rows, Undo takes the filter off; a guessed value refused and picked there
+//   xyear     (yearcol) V_DATE holds plain years, as awdspon's FY does: asked by fiscal year (and by year and month), the
+//             figures come out by year, each once; asked by month (a cycle), no period, every row counted as not placed;
+//             (viewfix) the years sent with the columns: dates, plain years, a text column of FY 2025 / FY25, none for a
+//             text column with one other value in it
+//   xpal      (viewfix) Quick actions' order for a sentence: the reader AI's row first, Ask Jarvis (an editor) and Ask
+//             help under it; under what the box runs itself, and under Ask help for how to do a thing; never on another
+//             report; a flat table closed to its viewers offers only examples it can answer
+//   pshut     (viewfix) a report that keeps its pivot for its viewers, as &noadm shows it: what is closed is told to the
+//             AI before it plans, the examples and the rows offer no chart, a plan to leave the pivot is refused
 (function () {
     var SCN = window.__SCN;
     var R = { scn: SCN, chk: {}, info: {}, errors: [] };
@@ -112,8 +121,8 @@
 
     // ------------------------------------------------------------------ the fixture, read on its own
     var FX = window.__rowsFixture || [];
-    var NAMES_OFF = 'Your question and the column names go to an AI service (Claude). Rows are not sent: a summary is written from totals worked out on this page.';
-    var NAMES_ON = 'Your question, the column names and, for a summary, the names of the groups it lists go to an AI service (Claude). Rows are not sent.';
+    var NAMES_OFF = 'Your question, the column names and the years their dates cover go to an AI service (Claude). Rows are not sent: a summary is written from totals worked out on this page.';
+    var NAMES_ON = 'Your question, the column names, the years their dates cover and, for a summary, the names of the groups it lists go to an AI service (Claude). Rows are not sent.';
     var INJ = 'zz <img src=x onerror=window.__raiXss=1 ';   // no closing '>': the tag strip cannot take it out
     function decode(s) { var t = document.createElement('textarea'); t.innerHTML = String(s); return t.value; }
     function ctext(raw) {   // a cell's text: entities decoded, @@HTML and tags taken off
@@ -146,6 +155,10 @@
         rows.forEach(function (r) { var d = mdy(r.V_DATE); if (!d) return; if (!Y.has(d.y)) Y.set(d.y, []); Y.get(d.y).push(r); });
         var ys = Array.from(Y.keys()).sort(function (a, b) { return a - b; });
         return ys.map(function (y) { return { y: y, rows: Y.get(y) }; });
+    }
+    function spanOf(rows, key) {   // (viewfix) the first and the last year of a column of dates
+        var ys = rows.map(function (r) { var m = /(?:19|20)\d\d/.exec(ctext(r[key || 'V_DATE'])); return m ? +m[0] : 0; }).filter(Boolean);
+        return [Math.min.apply(null, ys), Math.max.apply(null, ys)];
     }
     function median(vals) { vals = vals.slice().sort(function (a, b) { return a - b; }); var n = vals.length; return n % 2 ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2; }
     // a checker of one write body's facts: want(says, value, kind) notes what did not match
@@ -316,8 +329,9 @@
         var hg = new Set(FX.map(function (r) { return String(r.H_GROUP === null || r.H_GROUP === undefined ? '' : r.H_GROUP).trim(); }).filter(Boolean)).size;
         set('planCols', same(cols.map(function (c) { return c.name; }), names) && !by.H_JSON && by.V_AMOUNT.kind === 'money' && by.V_DATE.kind === 'date' && by.V_STATUS.kind === 'text'
             && by.V_STATUS.distinct === 3 && !by.V_STATUS.hidden && by.V_ID.id === true && by.H_GROUP.hidden === true && by.H_GROUP.distinct === hg
-            && cols.every(function (c) { return Object.keys(c).every(function (k) { return ['name', 'kind', 'distinct', 'id', 'rate', 'hidden'].indexOf(k) !== -1; }); }),
-            { cols: cols.slice(0, 22), hg: hg });
+            && same(by.V_DATE.years, spanOf(FX)) && same(by.H_DATE.years, spanOf(FX, 'H_DATE')) && cols.every(function (c) { return /^[VH]_DATE$/.test(c.name) || !('years' in c); })   // (viewfix)
+            && cols.every(function (c) { return Object.keys(c).every(function (k) { return ['name', 'kind', 'distinct', 'id', 'rate', 'hidden', 'years'].indexOf(k) !== -1; }); }),
+            { cols: cols.slice(0, 22), hg: hg, span: spanOf(FX) });
         var un = b.unavailable || {};
         set('planUnavail', same(un, unavailFrom(d0)) && un.ungroup === 'The table is not grouped.' && !('sort' in un) && !('filter' in un) && !('hide' in un), un);
         await sleep(200);
@@ -743,6 +757,204 @@
         var kept = window.Penumbra.readerHost.rowsKept() || [];
         set('pfGuess', nr === 'Nothing was changed: no row has Pendin in V_STATUS.' && bt === 'Pending' && pivotOn() && String(window._pnbAppliedSearch || '') === 'V_STATUS = Pending'
             && kept.length === PEND.length, { note: nr, pick: bt, pivot: pivotOn(), applied: window._pnbAppliedSearch, kept: kept.length, want: PEND.length, err: errText() });
+    };
+
+    // (2026-12-22, yearcol) the r3deploy live check on awdspon: FY holds plain years, and asked by fiscal year it gave no
+    // period. Here V_DATE holds its year alone (run.py's page): a time line finer than a year comes out by year, each
+    // figure once; a cycle (by month) keeps what was asked, so no row finds a month in a bare year
+    SC.xyear = async function () {
+        var YR = new Map();
+        FX.forEach(function (r) { var y = ctext(r.V_DATE); if (!/^\d{4}$/.test(y)) return; if (!YR.has(y)) YR.set(y, []); YR.get(y).push(r); });
+        var Y = Array.from(YR.keys()).sort().map(function (y) { return { y: y, rows: YR.get(y) }; }), N = Y.length, dated = 0;
+        Y.forEach(function (y) { dated += y.rows.length; });
+        if (N < 3 || dated !== FX.length) throw new Error('the page did not give V_DATE plain years: ' + N + ' years, ' + dated + ' of ' + FX.length + ' rows');
+        PLAN = function () { return planAns({ answer: 'summary', figures: [{ measure: 'V_AMOUNT', agg: 'sum', by: 'V_DATE', period: 'fy', top: 0 }, { measure: 'V_AMOUNT', agg: 'sum', by: 'V_DATE', period: 'ym', top: 0 }] }); };
+        WRITE = function () { return writeAns('From {p1} to {p' + N + '} the total changed.'); };
+        await asked('How did the total change from one fiscal year to the next?');
+        var wb = lastBody('write');
+        if (!wb) throw new Error('no write request: ' + SENT.length);
+        var pl = labelsOf(wb, 'V_DATE by year'), C = checker(wb);
+        C.want('the number of periods (V_DATE by year) with rows', N, 'count');
+        Y.forEach(function (y, i) { C.want('the total of V_AMOUNT in {p' + (i + 1) + '}', amt(y.rows), 'money'); C.want('rows in {p' + (i + 1) + '}', y.rows.length, 'count'); });
+        var d = amt(Y[N - 1].rows) - amt(Y[0].rows);
+        C.want('the change in the total of V_AMOUNT from {p1} to {p' + N + '}: ' + (d > 0 ? 'a rise' : (d < 0 ? 'a fall' : 'no change')), d, 'money');
+        set('yearPeriods', C.bad.length === 0 && same(pl.map(function (l) { return l.label; }), Y.map(function (y) { return y.y; }))
+            && !factBy(wb, 'rows whose V_DATE cannot be put in a period'), { bad: C.bad, labels: pl, years: Y.map(function (y) { return y.y; }) });
+        var per = wb.facts.filter(function (f) { return f.says.indexOf('the number of periods (') === 0; });
+        set('yearOnce', per.length === 1 && per[0].says === 'the number of periods (V_DATE by year) with rows' && wb.labels.length === N
+            && wb.facts.filter(function (f) { return f.says === 'the total of V_AMOUNT in {p1}'; }).length === 1, { per: per, labels: wb.labels.length, want: N });
+        // a cycle: no month of any year can come from a bare year
+        PLAN = function () { return planAns({ answer: 'summary', figures: [{ measure: null, agg: 'count', by: 'V_DATE', period: 'month', top: 0 }] }); };
+        WRITE = function () { return writeAns('No month can be told from the {f1} rows.'); };
+        await asked('Which month has the most rows?');
+        var wc = lastBody('write');
+        C = checker(wc);
+        C.want('the number of periods (V_DATE by month) with rows', 0, 'count');
+        C.want('rows whose V_DATE cannot be put in a period', dated, 'count');
+        set('yearCycle', !!wc && wc !== wb && C.bad.length === 0 && !(wc.labels || []).length, { bad: C.bad, labels: wc && wc.labels });
+        // (2026-12-22, viewfix) the years sent with the columns
+        function yearsBy() { var o = {}; (lastBody('plan').columns || []).forEach(function (c) { if ('years' in c) o[c.name] = c.years; }); return o; }
+        var y1 = yearsBy(), maps = window.Penumbra.readerHost.rowsKept();
+        maps.forEach(function (m, i) {
+            m.set('H_ENT', ['FY 2024', 'fy25', '2026', 'FY-2023'][i % 4]);          // nothing but years, spelled four ways
+            m.set('H_TEXT', i === maps.length - 1 ? 'R01' : '2025');                // one value that is no year
+        });
+        maps[0].set('V_DATE', '15-JUN-19'); maps[1].set('V_DATE', '12/31/1899');   // a two-digit year; one out of range
+        await asked('Which month has the fewest rows?');
+        var y2 = yearsBy();
+        set('yearsSent', same(y1.V_DATE, [+Y[0].y, +Y[N - 1].y]) && same(y1.H_DATE, spanOf(FX, 'H_DATE')) && same(Object.keys(y1).sort(), ['H_DATE', 'V_DATE']) && same(y2.H_ENT, [2023, 2026]) && !('H_TEXT' in y2) && same(y2.V_DATE, [2019, +Y[N - 1].y])
+            && same(Object.keys(y2).sort(), ['H_DATE', 'H_ENT', 'V_DATE']), { y1: y1, y2: y2 });
+    };
+
+    // ------------------------------------------------------------------ (viewfix) a sentence typed in Quick actions
+    function person(kind) {   // 'viewer' as &noadm shows the page, or 'editor'; Ask help and (an editor) Ask Jarvis on
+        var V = window.penumbra_vars, ed = kind === 'editor';
+        V.isAdmin = ed; V.isGlobalAdmin = ed; V.canEditReport = ed; V.aiAllowed = true;
+        if (!el('helpCenterToc')) $('body').append('<div id="helpCenterToc" style="display:none"><button type="button" class="help-toc-item" data-topic="askHelpLightbox">Ask a question</button></div>');
+        window.__helpOpens = window.__helpOpens || [];
+        window.openHelpCenter = function (id) { window.__helpOpens.push(id); };
+        if (!window.Penumbra.find) window.Penumbra.find = { open: function () { } };   // the harness loads no Find: its row is offered all the same
+    }
+    async function typed(q) {   // what the box shows for q: the Top match rows by kind, and the rest
+        var o = await palOpen(q), rs = prows(), name = function (r) {
+            var m = /^(Ask about this report|Ask Jarvis|Ask help): /.exec(r.text);
+            return m && r.text === m[0] + q ? { 'Ask about this report': 'AI', 'Ask Jarvis': 'jarvis', 'Ask help': 'help' }[m[1]] : r.text;
+        };
+        var note = document.querySelector('#pnbPalette .pnb-pal-note');
+        return { open: o, top: rs.filter(function (r) { return r.section === 'Top match'; }).map(name), all: rs.map(name), rows: rs, enter: txt(document.querySelector('#pnbPalette .pnb-pal-enter')), note: txt(note),
+                 say: rs.slice(0, 9).map(function (r) { return r.section + ' | ' + r.text + (r.off ? ' (off: ' + r.why + ')' : ''); }) };
+    }
+    function chips() { return Array.prototype.map.call(document.querySelectorAll('#pnbRaiExamples button'), txt); }
+    var LONG = 'adjust the pivot so all years are the fiscal year to date';
+    SC.xpal = async function () {
+        var bad, t, list = [];
+        async function want(q, top, more) {
+            var g = await typed(q), okTop = same(g.top, top), okMore = !more || more(g);
+            if (!g.open || !okTop || !okMore) bad.push({ q: q, want: top, got: g.top, more: okMore, enter: g.enter, note: g.note, say: g.say });
+            return g;
+        }
+        person('viewer');
+        PLAN = function () { return planAns({ answer: 'none', note: 'Not here.' }); };
+        // a viewer's sentence: the AI's row, then Ask help; Enter asks it (no Help Center)
+        bad = [];
+        t = await want(LONG, ['AI', 'help'], function (g) { return g.enter === 'ask' && g.all.filter(function (n) { return n === 'AI' || n === 'help'; }).length === 2; });
+        key('Enter', { target: pinput() });
+        await until(function () { return SENT.length > 0; }, 8000);
+        await idle(15000);
+        var b = lastBody('plan');
+        set('palFirst', !bad.length && SENT.length === 1 && !!b && b.question === LONG && isOpen() && !window.__helpOpens.length && !(PP().isOpen && PP().isOpen()), { bad: bad, sent: SENT.length, q: b && b.question, help: window.__helpOpens, say: t.say });
+        if (RA()) RA().close();
+        if (pbox()) key('Escape', { target: pinput() });
+        await sleep(80);
+        // how to do a thing: the free Ask help first, the AI's row under it
+        bad = [];
+        await want('how do I group by status', ['help', 'AI']);
+        await want('How to sort by two columns?', ['help', 'AI']);
+        await want('show me how to group', ['help', 'AI']);
+        await want('how many rows are open', ['AI', 'help']);
+        set('palHowTo', !bad.length, bad);
+        // what the box only guessed at: a greyed verb, a hidden column's row, a search for the words themselves
+        bad = [];
+        await want('group by status and show the total', ['AI', 'help']);
+        await want('show me the largest awards', ['AI', 'help']);
+        await want('find the rows with the largest amounts', ['AI', 'help']);
+        await want('filter to open awards over a million', ['AI', 'help']);
+        await want('ask which status is largest', ['AI', 'help']);
+        await want('sort by amount then by date', ['AI', 'help']);
+        // nothing matches, and no filter box or Find to offer (fycompawd's viewers): no "no matches" over the AI's row; a word or two still says so
+        var F0 = window.Penumbra.find, box0 = el('tableSearch');
+        window.Penumbra.find = null; box0.id = 'tableSearchOff';
+        await want('zzqq xxyy wwvv', ['AI', 'help'], function (g) { return g.note === ''; });
+        await want('zzqq xxyy', [], function (g) { return g.note === 'No action, column or report matches zzqq xxyy'; });
+        window.Penumbra.find = F0; box0.id = 'tableSearch';
+        await want('largest?', ['AI', 'help']);
+        set('palGuessed', !bad.length, bad);
+        // what the box does itself stays first, the AI's row under it
+        bad = [];
+        await want('show all hidden columns', ['Show all hidden columns', 'AI']);
+        await want('unhide the hidden columns', ['Show all hidden columns', 'AI']);   // its keywords say every word
+        t = await typed('show H_GROUP');   // two words: its own row, as before
+        if (!same(t.top, ['Show H_GROUP'])) bad.push({ q: 'show H_GROUP', got: t.top, say: t.say });
+        await want('filter V_STATUS = Open', ['Filter: V_STATUS = Open', 'AI']);
+        await want('find department of energy', ['Find department of energy in the table', 'AI']);
+        await want('sort by V_AMOUNT descending', ['Sort V_AMOUNT descending', 'AI']);
+        await want('ask help about grouping', ['help', 'AI']);
+        set('palLocal', !bad.length, bad);
+        // a word or two: nothing moves, the AI's row just above Ask help at the end
+        t = await typed('status');
+        set('palWord', t.top.indexOf('AI') < 0 && t.all.indexOf('AI') >= 0 && t.all.indexOf('AI') === t.all.indexOf('help') - 1 && t.all.indexOf('AI') === t.all.length - 2, { top: t.top, n: t.all.length, ai: t.all.indexOf('AI'), help: t.all.indexOf('help'), say: t.say });
+        // a snapshot comparison: the panel refuses there, so the row is greyed and leads nothing
+        document.body.classList.add('snapshot-comparison-active');
+        t = await typed(LONG);
+        var gr = t.rows.filter(function (r) { return r.text === 'Ask about this report: ' + LONG; })[0];
+        document.body.classList.remove('snapshot-comparison-active');
+        set('palCompare', same(t.top, ['help']) && !!gr && gr.off && gr.why === 'Leave the snapshot comparison first', { top: t.top, row: gr, say: t.say });
+        // an editor: Ask Jarvis between them; first for how to, and for code
+        person('editor');
+        bad = [];
+        await want(LONG, ['AI', 'jarvis', 'help']);
+        await want('how do I group by status', ['jarvis', 'help', 'AI']);
+        await want('ask jarvis about the status', ['jarvis', 'help', 'AI']);
+        await want('ask which status is largest', ['AI', 'jarvis', 'help']);
+        await want('select id from awards where fy = 2025', ['jarvis', 'help'], function (g) { return g.all.indexOf('AI') > 1; });
+        set('palEditor', !bad.length, bad);
+        // a report without it: as before, for both
+        var A = window.PENUMBRA_READERAI_ASSETS;
+        window.PENUMBRA_READERAI_ASSETS = null;
+        bad = [];
+        function none(g) { return g.all.indexOf('AI') < 0; }
+        await want(LONG, ['jarvis', 'help'], none);
+        person('viewer');
+        await want(LONG, ['help'], none);
+        await want('group by status and show the total', ['group by status and show the total'], function (g) { return none(g) && g.rows[0].off && /^No shown column matches/.test(g.rows[0].why); });
+        await want('find the rows with the largest amounts', ['Find the rows with the largest amounts in the table'], none);
+        window.PENUMBRA_READERAI_ASSETS = A;
+        set('palElsewhere', !bad.length, bad);
+        if (pbox()) key('Escape', { target: pinput() });
+        // a flat table whose viewers get no grouping, pivot or chart: a sort can still be asked for
+        document.body.classList.add('restrict-pivot', 'restrict-grouping');
+        $('#visualizeBtn').hide();
+        await go(window.Penumbra.readerAi.open('', false));
+        await sleep(80);
+        set('flatExamples', same(chips(), ['Total V_AMOUNT by V_STATUS', 'Sort by V_AMOUNT, largest first', 'How did V_AMOUNT change by year of V_DATE?']), chips());
+    };
+
+    // ------------------------------------------------------------------ (viewfix) a pivot the report keeps for its viewers
+    SC.pshut = async function () {
+        person('viewer');
+        document.body.classList.add('restrict-pivot', 'restrict-grouping', 'restrict-viz');   // main.js applyUserViewRestrictions
+        $('#visualizeBtn').hide();
+        function pivotOn() { return $('#pivot-output-container').is(':visible') && document.querySelectorAll('#pivotResultTable tbody td[data-agg-idx]').length > 0; }
+        var KEPT = 'This report keeps its pivot for its readers', last = spanOf(FX)[1];
+        PLAN = function () { return planAns({ answer: 'none', note: 'Not here.' }); };
+        await go(window.Penumbra.readerAi.open('', false));
+        await sleep(80);
+        set('shutExamples', same(chips(), ['Total V_AMOUNT by V_STATUS', 'Show only rows with V_DATE in ' + last, 'How did V_AMOUNT change by year of V_DATE?']), chips());
+        await asked('How many rows are in view?');
+        var un = (lastBody('plan') || {}).unavailable || {};
+        set('shutTold', un.group === 'Grouping is turned off for this report.' && un.pivot === 'Pivots are turned off for this report.' && un.leavePivot === KEPT + '.'
+            && un.sort === KEPT + ': sorting by a column is for the table.' && un.chart === 'Charts are not offered on this report.' && !('filter' in un) && !('density' in un), un);
+        // a filter still narrows the pivot, and is taken back
+        PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'filter', condition: 'V_DATE = ' + last }] }); };
+        await asked('Show only rows with V_DATE in ' + last);
+        await calm();
+        var kept = window.Penumbra.readerHost.rowsKept().length, wantN = byYear(FX).filter(function (y) { return y.y === last; })[0].rows.length, on1 = pivotOn(), u1 = undoShown();
+        el('pnbRaiUndo').click();
+        await until(function () { return /^Taken back/.test(outText()) || errText() !== ''; }, 20000);
+        await calm();
+        set('shutFilter', kept === wantN && wantN < FX.length && on1 && u1 && pivotOn() && window.Penumbra.readerHost.rowsKept().length === FX.length, { kept: kept, want: wantN, on1: on1, undo: u1, after: window.Penumbra.readerHost.rowsKept().length, err: errText() });
+        // leaving the pivot anyway: refused, asked once more with the reason, refused again; the pivot still there
+        var n0 = SENT.length;
+        PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'leavePivot' }, { action: 'sort', column: 'V_AMOUNT', direction: 'desc' }] }); };
+        await asked('List the rows, largest first');
+        var bs = SENT.slice(n0).map(function (s) { return s.body; });
+        set('shutKept', bs.length === 2 && !!bs[1].retry && bs[1].retry.error === 'step 1: ' + KEPT + '.' && errText() === 'Those changes cannot be made here: step 1: ' + KEPT + '.' && pivotOn(),
+            { n: bs.length, retry: bs[1] && bs[1].retry, err: errText(), pivot: pivotOn() });
+        RA().close();
+        await sleep(80);
+        // Quick actions' two rows: no chart in what they offer
+        var t = await typed(LONG), r1 = t.rows[0] || {}, o = await palOpen('ask about'), r2 = prow('Ask about this report', true);
+        set('shutPalette', same(t.top, ['AI', 'help']) && r1.sub === 'a view or a short summary of the rows in view' && o && !!r2 && r2.r.sub === 'a question in plain words: a view or a short summary', { top: t.top, r1: r1, r2: r2 && r2.r });
     };
 
     (async function () {

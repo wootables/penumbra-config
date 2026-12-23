@@ -43,7 +43,13 @@
     };
   }
   function bytes(n) { return new Uint8Array(n); }
-  function file(name, type, size) { return new File([bytes(size || 64)], name, { type: type }); }
+  // (2026-12-22, nocopy) a large one is made of the same 25 MB again and again: a Blob's parts are shared, so 100 MB costs 25
+  function file(name, type, size) {
+    var n = size || 64, step = 25 * 1024 * 1024, a = [], full;
+    if (n > step) { full = new Blob([bytes(step)]); while (n >= step) { a.push(full); n -= step; } }
+    if (n) a.push(bytes(n));
+    return new File(a, name, { type: type });
+  }
   // A real paste event: Chrome lets a page build one with its own DataTransfer.
   function paste(el, files, text) {
     el.focus();
@@ -111,13 +117,20 @@
     await sleep(100);
     rec('P-text', txt(p) === 'Checked with Lee.' && !picked(p), 'field "' + txt(p) + '"');
   };
-  // over 5 MB: the shared size check refuses it
+  // over 100 MB: the shared size check refuses it. (2026-12-22, nocopy) Over 25 MB is taken since jfbig (it goes in pieces).
   S.big = async function () {
-    var p = parts(await openCard(K3));
-    paste(p.el, [file('image.png', 'image/png', 25 * 1024 * 1024 + 1)], null);
+    var p = parts(await openCard(K3)), size = 25 * 1024 * 1024 + 1;
+    paste(p.el, [file('image.png', 'image/png', size)], null);
+    await sleep(100);
+    var f = picked(p);
+    rec('P-over25', !!f && f.size === size && !!p.sel.querySelector('.journal-attach-pill') && !p.sel.querySelector('.journal-attach-toobig') && txt(p) === '', p.sel.innerHTML);
+    var x = p.sel.querySelector('.journal-attach-clear');
+    if (x) x.click();
+    await sleep(100);
+    paste(p.el, [file('image.png', 'image/png', 100 * 1024 * 1024 + 1)], null);
     await sleep(100);
     var tb = p.sel.querySelector('.journal-attach-toobig');
-    rec('P-big', !picked(p) && !!tb && /too large \(max 25 MB\)/.test(tb.textContent) && txt(p) === '', p.sel.innerHTML);
+    rec('P-big', !picked(p) && !!tb && /too large \(max 100 MB\)/.test(tb.textContent) && txt(p) === '', p.sel.innerHTML);
   };
   // an SVG is no type a note carries (the drop's own rule)
   S.svg = async function () {

@@ -40,6 +40,6 @@ $c = array('status' => 'ok', 'word' => 'OK', 'detail' => '', 'error' => null, 'w
     'daily' => days(40, '2026-11-10', 300000, 1900000), 'daily_since' => '2026-11-10',
     'uploads' => array('count' => 1, 'sent' => 24 * $MB, 'size' => 40 * $MB, 'oldest_secs' => 75, 'quiet_secs' => 3, 'swept' => 1, 'swept_bytes' => 60 * $MB, 'held' => 0, 'free' => 61.2 * 1073741824, 'folder' => true, 'error' => null),
     'backup' => array('dir' => 'D:\\Utilities\\PHP_penumbra\\penumbra_backups', 'files' => 5, 'bytes' => 1258291, 'capped' => false, 'free' => 48.1 * 1073741824, 'total' => 100 * 1073741824, 'error' => null, 'counted_at' => time()),
-    'oracle' => array('at' => time() - 3600, 'allowed' => false, 'files_bytes' => null, 'copies_bytes' => null, 'why' => 'ORA-00942', 'cached' => true), 'secs' => 0.2);
+    'oracle' => array('at' => time() - 240, 'allowed' => true, 'ts' => 'NC_REPORTING', 'free_bytes' => 1976 * $MB, 'limit_bytes' => null, 'files_bytes' => 79 * $MB, 'why' => '', 'cached' => true), 'secs' => 0.2);
 $c2 = $c; $c2['daily'] = days(12, '2026-12-08', 9000000, 5000000);   // what a refresh brings: other nights
 echo json_encode(array('card' => pnb_fh_card($c), 'card2' => pnb_fh_card($c2), 'n1' => count($c['daily']), 'n2' => count($c2['daily'])));

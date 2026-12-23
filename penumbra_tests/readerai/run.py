@@ -29,7 +29,7 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
 CSSF = ['density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_colmenu.css', 'penumbra_cards.css', 'penumbra_palette.css']
 JSDIR = ['chart-4.5.1.min.js', 'chartjs-plugin-datalabels-2.0.0.min.js', 'chartjs-chart-treemap-3.1.0.min.js', 'chartjs-chart-sankey-0.19.1.min.js', 'penumbra_charts.js', 'penumbra_geo_us.js']
 # x*: the flat table; g*: grouped by H_GROUP, every level open; p*: the harness's saved pivot
-SCN = ['xopen', 'xview', 'xretry', 'xsum', 'xnames', 'xguard', 'xchart', 'xnone', 'gsum', 'psum', 'xvalue', 'xrail', 'pfilt']
+SCN = ['xopen', 'xview', 'xretry', 'xsum', 'xnames', 'xguard', 'xchart', 'xnone', 'gsum', 'psum', 'xvalue', 'xrail', 'pfilt', 'xyear', 'xpal', 'pshut']
 CHK = {
     'xopen': ['lazyBefore', 'lazyAfter', 'opened', 'examples', 'privacy', 'escClose', 'emptyAsk', 'palStatic', 'palStaticRun', 'palTyped', 'escNoOpener'],
     'xview': ['planBody', 'planCols', 'planUnavail', 'viewApplied', 'viewUndo'],
@@ -46,15 +46,24 @@ CHK = {
     'xvalue': ['guessRefused', 'guessPicks', 'pickApplied', 'pickFocus', 'undoFocus', 'valueSetListed', 'neRefused', 'nePicked', 'zeroJoin', 'clearThen'],
     'xrail': ['railClear', 'railMoved', 'railOver', 'railGone'],
     'pfilt': ['pfKept', 'pfFigures', 'pfUndo', 'pfGuess'],
+    # (2026-12-22, yearcol) the r3deploy live check: a column of plain years (FY) asked by fiscal year gave no period
+    'xyear': ['yearPeriods', 'yearOnce', 'yearCycle', 'yearsSent'],
+    # (2026-12-22, viewfix) the user's test as a viewer: a sentence in Quick actions went to the Help Center; the AI not told
+    # what the report closes to its viewers; an example it refuses
+    'xpal': ['palFirst', 'palHowTo', 'palGuessed', 'palLocal', 'palWord', 'palCompare', 'palEditor', 'palElsewhere', 'flatExamples'],
+    'pshut': ['shutExamples', 'shutTold', 'shutKept', 'shutFilter', 'shutPalette'],
 }
 STATIC = ['S-asset', 'S-gate', 'S-btn', 'S-sym', 'S-loader', 'S-host', 'S-click', 'S-pal', 'S-twin', 'S-emdash']
 # the checks live fails until their change is deployed (see --control); empty it once it is (raifix 12-20 is live:
-# the guessed values, a filter over a pivot, the panel beside the floating buttons, focus)
+# the guessed values, a filter over a pivot, the panel beside the floating buttons, focus). yearcol (2026-12-22) is
+# live too, 25cf7c8: plain years asked by a finer time line come out by year, each figure once
+# live too, viewfix 2026-12-22: a viewer's question first in Quick actions; the day, the years and what is closed told to the plan
 LIVE_RED = []
 M_LOAD = "                    loadingR = loadScript(RA.js || 'js/penumbra_reader_ai.js').then(function () {"
 M_CLICK = "            $(document).on('click', '#readerAiBtn', function () { window.Penumbra.readerAi.open('', false); });"
 P_ROW = "          hide: function () { return !window.PENUMBRA_READERAI_ASSETS || !el('readerAiBtn') || onDashboard(); }, needs: function () { return !!window.PENUMBRA_READERAI_ASSETS && !!el('readerAiBtn') && !onDashboard(); } },"
-P_SEC = "        if (window.PENUMBRA_READERAI_ASSETS && !onDashboard() && window.Penumbra && window.Penumbra.readerAi) {   // (2026-12-19, readerai) the typed words asked of the reader AI, after Ask help"
+P_SEC = "        if (raiRow) { sections.splice(sections.indexOf(secQ), 0, { title: '', items: rai }); }   // (2026-12-19, readerai) the typed words asked of the reader AI, before Ask help"
+P_ON = "        if (!window.PENUMBRA_READERAI_ASSETS || onDashboard() || !window.Penumbra || !window.Penumbra.readerAi) { return []; }\n"   # (viewfix) only where the report has it
 I_GATE = ["    if (is_string($loadedShortId) && $loadedShortId !== '' && !is_file(__DIR__ . '/ai_reader.off') && is_file(__DIR__ . '/ai_reader_lib.php')) {\n",
           "        $readerAiPilot = pnb_rai_pilot(pnb_rai_pilot_read(__DIR__ . '/ai_reader_pilot.php'), (string)$loadedShortId, (string)$currentUserKey);\n",
           "        $readerAiOn = $readerAiPilot['on'];\n", "        $readerAiNames = $readerAiPilot['names'];\n", "    if ($readerAiOn): ?>\n"]
@@ -110,7 +119,30 @@ MUTANTS = {
     'm-empty': ([('mod', "        if (!q) { err('Type a question first.'); return Promise.resolve(null); }\n", "")], ['L-xopen-emptyAsk'], ['xopen']),
     # Quick actions
     'm-palrow': ([('pal', P_ROW, "          hide: function () { return true; }, needs: function () { return false; } },")], ['L-xopen-palStatic', 'S-pal'], ['xopen']),
-    'm-palsec': ([('pal', P_SEC, "        if (false) {")], ['L-xopen-palTyped', 'S-pal'], ['xopen']),
+    'm-palsec': ([('pal', P_SEC, "        rai = []; asks = false;")], ['L-xopen-palTyped', 'S-pal'], ['xopen']),
+    # (2026-12-22, viewfix) a sentence in Quick actions: whose row leads
+    'm-palfirst': ([('pal', "        if (!pick && c.asks && !HOW_TO.test(t)) { pick = first(c.rai); }", "        if (false) { pick = first(c.rai); }")], ['L-xpal-palFirst', 'L-xpal-palGuessed', 'L-xpal-palEditor'], ['xpal']),
+    'm-palhow': ([('pal', "if (!pick && c.asks && !HOW_TO.test(t))", "if (!pick && c.asks)")], ['L-xpal-palHowTo', 'L-xpal-palEditor'], ['xpal']),
+    'm-palguess': ([('pal', "        if (pick && c.asks && guessed(pick)) { pick = null; }", "        if (false) { pick = null; }")], ['L-xpal-palGuessed', 'L-xpal-palEditor'], ['xpal']),
+    'm-palnames': ([('pal', "{ return !namesAll(q, r); }", "{ return true; }")], ['L-xpal-palLocal'], ['xpal']),
+    'm-palplain': ([('pal', " && PLAIN_ASK.test(c.vr.rest)", "")], ['L-xpal-palLocal'], ['xpal']),
+    'm-palsearch': ([('pal', "            if (c.hand.indexOf(r) >= 0) { return !!c.vr && ", "            if (c.hand.indexOf(r) >= 0) { return false && ")], ['L-xpal-palGuessed'], ['xpal']),
+    'm-palunder': ([('pal', "(top === raiRow ? [jarRow, helpRow] : [raiRow])", "(top === raiRow ? [] : [])")], ['L-xpal-palFirst', 'L-xpal-palLocal', 'L-xpal-palHowTo'], ['xpal']),
+    'm-palnote': ([('pal', "        if (asks) { note = ''; }", "        if (false) { note = ''; }")], ['L-xpal-palGuessed'], ['xpal']),
+    'm-palcmp': ([('pal', "off: cmp, why: cmp ?", "off: false, why: false ?")], ['L-xpal-palCompare'], ['xpal']),
+    'm-palcode': ([('pal', "&& isQuestion(q) && !looksLikeCode(q);   // (viewfix)", "&& isQuestion(q);   // (viewfix)")], ['L-xpal-palEditor'], ['xpal']),
+    'm-palenter': ([('pal', "        if (ui.enter) { ui.enter.textContent = mode.kind === 'pick' ? 'pick' : (rows[sel] && (rows[sel].ask || rows[sel].rai) ? 'ask' : 'run'); }\n", "        if (ui.enter) { ui.enter.textContent = mode.kind === 'pick' ? 'pick' : (rows[sel] && rows[sel].ask ? 'ask' : 'run'); }\n"),
+                    ('pal', "        ui.enter.textContent = mode.kind === 'pick' ? 'pick' : (rows[sel] && (rows[sel].ask || rows[sel].rai) ? 'ask' : 'run');\n", "        ui.enter.textContent = mode.kind === 'pick' ? 'pick' : (rows[sel] && rows[sel].ask ? 'ask' : 'run');\n")], ['L-xpal-palFirst'], ['xpal']),
+    'm-palchart': ([('pal', "(shown(el('visualizeBtn')) ? ', a chart' : '')", "', a chart'")], ['L-pshut-shutPalette'], ['pshut']),
+    # (viewfix) the years sent, the examples, what the report closes to its viewers
+    'm-years': ([('mod', "            if (yr) o.years = yr;\n", "")], ['L-xview-planCols', 'L-xyear-yearsSent'], ['xview', 'xyear']),
+    'm-yearsall': ([('mod', "                if (!y) { all = false; return; }\n", "                if (!y) return;\n")], ['L-xyear-yearsSent'], ['xyear']),
+    'm-yearsrange': ([('mod', "            if (y < 1900 || y > 2100) return;\n", "")], ['L-xyear-yearsSent'], ['xyear']),
+    'm-exchart': ([('mod', "charts = chartReady(),", "charts = true,")], ['L-pshut-shutExamples', 'L-xpal-flatExamples'], ['pshut', 'xpal']),
+    'm-exsort': ([('mod', "        var sorts = !(", "        var sorts = true || !(")], ['L-pshut-shutExamples'], ['pshut']),
+    'm-shutgroup': ([('act', "(closed(W().groupApi) ? CLOSED_GROUPS : true)", "true")], ['L-pshut-shutTold'], ['pshut']),
+    'm-shutpivot': ([('act', "(closed(W().pivotApi) ? CLOSED_PIVOTS : true)", "true")], ['L-pshut-shutTold'], ['pshut']),
+    'm-shutleave': ([('act', "(closed(W().pivotApi) ? KEPT_PIVOT + '.' : true)", "true")], ['L-pshut-shutTold', 'L-pshut-shutKept'], ['pshut']),
     # (2026-12-20, raifix) the values counted first, the picks
     'm-values': ([('mod', "            var v = valuesCheck(steps, ctx.cols);\n", "            var v = null;\n")], ['L-xvalue-guessRefused', 'L-xvalue-zeroJoin', 'L-pfilt-pfGuess'], ['xvalue', 'pfilt']),
     'm-probe': ([('mod', "                    if (probe && matching(Q, probe) === 0) {\n", "                    if (false) {\n")], ['L-xvalue-guessRefused', 'L-xvalue-guessPicks'], ['xvalue']),
@@ -139,6 +171,10 @@ MUTANTS = {
                       "          avail: function (S) { return el('tableSearch') ? (notPivot(S, 'filtering the rows') || true) : 'This report has no filter box.'; },\n")], ['L-pfilt-pfKept'], ['pfilt']),
     'm-pivrows': ([('main', "                if (Array.isArray(currentPivotSourceData) && $('#pivot-output-container').is(':visible')",
                     "                if (false && Array.isArray(currentPivotSourceData) && $('#pivot-output-container').is(':visible')")], ['L-pfilt-pfFigures', 'L-pfilt-pfGuess'], ['pfilt']),
+    # (2026-12-22, yearcol) plain years under a finer time line take the years; a cycle keeps what was asked; each figure once
+    'm-yearcol': ([('mod', "            if (asked) return (seen && coarse) ? 'year' : asked;\n", "            if (asked) return asked;\n")], ['L-xyear-yearPeriods', 'L-xyear-yearOnce'], ['xyear']),
+    'm-yearcycle': ([('mod', "            if (asked === 'year' || CYCLES[asked]) return asked;\n", "            if (asked === 'year') return asked;\n")], ['L-xyear-yearCycle'], ['xyear']),
+    'm-yearonce': ([('mod', "                if (done[pk]) return;\n", "")], ['L-xyear-yearOnce'], ['xyear']),
 }
 
 args = sys.argv[1:]
@@ -214,7 +250,7 @@ def static_checks(texts):
     out.append(('S-host', all(m.count(h) == 1 for h in hk) and m.find(hk[0]) > m.find('        // ===== END THE ACTION LIST'), 'the host lines %s' % [m.count(h) for h in hk]))
     out.append(('S-click', m.count(M_CLICK) == 1, 'the click x%d' % m.count(M_CLICK)))
     p = texts['pal'].replace('\r\n', '\n')
-    out.append(('S-pal', p.count(P_ROW) == 1 and p.count(P_SEC) == 1 and p.count("{ id: 'readerai', label: 'Ask about this report'") == 1, 'row x%d, section x%d' % (p.count(P_ROW), p.count(P_SEC))))
+    out.append(('S-pal', p.count(P_ROW) == 1 and p.count(P_SEC) == 1 and p.count(P_ON) == 1 and p.count("{ id: 'readerai', label: 'Ask about this report'") == 1, 'row x%d, section x%d, gate x%d' % (p.count(P_ROW), p.count(P_SEC), p.count(P_ON))))
     a = numwords(texts['lib'], r'function pnb_rai_numwords\(\) \{\s*return array\((.*?)\);')
     b = numwords(texts['mod'], r'var NUMWORDS = \[(.*?)\];')
     out.append(('S-twin', len(a) > 60 and a == b, 'words %d / %d' % (len(a), len(b))))
@@ -298,6 +334,9 @@ def build_page(index_src):
     rep('    window.__STORED = st;\n', '    st.viewOptions = Object.assign({}, st.viewOptions || {}, { cards: {} });\n    window.__STORED = st;\n')
     # the number check's cases, for the JS twin
     rep('<script src="driver.js"></script>', '<script src="guard_cases.js"></script>\n<script src="driver.js"></script>')
+    # (2026-12-22, yearcol) xyear: V_DATE holds plain years, as awdspon's FY does
+    rep('    window.__rowsFixture = rows;\n',
+        "    if (window.__SCN === 'xyear') rows.forEach(function (r) { r.V_DATE = r.V_DATE.split('/')[2]; });\n    window.__rowsFixture = rows;\n")
     return src
 
 stage = tempfile.mkdtemp(prefix='pnb_ra_')

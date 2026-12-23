@@ -77,5 +77,37 @@
   "scn": [
    "pop"
   ]
+ },
+ "limit25": {
+  "edits": [
+   [
+    "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) {   // (2026-12-21, jfbig) over 25 MB goes in pieces",
+    "if (f.size > JOURNAL_ATTACH_MAX_BYTES) {"
+   ]
+  ],
+  "must": [
+   "P-over25"
+  ],
+  "scn": [
+   "big"
+  ]
+ },
+ "nolimit": {
+  "edits": [
+   [
+    "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) {   // (2026-12-21, jfbig) over 25 MB goes in pieces",
+    "if (false) {"
+   ],
+   [
+    "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) {   // (2026-12-18, attsweep #18) checked before the input is replaced",
+    "if (false) {"
+   ]
+  ],
+  "must": [
+   "P-big"
+  ],
+  "scn": [
+   "big"
+  ]
  }
 }

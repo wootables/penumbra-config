@@ -9,7 +9,9 @@
 #                   P1 editor flag  P2 scheduler flag  P3 the report opens  P4 body
 #                   class  P5 journal badge preloaded  P6 Owner pill  P7 the role
 #                   pills  P8 journal API access (manage_journal.php's own gate: a
-#                   grant alone is not enough); D1/D2 dashboard.php builder / view;
+#                   grant counts since 2026-10-02)  P9 the role badges' links
+#                   P10 the journal block's own guard (an editor the journal would
+#                   refuse); D1/D2 dashboard.php builder / view;
 #                   Q1 query.php's author copy flag, Q2 its view check (unchanged:
 #                   owner + grant still VIEW); S1-S7 static pins (the flag, the
 #                   console + penumbra_vars + ?asof= on the editor flag, the copy, the
@@ -17,10 +19,11 @@
 #                   non-admin and an admin (View Options + Journal topics reach both);
 #                   S9 the help's remaining editors copy
 #   browser (ov.html, headless Edge over CDP)  code sliced from the files under
-#                   test: J1-J8 the journal peek (a global admin, a non-admin owner /
+#                   test: J1-J9 the journal peek (a global admin, a non-admin owner /
 #                   grant editor, &noadm, a viewer, journal on, a live badge, a grant
-#                   holder the journal API refuses); M1-M3 View Options markers (the
-#                   editors' wording, mechanics, none under &noadm); G1-G6 the journal
+#                   holder off the access list, an editor the journal API would
+#                   refuse); M1-M3 View Options markers (the editors' wording,
+#                   mechanics, none under &noadm); G1-G6 the journal
 #                   publish gate (the wipe is offered to a global admin only; a
 #                   refused count is asked about, never read as zero); U1-U3 the
 #                   journal panel's copy (via main.js's rule and the module's
@@ -72,7 +75,14 @@ $paths = [ordered]@{
 $outName = @{ idx = 'index.php'; dash = 'dashboard.php'; qry = 'query.php'; help = 'help_content.php'; js = 'main.js'; jrn = 'penumbra_journal.js'; pre = 'penumbra_presets.js' }
 $src0 = @{}; foreach ($k in @($paths.Keys)) { $src0[$k] = [IO.File]::ReadAllText($paths[$k], $utf8) }
 # (2026-10-19) help_content.php is a shim over help/topics + help/tips: the help text under test is every fragment, raw
-if (-not $HelpPhp) { $src0['help'] = (@(Get-ChildItem -LiteralPath "$live\help\topics" -Filter *.php) + @(Get-ChildItem -LiteralPath "$live\help\tips" -Filter *.php) | ForEach-Object { [IO.File]::ReadAllText($_.FullName, $utf8) }) -join "`n" }
+# (2026-12-22, directcall) a stage's own fragments first, as its other files are: they always came from live, so a stage's help was never tested
+if (-not $HelpPhp) {
+  $frag = [ordered]@{}
+  foreach ($hs in @('topics', 'tips')) { foreach ($hr in @($live, $App)) {
+    if ($hr -and (Test-Path -LiteralPath "$hr\help\$hs")) { Get-ChildItem -LiteralPath "$hr\help\$hs" -Filter *.php | ForEach-Object { $frag["$hs\$($_.Name)"] = $_.FullName } }
+  } }
+  $src0['help'] = (@($frag.Values) | ForEach-Object { [IO.File]::ReadAllText($_, $utf8) }) -join "`n"
+}
 
 # --- mutants: ONE single-point edit each, exact-once in the FEATURE build. main.js
 # (2026-10-19) helpvo / helpjrn / helpbadges retired with the v1 help (S8's $isAdmin gating and the badges wording were v1's).
@@ -90,14 +100,18 @@ $mutantDefs = [ordered]@{
   'ownerpill'    = @{ t = 'idx';  red = @('P6', 'P7'); edits = @(,@('if ($pnbEditorRolesOn && isset($owner_id) && isset($currentUserKey)', 'if (isset($owner_id) && isset($currentUserKey)')) }
   'viewbyrole'   = @{ t = 'idx';  red = @('P3'); edits = @(,@('if ($canEditLoadedReport || $pnbViewByRole || checkAuthorization(', 'if ($canEditLoadedReport || checkAuthorization(')) }
   'jrnadmin'     = @{ t = 'idx';  red = @('P5'); edits = @(,@('$pnbJrnWanted = ($canEditLoadedReport && $pnbJrnAccess) || $pnbJrnEnabled;', '$pnbJrnWanted = $isAdmin || $pnbJrnEnabled;')) }
-  'jrnaccess'    = @{ t = 'idx';  red = @('P5'); edits = @(,@('$pnbJrnWanted = ($canEditLoadedReport && $pnbJrnAccess) || $pnbJrnEnabled;', '$pnbJrnWanted = $canEditLoadedReport || $pnbJrnEnabled;')) }
+  # (2026-12-22, directcall) every editor may open the journal since 2026-10-02, so the role rows cannot see the access term go:
+  # jrnaccess, peekaccess and fbaccess (below) stopped biting. The guard now has its own cases: P10, J9 and a row in F2 / F3.
+  'jrnaccess'    = @{ t = 'idx';  red = @('P10'); edits = @(,@('$pnbJrnWanted = ($canEditLoadedReport && $pnbJrnAccess) || $pnbJrnEnabled;', '$pnbJrnWanted = $canEditLoadedReport || $pnbJrnEnabled;')) }
   'accessowner'  = @{ t = 'idx';  red = @('P5', 'P8'); edits = @(,@('$pnbJrnAccess = $isAdmin || penumbraIsReportOwner($owner_id, $currentUserKey)', '$pnbJrnAccess = $isAdmin')) }
   # (2026-11-29) re-anchored: the 2026-10-09 tag-grant term made the owner test "(!$noadm && ($dash['OWNER_ID'] === ... || tag grant))"
-  'dashnoadm'    = @{ t = 'dash'; red = @('D1'); edits = @(,@('(!$noadm && ($dash[''OWNER_ID''] === $currentUserKey', '(true && ($dash[''OWNER_ID''] === $currentUserKey')) }
+  # (2026-12-22, directcall) and again: the owner test is penumbraIsReportOwner() since 2026-11-30 (grantfix5). One stale anchor
+  # stops -Mutants before the first one, so the full set had not been run since.
+  'dashnoadm'    = @{ t = 'dash'; red = @('D1'); edits = @(,@('(!$noadm && penumbraIsReportOwner($dash[''OWNER_ID''], $currentUserKey)', '(true && penumbraIsReportOwner($dash[''OWNER_ID''], $currentUserKey)')) }
   'querynoadm'   = @{ t = 'qry';  red = @('Q1'); edits = @(,@('|| (!$noadm && (', '|| (true && (')) }
   'peekglobal'   = @{ t = 'js';   red = @('J2', 'J7', 'U1'); edits = @(,@($mPeek, $mPeek.Replace('penumbra_vars.isAdmin', 'penumbra_vars.isGlobalAdmin'))) }
   'peeknoadm'    = @{ t = 'js';   red = @('J4'); edits = @(,@($mPeek, $mPeek.Replace($C + '                && !isNoAdmView', ''))) }
-  'peekaccess'   = @{ t = 'js';   red = @('J8', 'F3'); edits = @(,@($mPeek, $mPeek.Replace($C + '                && !!penumbra_vars.journalAccess', ''))) }
+  'peekaccess'   = @{ t = 'js';   red = @('J9', 'F3'); edits = @(,@($mPeek, $mPeek.Replace($C + '                && !!penumbra_vars.journalAccess', ''))) }
   # (2026-11-29) re-anchored: journal batch 5 (74e23e6) added "&& !noWipe"; the mutant still drops only the global-admin term
   'wipeall'      = @{ t = 'js';   red = @('G1'); edits = @(,@('var canWipe = !!penumbra_vars.isGlobalAdmin && !noWipe;', 'var canWipe = !noWipe;')) }
   'gateerror'    = @{ t = 'js';   red = @('G6'); edits = @(,@("if (!resp || resp.status !== 'success') { askUnknown(); return; }", '')) }
@@ -124,7 +138,7 @@ function Apply-Mutant([string]$text, [string]$name) {
   return $text
 }
 
-$cases = @('parse', 'gadmin', 'editor', 'grantonly', 'noadm', 'noadmeditor', 'viewer', 'jon', 'gatefail', 'panel', 'panelfb', 'fallback', 'presets')
+$cases = @('parse', 'gadmin', 'editor', 'grantonly', 'noadm', 'noadmeditor', 'editorrefused', 'viewer', 'jon', 'gatefail', 'panel', 'panelfb', 'fallback', 'presets')
 
 function Invoke-Suite($s) {
   $tag = [Guid]::NewGuid().ToString('N').Substring(0, 8)

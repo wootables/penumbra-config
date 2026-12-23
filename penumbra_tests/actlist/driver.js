@@ -411,6 +411,18 @@
         var ks = HM().sortKeys();
         var u = await go(x.undo());
         set('rsSort', ok(r) && same(ks, ['V_NAME']) && ok(u) && same(HM().sortKeys(), []), { r: r, ks: ks, u: u, keys: HM().sortKeys() });
+        // (2026-12-22, viewfix) View Options' Grouping and Pivot / Crosstab turned off for viewers: said before a step is made,
+        // in the grouping and pivot modules' own words, and nothing changes
+        var GO = 'Grouping is turned off for this report.', PO = 'Pivots are turned off for this report.', PA = window.Penumbra.pivotApi, GA = window.Penumbra.groupApi;
+        document.body.classList.add('restrict-grouping', 'restrict-pivot');
+        var a2 = avOf(await go(x.describe()));
+        var g1 = await go(x.apply({ action: 'group', levels: ['H_GROUP'] })), p1 = await go(x.apply({ action: 'pivot', rows: ['H_GROUP'], values: 'count' }));
+        var own1 = await go(window.Penumbra.groupings.check({ levels: ['H_GROUP'] })), own2 = await go(window.Penumbra.pivots.check({ rows: ['H_GROUP'], values: 'count' }));
+        set('rsClosed', a2.group === GO && a2.pivot === PO && a2.leavePivot === 'There is no pivot on screen.' && a2.sort === true && a2.filter === true && refused(g1, GO) && refused(p1, PO)
+            && !!own1 && own1.error === GO && !!own2 && own2.error === PO && !GA.state().grouped && !PA.state().pivot, { av: a2, g1: g1, p1: p1, own1: own1, own2: own2 });
+        document.body.classList.remove('restrict-grouping', 'restrict-pivot');
+        var a3 = avOf(await go(x.describe()));
+        set('rsOpen', a3.group === true && a3.pivot === true, { group: a3.group, pivot: a3.pivot });
     };
 
     SC.gstep = async function () {
@@ -511,6 +523,15 @@
         var s1 = PA.state().pivot ? PA.settings() : null;
         set('pLeaveUndo', ok(u) && !!s1 && JSON.stringify([s1.rows, s1.cols, s1.agg]) === w0 && document.querySelectorAll('#pivotResultTable tbody td[data-agg-idx]').length > 0,
             { u: u, s1: s1 && [s1.rows, s1.cols, s1.agg], w0: w0 });
+        // (2026-12-22, viewfix) a report that keeps its pivot for its viewers: no way out of it, a filter still on offer
+        document.body.classList.add('restrict-pivot');
+        var KP = 'This report keeps its pivot for its readers', ak = avOf(await go(x.describe()));
+        var q1 = await go(x.apply([{ action: 'leavePivot' }, { action: 'sort', column: 'V_ID', direction: 'asc' }]), 20000), q2 = await go(x.check({ action: 'sort', column: 'V_ID', direction: 'asc' }));
+        var q3 = await go(x.check({ action: 'chart', column: 'V_STATUS' })), q4 = await go(x.check({ action: 'pivot', rows: ['H_GROUP'], values: 'count' })), q5 = await go(x.check({ action: 'filter', condition: 'V_STATUS = Open' }));
+        set('pKept', ak.leavePivot === KP + '.' && ak.pivot === 'Pivots are turned off for this report.' && ak.hide === KP + ': hiding a column is for the table.' && ak.filter === true && ak.density === true
+            && refused(q1, KP + '.', 1) && refused(q2, KP + ': sorting by a column is for the table.') && refused(q3, KP + ': a chart of a column is for the table.')
+            && refused(q4, 'Pivots are turned off for this report.') && ok(q5) && pvOn(), { av: ak, q1: q1, q2: q2, q3: q3, q4: q4, q5: q5, on: pvOn() });
+        document.body.classList.remove('restrict-pivot');
     };
 
     (async function () {

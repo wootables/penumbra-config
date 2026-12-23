@@ -31,13 +31,13 @@ EXPECT = {
     'shot': ['P-shot-file', 'P-shot-pill', 'P-shot-notext'],
     'named': ['P-named'], 'jpeg': ['P-jpeg'],
     'mixed': ['P-mixed-text', 'P-mixed-nofile'],
-    'text': ['P-text'], 'big': ['P-big'], 'svg': ['P-svg'], 'edit': ['P-edit'],
+    'text': ['P-text'], 'big': ['P-over25', 'P-big'], 'svg': ['P-svg'], 'edit': ['P-edit'],
     'pop': ['C-pop-tall', 'C-pop-wide'],
 }
 SRV_EXPECT = []   # no server half: the upload path is the Attach button's own
 # The build before the change: an image paste did nothing (text only), the preview was 340 px.
 # Green on it: plain text and text-beside-an-image paste as text (nothing changes there).
-CONTROL_RED = ['P-shot-file', 'P-shot-pill', 'P-named', 'P-jpeg', 'P-big', 'P-svg', 'P-edit', 'C-pop-tall', 'C-pop-wide']
+CONTROL_RED = ['P-shot-file', 'P-shot-pill', 'P-named', 'P-jpeg', 'P-over25', 'P-big', 'P-svg', 'P-edit', 'C-pop-tall', 'C-pop-wide']
 
 args = sys.argv[1:]
 def opt(name, default=None):

@@ -1,7 +1,8 @@
 # fhealth (2026-12-21): each mutant breaks one rule of the Health page's File storage card - the store's figures (in use,
 # versions, deleted, the notes' own copies and those not moved, the last 7 days, the reports with the most, the words-read
 # states), the uploads waiting (the 15 minutes, swept only when asked, a held one left, a dropped one gone, a piece with no
-# meta), the backup's file store (its names, its cache), Oracle's own count (both parts, asked again a day / an hour later),
+# meta), the backup's file store (its names, its cache), the room inside Oracle (the account that owns the tables, the files'
+# tablespace, the account's limit, the store's own size, kept 10 minutes / a failure an hour, the card's words for it),
 # the nightly totals (the days kept, pruned, none without a store), the growth that warns (past, not at; 0 never; the
 # default), the card (its titles escaped, opened when it warns, the month labels), the chip, the Health page's use of it
 # (admins only, swept only on the page, the warning's card, never part of ok) and the clean-up job's nightly write (after
@@ -66,18 +67,53 @@ M = [
  ('bk-total-no-parent', FHL, "            if ($t === false || $t === null) $t = @disk_total_space(dirname($dir));", "            if (false) $t = @disk_total_space(dirname($dir));"),
  ('bk-card-night-unsaid', FHL, "(!empty($bk['night']) ? ' &middot; as the nightly clean-up job counted it, '", "(false ? ' &middot; as the nightly clean-up job counted it, '"),
  ('daily-bk-night-again', FHL, "$bkWalked = $bk['error'] === null && $bk['night'] === null;", "$bkWalked = $bk['error'] === null;"),
+ # the figures the card is made from hold no one's name
+ ('up-who-kept', FHL, "            $out['count']++;\n", "            $out['count']++; $out['who'][] = $m['user'];\n"),
+ # (bksmall) where the files too small for it are, at the backup library's own size
+ ('bk-small-lost', FHL, "        if (function_exists('db_backup_blob_min')) $out['small'] = (int)db_backup_blob_min();\n", ""),
+ ('bk-card-small-unsaid', FHL, "(!empty($bk['small']) ? '; files under '", "(false ? '; files under '"),
+ ('bk-card-small-always', FHL, "(!empty($bk['small']) ? '; files under '", "(true ? '; files under '"),
+ ('bk-card-small-fixed', FHL, "'; files under ' . pnb_h($sz($bk['small'])) . ' are", "'; files under 16 KB are"),
  ('bk-cache-off', FHL, "&& $now - (int)$k['at'] < 900) {", "&& $now - (int)$k['at'] < 0) {"),
  ('bk-cache-any-dir', FHL, "isset($k['at'], $k['dir'], $k['files'], $k['bytes']) && $k['dir'] === $dir &&", "isset($k['at'], $k['dir'], $k['files'], $k['bytes']) &&"),
  ('bk-upper-names', FHL, r"if (!preg_match('/^[0-9a-f]{64}\.bin$/D', (string)$fn)) continue;", r"if (!preg_match('/^[0-9a-f]{64}\.bin$/Di', (string)$fn)) continue;"),
  ('bk-any-folder', FHL, "if (!preg_match('/^[0-9a-f]{2}$/D', (string)$sub)) continue;", "if ($sub === '.' || $sub === '..') continue;"),
- # Oracle's own count
- # (bigdir) a refusal - of either part - leaves no PHP warning in the log
- ('or-warn-loud-1', FHL, "$f = @pnb_fh_q(", "$f = pnb_fh_q("),
- ('or-warn-loud-2', FHL, "$j = @pnb_fh_q(", "$j = pnb_fh_q("),
- ('or-refused-1h', FHL, "(empty($c['allowed']) && $age < 86400)", "(empty($c['allowed']) && $age < 3600)"),
- ('or-allowed-24h', FHL, "(!empty($c['allowed']) && $age < 3600)", "(!empty($c['allowed']) && $age < 86400)"),
- ('or-no-copies-index', FHL, "\" OR s.SEGMENT_NAME IN (SELECT l.INDEX_NAME FROM DBA_LOBS l WHERE l.OWNER = \" . $own . \" AND l.TABLE_NAME = 'PENUMBRA_JOURNAL' AND l.COLUMN_NAME = 'ATTACH_DATA'))\"", "\")\""),
- ('or-no-files-lob', FHL, "\" OR s.SEGMENT_NAME IN (SELECT l.SEGMENT_NAME FROM DBA_LOBS l WHERE l.OWNER = \" . $own . \" AND l.TABLE_NAME = 'PENUMBRA_FILES')\"", "\"\""),
+ # (orafree) the room inside Oracle: whose account, which tablespace, the limit, the store's own size, how long it is kept
+ ('or-app-account', FHL, "return @queryViaOci8On($w->pnbOciHandle(), $sql, array(), PNB_FH_CALL_MS);", "return @pnb_fh_q($sql);"),
+ ('or-no-time-limit', FHL, "$sql, array(), PNB_FH_CALL_MS); };", "$sql, array()); };"),
+ ('or-warn-loud', FHL, "return @queryViaOci8On(", "return queryViaOci8On("),
+ ('or-any-tablespace', FHL, " WHERE f.TABLESPACE_NAME = l.TABLESPACE_NAME) AS FREE_BYTES", ") AS FREE_BYTES"),
+ ('or-any-column', FHL, "WHERE l.TABLE_NAME = 'PENUMBRA_FILES' AND l.COLUMN_NAME = 'FILE_DATA'\"", "WHERE l.TABLE_NAME = 'PENUMBRA_FILES'\""),
+ ('or-any-table', FHL, "WHERE l.TABLE_NAME = 'PENUMBRA_FILES' AND l.COLUMN_NAME = 'FILE_DATA'\"", "\""),
+ ('or-limit-any-ts', FHL, "WHERE q.TABLESPACE_NAME = l.TABLESPACE_NAME AND q.MAX_BYTES >= 0", "WHERE q.MAX_BYTES >= 0"),
+ ('or-no-limit-is-one', FHL, " AND q.MAX_BYTES >= 0) AS LIMIT_BYTES", ") AS LIMIT_BYTES"),
+ ('or-limit-dropped', FHL, "if ($r[0]['LIMIT_BYTES'] !== null) $o['limit_bytes']", "if (false) $o['limit_bytes']"),
+ ('or-limit-null-is-0', FHL, "if ($r[0]['LIMIT_BYTES'] !== null) $o['limit_bytes']", "if (true) $o['limit_bytes']"),
+ ('or-limit-negative', FHL, "max(0, (int)$r[0]['LIMIT_BYTES'])", "(int)$r[0]['LIMIT_BYTES']"),
+ ('or-full-is-unknown', FHL, "$o['free_bytes'] = (int)$r[0]['FREE_BYTES'];", "$o['free_bytes'] = $r[0]['FREE_BYTES'];"),
+ ('or-no-account-asked', FHL, "            if (!$w) throw new Exception('no account that owns the tables is set up');\n", ""),
+ ('or-not-owner-passes', FHL, "            if (!$r) throw new Exception('the account asked does not own PENUMBRA_FILES');\n", ""),
+ ('or-count-spoils-free', FHL, "            $o['allowed'] = true;\n", ""),
+ ('or-no-files-table', FHL, "WHERE s.SEGMENT_NAME = 'PENUMBRA_FILES'\"", "WHERE 1 = 0\""),
+ ('or-no-files-lob', FHL, "\" OR s.SEGMENT_NAME IN (SELECT l.SEGMENT_NAME FROM USER_LOBS l WHERE l.TABLE_NAME = 'PENUMBRA_FILES')\"", "\"\""),
+ ('or-no-files-index', FHL, "\" OR s.SEGMENT_NAME IN (SELECT l.INDEX_NAME FROM USER_LOBS l WHERE l.TABLE_NAME = 'PENUMBRA_FILES')\"", "\"\""),
+ ('or-why-long', FHL, "$mm) ? $mm[0] :", "$mm) ? $e->getMessage() :"),
+ ('or-kept-an-hour', FHL, "? 600 : 3600)", "? 3600 : 3600)"),
+ ('or-failure-10-min', FHL, "? 600 : 3600)", "? 600 : 600)"),
+ ('or-failure-a-day', FHL, "? 600 : 3600)", "? 600 : 86400)"),
+ ('or-never-kept', FHL, "        if ($path !== null) pnb_fh_write_json($path, $o);\n", ""),
+ # (orafree) ...and the card's words for it
+ ('orc-in-gb', FHL, "return $n < 10737418240 ?", "return $n < 1073741824 ?"),
+ ('orc-mb-at-10', FHL, "return $n < 10737418240 ?", "return $n <= 10737418240 ?"),
+ ('orc-sum-no-free', FHL, "(!empty($or['allowed']) ? ' &middot; ' . pnb_h(pnb_fh_mb(", "(false ? ' &middot; ' . pnb_h(pnb_fh_mb("),
+ ('orc-sum-when-failed', FHL, "(!empty($or['allowed']) ? ' &middot; ' . pnb_h(pnb_fh_mb(", "($or ? ' &middot; ' . pnb_h(pnb_fh_mb("),
+ ('orc-sum-no-limit', FHL, "pnb_fh_mb($limited ? $or['limit_bytes'] : $or['free_bytes'])", "pnb_fh_mb($or['free_bytes'])"),
+ ('orc-limit-always', FHL, "isset($or['limit_bytes']) && $or['limit_bytes'] < $or['free_bytes'];", "isset($or['limit_bytes']);"),
+ ('orc-limit-at-equal', FHL, "$or['limit_bytes'] < $or['free_bytes'];", "$or['limit_bytes'] <= $or['free_bytes'];"),
+ ('orc-ts-raw', FHL, "</b> free in ' . pnb_h($or['ts']) .", "</b> free in ' . $or['ts'] ."),
+ ('orc-why-raw', FHL, "'could not be read (' . pnb_h($or['why'])", "'could not be read (' . $or['why']"),
+ ('orc-count-unknown', FHL, "($or['files_bytes'] !== null ? ' &middot; the store already holds '", "(true ? ' &middot; the store already holds '"),
+ ('orc-asked-in-a-day', FHL, "pnb_ago(-max(60, 3600 - $age))", "pnb_ago(-max(60, 86400 - $age))"),
  # the nightly totals
  ('day-keep-whole', FHL, "((int)$set['daily_keep_days'] - 1)", "(int)$set['daily_keep_days']"),
  ('day-no-prune', FHL, "        foreach (array_keys($days) as $k) { if (strcmp($k, $cut) < 0) unset($days[$k]); }\n", ""),
