@@ -18,7 +18,7 @@ $.ajax = function (o) {
     var d = $.Deferred();
     setTimeout(function () {
         var r = T.reply ? T.reply(rec) : { ok: { status: 'success' } };
-        if (r.fail !== undefined) d.reject({ status: r.fail, responseJSON: r.json || null, responseText: JSON.stringify(r.json || {}) });
+        if (r.fail !== undefined) d.reject({ status: r.fail, statusText: r.st || 'error', responseJSON: r.json || null, responseText: JSON.stringify(r.json || {}) }, r.st || 'error');
         else d.resolve(r.ok);
     }, T.delay ? T.delay(rec) : 1);
     var p = d.promise();
@@ -35,6 +35,7 @@ function listText() { return $('#jfLiveList').text(); }
 function line() { var $l = $('#jfTextLine'); return $l.prop('hidden') ? null : $l.text(); }
 function said() { return $('#jfAnnounce').text(); }
 function paint() { renderFilesTab(); }
+function NOT_INSIDE(q) { return 'No file\u2019s name or note matches \u201c' + q + '\u201d. The words inside the files were not searched.'; }   // (2026-12-23, fsweep) no answer: never "No files match"
 function typeIn(v) { var el = $('#jfFilter')[0]; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
 // Six notes with files (one stored before the file store: no file ID); text.st as given (a file read whole: not in it)
 function tbase(st, noText) {
@@ -201,9 +202,9 @@ function runSearch() {
         ok('S-inside', $in.length === 1 && $in.find('.jf-inside-lbl').text() === 'Inside the file:' && $in.find('mark.jf-hit').length === 2
             && $in.find('mark.jf-hit').eq(0).text() === 'quick' && $in.find('mark.jf-hit').eq(1).text() === 'fox', $in.html());
         ok('S-inside-escaped', $in.text() === 'Inside the file: \u2026the quick brown <b>fox\u2026' && !$in.find('b').length, $in.text());
-        ok('S-said', said() === '1 file match.', said());
+        ok('S-said', said() === '1 file matches.', said());
         ok('S-st-taken', _filesInfo.text.st['204'] === 'l' && _filesInfo.text.st['205'] === 'n', JSON.stringify(_filesInfo.text.st));
-        ok('S-line-why', line() === 'Not searched inside: 1 with no words in it to search (a scan or a picture), 1 locked with a password.', line());
+        ok('S-line-why', line() === 'Not searched inside: 1 with no words to search (a scan, say), 1 locked with a password.', line());
         // new words: the last answer is not theirs - nothing of it shown while they are looked for
         typeIn('zebra yak');
         return wait(200);
@@ -215,17 +216,17 @@ function runSearch() {
         typeIn('board quick');
         return wait(700);
     }).then(function () {
-        ok('S-name-and-inside', ids() === '1' && said() === '1 file match.', ids() + ' / ' + said());
+        ok('S-name-and-inside', ids() === '1' && said() === '1 file matches.', ids() + ' / ' + said());
         ok('S-inside-only-one', item(1).find('mark.jf-hit').text() === 'quick', item(1).find('.jf-inside').text());
         // the same words again (a space typed): the answer kept, nothing asked, the count said at once
         var n = T.ajax.length;
         typeIn('board quick ');
         return wait(200).then(function () {
-            ok('S-kept-said', said() === '1 file match.' && ids() === '1', said());
+            ok('S-kept-said', said() === '1 file matches.' && ids() === '1', said());
             return wait(500);
         }).then(function () { ok('S-kept-not-asked', T.ajax.length === n, sentText()); });
     }).then(function () {
-        // the filter's own words: accents and a phrase's quotes off; one letter is not looked for inside
+        // the filter's own words: accents and a phrase's quotes off; one letter is a word of its own
         typeIn('CAFE');
         return wait(200);
     }).then(function () {
@@ -247,10 +248,15 @@ function runSearch() {
         var n = T.ajax.length;
         typeIn('q');
         return wait(700).then(function () {
-            ok('S-one-letter', T.ajax.length === n && said() === '0 files match.' && line() === null, sentText() + ' / ' + said() + ' / ' + line());
+            var b = body(T.ajax[T.ajax.length - 1]);   // (2026-12-23, fsweep) a letter is a word of its own: asked too
+            ok('S-one-letter', T.ajax.length === n + 1 && b.q === 'q' && said() === '0 files match.' && line() === null, sentText() + ' / ' + said() + ' / ' + line());
             typeIn(' " q " ');
             return wait(700);
-        }).then(function () { ok('S-one-letter-quoted', T.ajax.length === n, sentText()); });
+        }).then(function () { ok('S-one-letter-quoted', T.ajax.length === n + 2 && body(T.ajax[n + 1]).q === '" q "', sentText()); });
+    }).then(function () {
+        var n = T.ajax.length;
+        typeIn('""');   // (2026-12-23, fsweep) quotes with nothing in them are no word: not asked, all files listed
+        return wait(700).then(function () { ok('FS-quotes-alone-not-asked', T.ajax.length === n && line() === null && ids() === '6,5,4,3,2,1', sentText() + ' / ' + ids() + ' / ' + line()); });
     }).then(function () {
         typeIn('zebra cat ');
         return wait(700);
@@ -272,8 +278,8 @@ function runAnswers() {
         'abd': { ok: { status: 'success', terms: ['abd'], hits: { '204': { t: [0], s: [['abd', 1]] } }, st: { '201': 'c', '202': 'f', '203': 's' }, more: false } },
         'zzz top': { ok: { status: 'error', message: 'Searching is <off>.' } },
         'zzz fail': { fail: 500, json: { status: 'error', message: 'Server said no.' } },
-        'zzz gone': { fail: 0 },
-        'many': { ok: { status: 'success', terms: ['many'], hits: { '201': { t: [0], s: [['many', 1]] }, '204': { t: [0], s: [['many', 1]] } }, st: { '201': 'c', '202': 'f', '203': 's' }, more: true } }
+        'zzz gone': { fail: 0, st: 'abort' },   // stopped on purpose; no answer at all is FS-no-answer
+        'many': { ok: { status: 'success', terms: ['many'], hits: { '201': { t: [0], s: [['many', 1]] }, '204': { t: [0] } }, st: { '201': 'c', '202': 'f', '203': 's' }, more: true } }
     };
     T.reply = searchReply(A);
     T.delay = function (rec) { var b = body(rec); return (b && b.q === 'abc') ? 600 : 1; };
@@ -310,18 +316,18 @@ function runAnswers() {
             }).then(function () { ok('A-found-not-asked-again', ids() === '4' && sent('files_search').length === n + 1, sentText()); });
         });
     }).then(function () {
-        ok('A-line-states', line() === 'Not searched inside: 1 that could not be read, 1 of a kind not read. Of one very long file, the first million characters are searched.', line());
+        ok('A-line-states', line() === 'Not searched inside: 1 that could not be read, 1 of a kind not read (a picture, say). Of one file only the first part could be searched: it is very long, or could not be read to the end.', line());
         T.delay = null;
         typeIn('zzz top');
         return wait(700);
     }).then(function () {
-        ok('A-error-line', line() === 'Searching is <off>.' && !$('#jfTextLine b, #jfTextLine off').length, line());
-        ok('A-error-names', listText() === 'No files match \u201czzz top\u201d.', listText());
+        ok('A-error-line', line() === 'Searching is <off>. Search again' && !$('#jfTextLine b, #jfTextLine off').length, line());
+        ok('A-error-names', listText() === NOT_INSIDE('zzz top'), listText());
         ok('A-error-said', said() === '0 files match. Searching is <off>.', said());
         typeIn('zzz fail');
         return wait(700);
     }).then(function () {
-        ok('A-fail-line', line() === 'Server said no.' && listText() === 'No files match \u201czzz fail\u201d.' && said() === '0 files match. Server said no.', line() + ' / ' + said());
+        ok('A-fail-line', line() === 'Server said no. Search again' && listText() === NOT_INSIDE('zzz fail') && said() === '0 files match. Server said no.', line() + ' / ' + said());
         // an error is asked again when the words are typed again
         var n = sent('files_search').length;
         typeIn('zzz fai'); typeIn('zzz fail');
@@ -330,11 +336,11 @@ function runAnswers() {
         typeIn('zzz gone');
         return wait(700);
     }).then(function () {
-        ok('A-aborted-quiet', line() !== null && line().indexOf('could not be searched') < 0 && listText() === 'No files match \u201czzz gone\u201d.', line());
+        ok('A-aborted-quiet', line() !== null && line().indexOf('could not be searched') < 0 && listText() === NOT_INSIDE('zzz gone'), line());
         typeIn('many');
         return wait(700);
     }).then(function () {
-        ok('A-more', ids() === '4,1' && /Inside the files, the newest 2 found are listed\.$/.test(line()), ids() + ' / ' + line());
+        ok('A-more', ids() === '4,1' && /A line of the text is shown for 1 of the 2 files that match inside\.$/.test(line()), ids() + ' / ' + line());
         // no file stored in the file store on the notes listed: nothing to look inside
         tbase({});
         notesCache = [withFile(note(1), 'old.txt', 10, 'text/plain', 0), withFile(note(2), 'older.txt', 10, 'text/plain', null)];
@@ -343,7 +349,7 @@ function runAnswers() {
         typeIn('older');
         return wait(700);
     }).then(function () {
-        ok('A-no-stored-files', !T.ajax.length && ids() === '2' && said() === '1 file match.' && line() === null, sentText() + ' / ' + said());
+        ok('A-no-stored-files', !T.ajax.length && ids() === '2' && said() === '1 file matches.' && line() === null, sentText() + ' / ' + said());
         typeIn('');
         return wait(700);
     }).then(function () {
@@ -448,7 +454,7 @@ function runReread() {
         ok('W-info-changed-asked-again', !_fl.tx && sent('files_search').length === 2 && _fl.tq === 'quick fox' && listText() === 'Looking for \u201cquick fox\u201d inside the files\u2026', sentText() + ' / ' + listText());
         return wait(400);
     }).then(function () {
-        ok('W-info-changed-found', _fl.tx && _fl.tx.q === 'quick fox' && ids() === '1' && item(1).find('.jf-inside').length === 1 && said() === '1 file match.', ids() + ' / ' + said());
+        ok('W-info-changed-found', _fl.tx && _fl.tx.q === 'quick fox' && ids() === '1' && item(1).find('.jf-inside').length === 1 && said() === '1 file matches.', ids() + ' / ' + said());
         typeIn('');
         return wait(1000);
     }).then(function () {
@@ -469,6 +475,121 @@ function runReread() {
         return wait(700);
     });
 }
+// ---- FS (2026-12-23, fsweep): the filter's words by the server's own rule, a file's kind in plain words, no answer at all, a file new on the list
+// [typed, the terms, the ones past the twelfth]: made with penumbra_filetext.php pnbft_terms (a change there changes these)
+var FS_TERMS = [
+        ["Exhibit B", ["exhibit", "b"], []],
+        ["Phase 2, Part C", ["phase", "2", "part", "c"], []],
+        ["C++ code", ["c++", "code"], []],
+        ["5% of (b) #5 $5", ["5%", "of", "b", "#5", "$5"], []],
+        ["budget - 2026", ["budget", "2026"], []],
+        ["&", ["&"], []],
+        ["- -", ["-"], []],
+        ["R & D", ["r", "d"], []],
+        ["\"Exhibit C\" b, 2026 2026", ["exhibit c", "b", "2026"], []],
+        ["\"\"", [], []],
+        ["\u201cbrown fox\u201d ran", ["brown fox", "ran"], []],
+        ["\"open quote runs on", ["open quote runs on"], []],
+        ["one\"two three\"four", ["one", "two three", "four"], []],
+        ["J\u00f8rgensen budget, 2026", ["jorgensen", "budget", "2026"], []],
+        [".pdf", ["pdf"], []],
+        ["b's", ["b's"], []],
+        ["[1]", ["1"], []],
+        ["a\u00a0b", ["a", "b"], []],
+        ["\"  spaced   phrase \"", ["spaced phrase"], []],
+        ["\u20ac5", ["\u20ac5"], []],
+        ["w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14, (w15) W1", ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12"], ["w13", "w14", "w15"]]
+];
+function fsInfo() { _filesInfo = $.extend(true, {}, _filesInfo); }   // the list read again
+function runFsweep() {
+    window.penumbraFold = function (t) { return String(t).toLowerCase().replace(/\u00f8/g, 'o').replace(/\u00e9/g, 'e'); };   // main.js's, as far as these need it
+    var bad = FS_TERMS.filter(function (v) { var t = flTerms(v[0]); return JSON.stringify([t.terms, t.left]) !== JSON.stringify([v[1], v[2]]); });
+    ok('FS-terms-as-the-server', !bad.length, bad.map(function (v) { return v[0] + ' -> ' + JSON.stringify(flTerms(v[0])); }).join(' | '));
+    var In = function (t, h) { return flTermIn(t)(flFold(h)); };
+    ok('FS-one-letter-is-a-word', In('b', 'exhibit b.pdf') && !In('b', 'badge budget') && In('exhibit b', 'an Exhibit B, signed') && !In('exhibit b', 'exhibit budget') && !In('5%', '15% off') && In('c++', 'c++ code') && In('budget', 'budgets'), '');
+    ok('FS-fold-by-the-app', flFold('J\u00d8RGENSEN Caf\u00e9') === 'jorgensen cafe', flFold('J\u00d8RGENSEN Caf\u00e9'));
+    tbase({});
+    notesCache = notesCache.concat([
+        withFile(note(11, { NOTE_TEXT: 'signed\ncopy' }), 'exhibit b.pdf', 10, 'application/pdf', 211), withFile(note(12, { NOTE_TEXT: 'x' }), 'exhibit budget 2026.pdf', 10, 'application/pdf', 212),
+        withFile(note(13, { NOTE_TEXT: 'x' }), 'S\u00f8ren.xlsx', 10, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 213), withFile(note(14, { NOTE_TEXT: 'x' }), 'deck.pptx', 10, 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 214),
+        withFile(note(15, { NOTE_TEXT: 'x' }), 'site.jpg', 10, 'image/jpeg', 215)]);
+    var kinds = {}, found = function (q) { _fl.q = q; var r = flFilter(flSorted()).map(function (x) { return +x.id; }).sort(function (a, b) { return a - b; }).join(','); _fl.q = ''; return r; };
+    ['application', 'document', 'office', 'openxmlformats', 'form', 'pdf', 'word', 'excel', 'powerpoint', 'picture', 'image', 'spreadsheet'].forEach(function (q) { kinds[q] = found(q); });
+    ok('FS-kind-never-the-raw-type', kinds.application === '' && kinds.document === '' && kinds.office === '' && kinds.openxmlformats === '' && kinds.form === '', JSON.stringify(kinds));
+    ok('FS-kind-in-plain-words', kinds.pdf === '1,2,5,11,12' && kinds.word === '3' && kinds.excel === '13' && kinds.powerpoint === '14' && kinds.picture === '15' && kinds.image === '15' && kinds.spreadsheet === '13', JSON.stringify(kinds));
+    ok('FS-names-by-the-rule', found('exhibit b') === '11' && found('"exhibit b"') === '11' && found('budget, 2026') === '12' && found('(budget)') === '12' && found('soren') === '13' && found('"signed copy"') === '11' && found('budget - 2026') === '12',
+        [found('exhibit b'), found('"exhibit b"'), found('budget, 2026'), found('(budget)'), found('soren'), found('"signed copy"'), found('budget - 2026')].join(' / '));
+    // no answer at all (status 0, not stopped on purpose): said, asked again with its button
+    var dead = true;
+    T.reply = function (rec) { var b = body(rec); return dead ? { fail: 0 } : { ok: { status: 'success', terms: ['zebra'], more: false, st: {}, hits: { '201': { t: [0], s: [['zebra', 1]] } } } }; };
+    paint();
+    typeIn('zebra');
+    return wait(700).then(function () {
+        ok('FS-no-answer', /^The words inside the files could not be searched\./.test(line() || '') && listText() === NOT_INSIDE('zebra') && /could not be searched/.test(said()) && $('#jfTextLine .jf-again').length === 1, line() + ' / ' + listText() + ' / ' + said());
+        dead = false;
+        var n = sent('files_search').length;
+        $('#jfTextLine .jf-again')[0].focus();
+        $('#jfTextLine .jf-again').trigger('click');
+        return wait(50).then(function () { ok('FS-search-again', sent('files_search').length === n + 1 && ids() === '1' && line() === null && said() === '1 file matches.' && document.activeElement === $('#jfFilter')[0], ids() + ' / ' + line() + ' / ' + said()); });
+    }).then(function () {
+        // a file that comes into the list (restored, somebody else's, read already): looked inside too, what was found staying meanwhile
+        var n = sent('files_search').length;
+        fsInfo(); loadFilesTab();
+        ok('FS-same-files-not-asked', sent('files_search').length === n, 'the list read again with the same files: ' + sentText());
+        notesCache = notesCache.concat([withFile(note(20, { NOTE_TEXT: 'back' }), 'restored.pdf', 10, 'application/pdf', 220)]);
+        fsInfo();
+        T.reply = function () { return { ok: { status: 'success', terms: ['zebra'], more: false, st: {}, hits: { '201': { t: [0], s: [['zebra', 1]] }, '220': { t: [0], s: [['zebra', 1]] } } } }; };
+        T.delay = function () { return 100; };
+        loadFilesTab();
+        ok('FS-new-file-asked', sent('files_search').length === n + 1 && ids() === '1', 'what was found stays: ' + ids() + ' / ' + sentText());
+        return wait(200).then(function () { ok('FS-new-file-found', ids() === '20,1' || ids() === '1,20', ids()); T.delay = null; });
+    }).then(function () {
+        // stopped on purpose (other words typed, the page left): nothing is said
+        T.reply = function () { return { fail: 0, st: 'abort' }; };
+        typeIn('zebra stopped');
+        return wait(700);
+    }).then(function () {
+        ok('FS-stopped-on-purpose', line() === null && said() === '0 files match.' && listText() === NOT_INSIDE('zebra stopped'), line() + ' / ' + said() + ' / ' + listText());
+        // words past the twelfth: named, by the server's answer or the page's own count
+        T.reply = function () { return { ok: { status: 'success', terms: ['w1'], hits: {}, st: {}, more: false, dropped: ['m<b>13', 'm14'] } }; };
+        typeIn('w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 m13 m14');
+        return wait(700);
+    }).then(function () {
+        ok('FS-dropped-named', line() === 'Only the first 12 words are looked for, not \u201cm<b>13\u201d, \u201cm14\u201d.', line());
+        tbase(null, true);
+        paint();
+        typeIn('w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 m13 m14 m15 m16 m17 m18 m19');
+        return wait(700);
+    }).then(function () {
+        ok('FS-dropped-without-the-server', !T.ajax.length && line() === 'Only the first 12 words are looked for, not \u201cm13\u201d, \u201cm14\u201d, \u201cm15\u201d, \u201cm16\u201d, \u201cm17\u201d and 2 more.', line());
+        // files read in part only: said of many too
+        tbase({ '201': 'c', '202': 'c' });
+        T.reply = function () { return { ok: { status: 'success', terms: ['zz'], hits: {}, st: { '201': 'c', '202': 'c' }, more: false } }; };
+        paint();
+        typeIn('zz');
+        return wait(700);
+    }).then(function () {
+        ok('FS-read-in-part', line() === 'Of 2 files only the first part could be searched: they are very long, or could not be read to the end.', line());
+        // the same words with a file's own hold form open and typed in, words read in the background: the form, its text and the caret stay
+        tbase({ '201': 'u' });
+        T.admin = true; _filesInfo.hold = { report: null, files: 6, held: 0, deleted: 0 }; _filesInfo.held = {};
+        T.reply = function (rec) { var b = body(rec); return b.action === 'files_text_read' ? { ok: { status: 'success', read: 1, st: { '201': '' }, left: [] } } : { ok: { status: 'success', terms: ['badge'], hits: {}, st: {}, more: false } }; };
+        T.delay = function (rec) { return body(rec).action === 'files_text_read' ? 900 : 1; };
+        paint();
+        typeIn('badge');
+        return wait(600);
+    }).then(function () {
+        item(2).find('.jf-file-hold').trigger('click');
+        var el = item(2).find('.jf-file-reason')[0];
+        el.value = 'Records request'; el.dispatchEvent(new Event('input', { bubbles: true })); el.setSelectionRange(3, 5);
+        var n = sent('files_search').length;
+        return wait(600).then(function () {
+            var now = item(2).find('.jf-file-reason')[0];
+            ok('FS-hold-form-over-a-search', sent('files_search').length === n + 1 && now && now !== el && now.value === 'Records request' && document.activeElement === now && now.selectionStart === 3 && now.selectionEnd === 5,
+                (now ? now.value + ' ' + now.selectionStart + '-' + now.selectionEnd : 'gone') + ' / ' + sentText());
+        });
+    }).then(function () { T.delay = null; T.admin = false; delete window.penumbraFold; typeIn(''); return wait(700); });
+}
 function finish() {
     var el = document.getElementById('out');
     el.textContent = OUT.join('\n') + '\nTOTAL pass=' + NPASS + ' fail=' + NFAIL;
@@ -476,5 +597,5 @@ function finish() {
 window.addEventListener('error', function (e) { ok('E-page-error', false, e.message + ' @' + e.lineno); });
 window.addEventListener('unhandledrejection', function (e) { ok('E-unhandled', false, String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
 wireFilesTab(); wireFilesLive(); wireFilesDoc();
-runOff().then(runRead).then(runSearch).then(runAnswers).then(runReread)
+(window.FS_ONLY ? runFsweep() : runOff().then(runRead).then(runSearch).then(runAnswers).then(runReread).then(runFsweep))
     .catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);

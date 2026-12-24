@@ -5576,8 +5576,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "        if ($scope === 'row') {\n            $hold = journalFilingHold($report);\n",
-    "        if ($scope === 'row') {\n            $hold = null;\n"
+    "            $hold = journalFilingHold($report);\n            if ($hold !== null) { echo json_encode(array('status' => 'error', 'message' => $hold)); exit; }\n        }\n",
+    "            $hold = null;\n            if ($hold !== null) { echo json_encode(array('status' => 'error', 'message' => $hold)); exit; }\n        }\n"
    ]
   ],
   "must": [
@@ -5608,8 +5608,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "        $changed = (int)oci_num_rows($stmt) > 0;\n        oci_commit($oci);\n",
-    "        $changed = (int)oci_num_rows($stmt) > 0;\n"
+    "        $changed = (int)oci_num_rows($stmt) > 0;\n",
+    "        $changed = (int)oci_num_rows($stmt) > 0;\n        if (false)\n"
    ]
   ],
   "must": [

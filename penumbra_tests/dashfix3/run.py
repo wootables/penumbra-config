@@ -8,6 +8,7 @@ Exit code 1 when anything failed. The second half (dashboard.php's two failed re
 """
 import re
 import argparse, html, os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 from concurrent.futures import ThreadPoolExecutor
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +17,7 @@ SCEN = ['addr', 'nodata', 'agg', 'cols', 'ctl', 'apply', 'apply2', 'pills']
 ap = argparse.ArgumentParser(); ap.add_argument('--app', default=LIVE); ap.add_argument('--only', default='')
 a = ap.parse_args()
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-w = tempfile.mkdtemp(prefix='pnbd3_')
+w = pnbserve.watch(tempfile.mkdtemp(prefix='pnbd3_'))
 def src(rel):
     p = os.path.join(a.app, rel)
     return p if os.path.exists(p) else os.path.join(LIVE, rel)
@@ -33,7 +34,7 @@ def one(sc):
         p = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--user-data-dir=' + prof,
                               '--virtual-time-budget=60000', '--window-size=1400,1000', '--dump-dom', url], stdout=fh, stderr=subprocess.DEVNULL)
         try: p.wait(90)
-        except subprocess.TimeoutExpired: p.kill()
+        except subprocess.TimeoutExpired: pnbserve.end(prof)
     m = re.search(r'RESULT(?:&gt;|>){2}(.*?)(?:&lt;|<){2}FIN', open(out, encoding='utf-8', errors='replace').read(), re.S)
     return sc, (html.unescape(m.group(1)).split(' ;; ') if m else ['FAIL ' + sc + ' gave no result'])
 todo = [s for s in SCEN if not a.only or s in a.only.split(',')]
@@ -67,5 +68,5 @@ if not a.only or 'server' in a.only.split(','):
     print('%-10s %d pass, %d fail' % ('server', len(srv) - len(f), len(f)))
     for r in f: print('   ' + r)
 print('TOTAL %d pass, %d fail   (%s)' % (good, bad, a.app))
-shutil.rmtree(w, ignore_errors=True)
+pnbserve.end(w)
 sys.exit(1 if bad else 0)

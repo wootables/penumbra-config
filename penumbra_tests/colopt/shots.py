@@ -2,6 +2,7 @@
 # for review before a deploy. py -3 shots.py --stage DIR --out DIR
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.argv += []
 args = sys.argv[1:]
@@ -24,7 +25,7 @@ hook_src = src[src.index('def hook(src):'):src.index('def mutate(texts, name):')
 ns = {}
 exec(hook_src, ns)
 hook = ns['hook']
-stage = tempfile.mkdtemp(prefix='pnb_cos_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_cos_'))
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in ('density.css', 'penumbra_colwidths.css'): shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 shutil.copyfile(os.path.join(APP, 'js', 'penumbra_colwidths.js'), os.path.join(stage, 'penumbra_colwidths.js'))
@@ -48,7 +49,7 @@ for f, d in (('penumbra_colfmt.js', 'js'), ('penumbra_calc.js', 'js'), ('main.cs
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1280,860', '--force-device-scale-factor=1',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -72,7 +73,7 @@ def shot(query, name, clip=None):
         call('Emulation.setDeviceMetricsOverride', {'width': 1280, 'height': 860, 'deviceScaleFactor': 1, 'mobile': False})
         # (2026-10-20 b) 'page:FILE' - a plain page of the stage dir (the email), ready once loaded
         plain = query.startswith('page:')
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s' % (hp, query[5:]) if plain else 'http://127.0.0.1:%d/harness.html?%s' % (hp, query)})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/%s' % (hp, query[5:]) if plain else 'http://127.0.0.1:%d/harness.html?%s' % (hp, query))
         t0 = time.time()
         while time.time() - t0 < 120:
             time.sleep(0.25)
@@ -138,4 +139,4 @@ try:
     shot('scn=shotpivot', 'colopt_e_pivot.png', 'pop')
     # (colopt d) was the same popovers at 328px, + a full page; (colopt c) full pages
 finally:
-    edge.kill(); srv.kill(); time.sleep(1); shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)

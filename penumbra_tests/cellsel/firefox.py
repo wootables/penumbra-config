@@ -1,9 +1,10 @@
 # cellsel in FIREFOX (2026-12-17, hssweep): the suite's own scenarios, headless, over a stdlib-like BiDi client, on the NEWEST
-# %TEMP%\pnb_cs_* stage: run run.py (any scenario) first. Firefox is what real_input.py and run.py (both Edge) cannot show.
+# %TEMP%\pnb_cs_* stage: run run.py --keep (any scenario) first. Firefox is what real_input.py and run.py (both Edge) cannot show.
 #   py -3 firefox.py [scn,scn]   -> one line a scenario with its false checks; RESULT GREEN when only KNOWN ones are
 # The stage is copied, its driver given a ClipboardEvent that carries the data (Firefox leaves a scripted one's out).
 # KNOWN: a headless Firefox takes no focus (document.hasFocus() is false), so nothing that needs a focus event can be seen.
 import glob, json, os, re, shutil, socket, subprocess, sys, tempfile, time, websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 KNOWN = {'keys': {'tabInto'}, 'gkeys': {'gTabInto'}, 'pdrill': {'drillTabInto'}}
 PROBES = {'gprobe', 'gnprobe', 'pprobe', 'pfprobe'}
 SHIM = ("window.ClipboardEvent = function (type, o) { var e = new Event(type, { bubbles: !!(o && o.bubbles), cancelable: !!(o && o.cancelable) }); "
@@ -24,7 +25,7 @@ open(os.path.join(prof, 'user.js'), 'w').write('user_pref("browser.shell.checkDe
 def fp():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = fp(), fp()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', site], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, site)
 ff = subprocess.Popen([FF, '--headless', '--no-remote', '--new-instance', '--profile', prof, '--remote-debugging-port', str(dp), '--width', '1500', '--height', '900', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 ws, n, good, bad = None, [0], 0, []
 def call(method, p=None):

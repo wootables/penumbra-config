@@ -88,10 +88,11 @@ M = {
     # round 4: the journal panel keeps its old question
     'panelplain': ('journal', [('                ? P.journalDeleteQuestion(notesCache, noteId)\n', "                ? 'Delete this journal note? This cannot be undone (a copy is kept in the audit log).'\n")], None),
     # round 4: the panel's status ignores the server's count
-    'panelstatus': ('journal', [("            status(esc(resp.message || 'Note deleted.'), 'success');", "            status('Note deleted.', 'success');")], None),
+    'panelstatus': ('journal', [("            sayLate(esc(resp.message || 'Note deleted.'), 'success', rid);", "            sayLate('Note deleted.', 'success', rid);")], None),
     # round 4: the server deletes the root alone again
     # (round 6) the replies read do not go with their root
-    'nocascade': ('manage', [("        foreach ($replies as $rp) { $del_ids[] = (int)$rp['ID']; }", '        foreach ($replies as $rp) { }')], None),
+    # (2026-12-23, fsweep) from the line's start: the delete lists them again, further in, when it read them again under the note's row
+    'nocascade': ('manage', [("\n        foreach ($replies as $rp) { $del_ids[] = (int)$rp['ID']; }", '\n        foreach ($replies as $rp) { }')], None),
     # round 4: the replies deleted with a thread leave no copy in the audit row
     'noauditreplies': ('manage', [("        if ($replies) $before['REPLIES'] = $replies;", '        // (no replies in the audit)')], None),
     # round 5: the band pass always strips - no band icons
@@ -236,7 +237,7 @@ M = {
     'nhontop': ('main', [('            if (!hit || !c.el.contains(hit)) return false;' + CR, '')], ['C-nested-escunder', 'C-nested-replydraft']),
     # a draft is kept while its post is in flight
     # (2026-12-01) re-anchored: the draft test is an `else if` now, after the (new) stash branch; the same postInFlight guard comes out of it
-    'nhinflight': ('main', [("                else if (!$_cp.data('postInFlight') && !$_cp.data('editId') && (", "                else if (!$_cp.data('editId') && (")], ['C-nested-draftpost']),
+    'nhinflight': ('main', [("                if (d.html === sent.html || (mf ? mf.getText() : inEl.textContent).trim() === sent.text) d.html = '';\n", "")], ['C-nested-draftpost']),
     # a reply draft comes back as a plain note
     'nhreply': ('main', [('                if (_draft.replyTo) setCardReply(', '                if (false) setCardReply(')], ['C-nested-replydraft']),
     # a moved card is clamped wholly inside the window again (no room to hang off-edge)

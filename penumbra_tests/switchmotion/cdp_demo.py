@@ -2,8 +2,9 @@
 # Headless Edge over CDP (NOT --dump-dom: real frames, real rAF, real compositor),
 # screencasting the page while a layout_switch position is clicked, for one build.
 #   py -3 cdp_demo.py <demo_dir> <out_dir> [rows] [position] [mode]
-import base64, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+import base64, json, os, subprocess, sys, tempfile, threading, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 demo_dir, out_dir = sys.argv[1], sys.argv[2]
@@ -12,7 +13,7 @@ pos = int(sys.argv[4]) if len(sys.argv) > 4 else 1
 kind = sys.argv[5] if len(sys.argv) > 5 else 'switch'     # switch | toggle
 port = 9400 + (os.getpid() % 400)
 os.makedirs(out_dir, exist_ok=True)
-prof = tempfile.mkdtemp(prefix='pnbcdp_')
+prof = pnbserve.watch(tempfile.mkdtemp(prefix='pnbcdp_'))
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 proc = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files',
@@ -129,10 +130,4 @@ try:
     json.dump({'info': info, 'final': final, 'frames': frames, 'rec': recs}, open(os.path.join(out_dir, 'run.json'), 'w'))
     print('frames', len(frames), 'rec', len(recs), 'final', json.dumps(final))
 finally:
-    try: proc.kill()
-    except Exception: pass
-    subprocess.run(['powershell', '-NoProfile', '-Command',
-                    "Get-CimInstance Win32_Process -Filter \"Name = 'msedge.exe'\" | Where-Object { $_.CommandLine -like '*%s*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" % os.path.basename(prof)],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(0.5)
-    shutil.rmtree(prof, ignore_errors=True)
+    pnbserve.end(prof)

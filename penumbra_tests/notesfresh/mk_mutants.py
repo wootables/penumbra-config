@@ -45,7 +45,8 @@ mut('p-onewhere', [('''                  WHERE " . journalRowNotesWhere() . " AN
                     '''                  WHERE REPORT_ID = :rid AND SCOPE = :sc AND ROW_KEY = :rk''', 'php')], ['S-where-uses', 'S-one-binds'], [])
 mut('p-vernull', [("            $ver = null;\n", "", 'php')], ['S-ver-safe'], [])
 mut('p-verkey', [("                SUM(ORA_HASH(ROW_KEY)) AS KH,\n", "", 'php')], ['S-ver-sql'], [])
-mut('p-vertext', [("                SUM(NVL(ORA_HASH(DBMS_LOB.SUBSTR(NOTE_TEXT, 1000, 1)), 0)) AS TH\n", "                0 AS TH\n", 'php')], ['S-ver-sql'], [])
+# (2026-12-23, fsweep) without the line's end: the notes' files are counted after it
+mut('p-vertext', [("                SUM(NVL(ORA_HASH(DBMS_LOB.SUBSTR(NOTE_TEXT, 1000, 1)), 0)) AS TH", "                0 AS TH", 'php')], ['S-ver-sql'], [])
 mut('p-nosent', [(",\n                               'ver' => $ver));", "));", 'php')], ['S-ver-sent'], [])
 mut('p-nvgate', [("""        if (!journalCallerCanReadJournal($report, $currentUserKey, $isAdmin)) {
             echo json_encode(array('status' => 'error', 'message' => 'The Report Journal is off for this report.'));

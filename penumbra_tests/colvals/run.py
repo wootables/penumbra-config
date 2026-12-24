@@ -31,6 +31,7 @@
 # =============================================================================
 import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ACROW = os.path.join(os.path.dirname(HERE), 'acrow')
@@ -143,7 +144,7 @@ true
 """
 
 def stage(js, css):
-    d = tempfile.mkdtemp(prefix='pnb_colvals_')
+    d = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_colvals_'))
     for f in ('jquery-3.7.1.min.js', 'jquery-ui.min.js'): shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(d, f))
     shutil.copyfile(os.path.join(APP, 'css', 'main.css'), os.path.join(d, 'main.css'))
     for f in ('harness.html', 'driver.js'): shutil.copyfile(os.path.join(ACROW, f), os.path.join(d, f))
@@ -260,8 +261,8 @@ def run_build(js, css, quiet=False):
     del R[:]
     d = stage(js, css)
     hp, dp = free_port(), free_port()
-    prof = tempfile.mkdtemp(prefix='pnbedge_colvals_')
-    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    prof = os.path.join(d, 'p')
+    srv = pnbserve.start(hp, d)
     edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                              '--disable-extensions', '--user-data-dir=' + prof, '--window-size=1366,900', '--force-device-scale-factor=1',
                              '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -284,11 +285,7 @@ def run_build(js, css, quiet=False):
     except Exception as e:
         rec('Z0', 'the suite ran', False, repr(e))
     finally:
-        for p in (edge, srv):
-            try: p.kill()
-            except Exception: pass
-        time.sleep(0.5)
-        shutil.rmtree(prof, ignore_errors=True); shutil.rmtree(d, ignore_errors=True)
+        pnbserve.end(d, srv)
     if not quiet:
         for i, n, ok, det in R: print(('  PASS  ' if ok else '  FAIL  ') + i + ' ' + n + ('' if ok else '\n          ' + det))
     return [i for i, n, ok, det in R if not ok], len(R)

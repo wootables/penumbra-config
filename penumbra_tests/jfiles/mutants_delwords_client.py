@@ -38,7 +38,7 @@ M = [
     ('dw-replies-keep-last', MJ, "                keep: withFile.reduce(function (k, n) { return journalLaterDay(k, n.ATTACH_KEEP); }, ''),", "                keep: withFile.length ? String(withFile[withFile.length - 1].ATTACH_KEEP || '') : '',"),
     ('dw-own-keep-gone', MJ, "                journalLaterDay(own ? self.ATTACH_KEEP : '', r.keep));", "                journalLaterDay('', r.keep));"),
     # a file-only note taken away from a row
-    ('dw-filedel-plain', MJ, "            if (!window.confirm(journalFileRemoveQuestion(name, !!fn && sharedFilePrivate(all, fn), fn ? fn.ATTACH_KEEP : ''))) return;", "            if (!window.confirm(journalFileRemoveQuestion(name, false, ''))) return;"),
+    ('dw-filedel-plain', MJ, "                : journalFileRemoveQuestion(name, !!fn && sharedFilePrivate(all, fn), fn ? fn.ATTACH_KEEP : ''))) return;", "                : journalFileRemoveQuestion(name, false, ''))) return;"),
     ('dw-filedel-no-priv', MJ, "journalFileRemoveQuestion(name, !!fn && sharedFilePrivate(all, fn), fn ? fn.ATTACH_KEEP : '')", "journalFileRemoveQuestion(name, false, fn ? fn.ATTACH_KEEP : '')"),
     ('dw-filedel-no-match', MJ, "            all.forEach(function (n) { if (n && String(n.ID) === String(id)) fn = n; });", "            all.forEach(function (n) { if (n) fn = n; });"),
     ('dw-filedel-wrong-row', MJ, "btn = this, all = rowNotesOf(key), fn = null;", "btn = this, all = rowNotesOf('k1'), fn = null;"),
@@ -47,7 +47,7 @@ M = [
     ('dw-fileq-span-ignored', MJ, "            return q + (span ? ' It is kept in Deleted files, on the journal\\'s Files tab, '", "            return q + (false ? ' It is kept in Deleted files, on the journal\\'s Files tab, '"),
     ('dw-fileq-store-off', MJ, "            if (!(_jFilesKept > 0)) return q + ' The file is deleted for good: no copy of a file is kept.';\n", ""),
     # a card opened: a moved keep-until date is a change (rowNotesSig)
-    ('dw-sig-no-keep', MJ, "                    noteIsPrivate(n) ? 'p' : '', n.MENTIONS || '', n.AUTHOR_NAME || '',\n                    n.ATTACH_KEEP || ''].join(", "                    noteIsPrivate(n) ? 'p' : '', n.MENTIONS || '', n.AUTHOR_NAME || ''].join("),
+    ('dw-sig-no-keep', MJ, "                    noteIsPrivate(n) ? 'p' : '', n.MENTIONS || '', n.AUTHOR_NAME || '',\n                    n.ATTACH_KEEP || '',", "                    noteIsPrivate(n) ? 'p' : '', n.MENTIONS || '', n.AUTHOR_NAME || '',"),
 ]
 
 def judge(d):

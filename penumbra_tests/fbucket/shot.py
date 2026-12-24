@@ -40,6 +40,4 @@ try:
     print(RUN.json.dumps(pg.ev('T.state(0)')), RUN.json.dumps(pg.ev('T.state(2)')))
     print('errors', pg.ev('T.errors()'))
 finally:
-    try: edge.kill()
-    except Exception: pass
-    time.sleep(1); RUN.shutil.rmtree(work, ignore_errors=True)
+    RUN.pnbserve.end(work)

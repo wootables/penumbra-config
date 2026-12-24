@@ -5,8 +5,9 @@ collect window.__vo. (searchbar/cdp.py's shape, plus the cache rule: Network.ena
 usage: py -3 cdp.py jobs.json results.json
 jobs.json = {"base": "file:///C:/.../ov.html", "cases": [{"name": "...", "query": "case=...&id=r1"}]}
 """
-import json, os, random, shutil, subprocess, sys, tempfile, time, urllib.request
+import json, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
@@ -37,8 +38,8 @@ class Cdp:
 
 
 def launch():
-    port = random.randint(9400, 9800)
-    prof = tempfile.mkdtemp(prefix="pnbedge_ov_")
+    with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]   # from the system: two suites started together could draw the same number
+    prof = pnbserve.watch(tempfile.mkdtemp(prefix="pnbedge_ov_"))
     args = [EDGE, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
             "--no-default-browser-check", "--disable-sync", "--disable-extensions",
             "--allow-file-access-from-files", "--window-size=1400,900",
@@ -57,14 +58,14 @@ def launch():
             pass
         time.sleep(0.2)
     if not ws:
-        proc.kill()
+        pnbserve.end(prof)
         raise RuntimeError("no page target")
-    return proc, Cdp(ws), prof
+    return prof, Cdp(ws)
 
 
 def main():
     jobs = json.load(open(sys.argv[1], encoding="utf-8"))
-    proc, cdp, prof = launch()
+    prof, cdp = launch()
     results = []
     try:
         cdp.call("Page.enable")
@@ -86,18 +87,7 @@ def main():
             results.append({"name": case["name"], "query": case["query"], "result": val})
             print(case["name"], "ok" if done else "TIMEOUT", flush=True)
     finally:
-        try:
-            cdp.call("Browser.close", timeout=5)
-        except Exception:
-            pass
-        time.sleep(0.5)
-        try:
-            proc.kill()
-        except Exception:
-            pass
-        # Our own profile only: the mkdtemp leaf this run created.
-        if os.path.basename(prof).startswith("pnbedge_ov_"):
-            shutil.rmtree(prof, ignore_errors=True)
+        pnbserve.end(prof)
     json.dump(results, open(sys.argv[2], "w", encoding="utf-8"), indent=1)
 
 

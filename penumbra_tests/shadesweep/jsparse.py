@@ -1,13 +1,14 @@
 # Parse-check JS files with headless Edge (CDP Runtime.compileScript) - no Node on this box.
 #   py -3 jsparse.py FILE [FILE ...]      prints PARSE_OK / PARSE_FAILED per file
-import json, socket, subprocess, sys, tempfile, time, urllib.request, shutil, os
+import json, socket, subprocess, sys, tempfile, time, urllib.request, os
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 dp = free_port()
-prof = tempfile.mkdtemp(prefix='pnb_jsparse_')
+prof = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_jsparse_'))
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + prof,
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -38,4 +39,4 @@ try:
             print('PARSE_OK %s (%d chars)' % (f, len(src)))
     ws.close()
 finally:
-    edge.kill(); time.sleep(1); shutil.rmtree(prof, ignore_errors=True)
+    pnbserve.end(prof)

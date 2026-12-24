@@ -15,6 +15,7 @@
 # Stages into %TEMP%\pnb_tagclient_*; writes nothing beside this file or to the webroot.
 # =============================================================================
 import html, json, os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -95,7 +96,7 @@ def run_pages(work, tag):
                 r = subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--user-data-dir=' + os.path.join(work, 'ud_%s_%s_%d' % (key, tag, attempt)),
                                     '--virtual-time-budget=90000', '--dump-dom', url], capture_output=True, timeout=120)
             except subprocess.TimeoutExpired:
-                continue
+                pnbserve.end(os.path.join(work, 'ud_%s_%s_%d' % (key, tag, attempt))); continue
             m = re.search(r'data-result="([^"]*)"', r.stdout.decode('utf-8', 'replace'))
             if m: break
         if not m: out.append('FAIL ' + key + ' page gave no result'); continue
@@ -104,7 +105,7 @@ def run_pages(work, tag):
         for e in res.get('errs', []): out.append('FAIL ' + key + ' page error: ' + e)
     return out
 
-work = tempfile.mkdtemp(prefix='pnb_tagclient_')
+work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_tagclient_'))
 code = 1
 try:
     os.makedirs(os.path.join(work, 'js'))
@@ -139,5 +140,5 @@ try:
         else:
             print('TOTAL pass=%d fail=%d' % (len(res) - len(fails), len(fails))); print('RESULT: ' + ('GREEN' if not fails and res else 'RED')); code = 0 if not fails and res else 1
 finally:
-    shutil.rmtree(work, ignore_errors=True)
+    pnbserve.end(work)
 sys.exit(code)

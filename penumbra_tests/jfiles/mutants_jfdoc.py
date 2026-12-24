@@ -16,7 +16,7 @@ LANES = 4
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 FILES = ('manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'purge_report_cli.php', 'penumbra_maintenance.php', 'journal_export.php',
-         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php')   # (jftext) the reader, its job, the accent table
+         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php')   # (jftext) the reader, its job, the accent table
 MJ, JOB, EXP, PRD = 'manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'purge_report_data.php'
 VK = '" . JOURNAL_FILES_VERSION_KIND . "'
 RELEASE_BLOCK = (
@@ -24,10 +24,10 @@ RELEASE_BLOCK = (
     "            if ($on) journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET HOLD_AT = (SELECT h.HOLD_AT FROM PENUMBRA_FILES h WHERE h.ID = :fid), HOLD_BY = :h_by, HOLD_REASON = :h_why\"\n"
     "                . \" WHERE v.REPORT_ID = :rid AND v.HOLD_AT IS NULL AND \" . journalFileVersionsWhere('v'),\n"
     "                array(':fid' => $fid, ':h_by' => (string)$currentUserKey, ':h_why' => $reason, ':rid' => $rid, ':vr_root' => $vroot, ':vr_root2' => $vroot));\n"
-    "            else journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET HOLD_AT = NULL, HOLD_BY = NULL, HOLD_REASON = NULL WHERE v.REPORT_ID = :rid\"\n"
+    "            else journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET \" . $hSet . \" WHERE v.REPORT_ID = :rid\"\n"
     "                . \" AND v.HOLD_AT = TO_TIMESTAMP(:h_at, 'YYYY-MM-DD HH24:MI:SS.FF6') AND v.HOLD_BY = :h_by AND \" . journalFileVersionsWhere('v'),\n"
-    "                array(':rid' => $rid, ':h_at' => (string)$f['HOLD_AT6'], ':h_by' => (string)$f['HOLD_BY'], ':vr_root' => $vroot, ':vr_root2' => $vroot));\n")
-PRIV_LINE = "            if (!$on && $isDel && $fPriv) $privGone = journalFilesReleasedPrivate($oci, $rid, $fid);\n"
+    "                $hB + array(':rid' => $rid, ':h_at' => (string)$f['HOLD_AT6'], ':h_by' => (string)$f['HOLD_BY'], ':vr_root' => $vroot, ':vr_root2' => $vroot));\n")
+PRIV_LINE = "            // (2026-12-23, fsweep) as the file is now: its note deleted a moment ago, a private thread's stayed in Deleted files, held by nothing\n            if (!$on) $privGone = journalFilesReleasedPrivate($oci, $rid, $fid);\n"
 M = [
  # files_settings
  ('set-any-editor', MJ, "            if (!$mayEdit) {\n                http_response_code(403);", "            if (false) {\n                http_response_code(403);"),
@@ -46,7 +46,7 @@ M = [
  # file_details
  ('det-anyone', MJ, "        if (!journalFileCanEdit($currentUserKey, $editor, $isAdmin, array($note['CREATED_BY'], $head['CREATED_BY'], $head['ROOT_BY']))) {", "        if (false) {"),
  ('det-no-first-uploader', MJ, "array($note['CREATED_BY'], $head['CREATED_BY'], $head['ROOT_BY'])", "array($note['CREATED_BY'], $head['CREATED_BY'])"),
- ('det-type-unlisted', MJ, "        if (!$type) { $err = 'The document type \"'", "        if (false) { $err = 'The document type \"'"),
+ ('det-type-unlisted', MJ, "        if (!$type) { $field = 'doc_type'; $err = 'The document type \"'", "        if (false) { $field = 'doc_type'; $err = 'The document type \"'"),
  ('det-exp-before-date', MJ, "    if ($ex !== '' && $dd !== '' && strcmp($ex, $dd) < 0) {", "    if (false) {"),
  ('det-months-ignored', MJ, "        $ex = ($type && !empty($type['months'])) ? journalAddMonths(", "        $ex = false ? journalAddMonths("),
  ('det-own-type-dropped', MJ, "                $types[] = array('name' => (string)$head['DOC_TYPE'], 'group' => (string)$head['CATEGORY'], 'months' => null);\n", ""),
@@ -66,11 +66,10 @@ M = [
                             "            if (false) journalOciRun($oci, \"UPDATE PENUMBRA_FILES n SET HOLD_AT = (SELECT h.HOLD_AT FROM PENUMBRA_FILES h WHERE h.ID = :old),\""),
  ('ver-private-name', MJ, "+ ($isPriv ? array('private' => 1) : array('name' => $attach['name'], 'was_name' => (string)$head['FILE_NAME']))",
                          "+ array('name' => $attach['name'], 'was_name' => (string)$head['FILE_NAME'])"),
- ('ver-upload-unchecked', MJ, "journalUploadCheck(isset($_FILES['attachment']) ? $_FILES['attachment'] : null);\n        if (isset($up['error'])) {\n            http_response_code(isset($up['http']) ? (int)$up['http'] : 400);\n            echo json_encode(array('status' => 'error', 'code' => 'file',",
-                             "journalUploadCheck(isset($_FILES['attachment']) ? $_FILES['attachment'] : null);\n        if (false) {\n            http_response_code(isset($up['http']) ? (int)$up['http'] : 400);\n            echo json_encode(array('status' => 'error', 'code' => 'file',"),   # (jfbig) the line now also takes a file sent in pieces
+ ('ver-upload-unchecked', MJ, "journalUploadCheck(isset($_FILES['attachment']) ? $_FILES['attachment'] : null, isset($_POST['file_name']) ? $_POST['file_name'] : null);\n        if (isset($up['error'])) {\n            http_response_code(isset($up['http']) ? (int)$up['http'] : 400);\n            echo json_encode(array('status' => 'error', 'code' => 'file',",
+                             "journalUploadCheck(isset($_FILES['attachment']) ? $_FILES['attachment'] : null, isset($_POST['file_name']) ? $_POST['file_name'] : null);\n        if (false) {\n            http_response_code(isset($up['http']) ? (int)$up['http'] : 400);\n            echo json_encode(array('status' => 'error', 'code' => 'file',"),   # (jfbig) the line now also takes a file sent in pieces
  # an earlier version downloaded (&vid=)
- ('vid-any-file', MJ, " AND (v.ID = NVL(h.VERSION_OF, h.ID) OR v.VERSION_OF = NVL(h.VERSION_OF, h.ID))\", array(':cur' => $cur, ':vid' => $vid))",
-                     " AND (1 = 1 OR v.ID = NVL(h.VERSION_OF, h.ID) OR v.VERSION_OF = NVL(h.VERSION_OF, h.ID))\", array(':cur' => $cur, ':vid' => $vid))"),
+ ('vid-any-file', MJ, " AND (v.ID = NVL(h.VERSION_OF, h.ID) OR v.VERSION_OF = NVL(h.VERSION_OF, h.ID))\" . ($csha", " AND (1 = 1 OR v.ID = NVL(h.VERSION_OF, h.ID) OR v.VERSION_OF = NVL(h.VERSION_OF, h.ID))\" . ($csha"),   # (fsweep) re-anchored
  ('vid-deleted-ok', MJ, "v.OWNER_KIND = '" + VK + "' AND v.DELETED_AT IS NULL\"\n                . \" AND (v.ID = NVL(h.VERSION_OF", "v.OWNER_KIND = '" + VK + "'\"\n                . \" AND (v.ID = NVL(h.VERSION_OF"),
  ('vid-audit-no-version', MJ, "        if (!empty($meta['VERSION_NO'])) $a['version'] = (int)$meta['VERSION_NO'];", ""),
  # the list's word on files
@@ -86,12 +85,12 @@ M = [
  ('zip-index-no-details', MJ, "        $csv = journalZipIndexCsv($entries, $privThreads, $filesOn ? journalFileMetaFor($rid, array_map('journalNoteFileId', $pick)) : array());",
                              "        $csv = journalZipIndexCsv($entries, $privThreads, array());"),
  ('hist-no-versions', MJ, "\" 'JOURNAL_FILE_VERSION', 'JOURNAL_FILE_DETAILS')\"", "\" 'JOURNAL_FILE_DETAILS')\""),
- ('hist-any-file', MJ, "                if (!$mine($a) && !($fid > 0 && is_array($a) && isset($a['was_file_id']) && (int)$a['was_file_id'] === $fid)) continue;\n", ""),
+ ('hist-any-file', MJ, "                if (!$mine($a) && !(is_array($a) && isset($a['was_file_id']) && in_array((int)$a['was_file_id'], $fids, true))) continue;\n", ""),   # (fsweep) re-anchored
  ('status-versions-unchecked', MJ, "WHERE OWNER_KIND IN ('note', '" + VK + "') AND DELETED_AT IS NULL AND ID > :aft ORDER BY ID FETCH FIRST 200 ROWS ONLY\",",
                                   "WHERE OWNER_KIND = 'note' AND DELETED_AT IS NULL AND ID > :aft ORDER BY ID FETCH FIRST 200 ROWS ONLY\","),
  # add: a file's type and dates
- ('add-doc-unchecked', MJ, "            if ($dd === null) {\n                http_response_code(400);\n                echo json_encode(array('status' => 'error', 'code' => 'doc_type',",
-                          "            if (false) {\n                http_response_code(400);\n                echo json_encode(array('status' => 'error', 'code' => 'doc_type',"),
+ ('add-doc-unchecked', MJ, "            if ($dd === null) { $docNo($dErr, $dField, $dset['types']); exit; }\n",
+                          "            if ($dd === null) $dd = array();\n"),
  ('add-doc-dropped', MJ, "'SOURCE' => 'upload') + $attachDoc, $attach['bytes']);", "'SOURCE' => 'upload'), $attach['bytes']);"),
  # a file's earlier versions share its fate
  ('sweep-no-versions', MJ, "        . \" WHERE f.REPORT_ID = :rid AND f.OWNER_KIND IN ('note', '" + VK + "') AND f.DELETED_AT IS NULL\"",
@@ -107,7 +106,7 @@ M = [
  ('report-release-keeps-versions', MJ, "                journalOciRun($oci, \"UPDATE PENUMBRA_FILES SET HOLD_AT = NULL, HOLD_BY = NULL, HOLD_REASON = NULL WHERE REPORT_ID = :rid AND OWNER_KIND = '" + VK + "'\"",
                                       "                if (false) journalOciRun($oci, \"UPDATE PENUMBRA_FILES SET HOLD_AT = NULL, HOLD_BY = NULL, HOLD_REASON = NULL WHERE REPORT_ID = :rid AND OWNER_KIND = '" + VK + "'\""),
  ('file-hold-no-versions', MJ, "            if ($on) journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET HOLD_AT", "            if (false) journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET HOLD_AT"),
- ('file-release-keeps-versions', MJ, "            else journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET HOLD_AT = NULL", "            elseif (false) journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET HOLD_AT = NULL"),
+ ('file-release-keeps-versions', MJ, "            else journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET \" . $hSet", "            elseif (false) journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET \" . $hSet"),
  ('release-private-first', MJ, RELEASE_BLOCK + PRIV_LINE, PRIV_LINE + RELEASE_BLOCK),
  ('released-private-versions-kept', MJ, "        // (2026-12-19, jfdoc) and its earlier versions, but for a held one\n        if ($gone) {",
                                        "        // (2026-12-19, jfdoc) and its earlier versions, but for a held one\n        if (false) {"),
@@ -128,7 +127,7 @@ M = [
  ('x-day-twice', EXP, "            if (isset($told['_day']) && $told['_day'] === $today) { $row['note'] = 'mailed today already: tomorrow'; $out['rows'][] = $row; continue; }\n", ""),
  ('x-no-lock-recheck', EXP, "                if (isset($told['_day']) && $told['_day'] === $today) {   // another run mailed it a moment ago", "                if (false) {   // another run mailed it a moment ago"),
  ('x-no-unclaim', EXP, "                        files_expiry_write_told($oci, $rid, $tid, $before);\n", ""),
- ('x-guard-off', EXP, "        if ($out['mails'] > FILES_EXPIRY_MAX_MAILS && empty($opts['force'])) { $out['guard'] = true; return $out; }\n", ""),
+ ('x-guard-off', EXP, "        if ($out['mails'] > max(FILES_EXPIRY_MAX_MAILS, isset($opts['upto']) ? (int)$opts['upto'] : 0)) { $out['guard'] = true; return $out; }\n", ""),
  ('x-dry-sends', EXP, "        if ($dry || !$plan) return $out;", "        if (!$plan) return $out;"),
  ('x-name-unescaped', EXP, "                '<strong>' . penumbra_email_h($f['name']) . '</strong>'", "                '<strong>' . $f['name'] . '</strong>'"),
  ('x-prune-all', EXP, "files_expiry_days($t['e'], $today) > FILES_EXPIRY_LATE_DAYS + 60) unset($told[$k]);", "files_expiry_days($t['e'], $today) > -100000) unset($told[$k]);"),

@@ -52,6 +52,7 @@ function A($id, $ok, $detail = '') {
     echo ($ok ? 'PASS ' : 'FAIL ') . $id . ($ok || $detail === '' ? '' : '   ' . (is_string($detail) ? $detail : json_encode($detail))) . "\n";
 }
 set_error_handler(function ($no, $msg, $file, $line) { $GLOBALS['WARN'][] = $msg . ' @' . basename($file) . ':' . $line; return true; });
+$STATE_HERE = function () { return function_exists('penumbra_maintenance_state_dir') && penumbra_maintenance_state_dir() === $GLOBALS['TMP']; };   // the jobs' state folder is this test's own
 // (jftext) the page's time for files' words, short here - what does not fit in a call is left for the next one, a file that
 // needs longer for the job - and a search's list, five files
 define('JOURNAL_FILES_TEXT_PAGE_SECS', 4); define('JOURNAL_FILES_TEXT_FILE_SECS', 0.2); define('JOURNAL_FILES_SEARCH_MAX', 5);
@@ -150,12 +151,20 @@ class JfDb {
         $this->db->createFunction('DBMS_LOB_CSUBSTR', function ($v, $n, $o) use ($u16) {
             if ($v === null || $n === null || $o === null || (int)$n < 1 || (int)$o < 1) return null;
             $p = (string)substr($u16($v), ((int)$o - 1) * 2, (int)$n * 2);
+            if (strlen($p) > 1 && (ord($p[1]) & 0xFC) === 0xDC) throw new Exception('ORA-22831: Offset or offset+amount does not land on character boundary');   // (fsweep) as the database: a piece may end inside an emoji, never start there
+            if (strlen($p) > 1 && (ord($p[strlen($p) - 1]) & 0xFC) === 0xD8) $p = (string)substr($p, 0, -2);   // ...and one that ends there comes back without its half
             return $p === '' ? null : mb_convert_encoding($p, 'UTF-8', 'UTF-16LE'); }, 3, $D);
         $this->db->createFunction('DBMS_LOB_CINSTR', function ($v, $p) use ($u16) {
             if ($v === null || $p === null || $p === '') return null;
             $w = $u16($v); $q = $u16($p); $i = 0;
             while (($i = strpos($w, $q, $i)) !== false) { if ($i % 2 === 0) return intdiv($i, 2) + 1; $i++; }
             return 0; }, 2, $D);
+        // (fsweep) a whole word in the fold: the place of its first match, Oracle's limits on the pattern kept
+        $this->db->createFunction('REGEXP_INSTR', function ($v, $p) use ($u16) {
+            if ($v === null || $p === null) return null;
+            if (strlen($p) > 512) throw new Exception('ORA-12733: regular expression too long');
+            if (!preg_match('/' . str_replace('/', '\/', $p) . '/u', $v, $m, PREG_OFFSET_CAPTURE)) return 0;
+            return intdiv(strlen($u16(substr($v, 0, $m[0][1]))), 2) + 1; }, 2, $D);
         $this->db->createFunction('GREATEST', function () { $a = func_get_args(); foreach ($a as $x) { if ($x === null) return null; } return max($a); }, -1, $D);
         $this->db->createFunction('SYSTS_MINUS_MINUTES', function ($m) use ($self) {
             $t = DateTime::createFromFormat('Y-m-d H:i:s.u', $self->now()); $t->modify('-' . (int)$m . ' minutes'); return $t->format('Y-m-d H:i:s.u'); }, 1);
@@ -180,12 +189,13 @@ class JfDb {
             $ret = strtolower($rm[2]); $retLob = array(strtoupper($rm[1]), strtolower($rm[3])); $sql = substr($sql, 0, -strlen($rm[0])); unset($places[$ret], $places[$retLob[1]]);
         } elseif (preg_match('/\s+RETURNING\s+ID\s+INTO\s+:(\w+)\s*$/i', $sql, $rm)) { $ret = strtolower($rm[1]); $sql = substr($sql, 0, -strlen($rm[0])); unset($places[$ret]); }
         $sql = preg_replace('/\bFETCH\s+FIRST\s+(\d+)\s+ROWS\s+ONLY\b/i', 'LIMIT $1', $sql);
-        $sql = preg_replace('/\s+FOR\s+UPDATE\s*$/i', '', $sql);
+        $sql = preg_replace('/\s+FOR\s+UPDATE(\s+(WAIT\s+\d+|NOWAIT))?\s*$/i', '', $sql);
         $sql = preg_replace("/\bSYSTIMESTAMP\s*-\s*NUMTODSINTERVAL\(\s*(:\w+)\s*,\s*'DAY'\s*\)/i", 'SYSTS_MINUS_DAYS($1)', $sql);
-        $sql = preg_replace("/\bSYSTIMESTAMP\s*-\s*NUMTODSINTERVAL\(\s*(:\w+)\s*,\s*'MINUTE'\s*\)/i", 'SYSTS_MINUS_MINUTES($1)', $sql);   // (jftext)
+        $sql = preg_replace("/\b(?:SYSTIMESTAMP|CAST\(SYSTIMESTAMP AS TIMESTAMP\))\s*-\s*NUMTODSINTERVAL\(\s*(:\w+)\s*,\s*'MINUTE'\s*\)/i", 'SYSTS_MINUS_MINUTES($1)', $sql);   // (jftext)
         $sql = preg_replace('/\bSYSTIMESTAMP\b/', 'SYSTS()', $sql);
         $sql = preg_replace('/\bSYSDATE\b/', 'SYSDATE_()', $sql);
         $sql = preg_replace('/\bDBMS_LOB\.(GETLENGTH|SUBSTR|INSTR)\(\s*((?:\w+\.)?TEXT_(?:BODY|FOLD))\b/i', 'DBMS_LOB_C$1($2', $sql);   // (jftext) the words: CLOBs
+        $sql = preg_replace('/\bDBMS_LOB\.INSTR\(\s*((?:\w+\.)?(?:NOTE_COPY|KEYWORDS))\b/i', 'DBMS_LOB_CINSTR($1', $sql);   // (fsweep) a note's copy, a file's keywords: CLOBs too
         $sql = str_ireplace(array('DBMS_LOB.GETLENGTH(', 'DBMS_LOB.COMPARE(', 'DBMS_LOB.SUBSTR('), array('DBMS_LOB_GETLENGTH(', 'DBMS_LOB_COMPARE(', 'DBMS_LOB_SUBSTR('), $sql);
         $sql = preg_replace('/^(\s*UPDATE\s+\w+)\s+(?!SET\b)(\w+)\s+SET\b/i', '$1 AS $2 SET', $sql);
         $sql = preg_replace('/^(\s*DELETE\s+FROM\s+\w+)\s+(?!WHERE\b)(\w+)\s+WHERE\b/i', '$1 AS $2 WHERE', $sql);
@@ -242,7 +252,14 @@ function oci_parse($c, $sql) { $s = new JfStmt(); $s->sql = $sql; return $s; }
 // (jfbig) a LOB descriptor is taken as it is when bound, as oci8 takes it - a variable bound and then given another
 // descriptor (the next CLOB's) still binds the first; anything else by reference, read when the statement runs
 function oci_bind_by_name($s, $name, &$var, $len = -1, $type = 0) { $k = strtolower(ltrim($name, ':')); if ($var instanceof JfLob) $s->binds[$k] = $var; else $s->binds[$k] = &$var; $s->types[$k] = $type; return true; }
-function oci_execute($s, $mode = OCI_COMMIT_ON_SUCCESS) { return $GLOBALS['DB']->execute($s, $mode); }
+// (2026-12-23, fsweep) OCI8 binds by name as text: a number bound is a string in the caller's variable once the statement ran.
+// The stand-in left it a number, so "$id === (int)$row['ID']" after a bind was true here and never on the server ("Restored 0
+// files"). Not for a bind that brings a value back (RETURNING), which it sets itself.
+function oci_execute($s, $mode = OCI_COMMIT_ON_SUCCESS) {
+    $r = $GLOBALS['DB']->execute($s, $mode);
+    foreach (array_keys($s->binds) as $k) { if (is_int($s->binds[$k]) || is_float($s->binds[$k])) $s->binds[$k] = (string)$s->binds[$k]; }
+    return $r;
+}
 function oci_fetch_assoc($s) {
     if (!is_array($s->out) || $s->i >= count($s->out)) return false;
     $o = array();
@@ -324,13 +341,14 @@ function journalReportStateFlags($r) {   // (jfdoc) on / enc / encOn by switch (
     return array('on' => array_key_exists('on', $f) ? (bool)$f['on'] : true, 'enc' => !empty($f['enc']), 'encOn' => array_key_exists('encOn', $f) ? $f['encOn'] : null,
         'shared' => !empty($GLOBALS['JF_SHARED']), 'toggles' => array(), 'labels' => array(), 'keyCols' => array('ID'));
 }
-function journalAuthorCapRefusal($r, $u, $a, $n) { return null; }
-function journalPrivateCapRefusal($rid, $uid, $adding = 1) { return null; }
+function journalAuthorCapRefusal($r, $u, $a, $n) { return $GLOBALS['JF_ACAP'] ?? null; }
+function journalPrivateCapRefusal($rid, $uid, $adding = 1) { return $GLOBALS['JF_PCAP'] ?? null; }
 function journalNoteCap($r) { return isset($GLOBALS['JF_CAP']) ? (int)$GLOBALS['JF_CAP'] : 1000; }
-function journalFilingHold($r) { return null; }
-function journalEnsureFiledFor($r, $x = null) { return 'ok'; }
+// (fsweep) the report's key columns, by switch: JF_KEYCOLS names them, and the build's own filing (journal_export.php) runs on the bench's tables
+function journalFilingHold($r) { return (!isset($GLOBALS['JF_KEYCOLS']) || journalFilingLock(100, $GLOBALS['JF_KEYCOLS'])) ? null : 'The report\'s key columns changed just now. Reload the page, then try again.'; }
+function journalEnsureFiledFor($r, $x = null) { return isset($GLOBALS['JF_KEYCOLS']) ? journalEnsureFiled(100, $GLOBALS['JF_KEYCOLS'], $x, true) : 'ok'; }
 function journalIsMissingTableError($m) { return strpos((string)$m, 'ORA-00942') !== false; }
-function journalRowKeyIsFiledForm($k) { return false; }
+function journalRowKeyIsFiledForm($k) { return defined('JOURNAL_PARK_OPEN') && strpos((string)$k, JOURNAL_PARK_OPEN) === 0; }
 function journalValidPivotKey($k) { return true; }
 function journalValidChartKey($k) { return true; }
 function journalWriteKeyRefusal($r, $d) { return null; }
@@ -438,13 +456,16 @@ $FNS = array('journalFilesReady', 'journalLobRead', 'journalFileVerify', 'journa
     'journalFileHead', 'journalFileRoot', 'journalFileVersionsWhere', 'journalFileCanEdit', 'journalTargetHasPeek', 'journalFileMetaFor', 'journalOciClobRun',
     'journalUploadCheck', 'journalTargetCanView', 'journalReportJournalEnabled',
     // (jftext) search inside files
-    'journalFilesTextReady', 'journalFilesTextRequest', 'journalFilesVisibleIds',
+    'journalFilesTextReady', 'journalFilesTextRequest', 'journalFilesVisibleIds', 'journalFilesOwn', 'journalNoteSaysFile', 'journalFileHoldLate',
     // (jfkeep) keep periods
     'journalKeepClean', 'journalKeepFromClean', 'journalKeepYmd', 'journalKeepRuleDate', 'journalKeepShorter', 'journalKeepSql', 'journalOciRows', 'journalKeepRow',
     'journalKeepWrite', 'journalKeepStamp', 'journalKeepMoves', 'journalKeepApply', 'journalKeepPair',
     // (jfbig) files over 25 MB: sent in pieces, written in a megabyte at a time, downloaded in parts
     'journalLobSlice', 'journalIfRangeOk', 'journalLobWriteFile', 'journalAttachTypeOf', 'journalBigDir', 'journalBigOpen', 'journalBigSave', 'journalBigClose',
-    'journalBigDrop', 'journalBigDropAll', 'journalBigList', 'journalBigTake');
+    'journalBigDrop', 'journalBigDropAll', 'journalBigList', 'journalBigTake',
+    // (fsweep) one rule for a file's type; notes held before their files; a thread's privacy
+    'journalAttachTextExts', 'journalBytesAreText', 'journalOleHasStream', 'journalAttachRefusal', 'journalNotesHold', 'journalNoteThreadPrivate',
+    'journalFilesRulesHold', 'journalCopyKeySig', 'journalRestoreRowKey', 'journalKeptVersions', 'journalThreadKeptHide', 'journalAuditWhole', 'journalKeepSay', 'journalKeepOverSel', 'journalKeepOverSet', 'journalKeepNext', 'journalDocTypeRenames', 'journalFilesSeen', 'journalDocTypesAs', 'journalDocTypesApply', 'journalAttachOfficeOther');
 $lifted = array();
 foreach ($FNS as $fn) {
     $code = jf_lift($MJ, "function $fn(", true);
@@ -532,6 +553,13 @@ function jf_reset($storeOn = true) {
         ROW_KEY TEXT, NOTE_TEXT TEXT NOT NULL, ROW_SNAPSHOT TEXT, MENTIONS TEXT, RESOLVED NUMERIC DEFAULT 0, CREATED_BY TEXT NOT NULL, AUTHOR_NAME TEXT,
         CREATED_AT TEXT DEFAULT (SYSTS()), ATTACH_NAME TEXT, ATTACH_MIME TEXT, ATTACH_SIZE NUMERIC, ATTACH_DATA BLOB, PARENT_ID NUMERIC,
         IS_PRIVATE NUMERIC DEFAULT 0, ATTACH_SHA256 TEXT)");
+    // (fsweep) the reports: a hold, a first save of the settings hold the report's row still
+    $DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+    $DB->db->exec("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE, OWNER_ID, AUTHORIZED) VALUES (100, 'jj ', 'Journal test', 'owner', 'kim, lee,zzp1adm')");
+    // (fsweep) the toggle table: the record of the key columns the report's row keys are filed under
+    $DB->db->exec('CREATE TABLE PENUMBRA_JOURNAL_TOGGLE (REPORT_ID NUMERIC, ROW_KEY TEXT, TOGGLE_KEY TEXT, STATE NUMERIC, UPDATED_BY TEXT, UPDATED_AT TEXT, ROW_SNAPSHOT TEXT)');
+    $DB->db->createFunction('LENGTHB', function ($v) { return $v === null ? null : strlen($v); }, 1);
+    unset($GLOBALS['JF_KEYCOLS']);
     $made = array();
     foreach ($STMTS_APP as $k => $s) {
         if (strpos($k, 'files_') !== 0 && strpos($k, 'journal_fileid_') !== 0) continue;
@@ -1216,7 +1244,7 @@ $r = jf_rs($f2, 'adm', true);
 $nr = jf_row('PENUMBRA_JOURNAL', $root); $np = jf_row('PENUMBRA_JOURNAL', $rep);
 A('F-thread-back', $r['j']['status'] === 'success' && count($r['j']['restored']) === 2 && (int)$r['j']['restored'][0]['file_id'] === $f1 && $nr && $np
     && $nr['PARENT_ID'] === null && (int)$np['PARENT_ID'] === $root && $np['NOTE_TEXT'] === '' && $np['CREATED_BY'] === 'zed' && $np['ROW_KEY'] === 'K2'
-    && strpos($r['j']['message'], 'Restored 2 files with their notes, as the thread was.') === 0, jf_brief($r));
+    && strpos($r['j']['message'], 'Restored 2 files with their notes. Notes without a file are not kept.') === 0, jf_brief($r));
 A('F-thread-text-reply-not-kept', jf_row('PENUMBRA_JOURNAL', $rep2) === null && jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES WHERE DELETED_AT IS NOT NULL') === 0);
 $a = jf_aud($r, 'JOURNAL_RESTORE');
 A('F-thread-audit', $a && count($a['after']['files']) === 2 && strpos($a['row']['msg'], 'Restored 2 journal notes with their files') === 0, $a ? json_encode($a['row']) : 'none');
@@ -1239,14 +1267,14 @@ $cp = json_decode((string)jf_row('PENUMBRA_FILES', $f2)['NOTE_COPY'], true);
 $r = jf_rs($f2, 'kim'); $np = jf_row('PENUMBRA_JOURNAL', $rep);
 A('F-reply-back-under', $cp['deleted_as'] === 'note' && $r['j']['status'] === 'success' && $np && (int)$np['PARENT_ID'] === $root && $r['j']['restored'][0]['alone'] === false, jf_brief($r));
 
-// ...never into a thread that has turned private since
+// ...never into a thread that has turned private since (2026-12-23, fsweep: nor as a note of its own, which showed a private thread's file to everyone)
 jf_reset(true);
 $root = jf_note(array('NOTE_TEXT' => 'root'));
 list($rep, $f2) = jf_stored(array('NOTE_TEXT' => 'a reply', 'PARENT_ID' => $root), $OTHER);
 jf_del($rep, 'kim');
 $DB->x('UPDATE PENUMBRA_JOURNAL SET IS_PRIVATE = 1 WHERE ID = ?', array($root));
 $r = jf_rs($f2, 'kim'); $np = jf_row('PENUMBRA_JOURNAL', $rep);
-A('F-reply-not-into-private', $r['j']['status'] === 'success' && $np && $np['PARENT_ID'] === null && (int)$np['IS_PRIVATE'] === 0, jf_brief($r));
+A('F-reply-not-into-private', $r['code'] === 409 && $r['j']['code'] === 'no_restore' && !$np && jf_row('PENUMBRA_FILES', $f2)['DELETED_AT'] !== null && !$r['left_open'], jf_brief($r));
 
 // a Shared note's file: back under the row's Shared note as it is now
 jf_reset(true);
@@ -1299,6 +1327,19 @@ jf_del($nid, 'kim');
 $DB->after = function ($sql, $db) use ($fid) { if (stripos($sql, 'SELECT COUNT(*) AS CNT FROM PENUMBRA_JOURNAL') !== false) $db->db->exec('UPDATE PENUMBRA_FILES SET DELETED_AT = NULL WHERE ID = ' . (int)$fid); };
 $r = jf_rs($fid, 'kim');
 A('F-gone-meanwhile', $r['code'] === 404 && $r['j']['code'] === 'gone' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 0, jf_brief($r));
+// (2026-12-23, fsweep) ...or later still, after the reading under the report's row: the clean-up takes the file's row alone. The file itself: gone.
+// Another of its thread: the rest still come back.
+$late = function ($gone) { $GLOBALS['DB']->fail = function ($sql) use ($gone) {
+    if (strpos($sql, 'SELECT ID FROM PENUMBRA_FILES WHERE ID = :fid AND REPORT_ID = :rid AND DELETED_AT IS NOT NULL FOR UPDATE') === 0) $GLOBALS['DB']->db->exec('DELETE FROM PENUMBRA_FILES WHERE ID = ' . (int)$gone);
+    return false; }; };
+jf_reset(true); list($nid, $fid) = jf_stored(array('NOTE_TEXT' => 'mine'), $SMALL); jf_del($nid, 'kim');
+$late($fid); $r = jf_rs($fid, 'kim'); $DB->fail = null;
+A('FS-restore-cleaned-now', $r['code'] === 404 && $r['j']['code'] === 'gone' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 0, jf_brief($r));
+jf_reset(true); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'root'), $SMALL); list($n2, $f2) = jf_stored(array('NOTE_TEXT' => 'reply', 'PARENT_ID' => $n1), $SMALL);
+$d = jf_del($n1, 'kim', array('reply_ids' => array($n2)));
+$late($f2); $r = jf_rs($f1, 'kim'); $DB->fail = null;
+A('FS-restore-cleaned-other', (int)$d['j']['files_kept'] === 2 && $r['code'] === 200 && count($r['j']['restored']) === 1 && $r['j']['restored'][0]['file_id'] === $f1 && jf_row('PENUMBRA_JOURNAL', $n1) !== null
+    && jf_row('PENUMBRA_JOURNAL', $n2) === null && jf_row('PENUMBRA_FILES', $f1)['DELETED_AT'] === null, jf_brief($d) . jf_brief($r));
 
 // the report's cap on notes
 jf_reset(true); $GLOBALS['JF_CAP'] = 1;
@@ -1360,7 +1401,7 @@ jf_reset(true);
 list($nid, $fid) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL); jf_del($nid, 'kim');
 $pi = journalFilesPanelInfo(jf_rep(), 'kim', false); $DB->endRequest();
 A('F-panel-info', $pi === array('kept_days' => 30, 'deleted' => 1, 'zip' => array('max_files' => 500, 'max_bytes' => 104857600), 'history' => false,   // (jfpanel)
-    'types' => array(), 'settings' => array('can_edit' => false, 'versions_max' => 50, 'warn_days' => 30)), json_encode($pi));   // (jfdoc)
+    'types' => array(), 'settings' => array('can_edit' => false, 'versions_max' => 50, 'warn_days' => 30, 'keep' => null, 'keep_from' => 'added')), json_encode($pi));   // (jfdoc; fsweep: no keep period is said too)
 $pi = journalFilesPanelInfo(jf_rep(), 'adm', true); $DB->endRequest();
 A('F-panel-info-admin', isset($pi['hold']) && $pi['hold']['report'] === null && $pi['hold']['files'] === 1 && $pi['hold']['deleted'] === 1 && $pi['hold']['held'] === 0, json_encode($pi));
 A('F-kept-days', journalFilesKeptDays() === 30);
@@ -1624,6 +1665,139 @@ $jobs = function_exists('penumbra_maintenance_jobs') ? penumbra_maintenance_jobs
 A('J-registered', isset($jobs['files_purge']) && $jobs['files_purge']['file'] === 'files_purge_job.php' && $jobs['files_purge']['function'] === 'files_purge_run'
     && $jobs['files_purge']['log_prefix'] === 'files_purge_' && $jobs['files_purge']['audit_action'] === 'FILES_PURGE', json_encode(isset($jobs['files_purge']) ? $jobs['files_purge'] : array_keys($jobs)));
 
+// ---- (2026-12-23, fsweep) a file and its versions go together or not at all; the guard counts every file due; its words
+$jl = function () { global $DB; return array_map('intval', array_column($DB->db->query('SELECT ID FROM PENUMBRA_FILES ORDER BY ID')->fetchAll(PDO::FETCH_ASSOC), 'ID')); };
+$fam = function (array $first, array $now = array(), $rid = 100) use ($OLD, $SMALL, $OTHER) {   // an earlier version and the file it became, both deleted long ago
+    $v = jf_file($first + array('OWNER_KIND' => 'note_version', 'DELETED_AT' => $OLD, 'REPORT_ID' => $rid), $SMALL);
+    return array($v, jf_file($now + array('DELETED_AT' => $OLD, 'VERSION_OF' => $v, 'VERSION_NO' => 2, 'REPORT_ID' => $rid), $OTHER));
+};
+$HOLD = array('HOLD_AT' => '2026-12-01 08:00:00.000000', 'HOLD_BY' => 'adm');
+$PRIV = array('NOTE_COPY' => json_encode(array('private' => 1, 'ID' => 7, 'deleted_as' => 'note')));
+jf_reset(true);
+$stay = array_merge($fam($HOLD), $fam(array(), $HOLD), $fam(array('RETAIN_UNTIL' => '2027-01-05')), $fam(array(), array('RETAIN_UNTIL' => '2026-12-19')),   // today is still its period
+    $fam(array(), array('DELETED_AT' => $NEW)), $fam($HOLD + $PRIV, $PRIV, 200));
+$inNote = $fam(array()); jf_note(array('ATTACH_FILE_ID' => $inNote[0], 'FILE' => $SMALL)); $stay = array_merge($stay, $inNote);
+$three = $fam($HOLD); $three[] = jf_file(array('OWNER_KIND' => 'note_version', 'DELETED_AT' => $OLD, 'VERSION_OF' => $three[0], 'VERSION_NO' => 3), $OTHER); $stay = array_merge($stay, $three);
+$go = array_merge($fam(array()), $fam(array('RETAIN_UNTIL' => '2026-12-18')), $fam($PRIV, $PRIV, 200)); $go[] = jf_file(array('DELETED_AT' => $OLD), $SMALL);
+sort($stay);
+$r = jf_job();
+A('FS-J-family', $r['code'] === 0 && $jl() === $stay && $r['stats']['deleted'] === count($go) && $r['stats']['due'] === count($go), json_encode(array($jl(), $stay, $go, $r['log'])));
+A('FS-J-family-said', $r['stats']['family_past'] === 9 && (bool)preg_grep('/7 deleted over 30 days ago are due, 4 more kept on hold, 2 more kept by their keep period, 9 more kept with another version of the same file \(on hold, in its keep period, or not due yet\) \(deleted before/', $r['log']),
+    json_encode(array($r['stats'], $r['log'])));
+$DB->x('UPDATE PENUMBRA_FILES SET HOLD_AT = NULL, HOLD_BY = NULL, RETAIN_UNTIL = NULL');
+$r = jf_job();
+A('FS-J-family-goes', $r['code'] === 0 && $jl() === array($stay[8], $stay[9], $inNote[0], $inNote[1]) && $r['stats']['family_past'] === 2, json_encode(array($jl(), $r['log'])));
+// a hold on one of them that comes while the job runs: after its list, and after its last look (the DELETE judges it itself)
+foreach (array('FS-J-family-held-meanwhile' => 'FETCH FIRST 5000 ROWS ONLY', 'FS-J-family-delete-judges' => ' FOR UPDATE') as $name => $at) {
+    jf_reset(true);
+    $f1 = $fam(array()); $alone = jf_file(array('DELETED_AT' => $OLD), $SMALL);
+    $DB->after = function ($sql, $db) use ($f1, $at) { if (strpos($sql, $at) !== false) $db->db->exec("UPDATE PENUMBRA_FILES SET HOLD_AT = '2026-12-19 03:15:01.000000', HOLD_BY = 'adm' WHERE ID = " . (int)$f1[0]); };
+    $r = jf_job(); $DB->after = null;
+    if ($at !== ' FOR UPDATE') A($name, $r['code'] === 0 && $jl() === $f1 && $r['stats']['deleted'] === 1 && (bool)preg_grep('/  2 file\(s\) were restored, held or removed meanwhile: kept\./', $r['log']), json_encode(array($jl(), $r['log'])));
+    else A($name, $r['code'] === 1 && $jl() === array($f1[0], $f1[1], $alone) && (bool)preg_grep('/^ERROR: the delete took 1 file\(s\), 3 were still due/', $r['log']), json_encode(array($jl(), $r['log'])));   // (in Oracle the look has the rows locked)
+}
+if (!function_exists('files_purge_lots')) { function files_purge_lots(array $d) { return array($d); } }
+$lots = files_purge_lots(array(array('ID' => 1, 'VERSION_OF' => null), array('ID' => 2, 'VERSION_OF' => null), array('ID' => 5, 'VERSION_OF' => 2), array('ID' => 9, 'VERSION_OF' => 2), array('ID' => 3, 'VERSION_OF' => null),
+    array('ID' => 7, 'VERSION_OF' => 4), array('ID' => 8, 'VERSION_OF' => 4)), 2);
+A('FS-J-lots', array_map(function ($l) { return array_column($l, 'ID'); }, $lots) === array(array(1, 2, 5, 9), array(3, 7, 8)) && files_purge_lots(array()) === array(), json_encode($lots));
+
+// the guard, full: what it says, where, and until when
+$ckp = $TMP . DIRECTORY_SEPARATOR . 'maint_files_purge.checks';
+$cks = function () use ($ckp) { clearstatcache(); $c = is_file($ckp) ? json_decode((string)file_get_contents($ckp), true) : null; return $c ? $c['warnings'] : null; };
+@unlink($ckp);
+jf_reset(true);
+for ($i = 0; $i < 60; $i++) jf_file(array('DELETED_AT' => $OLD, 'REPORT_ID' => $i < 40 ? 100 : 200), 'x' . $i);
+for ($i = 0; $i < 10; $i++) jf_file(array(), 'y' . $i);
+$r = jf_job(array('dry-run' => true)); $dryC = $cks();
+$r = jf_job(); $said = $cks();
+A('FS-J-guard-words', $r['code'] === 2 && $dryC === null && is_array($said) && count($said) === 1 && strpos($said[0], '60 of 70 files would be removed at once, more than half of them. It stopped on purpose: nothing was removed.') === 0
+    && strpos($said[0], ' Look at Deleted files first (a journal\'s Files tab). If they may all go, "Run anyway" beside this job on the Health page removes them. It asks again each night.') !== false && (bool)preg_grep('/^Guard: ' . preg_quote($said[0], '/') . '$/', $r['log'])
+    && !preg_grep('/force/', array_merge($r['log'], $said)) && strpos($r['audit']['msg'], 'stopped on purpose: 60 of 70 files due at once') !== false, json_encode(array($dryC, $said, $r['log'], $r['audit']['msg'])));
+A('FS-J-guard-reports', (bool)preg_grep('/^  report #100: 40 file\(s\) due, /', $r['log']) && (bool)preg_grep('/^  report #200: 20 file\(s\) due, /', $r['log']), json_encode($r['log']));
+$DB->fail = function ($sql) { return strpos($sql, "AS TODAY FROM DUAL") !== false; };
+$r = jf_job(); $DB->fail = null; $c1 = $cks();
+for ($i = 0; $i < 60; $i++) jf_file(array(), 'z' . $i);
+$r2 = jf_job();
+A('FS-J-guard-cleared', $r['code'] === 1 && $c1 === array() && $r2['code'] === 0 && $r2['stats']['deleted'] === 60 && $cks() === array(), json_encode(array($c1, $cks(), $r2['log'])));
+// "Run anyway" (the runner passes 'force' for that one run): the log, the figures and the history say it went past its stop - of a run that would have stopped
+$ckr = function () use ($ckp) { clearstatcache(); $c = is_file($ckp) ? json_decode((string)file_get_contents($ckp), true) : null; return isset($c['stop']) ? $c['stop'] : null; };
+$anyw = function ($due, $all, $stop = false) use ($OLD, $cks, $ckp) {
+    jf_reset(true); @unlink($ckp);
+    for ($i = 0; $i < $all; $i++) jf_file($i < $due ? array('DELETED_AT' => $OLD) : array(), 'x' . $i);
+    if ($stop) jf_job();
+    $r = jf_job(array('force' => true));
+    return array($r['code'], $r['stats']['deleted'], isset($r['stats']['run_anyway']) ? $r['stats']['run_anyway'] : null, array_values(preg_grep('/anyway/', $r['log'])), $r['audit']['action'], strstr($r['audit']['msg'], ' (run anyway'), $cks());
+};
+$a60 = $anyw(60, 70, true); $a20 = $anyw(20, 30); $rec = $ckr(); $a0 = $anyw(60, 70); $rec0 = $ckr();
+A('FS-J-anyway', $a60 === array(0, 60, true, array('Run anyway: an administrator let it past its stop, 60 of 70 files at once.'), 'FILES_PURGE', ' (run anyway: 60 of 70 files due at once)', array())
+    && $a20 === array(0, 20, null, array(), 'FILES_PURGE', false, array()) && $rec === null, json_encode(array($a60, $a20, $rec)));
+A('FS-J-anyway-answers-a-stop', $a0[0] === 2 && $a0[1] === 0 && $a0[2] === null && $a0[6] === $said && $rec0['n'] === 60 && $rec0['today'] === '2026-12-19' && strpos($rec0['cut'], '2026-11-19 10:') === 0, json_encode(array($a0, $rec0)));
+// ...what that stop said, whatever came due since: the hours after it 30 days ago, and the day after a keep period's last one
+$at = function ($m) { $db = $GLOBALS['DB']; (function () use ($m) { $this->ts = $m * 60; })->bindTo($db, get_class($db))(); };   // the database's clock: 10:<m> on 2026-12-19
+jf_reset(true); @unlink($ckp);
+for ($i = 0; $i < 60; $i++) jf_file(array('DELETED_AT' => '2026-11-19 09:30:00.000000'), 'a' . $i);
+for ($i = 0; $i < 45; $i++) jf_file(array('DELETED_AT' => '2026-11-19 10:30:00.000000'), 'b' . $i);
+for ($i = 0; $i < 10; $i++) jf_file(array(), 'c' . $i);
+$at(0); $r1 = jf_job(); $n1 = $ckr(); $at(50); $r2 = jf_job(array('force' => true)); $left = jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES'); $c2 = $cks(); $at(50); $r3 = jf_job();
+A('FS-J-anyway-what-it-said', $r1['code'] === 2 && $n1['n'] === 60 && $r2['code'] === 0 && $r2['stats']['deleted'] === 60 && $left === 55 && $c2 === array() && strpos($r2['audit']['msg'], ' (run anyway: 60 of 115 files due at once)') !== false
+    && $r3['code'] === 0 && $r3['stats']['deleted'] === 45, json_encode(array($n1, $r2['log'], $left, $r3['log'])));
+jf_reset(true);
+for ($i = 0; $i < 60; $i++) jf_file(array('DELETED_AT' => $OLD), 'a' . $i);
+$k18 = jf_file(array('DELETED_AT' => $OLD, 'RETAIN_UNTIL' => '2026-12-18'), $SMALL);   // its last day was yesterday, the stop's
+files_purge_checks(array('61 of 61'), array('n' => 61, 'cut' => '2026-11-18 10:00:00.000000', 'today' => '2026-12-18'));
+$r = jf_job(array('force' => true));
+A('FS-J-anyway-by-its-day', $r['code'] === 0 && $r['stats']['deleted'] === 60 && jf_row('PENUMBRA_FILES', $k18) !== null, json_encode($r['log']));
+// ...and no more than it said: with more due by that hour (a hold ended), it stops again, says both numbers, and the next answer is to that one
+jf_reset(true); @unlink($ckp);
+for ($i = 0; $i < 60; $i++) jf_file(array('DELETED_AT' => $OLD), 'a' . $i);
+for ($i = 0; $i < 5; $i++) jf_file(array('DELETED_AT' => $OLD) + $HOLD, 'h' . $i);
+for ($i = 0; $i < 5; $i++) jf_file(array(), 'c' . $i);
+jf_job(); $DB->x('UPDATE PENUMBRA_FILES SET HOLD_AT = NULL, HOLD_BY = NULL');
+$r1 = jf_job(array('force' => true)); $c1 = $cks(); $n1 = $ckr(); $left = jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES'); $r2 = jf_job(array('force' => true));
+A('FS-J-anyway-no-more', $r1['code'] === 2 && $left === 70 && !isset($r1['stats']['run_anyway']) && $c1 === array(str_replace(array('60 of 70', 'half of them.'), array('65 of 70', 'half of them and more than the 60 it had stopped at before.'), $said[0]))
+    && $n1['n'] === 65 && $r2['code'] === 0 && $r2['stats']['deleted'] === 65, json_encode(array($c1, $n1, $r2['log'])));
+// ...with fewer due it may not need to be let past at all: the history does not say that it was
+jf_reset(true); @unlink($ckp); $ids = array();
+for ($i = 0; $i < 70; $i++) $ids[] = jf_file($i < 60 ? array('DELETED_AT' => $OLD) : array(), 'a' . $i);
+jf_job(); $DB->x('UPDATE PENUMBRA_FILES SET DELETED_AT = NULL WHERE ID <= ?', array($ids[14]));
+$r = jf_job(array('force' => true));
+A('FS-J-anyway-not-needed', $r['code'] === 0 && $r['stats']['deleted'] === 45 && !isset($r['stats']['run_anyway']) && !preg_grep('/anyway/', $r['log']) && $ckr() === null, json_encode(array($r['stats'], $r['log'])));
+// one that breaks off: the stop's words are gone before the first file is, and what it had removed by then is said
+jf_reset(true); @unlink($ckp);
+for ($i = 0; $i < 160; $i++) jf_file(array('DELETED_AT' => $OLD), 'a' . $i);
+jf_job(); $nd = 0; $mid = null;
+$DB->fail = function ($sql) use (&$nd) { return strpos($sql, 'DELETE FROM PENUMBRA_FILES') === 0 && ++$nd === 2; };
+$DB->after = function ($sql, $db) use (&$mid, $cks, $ckr) { if ($mid === null && strpos($sql, 'DELETE FROM PENUMBRA_FILES') === 0) $mid = array($cks(), $ckr()); };
+$r = jf_job(array('force' => true)); $DB->fail = null; $DB->after = null;
+A('FS-J-anyway-breaks-off', $r['code'] === 1 && $r['stats']['deleted'] === 100 && $mid === array(array(), null) && $cks() === array('It broke off after 100 of 160 files were removed: its log says why. The others are due still.') && $ckr() === null,
+    json_encode(array($mid, $cks(), $r['log'])));
+$bad = array();
+foreach (array('nothing' => array(), 'no day' => array('n' => 60, 'cut' => '2026-11-18 10:00:00.000000'), 'no moment' => array('n' => 60, 'cut' => 'x', 'today' => '2026-12-18'), 'no number' => array('cut' => '2026-11-18 10:00:00.000000', 'today' => '2026-12-18')) as $k => $s) {
+    files_purge_checks(array('60 of 70'), $s); if (files_purge_stop() !== null) $bad[] = $k;
+}
+@unlink($ckp); if (files_purge_stop() !== null) $bad[] = 'no file';
+A('FS-J-stop-read', !$bad, json_encode($bad));
+// more due than the list takes: the guard measures all of them, and a file is not parted from its versions where the list ends
+$bulk = function ($n, $del) {
+    global $DB;   // jf_reset makes it anew
+    $DB->db->exec('BEGIN');
+    $st = $DB->db->prepare("INSERT INTO PENUMBRA_FILES (OWNER_KIND, REPORT_ID, FILE_NAME, MIME_TYPE, FILE_SIZE, SHA256, CREATED_BY, DELETED_AT, FILE_DATA) VALUES ('note', 100, 'f.pdf', 'application/pdf', 1, '" . hash('sha256', 'x') . "', 'kim', ?, 'x')");
+    for ($i = 0; $i < $n; $i++) $st->execute(array($del));
+    $DB->db->exec('COMMIT');
+};
+jf_reset(true); $bulk(6000, $OLD); $bulk(5000, null);
+$r = jf_job();
+A('FS-J-guard-all', $r['code'] === 2 && jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES') === 11000 && $r['stats']['due'] === 6000 && (bool)preg_grep('/^Guard: 6000 of 11000 files/', $r['log']), json_encode(array($r['stats'], $r['log'])));
+jf_reset(true);   // the first file's later version comes after 5000 others; the list ends within the second's three
+$f4 = jf_file(array('OWNER_KIND' => 'note_version', 'DELETED_AT' => $OLD), $SMALL); $bulk(4997, $OLD);
+$f3 = $fam(array()); $f3[] = jf_file(array('OWNER_KIND' => 'note_version', 'DELETED_AT' => $OLD, 'VERSION_OF' => $f3[0], 'VERSION_NO' => 3), $OTHER);
+jf_file(array('DELETED_AT' => $OLD, 'VERSION_OF' => $f4, 'VERSION_NO' => 2), $OTHER); $bulk(20, $OLD); $bulk(5100, null);
+$r = jf_job(); $n3 = jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES WHERE ID IN (' . implode(',', $f3) . ')'); $n4 = jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE ID = $f4 OR VERSION_OF = $f4"); $r2 = jf_job();
+A('FS-J-list-ends', $r['code'] === 0 && $r['stats']['due'] === 5022 && $r['stats']['deleted'] === 4999 && $n3 === 3 && $n4 === 0 && $r['stats']['left_for_next_run'] === 23 && (bool)preg_grep('/^  23 file\(s\) are left for the next run\./', $r['log'])
+    && (bool)preg_grep('/5022 deleted over 30 days ago are due \(the first 4999 this time\)/', $r['log']) && $r2['stats']['deleted'] === 23 && $r2['stats']['left_for_next_run'] === 0 && jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES') === 5100,
+    json_encode(array($n3, $n4, $r['stats'], $r['log'], $r2['stats'])));
+@unlink($ckp);
+
 // ============================================================================================ E: messages
 $ok = preg_match('/\$safe_messages = array\((.*?)\n    \);/s', $MJ, $sm);
 $safe = $ok ? eval('return array(' . $sm[1] . ');') : array();
@@ -1719,7 +1893,7 @@ if (class_exists('ZipArchive')) {
 } else echo "NOTE Z-ziparchive skipped: ZipArchive is not loaded (run.py loads php_zip)\n";
 $csv = $en ? jz_csv($en[0]['data']) : null;
 A('Z-index-shape', is_array($csv) && count($csv) === 5 && $csv[0] === array('File', 'Added as', 'Bytes', 'SHA-256', 'File type', 'Document type', 'Group', 'Document date', 'Expires', 'Version',
-        'Note', 'Reply to note', 'Note by', 'Added', 'Where', 'Private', 'Note text')   // (jfdoc)
+        'Note', 'Reply to note', 'Note by', 'Note added', 'Where', 'Private', 'Note text')   // (jfdoc)
     && strpos($en[0]['data'], "\r\n") !== false, json_encode($csv));
 $n1row = jf_row('PENUMBRA_JOURNAL', $z1);
 A('Z-index-row', is_array($csv) && $csv[1] === array('scan.pdf', 'scan.pdf', '1300000', hash('sha256', $ZA), 'application/pdf', '', '', '', '', '1', (string)$z1, '', 'Kim Doe (kim)', substr($n1row['CREATED_AT'], 0, 19), 'Report', '', 'Signed form attached'),
@@ -1783,7 +1957,7 @@ foreach (array('4/3', '0/3', '1/1', '2', 'x/y', '1/3/4') as $pt) { $r = jz_zip('
 A('Z-part-odd', !$bad, implode(', ', $bad));
 $r = jz_zip('kim', array($z5, $z6));
 $p = jz_parse($r['out']); $csv = $p['ok'] ? jz_csv($p['entries'][0]['data']) : null;
-A('Z-names-windows', $p['ok'] && jz_names($p) === array('_index.csv', '_CON.pdf', 'b_c.pdf') && $csv[1][1] === 'CON.pdf' && $csv[2][1] === 'a:b?c.pdf', json_encode(jz_names($p)));
+A('Z-names-windows', $p['ok'] && jz_names($p) === array('_index.csv', '_CON.pdf', 'a_b_c.pdf') && $csv[1][1] === 'CON.pdf' && $csv[2][1] === 'a:b?c.pdf', json_encode(jz_names($p)));
 A('Z-long-text', is_array($csv) && $csv[1][16] === $LONG && $csv[2][16] === "'- dash first", json_encode(is_array($csv) ? array(strlen($csv[1][16]), $csv[2][16]) : null));   // (jfdoc) 5 columns on
 
 // a file whose store copy is not right comes from its note's own copy; with neither right, the zip stops short
@@ -2005,11 +2179,11 @@ A('V-root', journalFileRoot(array('ID' => 5, 'VERSION_OF' => null)) === 5 && jou
 // the add action and journalUploadCheck refuse a file in the same words
 $addBody = $BODIES['add'];
 $miss = array();
-foreach (array("'Invalid file upload.'", "'The file is empty.'", "'The file could not be read or is too large.'",
-    "'That file type is not allowed. Accepted: PNG, JPEG, GIF or WebP images, PDF, Office documents, and text/data files (json, csv, tsv, md, txt, log, xml).'",
+foreach (array("'Invalid file upload.'", "'The file is empty.'", "'The file could not be read or is too large.'", 'journalAttachTypeOf(', 'journalAttachRefusal(',
     "'The file upload failed (error ' . \$ue . '). Please try again.'", "'The file is too large (max ' . (JOURNAL_ATTACH_MAX_BYTES / (1024 * 1024)) . ' MB).'",
-    "array('application/cdfv2', 'application/x-ole-storage', 'application/vnd.ms-office', 'application/cdfv2-unknown')", "array('docx', 'xlsx', 'pptx', 'ods', 'odt')") as $m) {
-    if (strpos($addBody, $m) === false) $miss[] = $m;
+    ) as $m) {
+    if (strpos($addBody, $m) === false) $miss[] = 'add: ' . $m;
+    if (strpos(jf_lift($MJ, 'function journalUploadCheck(', true), $m) === false) $miss[] = 'journalUploadCheck: ' . $m;   // (fsweep) both, not the add action alone
 }
 A('V-upload-check-words', !$miss, json_encode($miss));
 jf_reset(true);
@@ -2448,11 +2622,11 @@ A('V-x-mail-one', $xs === 'A journal file expires soon: Line one <b> (Penumbra)'
     && strpos($xh, 'id=jj&amp;journal=1&amp;jtab=files') !== false && strpos($xh, 'one &lt;b&gt;') !== false && strpos($xh, '<b>') === false, $xs . ' | ' . substr(strip_tags($xh), 0, 300));
 list($xs, $xh) = files_expiry_mail(array('TITLE' => '', 'SHORT_ID' => 'jj'), array(array('name' => 'b.pdf', 'type' => '', 'group' => '', 'exp' => '2026-12-18', 'mark' => 'm0'),
     array('name' => 'c.pdf', 'type' => '', 'group' => '', 'exp' => '2026-12-19', 'mark' => 'm0')), '2026-12-19', 'https://x.test/', '');
-A('V-x-mail-expired', $xs === '2 journal files have expired: jj (Penumbra)' && strpos($xh, 'Dec 18, 2026 (1 day ago)') !== false && strpos($xh, 'Dec 19, 2026 (today)') !== false
-    && strpos($xh, 'Hi there,') !== false && strpos($xh, 'reached their expiry date') !== false, $xs);
+A('V-x-mail-expired', $xs === '2 journal files expire today or have expired: jj (Penumbra)' && strpos($xh, 'Dec 18, 2026 (1 day ago)') !== false && strpos($xh, 'Dec 19, 2026 (today)') !== false
+    && strpos($xh, 'Hi there,') !== false && strpos($xh, 'expire today or have expired.') !== false, $xs);
 list($xs) = files_expiry_mail(array('TITLE' => str_repeat('t', 300), 'SHORT_ID' => 'jj'), array(array('name' => 'b.pdf', 'type' => '', 'group' => '', 'exp' => '2027-01-01', 'mark' => 'm30'),
     array('name' => 'c.pdf', 'type' => '', 'group' => '', 'exp' => '2026-12-19', 'mark' => 'm0')), '2026-12-19', 'https://x.test/', '');
-A('V-x-mail-subject-cut', mb_strlen($xs, 'UTF-8') === 201 && strpos($xs, '2 journal files expire or have expired: ') === 0, $xs);
+A('V-x-mail-subject-cut', mb_strlen($xs, 'UTF-8') === 201 && strpos($xs, '2 journal files expire today or soon: ') === 0, $xs);
 
 // the job over the stand-in database
 function jx_people(array $uids) {
@@ -2475,8 +2649,6 @@ function jx_told($rid = 100) { $row = $GLOBALS['DB']->one("SELECT KEYWORDS FROM 
 function jx_setup(array $notify = array('kim', 'lee', 'pat', 'gone1', 'nobody', 'zzp1adm')) {
     global $DB;
     jf_reset(true);
-    $DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
-    $DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE, OWNER_ID, AUTHORIZED) VALUES (100, 'jj ', 'Journal test', 'owner', 'kim, lee,zzp1adm')");
     $DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE, OWNER_ID, AUTHORIZED) VALUES (200, 'kk', 'Other', 'owner', 'kim')");
     $GLOBALS['JF_STATE'] = '{"viewOptions":{"journalEnabled":true}}';
     $GLOBALS['XDIR'] = array();
@@ -2535,7 +2707,7 @@ A('V-x-changed-told', jv_n($r['mail'] ?? null) === 3 && $mk && strpos($mk['html'
 $r = jx_run(array('today' => '2027-01-12'));
 $mk = jx_mail_to($r, 'kim@ncsu.edu'); $ml = jx_mail_to($r, 'lee@ncsu.edu');
 A('V-x-on-the-day', jv_n($r['mail'] ?? null) === 3 && $mk && $mk['subject'] === '3 journal files expire or have expired: Journal test (Penumbra)' && strpos($mk['html'], 'private-P.pdf') !== false
-    && strpos($mk['html'], 'cert-E.pdf') !== false && $ml && $ml['subject'] === '2 journal files expire or have expired: Journal test (Penumbra)'
+    && strpos($mk['html'], 'cert-E.pdf') !== false && $ml && $ml['subject'] === '2 journal files expire today or soon: Journal test (Penumbra)'
     && jx_told()[(string)$x['A']] === array('e' => '2027-01-12', 'm30' => '2026-12-20', 'm0' => '2027-01-12') && !isset(jx_told()[(string)$x['Q']]), json_encode(array($r['log'], jx_told())));
 $r = jx_run(array('today' => '2027-01-13'));
 A('V-x-told-twice-at-most', $r['mail'] === array(), json_encode($r['log']));
@@ -2607,9 +2779,143 @@ for ($k = 1; $k <= 11; $k++) {
 $r = jx_run(array('today' => '2026-12-19'));
 A('V-x-guard', $r['code'] === 2 && $r['mail'] === array() && $r['stats']['guard'] === true && $r['stats']['mails'] === 506
     && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE OWNER_KIND = 'file_notices'") === 0 && (bool)preg_grep('/^Guard: 506 emails/', $r['log']), json_encode(array($r['stats'], array_slice($r['log'], -3))));
-$r = jx_run(array('today' => '2026-12-19', 'force' => true));
+// (2026-12-23, fsweep) what it says, in its log and to the Health page, until a run that is let through
+$xgc = function () use ($TMP) { clearstatcache(); $c = json_decode((string)@file_get_contents($TMP . DIRECTORY_SEPARATOR . 'maint_files_expiry.checks'), true); return is_array($c) ? $c['warnings'] : null; };
+$xgw = '506 emails in one run is more than 500. It stopped on purpose: none was sent. Look at why first (its log has the reports). If they may all go out, "Run anyway" beside this job on the Health page sends them. It asks again each night.';
+A('FS-V-x-guard-words', $xgc() === array($xgw) && in_array('Guard: ' . $xgw, $r['log'], true) && !preg_grep('/force/', $r['log']) && strpos($r['audit']['msg'], 'stopped on purpose: 506 emails at once') !== false,
+    json_encode(array($xgc(), array_slice($r['log'], -3), $r['audit']['msg'])));
+$xgr = function () use ($TMP) { clearstatcache(); $c = json_decode((string)@file_get_contents($TMP . DIRECTORY_SEPARATOR . 'maint_files_expiry.checks'), true); return isset($c['stop']) ? $c['stop'] : null; };
+// "Run anyway" answers a stop, for no more emails than it said: without one it stops, and with a report more it stops again and says both numbers
+$n0 = $xgr(); @unlink($TMP . DIRECTORY_SEPARATOR . 'maint_files_expiry.checks');
+$r = jx_run(array('today' => '2026-12-19', 'force' => true)); $a0 = array($r['code'], count($r['mail']), $xgc() === array($xgw), $xgr());
+$DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE, OWNER_ID, AUTHORIZED) VALUES (312, 'g12', 'G', 'owner', 'public')");
+$g12 = array(jf_file(array('OWNER_KIND' => 'file_settings', 'REPORT_ID' => 312, 'FILE_NAME' => 'File settings', 'MIME_TYPE' => 'application/x-penumbra-settings', 'SOURCE' => 'settings', 'SOURCE_REF' => 'r1',
+    'KEYWORDS' => json_encode(array('v' => 1, 'types' => array(), 'notify' => $gp))), ''), jf_stored(array('REPORT_ID' => 312), $SMALL, null, array('EXPIRES_ON' => '2027-01-01'))[1]);
+$r = jx_run(array('today' => '2026-12-19', 'force' => true)); $a1 = array($r['code'], count($r['mail']), $xgc(), $xgr());
+A('FS-V-x-anyway-answers-a-stop', $n0 === array('n' => 506) && $a0 === array(2, 0, true, array('n' => 506)), json_encode(array($n0, $a0)));
+A('FS-V-x-anyway-no-more', $a1 === array(2, 0, array(str_replace(array('506 emails', 'more than 500.'), array('552 emails', 'more than 500, and more than the 506 it had stopped at before.'), $xgw)), array('n' => 552)), json_encode($a1));
+$DB->x('DELETE FROM PENUMBRA_FILES WHERE ID IN (?, ?)', $g12);
+// let past its stop, but out of time before anybody was told: as many wait as before, so the next night stops again - said, and so
+$r = jx_run(array('today' => '2026-12-19', 'force' => true, 'secs' => 0)); $c = array($xgc(), $xgr()); $r2 = jx_run(array('today' => '2026-12-19'));
+A('FS-V-x-anyway-late', $r['code'] === 0 && $r['mail'] === array() && $r['stats']['late'] === 11 && $r['stats']['waiting'] === 11 && $c === array(array('The mail server took too long: after 3 minutes 11 reports were still to be told. '
+    . 'That is more than 500 emails again, so the next night stops on purpose: press "Run anyway" once more then.'), null) && $r2['code'] === 2 && $xgr() === array('n' => 506), json_encode(array($r['stats'], $c, $r2['code'], $xgr())));
+$mid = null; $first = function ($to, $s, $h) use (&$mid, $xgc, $xgr) { if ($mid === null) $mid = array($xgc(), $xgr()); $GLOBALS['XMAIL'][] = array('to' => $to, 'subject' => $s, 'html' => $h); return true; };
+$r = jx_run(array('today' => '2026-12-19', 'force' => true, 'mailer' => $first));
+A('FS-V-x-guard-cleared', $r['code'] === 0 && $xgc() === array() && $xgr() === null && $mid === array(array(), null), json_encode(array($mid, $xgc())));   // before the first email goes, too
+A('FS-V-x-anyway', !empty($r['stats']['run_anyway']) && in_array('Run anyway: an administrator let it past its stop, 506 emails at once.', $r['log'], true) && strpos($r['audit']['msg'], ' (run anyway: 506 emails at once)') !== false && $r['audit']['action'] === 'FILES_EXPIRY',
+    json_encode(array($r['stats'], array_slice($r['log'], -3), $r['audit']['msg'])));
 A('V-x-guard-force', $r['code'] === 0 && jv_n($r['mail'] ?? null) === 506 && $r['stats']['sent'] === 506 && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE OWNER_KIND = 'file_notices'") === 11,
     json_encode($r['stats']));
+// many files at once: $xbulk's have no note, so nobody sees them; $xmany's have one each, seen by everybody
+$xbulk = function ($n, $rid, $col, $day, $name = 'f') {
+    global $DB;   // jx_setup makes it anew
+    $DB->db->exec('BEGIN');
+    $st = $DB->db->prepare("INSERT INTO PENUMBRA_FILES (OWNER_KIND, REPORT_ID, FILE_NAME, MIME_TYPE, FILE_SIZE, SHA256, CREATED_BY, " . $col . ", FILE_DATA) VALUES ('note', ?, ?, 'application/pdf', 1, '" . hash('sha256', 'x') . "', 'kim', ?, 'x')");
+    for ($i = 0; $i < $n; $i++) $st->execute(array($rid, $name . $i . '.pdf', $day));
+    $DB->db->exec('COMMIT');
+};
+$xmany = function ($n, $rid, $col, $day, $name) use ($xbulk) {
+    global $DB;
+    $last = (int)$DB->one('SELECT MAX(ID) AS N FROM PENUMBRA_FILES')['N'];
+    $xbulk($n, $rid, $col, $day, $name);
+    $DB->x("INSERT INTO PENUMBRA_JOURNAL (REPORT_ID, NOTE_TEXT, CREATED_BY, ATTACH_FILE_ID) SELECT REPORT_ID, 'n', 'kim', ID FROM PENUMBRA_FILES WHERE ID > ?", array($last));
+};
+// stopped with more files due than a night tells of: nobody is told on the next nights either, so that is not said
+$DB->x("DELETE FROM PENUMBRA_FILES WHERE OWNER_KIND = 'file_notices'");
+$xmany(5001, 100, 'EXPIRES_ON', '2027-01-02', 'f');
+$r = jx_run(array('today' => '2026-12-19'));
+A('FS-V-x-guard-alone', $r['code'] === 2 && $r['mail'] === array() && $r['stats']['files_more'] === true && $xgc() === array(str_replace('506', '509', $xgw)) && !preg_grep('/next nights\.$/', $r['log']), json_encode(array($xgc(), $r['stats'], array_slice($r['log'], -3))));
+// a mail server that is slow, or does not answer: it begins no other report once its time is over; what it did not come to is due still
+$x3 = function () {
+    jx_setup(array('kim', 'lee', 'pat')); global $DB, $SMALL;
+    $DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE, OWNER_ID, AUTHORIZED) VALUES (301, 'c1', 'Third', 'owner', 'public')");
+    foreach (array(200, 301) as $rid) jf_file(array('OWNER_KIND' => 'file_settings', 'REPORT_ID' => $rid, 'FILE_NAME' => 'File settings', 'MIME_TYPE' => 'application/x-penumbra-settings', 'SOURCE' => 'settings', 'SOURCE_REF' => 'r1',
+        'KEYWORDS' => json_encode(array('v' => 1, 'types' => array(), 'notify' => $rid === 301 ? array('kim', 'lee') : array('kim')))), '');
+    foreach (array(100, 200, 301, 301) as $rid) jf_stored(array('REPORT_ID' => $rid), $SMALL, null, array('EXPIRES_ON' => '2027-01-01'));
+};
+$slow = function ($ok) { return function ($to, $s, $h) use ($ok) { $GLOBALS['XMAIL'][] = array('to' => $to, 'subject' => $s, 'html' => $h); usleep(350000); return $ok; }; };
+$x3(); $r = jx_run(array('today' => '2026-12-19', 'mailer' => $slow(true), 'secs' => 0.3)); $c = $xgc(); $told = array(jx_told(100) !== null, jx_told(200), jx_told(301)); $n = count($r['mail']);
+$r2 = jx_run(array('today' => '2026-12-19'));
+A('FS-V-x-out-of-time', $r['code'] === 0 && $n > 0 && $r['stats']['sent'] === $n && $r['stats']['late'] === 2 && $r['stats']['waiting'] === 3 && $r['stats']['mails'] === $n && $told === array(true, null, null)
+    && $c === array('The mail server took too long: after 3 minutes 2 reports were still to be told. The next night tells them.') && in_array($c[0], $r['log'], true) && count(preg_grep('/0 email\(s\) - out of time: waits for the next night$/', $r['log'])) === 2
+    && strpos($r['audit']['msg'], $n . ' email(s) sent about 1 file(s)') !== false, json_encode(array($r['stats'], $told, $c, $r['log'], $r['audit']['msg'])));
+A('FS-V-x-out-of-time-next', $r2['code'] === 0 && count($r2['mail']) === 3 && $xgc() === array() && jx_told(200) !== null && jx_told(301) !== null, json_encode(array($r2['stats'], $r2['log'])));
+$x3(); $r = jx_run(array('today' => '2026-12-19', 'mailer' => $slow(false), 'secs' => 0.3)); $n1 = count($r['mail']); $r2 = jx_run(array('today' => '2026-12-19'));
+A('FS-V-x-no-answer', $r['code'] === 1 && $n1 === 1 && $r['stats']['failed'] === 1 && $r['stats']['late'] === 2 && $r2['code'] === 0 && count($r2['mail']) >= 4 && $r2['stats']['late'] === 0, json_encode(array($n1, $r['stats'], count($r2['mail']))));
+
+// ---- (2026-12-23, fsweep) the words of the email by the day, how many files a night tells of
+$xm = function (array $exps, $keep = 0) {
+    $fs = array(); foreach ($exps as $i => $e) $fs[] = array('name' => 'f' . $i . '.pdf', 'type' => '', 'group' => '', 'exp' => $e, 'mark' => strcmp($e, '2026-12-19') <= 0 ? 'm0' : 'm30');
+    list($s, $h) = files_expiry_mail(array('TITLE' => 'T', 'SHORT_ID' => 'jj'), $fs, '2026-12-19', 'https://x.test/', 'Kim');
+    preg_match_all('#>(Expire[sd](?: today)?)<#', $h, $m); preg_match('#in the journal of (?:"|&quot;)T(?:"|&quot;) (.*?)\.#', $h, $w);
+    return array(str_replace(': T (Penumbra)', '', $s), isset($w[1]) ? $w[1] : null, $m[1], strpos($h, '#a12a2a') !== false, substr_count($h, str_replace(': T (Penumbra)', '', $s)) > 0);
+};
+$P = '2026-12-18'; $T = '2026-12-19'; $S = '2027-01-10';
+$want = array(
+    'past' => array(array($P), 'A journal file has expired', 'reached its expiry date', array('Expired'), true),
+    'today' => array(array($T), 'A journal file expires today', 'expires today', array('Expires today'), true),
+    'soon' => array(array($S), 'A journal file expires soon', 'expires within 30 days', array('Expires'), false),
+    'past2' => array(array($P, $P), '2 journal files have expired', 'reached their expiry date', array('Expired', 'Expired'), true),
+    'today2' => array(array($T, $T), '2 journal files expire today', 'expire today', array('Expires today', 'Expires today'), true),
+    'soon2' => array(array($S, $S), '2 journal files expire soon', 'expire within 30 days', array('Expires', 'Expires'), false),
+    'past+today' => array(array($P, $T), '2 journal files expire today or have expired', 'expire today or have expired', array('Expired', 'Expires today'), true),
+    'past+soon' => array(array($P, $S), '2 journal files expire or have expired', 'expire within 30 days or have expired', array('Expired', 'Expires'), true),
+    'today+soon' => array(array($T, $S), '2 journal files expire today or soon', 'expire today or within 30 days', array('Expires today', 'Expires'), true),
+    'all' => array(array($P, $T, $S), '3 journal files expire or have expired', 'expire within 30 days or have expired', array('Expired', 'Expires today', 'Expires'), true));
+$bad = array(); foreach ($want as $k => $w) { $g = $xm($w[0]); if ($g !== array($w[1], $w[2], $w[3], $w[4], true)) $bad[$k] = $g; }
+A('FS-V-x-mail-by-day', !$bad, json_encode($bad));
+list($xs, $xh) = files_expiry_mail(array('TITLE' => 'T', 'SHORT_ID' => 'jj'), array(array('name' => 'f.pdf', 'type' => '', 'group' => '', 'exp' => $S, 'mark' => 'm30')), '2026-12-19', 'https://x.test/', '');
+A('FS-V-x-mail-foot', strpos($xh, 'Each file is told of twice at most: in the 30 days before it expires, and on the day. A new version, or a changed expiry date, is told of again by its own date.') !== false && FILES_EXPIRY_WARN_DAYS === 30,
+    substr(strip_tags($xh), -500));
+$xckp = $TMP . DIRECTORY_SEPARATOR . 'maint_files_expiry.checks';
+$xck = function () use ($xckp) { clearstatcache(); $c = is_file($xckp) ? json_decode((string)file_get_contents($xckp), true) : null; return $c ? $c['warnings'] : null; };
+@unlink($xckp);
+// a night tells of 5000 files of each kind, the soonest dates first, and the next nights take the others: what a night leaves out, its plan's
+// emails (files seen by two people count once; the two kinds apart; an email, or a report, with no file left is not sent)
+$xp = function ($rid, array $files) { return array('mails' => array_map(function ($fs) { return array('files' => array_map(function ($f) { return array('fid' => $f[0], 'exp' => $f[1], 'mark' => $f[2]); }, $fs)); }, $files)); };
+$xids = function ($plan) { $o = array(); foreach ($plan as $rid => $p) foreach ($p['mails'] as $i => $m) foreach ($m['files'] as $f) $o[$rid . '/' . $i][] = $f['fid']; return $o; };
+$plan0 = array(1 => $xp(1, array(array(array(9, '2027-01-02', 'm30'), array(5, '2027-01-03', 'm30')), array(array(5, '2027-01-03', 'm30')))),
+    2 => $xp(2, array(array(array(8, '2027-01-01', 'm30'), array('k3', '2026-12-18', 'k'), array('k8', '2026-12-17', 'k')))),
+    3 => $xp(3, array(array(array(4, '2027-01-03', 'm30')))));
+$pl = $plan0; $all4 = files_expiry_tonight($pl, false, 4) === array() && files_expiry_tonight($pl, true, 2) === array() && $pl === $plan0;
+$l3 = files_expiry_tonight($pl, false, 3); $g3 = $xids($pl);
+$l2 = files_expiry_tonight($pl, false, 2); $g2 = $xids($pl); $k1 = files_expiry_tonight($pl, true, 1); $gk = $xids($pl);
+A('FS-V-x-tonight', $all4 && $l3 === array(3 => 1) && $g3 === array('1/0' => array(9, 5), '1/1' => array(5), '2/0' => array(8, 'k3', 'k8'))
+    && $l2 === array(1 => 1) && $g2 === array('1/0' => array(9), '2/0' => array(8, 'k3', 'k8')) && $k1 === array(2 => 1) && $gk === array('1/0' => array(9), '2/0' => array(8, 'k8')) && array_keys($pl) === array(1, 2) && count($pl[1]['mails']) === 1,
+    json_encode(array($all4, $l3, $g3, $l2, $g2, $k1, $gk)));
+$xset = function () { jx_setup(array('kim')); jf_file(array('OWNER_KIND' => 'file_settings', 'REPORT_ID' => 200, 'FILE_NAME' => 'File settings', 'MIME_TYPE' => 'application/x-penumbra-settings', 'SOURCE' => 'settings', 'SOURCE_REF' => 'r1',
+    'KEYWORDS' => json_encode(array('v' => 1, 'types' => array(), 'notify' => array('kim')))), ''); };
+$xnights = function (array $days, $re) { $o = array();   // what each night told of, by the letter its files' names begin with
+    foreach ($days as $d) { $r = jx_run(array('today' => $d)); $o[$d] = array(); foreach ($r['mail'] as $m) { preg_match_all($re, $m['html'], $k); foreach ($k[1] as $c) $o[$d][$c] = ($o[$d][$c] ?? 0) + 1; } ksort($o[$d]); }
+    return $o; };
+$more = 'More than 5000 files were due a notice at once: those with the soonest dates come first, the others on the next nights.';
+// two dates, 5500 files, the later date in the report that comes first: 5000 the first night, the others the next, each on its day
+$xset(); $xmany(2500, 100, 'EXPIRES_ON', '2026-12-31', 'L'); $xmany(3000, 200, 'EXPIRES_ON', '2026-12-30', 'S');
+$r = jx_run(array('today' => '2026-12-19', 'dry-run' => true)); $dryC = $xck();
+$r = jx_run(array('today' => '2026-12-19')); $n1 = array();
+foreach ($r['mail'] as $m) foreach (array('L', 'S') as $c) $n1[$c] = ($n1[$c] ?? 0) + preg_match_all('/>' . $c . '\d+\.pdf</', $m['html']);
+A('FS-V-x-soonest-first', $r['code'] === 0 && $n1 === array('L' => 2000, 'S' => 3000) && $r['stats']['files'] === 5500 && $r['stats']['due'] === 5500 && $r['stats']['files_more'] === true && $r['stats']['kfiles_more'] === false && $dryC === null,
+    json_encode(array($n1, $r['stats'], $dryC)));
+A('FS-V-x-more-said', $xck() === array($more) && (bool)preg_grep('/^5500 journal file\(s\) expire between/', $r['log']) && preg_match('/^Done: exit 0, 2 email\(s\) sent in [0-9.]+s\. ' . preg_quote($more, '/') . '$/', end($r['log'])) === 1
+    && (bool)preg_grep('/report #100 jj: 2500 file\(s\), 1 email\(s\) - 500 file\(s\) wait for the next nights$/', $r['log']) && (bool)preg_grep('/report #200 kk: 3000 file\(s\), 1 email\(s\)$/', $r['log'])
+    && $r['stats']['waiting'] === 500 && $r['audit']['msg'] === 'Journal file expiry notices: 2 email(s) sent about 5000 file(s)', json_encode(array($xck(), $r['log'], $r['audit'])));
+$n2 = $xnights(array('2026-12-20'), '/>([LS])\d+\.pdf</'); $ck2 = $xck();
+$n2 += $xnights(array('2026-12-21', '2026-12-30', '2026-12-31', '2027-01-01'), '/>([LS])\d+\.pdf</');
+A('FS-V-x-next-nights', $n2 === array('2026-12-20' => array('L' => 500), '2026-12-21' => array(), '2026-12-30' => array('S' => 3000), '2026-12-31' => array('L' => 2500), '2027-01-01' => array()) && $ck2 === array(),
+    json_encode(array($n2, $ck2)));
+// files nobody named can see (no note of theirs is open to one) are due every night, and take nobody's place
+$xset(); $xbulk(5001, 100, 'EXPIRES_ON', '2026-12-18'); $xbulk(5001, 100, 'RETAIN_UNTIL', '2026-12-10');
+jf_stored(array('REPORT_ID' => 200, 'NOTE_TEXT' => 'x'), $SMALL, null, array('FILE_NAME' => 'licence.pdf', 'EXPIRES_ON' => '2026-12-19'));
+$r = jx_run(array('today' => '2026-12-19')); $mk = jx_mail_to($r, 'kim@ncsu.edu');
+A('FS-V-x-unseen-no-place', $mk && strpos($mk['html'], 'licence.pdf') !== false && $r['stats']['files'] === 5002 && $r['stats']['kfiles'] === 5001 && $r['stats']['files_more'] === false && $r['stats']['kfiles_more'] === false && $xck() === array(),
+    json_encode(array($r['stats'], $r['to'], $xck())));
+// the ends of keep periods the same, a limit of their own beside the expiry dates'
+$xset(); $xmany(5001, 100, 'RETAIN_UNTIL', '2026-12-18', 'K'); $xmany(3, 200, 'RETAIN_UNTIL', '2026-12-20', 'O');
+$xmany(2, 200, 'EXPIRES_ON', '2027-01-10', 'E');
+$r = jx_run(array('today' => '2026-12-19')); $kck = $xck(); $kn = array(); foreach ($r['mail'] as $m) foreach (array('E', 'K') as $c) $kn[$c] = ($kn[$c] ?? 0) + preg_match_all('/>' . $c . '\d+\.pdf</', $m['html']);
+$n3 = $xnights(array('2026-12-20', '2026-12-21', '2026-12-22'), '/>([EKO])\d+\.pdf</');
+A('FS-V-x-keep-next-nights', $kn === array('E' => 2, 'K' => 5000) && $r['stats']['kfiles'] === 5001 && $r['stats']['kfiles_more'] === true && $r['stats']['files_more'] === false && $kck === array($more)
+    && $n3 === array('2026-12-20' => array('K' => 1), '2026-12-21' => array('O' => 3), '2026-12-22' => array()), json_encode(array($kn, $r['stats'], $kck, $n3)));
 
 // the job tells nobody the app would not let in: files_expiry_person_can against journalTargetCanView + journalTargetCanOpenJournal
 if (!function_exists('penumbraNormalizeGrants')) { function penumbraNormalizeGrants($cfg, $uid) { return isset($GLOBALS['JX_GRANTS'][$uid]) ? $GLOBALS['JX_GRANTS'][$uid] : array(); } }
@@ -2713,7 +3019,7 @@ function jf_tjob(array $opts = array()) {
 }
 function jf_u16len($s) { return intdiv(strlen(mb_convert_encoding((string)$s, 'UTF-16LE', 'UTF-8')), 2); }
 function jf_errlog() { $p = ini_get('error_log'); return ($p && is_file($p)) ? (string)file_get_contents($p) : ''; }
-$stateHere = function_exists('penumbra_maintenance_state_dir') && penumbra_maintenance_state_dir() === $TMP;
+$stateHere = $STATE_HERE();
 A('I-state-dir-is-the-tests', $stateHere, function_exists('penumbra_maintenance_state_dir') ? penumbra_maintenance_state_dir() : 'no penumbra_maintenance.php');
 
 // ---- the install statement: four columns, the fold kept in the buffer cache
@@ -2833,6 +3139,7 @@ $t1 = pnbft_db_take($oci, $f7, false); $t2 = pnbft_db_take($oci, $f7, false); $D
 A('I-take-once', $t1 === true && $t2 === false && jf_text($f7) === 'reading 1');
 $DB->x("UPDATE PENUMBRA_FILES SET TEXT_STATE = 'later', TEXT_AT = NULL WHERE ID = ?", array($f7));
 $t3 = pnbft_db_take($oci, $f7, false); $t4 = pnbft_db_take($oci, $f7, true); $DB->endRequest();
+A('FS-stale-clock', substr_count(pnbft_db_takeable(true) . pnbft_db_takeable(false), 'f.TEXT_AT < CAST(SYSTIMESTAMP AS TIMESTAMP) - NUMTODSINTERVAL(:stale') === 2, 'TEXT_AT has no time zone: compared with a clock that has none');
 A('I-later-is-the-jobs', $t3 === false && $t4 === true && jf_text($f7) === 'reading 1');
 $k1 = pnbft_db_keep($oci, $f7, 'ok', 'Kept Words'); $k2 = pnbft_db_keep($oci, $f7, 'ok', 'kept twice'); $DB->endRequest();
 A('I-keep-while-taken', $k1 === 1 && $k2 === 0 && jf_row('PENUMBRA_FILES', $f7)['TEXT_BODY'] === 'Kept Words' && jf_row('PENUMBRA_FILES', $f7)['TEXT_FOLD'] === 'kept words');
@@ -2879,9 +3186,9 @@ A('I-find-pdf', isset($r['j']['hits'][$f2]) && $r['j']['hits'][$f2]['t'] === arr
 $r = jf_find('kim', 'zebrafish');
 A('I-find-docx', isset($r['j']['hits'][$f3]) && count($r['j']['hits']) === 1, jf_brief($r));
 $r = jf_find('kim', 'a');
-A('I-find-short', $r['j'] && $r['j']['terms'] === array() && $r['j']['hits'] === array(), jf_brief($r));
+A('I-find-short', $r['j'] && $r['j']['terms'] === array('a') && !isset($r['j']['hits'][$f3]) && !$r['thrown'], jf_brief($r));   // (fsweep) a word of one letter, as a whole word
 $r = jf_find('kim', 'one two three four five six seven eight');
-A('I-find-six-words', $r['j'] && $r['j']['terms'] === array('one', 'two', 'three', 'four', 'five', 'six'), jf_brief($r));
+A('I-find-six-words', $r['j'] && $r['j']['terms'] === array('one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'), jf_brief($r));   // (fsweep) the ones past the sixth too
 $r = jf_find('kim', 'quick,');
 A('I-find-punctuation', $r['j'] && $r['j']['terms'] === array('quick') && isset($r['j']['hits'][$f1]), jf_brief($r));
 $r = jf_find('kim', 'fox jumps fox');
@@ -2934,10 +3241,10 @@ $DB->x("UPDATE PENUMBRA_FILES SET TEXT_STATE = 'ok' WHERE ID = ?", array($f8));
 $wal = array(); for ($i = 0; $i < 6; $i++) { list($nw, $wal[]) = jf_txt('A walrus, number ' . $i); }
 jf_read('kim', $wal);
 $r = jf_find('kim', 'walrus');
-A('I-find-more', $r['j'] && count($r['j']['hits']) === 5 && $r['j']['more'] === true && array_keys($r['j']['hits']) === array_reverse(array_slice($wal, 1)), jf_brief($r));
+A('I-find-more', $r['j'] && $r['j']['more'] === true && array_keys($r['j']['hits']) === array_reverse($wal) && !isset($r['j']['hits'][$wal[0]]['s']) && isset($r['j']['hits'][$wal[1]]['s']), jf_brief($r));   // (fsweep) all six told, a line for the newest five
 jf_run('delete', 'kim', array('body' => array('note_id' => $nw)));
 $r = jf_find('kim', 'walrus');
-A('I-find-five-of-five-more', $r['j'] && count($r['j']['hits']) === 5 && $r['j']['more'] === true, 'as many found as a search lists: there may be more');
+A('I-find-five-of-five-more', $r['j'] && count($r['j']['hits']) === 5 && $r['j']['more'] === false, 'as many as a line is shown for: none is left without one');
 jf_run('delete', 'kim', array('body' => array('note_id' => $n6)));
 $r = jf_find('kim', 'quick');
 A('I-find-not-deleted', jf_row('PENUMBRA_FILES', $f6)['DELETED_AT'] !== null && $r['j'] && !isset($r['j']['hits'][$f6]) && isset($r['j']['hits'][$f1]), jf_brief($r));
@@ -3118,11 +3425,88 @@ jf_dict(true);
 jf_reset(false); jf_flag_clear();
 $r = jf_run('add', 'kim', jf_upload($SMALL));
 A('I-upload-no-store-asks-nothing', $r['j'] && $r['j']['status'] === 'success' && jf_flag('request') === null, jf_brief($r));
-A('I-version-asks', strpos($MJ, "        journalFilesTextRequest();   // (2026-12-19, jftext) the new version's words read within minutes\n        \$meta = journalFileMetaFor(\$rid, array(\$newId));") !== false
-    && strpos($MJ, "            if (\$moved) journalFilesTextRequest();") !== false);
+jf_reset(true); jf_flag_clear();
+list($vn9, $vf9) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+$r = jf_run('file_version', 'kim', jf_upload($OTHER, 'v2.pdf', array('note_id' => (string)$vn9)));
+A('I-version-asks', $r['j'] && $r['j']['status'] === 'success' && jf_flag('request') === 'on'
+    && strpos($MJ, "            if (\$moved) journalFilesTextRequest();") !== false, jf_brief($r));
 jf_flag_clear();
 $el = jf_errlog();
 A('I-no-names-in-the-php-log', !preg_match('/minutes\.txt|signed form|budget\.docx|big scan|zebrafish|walrus|secret-minutes/i', $el), substr($el, 0, 300));
+
+// ---- FS: found in the sweep of 2026-12-23 - the words a search looks for, every file that has them, a passing refusal, the job's time
+jf_reset(true); jf_flag_clear();
+list($na, $fa) = jf_txt('Abbey budget: see Exhibit B (signed)');
+list($nb, $fb) = jf_txt('Exhibits: budget, Phase 2 of the C++ code, 5% of $1,000.25');
+list($nc, $fc) = jf_txt("Phase 12 and 15% only; the \u{E9}t\u{E9} plan, Part \u{C9}");
+jf_read('kim', array($fa, $fb, $fc));
+$hits = function ($q) { $r = jf_find('kim', $q); $GLOBALS['FS_R'] = $r; if (!$r['j'] || $r['j']['status'] !== 'success' || $r['thrown']) return jf_brief($r); $n = count($r['j']['terms']); $o = array();
+    foreach ((array)$r['j']['hits'] as $id => $h) if (count($h['t']) === $n) $o[] = (int)$id; return $o; };   // the files that hold every word
+$bad = array();
+foreach (array('Exhibit B' => array($fa), 'phase 2' => array($fb), 'C++' => array($fb), '5%' => array($fb), '15%' => array($fc), '$1,000.25' => array($fb), '"phase 2"' => array($fb), "part \u{E9}" => array($fc), '"exhibit b"' => array($fa), 'exhibit' => array($fb, $fa),
+    'budget - signed' => array($fa), 'z' => array(), 'b.' => array($fa), '(2)' => array($fb), '"2 of the c"' => array($fb), '"e e"' => array()) as $q => $w) if (($g = $hits($q)) !== $w) $bad[] = $q . ': ' . json_encode($g);
+A('FS-find-one-letter-words', !$bad, implode(' | ', $bad));
+$r = jf_find('kim', 'budget b');
+A('FS-find-one-letter-never-inside-a-word', $r['j'] && (array)$r['j']['hits'][$fa]['t'] === array(0, 1) && (array)$r['j']['hits'][$fb]['t'] === array(0) && jf_snip($r['j']['hits'][$fa]['s']) === 'Abbey [budget]: see Exhibit [B] (signed)', jf_brief($r));
+list($nd, $fd) = jf_txt(str_repeat('abcb about baobab ', 40) . 'Appendix B follows ' . str_repeat('more words ', 60)); jf_read('kim', array($fd));
+$r = jf_find('kim', 'b');
+A('FS-find-line-round-the-whole-word', $r['j'] && strpos(jf_snip($r['j']['hits'][$fd]['s']), 'Appendix [B] follows') !== false && strpos(jf_snip($r['j']['hits'][$fd]['s']), '[b]') === false, jf_brief($r));
+$long = str_repeat("\u{4E2D}(", 99) . ' b'; list($ne, $fe) = jf_txt('Before ' . $long . ' after'); jf_read('kim', array($fe));   // 200 characters, over 512 bytes as a pattern: Oracle refuses it
+$r = jf_find('kim', '"' . $long . '"');
+A('FS-find-long-phrase', $r['j'] && $r['j']['status'] === 'success' && !$r['thrown'] && array_keys((array)$r['j']['hits']) === array($fe), jf_brief($r));
+// more files than a search lists lines for: every one is told, so the page can find the ones that hold all the words
+jf_reset(true); $ids = array();
+list($n1, $ids[]) = jf_txt('The oldest: okapi and grant'); list($n1, $ids[]) = jf_txt('A grant too');
+for ($i = 0; $i < 7; $i++) list($n1, $ids[]) = jf_txt('Grant report ' . $i);
+jf_read('kim', $ids); $r = jf_find('kim', 'grant okapi'); $h = $r['j'] ? $r['j']['hits'] : array();
+$lines = array(); foreach ($h as $id => $x) if (isset($x['s'])) $lines[] = $id;
+A('FS-find-every-file-told', array_keys($h) === array_reverse($ids) && $h[$ids[0]]['t'] === array(0, 1) && $h[$ids[1]]['t'] === array(0) && $r['j']['more'] === true, jf_brief($r));
+A('FS-find-lines-for-the-best', count($lines) === 5 && in_array($ids[0], $lines, true) && jf_snip($h[$ids[0]]['s']) === 'The oldest: [okapi] and [grant]', json_encode($lines) . ' ' . jf_brief($r));
+// the database refuses the file's bytes, once: nothing is known of the file, so it is read later - three times, then no more
+jf_reset(true); list($n1, $f1) = jf_txt('Perfectly good words ibex'); list($n2, $f2) = jf_txt('Another ibex');
+$stale = function () { $GLOBALS['DB']->x("UPDATE PENUMBRA_FILES SET TEXT_AT = '2026-12-19 09:00:00.000000' WHERE TEXT_STATE LIKE 'reading %'"); };
+foreach (array('bytes' => 'SELECT FILE_NAME, MIME_TYPE, FILE_DATA, ENC', 'length' => 'SELECT DBMS_LOB.GETLENGTH(FILE_DATA)') as $k => $part) {
+    $DB->x("UPDATE PENUMBRA_FILES SET TEXT_STATE = NULL, TEXT_AT = NULL");
+    $once = false; $DB->fail = function ($sql) use (&$once, $part) { if ($once || strpos($sql, $part) !== 0) return false; return $once = true; };
+    $r = jf_read('kim', array($f1, $f2)); $DB->fail = null; $was = array($once, jf_text($f1), jf_text($f2));
+    $stale(); jf_read('kim', array($f1));
+    A('FS-read-refused-' . $k . '-is-read-later', $was === array(true, 'reading 1', 'ok') && $r['j'] && $r['j']['status'] === 'success' && jf_text($f1) === 'ok', json_encode($was) . ' ' . jf_text($f1) . ' ' . jf_brief($r));
+}
+$DB->x("UPDATE PENUMBRA_FILES SET TEXT_STATE = NULL, TEXT_AT = NULL WHERE ID = ?", array($f1)); $seen = array();
+for ($i = 0; $i < 4; $i++) { $DB->fail = function ($sql) { return strpos($sql, 'SELECT FILE_NAME, MIME_TYPE, FILE_DATA, ENC') === 0; }; $j = $stateHere ? jf_tjob() : null; $seen[] = jf_text($f1) . ' ' . ($j ? $j['code'] : '-'); $stale(); }
+A('FS-read-refused-every-time-ends', $seen === array('reading 1 1', 'reading 2 1', 'reading 3 1', 'failed 0'), json_encode($seen));
+list($n3, $f3) = jf_txt('%PDF-1.4 broken for good', array(), 'x.pdf', 'application/pdf'); jf_read('kim', array($f3));
+A('FS-read-broken-file-not-tried-again', jf_text($f3) === 'failed', jf_text($f3));
+// the job begins a file only with its whole time ahead, but for the run's first
+jf_reset(true); jf_flag_clear(); $ids = array(); for ($i = 0; $i < 3; $i++) list($n1, $ids[]) = jf_txt('Small file ' . $i);
+$j = $stateHere ? jf_tjob(array('budget' => 10, 'file_secs' => 9)) : null;
+A('FS-job-no-file-on-the-last-seconds', $j && $j['code'] === 0 && $j['stats']['read'] === 1 && $j['stats']['left_for_next_run'] === 2 && jf_text($ids[0]) === 'ok' && jf_text($ids[1]) === null && jf_flag('request') === 'on', json_encode($j));
+jf_flag_clear(); $j = $stateHere ? jf_tjob(array('budget' => 10, 'file_secs' => 3)) : null;
+A('FS-job-reads-on-with-time-left', $j && $j['stats']['read'] === 2 && $j['stats']['left_for_next_run'] === 0 && jf_flag('request') === null, json_encode($j));
+jf_flag_clear();
+// Oracle counts an emoji as two characters, and refuses a piece of the text that starts inside one: a search of words kept before is not lost by it
+jf_reset(true); $ids = array(); $old = array(); $vis = array();
+for ($i = 0; $i < 32; $i++) { list($n1, $ids[$i]) = jf_txt('Grant report ' . $i . ' ' . str_repeat('and more words ', 40)); $vis[$ids[$i]] = 1; }
+foreach (array(3 => '', 4 => ' ', 30 => '') as $i => $x) $old[$i] = $x . str_repeat("\u{1F600}", 100) . ' the grant for okapi ' . str_repeat('and more words ', 40);
+jf_read('kim', $ids); foreach ($old as $i => $x) $DB->x("UPDATE PENUMBRA_FILES SET TEXT_STATE = 'ok', TEXT_BODY = ?, TEXT_FOLD = ? WHERE ID = ?", array($x, $x, $ids[$i]));   // as the reader kept them before
+$r = jf_find('kim', 'okapi'); $h = $r['j'] && isset($r['j']['hits']) ? $r['j']['hits'] : array();
+A('FS-find-emoji-in-words-kept-before', $r['j'] && $r['j']['status'] === 'success' && !$r['thrown'] && count($h) === 3 && count(array_filter($h, function ($x) { return isset($x['s']) && strpos(jf_snip($x['s']), 'the grant for [okapi] and more') !== false; })) === 3, jf_brief($r));
+$c0 = count($DB->log); try { $h = pnbft_db_search(100, $vis, array('grant'), 300); } catch (Throwable $e) { $h = array(); } $c1 = count($DB->log) - $c0; $line = 0; foreach ($h as $x) if (isset($x['s']) && strpos(jf_snip($x['s']), '[') !== false) $line++;
+A('FS-find-emoji-loses-no-other-line', count($h) === 32 && $line === 32 && $c1 < 50, count($h) . ' found, ' . $line . ' lines, ' . $c1 . ' statements');
+$DB->fail = function ($sql) { return strpos($sql, 'SUBSTR(f.TEXT_BODY') !== false; }; $r = jf_find('kim', 'okapi'); $DB->fail = null; $h = $r['j'] && isset($r['j']['hits']) ? $r['j']['hits'] : array();
+A('FS-find-no-line-still-found', $r['j'] && $r['j']['status'] === 'success' && !$r['thrown'] && count($h) === 3 && !array_filter($h, function ($x) { return isset($x['s']); }), jf_brief($r));
+list($n1, $fe) = jf_txt("Emoji \u{1F600} and \u{20BB7} here, okapi"); jf_read('kim', array($fe)); $row = jf_row('PENUMBRA_FILES', $fe);
+A('FS-read-no-character-of-two', $row['TEXT_BODY'] === "Emoji \u{FFFD} and \u{FFFD} here, okapi" && jf_u16len($row['TEXT_BODY']) === jf_u16len($row['TEXT_FOLD']) && $hits("\u{20BB7}") === array($fe), json_encode($row['TEXT_BODY']));
+// more files than one run lists: the next run is asked for
+jf_reset(true); jf_flag_clear(); $DB->db->exec('BEGIN');
+$st = $DB->db->prepare("INSERT INTO PENUMBRA_FILES (OWNER_KIND, REPORT_ID, FILE_NAME, MIME_TYPE, FILE_SIZE, SHA256, CREATED_BY, CREATED_AT, FILE_DATA) VALUES ('note', 100, 'f.png', 'image/png', 1, '" . hash('sha256', 'x') . "', 'kim', '2026-12-01 08:00:00.000000', 'x')");
+for ($i = 0; $i < 5002; $i++) $st->execute(); $DB->db->exec('COMMIT');
+$left = function () { return jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES WHERE TEXT_STATE IS NULL'); };
+$j = $stateHere ? jf_tjob() : null; $was = array($j ? $j['stats']['read'] : 0, $left(), jf_flag('request')); jf_flag_clear(); $j2 = $stateHere ? jf_tjob() : null;
+A('FS-job-more-than-one-list', $was === array(5000, 2, 'on') && $left() === 0 && jf_flag('request') === null && (bool)preg_grep('/more than these 5,000 - the next run carries on/', $j['log']), json_encode($was) . json_encode($j ? $j['log'] : null));
+$DB->x("UPDATE PENUMBRA_FILES SET TEXT_STATE = NULL"); jf_pause(); $j = $stateHere ? jf_tjob() : null;
+A('FS-job-more-than-one-list-paused', $j && $j['stats']['read'] === 5000 && jf_flag('request') === null && (bool)preg_grep('/more than these 5,000 - the job is PAUSED/', $j['log']), json_encode($j ? $j['log'] : null));
+jf_flag_clear();
 
 // ============================================================================================ KP: keep periods (jfkeep)
 // A document type keeps its files some years, or for good, counted from the day the file was added, the document's own
@@ -3360,12 +3744,13 @@ A('KP-move-setup', kp_k($kp['A'][1]) === '2031-03-01' && kp_k($a1) === '2031-03-
 $r = jv_settings('owner', array('rev' => 'r1', 'types' => kp_types(array('Cert' => array('keep' => 7), 'Badge' => array('keep' => 'forever'))), 'keep' => 1));
 $a = jf_aud($r, 'JOURNAL_FILE_SETTINGS'); $fa = kp_auds($r, 'JOURNAL_FILE_DETAILS');
 $dD = journalAddMonths(substr(jf_row('PENUMBRA_FILES', $kp['D'][1])['CREATED_AT'], 0, 10), 12);
-A('KP-move-longer', $r['code'] === 200 && $r['j']['moved'] === 6 && $r['j']['message'] === 'Saved. 6 files\' keep-until dates moved with the keep periods.' && !$r['left_open']
+// (2026-12-23, fsweep) six moved, five said: one is in a private thread of others, and a number that counts it tells the owner that it is there
+A('KP-move-longer', $r['code'] === 200 && $r['j']['moved'] === 5 && $r['j']['message'] === 'Saved. 5 files\' keep-until dates moved with the keep periods.' && !$r['left_open']
     && kp_k($kp['A'][1]) === '2033-03-01' && kp_k($a1) === '2033-03-01' && kp_k($kp['B'][1]) === '2045-01-01' && kp_k($kp['C'][1]) === $FV && kp_k($kp['D'][1]) === $dD
     && kp_k($kp['E'][1]) === '2031-06-01' && kp_k($kp['F'][1]) === '2033-05-01' && kp_k($gf) === '2033-02-01' && kp_k($of) === '2031-03-01',
     jf_brief($r) . json_encode(array_map(function ($p) { return kp_k($p[1]); }, $kp)));
 $byF = array(); foreach ($fa as $x) $byF[(int)$x['after']['file_id']] = $x;
-A('KP-move-audit', $a && $a['after']['moved'] === 6 && $a['after']['keep'] === 1 && strpos($a['row']['msg'], '; 6 files\' keep-until dates moved with the keep periods)') !== false
+A('KP-move-audit', $a && $a['after']['moved'] === 5 && $a['after']['keep'] === 1 && strpos($a['row']['msg'], '; 5 files\' keep-until dates moved with the keep periods)') !== false
     && count($fa) === 6 && isset($byF[$kp['A'][1]]) && $byF[$kp['A'][1]]['after'] === array('file_id' => $kp['A'][1], 'note_id' => $kp['A'][0], 'was' => array('retain_until' => '2031-03-01'),
         'now' => array('retain_until' => '2033-03-01'), 'by_rule' => 1)
     && isset($byF[$kp['C'][1]]) && $byF[$kp['C'][1]]['after']['was'] === array('retain_until' => null) && $byF[$kp['C'][1]]['after']['now'] === array('retain_until' => $FV)
@@ -3378,12 +3763,12 @@ A('KP-move-history', $r['code'] === 200 && $hr && $hr['now'] === array('retain_u
 // ...shorter: said first, saved only when the save says it may
 $sh = array('rev' => 'r2', 'types' => kp_types(array('Cert' => array('keep' => 1), 'Badge' => array('keep' => 'forever'))), 'keep' => 1);
 $r = jv_settings('owner', $sh);
-A('KP-move-shorter-asks', $r['code'] === 409 && $r['j']['code'] === 'keep_earlier' && $r['j']['earlier'] === 4 && $r['j']['deleted'] === 1 && $r['j']['over'] === 1 && $r['j']['moved'] === 4
-    && $r['j']['message'] === 'This keeps 4 files for less time than now, 1 of them with no keep period left. One of them is in Deleted files, where a file goes for good once its 30 days and its keep period are over. Nothing was saved yet: confirm to go ahead.'
+A('KP-move-shorter-asks', $r['code'] === 409 && $r['j']['code'] === 'keep_earlier' && $r['j']['earlier'] === 3 && $r['j']['deleted'] === 1 && $r['j']['over'] === 1 && $r['j']['moved'] === 3
+    && $r['j']['message'] === 'This keeps 3 files for less time than now, 1 of them with no keep period left. One of them is in Deleted files, where a file goes for good once its 30 days and its keep period are over. Nothing was saved yet: confirm to go ahead.'
     && kp_k($kp['A'][1]) === '2033-03-01' && $DB->one("SELECT SOURCE_REF FROM PENUMBRA_FILES WHERE OWNER_KIND = 'file_settings'")['SOURCE_REF'] === 'r2'
     && !jf_aud($r, 'JOURNAL_FILE_SETTINGS') && !kp_auds($r, 'JOURNAL_FILE_DETAILS') && !$r['left_open'], jf_brief($r));
 $r = jv_settings('owner', $sh + array('keep_confirm' => 1));
-A('KP-move-shorter-confirmed', $r['code'] === 200 && $r['j']['moved'] === 4 && $r['j']['rev'] === 'r3' && kp_k($kp['A'][1]) === '2027-03-01' && kp_k($a1) === '2027-03-01'
+A('KP-move-shorter-confirmed', $r['code'] === 200 && $r['j']['moved'] === 3 && $r['j']['rev'] === 'r3' && kp_k($kp['A'][1]) === '2027-03-01' && kp_k($a1) === '2027-03-01'
     && kp_k($kp['E'][1]) === '2025-06-01' && kp_k($kp['F'][1]) === '2027-05-01' && kp_k($gf) === '2027-02-01' && kp_k($kp['B'][1]) === '2045-01-01' && kp_k($kp['C'][1]) === $FV
     && count(kp_auds($r, 'JOURNAL_FILE_DETAILS')) === 4, jf_brief($r));
 // one file, its keep period over at once
@@ -3505,6 +3890,7 @@ A('KP-purge-report-keeps', $ok && $ran && jf_row('PENUMBRA_FILES', $g1) !== null
 jf_reset(true);
 $g1 = jf_file(array('RETAIN_UNTIL' => '2031-01-01'), jf_bytes(1000, 'kp8i')); $g2 = jf_file(array('RETAIN_UNTIL' => '2026-12-18'), jf_bytes(1000, 'kp8j'));
 $g3 = jf_file(array('HOLD_AT' => '2026-12-18 08:00:00.000000', 'RETAIN_UNTIL' => '2026-12-18'), jf_bytes(1000, 'kp8k'));
+if (!function_exists('purgeKeeps')) { $pk = jf_lift($CL, 'function purgeKeeps(', true); if ($pk !== '') eval($pk); }   // (fsweep) this section run by itself (fast_mutants.py): section K lifts it else
 $cut = function_exists('purgeKeeps') ? $DB->x($DB->translate('DELETE FROM PENUMBRA_FILES WHERE REPORT_ID = ?' . purgeKeeps('PENUMBRA_FILES'))[0], array(100)) : -1;
 A('KP-purge-cli-keeps', $cut === 1 && jf_row('PENUMBRA_FILES', $g1) !== null && jf_row('PENUMBRA_FILES', $g2) === null && jf_row('PENUMBRA_FILES', $g3) !== null
     && substr_count($CL, 'RETAIN_UNTIL >= TRUNC(SYSDATE)') === 1 && strpos($CL, 'within their keep period') !== false);
@@ -3661,6 +4047,7 @@ jf_dict(true);
 // left to the files_text job when a page's reading meets one. The real constants; a file of 9 MB (3 pieces) for most of
 // it - the server takes pieces of any file - and one over 25 MB where that line is what is tested.
 ini_set('memory_limit', '1024M');   // a few files of 9 and 25 MB held at once, here and in the stand-in
+$stateHere = $STATE_HERE();   // (2026-12-23, fsweep) this section alone (fast_mutants.py) has it too
 $BGB = jf_bytes(9 * 1048576 + 123457, 'bg');    // 2 pieces of 4 MB and one of 1.1 MB
 $BGB2 = 'Z' . substr($BGB, 1);                  // another file, the same size
 $BGP = JOURNAL_BIG_PIECE_BYTES;
@@ -3729,9 +4116,20 @@ $GLOBALS['JF_NOVIEW'] = true; $x = bg_start(); $GLOBALS['JF_NOVIEW'] = false; if
 $GLOBALS['JF_JOFF'] = true; $x = bg_start(); $GLOBALS['JF_JOFF'] = false; if ($x['code'] !== 403) $bad[] = 'joff ' . jf_brief($x);
 jf_dict(false); $x = bg_start(); jf_dict(true); if ($x['code'] !== 400 || ($x['j']['code'] ?? '') !== 'upload') $bad[] = 'store-off ' . jf_brief($x);
 A('BG-start-refused', !$bad && count(bg_left()) === 2, implode(' | ', $bad) . ' left ' . json_encode(bg_left()));
-// three in progress at once, a person: a fourth refused; another person's still taken
-$t2 = (string)(bg_start()['j']['token'] ?? ''); $t3 = (string)(bg_start()['j']['token'] ?? '');
-$x = bg_start(); $y = bg_start('lee'); $tLee = (string)($y['j']['token'] ?? '');
+// (2026-12-23, fsweep) a new note's file on a report that takes no more notes: refused before its first byte, in the words of the note's own
+// request. A private note does not count toward the report's cap, nor is it stopped by it; a version's file, and one of a page from before this, is not asked
+$fbAsk = function ($w) { $r = bg_start('kim', array('name' => 'full.pdf') + ($w === null ? array() : array('note' => $w))); if (!empty($r['j']['token'])) { bg_cancel($r['j']['token']); return 'begun'; } return $r['code'] . ' ' . ($r['j']['code'] ?? '') . ' ' . ($r['j']['message'] ?? ''); };
+$GLOBALS['JF_CAP'] = 1; jf_note(array('NOTE_TEXT' => 'a private one', 'IS_PRIVATE' => 1)); $x = array($fbAsk('open'));
+jf_note(array('NOTE_TEXT' => 'fills the cap')); array_push($x, $fbAsk('open'), $fbAsk('private'), $fbAsk(null), $fbAsk('version')); $GLOBALS['JF_CAP'] = 1000;
+$GLOBALS['JF_ACAP'] = 'Your share is full.'; array_push($x, $fbAsk('open'), $fbAsk('private'), $fbAsk(null)); $GLOBALS['JF_ACAP'] = null;
+$GLOBALS['JF_PCAP'] = 'Your private notes are full.'; array_push($x, $fbAsk('open'), $fbAsk('private')); $GLOBALS['JF_PCAP'] = null;
+$DB->x("DELETE FROM PENUMBRA_JOURNAL WHERE NOTE_TEXT IN ('a private one', 'fills the cap')");
+A('FS-start-full', $x === array('begun', '400 cap This report has reached the maximum of 1 journal notes. Delete old notes first.', 'begun', 'begun', 'begun',
+    '400 cap Your share is full.', '400 cap Your share is full.', 'begun', 'begun', '400 cap Your private notes are full.') && count(bg_left()) === 2 && bg_meta($tok) !== null, json_encode(array($x, bg_left())));
+// three in progress at once, a person: a fourth refused; another person's still taken. (2026-12-23, fsweep) Four files, not one four
+// times: the same file begun again, no piece of it here yet, takes the place of its first try
+$t2 = (string)(bg_start('kim', array('name' => 'big 2.pdf'))['j']['token'] ?? ''); $t3 = (string)(bg_start('kim', array('name' => 'big 3.pdf'))['j']['token'] ?? '');
+$x = bg_start('kim', array('name' => 'big 4.pdf')); $y = bg_start('lee'); $tLee = (string)($y['j']['token'] ?? '');
 A('BG-start-per-person', $x['code'] === 429 && ($x['j']['code'] ?? '') === 'busy' && strpos($x['j']['message'] ?? '', '15 minutes') !== false
     && ($y['j']['status'] ?? '') === 'success' && $t2 !== '' && $t3 !== '', jf_brief($x) . jf_brief($y));
 // one 15 minutes without a piece: dropped by the next start, and a piece's file with no meta beside it once as old; a new one kept
@@ -3946,7 +4344,7 @@ list($t8b, $x) = bg_send($BGB2);
 if ($t8b !== '' && is_file($bgDir . '/' . $t8b . '.part')) file_put_contents($bgDir . '/' . $t8b . '.part', 'x', FILE_APPEND);
 $r = bg_add($t8b);
 A('BG-add-grown-on-disk', $r['code'] === 409 && strpos($r['j']['message'] ?? '', 'did not arrive whole') !== false && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1 && bg_meta($t8b) === null, jf_brief($r));
-list($t9, $x) = bg_send($BGB2, 'kim', 'Big deck.pptx');
+list($t9, $x) = bg_send("PK\x03\x04" . substr($BGB2, 4), 'kim', 'Big deck.pptx');   // (fsweep) a zip by its first bytes too
 $GLOBALS['JF_SNIFF'] = 'application/zip'; $r = bg_add($t9); unset($GLOBALS['JF_SNIFF']);
 $n9 = $DB->one('SELECT * FROM PENUMBRA_JOURNAL ORDER BY ID DESC');
 A('BG-add-office', ($r['j']['status'] ?? '') === 'success' && $n9['ATTACH_MIME'] === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
@@ -4109,7 +4507,9 @@ jf_reset(true);
 list($tn, $tf) = jf_txt($HUGE, array(), 'ledger.txt');
 list($tn2, $tf2) = jf_txt("plain words here\n", array(), 'small.txt');
 $sel = function () { $c = 0; foreach ($GLOBALS['DB']->log as $q) if (strpos($q, 'SELECT FILE_NAME, MIME_TYPE, FILE_DATA, ENC FROM PENUMBRA_FILES') !== false) $c++; return $c; };
-$c0 = $sel(); $r = jf_read('kim', array($tf, $tf2)); $c1 = $sel();
+$c0 = $sel(); $r = jf_read('kim', array($tf, $tf2));
+for ($i = 0; $i < 5 && !empty($r['j']['left']); $i++) $r = jf_read('kim', $r['j']['left']);   // (2026-12-23, fsweep) the page's time is 4 s here: on a busy PC a second step gets no turn, and is asked for again as the page does
+$c1 = $sel();
 A('BG-text-page-later', ($r['j']['status'] ?? '') === 'success' && jf_text($tf) === 'later' && jf_text($tf2) === 'ok' && $c1 - $c0 === 1, jf_brief($r) . ' ' . jf_text($tf) . ' ' . jf_text($tf2) . ' ' . ($c1 - $c0));
 $j = $stateHere ? jf_tjob() : null;
 A('BG-text-job-reads', !$stateHere || (in_array(jf_text($tf), array('ok', 'cut'), true) && $sel() > $c1), $stateHere ? json_encode($j['log']) . ' ' . jf_text($tf) : 'no state folder');
@@ -4262,7 +4662,7 @@ unset($BGB);
 
 // ---- FH3 the store's figures
 jf_reset(true);
-$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+$DB->db->exec('DELETE FROM PENUMBRA_REPORTS');   // (fsweep) jf_reset makes the table
 $DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (100, 'jj ', 'Journal <test> & co')");
 $DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (200, 'kk', 'Other')");
 $fh1 = jf_file(array('FILE_NAME' => 'zq-secret-name.pdf', 'CREATED_BY' => 'zqsender', 'CREATED_AT' => '2026-11-03 09:00:00.000000', 'TEXT_STATE' => 'ok'), str_repeat('a', 1000));
@@ -4309,7 +4709,7 @@ A('FH-db-unreadable', $fe['ready'] === true && strpos((string)$fe['error'], 'ORA
     && $ft['error'] === null && $ft['text'] === null && $ft['text_error'] === 'not read here' && $ft['totals']['files'] === 7, $fhJ(array($fe['error'], $ce['word'], $ft['text_error'])));
 // an earlier version in Deleted files counts once, as deleted - in the totals and in its report's row alike
 jf_reset(true);
-$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+$DB->db->exec('DELETE FROM PENUMBRA_REPORTS');   // (fsweep) jf_reset makes the table
 $DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (100, 'jj', 'Journal')");
 $vk = jf_file(array(), str_repeat('k', 900));
 jf_file(array('OWNER_KIND' => 'note_version', 'VERSION_OF' => $vk), str_repeat('v', 70));
@@ -4324,7 +4724,7 @@ A('FH-db-no-store', $fn0['ready'] === false && $fn0['totals'] === null && $cn0['
 
 // ---- FH4 the growth that warns (config files_health week_warn_gb; 2 when not set, 0 never)
 jf_reset(true);
-$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+$DB->db->exec('DELETE FROM PENUMBRA_REPORTS');   // (fsweep) jf_reset makes the table
 jf_file(array(), str_repeat('w', 12300));   // this week
 $fhW = function ($gb) { if ($gb === null) unset($GLOBALS['config']['files_health']); else $GLOBALS['config']['files_health'] = array('week_warn_gb' => $gb); $c = pnb_files_health(array('sweep' => false)); return array($c['status'], $c['word'], $c['over'], $c['warn_bytes']); };
 $w0 = $fhW(null); $w1 = $fhW(0.00001); $wEq = $fhW(12300 / 1073741824); $wZ = $fhW(0); $wNeg = $fhW(-3); $wTxt = $fhW('lots');
@@ -4445,7 +4845,7 @@ A('FH-oracle-quiet', $oqs[0]['why'] === 'ORA-20000' && $oqs[1]['why'] === 'ORA-2
 // ---- FH7 the nightly totals: today's line, the days past those kept dropped, written whole
 $DF = $TMP . DIRECTORY_SEPARATOR . 'files_daily.json';
 jf_reset(true);
-$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+$DB->db->exec('DELETE FROM PENUMBRA_REPORTS');   // (fsweep) jf_reset makes the table
 jf_file(array(), str_repeat('a', 1000)); jf_file(array('OWNER_KIND' => 'note_version'), str_repeat('b', 200)); jf_file(array('DELETED_AT' => '2026-12-18 09:00:00.000000'), str_repeat('c', 30));
 jf_note(array('FILE' => str_repeat('n', 40)));
 file_put_contents($DF, json_encode(array('v' => 1, 'days' => array('2025-12-18' => array('n' => 1, 'b' => 1), '2025-12-19' => array('n' => 2, 'b' => 2), '2026-12-01' => array('n' => 3, 'b' => 3), 'junk' => array('n' => 9)))));
@@ -4494,9 +4894,42 @@ $jtxt = str_replace("\r\n", "\n", file_get_contents($app . '/files_purge_job.php
 A('FH-job-after-purge', strpos($jtxt, "if (!\$opts['dry-run']) {\n            try {\n                if (!function_exists('pnb_fh_daily_write') && is_file(__DIR__ . '/penumbra_files_health.php'))") !== false
     && strpos($jtxt, 'Nightly totals') > strpos($jtxt, "files_purge_log('ERROR: '") && strpos($jtxt, 'Nightly totals') < strpos($jtxt, "logPenumbraAudit(null, \$exit === 0 ? 'FILES_PURGE'"), '');
 
+// ---- (2026-12-23, fsweep) a nightly file that can't be read is put aside, never written over; the Health page is told, for a week
+$dfNew = function () use ($DF) { foreach ((array)glob($DF . '*') as $p) { is_dir($p) ? @rmdir($p) : @unlink($p); } };
+$ckF = function () use ($TMP) { clearstatcache(); $c = json_decode((string)@file_get_contents($TMP . DIRECTORY_SEPARATOR . 'maint_files_purge.checks'), true); return is_array($c) ? $c['warnings'] : null; };
+$dfNew(); jf_reset(true); jf_file(array(), str_repeat('a', 2000));
+$nul = str_repeat("\0", 5000); $asOf = date('Y-m-d');
+file_put_contents($DF, $nul);
+$jr = jf_job(array()); clearstatcache();
+$aside = array_values(array_map('basename', (array)glob($DF . '.bad-*')));
+$wF = 'The nightly totals behind the size chart could not be read on ' . $asOf . ': the file was put aside as files_daily.json.bad-' . $asOf . ' (in the state folder), and a new one started that night.';
+A('FS-FH-daily-aside', $jr['code'] === 0 && $aside === array('files_daily.json.bad-' . $asOf) && file_get_contents($DF . '.bad-' . $asOf) === $nul && array_keys(pnb_fh_daily_read()) === array($asOf), $fhJ(array($aside, $jr['log'])));
+A('FS-FH-daily-aside-said', $ckF() === array($wF) && (bool)preg_grep('/^  ' . preg_quote($wF, '/') . '$/', $jr['log']) && (bool)preg_grep('/^Nightly totals for the Health page: 1 file/', $jr['log']), $fhJ(array($ckF(), $jr['log'])));
+file_put_contents($DF, '{"v":1}');   // another the same day: JSON, but no nights in it
+$dwA = pnb_fh_daily_write(); clearstatcache();
+A('FS-FH-daily-aside-again', is_file($DF . '.bad-' . $asOf . '-2') && file_get_contents($DF . '.bad-' . $asOf) === $nul && strpos($dwA['warn'] ?? '', 'files_daily.json.bad-' . $asOf . '-2 ') !== false, $fhJ($dwA));
+$dfNew(); file_put_contents($DF, 'cut off {"v":1,"da');
+$wk = array(); foreach (array('2026-12-19', '2026-12-20', '2026-12-25', '2026-12-26') as $day) { $x7 = pnb_fh_daily_write($day); $wk[$day] = $x7['warn'] ?? ''; }
+A('FS-FH-daily-aside-week', strpos($wk['2026-12-19'], 'on 2026-12-19: ') !== false && $wk['2026-12-20'] === $wk['2026-12-19'] && $wk['2026-12-25'] === $wk['2026-12-19'] && $wk['2026-12-26'] === ''
+    && array_keys(pnb_fh_daily_read()) === array('2026-12-19', '2026-12-20', '2026-12-25', '2026-12-26') && file_get_contents($DF . '.bad-2026-12-19') === 'cut off {"v":1,"da', $fhJ($wk));
+$dfNew(); file_put_contents($DF, 'not json');
+$hh = jf_hold_open($DF); $jr = jf_job(array()); $same = @file_get_contents($DF); $cH = $ckF(); jf_let_go($hh); clearstatcache();
+A('FS-FH-daily-not-aside', $hh['held'] && $same === 'not json' && !glob($DF . '.bad-*') && $jr['code'] === 0 && (bool)preg_grep('/^Nightly totals for the Health page not written: the file there cannot be read, and could not be put aside$/', $jr['log'])
+    && is_array($cH) && count($cH) === 1 && strpos($cH[0], 'files_daily.json in the state folder) cannot be read, and the file could not be put aside: no point was written.') !== false, $fhJ(array($hh['why'], $same, $cH, $jr['log'])));
+// a night whose totals can't be read, or that finds no store, says it too: the findings are written anew each night
+$dfNew(); jf_reset(true); jf_file(array(), 'abc'); file_put_contents($DF, 'broken'); jf_job(array()); $c1 = $ckF();
+$DB->fail = function ($sql) { return strpos($sql, 'AS DBYTES') !== false; };
+$jr = jf_job(array()); $DB->fail = null; $c2 = $ckF();
+jf_reset(false); $x8 = pnb_fh_daily_write($asOf); jf_reset(true); jf_file(array(), 'abc');
+A('FS-FH-daily-aside-no-totals', $c1 === array($wF) && $c2 === $c1 && (bool)preg_grep('/^Nightly totals for the Health page not written: .*ORA-20000/', $jr['log']) && $x8 === array('error' => 'no file store on this server', 'warn' => $wF),
+    $fhJ(array($c1, $c2, $x8, $jr['log'])));
+$dfNew(); jf_job(array());
+A('FS-FH-daily-fine', $ckF() === array() && !glob($DF . '.bad-*') && count(pnb_fh_daily_read()) === 1, $fhJ($ckF()));
+$dfNew();
+
 // ---- FH8 the card, and the strip's chip
 jf_reset(true);
-$DB->db->exec('CREATE TABLE PENUMBRA_REPORTS (ID NUMERIC, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT)');
+$DB->db->exec('DELETE FROM PENUMBRA_REPORTS');   // (fsweep) jf_reset makes the table
 $DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (100, 'jj ', 'Journal <test> & co')");
 for ($i = 0; $i < 7; $i++) jf_file(array('REPORT_ID' => 100 + $i, 'FILE_NAME' => 'zq-secret-' . $i . '.pdf', 'CREATED_BY' => 'zqsender',
                                          'CREATED_AT' => sprintf('2026-%02d-10 09:00:00.000000', 6 + $i % 7), 'TEXT_STATE' => 'ok'), str_repeat('a', 1000 * ($i + 1)));
@@ -4550,6 +4983,16 @@ A('FH-card-oracle-fails', $or6 === array('could not be read (ORA-&lt;01017&gt;):
 A('FH-card-no-names', strpos($h, 'zq-secret') === false && strpos($h, 'zqsender') === false && strpos($h, 'zqupper') === false
     && !preg_match('/zq-?(?:up|secret|sender)/', $fhJ($c))   // the made-up names, not any "zq": the temp folder's own name can hold those two letters
     && strpos($h, '<script') === false, '');
+// (fsweep) the card's words: one note, more notes; the clean-up and the keep periods; a file read in part
+$cW = $c; $cW['totals']['copies'] = 1; $cW['totals']['copies_bytes'] = 40; $hW1 = pnb_fh_card($cW); $cW['totals']['copies'] = 2; $hW2 = pnb_fh_card($cW);
+A('FS-FH-card-copies', strpos($hW1, '1 note keeps its own copy as well (40 B)') !== false && strpos($hW2, '2 notes keep their own copy as well (40 B)') !== false, '');
+A('FS-FH-card-keep', strpos($h, 'and each in Deleted files until the nightly clean-up removes it: after 30 days, or at the end of its keep period when that is later. One on hold stays.') !== false, '');
+$tl2 = pnb_fh_text_line(array('ok' => 3, 'cut' => 2));
+A('FS-FH-text-part', strpos($tl2, '5 read (2 of them in part: very long, or not readable to the end)') === 0 && strpos($tl2, 'million') === false, $tl2);
+// (fsweep) "the oldest began ...": the moment it was begun, whatever came since
+foreach ((array)glob($fhDir . '/*') as $p) @unlink($p);
+$fhMk($fhMeta('zqupper', 9000000, time() - 7200), str_repeat('x', 4096));
+A('FS-FH-card-began', strpos(pnb_fh_card(pnb_files_health(array('sweep' => false))), 'the oldest began 2h ago') !== false, '');
 preg_match_all('/data-pts="([^"]*)"/', $h, $dp);
 $pl = isset($dp[1][0]) ? json_decode(html_entity_decode($dp[1][0], ENT_QUOTES, 'UTF-8'), true) : null;
 $pc = isset($dp[1][1]) ? json_decode(html_entity_decode($dp[1][1], ENT_QUOTES, 'UTF-8'), true) : null;
@@ -4602,6 +5045,1753 @@ foreach (array($BK . '/files/ab', $BK . '/files/0f', $BK . '/files/zz') as $dx) 
 foreach ((array)glob($fhDir . '/*') as $p) @unlink($p);
 unset($GLOBALS['config']['db_backup']);
 }
+
+// ============================================================================================ SB: fsweep, holds, commits, the order of locks, the audit and the history
+$DB = $GLOBALS['DB'];
+$SB_LOCK = 'FROM PENUMBRA_REPORTS WHERE ID = :lrid FOR UPDATE';
+if (!function_exists('journalFileHoldLate')) { $code = jf_lift($MJ, 'function journalFileHoldLate(', true); if ($code !== '') eval($code); }
+// a second request inside the first, right after the first's first statement that fits $when - another session's: the files past
+// $hide are not committed yet, so out of its sight. $waits: it asks for the report's row, so it runs after the first when the first has it
+function sb_two($first, $second, $when, $waits, $hide = null) {
+    global $DB, $SB_LOCK;
+    $o = array('met' => false, 'waited' => false, 'first' => null, 'second' => null); $has = false;
+    $run = function () use (&$o, $second, $hide, $DB) {
+        $keep = array(); foreach (array('AUDIT', 'HDR', 'CODE', 'LOGS', 'CARD', 'WARN', 'currentUserKey', 'JF_LOBWRITES', 'JF_LOBWRITE_SIZES') as $g) $keep[$g] = $GLOBALS[$g] ?? null;
+        $S = array($_GET, $_POST, $_FILES, $_SERVER); $open = $DB->open; $dirty = $DB->dirty;
+        $h = array($DB->after, $DB->fail, $DB->spoil); $DB->after = null; $DB->fail = null; $DB->spoil = null;
+        if ($hide !== null) $DB->db->exec('UPDATE PENUMBRA_FILES SET REPORT_ID = -REPORT_ID WHERE ID > ' . (int)$hide . " AND OWNER_KIND = 'note'");
+        $top = jf_n('SELECT NVL(MAX(ID), 0) FROM PENUMBRA_FILES');
+        ob_start(); $o['second'] = $second(); ob_end_clean();
+        if ($hide !== null) $DB->db->exec('UPDATE PENUMBRA_FILES SET REPORT_ID = -REPORT_ID WHERE REPORT_ID < 0 AND ID <= ' . $top);
+        list($DB->after, $DB->fail, $DB->spoil) = $h;
+        list($_GET, $_POST, $_FILES, $_SERVER) = $S; foreach ($keep as $g => $v) $GLOBALS[$g] = $v;
+        if ($open) { $DB->begin(); $DB->dirty = $dirty; }
+    };
+    $DB->after = function ($sql) use (&$o, &$has, $run, $when, $waits, $SB_LOCK) {
+        if (strpos($sql, $SB_LOCK) !== false) $has = true;
+        if ($o['met'] || !preg_match($when, $sql)) return;
+        $o['met'] = true;
+        if ($has && $waits) $o['waited'] = true; else $run();
+    };
+    $o['first'] = $first();
+    if ($o['waited']) { $w = $hide; $hide = null; $run = null; ob_start(); $o['second'] = $second(); ob_end_clean(); }
+    return $o;
+}
+// where in $log (statements, in order) each needle is met first, each after the one before; false: one is not there, or too early
+function sb_order(array $log, array $needles) {
+    $at = -1;
+    foreach ($needles as $n) { $f = false; foreach ($log as $i => $q) { if (strpos($q, $n) !== false) { $f = $i; break; } } if ($f === false || $f <= $at) return false; $at = $f; }
+    return true;
+}
+function sb_hold($fid) { $r = jf_row('PENUMBRA_FILES', $fid); return $r ? array($r['HOLD_AT'], $r['HOLD_BY'], $r['HOLD_REASON']) : null; }
+function sb_own($fid, $why = 'its own') { return jf_hold(array('file_id' => $fid, 'hold' => 1, 'reason' => $why)); }
+function sb_all($on, $why = 'the report') { return jf_hold(array('all' => 1, 'hold' => $on ? 1 : 0) + ($on ? array('reason' => $why) : array())); }
+function sb_b($r) { return is_array($r) ? jf_brief($r) : 'it did not run'; }
+function sb_msg($r) { return is_array($r['j']) && isset($r['j']['message']) ? (string)$r['j']['message'] : ''; }
+$sbAsk = strpos($BODIES['jfdel'], 'journalFilesRulesHold($oci, $rid, true);') !== false;   // does a hold ask for the report's row
+$sbRepHold = function () { return $GLOBALS['DB']->one("SELECT * FROM PENUMBRA_FILES WHERE OWNER_KIND = 'report_hold'"); };
+
+// ---- SB1 a file with a hold of its own, on a report on hold: its own released, the report's holds it, as the report's release finds it
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'own, then the report\'s'), $SMALL);
+$r = jv_version('kim', $n1, $OTHER, 'v2.pdf'); $f2 = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID'];
+sb_own($f2, 'case A'); sb_all(true, 'records request');
+$h = $sbRepHold(); $was = array(sb_hold($f1), sb_hold($f2));
+$r = jf_hold(array('file_id' => $f2, 'hold' => 0)); $a = jf_aud($r, 'JOURNAL_FILE_HOLD');
+$rep = array($h['HOLD_AT'], 'adm', 'records request');
+A('FS-own-release-report-holds', $was[1][2] === 'case A' && $r['code'] === 200 && sb_hold($f2) === $rep && ($r['j']['held'] ?? null) === true && ($r['j']['by_report'] ?? null) === true
+    && ($r['j']['hold']['held'] ?? null) === 1, jf_brief($r) . json_encode(sb_hold($f2)));
+A('FS-own-release-versions', $was[0][2] === 'case A' && sb_hold($f1) === $rep, json_encode(array($was, sb_hold($f1))));
+A('FS-own-release-said', sb_msg($r) === 'Released the hold "v2.pdf" had of its own. The report\'s hold still holds it.'
+    && $a && ($a['after']['by_report'] ?? null) === true && $a['row']['msg'] === 'Released its own hold on journal file "v2.pdf" of report jj: the report\'s hold holds it still', jf_brief($r) . json_encode($a));
+$r = jf_hold(array('file_id' => $f2, 'hold' => 0));
+A('FS-own-release-once', $r['code'] === 409 && $r['j']['code'] === 'report_hold' && sb_hold($f2) === $rep, jf_brief($r));
+$r = sb_all(false);
+A('FS-own-release-then-report', $r['code'] === 200 && (int)$r['j']['released'] === 1 && sb_hold($f2) === array(null, null, null) && sb_hold($f1) === array(null, null, null)
+    && ($r['j']['hold']['held'] ?? null) === 0, jf_brief($r) . json_encode(array(sb_hold($f1), sb_hold($f2))));
+$r1 = sb_own($f2, 'alone'); $r = jf_hold(array('file_id' => $f2, 'hold' => 0)); $a = jf_aud($r, 'JOURNAL_FILE_HOLD');
+A('FS-own-release-alone', $r['code'] === 200 && sb_hold($f2) === array(null, null, null) && sb_hold($f1) === array(null, null, null) && ($r['j']['held'] ?? null) === false
+    && ($r['j']['by_report'] ?? null) === false && !isset($a['after']['by_report']) && sb_msg($r) === 'Released the hold on "v2.pdf".', jf_brief($r));
+// ...one in Deleted files: a private thread's is not deleted, a public one's old enough stays at the clean-up
+jf_reset(true);
+list($np, $fp) = jf_stored(array('IS_PRIVATE' => 1), $SMALL); list($no, $fo) = jf_stored(array('NOTE_TEXT' => 'old'), $OTHER);
+sb_own($fp); sb_own($fo); jf_del($np, 'kim'); jf_del($no, 'kim'); sb_all(true);
+$DB->x("UPDATE PENUMBRA_FILES SET DELETED_AT = '2026-11-01 08:00:00.000000' WHERE ID = ?", array($fo));
+$r = jf_hold(array('file_id' => $fp, 'hold' => 0)); $r2 = jf_hold(array('file_id' => $fo, 'hold' => 0)); $j = jf_job();
+A('FS-own-release-private-stays', $r['code'] === 200 && (int)$r['j']['private_deleted'] === 0 && jf_row('PENUMBRA_FILES', $fp) !== null && sb_hold($fp) === sb_hold($sbRepHold()['ID'])
+    && sb_msg($r) === 'Released the hold a private thread\'s file had of its own. The report\'s hold still holds it.', jf_brief($r));
+A('FS-own-release-cleanup', $r2['code'] === 200 && strpos(sb_msg($r2), 'next clean-up') === false && $j['code'] === 0 && jf_row('PENUMBRA_FILES', $fo) !== null && ($j['stats']['held_past'] ?? null) === 1, jf_brief($r2) . json_encode($j['stats']));
+$r = sb_all(false);
+A('FS-report-release-private-goes', $r['code'] === 200 && (int)$r['j']['private_deleted'] === 1 && jf_row('PENUMBRA_FILES', $fp) === null && (int)$r['j']['due'] === 1, jf_brief($r));
+
+// ---- SB2 a live file of a private thread: held and released without its name, in the answer and in the audit (D7)
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('IS_PRIVATE' => 1, 'ATTACH_NAME' => 'SECRET1.pdf'), $SMALL, null, array('FILE_NAME' => 'SECRET1.pdf'));
+list($n2, $f2) = jf_stored(array('ATTACH_NAME' => 'SECRET2.pdf'), $SMALL, null, array('FILE_NAME' => 'SECRET2.pdf')); jf_note(array('PARENT_ID' => $n2, 'IS_PRIVATE' => 1, 'CREATED_BY' => 'zed'));
+$n3 = jf_note(array('IS_PRIVATE' => 1)); list($n3r, $f3) = jf_stored(array('PARENT_ID' => $n3, 'ATTACH_NAME' => 'SECRET3.pdf'), $SMALL, null, array('FILE_NAME' => 'SECRET3.pdf'));
+list($n4, $f4) = jf_stored(array('ATTACH_NAME' => 'open.pdf'), $SMALL, null, array('FILE_NAME' => 'open.pdf'));
+$sbq = array('FS-private-own-flag' => $f1, 'FS-private-by-a-reply' => $f2, 'FS-private-by-its-root' => $f3);
+foreach ($sbq as $id => $f) {
+    $r = sb_own($f, 'case'); $x = sb_hold($f); $r2 = jf_hold(array('file_id' => $f, 'hold' => 0));
+    $all = json_encode(array($r['j'], $r['audit'], $r2['j'], $r2['audit'], $r['logs'], $r2['logs']));
+    A($id, $r['code'] === 200 && $r2['code'] === 200 && $x[2] === 'case' && strpos($all, 'SECRET') === false && sb_msg($r) === 'Put a private thread\'s file on hold.'
+        && ($r['audit'][0]['msg'] ?? '') === 'Put a private thread\'s journal file of report jj on hold' && ($r2['audit'][0]['msg'] ?? '') === 'Released the hold on a private thread\'s journal file of report jj', $all);
+    A($id . '-stays', jf_row('PENUMBRA_FILES', $f)['DELETED_AT'] === null && (int)($r2['j']['private_deleted'] ?? -1) === 0, jf_brief($r2));   // live: a release deletes no live file
+}
+$r = sb_own($f4, 'case');
+A('FS-public-named', sb_msg($r) === 'Put "open.pdf" on hold.' && $r['audit'][0]['msg'] === 'Put journal file "open.pdf" of report jj on hold', jf_brief($r));
+// its note deleted between the release's look and its write: a private thread's file held by nothing goes at once
+sb_own($f1, 'case');
+$t = sb_two(function () use ($f1) { return jf_hold(array('file_id' => $f1, 'hold' => 0)); }, function () use ($n1) { return jf_del($n1, 'kim'); }, '/^SELECT ID, FILE_NAME, NOTE_COPY/', false);
+A('FS-release-just-deleted', $t['met'] && $t['second']['j']['status'] === 'success' && $t['first']['code'] === 200 && jf_row('PENUMBRA_FILES', $f1) === null && (int)$t['first']['j']['private_deleted'] === 1, sb_b($t['first']));
+
+// ---- SB3 the files the caller cannot see: counted and said, and not given by their numbers
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'public'), $SMALL);
+list($n2, $f2) = jf_stored(array('IS_PRIVATE' => 1, 'CREATED_BY' => 'zed'), $SMALL);
+list($n3, $f3) = jf_stored(array('IS_PRIVATE' => 1, 'CREATED_BY' => 'zed', 'MENTIONS' => 'adm'), $SMALL);
+list($n4, $f4) = jf_stored(array('NOTE_TEXT' => 'gone'), $OTHER); jf_del($n4, 'kim');
+$f5 = jf_file(array('FILE_NAME' => 'no note.pdf'), $OTHER);   // a live file no note points at: in no thread
+jf_note(array('REPORT_ID' => 200, 'IS_PRIVATE' => 1, 'CREATED_BY' => 'zed', 'ATTACH_FILE_ID' => 999));
+$r = sb_own($f2, 'why it is held'); $r = sb_all(true);
+A('FS-unseen-answer', ($r['j']['hold'] ?? null) !== null && $r['j']['hold']['files'] === 5 && $r['j']['hold']['deleted'] === 1 && $r['j']['hold']['held'] === 5 && ($r['j']['hold']['unseen'] ?? null) === 1, jf_brief($r));
+$GLOBALS['currentUserKey'] = 'adm'; $vis = journalFileNotesVisible(100, 'adm');
+$pi = journalFilesPanelInfo(jf_rep(), 'adm', true, $vis); $DB->endRequest();
+A('FS-unseen-list', ($pi['hold']['unseen'] ?? null) === 1 && $pi['hold']['files'] === 5, json_encode($pi['hold'] ?? null));
+A('FS-held-listed-only', isset($pi['held']) && array_keys($pi['held']) === array($f1, $f3) && strpos(json_encode($pi), 'why it is held') === false, json_encode($pi['held'] ?? null));
+$pz = journalFilesPanelInfo(jf_rep(), 'zed', true, journalFileNotesVisible(100, 'zed')); $DB->endRequest();
+A('FS-held-own-reason', is_array($pz['held'][$f2] ?? null) && $pz['held'][$f2]['reason'] === 'why it is held' && ($pz['held'][$f3] ?? null) === 'r', json_encode($pz['held'] ?? null));
+$GLOBALS['currentUserKey'] = 'zed'; $hz = journalFilesHoldSummary(100); $DB->endRequest(); $GLOBALS['currentUserKey'] = 'adm';
+A('FS-unseen-none', ($hz['unseen'] ?? null) === 0, json_encode($hz));
+
+// ---- SB4 two at once: a hold and a new version, two holds, two releases
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+$sbVer = strpos((string)strstr($BODIES['jfdoc'], 'journalFileInsert($oci, $newMeta'), 'journalFilesRulesHold($oci, $rid);') !== false;   // does a new version ask for the report's row
+$ver = function () use (&$n1) { return jv_version('kim', $n1, jf_bytes(4000, 'sbv'), 'v2.pdf'); };
+$t = sb_two(function () use ($f1) { return sb_own($f1, 'case'); }, $ver, '/^SELECT ID, FILE_NAME, NOTE_COPY/', $sbVer);
+$cur = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID'];
+A('FS-hold-then-version', $t['met'] && $t['first']['code'] === 200 && ($t['second']['j']['status'] ?? '') === 'success' && $cur !== $f1 && sb_hold($cur)[2] === 'case' && sb_hold($f1)[2] === 'case', sb_b($t['first']) . json_encode(array(sb_hold($cur), sb_hold($f1))));
+jf_reset(true);   // ...the version that went on without the row (somebody held it over 5 seconds)
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+$t = sb_two(function () use ($f1) { return sb_own($f1, 'case'); }, $ver, '/^SELECT ID, FILE_NAME, NOTE_COPY/', false);
+$cur = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID'];
+A('FS-hold-on-old-version', $t['met'] && $cur !== $f1 && $t['first']['code'] === 409 && $t['first']['j']['code'] === 'changed' && sb_hold($cur) === array(null, null, null) && sb_hold($f1) === array(null, null, null)
+    && !$t['first']['audit'] && !$t['first']['left_open'], sb_b($t['first']) . json_encode(array(sb_hold($cur), sb_hold($f1))));
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL); sb_own($f1, 'case'); $was = sb_hold($f1);
+$t = sb_two(function () use ($f1) { return jf_hold(array('file_id' => $f1, 'hold' => 0)); }, $ver, '/^SELECT ID, FILE_NAME, NOTE_COPY/', false);
+$cur = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID'];
+A('FS-release-of-old-version', $t['met'] && $cur !== $f1 && $t['first']['code'] === 409 && $t['first']['j']['code'] === 'changed' && sb_hold($cur) === $was && sb_hold($f1) === $was && !$t['first']['audit'], sb_b($t['first']));
+// two administrators put the report on hold at once: one hold, the other told; two release it: one release
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+$t = sb_two(function () { return sb_all(true, 'first'); }, function () { return jf_hold(array('all' => 1, 'hold' => 1, 'reason' => 'second'), 'adm2'); }, "/OWNER_KIND = 'report_hold' AND HOLD_AT IS NOT NULL ORDER BY ID/", $sbAsk);
+A('FS-two-holds', $t['met'] && $t['second']['code'] === 200 && $t['first']['code'] === 409 && $t['first']['j']['code'] === 'held' && strpos(sb_msg($t['first']), 'by adm2') !== false
+    && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE OWNER_KIND = 'report_hold'") === 1 && sb_hold($f1)[2] === 'second', sb_b($t['first']));
+$t = sb_two(function () { return sb_all(false); }, function () { return sb_all(false); }, "/OWNER_KIND = 'report_hold' AND HOLD_AT IS NOT NULL ORDER BY ID/", $sbAsk);
+A('FS-two-releases', $t['met'] && $t['second']['code'] === 200 && $t['first']['code'] === 409 && $t['first']['j']['code'] === 'not_held' && !$t['first']['audit'], sb_b($t['first']));
+$t = sb_two(function () { return sb_all(true, 'late'); }, function () { return sb_all(true, 'early'); }, '/' . preg_quote($SB_LOCK, '/') . '/', $sbAsk);
+A('FS-two-holds-waits', $t['met'] && $t['waited'] && $t['first']['code'] === 200 && $t['second']['code'] === 409 && sb_hold($f1)[2] === 'late', sb_b($t['first']) . sb_b($t['second']));
+// the row is asked for before anything is read again or written; not to be had: nothing changes
+jf_reset(true); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+$k = count($DB->log); sb_all(true); $lg = array_slice($DB->log, $k); foreach ($lg as $i => $q) { if (strpos($q, $SB_LOCK) !== false) { $lg = array_slice($lg, $i); break; } }
+A('FS-hold-lock-order', sb_order($lg, array($SB_LOCK, "OWNER_KIND = 'report_hold' AND HOLD_AT IS NOT NULL ORDER BY ID", 'INSERT INTO PENUMBRA_FILES', 'UPDATE PENUMBRA_FILES SET HOLD_AT')) && strpos($lg[0], ' WAIT 10') !== false, json_encode(array_slice($lg, 0, 4)));
+$DB->fail = function ($sql) use ($SB_LOCK) { return strpos($sql, $SB_LOCK) !== false; }; $r = sb_all(false);
+A('FS-hold-lock-refused', $r['code'] === 500 && sb_msg($r) === 'The hold could not be changed. Nothing was changed: try again.' && sb_hold($f1)[0] !== null && !$r['audit'] && !$r['left_open'], jf_brief($r));
+
+// ---- SB5 a file added while the report is put on hold: held, at whatever moment
+$BASE = null;
+foreach (array('stored' => '/^\s*INSERT INTO PENUMBRA_FILES/', 'looked' => "/OWNER_KIND = 'report_hold' AND HOLD_AT IS NOT NULL ORDER BY ID/", 'written' => '/^\s*INSERT INTO PENUMBRA_JOURNAL\b/') as $m => $re) {
+    jf_reset(true); list($n0, $f0) = jf_stored(array('NOTE_TEXT' => 'earlier'), $SMALL);
+    $t = sb_two(function () { return jf_run('add', 'kim', jf_upload(jf_bytes(3000, 'sba'), 'Signed.pdf')); }, function () { return sb_all(true, 'legal'); }, $re, $sbAsk, $f0);
+    $x = $DB->one("SELECT * FROM PENUMBRA_FILES WHERE FILE_NAME = 'Signed.pdf'"); $h = $sbRepHold();
+    A('FS-add-while-held-' . $m, $t['met'] && $t['second']['code'] === 200 && $t['first']['j']['status'] === 'success' && $x && (int)$x['REPORT_ID'] === 100 && $x['HOLD_REASON'] === 'legal' && $x['HOLD_AT'] === $h['HOLD_AT']
+        && $t['waited'] === ($m !== 'stored'), json_encode(array($t['waited'], $x ? $x['HOLD_REASON'] : 'none')) . sb_b($t['second']));
+}
+// the order: the bytes, the key record, the report's row, what is read under it, the note
+jf_reset(true); $GLOBALS['JF_KEYCOLS'] = array('ID');
+$row = array('scope' => 'row', 'row_key' => '7', 'row_snapshot' => '');
+jf_run('add', 'kim', array('body' => $row + array('report_id' => 'jj', 'note_text' => 'first')));   // the key recorded
+$KREC = 'FROM PENUMBRA_JOURNAL_TOGGLE WHERE REPORT_ID = :hrid AND TOGGLE_KEY = :hkf';
+$k = count($DB->log); $r = jf_run('add', 'kim', jf_upload($SMALL, 'row.pdf', $row)); $lg = array_slice($DB->log, $k);
+A('FS-add-order', $r['j']['status'] === 'success' && sb_order($lg, array('INSERT INTO PENUMBRA_FILES', $KREC, $SB_LOCK, "OWNER_KIND = 'report_hold'", 'INSERT INTO PENUMBRA_JOURNAL')), jf_brief($r) . json_encode(array_map(function ($q) { return substr($q, 0, 70); }, $lg)));
+$k = count($DB->log); $r = jf_run('add', 'kim', array('body' => $row + array('report_id' => 'jj', 'note_text' => 'text'))); $lg = array_slice($DB->log, $k);
+A('FS-add-text-filed', $r['j']['status'] === 'success' && sb_order($lg, array($KREC, 'INSERT INTO PENUMBRA_JOURNAL')), jf_brief($r));
+$nw = array(jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES'), jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL'));
+$DB->after = function ($sql, $db) { if (stripos(ltrim($sql), 'INSERT INTO PENUMBRA_FILES') === 0) $db->db->exec("UPDATE PENUMBRA_JOURNAL_TOGGLE SET ROW_KEY = 'other key' WHERE STATE = " . (int)JOURNAL_KEYFILE_STATE); };
+$r = jf_run('add', 'kim', jf_upload($OTHER, 'row2.pdf', $row));
+A('FS-add-key-changed', ($r['j']['status'] ?? '') === 'error' && strpos(sb_msg($r), 'key columns changed') !== false && array(jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES'), jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL')) === $nw && !$r['left_open'], jf_brief($r));
+unset($GLOBALS['JF_KEYCOLS']);
+// the row not to be had for 5 seconds: saved, and its hold looked at once more
+jf_reset(true); list($n0, $f0) = jf_stored(array('NOTE_TEXT' => 'earlier'), $SMALL);
+$no = 0; $DB->fail = function ($sql) use (&$no, $SB_LOCK) { return strpos($sql, $SB_LOCK) !== false && $no++ === 0; };
+$t = sb_two(function () { return jf_run('add', 'kim', jf_upload(jf_bytes(3000, 'sbb'), 'Late.pdf')); }, function () { return sb_all(true, 'legal'); }, '/^\s*INSERT INTO PENUMBRA_JOURNAL\b/', $sbAsk, $f0);
+$x = $DB->one("SELECT * FROM PENUMBRA_FILES WHERE FILE_NAME = 'Late.pdf'");
+A('FS-add-late-held', $t['met'] && !$t['waited'] && $no === 2 && $t['first']['j']['status'] === 'success' && $x && $x['HOLD_REASON'] === 'legal' && !$t['first']['left_open'], sb_b($t['first']) . json_encode(array($no, $x ? $x['HOLD_REASON'] : 'none')));
+$DB->fail = function ($sql) use ($SB_LOCK) { return strpos($sql, $SB_LOCK) !== false; };
+$r = jf_run('add', 'kim', jf_upload(jf_bytes(3000, 'sbc'), 'Never.pdf')); $x = $DB->one("SELECT * FROM PENUMBRA_FILES WHERE FILE_NAME = 'Never.pdf'");
+A('FS-add-without-row', $r['j']['status'] === 'success' && $x && $x['HOLD_REASON'] === 'legal' && count(preg_grep('/its row could not be held/', $r['logs'])) === 2 && !$r['left_open'], jf_brief($r) . json_encode($r['logs']));
+// ...the second look by itself: committed there; a commit the database does not take, or a lock not to be had, never fails the upload
+jf_reset(true); sb_all(true, 'legal'); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL); $o = array(); $GLOBALS['LOGS'] = array();
+if (function_exists('journalFileHoldLate')) {
+    $GLOBALS['JF_COMMIT_FAIL'] = true; try { journalFileHoldLate('oci', $f1, 100, array('rev' => '')); } catch (Throwable $e) { $o[] = 'threw'; } $GLOBALS['JF_COMMIT_FAIL'] = false; $o[] = $DB->dirty; $DB->endRequest();
+    $o[] = sb_hold($f1)[2]; $o[] = count($GLOBALS['LOGS']);
+    journalFileHoldLate('oci', $f1, 100, array('rev' => '')); $DB->endRequest(); $o[] = sb_hold($f1)[2];
+}
+A('FS-add-second-look', $o === array(false, null, 1, 'legal'), json_encode($o));
+// a new version of a file nothing holds, on a report on hold
+jf_reset(true); sb_all(true, 'legal'); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+$r = jv_version('kim', $n1, $OTHER, 'v2.pdf'); $cur = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID'];
+A('FS-version-held', $r['j']['status'] === 'success' && $cur !== $f1 && sb_hold($cur) === sb_hold($sbRepHold()['ID']), jf_brief($r) . json_encode(sb_hold($cur)));
+
+// ---- SB6 what a hold's answer and its audit row say of the files
+$sbw = array(
+    0 => array('The report\'s 3 files are on hold. Files added from now on are held too, until the hold is released.', '(3 files)', 'The hold is released: 3 files are held by it no longer.'),
+    1 => array('The report\'s 3 files are on hold (1 was already, on its own). Files added from now on are held too, until the hold is released.', '(3 files, 1 of them on hold on its own already)', 'The hold is released: 2 files are held by it no longer. One file stays on hold on its own.'),
+    2 => array('The report\'s 3 files are on hold (2 were already, on their own). Files added from now on are held too, until the hold is released.', '(3 files, 2 of them on hold on their own already)', 'The hold is released: 1 file is held by it no longer. 2 files stay on hold on their own.'),
+    3 => array('The report\'s 3 files are on hold (all were already, on their own). Files added from now on are held too, until the hold is released.', '(3 files, on hold on their own already)', 'The hold is released. 3 files stay on hold on their own.'));
+foreach ($sbw as $k => $w) {
+    jf_reset(true); $fs = array();
+    for ($i = 0; $i < 3; $i++) { list($x, $fs[]) = jf_stored(array('NOTE_TEXT' => 'n' . $i), jf_bytes(900 + $i, 'sbw')); }
+    for ($i = 0; $i < $k; $i++) sb_own($fs[$i]);
+    $r = sb_all(true); $a = jf_aud($r, 'JOURNAL_FILE_HOLD');
+    A('FS-hold-words-' . $k, sb_msg($r) === $w[0] && (int)$r['j']['held'] === 3 - $k && $a && $a['row']['msg'] === 'Put the journal files of report jj on hold ' . $w[1] && (int)$a['after']['files'] === 3 - $k
+        && (int)($a['after']['held_before'] ?? 0) === $k, sb_msg($r) . ' | ' . ($a ? $a['row']['msg'] : ''));
+    $r = sb_all(false);
+    A('FS-release-words-' . $k, sb_msg($r) === $w[2], sb_msg($r));
+}
+jf_reset(true); $r = sb_all(true);
+A('FS-hold-words-no-files', sb_msg($r) === 'The report is on hold. It has no files yet: files added from now on are held, until the hold is released.' && $r['j']['hold']['held'] === 0, sb_msg($r));
+$r = sb_all(false); A('FS-release-words-no-files', sb_msg($r) === 'The hold is released.', sb_msg($r));
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'one'), $SMALL); $r = sb_all(true);
+A('FS-hold-words-one', sb_msg($r) === 'The report\'s file is on hold. Files added from now on are held too, until the hold is released.', sb_msg($r)); sb_all(false);
+sb_own($f1); $r = sb_all(true); $a = jf_aud($r, 'JOURNAL_FILE_HOLD');
+A('FS-hold-words-one-own', sb_msg($r) === 'The report\'s file is on hold (it was already, on its own). Files added from now on are held too, until the hold is released.'
+    && $a['row']['msg'] === 'Put the journal files of report jj on hold (1 file, on hold on its own already)', sb_msg($r) . json_encode($a));
+// deleted files past their days: due, or kept by their keep periods - all of them counted, also past the newest 300
+jf_reset(true);
+$one = jf_file(array('DELETED_AT' => '2026-11-01 08:00:00.000000', 'RETAIN_UNTIL' => '2031-01-01'), 'k'); sb_all(true); $r = sb_all(false);
+A('FS-release-words-kept', sb_msg($r) === 'The hold is released: 1 file is held by it no longer. A deleted file stays in Deleted files to the end of its keep period.', sb_msg($r));
+$DB->x('UPDATE PENUMBRA_FILES SET RETAIN_UNTIL = NULL');
+for ($i = 0; $i < 310; $i++) jf_file(array('DELETED_AT' => '2026-12-18 08:00:00.000000'), 'k' . $i);
+for ($i = 0; $i < 2; $i++) jf_file(array('DELETED_AT' => '2026-11-02 08:00:00.000000', 'RETAIN_UNTIL' => '2031-01-01'), 'm' . $i);
+jf_file(array('DELETED_AT' => '2026-11-03 08:00:00.000000', 'HOLD_AT' => '2026-11-04 08:00:00.000000', 'HOLD_BY' => 'pat', 'HOLD_REASON' => 'its own'), 'o');   // held on its own: not due
+sb_all(true); $r = sb_all(false); $a = jf_aud($r, 'JOURNAL_FILE_HOLD');
+A('FS-release-due-all', (int)$r['j']['due'] === 1 && (int)$a['after']['due'] === 1 && sb_msg($r) === 'The hold is released: 313 files are held by it no longer. One file stays on hold on its own. A deleted file kept over 30 days goes at the next clean-up.'
+    . ' 2 more stay in Deleted files to the end of their keep periods.', jf_brief($r));
+
+// ---- SB7 a read that fails after the commit: it is saved, answered so, and in the audit
+foreach (array('one' => array('file_id' => 0, 'hold' => 1, 'reason' => 'r'), 'one-off' => array('file_id' => 0, 'hold' => 0), 'all' => array('all' => 1, 'hold' => 1, 'reason' => 'r'), 'all-off' => array('all' => 1, 'hold' => 0)) as $m => $b) {
+    jf_reset(true); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+    if ($m === 'one-off') sb_own($f1); if ($m === 'all-off') sb_all(true);
+    if (isset($b['file_id'])) $b['file_id'] = $f1;
+    $DB->fail = function ($sql) { return strpos($sql, 'COUNT(DELETED_AT) AS KEPT') !== false || strpos($sql, 'AS DUE') !== false || (strpos($sql, 'NOTE_COPY, VERSION_OF, VERSION_NO') !== false && strpos($sql, 'FETCH FIRST 300') !== false); };
+    $r = jf_hold($b); $x = sb_hold($f1);
+    A('FS-saved-is-said-' . $m, $r['code'] === 200 && $r['thrown'] === '' && ($r['j']['status'] ?? '') === 'success' && array_key_exists('hold', $r['j']) && $r['j']['hold'] === null
+        && ($x[0] !== null) === !empty($b['hold']) && jf_aud($r, 'JOURNAL_FILE_HOLD') && $r['logs'], jf_brief($r));
+    if ($m === 'all') A('FS-saved-is-said-count', sb_msg($r) === 'The report\'s file is on hold. Files added from now on are held too, until the hold is released.', sb_msg($r));
+}
+// a commit the database does not take is never answered as saved
+foreach (array('edit') as $ac) if (!isset($BODIES[$ac])) $BODIES[$ac] = jf_lift($MJ, "if (\$action === '$ac') {", false);
+foreach (array('journalSharedHasReplies', 'journalTagNotesVisible') as $fn) { if (!function_exists($fn)) { $code = jf_lift($MJ, "function $fn(", true); if ($code !== '') eval($code); } }
+jf_reset(true); $GLOBALS['JF_COMMIT_FAIL'] = true;
+$r = jf_run('add', 'kim', array('body' => array('report_id' => 'jj', 'note_text' => 'only words')));
+A('FS-commit-text-note', ($r['j']['status'] ?? '') !== 'success' && $r['thrown'] !== '' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 0 && !$r['left_open'], jf_brief($r));
+$GLOBALS['JF_COMMIT_FAIL'] = false;
+$r = jf_run('add', 'kim', array('body' => array('report_id' => 'jj', 'note_text' => 'only words')));
+A('FS-text-note', ($r['j']['status'] ?? '') === 'success' && jf_n("SELECT COUNT(*) FROM PENUMBRA_JOURNAL WHERE NOTE_TEXT = 'only words'") === 1 && !$r['left_open'], jf_brief($r));
+$n1 = jf_n('SELECT MAX(ID) FROM PENUMBRA_JOURNAL'); $GLOBALS['JF_COMMIT_FAIL'] = true;
+$r = jf_run('edit', 'kim', array('body' => array('note_id' => $n1, 'note_text' => 'other words')));
+A('FS-commit-edit', ($r['j']['status'] ?? '') !== 'success' && $r['thrown'] !== '' && jf_row('PENUMBRA_JOURNAL', $n1)['NOTE_TEXT'] === 'only words' && !$r['left_open'], jf_brief($r));
+$GLOBALS['JF_COMMIT_FAIL'] = false;
+$r = jf_run('edit', 'kim', array('body' => array('note_id' => $n1, 'note_text' => 'other words')));
+A('FS-edit', ($r['j']['status'] ?? '') === 'success' && jf_row('PENUMBRA_JOURNAL', $n1)['NOTE_TEXT'] === 'other words', jf_brief($r));
+A('FS-commits-looked-at', preg_match_all('/oci_commit\(/', $MJ) > 20 && !preg_match('/^\s*@?oci_commit\(/m', $MJ), implode(' | ', preg_grep('/^\s*@?oci_commit\(/', explode("\n", $MJ))));
+
+// ---- SB8 one download, one audit row: a first part asked for again after a failed try
+function sb_part($nid, $range, $again = false, $if = '') {
+    $r = jf_run('attachment', 'kim', array('method' => 'GET', 'get' => array('note_id' => (string)$nid) + ($again ? array('again' => '1') : array()), 'server' => array('HTTP_RANGE' => 'bytes=' . $range) + ($if !== '' ? array('HTTP_IF_RANGE' => '"' . $if . '"') : array())));
+    return array($r['code'], count(array_filter($r['audit'], function ($a) { return $a['action'] === 'JOURNAL_FILE'; })));
+}
+jf_reset(true); $GLOBALS['JF_SESS'] = true; $_SESSION = array();
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL); $sha = hash('sha256', $SMALL);
+$o = array(sb_part($n1, '0-29999'), sb_part($n1, '0-29999', true), sb_part($n1, '0-29999', true), sb_part($n1, '30000-69999', false, $sha), sb_part($n1, '30000-69999', false, $sha));
+A('FS-again-one-row', $o === array(array(206, 1), array(206, 0), array(206, 0), array(206, 0), array(206, 0)), json_encode($o));
+$o = sb_part($n1, '0-29999');
+A('FS-second-download-counts', $o === array(206, 1), json_encode($o));
+foreach ($_SESSION['pnb_jrn_fileparts'] as $k => $v) $_SESSION['pnb_jrn_fileparts'][$k] = time() - 1200;   // a download twenty minutes ago
+$o = array(sb_part($n1, '0-29999', true), sb_part($n1, '0-29999', true));   // the try before this one never reached the audit
+A('FS-again-of-an-earlier-download', $o === array(array(206, 1), array(206, 0)), json_encode($o));
+$_SESSION = array(); $o = sb_part($n1, '0-29999', true);
+A('FS-again-first-seen', $o === array(206, 1), json_encode($o));
+$GLOBALS['JF_SESS'] = false; $o = sb_part($n1, '0-29999', true);
+A('FS-again-no-session', $o === array(206, 1), json_encode($o));
+$_SESSION = array();
+
+// ---- SB9 a file's history: over its versions, its notes and its report's number; long audit rows; who added it
+function sb_kinds($r) { return is_array($r['j']) && isset($r['j']['events']) ? array_map(function ($e) { return $e['kind']; }, $r['j']['events']) : null; }
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+sb_own($f1, 'audit'); jf_hold(array('file_id' => $f1, 'hold' => 0)); sb_own($f1, 'subpoena'); jf_get($n1, 'lee');
+$r = jv_version('kim', $n1, $OTHER, 'v2.pdf'); $f2 = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID'];
+foreach (array($f1 * 10 + 1, $f2 * 10 + 1) as $z) logPenumbraAudit(null, 'JOURNAL_FILE_HOLD', null, json_encode(array('report_id' => 100, 'short_id' => 'jj', 'scope' => 'file', 'file_id' => $z, 'hold' => 1, 'reason' => 'another file')), 'x');
+$r = jy_hist('adm', array('note_id' => $n1), true);
+A('FS-history-holds-of-earlier-versions', sb_kinds($r) === array('version', 'download', 'hold', 'release', 'hold', 'added') && $r['j']['events'][2]['reason'] === 'subpoena' && strpos(json_encode($r['j']), 'another file') === false, json_encode(sb_kinds($r)));
+$r = jy_hist('owner', array('note_id' => $n1));
+A('FS-history-holds-admins-only', sb_kinds($r) === array('version', 'download', 'added') && strpos(json_encode($r['j']), 'subpoena') === false, json_encode(sb_kinds($r)));
+// the file goes to a reply (a Shared note saved by another person): what happened under its first note's number stays its own
+$n2 = jf_note(array('PARENT_ID' => $n1, 'ATTACH_NAME' => 'v2.pdf', 'ATTACH_MIME' => 'application/pdf', 'ATTACH_SIZE' => strlen($OTHER), 'ATTACH_FILE_ID' => $f2));
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_NAME = NULL, ATTACH_MIME = NULL, ATTACH_SIZE = NULL, ATTACH_FILE_ID = NULL WHERE ID = ?', array($n1));
+$z = jz_zip('pat', array($n2));
+$r = jy_hist('owner', array('note_id' => $n2));
+A('FS-history-moved-note', sb_kinds($r) === array('zip', 'version', 'download', 'added'), json_encode(sb_kinds($r)));
+// a zip of the first version alone, found once a second one is there
+jf_reset(true); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL); jz_zip('pat', array($n1)); jv_version('kim', $n1, $OTHER, 'v2.pdf'); $f2 = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID'];
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_FILE_ID = NULL, ATTACH_NAME = NULL WHERE ID = ?', array($n1));
+$n2 = jf_note(array('ATTACH_NAME' => 'v2.pdf', 'ATTACH_MIME' => 'application/pdf', 'ATTACH_SIZE' => strlen($OTHER), 'ATTACH_FILE_ID' => $f2));
+$r = jy_hist('owner', array('note_id' => $n2));
+A('FS-history-zip-of-earlier', sb_kinds($r) === array('version', 'zip', 'added'), json_encode(sb_kinds($r)));
+// the report deleted and restored: it has a new number, and the file's own holds name the old one
+jf_reset(true); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL); sb_all(true, 'old report hold'); sb_all(false); sb_own($f1, 'before');
+$DB->x('UPDATE PENUMBRA_FILES SET REPORT_ID = 101'); $DB->x('UPDATE PENUMBRA_JOURNAL SET REPORT_ID = 101'); $DB->x('UPDATE NC_REPORTING.PENUMBRA_AUDIT SET REPORT_ID = 101 WHERE REPORT_ID = 100'); $GLOBALS['JF_RID'] = 101;
+$r = jy_hist('adm', array('note_id' => $n1), true);
+A('FS-history-new-number', sb_kinds($r) === array('hold', 'added') && $r['j']['events'][0]['reason'] === 'before', json_encode($r['j']['events'] ?? null));
+// rows longer than 4,000 characters: read whole
+jf_reset(true); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL);
+$why = str_repeat("\xD0\x9F\xD1\x80\xD0\xBE", 330); sb_own($f1, $why);
+$many = array(); for ($i = 0; $i < 60; $i++) $many[] = array('file_id' => 5000 + $i, 'note_id' => 6000 + $i, 'was_note_id' => 6000 + $i, 'name' => 'a file with a name of some length ' . $i . '.pdf');
+logPenumbraAudit(100, 'JOURNAL_RESTORE', null, json_encode(array('files' => array_merge($many, array(array('file_id' => $f1, 'note_id' => $n1, 'was_note_id' => $n1, 'name' => 'scan.pdf'))))), 'x');
+$many[3]['name'] = 'trap ' . $f1 . ':y.pdf';
+logPenumbraAudit(100, 'JOURNAL_RESTORE', null, json_encode(array('files' => $many)), 'x');
+$len = jf_n('SELECT MIN(DBMS_LOB_GETLENGTH("AFTER")) FROM NC_REPORTING.PENUMBRA_AUDIT');
+$r = jy_hist('adm', array('note_id' => $n1), true);
+A('FS-history-long-rows', $len > 4000 && sb_kinds($r) === array('restored', 'hold', 'added') && $r['j']['events'][1]['reason'] === $why && $r['j']['partial'] === false, $len . json_encode(sb_kinds($r)));
+// added: its first version's time and person, live and deleted, whatever its note's are now; the report's holds since then
+jf_reset(true); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL); $at = substr((string)jf_row('PENUMBRA_FILES', $f1)['CREATED_AT'], 0, 19);
+sb_all(true, 'since'); sb_all(false); jv_version('owner', $n1, $OTHER, 'v2.pdf');
+$DB->x("UPDATE PENUMBRA_JOURNAL SET CREATED_AT = '2026-12-19 10:40:00.000000', CREATED_BY = 'lee' WHERE ID = ?", array($n1));   // the Shared note saved again, by another person
+$r = jy_hist('adm', array('note_id' => $n1), true); $e = is_array($r['j']) ? end($r['j']['events']) : null;
+A('FS-history-added-live', sb_kinds($r) === array('version', 'release', 'hold', 'added') && $e['by'] === 'kim' && $e['at'] === $at && $r['j']['file']['added_by'] === 'kim' && $r['j']['file']['added_at'] === $at, json_encode($r['j']['events'] ?? null));
+$f2 = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID']; $d = jf_del($n1, 'lee'); $r = jy_hist('adm', array('file_id' => $f2), true); $e = is_array($r['j']) && isset($r['j']['events']) ? end($r['j']['events']) : null;
+A('FS-history-added-deleted', $e && $e['by'] === 'kim' && $e['at'] === $at && $r['j']['file']['added_by'] === 'kim' && $r['j']['events'][0]['kind'] === 'deleted', jf_brief($d) . jf_brief($r));
+// an earlier version refused (damaged): which one
+jf_reset(true); list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x'), $SMALL); jv_version('kim', $n1, $OTHER, 'v2.pdf');
+$DB->x('UPDATE PENUMBRA_FILES SET FILE_DATA = ? WHERE ID = ?', array(jf_bytes(strlen($SMALL), 'bad'), $f1));
+$g = jf_run('attachment', 'lee', array('method' => 'GET', 'get' => array('note_id' => (string)$n1, 'vid' => (string)$f1)));
+$GLOBALS['JF_NOVIEW'] = true; jf_get($n1, 'zed'); $GLOBALS['JF_NOVIEW'] = false;
+$r = jy_hist('owner', array('note_id' => $n1)); $e = $r['j']['events'] ?? array();
+A('FS-history-refused-version', $g['code'] === 500 && sb_kinds($r) === array('refused', 'refused', 'version', 'added') && ($e[1]['version'] ?? null) === 1 && $e[1]['why'] === 'checksum' && !isset($e[0]['version']), json_encode($e));
+
+// ============================================================================================ SA: fsweep, notes: delete, edit, private, clear, Deleted files, restore, the purges
+// (2026-12-23, fsweep) The notes' half of the file store, as a sweep of it found it: what a delete, an edit, a change of who sees a
+// thread, a clear, a restore and a purge leave behind - alone, and with another person's request in the middle of them. The
+// harness has one connection, so a lock holds nobody: sa_race runs the other request after a given statement, or, when this
+// one holds the notes by then, once it has ended - as Oracle makes it wait - and sa_took says what was taken, in which order.
+$saBodies = $BODIES;   // put back at the section's end
+foreach (array('edit', 'set_private') as $ac) $BODIES[$ac] = jf_lift($MJ, "if (\$action === '$ac') {", false);
+$BODIES['edit'] = str_replace('journalSendMentionEmail(', 'sa_mail(', $BODIES['edit']);
+if (!function_exists('journalSharedHasReplies')) { $saC = jf_lift($MJ, 'function journalSharedHasReplies(', true); if ($saC !== '') eval($saC); }
+function sa_mail($uid, $name, $by, $an, $report, $text) { $GLOBALS['SA_MAIL'][$uid] = $text; return true; }
+function sa_edit($nid, $user, $text, array $more = array(), $admin = false) { return jf_run('edit', $user, array('body' => array('note_id' => $nid, 'note_text' => $text) + $more, 'admin' => $admin)); }
+function sa_private($nid, $user = 'kim', $want = 1, array $more = array()) { return jf_run('set_private', $user, array('body' => array('note_id' => $nid, 'private' => $want) + $more)); }
+function sa_wipe() { return jf_run('wipe_notes', 'adm', array('body' => array('report_id' => 'jj'), 'admin' => true)); }
+function sa_vget($fid, $vid, $user, $admin = false) { return jf_run('attachment', $user, array('get' => array('file_id' => (string)$fid, 'vid' => (string)$vid), 'method' => 'GET', 'admin' => $admin)); }
+function sa_copy($fid) { $f = jf_row('PENUMBRA_FILES', $fid); return ($f && $f['NOTE_COPY'] !== null) ? json_decode((string)$f['NOTE_COPY'], true) : null; }
+function sa_mark($fid, $nid, $as = null) { $c = sa_copy($fid); return is_array($c) && array_keys($c) === array('private', 'ID', 'deleted_as') && $c['private'] === 1 && $c['ID'] === $nid && ($as === null || $c['deleted_as'] === $as); }   // a private thread's: this and no more
+function sa_ok($r) { return $r && $r['thrown'] === '' && isset($r['j']['status']) && $r['j']['status'] === 'success'; }
+function sa_gone($r) { return $r && $r['code'] === 404 && isset($r['j']['message']) && $r['j']['message'] === 'Note not found.'; }
+function sa_msg($r) { return $r ? ($r['thrown'] !== '' ? 'thrown: ' . $r['thrown'] : $r['code'] . ' ' . (isset($r['j']['message']) ? $r['j']['message'] : $r['out'])) : 'never ran'; }
+function sa_all($a) { return json_encode($a, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); }
+// $other, another person's whole request, right after the $nth statement of $mine that has $match ('' any one) - or once $mine has ended,
+// when it holds the notes ($locks: these tables) by then. The other's answer in SA_OTHER (null: it never ran), SA_WAITED: it had to wait
+function sa_race($match, callable $other, callable $mine, $nth = 1, $locks = 'PENUMBRA_JOURNAL') {
+    global $DB;
+    $GLOBALS['SA_OTHER'] = null; $GLOBALS['SA_WAITED'] = false;
+    $seen = 0; $done = false; $held = false;
+    $DB->after = function ($sql, $db) use ($match, $other, $nth, $locks, &$seen, &$done, &$held) {
+        if ($done) return;
+        if (preg_match('/\bFROM\s+(' . $locks . ')\b.*\bFOR UPDATE\b/is', $sql) || preg_match('/^\s*(UPDATE|DELETE FROM)\s+(' . $locks . ')\b/i', $sql)) $held = true;
+        if (($match !== '' && stripos($sql, $match) === false) || ++$seen < $nth) return;
+        $done = true;
+        if ($held) { $GLOBALS['SA_WAITED'] = true; return; }
+        $req = array($_GET, $_POST, $_FILES, $_SERVER['REQUEST_METHOD']); $g = array();
+        foreach (array('AUDIT', 'HDR', 'CODE', 'LOGS', 'CARD', 'WARN', 'currentUserKey', 'JF_LOBWRITES', 'JF_LOBWRITE_SIZES') as $k) $g[$k] = isset($GLOBALS[$k]) ? $GLOBALS[$k] : null;
+        $hooks = array($db->after, $db->fail, $db->spoil); $db->after = $db->fail = $db->spoil = null;
+        $GLOBALS['SA_OTHER'] = $other();
+        list($_GET, $_POST, $_FILES, $_SERVER['REQUEST_METHOD']) = $req; foreach ($g as $k => $v) $GLOBALS[$k] = $v;
+        list($db->after, $db->fail, $db->spoil) = $hooks;
+    };
+    $r = $mine();
+    $DB->after = null;
+    if ($GLOBALS['SA_WAITED']) $GLOBALS['SA_OTHER'] = $other();
+    return $r;
+}
+// ...after every statement of $mine in turn: $build makes a clean store and gives what both work on, $bad says what is wrong ('' nothing). array(how many, what)
+function sa_everywhere(callable $build, callable $other, callable $mine, callable $bad, $locks = 'PENUMBRA_JOURNAL') {
+    $n = 0; $say = array();
+    for ($k = 1; $k <= 60; $k++) {
+        $x = $build();
+        $r = sa_race('', function () use ($other, $x) { return $other($x); }, function () use ($mine, $x) { return $mine($x); }, $k, $locks);
+        if ($GLOBALS['SA_OTHER'] === null) break;
+        $n++;
+        $b = $bad($r, $GLOBALS['SA_OTHER'], $x);
+        if ($b !== '') $say[] = "after statement $k: $b (this: " . sa_msg($r) . ' | the other' . ($GLOBALS['SA_WAITED'] ? ', having waited' : '') . ': ' . sa_msg($GLOBALS['SA_OTHER']) . ')';
+    }
+    return array($n, $say);
+}
+// what $mine took, in order: k the key record, r the report's row, n notes, f files by a SELECT ... FOR UPDATE; K R N F by changing them
+function sa_took(callable $mine) {
+    global $DB; $n0 = count($DB->log); $o = '';
+    $GLOBALS['SA_R'] = $mine();
+    foreach (array_slice($DB->log, $n0) as $s) {
+        $lock = preg_match('/^\s*SELECT\b.*?\bFROM\s+(PENUMBRA_\w+).*\bFOR UPDATE\b/is', $s, $m);
+        if (!$lock && !preg_match('/^\s*(?:UPDATE|DELETE FROM)\s+(PENUMBRA_\w+)/i', $s, $m)) continue;
+        $c = array('PENUMBRA_JOURNAL_TOGGLE' => 'k', 'PENUMBRA_REPORTS' => 'r', 'PENUMBRA_JOURNAL' => 'n', 'PENUMBRA_FILES' => 'f');
+        $c = isset($c[$m[1]]) ? $c[$m[1]] : ''; if (!$lock) $c = strtoupper($c);
+        if ($c !== '' && strpos($o, $c) === false) $o .= $c;
+    }
+    return $o;
+}
+function sa_live() { return jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES f WHERE f.OWNER_KIND = 'note' AND f.DELETED_AT IS NULL AND NOT EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL j WHERE j.ATTACH_FILE_ID = f.ID)"); }   // live, on no note
+$saSafe = preg_match('/^    \$safe_messages = array\(.*?^    \);/ms', $MJ, $saM) ? eval($saM[0] . ' return $safe_messages;') : array();   // the sentences the page is told as they are
+function sa_said($r) { return $r['thrown'] !== '' && in_array($r['thrown'], $GLOBALS['saSafe'], true); }
+
+// ---- SA1 a thread is private when any note of it is: a reply that reads as public is deleted, and edited, as a private one
+$saMixed = function (array $fc = array()) {   // a public first note, a private reply, and a reply that reads as public with a file
+    jf_reset(true);
+    $root = jf_note(array('NOTE_TEXT' => 'root')); jf_note(array('NOTE_TEXT' => 'whisper', 'PARENT_ID' => $root, 'IS_PRIVATE' => 1, 'CREATED_BY' => 'lee', 'AUTHOR_NAME' => 'Lee Park'));
+    list($rep, $fid) = jf_stored(array('NOTE_TEXT' => 'the settlement', 'PARENT_ID' => $root, 'ATTACH_NAME' => 'medical.pdf'), $GLOBALS['SMALL'], null, array('FILE_NAME' => 'medical.pdf') + $fc);
+    return array($root, $rep, $fid);
+};
+list($root, $rep, $fid) = $saMixed();
+$r = jf_del($rep, 'kim'); $a = jf_aud($r, 'JOURNAL_DELETE');
+A('FS-del-mixed-goes', sa_ok($r) && $r['j']['message'] === 'Note deleted.' && (int)$r['j']['files_kept'] === 0 && jf_row('PENUMBRA_FILES', $fid) === null, jf_brief($r));
+A('FS-del-mixed-audit', $a && strpos(sa_all($a['row']), 'settlement') === false && strpos(sa_all($a['row']), 'medical') === false && strpos((string)$a['row']['before'], '"PRIVATE":1') !== false, $a ? sa_all($a['row']) : 'no audit');
+list($root, $rep, $fid) = $saMixed(array('HOLD_AT' => '2026-12-18 08:00:00.000000', 'HOLD_BY' => 'adm', 'HOLD_REASON' => 'case'));
+$r = jf_del($rep, 'kim');
+A('FS-del-mixed-held', sa_ok($r) && sa_mark($fid, $rep, 'note') && jf_kget($fid, 'adm', true)['code'] === 404 && strpos(jf_fd('adm', true)['out'], 'medical') === false && jf_ids(jf_fd('owner')) === array(), sa_all(sa_copy($fid)));
+list($root, $rep, $fid) = $saMixed(); jf_dict(false);   // ...and before the store is set up
+$r = jf_del($rep, 'kim'); $a = jf_aud($r, 'JOURNAL_DELETE');
+A('FS-del-mixed-no-store', sa_ok($r) && $a && strpos(sa_all($a['row']), 'settlement') === false, $a ? sa_all($a['row']) : jf_brief($r));
+list($root, $rep, $fid) = $saMixed();
+$r = sa_edit($rep, 'kim', 'the settlement, signed'); $a = jf_aud($r, 'JOURNAL_EDIT');
+A('FS-edit-mixed-audit', sa_ok($r) && $a && strpos(sa_all($a['row']), 'settlement') === false && $a['after']['private'] === 1 && jf_row('PENUMBRA_JOURNAL', $rep)['NOTE_TEXT'] === 'the settlement, signed', $a ? sa_all($a['row']) : jf_brief($r));
+
+// ---- SA2 a delete and a new version of the file at the same moment: whichever came first, the file has its note's copy
+$saNote = function () { jf_reset(true); return jf_stored(array('NOTE_TEXT' => 'contract', 'CREATED_BY' => 'kim'), $GLOBALS['SMALL']); };
+list($nid, $fid) = $saNote();
+$r = sa_race('FROM PENUMBRA_JOURNAL WHERE ID = :nid', function () use ($nid, $OTHER) { return jv_version('owner', $nid, $OTHER, 'v2.pdf'); }, function () use ($nid) { return jf_del($nid, 'kim'); });
+$h = $DB->one("SELECT * FROM PENUMBRA_FILES WHERE VERSION_NO = 2"); $hf = $h ? (int)$h['ID'] : 0; $c = sa_copy($hf);
+$rs = jf_rs($hf, 'kim'); $n = jf_row('PENUMBRA_JOURNAL', $nid);
+A('FS-del-version-copy', sa_ok($r) && sa_ok($GLOBALS['SA_OTHER']) && $h && $h['DELETED_AT'] !== null && $c && (int)$c['ID'] === $nid && $c['NOTE_TEXT'] === 'contract' && sa_copy($fid) === null, sa_all(array(sa_msg($r), $c, sa_copy($fid))));
+A('FS-del-version-restored', sa_ok($rs) && $n && (int)$n['ATTACH_FILE_ID'] === $hf && jf_row('PENUMBRA_FILES', $fid)['DELETED_AT'] === null && jf_get($nid)['out'] === $OTHER, sa_msg($rs));
+list($k, $say) = sa_everywhere($saNote, function ($x) { return jv_version('owner', $x[0], $GLOBALS['OTHER'], 'v2.pdf'); }, function ($x) { return jf_del($x[0], 'kim'); }, function ($r, $o, $x) {
+    if (!sa_ok($r)) return 'the delete was refused';
+    $h = $GLOBALS['DB']->one("SELECT ID FROM PENUMBRA_FILES WHERE OWNER_KIND = 'note' ORDER BY VERSION_NO DESC"); $c = $h ? sa_copy((int)$h['ID']) : null;
+    return (!$c || (int)$c['ID'] !== $x[0]) ? 'the newest version has no copy of its note' : (sa_live() ? 'a live file on no note' : '');
+});
+A('FS-del-version-anywhere', $k >= 8 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+$saPriv = function () { jf_reset(true); return jf_stored(array('NOTE_TEXT' => 'secret', 'IS_PRIVATE' => 1), $GLOBALS['SMALL'], null, array('HOLD_AT' => '2026-12-18 08:00:00.000000', 'HOLD_BY' => 'adm', 'HOLD_REASON' => 'case')); };
+list($k, $say) = sa_everywhere($saPriv, function ($x) { return jv_version('kim', $x[0], $GLOBALS['OTHER'], 'secret v2.pdf'); }, function ($x) { return jf_del($x[0], 'kim'); }, function ($r, $o, $x) {
+    $l = jf_fd('adm', true); $h = $GLOBALS['DB']->one("SELECT ID FROM PENUMBRA_FILES WHERE OWNER_KIND = 'note' ORDER BY VERSION_NO DESC");
+    return !sa_ok($r) ? 'refused' : (!sa_mark((int)$h['ID'], $x[0]) || strpos($l['out'], 'secret') !== false || jf_kget((int)$h['ID'], 'adm', true)['code'] !== 404 ? 'a private file under its name' : '');
+});
+A('FS-del-version-private', $k >= 8 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+
+// ---- SA3 a delete and a change of who sees the thread at the same moment, and what an edit saved in that moment leaves
+$saOne = function () { jf_reset(true); return jf_stored(array('NOTE_TEXT' => 'the diagnosis', 'ATTACH_NAME' => 'medical.pdf'), $GLOBALS['SMALL'], null, array('FILE_NAME' => 'medical.pdf')); };
+$saTwo = function () { jf_reset(true); $root = jf_note(array('NOTE_TEXT' => 'root')); list($rep, $f) = jf_stored(array('NOTE_TEXT' => 'the diagnosis', 'PARENT_ID' => $root), $GLOBALS['SMALL']); return array($root, $f, $rep); };
+$saDelBad = function ($r, $o, $x) {
+    $f = jf_row('PENUMBRA_FILES', $x[1]); $a = jf_aud($r, 'JOURNAL_DELETE');
+    if (sa_ok($o)) return !sa_gone($r) ? 'made private, and deleted by someone outside it' : ((!$f || $f['DELETED_AT'] !== null || $a) ? 'its file did not stay with it' : '');
+    return (sa_ok($r) && sa_gone($o)) ? '' : 'neither the one nor the other';
+};
+foreach (array('one' => $saOne, 'thread' => $saTwo) as $w => $b) {
+    list($k, $say) = sa_everywhere($b, function ($x) { return sa_private($x[0]); }, function ($x) { return jf_del($x[0], 'owner'); }, $saDelBad);
+    A("FS-del-made-private-$w", $k >= 8 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+}
+list($k, $say) = sa_everywhere(function () { jf_reset(true); return jf_stored(array('NOTE_TEXT' => 'open now', 'IS_PRIVATE' => 1), $GLOBALS['SMALL']); }, function ($x) { return sa_private($x[0], 'kim', 0); },
+    function ($x) { return jf_del($x[0], 'kim'); }, function ($r, $o, $x) {
+        $c = sa_copy($x[1]);
+        return !sa_ok($r) ? 'the delete was refused' : (sa_ok($o) ? (($c && $c['NOTE_TEXT'] === 'open now' && (int)$r['j']['files_kept'] === 1) ? '' : 'everyone could read it, and its file is not kept') : (jf_row('PENUMBRA_FILES', $x[1]) === null ? '' : 'a private file is kept'));
+    });
+A('FS-del-made-public', $k >= 6 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+list($nid, $fid) = $saOne();
+$r = sa_race('WHERE PARENT_ID = :nid', function () use ($nid) { return sa_edit($nid, 'kim', 'the corrected words'); }, function () use ($nid) { return jf_del($nid, 'owner'); });
+$a = jf_aud($r, 'JOURNAL_DELETE'); $c = sa_copy($fid);
+A('FS-del-newest-words', sa_ok($r) && sa_ok($GLOBALS['SA_OTHER']) && $c && $c['NOTE_TEXT'] === 'the corrected words' && $a && strpos((string)$a['row']['before'], 'the corrected words') !== false, sa_all(array(sa_msg($r), $c, $a ? $a['row']['before'] : null)));
+list($root, $fid, $rep) = $saTwo();
+$r = sa_race('WHERE PARENT_ID = :nid', function () use ($rep) { return sa_edit($rep, 'kim', 'the corrected words'); }, function () use ($root) { return jf_del($root, 'owner'); });
+$a = jf_aud($r, 'JOURNAL_DELETE'); $c = sa_copy($fid);
+A('FS-del-newest-words-reply', sa_ok($r) && sa_ok($GLOBALS['SA_OTHER']) && $c && $c['NOTE_TEXT'] === 'the corrected words' && $a && strpos((string)$a['row']['before'], 'the corrected words') !== false, sa_all(array(sa_msg($r), $c, $a ? $a['row']['before'] : null)));
+jf_reset(true); $GLOBALS['JF_SHARED'] = true;
+$nid = jf_note(array('SCOPE' => 'row', 'ROW_KEY' => 'K1', 'NOTE_TEXT' => 'kim wrote'));
+$r = sa_race('WHERE PARENT_ID = :nid', function () use ($nid) { return sa_edit($nid, 'zed', 'zed wrote', array('base_text' => 'kim wrote')); }, function () use ($nid) { return jf_del($nid, 'kim'); });
+$n = jf_row('PENUMBRA_JOURNAL', $nid);
+A('FS-del-not-mine-any-more', sa_ok($GLOBALS['SA_OTHER']) && !sa_ok($r) && $r['j']['message'] === 'Only the note\'s author, the report\'s owner or editors, or an admin can delete this note.' && $n && $n['NOTE_TEXT'] === 'zed wrote' && !$r['left_open'], sa_msg($r));
+jf_reset(true); $root = jf_note(array('NOTE_TEXT' => 'root')); $ids = array();
+for ($i = 0; $i < 905; $i++) $ids[] = jf_note(array('NOTE_TEXT' => 'reply ' . $i, 'PARENT_ID' => $root));
+$DB->x("UPDATE PENUMBRA_JOURNAL SET NOTE_TEXT = 'last' WHERE ID = ?", array($ids[904]));
+$r = jf_del($root, 'owner'); $a = jf_aud($r, 'JOURNAL_DELETE'); $b = $a ? json_decode($a['row']['before'], true) : null;
+A('FS-del-long-thread', sa_ok($r) && (int)$r['j']['replies'] === 905 && $b && jv_n($b['REPLIES']) === 905 && $b['REPLIES'][904]['NOTE_TEXT'] === 'last' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 0, sa_msg($r));
+list($nid, $fid) = $saOne();
+$DB->fail = function ($sql) { return stripos($sql, 'FOR UPDATE') !== false; };
+$r = jf_del($nid, 'kim');
+A('FS-del-lock-refused', $r['thrown'] === 'Failed to delete note. Please try again.' && !$r['left_open'] && jf_row('PENUMBRA_JOURNAL', $nid) && jf_row('PENUMBRA_FILES', $fid)['DELETED_AT'] === null && !$r['audit'], sa_msg($r));
+list($nid, $fid) = $saOne();
+$o = sa_took(function () use ($nid) { return jf_del($nid, 'kim'); });
+A('FS-del-order', $o === 'nNF' && sa_ok($GLOBALS['SA_R']), $o);
+
+// ---- SA4 the last file taken off a row's Shared note whose text was cleared: the note goes too
+$saShared = function ($text, $replies = 1, $shared = true) {
+    jf_reset(true); $GLOBALS['JF_SHARED'] = $shared;
+    $root = jf_note(array('SCOPE' => 'row', 'ROW_KEY' => 'K1', 'NOTE_TEXT' => $text)); $o = array($root);
+    for ($i = 0; $i < $replies; $i++) $o[] = jf_stored(array('SCOPE' => 'row', 'ROW_KEY' => 'K1', 'NOTE_TEXT' => '', 'PARENT_ID' => $root), $GLOBALS['SMALL'])[0];
+    return $o;
+};
+list($root, $rep) = $saShared('');
+$r = jf_del($rep, 'kim'); $a = jf_aud($r, 'JOURNAL_DELETE');
+A('FS-shared-empty-goes', sa_ok($r) && jf_row('PENUMBRA_JOURNAL', $root) === null && isset($r['j']['also_deleted']) && $r['j']['also_deleted'] === array($root), jf_brief($r));
+A('FS-shared-empty-audit', $a && strpos($a['row']['msg'], ', and the row\'s shared note #' . $root . ', which had nothing left on it') !== false, $a ? $a['row']['msg'] : 'none');
+$saStay = array();
+foreach (array('it has text' => array('text', 1, true), 'another file is on it' => array('', 2, true), 'no Shared notes' => array('', 1, false)) as $w => $p) {
+    $x = $saShared($p[0], $p[1], $p[2]); $r = jf_del($x[1], 'kim');
+    if (!sa_ok($r) || jf_row('PENUMBRA_JOURNAL', $x[0]) === null || isset($r['j']['also_deleted'])) $saStay[] = $w;
+}
+A('FS-shared-note-stays', !$saStay, implode(', ', $saStay));
+
+// ---- SA5 a delete refused: what it says fits, and helps
+$saThread = function ($priv, array $by) {
+    jf_reset(true); $root = jf_note(array('NOTE_TEXT' => 'to you two', 'IS_PRIVATE' => $priv, 'MENTIONS' => 'lee,pat'));
+    foreach ($by as $u => $nm) jf_stored(array('NOTE_TEXT' => 'here', 'PARENT_ID' => $root, 'IS_PRIVATE' => $priv, 'CREATED_BY' => $u, 'AUTHOR_NAME' => $nm), $GLOBALS['SMALL']);
+    return jf_del($root, 'kim');
+};
+$r = $saThread(1, array('lee' => 'Lee Park'));
+A('FS-del-private-others-one', $r['code'] === 403 && $r['j']['code'] === 'shared_owned' && $r['j']['message'] === 'This thread has a file Lee Park added, and only they can delete the reply it is on. Once that is gone, you can delete the thread.', sa_msg($r));
+$r = $saThread(1, array('lee' => 'Lee Park', 'pat' => 'Pat Ray'));
+A('FS-del-private-others-two', $r['code'] === 403 && $r['j']['message'] === 'This thread has 2 files Lee Park and Pat Ray added, and only each of them can delete the replies those are on. Once those are gone, you can delete the thread.', sa_msg($r));
+$r = $saThread(0, array('lee' => 'Lee Park'));
+A('FS-del-public-others', $r['code'] === 403 && strpos($r['j']['message'], 'only the report\'s owner or editors can delete it') !== false, sa_msg($r));
+$saRow = function ($text, $file, $others) {
+    jf_reset(true); $GLOBALS['JF_SHARED'] = true; $c = array('SCOPE' => 'row', 'ROW_KEY' => 'K1');
+    $root = $file ? jf_stored($c + array('NOTE_TEXT' => $text), $GLOBALS['SMALL'])[0] : jf_note($c + array('NOTE_TEXT' => $text));
+    for ($i = 0; $i < $others; $i++) jf_stored($c + array('NOTE_TEXT' => '', 'PARENT_ID' => $root, 'CREATED_BY' => 'lee'), $GLOBALS['OTHER']);
+    $r = jf_del($root, 'kim'); return $r['code'] . ' ' . $r['j']['message'];
+};
+$w = array($saRow('', true, 1), $saRow('text', false, 1), $saRow('', false, 2));
+A('FS-del-shared-file-only', $w[0] === '403 Other people answered this file\'s note, so only the report\'s owner or editors can remove it.', $w[0]);
+A('FS-del-shared-text', $w[1] === '403 This row\'s shared note has a file or reply from other people, so only the report\'s owner or editors can delete it. You can clear its text instead: the files stay.', $w[1]);
+A('FS-del-shared-nothing-left', $w[2] === '403 This row\'s shared note has 2 files or replies from other people, so only the report\'s owner or editors can delete it.', $w[2]);
+
+// ...said only of the note that can be emptied: an older one of the row, from before its notes were one, cannot
+jf_reset(true); $GLOBALS['JF_SHARED'] = true; $c = array('SCOPE' => 'row', 'ROW_KEY' => 'K1');
+$root = jf_note($c + array('NOTE_TEXT' => 'old', 'CREATED_AT' => '2026-10-01 10:00:00')); jf_stored($c + array('NOTE_TEXT' => '', 'PARENT_ID' => $root, 'CREATED_BY' => 'lee'), $SMALL);
+jf_note($c + array('NOTE_TEXT' => 'newer', 'CREATED_BY' => 'lee')); $r = jf_del($root, 'kim'); $rc = sa_edit($root, 'kim', '', array('base_text' => 'old'));
+A('FS-del-shared-older', $r['code'] === 403 && $r['j']['message'] === 'This row\'s shared note has a file or reply from other people, so only the report\'s owner or editors can delete it.' && $rc['code'] >= 400, sa_msg($r) . ' / ' . sa_msg($rc));
+
+// ---- SA6 an edit: the database's no is said, a new version sent at that moment is not lost, a mention's mail has the file's size
+list($nid, $fid) = $saNote(); $GLOBALS['JF_COMMIT_FAIL'] = true;
+$r = sa_edit($nid, 'kim', 'changed'); $GLOBALS['JF_COMMIT_FAIL'] = false;
+A('FS-edit-commit', $r['thrown'] === 'The note could not be saved. Nothing was changed: try again.' && sa_said($r) && jf_row('PENUMBRA_JOURNAL', $nid)['NOTE_TEXT'] === 'contract' && !$r['audit'], sa_msg($r));
+jf_reset(true); $GLOBALS['JF_SHARED'] = true; $nid = jf_note(array('SCOPE' => 'row', 'ROW_KEY' => 'K1', 'NOTE_TEXT' => 'text')); $GLOBALS['JF_COMMIT_FAIL'] = true;
+$r = sa_edit($nid, 'zed', '', array('base_text' => 'text')); $GLOBALS['JF_COMMIT_FAIL'] = false;
+A('FS-edit-clear-commit', sa_said($r) && jf_row('PENUMBRA_JOURNAL', $nid) !== null && !$r['audit'], sa_msg($r));
+$saOwn = function () { jf_reset(true); $GLOBALS['JF_SHARED'] = true; return jf_stored(array('SCOPE' => 'row', 'ROW_KEY' => 'K1', 'NOTE_TEXT' => 'see file'), $GLOBALS['SMALL']); };
+list($k, $say) = sa_everywhere($saOwn, function ($x) { return jv_version('kim', $x[0], $GLOBALS['OTHER'], 'v2.pdf'); }, function ($x) { return sa_edit($x[0], 'zed', 'zed wrote', array('base_text' => 'see file')); }, function ($r, $o, $x) {
+    if (!sa_ok($r)) return 'the edit was refused';
+    $h = $GLOBALS['DB']->one("SELECT f.VERSION_NO AS V FROM PENUMBRA_FILES f JOIN PENUMBRA_JOURNAL j ON j.ATTACH_FILE_ID = f.ID"); $v = $h ? (int)$h['V'] : 0;
+    return sa_live() ? 'a file on no note' : ((sa_ok($o) && $v !== 2) ? "said to be saved, and version $v is on the row" : (jf_row('PENUMBRA_JOURNAL', $x[0])['ATTACH_FILE_ID'] !== null ? 'the file is the editor\'s' : ''));
+});
+A('FS-edit-version-anywhere', $k >= 6 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+list($nid, $fid) = $saOwn();
+$o = sa_took(function () use ($nid) { return sa_edit($nid, 'zed', 'zed wrote', array('base_text' => 'see file')); });
+A('FS-edit-order', $o === 'nN' && sa_ok($GLOBALS['SA_R']), $o);
+list($nid, $fid) = $saOwn(); $DB->fail = function ($sql) { return stripos($sql, 'FOR UPDATE') !== false; };
+$r = sa_edit($nid, 'zed', 'zed wrote', array('base_text' => 'see file')); $n = jf_row('PENUMBRA_JOURNAL', $nid);
+A('FS-edit-lock-refused', sa_said($r) && $n['NOTE_TEXT'] === 'see file' && (int)$n['ATTACH_FILE_ID'] === $fid && !$r['left_open'] && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1, sa_msg($r));
+jf_reset(true); $GLOBALS['JF_ACCESS'] = array('pat' => true); $GLOBALS['SA_MAIL'] = array(); $GLOBALS['JF_FLAGS'] = array('on' => true); $GLOBALS['JF_STATE'] = '{"viewOptions":{"journalEnabled":true}}';
+list($nid, $fid) = jf_stored(array('NOTE_TEXT' => 'hi', 'ATTACH_NAME' => 'budget.pdf'), $SMALL);
+$r = sa_edit($nid, 'kim', 'hi @pat', array('mentions' => array(array('user' => 'pat', 'name' => 'Pat'))));
+A('FS-edit-mail-size', isset($GLOBALS['SA_MAIL']['pat']) && $GLOBALS['SA_MAIL']['pat'] === "hi @pat\n\nAttached: budget.pdf (" . journalFmtBytes(strlen($SMALL)) . ')', sa_all(array($GLOBALS['SA_MAIL'], sa_msg($r))));
+unset($GLOBALS['JF_ACCESS'], $GLOBALS['JF_FLAGS'], $GLOBALS['JF_STATE'], $GLOBALS['SA_MAIL']);
+
+// ---- SA7 a thread made private takes the files deleted from it with it; the answer is true, also when the note went meanwhile
+$saReply = function () {   // a public thread, a reply of it with its file deleted by its author
+    jf_reset(true); $root = jf_note(array('NOTE_TEXT' => 'root'));
+    list($rep, $fid) = jf_stored(array('NOTE_TEXT' => 'the diagnosis', 'PARENT_ID' => $root), $GLOBALS['SMALL'], null, array('FILE_NAME' => 'medical.pdf'));
+    $other = jf_note(array('NOTE_TEXT' => 'another')); list($r2, $f2) = jf_stored(array('NOTE_TEXT' => 'elsewhere', 'PARENT_ID' => $other), $GLOBALS['OTHER']);
+    jf_del($rep, 'kim'); jf_del($r2, 'kim');
+    return array($root, $fid, $rep, $f2);
+};
+$x = $saReply(); $r = sa_private($x[0]); $a = jf_aud($r, 'JOURNAL_PRIVACY');
+A('FS-private-hides', sa_ok($r) && (int)$r['j']['files_hidden'] === 1 && sa_mark($x[1], $x[2], 'note') && is_array(sa_copy($x[3])) && !isset(sa_copy($x[3])['private']), sa_all(array(sa_msg($r), sa_copy($x[1]))));
+A('FS-private-hides-says', $r['j']['message'] === 'Made private. A file deleted from this thread is hidden in Deleted files too, and can no longer be restored.' && $a && (int)$a['after']['files_hidden'] === 1, sa_msg($r));
+$l = jf_fd('owner'); $la = jf_fd('adm', true);
+A('FS-private-hidden-lists', jf_ids($l) === array($x[3]) && jf_count_is_list('owner') && jf_count_is_list('kim') && strpos($la['out'], 'medical') === false && strpos($la['out'], 'diagnosis') === false && jf_item($la, $x[1])['private'] === true, substr($la['out'], 0, 600));
+A('FS-private-hidden-shut', jf_kget($x[1], 'owner')['code'] === 404 && jf_kget($x[1], 'adm', true)['code'] === 404 && jf_rs($x[1], 'owner')['code'] === 404 && jf_rs($x[1], 'adm', true)['code'] === 409 && jf_row('PENUMBRA_JOURNAL', $x[2]) === null);
+$x = $saReply(); $DB->x('UPDATE PENUMBRA_JOURNAL SET IS_PRIVATE = 1 WHERE ID = ?', array($x[0]));   // made private before this was written: its file still has its copy
+$r = jf_rs($x[1], 'owner'); $r2 = jf_rs($x[1], 'kim');
+A('FS-restore-into-private', $r['code'] === 409 && $r['j']['code'] === 'no_restore' && $r2['code'] === 409 && jf_row('PENUMBRA_JOURNAL', $x[2]) === null && jf_row('PENUMBRA_FILES', $x[1])['DELETED_AT'] !== null, sa_msg($r));
+A('FS-restore-into-private-words', $r['j']['message'] === 'This file\'s note cannot be put back: download the file instead.' && strpos($r2['j']['message'], 'The thread this file was in is private now') === 0, sa_msg($r) . ' | ' . sa_msg($r2));
+list($k, $say) = sa_everywhere($saReply, function ($x) { return sa_private($x[0]); }, function ($x) { return jf_rs($x[1], 'owner'); }, function ($r, $o, $x) {
+    if (!sa_ok($o)) return 'not made private';
+    $n = $GLOBALS['DB']->one("SELECT PARENT_ID, IS_PRIVATE FROM PENUMBRA_JOURNAL WHERE NOTE_TEXT = 'the diagnosis'");
+    return ($n ? ((int)$n['PARENT_ID'] === $x[0] && (int)$n['IS_PRIVATE'] === 1) : sa_mark($x[1], $x[2])) ? '' : 'everyone reads the reply, or its copy';
+});
+A('FS-restore-made-private', $k >= 8 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+list($k, $say) = sa_everywhere($saOne, function ($x) { return jf_del($x[0], 'owner'); }, function ($x) { return sa_private($x[0]); }, function ($r, $o, $x) {
+    return (sa_ok($r) && sa_ok($o)) ? 'said to be private, and in Deleted files for the owner' : ((sa_ok($r) || sa_ok($o)) && (sa_gone($r) || sa_gone($o)) ? '' : 'neither the one nor the other');
+});
+A('FS-private-note-gone', $k >= 3 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+$saNo = array();
+foreach (array('the note' => 'UPDATE PENUMBRA_JOURNAL', 'its files' => 'SET NOTE_COPY', 'the commit' => '') as $w => $sq) {
+    $x = $saReply(); if ($sq === '') $GLOBALS['JF_COMMIT_FAIL'] = true; else $DB->fail = function ($sql) use ($sq) { return stripos($sql, $sq) !== false; };
+    $r = sa_private($x[0]); $GLOBALS['JF_COMMIT_FAIL'] = false;
+    if ($r['thrown'] !== 'Could not change who sees this note. Please try again.' || !sa_said($r) || $r['left_open'] || $r['audit'] || (int)jf_row('PENUMBRA_JOURNAL', $x[0])['IS_PRIVATE'] !== 0 || isset(sa_copy($x[1])['private'])) $saNo[] = $w . ': ' . sa_msg($r);
+}
+A('FS-private-refused', !$saNo, implode(' | ', $saNo));
+$saSays = array('Could not change who sees this note. Please try again.', 'The notes could not be imported. No notes were added.', 'The note could not be saved. Nothing was changed: try again.', 'Failed to delete note. Please try again.', 'Failed to clear the journal. Please try again.');
+A('FS-words-listed', !array_diff($saSays, $saSafe), sa_all(array_values(array_diff($saSays, $saSafe))));
+$bad = array();   // decided 2026-12-23: also while a file of the thread is on hold or within its keep period; the file stays
+foreach (array('on hold' => array('HOLD_AT' => '2026-12-18 08:00:00.000000', 'HOLD_BY' => 'adm', 'HOLD_REASON' => 'case'), 'in its keep period' => array('RETAIN_UNTIL' => '2099-01-01')) as $w => $c) {
+    jf_reset(true); list($n, $f) = jf_stored(array('NOTE_TEXT' => 'kept'), $SMALL, null, $c + array('FILE_NAME' => 'kept.pdf')); $was = jf_row('PENUMBRA_FILES', $f); $r = sa_private($n);
+    if (!sa_ok($r) || $r['j']['message'] !== 'Made private.' || jf_row('PENUMBRA_FILES', $f) !== $was) $bad[] = "$w: " . sa_msg($r);
+    jf_del($n, 'kim'); $l = jf_fd('adm', true);
+    if (!sa_mark($f, $n) || jf_ids($l) !== array($f) || strpos($l['out'], 'kept.pdf') !== false || jf_ids(jf_fd('owner')) !== array()) $bad[] = "$w, its note deleted: " . substr($l['out'], 0, 200);
+}
+A('FS-private-kept-allowed', !$bad, implode(' | ', $bad));
+$x = $saReply(); $o = sa_took(function () use ($x) { return sa_private($x[0]); });
+A('FS-private-order', $o === 'NF' && sa_ok($GLOBALS['SA_R']), $o);
+
+// ---- SA8 the journal cleared: what stays has no text, and a private thread's no name, whatever came in between
+list($k, $say) = sa_everywhere($saPriv, function ($x) { return jv_version('kim', $x[0], $GLOBALS['OTHER'], 'secret v2.pdf'); }, function ($x) { return sa_wipe(); }, function ($r, $o, $x) {
+    $h = $GLOBALS['DB']->one("SELECT ID FROM PENUMBRA_FILES WHERE OWNER_KIND = 'note' ORDER BY VERSION_NO DESC");
+    return !sa_ok($r) ? 'refused' : ((!sa_mark((int)$h['ID'], $x[0], 'journal_clear') || strpos(jf_fd('adm', true)['out'], 'secret') !== false || jf_kget((int)$h['ID'], 'adm', true)['code'] !== 404) ? 'a private file under its name' : '');
+}, 'PENUMBRA_REPORTS|PENUMBRA_JOURNAL');
+A('FS-wipe-version', $k >= 6 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+list($k, $say) = sa_everywhere(function () { jf_reset(true); return jf_stored(array('NOTE_TEXT' => 'secret', 'IS_PRIVATE' => 1), $GLOBALS['SMALL'], null, array('FILE_NAME' => 'secret.pdf')); },
+    function ($x) { return jf_hold(array('all' => 1, 'hold' => 1, 'reason' => 'case')); }, function ($x) { return sa_wipe(); }, function ($r, $o, $x) {
+        $f = jf_row('PENUMBRA_FILES', $x[1]);
+        return !sa_ok($r) ? 'refused' : (($f && !sa_mark($x[1], $x[0], 'journal_clear')) ? 'a private file under its name' : ((!$f && sa_ok($o) && (int)$o['j']['changed'] > 0) ? 'on hold, and gone' : ''));
+    }, 'PENUMBRA_REPORTS|PENUMBRA_JOURNAL');
+A('FS-wipe-hold', $k >= 6 && !$say, "$k statements; " . implode(' / ', array_slice($say, 0, 3)));
+jf_reset(true); $hold = array('HOLD_AT' => '2026-12-18 08:00:00.000000', 'HOLD_BY' => 'adm', 'HOLD_REASON' => 'case');
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'earlier words'), $SMALL, null, $hold); jf_del($n1, 'owner');   // deleted before the clear, on hold
+$root = jf_note(array('NOTE_TEXT' => 'root')); jf_note(array('NOTE_TEXT' => 'x', 'PARENT_ID' => $root, 'IS_PRIVATE' => 1));
+list($n2, $f2) = jf_stored(array('NOTE_TEXT' => 'mixed', 'PARENT_ID' => $root, 'ATTACH_NAME' => 'mixed.pdf'), $OTHER, null, array('RETAIN_UNTIL' => '2030-01-01', 'FILE_NAME' => 'mixed.pdf'));
+list($n3, $f3) = jf_stored(array('NOTE_TEXT' => 'plain'), $SMALL, null, $hold);
+$o = sa_took(function () { return sa_wipe(); }); $r = $GLOBALS['SA_R']; $a = jf_aud($r, 'JOURNAL_WIPE');
+A('FS-wipe-no-text-left', sa_ok($r) && jf_row('PENUMBRA_FILES', $f1)['NOTE_COPY'] === null && jf_row('PENUMBRA_FILES', $f3)['NOTE_COPY'] === null && jf_ids(jf_fd('owner')) === array() && jf_rs($f1, 'adm', true)['code'] === 409, sa_all(sa_copy($f1)));
+A('FS-wipe-mixed-marked', sa_mark($f2, $n2, 'journal_clear') && jf_kget($f2, 'adm', true)['code'] === 404 && $a && strpos($a['row']['before'], 'mixed.pdf') === false, sa_all(sa_copy($f2)));
+A('FS-wipe-order', $o === 'rnNF' || $o === 'rnNFf', $o);
+list($nid, $fid) = $saPriv(); $DB->fail = function ($sql) { return stripos($sql, 'FOR UPDATE') !== false; };
+$r = sa_wipe();
+A('FS-wipe-lock-refused', $r['thrown'] === 'Failed to clear the journal. Please try again.' && jf_row('PENUMBRA_JOURNAL', $nid) && !$r['left_open'] && !$r['audit'], sa_msg($r));
+
+// ---- SA9 Deleted files: whoever added the file still has it after another person's version of it; its earlier versions are there to open
+jf_reset(true);
+list($nid, $f1) = jf_stored(array('NOTE_TEXT' => 'signed'), $SMALL, null, array('FILE_NAME' => 'v1.pdf'));
+$f2 = (int)jv_version('owner', $nid, $OTHER, 'v2.pdf')['j']['file_id']; jf_del($nid, 'adm', array(), true);
+$l = jf_fd('kim'); $it = jf_item($l, $f2);
+A('FS-kept-first-uploader', $it && $it['can_download'] && !$it['can_restore'] && jf_ids($l) === array($f2) && jf_count_is_list('kim') && jf_kget($f2, 'kim')['out'] === $OTHER && jf_ids(jf_fd('zed')) === array() && jf_kget($f2, 'zed')['code'] === 404, sa_all($it));
+A('FS-kept-versions-listed', $it && isset($it['vs']) && jv_n($it['vs']) === 1 && $it['vs'][0]['id'] === $f1 && $it['vs'][0]['name'] === 'v1.pdf' && $it['vs'][0]['v'] === 1, sa_all($it));
+$r = sa_vget($f2, $f1, 'kim'); $a = jf_aud($r, 'JOURNAL_FILE');
+A('FS-kept-version-opens', $r['code'] === 200 && $r['out'] === $SMALL && $a && strpos(sa_all($a['row']), 'v1.pdf') !== false && sa_vget($f2, $f1, 'zed')['out'] !== $SMALL, jf_brief($r));
+list($nx, $fx) = jf_stored(array('NOTE_TEXT' => 'other file'), jf_bytes(30000, 'x'));
+list($nz, $fz) = jf_stored(array('NOTE_TEXT' => 'of others', 'CREATED_BY' => 'zed'), jf_bytes(31000, 'z'), null, array('CREATED_BY' => 'zed'));
+$fz2 = (int)jv_version('zed', $nz, jf_bytes(32000, 'y'), 'z2.pdf')['j']['file_id']; jf_del($nz, 'zed');   // one deleted too, which kim is not shown, and its first version
+$bad = array(); foreach (array('a live one' => $fx, 'a deleted one' => $fz2, 'a deleted one\'s version' => $fz, 'none' => 999999) as $k => $v) { $r = sa_vget($f2, $v, 'kim'); if ($r['code'] !== 404) $bad[] = $k . ': ' . jf_brief($r); }
+A('FS-kept-version-of-another', !$bad && jf_kget($fz2, 'kim')['code'] === 404 && sa_vget($fz2, $fz, 'zed')['code'] === 200, sa_all($bad));
+jf_reset(true);
+list($nid, $f1) = jf_stored(array('NOTE_TEXT' => 'signed'), $SMALL, null, $hold + array('FILE_NAME' => 'v1.pdf'));
+$f2 = (int)jv_version('kim', $nid, $OTHER, 'v2.pdf')['j']['file_id']; sa_wipe();   // on hold, its note not kept
+$it = jf_item(jf_fd('adm', true), $f2); $r = sa_vget($f2, $f1, 'adm', true);
+A('FS-kept-version-no-note', $it && $it['no_note'] && jv_n(isset($it['vs']) ? $it['vs'] : null) === 1 && $r['code'] === 200 && $r['out'] === $SMALL && sa_vget($f2, $f1, 'owner')['code'] === 404, sa_all($it));
+list($nid, $f1) = $saPriv(); $f2 = (int)jv_version('kim', $nid, $OTHER, 'secret v2.pdf')['j']['file_id']; jf_del($nid, 'kim');
+$l = jf_fd('adm', true); $it = jf_item($l, $f2);
+A('FS-kept-version-private', $it && $it['private'] && !isset($it['vs']) && strpos($l['out'], 'secret') === false && sa_vget($f2, $f1, 'adm', true)['code'] === 404, sa_all($it));
+
+// ---- SA10 a row's note restored after the report's key columns changed: filed as its neighbours are, never on another record's row
+$saKeys = function (array $cols) { $GLOBALS['JF_KEYCOLS'] = $cols; $x = journalEnsureFiled(100, $cols, null, true); $GLOBALS['DB']->endRequest(); return $x; };
+$saRowNote = function () use ($saKeys) {
+    jf_reset(true); $GLOBALS['JF_KEYCOLS'] = array('PROPOSAL_NO');
+    $GLOBALS['DB']->x("INSERT INTO PENUMBRA_JOURNAL_TOGGLE (REPORT_ID, ROW_KEY, TOGGLE_KEY, STATE, UPDATED_BY, UPDATED_AT) VALUES (100, ?, ?, ?, 'penumbra', ?)", array(journalKeySig(array('PROPOSAL_NO')), JOURNAL_KEYFILE_TK, JOURNAL_KEYFILE_STATE, $GLOBALS['DB']->now()));
+    $saKeys(array('PROPOSAL_NO')); $live = jf_note(array('SCOPE' => 'row', 'ROW_KEY' => '1001', 'NOTE_TEXT' => 'a neighbour'));
+    return array_merge(jf_stored(array('SCOPE' => 'row', 'ROW_KEY' => '1001', 'NOTE_TEXT' => 'signed'), $GLOBALS['SMALL']), array($live));
+};
+$saRk = function ($id) { $n = jf_row('PENUMBRA_JOURNAL', $id); return $n ? $n['ROW_KEY'] : 'no note'; };
+$x = $saRowNote(); jf_del($x[0], 'kim'); $c = sa_copy($x[1]);
+$r = jf_rs($x[1], 'kim');
+A('FS-restore-same-key', sa_ok($r) && $saRk($x[0]) === '1001' && !isset($r['j']['restored'][0]['filed']) && $c && isset($c['key_sig']) && $c['key_sig'] === 'PROPOSAL_NO', sa_all(array($c, sa_msg($r))));
+$x = $saRowNote(); jf_del($x[0], 'kim'); $saKeys(array('AWARD_NO'));
+$r = jf_rs($x[1], 'kim'); $rk = $saRk($x[0]);
+A('FS-restore-key-changed', sa_ok($r) && $rk !== '1001' && $rk === $saRk($x[2]) && journalSplitParked($rk) === array('1001', 'PROPOSAL_NO'), sa_all(array($rk, $saRk($x[2]), sa_msg($r))));
+A('FS-restore-key-changed-says', isset($r['j']['restored'][0]['filed']) && $r['j']['restored'][0]['filed'] === 'PROPOSAL_NO' && strpos($r['j']['message'], 'The report\'s key columns changed since then, so it is filed under PROPOSAL_NO and not on a row.') !== false, sa_msg($r));
+$x = $saRowNote(); $saKeys(array('AWARD_NO')); jf_del($x[0], 'kim'); $saKeys(array('PROPOSAL_NO'));   // deleted filed, the old key back
+$r = jf_rs($x[1], 'kim');
+A('FS-restore-key-back', sa_ok($r) && $saRk($x[0]) === '1001' && $saRk($x[2]) === '1001', sa_all(array($saRk($x[0]), $saRk($x[2]), sa_msg($r))));
+$x = $saRowNote(); jf_del($x[0], 'kim'); $c = sa_copy($x[1]); unset($c['key_sig']);   // a copy from before: it does not say its key columns, and comes back as it was
+$DB->x('UPDATE PENUMBRA_FILES SET NOTE_COPY = ? WHERE ID = ?', array(json_encode($c), $x[1])); $saKeys(array('AWARD_NO'));
+$r = jf_rs($x[1], 'kim'); $long = function_exists('journalRestoreRowKey') ? str_repeat('k', journalRowKeyCapacity()) : '';
+A('FS-restore-key-not-known', sa_ok($r) && $saRk($x[0]) === '1001' && !isset($r['j']['restored'][0]['filed'])
+    && $long !== '' && journalRestoreRowKey(array('SCOPE' => 'row', 'ROW_KEY' => $long, 'key_sig' => 'PROPOSAL_NO'), 'AWARD_NO') === array($long, ''), sa_all(array($saRk($x[0]), sa_msg($r))));
+$x = $saRowNote(); jf_del($x[0], 'kim');
+$o = sa_took(function () use ($x) { return jf_rs($x[1], 'kim'); });
+A('FS-restore-order', strpos($o, 'k') === 0 && strpos($o, 'f') !== false && strpos($o, 'n') === false && sa_ok($GLOBALS['SA_R']), $o);
+$x = $saRowNote(); list($rep, $fr) = jf_stored(array('SCOPE' => 'row', 'ROW_KEY' => '1001', 'NOTE_TEXT' => 'answer', 'PARENT_ID' => $x[2]), $OTHER); jf_del($rep, 'kim'); $saKeys(array('AWARD_NO'));
+$o = sa_took(function () use ($fr) { return jf_rs($fr, 'kim'); }); $n = jf_row('PENUMBRA_JOURNAL', $rep);
+A('FS-restore-reply-order', substr($o, 0, 4) === 'krnf' && $n && (int)$n['PARENT_ID'] === $x[2] && $n['ROW_KEY'] === $saRk($x[2]), $o . ' ' . sa_msg($GLOBALS['SA_R']));
+$x = $saRowNote(); jf_del($x[0], 'kim'); $GLOBALS['JF_KEYCOLS'] = array('AWARD_NO');   // the key changes under the restore: another page has filed it by now
+$DB->after = function ($sql, $db) { if (stripos($sql, 'COUNT(*) AS CNT FROM PENUMBRA_JOURNAL') !== false) $GLOBALS['JF_KEYCOLS'] = array('THIRD'); };
+$DB->fail = function ($sql) { return stripos($sql, 'PENUMBRA_JOURNAL_TOGGLE') !== false && stripos($sql, 'FOR UPDATE') === false; };
+$r = jf_rs($x[1], 'kim');
+A('FS-restore-key-unknown', !sa_ok($r) && $r['code'] >= 400 && jf_row('PENUMBRA_JOURNAL', $x[0]) === null && jf_row('PENUMBRA_FILES', $x[1])['DELETED_AT'] !== null && !$r['left_open'], sa_msg($r));
+$x = $saRowNote(); jf_del($x[0], 'kim'); $GLOBALS['JF_KEYCOLS'] = array('AWARD_NO');   // no record yet of the key the notes are filed under, and none can be made
+$DB->x('DELETE FROM PENUMBRA_JOURNAL_TOGGLE'); $DB->fail = function ($sql) { return stripos($sql, 'INTO PENUMBRA_JOURNAL_TOGGLE') !== false; };
+$r = jf_rs($x[1], 'kim');
+A('FS-restore-key-no-record', !sa_ok($r) && $r['code'] === 503 && strpos(sa_msg($r), 'could not be checked against the report') !== false && jf_row('PENUMBRA_JOURNAL', $x[0]) === null && jf_row('PENUMBRA_FILES', $x[1])['DELETED_AT'] !== null, sa_msg($r));
+unset($GLOBALS['JF_KEYCOLS']);
+
+// ---- SA11 more than 300 deleted files on a report
+$saMany = function ($n, $at, $copy = null) { for ($i = 0; $i < $n; $i++) jf_file(array('DELETED_AT' => $at, 'DELETED_BY' => 'kim', 'NOTE_COPY' => $copy !== null ? $copy : '{"ID":"' . (50000 + $i) . '","NOTE_TEXT":"n","deleted_as":"note"}'), 'x' . $i); };
+jf_reset(true);
+list($root, $f1) = jf_stored(array('NOTE_TEXT' => 'root'), $SMALL); list($rep, $f2) = jf_stored(array('NOTE_TEXT' => 'reply', 'PARENT_ID' => $root), $OTHER);
+jf_del($root, 'owner', array('reply_ids' => array($rep)));
+$DB->x("UPDATE PENUMBRA_FILES SET DELETED_AT = '2026-12-10 08:00:00.000000' WHERE ID = ?", array($f1)); $saMany(300, '2026-12-12 08:00:00.000000');
+$l = jf_fd('owner');
+A('FS-many-said', $l['j'] && jv_n($l['j']['data']) === 300 && isset($l['j']['more']) && $l['j']['more'] === 2, $l['j'] && isset($l['j']['more']) ? (string)$l['j']['more'] : 'not said');
+$r = jf_rs($f2, 'owner'); $n = jf_row('PENUMBRA_JOURNAL', $rep);
+A('FS-many-thread-whole', sa_ok($r) && jv_n($r['j']['restored']) === 2 && $n && (int)$n['PARENT_ID'] === $root && jf_row('PENUMBRA_JOURNAL', $root) !== null, sa_msg($r));
+// ...listed on request, all of them; an odd number asks for the 300. A thread the list ends in is counted whole, as a restore brings it back
+$lm = function ($most) { return jf_run('files_deleted', 'owner', array('get' => array('report_id' => 'jj', 'most' => $most), 'method' => 'GET')); };
+jf_reset(true);
+list($root, $f1) = jf_stored(array('NOTE_TEXT' => 'root'), $SMALL); list($rep, $f2) = jf_stored(array('NOTE_TEXT' => 'reply', 'PARENT_ID' => $root), $OTHER); jf_del($root, 'owner', array('reply_ids' => array($rep)));
+list($alone, $f3) = jf_stored(array('NOTE_TEXT' => 'alone'), $SMALL); jf_del($alone, 'owner');
+$DB->x("UPDATE PENUMBRA_FILES SET DELETED_AT = '2026-12-10 08:00:00.000000'"); $DB->x("UPDATE PENUMBRA_FILES SET DELETED_AT = '2026-12-09 08:00:00.000000' WHERE ID = ?", array($f3)); $saMany(299, '2026-12-12 08:00:00.000000');
+$l = jf_fd('owner'); $l6 = $lm('600'); $tg = function ($r) use ($f1, $f2) { $o = array(); foreach ((array)$r['j']['data'] as $d) if ($d['file_id'] === $f1 || $d['file_id'] === $f2) $o[] = $d['together']; return $o; };
+A('FS-many-longer', jv_n($l['j']['data']) === 300 && $l['j']['more'] === 2 && jv_n($l6['j']['data']) === 302 && !isset($l6['j']['more']) && end($l6['j']['data'])['file_id'] === $f3 && $tg($l6) === array(1, 1), jv_n($l6['j']['data']) . ' ' . json_encode($tg($l6)));
+A('FS-many-thread-cut', $tg($l) === array(1), json_encode($tg($l)));
+$n = array(); foreach (array('x', '-5', '100', array('a')) as $m) { $l = $lm($m); $n[] = jv_n($l['j']['data']) . '/' . ($l['j']['more'] ?? '-'); }
+A('FS-many-odd-number', $n === array('300/2', '300/2', '300/2', '300/2'), json_encode($n));
+jf_reset(true);
+jf_hold(array('all' => 1, 'hold' => 1, 'reason' => 'case')); $saMany(304, '2026-12-12 08:00:00.000000', '{"private":1,"ID":7,"deleted_as":"note"}');
+$DB->x("UPDATE PENUMBRA_FILES SET HOLD_AT = (SELECT h.HOLD_AT FROM PENUMBRA_FILES h WHERE h.SOURCE = 'hold'), HOLD_BY = 'adm', HOLD_REASON = 'case' WHERE OWNER_KIND = 'note'");
+$r = jf_hold(array('all' => 1, 'hold' => 0));
+A('FS-many-private-released', sa_ok($r) && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE OWNER_KIND = 'note'") === 0, jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE OWNER_KIND = 'note'") . ' left; ' . sa_msg($r));
+
+// ---- SA12 the purges from outside the journal: Manage Mode's Erase notes (purge_report_data.php), run whole, and purge_report_cli.php
+class SaExit extends Error {}
+class SaSt {   // a statement of the app's PDO-shaped connection
+    public $sql; public $b = array(); public $st = null;
+    function __construct($sql) { $this->sql = $sql; }
+    function bindValue($k, $v, $t = null) { $this->b[strtolower(ltrim($k, ':'))] = $v; return true; }
+    function execute() {
+        $DB = $GLOBALS['DB'];
+        if (!empty($GLOBALS['SA_REFUSE']) && preg_match($GLOBALS['SA_REFUSE'], $this->sql)) throw new Exception('SQLSTATE[HY000]: ORA-01031: insufficient privileges');
+        list($sql, $places) = $DB->translate($this->sql);
+        foreach ($places as $k => $x) if (!array_key_exists($k, $this->b)) throw new Exception('ORA-01008: not all variables bound (:' . $k . ')');
+        foreach ($this->b as $k => $v) if (!isset($places[$k])) throw new Exception('ORA-01036: illegal variable name/number (:' . $k . ')');
+        try { $this->st = $DB->db->prepare($sql); }
+        catch (PDOException $e) { throw new Exception((strpos($e->getMessage(), 'no such table') !== false ? 'ORA-00942: table or view does not exist' : (strpos($e->getMessage(), 'no such column') !== false ? 'ORA-00904: invalid identifier' : $e->getMessage()))); }
+        foreach ($places as $k => $x) $this->st->bindValue(':' . $k, $this->b[$k]);
+        $DB->log[] = $this->sql;
+        return $this->st->execute();
+    }
+    function rowCount() { return $this->st->rowCount(); }
+    function fetchColumn() { return $this->st->fetchColumn(); }
+    function fetch($m = null) { return $this->st->fetch(PDO::FETCH_ASSOC); }
+    function fetchAll($m = null) { return $this->st->fetchAll(PDO::FETCH_ASSOC); }
+}
+class SaConn {   // outside a transaction each statement is committed as it runs
+    function prepare($s) { return new SaSt($s); }
+    function query($s) { $t = new SaSt($s); $t->execute(); return $t; }
+    function beginTransaction() { $GLOBALS['DB']->begin(); return true; }
+    function commit() { if (!$GLOBALS['DB']->commit()) { $GLOBALS['DB']->rollback(); throw new Exception('ORA-02091: transaction rolled back'); } return true; }
+    function rollBack() { $GLOBALS['DB']->rollback(); return true; }
+    function inTransaction() { return $GLOBALS['DB']->open; }
+}
+// a page or a tool of the app, whole, but for its edges: its includes, its input, exit, the headers, the connection
+function sa_file($file, array $vars, $in = '', array $args = array()) {
+    $src = str_replace("\r\n", "\n", file_get_contents($GLOBALS['app'] . '/' . $file));
+    $src = preg_replace(array('/^(#![^\n]*\n)?<\?php/', '/\?>\s*$/'), '', $src);
+    $src = preg_replace("/^require_once (__DIR__ \. '\/|')(db_connection|penumbra_files_clear)\.php';/m", '', $src);
+    $src = str_replace(array("file_get_contents('php://input')", "getConnectionForTable('DUAL')", 'penumbraCsrfGuard();', 'fwrite(STDERR,'), array("\$GLOBALS['SA_IN']", 'new SaConn()', '', 'jf_log('), $src);
+    $src = preg_replace(array('/\bhttp_response_code\(/', '/(?<!\w)header\(/', '/\berror_log\(/', '/\bexit(\((\d*)\))?;/'), array('jf_code(', 'jf_hdr(', 'jf_log(', 'throw new SaExit((string)"$2");'), $src);
+    foreach (array('/^function (\w+)\([^\n]*\{[^\n]*\}\n/m', '/^function (\w+)\(.*?^\}\n/ms') as $re)   // its functions, once: those of one line, then the rest
+        $src = preg_replace_callback($re, function ($m) { if (!function_exists($m[1])) eval($m[0]); return ''; }, $src);
+    if (is_file($GLOBALS['app'] . '/penumbra_files_clear.php')) require_once $GLOBALS['app'] . '/penumbra_files_clear.php';
+    $GLOBALS['SA_IN'] = $in; $GLOBALS['CODE'] = 200; $GLOBALS['AUDIT'] = array(); $GLOBALS['LOGS'] = array(); $GLOBALS['currentUserKey'] = 'adm';
+    $argv = array_merge(array($file), $args); $argc = count($argv); extract($vars); $thrown = ''; $end = '';
+    ob_start();
+    try { eval($src); } catch (SaExit $e) { $end = $e->getMessage(); } catch (Throwable $e) { $thrown = $e->getMessage() . ' @' . $e->getLine(); }
+    $out = ob_get_clean(); $GLOBALS['DB']->endRequest(); unset($GLOBALS['SA_REFUSE']);
+    return array('j' => json_decode($out, true), 'out' => $out, 'code' => $GLOBALS['CODE'], 'thrown' => $thrown, 'end' => $end, 'audit' => $GLOBALS['AUDIT'], 'logs' => $GLOBALS['LOGS'], 'warn' => array());
+}
+function sa_erase() { return sa_file('purge_report_data.php', array('isAdmin' => true, 'currentUserKey' => 'adm'), '{"ids":[100],"what":"notes"}'); }
+function sa_cli(array $args) { $GLOBALS['DB']->db->createFunction('JSON_VALUE', function ($j, $p) { $d = json_decode((string)$j, true); $k = substr($p, 2); return is_array($d) && isset($d[$k]) ? (string)$d[$k] : null; }, 2); return sa_file('purge_report_cli.php', array(), '', $args); }
+$saStay = function () use ($hold) {   // a held file, one kept by its date, a private thread's held one (its flag on another note), an ordinary one, and one deleted before, on hold
+    jf_reset(true); $o = array();
+    list($n0, $o['before']) = jf_stored(array('NOTE_TEXT' => 'earlier words'), $GLOBALS['SMALL'], null, $hold); jf_del($n0, 'kim');
+    list($o['nh'], $o['held']) = jf_stored(array('NOTE_TEXT' => 'held'), $GLOBALS['SMALL'], null, $hold);
+    list($n2, $o['dated']) = jf_stored(array('NOTE_TEXT' => 'dated'), $GLOBALS['OTHER'], null, array('RETAIN_UNTIL' => '2030-01-01'));
+    $root = jf_note(array('NOTE_TEXT' => 'secret', 'IS_PRIVATE' => 1));
+    list($o['np'], $o['private']) = jf_stored(array('NOTE_TEXT' => 'secret too', 'PARENT_ID' => $root), $GLOBALS['SMALL'], null, $hold + array('FILE_NAME' => 'secret.pdf'));
+    list($n4, $o['plain']) = jf_stored(array('NOTE_TEXT' => 'plain'), $GLOBALS['SMALL']);
+    return $o;
+};
+$saKept = function ($x, $by) {
+    $bad = array();
+    if (jf_row('PENUMBRA_FILES', $x['plain']) !== null) $bad[] = 'an ordinary file stays';
+    foreach (array('held', 'dated', 'private') as $k) { $f = jf_row('PENUMBRA_FILES', $x[$k]); if (!$f || $f['DELETED_AT'] === null || $f['DELETED_BY'] !== $by) $bad[] = "$k: " . (!$f ? 'gone' : 'not marked deleted by ' . $by); }
+    foreach (array('held', 'dated', 'before') as $k) if (sa_copy($x[$k]) !== null) $bad[] = "$k: has a copy of its note";
+    if (!sa_mark($x['private'], $x['np'], 'journal_clear')) $bad[] = 'private: ' . sa_all(sa_copy($x['private']));
+    if (jf_row('PENUMBRA_FILES', $x['before'])['DELETED_BY'] !== 'kim') $bad[] = 'before: its own mark is gone';
+    return $bad;
+};
+$x = $saStay(); $o = sa_took(function () { return sa_erase(); }); $r = $GLOBALS['SA_R']; $a = jf_aud($r, 'DATA_PURGE'); $bad = $saKept($x, 'adm');
+A('FS-erase-marks-what-stays', sa_ok($r) && !$bad && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 0, implode('; ', $bad) . ' ' . sa_msg($r));
+A('FS-erase-says-what-stays', isset($r['j']['files_kept']) && $r['j']['files_kept'] === 4 && $r['j']['per_report'][0]['files_kept'] === 4 && $r['j']['errors'] === array() && $a && (int)$a['after']['files_kept'] === 4, $r['out']);
+A('FS-erase-order', $o === 'rnNF', $o);
+$l = jf_fd('adm', true); $ids = array($x['before'], $x['held'], $x['dated'], $x['private']); sort($ids);
+A('FS-erase-listed', jf_ids($l) === $ids && strpos($l['out'], 'secret') === false && jf_kget($x['private'], 'adm', true)['code'] === 404 && jf_ids(jf_fd('owner')) === array(), sa_all(jf_ids($l)));
+$nid = jf_note(array('NOTE_TEXT' => 'written after')); jf_del($nid, 'kim'); $bad = $saKept($x, 'adm');   // the next delete on the report changes nothing of it
+A('FS-erase-next-delete', !$bad && jf_kget($x['private'], 'adm', true)['code'] === 404 && jf_ids(jf_fd('kim')) === array(), implode('; ', $bad));
+$saNo = array();
+foreach (array('the files' => '/^DELETE FROM PENUMBRA_FILES/', 'the marks' => '/^UPDATE PENUMBRA_FILES f SET DELETED_AT/', 'the lock' => '/FOR UPDATE/', 'the commit' => '') as $w => $sq) {
+    $x = $saStay(); if ($sq === '') $GLOBALS['JF_COMMIT_FAIL'] = true; else $GLOBALS['SA_REFUSE'] = $sq;
+    $n0 = jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL'); $r = sa_erase(); $GLOBALS['JF_COMMIT_FAIL'] = false;
+    if (jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') !== $n0 || jf_row('PENUMBRA_FILES', $x['held'])['DELETED_AT'] !== null || jf_row('PENUMBRA_FILES', $x['plain']) === null || (int)$r['j']['deleted'] !== 0
+        || empty($r['j']['per_report'][0]['error']) || isset($r['j']['files_kept']) || jv_n($r['j']['errors']) !== 1) $saNo[] = $w . ': ' . $r['out'];
+}
+A('FS-erase-all-or-nothing', !$saNo, implode(' | ', $saNo));
+jf_reset(true); jf_note(array('NOTE_TEXT' => 'a')); $DB->db->exec('DROP TABLE PENUMBRA_FILES'); foreach ($DB->q("SELECT name FROM sqlite_master WHERE type = 'index' AND sql LIKE '%ATTACH_FILE_ID%'") as $ix) $DB->db->exec('DROP INDEX ' . $ix['name']);
+$DB->db->exec('ALTER TABLE PENUMBRA_JOURNAL DROP COLUMN ATTACH_FILE_ID');
+$r = sa_erase();
+A('FS-erase-no-store', jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 0 && sa_ok($r) && $r['j']['errors'] === array() && (int)$r['j']['deleted'] === 1 && !isset($r['j']['files_kept']), $r['out']);
+
+// ---- the report purged with the tool: the same, and a hold stops it
+$x = $saStay(); $r = sa_cli(array('--report=jj', '--commit', '--yes'));
+A('FS-cli-held-refused', $r['end'] === '1' && strpos($r['out'], 'Refused. Files of jj are on hold.') !== false && jf_n('SELECT COUNT(*) FROM PENUMBRA_REPORTS') === 1 && jf_row('PENUMBRA_JOURNAL', $x['nh']) !== null, substr($r['out'] . $r['thrown'] . sa_all($r['logs']), -500));
+$r = sa_cli(array('--report=jj', '--commit', '--yes', '--keep-held')); $bad = $saKept($x, 'PURGE');
+A('FS-cli-marks-what-stays', $r['end'] === '0' && !$bad && jf_n('SELECT COUNT(*) FROM PENUMBRA_REPORTS') === 0 && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 0, implode('; ', $bad) . ' ' . substr($r['out'] . $r['thrown'] . sa_all($r['logs']), -500));
+$x = $saStay(); $o = sa_took(function () { return sa_cli(array('--report=jj', '--commit', '--yes', '--keep-held')); });
+A('FS-cli-order', substr($o, 0, 5) === 'KrnNF', $o);   // the key record's rows, the report's row, its notes, their files
+$x = $saStay(); $r = sa_cli(array('--report=jj'));
+A('FS-cli-dry-run', $r['end'] === '0' && strpos($r['out'], 'With --commit this is refused as it is.') !== false && jf_row('PENUMBRA_JOURNAL', $x['nh']) !== null && jf_row('PENUMBRA_FILES', $x['plain']) !== null, substr($r['out'] . $r['thrown'], -500));
+jf_reset(true); list($nid, $fid) = jf_stored(array(), $SMALL, null, array('RETAIN_UNTIL' => '2030-01-01'));
+$r = sa_cli(array('--report=jj', '--commit', '--yes')); $f = jf_row('PENUMBRA_FILES', $fid);
+$DB->x("UPDATE PENUMBRA_FILES SET RETAIN_UNTIL = '2026-01-01', DELETED_AT = '2026-01-01 08:00:00.000000' WHERE ID = ? AND DELETED_AT IS NOT NULL", array($fid)); jf_job();
+A('FS-cli-dated-cleaned-up', $r['end'] === '0' && $f && $f['DELETED_AT'] !== null && jf_row('PENUMBRA_FILES', $fid) === null, substr($r['out'] . $r['thrown'], -300));
+
+// ---- SA13 the older of a report's two Deleted entries restored: its data is found where it went, whatever of it is left
+$saA = strpos($RS0 = str_replace("\r\n", "\n", file_get_contents($app . '/restore_server_report.php')), "        \$relinkFrom = \$prior_report_id;\n"); $saB = strpos($RS0, "        // 4b. RE-POINT THE REPORT'S ORPHANED AUDIT ROWS.");
+$saChainCode = ($saA !== false && $saB > $saA) ? str_replace(array('readClobViaOci8(', 'error_log('), array('sa_clob(', 'jf_log('), substr($RS0, $saA, $saB - $saA)) : '';
+class SaPdo extends Pdo\Sqlite { #[\ReturnTypeWillChange] public function prepare($q, $o = array()) { return parent::prepare(preg_replace('/FETCH FIRST (\d+) ROWS ONLY/', 'LIMIT $1', $q), $o); } }
+function sa_clob($t, $c, $k, $id) { return $GLOBALS['SA_P']->query("SELECT $c FROM $t WHERE $k = " . (int)$id)->fetchColumn(); }
+// #10 deleted, restored as #20, deleted again; now its older entry (#10) is restored as #30. $rows: array(table, report ID, what)
+function sa_chain(array $rows, $code) {
+    $P = $GLOBALS['SA_P'] = new SaPdo('sqlite::memory:'); $P->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $P->createFunction('JSON_VALUE', function ($j, $p) { $d = json_decode((string)$j, true); $k = substr($p, 2); return is_array($d) && isset($d[$k]) ? (string)$d[$k] : null; }, 2);
+    foreach (array('TO_CHAR', 'TO_TIMESTAMP') as $f) $P->createFunction($f, function ($v) { return $v; }, 2);
+    foreach (array('JOURNAL', 'JOURNAL_SEEN', 'JOURNAL_TOGGLE', 'SNAPS', 'PRESETS', 'FILES') as $t) $P->exec("CREATE TABLE PENUMBRA_$t (ID INTEGER, REPORT_ID INTEGER, WHAT TEXT)");
+    $P->exec('CREATE TABLE PENUMBRA_REPORTS (ID INTEGER, SHORT_ID TEXT)'); $P->exec('CREATE TABLE PENUMBRA_AUDIT (ID INTEGER, REPORT_ID INTEGER, ACTION TEXT, "TIMESTAMP" TEXT, "BEFORE" TEXT, SOURCE_DATA TEXT)');
+    $au = $P->prepare('INSERT INTO PENUMBRA_AUDIT VALUES (?, NULL, ?, ?, ?, ?)');
+    $au->execute(array(1, 'DELETE', '2026-12-01 09:00:00.000000', json_encode(array('short_id' => 'rep-a', 'report_id' => 10, 'owner_id' => 'own')), null));
+    $au->execute(array(2, 'RESTORE', '2026-12-02 09:00:00.000000', null, json_encode(array('prior_report_id' => 10))));
+    $au->execute(array(3, 'DELETE', '2026-12-03 09:00:00.000000', json_encode(array('short_id' => 'rep-a', 'report_id' => 20, 'owner_id' => 'own')), null));
+    $P->exec("INSERT INTO PENUMBRA_REPORTS VALUES (30, 'rep-a')");
+    foreach ($rows as $r) $P->exec("INSERT INTO PENUMBRA_{$r[0]} VALUES (1, {$r[1]}, '{$r[2]}')");
+    $oracleConn = $P; $prior_report_id = 10; $report_id_num_for_audit = 30; $prior_still_live = false; $short_id = 'rep-a'; $effective_owner_id = 'own'; $relinkFrom = 0;
+    eval($code);
+    $o = array(); foreach (array('JOURNAL', 'SNAPS', 'PRESETS', 'FILES') as $t) foreach ($P->query("SELECT * FROM PENUMBRA_$t") as $x) if ((int)$x['REPORT_ID'] === 30) $o[] = $x['WHAT'];
+    return $relinkFrom . ': ' . implode(', ', $o);
+}
+$saCh = array(sa_chain(array(array('JOURNAL', 20, 'a note'), array('FILES', 20, 'a file')), $saChainCode), sa_chain(array(array('FILES', 20, 'a held file'), array('SNAPS', 20, 'a snapshot')), $saChainCode),
+    sa_chain(array(array('SNAPS', 20, 'a snapshot'), array('PRESETS', 20, 'a preset')), $saChainCode), sa_chain(array(array('PRESETS', 10, 'an old preset'), array('JOURNAL', 20, 'a note'), array('FILES', 20, 'a file')), $saChainCode),
+    sa_chain(array(array('FILES', 10, 'a file here'), array('JOURNAL', 20, 'a note')), $saChainCode), sa_chain(array(array('PRESETS', 10, 'a preset here'), array('SNAPS', 20, 'a snapshot')), $saChainCode), sa_chain(array(), $saChainCode));
+A('FS-chain-notes', $saCh[0] === '20: a note, a file', $saCh[0]);
+A('FS-chain-files-only', $saCh[1] === '20: a snapshot, a held file', $saCh[1]);
+A('FS-chain-snapshots-presets', $saCh[2] === '20: a snapshot, a preset', $saCh[2]);
+A('FS-chain-old-preset-left', $saCh[3] === '20: a note, a file', $saCh[3]);   // a preset left under the old number does not hide the journal
+A('FS-chain-own-first', $saCh[4] === '10: a file here' && $saCh[5] === '10: a preset here' && $saCh[6] === '10: ', sa_all(array_slice($saCh, 4)));
+$BODIES = $saBodies;
+
+// ============================================================================================ SD: fsweep, the files taken, sent in pieces, downloaded, zipped and searched
+// (2026-12-23, fsweep) Which files are taken and under what name; one begun again when no answer came; the words of a refusal;
+// one download one audit row; a zip of files that changed since they were listed; a file number an old note still says;
+// files_move under the order of locks.
+function sd_fn($fn) { $a = array_slice(func_get_args(), 1); return function_exists($fn) ? call_user_func_array($fn, $a) : '(no ' . $fn . ')'; }
+function sd_take($bytes, $name, $sniff) {   // what the server makes of a file: its type ('' refused), and the words of a refusal
+    $p = $GLOBALS['TMP'] . DIRECTORY_SEPARATOR . 'sd' . mt_rand() . '.bin'; file_put_contents($p, $bytes);
+    $was = isset($GLOBALS['JF_SNIFF']) ? $GLOBALS['JF_SNIFF'] : null; $GLOBALS['JF_SNIFF'] = $sniff;
+    $t = sd_fn('journalAttachTypeOf', $p, $name); $w = $t === '' ? sd_fn('journalAttachRefusal', $p, $name) : '';
+    if ($was === null) unset($GLOBALS['JF_SNIFF']); else $GLOBALS['JF_SNIFF'] = $was;
+    @unlink($p);
+    return array($t, $w);
+}
+function sd_sniffed($sniff, $do) { $GLOBALS['JF_SNIFF'] = $sniff; try { return $do(); } finally { unset($GLOBALS['JF_SNIFF']); } }
+function sd_ole($stream, $before = 1024, $after = 4096) {   // an OLE compound file as far as the server looks: its first bytes, a stream's name in its directory
+    $u = ''; foreach (str_split((string)$stream) as $c) $u .= $c . "\0";
+    return "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" . str_repeat("\x01", $before - 8) . $u . str_repeat("\x02", $after);
+}
+function sd_last() { $r = $GLOBALS['DB']->one('SELECT ID, NOTE_TEXT, ATTACH_NAME, ATTACH_MIME, ATTACH_FILE_ID FROM PENUMBRA_JOURNAL ORDER BY ID DESC'); return $r ? $r : array('ATTACH_NAME' => null, 'ATTACH_MIME' => null, 'NOTE_TEXT' => null); }
+function sd_swap($key, $from, $to, $do) {   // $do with a call of one action's code led somewhere else
+    global $BODIES; $was = $BODIES[$key]; $BODIES[$key] = str_replace($from, $to, $was);
+    try { return $do(); } finally { $BODIES[$key] = $was; }
+}
+function sd_limit($s = null) { if ($s !== null) $GLOBALS['SD_LIMIT'][] = $s; return true; }
+function sd_age($tok, $secs) { touch(journalBigDir() . '/' . $tok . '.json', time() - $secs); clearstatcache(); }
+function sd_clear() { $d = journalBigDir(); foreach (bg_left() as $f) @unlink($d . '/' . $f); }
+function sd_tok($name, $user = 'kim', $size = 9000000) { $r = bg_start($user, array('name' => $name, 'size' => $size)); return isset($r['j']['token']) ? (string)$r['j']['token'] : ''; }
+function sd_order(array $log, array $marks) {   // where each statement was first run: ascending, all there
+    $at = array();
+    foreach ($marks as $m) { $at[$m] = null; foreach ($log as $i => $sql) { if (strpos($sql, $m) !== false) { $at[$m] = $i; break; } } }
+    $v = array_values($at); $s = $v; sort($s);
+    return array(!in_array(null, $v, true) && $v === $s && count(array_unique($v)) === count($v), $at);
+}
+$SDOX = 'application/vnd.openxmlformats-officedocument.';
+$sdMime = array('docx' => $SDOX . 'wordprocessingml.document', 'xlsx' => $SDOX . 'spreadsheetml.sheet', 'pptx' => $SDOX . 'presentationml.presentation');
+jf_reset(true); jf_flag_clear();
+unset($GLOBALS['JF_SNIFF']);
+$GLOBALS['BGB'] = jf_bytes(9000000, 'sd'); $sdB = $GLOBALS['BGB']; $GLOBALS['BGP'] = $sdP = JOURNAL_BIG_PIECE_BYTES;   // three pieces, the last a short one
+
+// ---- SD1 the type of a file
+$bad = array(); $locked = sd_ole('EncryptedPackage');
+foreach ($sdMime as $x => $mt) foreach (array('application/encrypted', 'application/cdfv2', 'application/x-ole-storage', 'application/octet-stream') as $sn) {
+    $t = sd_take($locked, 'Consent.' . $x, $sn); if ($t[0] !== $mt) $bad[] = $x . ' as ' . $sn . ': ' . json_encode($t);
+}
+A('FS-take-password', !$bad, implode(' | ', $bad));
+$bad = array();
+foreach ($sdMime as $x => $mt) {
+    $r = sd_sniffed('application/encrypted', function () use ($locked, $x) { return jf_run('add', 'kim', jf_upload($locked, 'Consent.' . $x)); }); $n = sd_last();
+    if (($r['j']['status'] ?? '') !== 'success' || $n['ATTACH_NAME'] !== 'Consent.' . $x || $n['ATTACH_MIME'] !== $mt) $bad[] = 'add ' . $x . ' ' . jf_brief($r) . json_encode($n);
+    list($vn, $vf) = jf_stored(array('CREATED_BY' => 'kim'), $SMALL);
+    $r = sd_sniffed('application/encrypted', function () use ($locked, $x, $vn) { return jv_version('kim', $vn, $locked, 'Consent v2.' . $x); }); $n = jf_row('PENUMBRA_JOURNAL', $vn);
+    if ($r['code'] !== 200 || $n['ATTACH_NAME'] !== 'Consent v2.' . $x || $n['ATTACH_MIME'] !== $mt) $bad[] = 'version ' . $x . ' ' . jf_brief($r);
+}
+$big = $locked . str_repeat("\x03", $sdP);
+$r = sd_sniffed('application/encrypted', function () use ($big) { list($t, $x) = bg_send($big, 'kim', 'Big consent.docx'); return bg_add($t); }); $n = sd_last();
+if (($r['j']['status'] ?? '') !== 'success' || $n['ATTACH_NAME'] !== 'Big consent.docx' || $n['ATTACH_MIME'] !== $sdMime['docx']) $bad[] = 'in pieces ' . jf_brief($r);
+A('FS-take-password-kept', !$bad, implode(' | ', $bad));
+// an old .doc under a new name is no such file: what is encrypted is looked for, wherever it is in the file
+$t = sd_take(sd_ole('WordDocument'), 'Old.docx', 'application/cdfv2');
+A('FS-take-ole-renamed', $t[0] === '' && is_string($t[1]) && strpos($t[1], 'That file type is not allowed. Accepted: ') === 0, json_encode($t));
+$bad = array();
+foreach (array(1048576 - 8, 1048576 - 31, 1048576, 2 * 1048576 - 1) as $o) { $t = sd_take(sd_ole('EncryptedPackage', $o), 'Far.docx', 'application/cdfv2'); if ($t[0] !== $sdMime['docx']) $bad[] = $o . ' ' . json_encode($t); }
+A('FS-take-ole-far', !$bad, implode(' | ', $bad));
+$bad = array(); $zipB = "PK\x03\x04" . $SMALL;
+foreach ($sdMime as $x => $mt) { $t = sd_take($zipB, 'Parts.' . $x, 'application/octet-stream'); if ($t[0] !== $mt) $bad[] = $x . ' ' . json_encode($t); }
+$t = sd_take($SMALL, 'Parts.docx', 'application/octet-stream'); if ($t[0] !== '') $bad[] = 'no zip at all: ' . json_encode($t);
+$t = sd_take($zipB, 'Parts.zip', 'application/zip'); if ($t[0] !== '') $bad[] = 'a plain zip: ' . json_encode($t);
+A('FS-take-zip-order', !$bad, implode(' | ', $bad));
+// an Office file read only as what it is packed in is the kind its name says
+$bad = array(); $by = array_flip(journalAllowedAttachMime());
+foreach (array('doc', 'xls', 'ppt') as $x) foreach (array('application/cdfv2', 'application/x-ole-storage', 'application/vnd.ms-office') as $sn) { $t = sd_take(sd_ole('Contents'), 'Old.' . $x, $sn); if ($t[0] !== $by[$x]) $bad[] = $x . ' ' . json_encode($t); }
+foreach (array('docx', 'xlsx', 'pptx', 'ods', 'odt') as $x) { $t = sd_take($zipB, 'New.' . $x, 'application/zip'); if ($t[0] !== $by[$x]) $bad[] = $x . ' ' . json_encode($t); }
+foreach (array('pdf', 'png', 'txt') as $x) { $t = sd_take(sd_ole('Contents') . "\0", 'Old.' . $x, 'application/cdfv2'); if ($t[0] !== '') $bad[] = $x . ' ' . json_encode($t); }
+A('FS-take-by-name', !$bad, implode(' | ', $bad));
+
+$bad = array();
+foreach (array(array("From: a@b.c\nSubject: consent\n\nsee below", 'mail.txt', 'message/rfc822'), array("{\"a\":1}\n{\"a\":2}\n", 'app.log', 'application/x-ndjson'),
+               array("{\"a\":1}\n{\"a\":2}\n", 'rows.json', 'application/x-ndjson'), array("#!/bin/sh\necho hi\n", 'steps.txt', 'text/x-shellscript'),
+               array("<!DOCTYPE html><p>x</p>", 'page.txt', 'text/html'), array("\xFF\xFEa\0b\0", 'wide.txt', 'application/octet-stream'),
+               array('x', 'one.txt', 'application/octet-stream'), array("a\tb\x0C\x1B[0m\r\n\x1A", 'term.log', 'application/octet-stream')) as $c) {
+    $t = sd_take($c[0], $c[1], $c[2]); if ($t[0] !== 'text/plain') $bad[] = $c[1] . ' as ' . $c[2] . ': ' . json_encode($t);
+    $r = sd_sniffed($c[2], function () use ($c) { return jf_run('add', 'kim', jf_upload($c[0], $c[1])); }); $n = sd_last();
+    if (($r['j']['status'] ?? '') !== 'success' || $n['ATTACH_NAME'] !== $c[1] || $n['ATTACH_MIME'] !== 'text/plain') $bad[] = 'add ' . $c[1] . ' ' . jf_brief($r) . json_encode($n);
+}
+A('FS-take-text', !$bad, implode(' | ', $bad));
+$bad = array();
+foreach (array(array('<html><script>x</script></html>', 'page.xml', 'text/html'), array('<svg onload="x"/>', 'pic.xml', 'image/svg+xml'), array('<html/>', 'page.xml', 'application/xhtml+xml'),
+               array("text, then\0a zero byte", 'notes.txt', 'application/octet-stream'), array("a\x07b", 'bell.log', 'application/octet-stream'), array("#!/bin/sh\n", 'steps.sh', 'text/x-shellscript'),
+               array('MZ', 'setup.exe', 'application/x-dosexec'), array('<html></html>', 'page.html', 'text/html')) as $c) {
+    $t = sd_take($c[0], $c[1], $c[2]); if ($t[0] !== '' || strpos((string)$t[1], 'That file type is not allowed. Accepted: ') !== 0) $bad[] = $c[1] . ' ' . json_encode($t);
+}
+A('FS-take-text-not', !$bad, implode(' | ', $bad));
+
+// ---- SD2 its name
+$bad = array();
+foreach (array(array('attendees.txt', 'text/csv', 'attendees.txt'), array('app.log', 'text/csv', 'app.log'), array('response.txt', 'application/json', 'response.txt'), array('commas.tsv', 'text/csv', 'commas.tsv'),
+               array('Data.JSON', 'text/plain', 'Data.JSON'), array('start.bat', 'text/plain', 'start.txt'), array('page.js', 'application/json', 'page.json'), array('scan.csv', 'application/pdf', 'scan.pdf'),
+               array('list', 'text/csv', 'list.csv')) as $c) {
+    $r = sd_sniffed($c[1], function () use ($c) { return jf_run('add', 'kim', jf_upload("a,b\n1,2\n", $c[0])); }); $n = sd_last();
+    if (($r['j']['status'] ?? '') !== 'success' || $n['ATTACH_NAME'] !== $c[2]) $bad[] = $c[0] . ' as ' . $c[1] . ' kept as ' . $n['ATTACH_NAME'];
+}
+A('FS-name-text-kept', !$bad, implode(' | ', $bad));
+$bad = array();
+foreach (array('docm' => 'docx', 'xlsm' => 'xlsx', 'xlsb' => 'xlsx', 'pptm' => 'pptx', 'dotx' => 'docx', 'ppsx' => 'pptx') as $x => $as) {
+    $sn = $sdMime[$as];
+    foreach (array('Plan.' . $x, 'Plan.' . strtoupper($x), 'Plan.' . $x . ' ', "Plan." . $x . "\xE2\x80\x8E", ' Plan.' . $x . "\t") as $nm) {
+        $t = sd_take($zipB, $nm, $sn);
+        if ($t[0] !== '' || strpos((string)$t[1], ' (.' . $x . '), which the journal does not take. Save it as .' . $as . ' in ') === false) $bad[] = json_encode($nm) . ' ' . json_encode($t);
+    }
+    $n0 = jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL');
+    $r = sd_sniffed($sn, function () use ($zipB, $x) { return jf_run('add', 'kim', jf_upload($zipB, 'Plan.' . $x . ' ')); });
+    if ($r['code'] !== 400 || jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') !== $n0) $bad[] = 'add ' . $x . ' ' . jf_brief($r);
+}
+A('FS-take-macros-refused', !$bad, implode(' | ', array_slice($bad, 0, 4)));
+$bad = array();
+foreach (array('Scan.docx ', "Scan.docx\xE2\x80\x8E", " Scan.docx\r") as $nm) { $t = sd_take($zipB, $nm, 'application/zip'); if ($t[0] !== $sdMime['docx']) $bad[] = json_encode($nm) . ' ' . json_encode($t); }
+A('FS-take-name-end', !$bad, implode(' | ', $bad));
+$bad = array();
+foreach (array(array('Export.xls', 'text/html', 'This .xls is not an Excel file inside: it is a web page under that name. Open it in Excel, save it as .xlsx and attach that.'),
+               array('Letter.doc', 'text/rtf', 'This .doc is not a Word file inside: it is rich text under that name. Open it in Word, save it as .docx and attach that.'),
+               array('Rows.xlsx', 'text/plain', 'This .xlsx is not an Excel file inside: it is plain text under that name. Open it in Excel, save it as .xlsx and attach that.')) as $c) {
+    $t = sd_take('<table><tr><td>1', $c[0], $c[1]); if (sd_fn('journalAttachRefusal', __FILE__, $c[0]) === '(no journalAttachRefusal)') { $bad[] = 'no words of its own'; break; }
+    $w = sd_sniffed($c[1], function () use ($c) { return sd_fn('journalAttachRefusal', __FILE__, $c[0]); }); if ($w !== $c[2]) $bad[] = $w;
+}
+A('FS-take-inside-words', !$bad, implode(' | ', $bad));
+// the words of what is taken: every kind of the list is in them, and the page says the same
+$kinds = defined('JOURNAL_ATTACH_KINDS') ? JOURNAL_ATTACH_KINDS : ''; $bad = array();
+foreach (journalAllowedAttachMime() as $mt => $x) { if (!preg_match('/\b' . ($x === 'jpg' ? 'jpeg' : $x) . '\b/i', $kinds)) $bad[] = $x; }
+$js = is_file($app . '/js/main.js') ? (string)file_get_contents($app . '/js/main.js') : '';
+$r = sd_sniffed('application/x-dosexec', function () { return jf_run('add', 'kim', jf_upload('MZ', 'setup.exe')); });
+A('FS-take-words', !$bad && strpos($kinds, 'OpenDocument') !== false && strpos($kinds, 'log') !== false && ($js === '' || strpos($js, "'" . $kinds . "'") !== false)
+    && $r['code'] === 400 && $r['j']['message'] === 'That file type is not allowed. Accepted: ' . $kinds . '.', json_encode($bad) . jf_brief($r));
+
+// a name with a double quote comes as %22 in the form: file_name says it as it is
+$q = 'Plan "A" 50%22 off.pdf'; $sent = array('file_name' => $q);
+$r = jf_run('add', 'kim', jf_upload($SMALL, 'Plan %22A%22 50%22 off.pdf', $sent)); $n = sd_last(); $bad = array();
+if (($r['j']['status'] ?? '') !== 'success' || $n['ATTACH_NAME'] !== $q || jf_row('PENUMBRA_FILES', $n['ATTACH_FILE_ID'])['FILE_NAME'] !== $q) $bad[] = 'add ' . jf_brief($r) . $n['ATTACH_NAME'];
+$r = jv_version('kim', (int)$n['ID'], $OTHER, 'Plan %22B%22.pdf', array('file_name' => 'Plan "B".pdf')); $n = jf_row('PENUMBRA_JOURNAL', $n['ID']);
+if ($r['code'] !== 200 || $n['ATTACH_NAME'] !== 'Plan "B".pdf') $bad[] = 'version ' . jf_brief($r) . $n['ATTACH_NAME'];
+A('FS-name-quote', !$bad, implode(' | ', $bad));
+$bad = array();
+foreach (array('none' => array(array(), 'As sent.pdf'), 'empty' => array(array('file_name' => '  '), 'As sent.pdf'), 'a list' => array(array('file_name' => array('x.pdf')), 'As sent.pdf'),
+               'a path' => array(array('file_name' => "..\\..\\a/b\x01.pdf"), '.. .. a b.pdf'), 'another kind' => array(array('file_name' => 'run.exe'), 'run.pdf')) as $k => $c) {
+    $r = jf_run('add', 'kim', jf_upload($SMALL, 'As sent.pdf', $c[0])); $n = sd_last();
+    if (($r['j']['status'] ?? '') !== 'success' || $n['ATTACH_NAME'] !== $c[1]) $bad[] = $k . ': ' . $n['ATTACH_NAME'] . ' ' . jf_brief($r);
+}
+$r = sd_sniffed($sdMime['docx'], function () use ($zipB) { return jf_run('add', 'kim', jf_upload($zipB, 'Plan.docx', array('file_name' => 'Plan.docm'))); });
+if ($r['code'] !== 400) $bad[] = 'its kind is not asked of the name it is kept under: ' . jf_brief($r);
+A('FS-name-sent-beside', !$bad, implode(' | ', $bad));
+$bad = array();
+foreach (array('5:12 consent.pdf' => '5:12 consent.pdf', 'A: Plan.pdf' => 'A: Plan.pdf', '5/12 consent.pdf' => '5 12 consent.pdf', 'Re: plan.pdf' => 'Re: plan.pdf', ':x.pdf' => ':x.pdf',
+               'C:\\Users\\kim\\Plan.pdf' => 'C: Users kim Plan.pdf', "a\nb.pdf" => 'ab.pdf', "in\xE2\x80\xAEgpj.exe" => 'ingpj.exe', '' => 'attachment', ' / ' => 'attachment') as $in => $want) {
+    $o = journalSafeFilename($in); if ($o !== $want) $bad[] = json_encode($in) . ' kept as ' . json_encode($o);
+}
+$r = jf_run('add', 'kim', jf_upload($SMALL, '5:12 consent.pdf')); $n = sd_last(); $z = jz_parse(jz_zip('kim', array((int)$n['ID']))['out']);
+A('FS-name-colon', !$bad && $n['ATTACH_NAME'] === '5:12 consent.pdf' && jz_names($z) === array('_index.csv', '5_12 consent.pdf'), implode(' | ', $bad) . $n['ATTACH_NAME'] . json_encode(jz_names($z)));
+
+// ---- SD3 the text sent with a file: a form sends each line break as two characters
+$r = jf_run('add', 'kim', jf_upload($SMALL, 'a.pdf', array('note_text' => "one\r\ntwo\rthree\nfour\r\n"))); $n = sd_last();
+$long = rtrim(str_repeat(str_repeat('x', 39) . "\n", 200)); $long = substr($long, 0, JOURNAL_NOTE_MAX_CHARS);
+$r2 = jf_run('add', 'kim', jf_upload($SMALL, 'a.pdf', array('note_text' => str_replace("\n", "\r\n", $long)))); $n2 = sd_last();
+$r3 = jf_run('add', 'kim', jf_upload($SMALL, 'a.pdf', array('note_text' => str_repeat('y', JOURNAL_NOTE_MAX_CHARS + 1))));
+A('FS-text-line-breaks', $n['NOTE_TEXT'] === "one\ntwo\nthree\nfour" && substr_count($long, "\n") > 100 && ($r2['j']['status'] ?? '') === 'success' && $n2['NOTE_TEXT'] === $long && $r3['code'] === 400,
+    json_encode($n['NOTE_TEXT']) . jf_brief($r2) . jf_brief($r3));
+foreach (array('journalSharedHasReplies', 'journalNoteThreadId') as $fn) { if (!function_exists($fn)) { $code = jf_lift($MJ, "function $fn(", true); if ($code !== '') eval($code); } }
+if (!isset($BODIES['edit'])) $BODIES['edit'] = jf_lift($MJ, "if (\$action === 'edit') {", false);
+$old = jf_note(array('NOTE_TEXT' => "two\r\nlines", 'CREATED_BY' => 'kim'));   // one stored before, as a form sent it
+$r = jf_run('edit', 'kim', array('body' => array('note_id' => $old, 'note_text' => "two\nlines"))); $a = jf_aud($r, 'JOURNAL_EDIT');
+$GLOBALS['JF_SHARED'] = true;
+$sh = jf_note(array('NOTE_TEXT' => "shared\r\ntext", 'CREATED_BY' => 'lee', 'SCOPE' => 'row', 'ROW_KEY' => 'k1'));
+$r2 = jf_run('edit', 'kim', array('body' => array('note_id' => $sh, 'note_text' => "shared\ntext", 'base_text' => "shared\ntext")));
+$r3 = jf_run('edit', 'kim', array('body' => array('note_id' => $sh, 'note_text' => "shared\nnew text", 'base_text' => "shared\ntext"))); $now = jf_row('PENUMBRA_JOURNAL', $sh);
+$GLOBALS['JF_SHARED'] = false;
+A('FS-text-edit-unchanged', !empty($r['j']['unchanged']) && !$a && !empty($r2['j']['unchanged']) && ($r3['j']['status'] ?? '') === 'success' && empty($r3['j']['unchanged']) && $now['NOTE_TEXT'] === "shared\nnew text",
+    jf_brief($r) . jf_brief($r2) . jf_brief($r3) . json_encode($now['NOTE_TEXT']));
+
+// ---- SD4 a large file begun again: no answer came to the page, and it asks after 1, 2 and 4 seconds
+sd_clear(); $t = array(); $bad = array();
+foreach (array(7, 6, 4) as $s) $t[] = sd_tok('one.pdf');
+foreach (array(7, 6, 4) as $i => $s) sd_age($t[$i], $s);
+$r = bg_start('kim', array('name' => 'one.pdf', 'size' => 9000000)); $t4 = (string)($r['j']['token'] ?? '');
+if ($t4 === '' || bg_meta($t[0]) !== null || bg_part_size($t[0]) !== -1 || bg_meta($t[1]) === null || bg_meta($t[2]) === null) $bad[] = jf_brief($r) . json_encode(bg_left());
+A('FS-big-no-answer', !$bad && count(bg_left()) === 2 * JOURNAL_BIG_PER_USER, implode(' | ', $bad));
+// three others on a slow line: their first pieces take a minute or more, and none is lost to a fourth
+sd_clear(); $t = array(); foreach (array('a.pdf', 'b.pdf', 'c.pdf') as $nm) $t[] = sd_tok($nm);
+foreach ($t as $x) sd_age($x, 150);
+$r = bg_start('kim', array('name' => 'd.pdf', 'size' => 9000000)); $p = bg_piece($t[0], 0, substr($sdB, 0, $sdP));
+A('FS-big-slow-not-dropped', $r['code'] === 429 && $r['j']['code'] === 'busy' && $p['code'] === 200 && (int)$p['j']['next'] === 1, jf_brief($r) . jf_brief($p));
+// the same name at another size, or on another report, is another file
+sd_clear(); $t = array(); foreach (array(9000001, 9000002) as $sz) $t[] = sd_tok('one.pdf', 'kim', $sz);
+$GLOBALS['JF_RID'] = 200; $t[] = sd_tok('one.pdf'); $GLOBALS['JF_RID'] = 100; foreach ($t as $x) sd_age($x, 20);
+$r = bg_start('kim', array('name' => 'one.pdf', 'size' => 9000000)); $m = bg_meta($t[0]);
+A('FS-big-same-file-only', $r['code'] === 429 && $m && count(bg_left()) === 6, jf_brief($r) . json_encode(bg_left()));
+// ...but one no piece came for in three minutes gives way, the oldest first; another person's never does
+sd_clear(); $t = array(); foreach (array('a.pdf', 'b.pdf', 'c.pdf') as $nm) $t[] = sd_tok($nm);
+$tl = sd_tok('a.pdf', 'lee'); foreach (array($t[0], $t[1], $t[2], $tl) as $i => $x) sd_age($x, array(200, 300, 20, 600)[$i]);
+$r = bg_start('kim', array('name' => 'd.pdf', 'size' => 9000000));
+A('FS-big-idle-gives-way', $r['code'] === 200 && bg_meta($t[1]) === null && bg_meta($t[0]) !== null && bg_meta($t[2]) !== null && bg_meta($tl) !== null, jf_brief($r) . json_encode(bg_left()));
+// one a piece came for is on its way: it stays, the same file or not, and one whose piece comes after the count
+sd_clear(); $t = array(); foreach (array(1, 2, 3) as $i) { $t[] = $x = sd_tok('one.pdf'); bg_piece($x, 0, substr($sdB, 0, $sdP)); sd_age($x, 600); }
+$r = bg_start('kim', array('name' => 'one.pdf', 'size' => 9000000)); $none = sd_tok('two.pdf', 'lee');
+$kept = journalBigDrop($t[0], 'kim', false, false, false); $still = bg_meta($t[0]); $gone = journalBigDrop($none, 'lee', false, false, false);
+A('FS-big-with-pieces-stays', $r['code'] === 429 && count(array_filter($t, 'bg_meta')) === 3 && $kept === false && $still && (int)$still['next'] === 1 && $gone === true && bg_meta($none) === null, jf_brief($r) . json_encode(array($kept, $gone)));
+// when it was begun stays when it was begun (the Health page's "the oldest began")
+sd_clear(); $x = sd_tok('one.pdf'); $mp = journalBigDir() . '/' . $x . '.json'; $m = bg_meta($x); $m['at'] = time() - 3000; file_put_contents($mp, json_encode($m));
+$r = bg_piece($x, 0, substr($sdB, 0, $sdP)); $m2 = bg_meta($x); clearstatcache();
+A('FS-big-begun-stays', $r['code'] === 200 && (int)$m2['next'] === 1 && (int)$m2['at'] === (int)$m['at'] && filemtime($mp) > time() - 60, json_encode(array($m['at'], $m2['at'])));
+
+// ---- SD5 a piece the server itself cannot keep says so
+$bad = array(); $pp = journalBigDir() . '/' . $x . '.part';
+foreach (array(UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE) as $e) {
+    $r = jf_run('upload_piece', 'kim', array('post' => array('token' => $x, 'index' => '1', 'sha256' => hash('sha256', 'x')), 'files' => array('piece' => array('name' => 'piece', 'type' => '', 'tmp_name' => '', 'error' => $e, 'size' => 0))));
+    if ($r['code'] !== 500 || ($r['j']['code'] ?? '') !== 'disk' || strpos($r['j']['message'], 'The server could not keep a piece of the file. Nothing was saved') !== 0 || !$r['logs']) $bad[] = $e . ' ' . jf_brief($r);
+}
+$r = jf_run('upload_piece', 'kim', array('post' => array('token' => $x, 'index' => '1', 'sha256' => hash('sha256', 'x')), 'files' => array('piece' => array('name' => 'piece', 'type' => '', 'tmp_name' => '', 'error' => UPLOAD_ERR_PARTIAL, 'size' => 0))));
+if ($r['code'] !== 422 || $r['j']['code'] !== 'damaged') $bad[] = 'cut short: ' . jf_brief($r);
+@chmod($pp, 0444); $r = bg_piece($x, 1, substr($sdB, $sdP, $sdP)); @chmod($pp, 0666);
+if ($r['code'] !== 500 || $r['j']['code'] !== 'disk' || strpos($r['j']['message'], 'The server could not keep a piece of the file. Nothing was saved') !== 0) $bad[] = 'its file not writable: ' . jf_brief($r);
+$r = bg_piece($x, 1, substr($sdB, $sdP, $sdP)); if ($r['code'] !== 200 || (int)$r['j']['next'] !== 2) $bad[] = 'once it can: ' . jf_brief($r);
+A('FS-big-disk-words', !$bad, implode(' | ', $bad));
+sd_clear();
+
+// ---- SD6 a download: what the page of a refusal says
+jf_reset(true);
+$code = str_replace(array('function journalAttachCard(', '__DIR__', 'headers_sent()'), array('function sd_card(', var_export($app, true), 'false'), jf_lift($MJ, 'function journalAttachCard(', true));
+if (!is_file($app . '/penumbra_refusal.php')) {   // a mutant's copy has not every file: the page's words alone
+    $code = str_replace(array("!is_file(" . var_export($app, true) . " . '/penumbra_refusal.php')", "require_once " . var_export($app, true) . " . '/penumbra_refusal.php';"), array('false', ''), $code);
+    if (!function_exists('penumbraRefusalPage')) { function penumbraRefusalPage($status, $title, $body, $o) { echo htmlspecialchars($title . ' ' . $body); } }
+}
+if (!function_exists('sd_card')) eval($code);
+$sdPage = function ($r) {   // the card's own arguments, given to the card itself: the text a person reads
+    if (!$r['card']) return '(no card)';
+    $_GET = array('action' => 'attachment'); $_SERVER['REQUEST_METHOD'] = 'GET'; $_SERVER['HTTP_ACCEPT'] = 'text/html';
+    ob_start(); sd_card($r['card'][0], $r['card'][1], $r['card'][2]); $h = ob_get_clean(); unset($_SERVER['HTTP_ACCEPT']);
+    return trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(preg_replace('/<(style|script|title|svg)\b.*?<\/\1>/s', ' ', $h)), ENT_QUOTES)));
+};
+list($n1, $f1) = jf_stored(array(), $SMALL); $dm = $SMALL; $dm[9] = chr(ord($dm[9]) ^ 1); $DB->x('UPDATE PENUMBRA_FILES SET FILE_DATA = ? WHERE ID = ?', array($dm, $f1));
+list($n2, $f2) = jf_stored(array(), $OTHER); $DB->x('DELETE FROM PENUMBRA_FILES WHERE ID = ?', array($f2));
+list($n3, $f3) = jf_stored(array(), $OTHER);
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_DATA = NULL');   // a run where notes keep a copy would read that one
+$w = array($sdPage(jf_get($n1)), $sdPage(jf_get($n2)), $sdPage(jf_run('attachment', 'kim', array('get' => array('note_id' => (string)$n3, 'vid' => '999'), 'method' => 'GET'))), $sdPage(jf_get(987)));
+A('FS-dl-card-words', strpos($w[0], 'This file is damaged') !== false && strpos($w[0], 'Try again in a moment') === false && strpos($w[1], 'This file is missing') !== false
+    && strpos($w[2], 'That version is not there') !== false && strpos($w[2], 'the link has a typo') === false && strpos($w[3], 'There is no such attachment') !== false, json_encode($w));
+
+// a private thread's file is a missing one to everybody else, whatever else keeps them out
+list($np, $fp) = jf_stored(array('IS_PRIVATE' => 1, 'CREATED_BY' => 'zed', 'NOTE_TEXT' => 'private'), $SMALL); $bad = array();
+foreach (array('may open' => null, 'no access' => 'JF_NOVIEW', 'journal off' => 'JF_JOFF') as $k => $sw) {
+    if ($sw) $GLOBALS[$sw] = true;
+    $r = jf_get($np, 'lee'); $none = jf_get(987, 'lee'); $a = jf_aud($r, 'JOURNAL_FILE_DENIED'); $pub = jf_get($n3, 'lee');
+    if ($sw) $GLOBALS[$sw] = false;
+    if ($r['code'] !== 404 || $r['out'] !== $none['out'] || $r['card'] !== $none['card'] || !$a || $a['after']['refused'] !== 'private' || isset($a['after']['name'])) $bad[] = $k . ' ' . jf_brief($r) . json_encode($a);
+    if ($pub['code'] !== ($sw ? 403 : 200)) $bad[] = $k . ', a file everyone sees: ' . $pub['code'];
+}
+A('FS-dl-private-is-missing', !$bad, implode(' | ', $bad));
+
+// ---- SD7 one download, one audit row: its first part asked for again is the same one, within five minutes of the first try
+$GLOBALS['JF_SESS'] = true; $_SESSION = array();
+$part = function ($from, $again) use ($n3) {
+    return count(jz_part($n3, $from, $again)['audit']);
+};
+function jz_part($nid, $from, $again) {
+    return jf_run('attachment', 'kim', array('get' => array('note_id' => (string)$nid) + ($again ? array('again' => '1') : array()), 'method' => 'GET', 'server' => array('HTTP_RANGE' => 'bytes=' . $from . '-' . ($from + 9999))));
+}
+$got = array($part(0, false), $part(0, true), $part(10000, false), $part(0, true), $part(0, false));
+A('FS-dl-again-one-row', $got === array(1, 0, 0, 0, 1), json_encode($got));
+$got = array();
+foreach (array(1, 2, 3) as $k) { foreach ((array)($_SESSION['pnb_jrn_fileparts'] ?? array()) as $q => $w) $_SESSION['pnb_jrn_fileparts'][$q] = $w - 200; $got[] = $part(0, true); }
+$_SESSION = array(); $got[] = $part(0, true); $r = jz_part($n3, 0, true); $got[] = $r['code'];
+A('FS-dl-again-not-forever', $got === array(0, 1, 0, 1, 206) && $r['out'] === substr($OTHER, 0, 10000), json_encode($got));
+$GLOBALS['JF_SESS'] = false; unset($_SESSION);
+
+// ---- SD8 the time a download has: IIS's, whatever its size
+$GLOBALS['SD_LIMIT'] = array(); $rs = array();
+sd_swap('attachment', 'jf_noop(', 'sd_limit(', function () use (&$rs, $n3, $OTHER) {
+    $rs[] = jf_get($n3)['out'] === $OTHER; $rs[] = $GLOBALS['SD_LIMIT']; $GLOBALS['SD_LIMIT'] = array();
+    $rs[] = jz_part($n3, 0, false)['code']; $rs[] = $GLOBALS['SD_LIMIT'];
+});
+A('FS-dl-time', $rs === array(true, array(140), 206, array(140)), json_encode($rs));
+
+// ---- SD9 a file in Deleted files, and its earlier versions
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('NOTE_TEXT' => 'x', 'CREATED_BY' => 'kim'), $SMALL);
+$f2 = (int)(jv_version('kim', $n1, $OTHER, 'v2.pdf')['j']['file_id'] ?? 0); $f3 = (int)(jv_version('kim', $n1, $BIG, 'v3.pdf')['j']['file_id'] ?? 0);
+list($nx, $fx) = jf_stored(array('NOTE_TEXT' => 'another', 'CREATED_BY' => 'kim'), $SMALL); $fx2 = (int)(jv_version('kim', $nx, $OTHER, 'other v2.pdf')['j']['file_id'] ?? 0);
+list($ny, $fy) = jf_stored(array('NOTE_TEXT' => 'private', 'CREATED_BY' => 'kim', 'IS_PRIVATE' => 1), $SMALL); $fy2 = (int)(jv_version('kim', $ny, $OTHER, 'private v2.pdf')['j']['file_id'] ?? 0);
+$live = jf_run('attachment', 'kim', array('get' => array('file_id' => (string)$f3, 'vid' => (string)$f1), 'method' => 'GET'));   // its note is there: not in Deleted files
+$DB->x("UPDATE PENUMBRA_FILES SET HOLD_AT = '2026-12-01 10:00:00', HOLD_BY = 'adm', HOLD_REASON = 'x' WHERE ID IN (?, ?)", array($fy, $fy2));   // a private thread's go at once unless they are held
+jf_del($n1); jf_del($nx); jf_del($ny);
+$sdKv = function ($f, $v, $user = 'kim', $admin = false) { return jf_run('attachment', $user, array('get' => array('file_id' => (string)$f, 'vid' => (string)$v), 'method' => 'GET', 'admin' => $admin)); };
+$it = jf_item(jf_fd('kim'), $f3); $vs = isset($it['vs']) ? $it['vs'] : array();
+A('FS-kept-versions-listed', count($vs) === 2 && (int)$vs[0]['id'] === $f2 && (int)$vs[0]['v'] === 2 && (int)$vs[1]['id'] === $f1 && $vs[1]['sha256'] === hash('sha256', $SMALL) && $vs[1]['by'] === 'kim'
+    && array_diff(array('id', 'v', 'name', 'mime', 'size', 'sha256', 'by', 'at'), array_keys($vs[1])) === array(), json_encode($it));
+$r1 = $sdKv($f3, $f1); $r2 = $sdKv($f3, $f2); $r3 = $sdKv($f3, $f3); $a = jf_aud($r1, 'JOURNAL_FILE');
+A('FS-kept-version-opened', $r1['code'] === 200 && $r1['out'] === $SMALL && $r2['out'] === $OTHER && $r3['out'] === $BIG && $a && (int)$a['after']['version'] === 1 && (int)$a['after']['file_id'] === $f1 && (int)$a['after']['deleted_file'] === 1,
+    $r1['code'] . ' ' . strlen($r1['out']) . ' ' . json_encode($a));
+$bad = array();
+foreach (array('of another file' => $sdKv($f3, $fx), 'a file that is no version' => $sdKv($f3, $fx2), 'not there' => $sdKv($f3, 999), 'not in Deleted files' => $live,
+               'a stranger' => $sdKv($f3, $f1, 'lee'), 'a private thread\'s, by another' => $sdKv($fy2, $fy, 'lee'), 'a private thread\'s, by an administrator' => $sdKv($fy2, $fy, 'adm', true)) as $k => $r) {
+    if ($r['code'] !== 404 || strlen($r['out']) > 400) $bad[] = $k . ' ' . $r['code'] . ' ' . substr($r['out'], 0, 80);
+}
+$p = jf_item(jf_fd('adm', true), $fy2); if (!$p || empty($p['private']) || isset($p['vs'])) $bad[] = 'a private thread\'s: ' . json_encode($p);
+A('FS-kept-version-not', !$bad, implode(' | ', $bad));
+
+// ---- SD10 a file number an old note still says: after a restore of the file table a new file can have it
+jf_reset(true); jf_flag_clear();
+list($nOld, $fOld) = jf_stored(array('NOTE_TEXT' => 'open to all', 'CREATED_BY' => 'lee', 'CREATED_AT' => '2026-11-01 08:00:00.000000'), jf_bytes(3000, 'sd old'));
+$DB->x('DELETE FROM PENUMBRA_FILES WHERE ID = ?', array($fOld));
+list($nPv, $fPv) = jf_txt('salary offer for the chair', array('IS_PRIVATE' => 1, 'CREATED_BY' => 'zed'), 'offer.txt'); jf_read('zed', array($fPv));
+$v0 = jf_file(array('OWNER_KIND' => 'note_version', 'CREATED_BY' => 'zed', 'FILE_NAME' => 'offer draft.pdf', 'VERSION_NO' => 1), $OTHER);
+$DB->x("UPDATE PENUMBRA_FILES SET ID = ?, VERSION_OF = ?, VERSION_NO = 2, DOC_TYPE = 'Offer letter', EXPIRES_ON = '2027-05-01' WHERE ID = ?", array($fOld, $v0, $fPv));
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_FILE_ID = ? WHERE ID = ?', array($fOld, $nPv));
+$r = jf_find('lee', 'salary'); $z = jf_find('zed', 'salary'); $rd = jf_read('lee', array($fOld));
+A('FS-own-search', $r['j'] && !(array)$r['j']['hits'] && !(array)$r['j']['st'] && $rd['j'] && !(array)$rd['j']['st'] && $z['j'] && count((array)$z['j']['hits']) === 1, jf_brief($r) . jf_brief($rd) . jf_brief($z));
+$sdInfo = function ($u) { return json_decode(json_encode(journalFilesPanelInfo(journalGetReport('conn', 'jj'), $u, false, journalFileNotesVisible(100, $u))), true); };
+$DB->x("UPDATE PENUMBRA_FILES SET TEXT_STATE = 'locked' WHERE ID = ?", array($fOld));   // the list says of a file only when its words were not read
+$l = $sdInfo('lee'); $zi = $sdInfo('zed'); $m = isset($zi['meta'][$fOld]) ? $zi['meta'][$fOld] : array();
+A('FS-own-list', $l && !$l['meta'] && isset($l['text']['on']) && empty($l['text']['st']) && ($zi['text']['st'][$fOld] ?? '') === 'l' && ($m['t'] ?? '') === 'Offer letter' && count($m['vs'] ?? array()) === 1, json_encode($l) . json_encode($m) . json_encode($zi['text'] ?? null));
+$r = jf_run('attachment', 'lee', array('get' => array('note_id' => (string)$nOld, 'vid' => (string)$v0), 'method' => 'GET')); $z = jf_run('attachment', 'zed', array('get' => array('note_id' => (string)$nPv, 'vid' => (string)$v0), 'method' => 'GET'));
+A('FS-own-version', $r['code'] === 404 && $z['code'] === 200 && $z['out'] === $OTHER, $r['code'] . ' ' . strlen($r['out']) . ' ' . jf_brief($z));
+// a note with no checksum is taken at its word, one in capitals is the same checksum, another report's file is no one's here
+list($na, $fa) = jf_stored(array('CREATED_BY' => 'kim'), $SMALL); $DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_SHA256 = NULL WHERE ID = ?', array($na));
+list($nb, $fb) = jf_stored(array('CREATED_BY' => 'kim'), $OTHER); $DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_SHA256 = UPPER(ATTACH_SHA256) WHERE ID = ?', array($nb));
+list($nc, $fc) = jf_stored(array('CREATED_BY' => 'kim'), $BIG); $DB->x('UPDATE PENUMBRA_FILES SET REPORT_ID = 200 WHERE ID = ?', array($fc));
+$own = journalFilesVisibleIds(100, 'kim');
+A('FS-own-which', $own === array($fb => $nb, $fa => $na), json_encode($own) . json_encode(array($fa, $fb, $fc)));
+
+// ---- SD11 the words left out of a search
+$ds = sd_swap('jftext', 'pnbft_terms($q, $dropped)', 'sd_terms($q, $dropped)', function () { return array(jf_find('kim', 'one two'), jf_find('kim', 'one')); });
+function sd_terms($q, &$dropped) { $dropped = $q === 'one two' ? array('two') : array(); return pnbft_terms('one'); }
+A('FS-search-dropped', ($ds[0]['j']['dropped'] ?? null) === array('two') && $ds[1]['j'] && $ds[1]['j']['status'] === 'success' && !array_key_exists('dropped', $ds[1]['j']), jf_brief($ds[0]) . jf_brief($ds[1]));
+
+// ---- SD12 the row notes' stamp moves with a new version of a file
+jf_reset(true);
+$DB->db->createFunction('ORA_HASH', function ($v) { return $v === null ? null : hexdec(hash('crc32b', (string)$v)); }, 1);
+if (!function_exists('journalRowNotesWhere')) eval(jf_lift($MJ, 'function journalRowNotesWhere(', true));
+if (!function_exists('sd_stamp')) eval(str_replace('function journalRowNotesVersion(', 'function sd_stamp(', jf_lift($MJ, 'function journalRowNotesVersion(', true)));   // the build's own: KP's stand-in has its name
+list($n1, $f1) = jf_stored(array('SCOPE' => 'row', 'ROW_KEY' => 'k1', 'NOTE_TEXT' => 'x'), $SMALL);
+$DB->x("INSERT INTO PENUMBRA_JOURNAL (REPORT_ID, SCOPE, ROW_KEY, NOTE_TEXT, CREATED_BY, IS_PRIVATE, ATTACH_NAME, ATTACH_FILE_ID) VALUES (100, 'row', 'k2', 'p', 'zed', 1, 'p.pdf', 77)");
+$GLOBALS['currentUserKey'] = 'kim'; $v1 = array(sd_stamp(100, 'lee'), sd_stamp(100, 'zed')); jv_version('kim', $n1, $OTHER, 'scan.pdf');
+$v2 = array(sd_stamp(100, 'lee'), sd_stamp(100, 'zed')); $DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_FILE_ID = 78 WHERE ATTACH_FILE_ID = 77'); $v3 = array(sd_stamp(100, 'lee'), sd_stamp(100, 'zed'));
+A('FS-rows-stamp', $v1[0] !== $v2[0] && $v1[1] !== $v2[1] && $v2[0] === $v3[0] && $v2[1] !== $v3[1], json_encode(array($v1, $v2, $v3)));
+
+// ---- SD13 a zip of files that changed since they were listed
+jf_reset(true);
+list($n1, $f1) = jf_stored(array('CREATED_BY' => 'kim'), $SMALL); list($n2, $f2) = jf_stored(array('CREATED_BY' => 'kim'), $OTHER); list($n3, $f3) = jf_stored(array('CREATED_BY' => 'kim'), $SMALL);
+$ok = jz_zip('lee', array($n1, $n2, $n3), array('file_ids' => array($f1, (string)$f2, 0)));
+$f1b = (int)jv_version('kim', $n1, $OTHER, 'v2.pdf')['j']['file_id']; $r = jz_zip('lee', array($n1, $n2), array('file_ids' => array($f1, $f2))); $bad = array();
+if (jz_names(jz_parse($ok['out'])) !== array('_index.csv', 'scan.pdf', 'scan (2).pdf', 'scan (3).pdf')) $bad[] = 'as listed: ' . $ok['code'] . ' ' . substr($ok['out'], 0, 100);
+if ($r['code'] !== 409 || $r['j']['code'] !== 'changed' || $r['j']['gone'] !== 0 || $r['j']['newer'] !== 1 || $r['j']['message'] !== 'One of the files was given a new version since the list was shown. Nothing was downloaded. The list shows the files as they are now: download again.'
+    || jf_aud($r, 'JOURNAL_FILES_ZIP') || jz_hdr($r, 'Content-Type') === 'application/zip') $bad[] = 'newer: ' . jf_brief($r);
+$r = jz_zip('lee', array($n1, $n2, 987, 988), array('file_ids' => array($f1, $f2, 5, 6)));
+if ($r['code'] !== 409 || $r['j']['gone'] !== 2 || $r['j']['newer'] !== 1 || strpos($r['j']['message'], '2 of the files are no longer on a note you can see: deleted or made private since the list was shown. One of the files was given a new version') !== 0) $bad[] = 'both: ' . jf_brief($r);
+foreach (array('as it is now' => array($f1b, $f2), 'not known' => array(0, 0), 'not as many' => array($f1)) as $k => $ids) { $r = jz_zip('lee', array($n1, $n2), array('file_ids' => $ids)); if (!jz_parse($r['out'])['ok']) $bad[] = $k . ' ' . jf_brief($r); }
+$r = jz_zip('lee', array($n1, $n2)); if (!jz_parse($r['out'])['ok']) $bad[] = 'a page from before ' . jf_brief($r);
+A('FS-zip-changed', !$bad, implode(' | ', $bad));
+// one refused is in the audit, by how many files and why: no name, no number
+list($np, $fp) = jf_stored(array('CREATED_BY' => 'zed', 'IS_PRIVATE' => 1), $SMALL); $bad = array();
+$sdDen = function ($r) { $a = jf_aud($r, 'JOURNAL_FILE_DENIED'); return $a ? array($a['after'], $a['row']['msg']) : null; };
+$GLOBALS['JF_NOVIEW'] = true; $r = jz_zip('lee', array($n1, $n2)); $GLOBALS['JF_NOVIEW'] = false;
+if ($r['code'] !== 403 || $sdDen($r) !== array(array('zip' => 1, 'files' => 2, 'refused' => 'no_access'), 'Refused a zip of 2 journal files (no_access)')) $bad[] = 'no access ' . jf_brief($r) . json_encode($sdDen($r));
+$GLOBALS['JF_JOFF'] = true; $r = jz_zip('lee', array($n1)); $GLOBALS['JF_JOFF'] = false;
+if ($r['code'] !== 403 || $sdDen($r) !== array(array('zip' => 1, 'files' => 1, 'refused' => 'journal_off'), 'Refused a zip of 1 journal file (journal_off)')) $bad[] = 'journal off ' . jf_brief($r) . json_encode($sdDen($r));
+$r = jz_zip('lee', array($n1, $np)); $r2 = jz_zip('lee', array($n1, 987)); $txtNote = jf_note(array('CREATED_BY' => 'zed', 'IS_PRIVATE' => 1)); $r3 = jz_zip('lee', array($txtNote));
+if ($r['code'] !== 409 || $sdDen($r) !== array(array('zip' => 1, 'files' => 1, 'refused' => 'private'), 'Refused a zip of 1 private note\'s file (private)')) $bad[] = 'private ' . jf_brief($r) . json_encode($sdDen($r));
+if ($r['out'] !== $r2['out'] || $sdDen($r2) !== null || $sdDen($r3) !== null) $bad[] = 'told apart from one that is not there ' . jf_brief($r2) . json_encode($sdDen($r3));
+A('FS-zip-refused-audit', !$bad, implode(' | ', $bad));
+$DB->fail = function ($sql) { return strpos($sql, 'SELECT COUNT(*) AS N FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND ATTACH_NAME IS NOT NULL AND ID IN') === 0; };
+$r = jz_zip('lee', array($n1, $np));
+A('FS-zip-refused-anyway', $r['code'] === 409 && ($r['j']['code'] ?? '') === 'changed' && $r['thrown'] === '' && count($r['logs']) === 1, jf_brief($r));
+// the index: a reply's row as its thread's first note shows it
+$GLOBALS['JF_ROWREF'] = function ($sc, $k, $snap) { $s = json_decode((string)$snap, true); return is_array($s) ? 'Name: ' . $s['Name'] : 'ID: ' . $k; };
+$root = jf_note(array('SCOPE' => 'row', 'ROW_KEY' => 'k1', 'ROW_SNAPSHOT' => '{"Name":"Alpha"}')); list($rp, $x) = jf_stored(array('SCOPE' => 'row', 'ROW_KEY' => 'k1', 'PARENT_ID' => $root), $SMALL);
+list($rq, $x) = jf_stored(array('SCOPE' => 'row', 'ROW_KEY' => 'k1', 'PARENT_ID' => $root, 'ROW_SNAPSHOT' => '{"Name":"Its own"}'), $SMALL); $bare = jf_note(array('SCOPE' => 'row', 'ROW_KEY' => 'k9')); list($rs, $x) = jf_stored(array('SCOPE' => 'row', 'ROW_KEY' => 'k9', 'PARENT_ID' => $bare), $SMALL);
+$z = jz_parse(jz_zip('kim', array($rp, $rq, $rs))['out']); unset($GLOBALS['JF_ROWREF']); $csv = $z['ok'] ? jz_csv($z['entries'][0]['data']) : array(); $c = $csv ? array_search('Where', $csv[0], true) : 0; $w = array(); foreach (array_slice((array)$csv, 1) as $l) $w[] = $l[$c];
+A('FS-zip-reply-row', $w === array('Row: Name: Alpha', 'Row: Name: Its own', 'Row: ID: k9'), json_encode($w));
+// one whose file does not read right stops short of the length it said, and the audit and the file itself say why
+$DB->x('UPDATE PENUMBRA_FILES SET FILE_DATA = ? WHERE ID = ?', array($dm, $f3)); $DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_DATA = NULL'); $r = jz_zip('kim', array($n2, $n3)); $a = jf_aud($r, 'JOURNAL_FILES_ZIP_STOP'); $s = jf_get($n3);
+A('FS-zip-stops-short', $r['code'] === 200 && strlen($r['out']) < (int)jz_hdr($r, 'Content-Length') && jz_hdr($r, 'X-Penumbra-Zip-Bytes') === jz_hdr($r, 'Content-Length') && $a && $a['after']['why'] === 'damaged' && (int)$a['after']['note_id'] === $n3
+    && $s['code'] === 500 && !empty($s['j']['damaged']), strlen($r['out']) . ' of ' . jz_hdr($r, 'Content-Length') . json_encode($a) . jf_brief($s));
+
+// ---- SD14 files_move: as a file just added - held, kept - and its report's row held first
+jf_reset(true);
+$s = jv_settings('owner', array('rev' => '', 'types' => array(), 'keep' => 5, 'keep_from' => 'added')); jf_hold(array('all' => 1, 'hold' => 1, 'reason' => 'audit 7'));
+$n1 = jf_note(array('FILE' => $SMALL, 'CREATED_AT' => '2026-11-02 08:15:30.123456')); $n2 = jf_note(array('FILE' => $OTHER, 'REPORT_ID' => 200)); $DB->x("INSERT INTO PENUMBRA_REPORTS (ID, SHORT_ID, TITLE) VALUES (200, 'kk', 'Another')");
+$DB->log = array(); $r = jf_files('files_move'); $log = $DB->log; $m = array(); foreach ((array)($r['j']['moved'] ?? array()) as $x) $m[(int)$x['note_id']] = jf_row('PENUMBRA_FILES', $x['file_id']);
+A('FS-move-held-and-kept', count($m) === 2 && $m[$n1]['HOLD_AT'] !== null && $m[$n1]['HOLD_REASON'] === 'audit 7' && $m[$n1]['RETAIN_UNTIL'] === '2031-11-02' && $m[$n2]['HOLD_AT'] === null && $m[$n2]['RETAIN_UNTIL'] === null,
+    jf_brief($r) . json_encode(array_map(function ($f) { return array($f['HOLD_AT'], $f['HOLD_REASON'], $f['RETAIN_UNTIL']); }, $m)));
+list($oo, $at) = sd_order($log, array('FROM PENUMBRA_REPORTS WHERE ID = :lrid FOR UPDATE', 'AND ATTACH_NAME IS NOT NULL FOR UPDATE WAIT 30', 'INSERT INTO PENUMBRA_FILES', 'SET ATTACH_FILE_ID = :fid'));
+A('FS-move-order', $oo, json_encode($at));
+$n3 = jf_note(array('FILE' => $SMALL)); $n4 = jf_note(array('FILE' => $OTHER)); $k = 0;
+$DB->fail = function ($sql) use (&$k) { return strpos($sql, 'FOR UPDATE WAIT 30') !== false && strpos($sql, 'ATTACH_DATA') !== false && ++$k === 1; };   // somebody has the first note
+$r = jf_files('files_move'); $f4 = jf_row('PENUMBRA_JOURNAL', $n4);
+A('FS-move-one-busy', $r['j'] && count($r['j']['moved']) === 1 && (int)$r['j']['skipped'][0]['note_id'] === $n3 && (int)$r['j']['left'] === 1 && $f4['ATTACH_FILE_ID'] !== null && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE OWNER_KIND = 'note'") === 3 && !$r['left_open'], jf_brief($r));
+jf_flag_clear();
+
+// ============================================================================================ SC: fsweep, keep periods, types, details, versions
+// (2026-12-23) What the sweep found where keep periods, document types, Edit details and new versions meet: a date held back
+// because it may not be shortened still follows its rule, a renamed type takes its files along, a request that crosses another
+// works on what is there then, a form opened on an older state is refused, numbers and the audit tell nothing of a private
+// thread, and what was saved is said to be saved. The bench has one connection: another person's request runs whole at a chosen
+// statement of the first (sc_at), and that the rows are held, and in what order, is read from the statements (sc_order).
+foreach (array('journalNotesKeep', 'journalFilesOwn', 'journalFileHoldLate') as $fn) {   // a helper of the list, and two of other parts where the build has them
+    if (!function_exists($fn)) { $code = jf_lift($MJ, 'function ' . $fn . '(', true); if ($code !== '') eval($code); }
+}
+$FV = JOURNAL_KEEP_FOREVER;
+function sc_cert(array $f = array()) { return $f + array('name' => 'Cert', 'group' => 'HR', 'keep' => 5, 'keep_from' => 'doc'); }
+function sc_was($name, $group = '') { return array('was' => array('name' => $name, 'group' => $group)); }
+function sc_rev() { $s = journalFileSettingsRead(100); if (empty($GLOBALS['SC_IN'])) $GLOBALS['DB']->endRequest(); return $s['rev']; }   // (inside another's request: what that has written so far stays)
+function sc_save(array $types, array $more = array(), $user = 'owner', $admin = false) { return jv_settings($user, $more + array('rev' => sc_rev(), 'types' => $types), $admin); }
+function sc_add($user, $seed, array $post = array()) {   // a file added with its note: note ID, file ID
+    $r = jf_run('add', $user, jf_upload(jf_bytes(3000, 'sc' . $seed), $seed . '.pdf', $post));
+    list($n, $f) = jv_lastfile();
+    return array($n ? (int)$n['ID'] : 0, $f ? (int)$f['ID'] : 0, $r);
+}
+function sc_certdoc($date, array $more = array()) { return $more + array('doc_type' => 'Cert', 'doc_group' => 'HR', 'doc_date' => $date, 'expires_on' => ''); }
+function sc_f($fid) { $r = jf_row('PENUMBRA_FILES', $fid); return $r ? array($r['DOC_TYPE'], $r['CATEGORY'], $r['DOC_DATE'], $r['EXPIRES_ON'], $r['RETAIN_UNTIL']) : null; }
+function sc_kw($fid) { $r = jf_row('PENUMBRA_FILES', $fid); return $r ? $r['KEYWORDS'] : 'no row'; }
+function sc_meta($fid) { $m = journalFileMetaFor(100, array($fid)); $GLOBALS['DB']->endRequest(); return isset($m[$fid]) ? $m[$fid] : null; }
+function sc_mk($fid) { $m = (array)sc_meta($fid); return (isset($m['k']) ? $m['k'] : '-') . (isset($m['kr']) ? ' kr' : '') . (isset($m['ko']) ? ' ko' : ''); }   // its date, and what the list says of it
+function sc_msg($r) { return isset($r['j']['message']) ? $r['j']['message'] : null; }
+// Another person's request, whole, at the statement of the next request that holds $pat: right after it ran, or ($before) before
+// it does - as one that waited for a row goes on when the other has committed. SC_AT: its answer; null, it never came to that.
+function sc_at($pat, $fn, $before = false) {
+    $GLOBALS['SC_AT'] = null; $done = false;
+    $hook = function ($sql) use ($pat, $fn, &$done) {
+        if ($done || stripos(preg_replace('/\s+/', ' ', $sql), $pat) === false) return false;
+        $done = true; $k = array(); $s = array($_GET, $_POST, $_FILES, $_SERVER['REQUEST_METHOD']);
+        foreach (array('AUDIT', 'HDR', 'CODE', 'LOGS', 'CARD', 'WARN', 'currentUserKey', 'JF_LOBWRITES', 'JF_LOBWRITE_SIZES') as $g) $k[$g] = $GLOBALS[$g];
+        $GLOBALS['SC_IN'] = true; $GLOBALS['SC_AT'] = $fn(); $GLOBALS['SC_IN'] = false;
+        foreach ($k as $g => $v) $GLOBALS[$g] = $v;
+        list($_GET, $_POST, $_FILES, $_SERVER['REQUEST_METHOD']) = $s;
+        return false;
+    };
+    if ($before) $GLOBALS['DB']->fail = $hook; else $GLOBALS['DB']->after = $hook;
+}
+function sc_at_ok() { return is_array($GLOBALS['SC_AT']) && $GLOBALS['SC_AT']['code'] === 200 && isset($GLOBALS['SC_AT']['j']['status']) && $GLOBALS['SC_AT']['j']['status'] === 'success'; }
+// The statements since the log was emptied that hold these texts, by their names, in the order they ran (alike in a row: once)
+function sc_order(array $marks) {
+    $o = array();
+    foreach ($GLOBALS['DB']->log as $s) {
+        $s = preg_replace('/\s+/', ' ', $s);
+        foreach ($marks as $k => $t) { if (stripos($s, $t) !== false) { if (end($o) !== $k) $o[] = $k; break; } }
+    }
+    return implode(' ', $o);
+}
+$scReport = 'FROM PENUMBRA_REPORTS WHERE ID = :lrid FOR UPDATE WAIT';
+$scMarks = array('REPORT' => $scReport, 'NOTE' => 'FROM PENUMBRA_JOURNAL WHERE ID = :nid AND ATTACH_FILE_ID = :fid FOR UPDATE', 'FILE' => "WHERE ID = :fid AND OWNER_KIND = 'note' AND DELETED_AT IS NULL FOR UPDATE",
+    'FILES' => "WHERE f.REPORT_ID = :rid AND f.OWNER_KIND = 'note' FOR UPDATE", 'bytes' => 'INSERT INTO PENUMBRA_FILES (OWNER_KIND, REPORT_ID, FILE_NAME, MIME_TYPE, FILE_SIZE, SHA256, CREATED_BY, SOURCE,', 'head' => 'AS ROOT_BY',
+    'settings' => 'SELECT ID, SOURCE_REF, KEYWORDS FROM PENUMBRA_FILES', 'keep' => 'SET RETAIN_UNTIL', 'details' => 'UPDATE PENUMBRA_FILES SET DOC_TYPE', 'list' => 'UPDATE PENUMBRA_FILES SET KEYWORDS = :k, SOURCE_REF',
+    'note' => 'INSERT INTO PENUMBRA_JOURNAL', 'points' => 'UPDATE PENUMBRA_JOURNAL SET ATTACH_');
+$scStays = ' Its keep-until date stays Jun 1, 2031: only the report\'s owner or an editor can shorten it.';
+
+// ---- SC1: kept longer than the rule says, because whoever changed it may not shorten it
+if (function_exists('journalKeepNext')) {
+    $kn = array(journalKeepNext('2031-01-01', '2031-01-01', '2032-01-01', false, false), journalKeepNext('2031-01-01', '2031-01-01', '2030-01-01', false, false),
+        journalKeepNext('2031-01-01', '2031-01-01', '2030-01-01', false, true), journalKeepNext('2031-01-01', '2029-01-01', '2035-01-01', false, true),
+        journalKeepNext('2031-01-01', '2030-01-01', '2030-06-01', true, false), journalKeepNext('2031-01-01', '2030-01-01', '2032-01-01', true, false),
+        journalKeepNext('2031-01-01', '2030-01-01', '2030-06-01', true, true), journalKeepNext('2031-01-01', '2030-01-01', false, true, false),
+        journalKeepNext('2031-01-01', '2031-01-01', false, false, false), journalKeepNext('', false, '2030-01-01', false, false), journalKeepNext('2031-01-01', false, '2035-01-01', false, false),
+        journalKeepNext('2031-01-01', '2031-01-01', '', false, false), journalKeepNext('2031-01-01', '2030-01-01', '2031-01-01', true, false), journalKeepNext(JOURNAL_KEEP_FOREVER, JOURNAL_KEEP_FOREVER, '2030-01-01', false, false));
+    A('FS-next', $kn === array(array('2032-01-01', false), array('2031-01-01', true), array('2030-01-01', false), array('2031-01-01', false), array('2031-01-01', true), array('2032-01-01', false),
+        array('2031-01-01', true), array('2031-01-01', true), array('2031-01-01', false), array('2030-01-01', false), array('2031-01-01', false), array('2031-01-01', true), array('2031-01-01', false),
+        array(JOURNAL_KEEP_FOREVER, true)), json_encode($kn));
+} else A('FS-next', false, 'not there');
+jf_reset(true);
+sc_save(array(sc_cert(), array('name' => 'Memo'), array('name' => 'Long', 'keep' => 9, 'keep_from' => 'doc')));
+list($n1, $f1) = sc_add('kim', 'held', sc_certdoc('2026-06-01'));
+$r = jv_details('kim', $n1, sc_certdoc('2026-05-01')); $a = jf_aud($r, 'JOURNAL_FILE_DETAILS');
+A('FS-over-held', $r['code'] === 200 && sc_f($f1) === array('Cert', 'HR', '2026-05-01', null, '2031-06-01') && sc_mk($f1) === '2031-06-01 ko' && isset($r['j']['meta']['ko']) && !isset($r['j']['meta']['kr'])
+    && $a && $a['after']['was']['retain_until'] === '2031-06-01' && $a['after']['now']['retain_until'] === '2031-06-01' && !$r['left_open'], jf_brief($r) . sc_mk($f1));
+A('FS-over-said', sc_msg($r) === 'Saved.' . $scStays, json_encode(sc_msg($r)));
+$r = jv_details('kim', $n1, sc_certdoc('2026-04-01'));   // earlier once more: still the least it was, and said again
+$r2 = jv_details('kim', $n1, sc_certdoc('2026-04-01', array('expires_on' => '2027-01-01')));   // the rule's day the same: nothing to say of it
+A('FS-over-again', sc_msg($r) === 'Saved.' . $scStays && sc_msg($r2) === 'Saved.' && sc_mk($f1) === '2031-06-01 ko', json_encode(array(sc_msg($r), sc_msg($r2), sc_mk($f1))));
+$r = sc_save(array(sc_cert(array('keep' => 3)), array('name' => 'Memo'), array('name' => 'Long', 'keep' => 9, 'keep_from' => 'doc')));
+A('FS-over-rule-shorter', $r['code'] === 200 && $r['j']['moved'] === 0 && sc_mk($f1) === '2031-06-01 ko', jf_brief($r) . sc_mk($f1));
+$r = sc_save(array(sc_cert(array('keep' => 10)), array('name' => 'Memo'), array('name' => 'Long', 'keep' => 9, 'keep_from' => 'doc')));
+A('FS-over-rule-later', $r['code'] === 200 && $r['j']['moved'] === 1 && sc_mk($f1) === '2036-04-01 kr' && sc_kw($f1) === null, jf_brief($r) . sc_mk($f1) . json_encode(sc_kw($f1)));
+list($n2, $f2) = sc_add('kim', 'slip', sc_certdoc('2026-06-01'));
+jv_details('kim', $n2, sc_certdoc('2025-06-01')); $k1 = sc_mk($f2);   // a slip, put right by whoever made it
+jv_details('kim', $n2, sc_certdoc('2027-06-01'));
+A('FS-over-slip', $k1 === '2036-06-01 ko' && sc_mk($f2) === '2037-06-01 kr' && sc_kw($f2) === null, $k1 . ' ' . sc_mk($f2));
+jv_details('kim', $n2, array('doc_type' => 'Memo', 'doc_group' => '', 'doc_date' => '2027-06-01', 'expires_on' => '')); $k1 = sc_mk($f2);   // a type that keeps nothing
+$r = sc_save(array(sc_cert(array('keep' => 10)), array('name' => 'Memo', 'keep' => 20, 'keep_from' => 'doc'), array('name' => 'Long', 'keep' => 9, 'keep_from' => 'doc')));
+A('FS-over-no-period', $k1 === '2037-06-01 ko' && sc_mk($f2) === '2047-06-01 kr', $k1 . ' ' . sc_mk($f2));
+// ...by an editor: the form sent back as it was keeps it, the date still the least; a date of one's own, or the rule's, takes the mark away
+$scHeld = function ($seed) use ($f1) {   // a file kept to Jun 1, 2031, its rule saying May 1
+    jf_reset(true); sc_save(array(sc_cert(), array('name' => 'Memo'), array('name' => 'Long', 'keep' => 9, 'keep_from' => 'doc'), array('name' => 'Short', 'keep' => 1, 'keep_from' => 'doc')));
+    list($n, $f) = sc_add('kim', $seed, sc_certdoc('2026-06-01')); jv_details('kim', $n, sc_certdoc('2026-05-01')); return array($n, $f);
+};
+list($n1, $f1) = $scHeld('ed1');
+$r = jv_details('owner', $n1, sc_certdoc('2026-05-01', array('retain_until' => '2031-06-01'))); $r2 = jv_details('owner', $n1, sc_certdoc('2026-05-01', array('expires_on' => '2027-02-02', 'retain_until' => '2031-06-01')));
+A('FS-over-sent-back', $r['code'] === 200 && $r['j']['changed'] === false && $r2['j']['changed'] === true && sc_mk($f1) === '2031-06-01 ko' && !$r['left_open'], jf_brief($r) . jf_brief($r2));
+$r = jv_details('owner', $n1, array('doc_type' => 'Short', 'doc_group' => '', 'doc_date' => '2026-05-01', 'expires_on' => '', 'retain_until' => '2031-06-01')); $k1 = sc_mk($f1);
+$r = jv_details('owner', $n1, array('doc_type' => 'Long', 'doc_group' => '', 'doc_date' => '2026-05-01', 'expires_on' => '', 'retain_until' => '2031-06-01'));
+A('FS-over-sent-back-later', $r['code'] === 200 && $k1 === '2031-06-01 ko' && sc_mk($f1) === '2035-05-01 kr' && sc_kw($f1) === null, $k1 . ' ' . sc_mk($f1));
+list($n1, $f1) = $scHeld('ed2');
+jv_details('owner', $n1, sc_certdoc('2026-05-01', array('retain_until' => '2030-01-01')));
+$k1 = sc_mk($f1); sc_save(array(sc_cert(array('keep' => 10))));
+A('FS-over-by-hand', $k1 === '2030-01-01' && sc_mk($f1) === '2030-01-01' && sc_kw($f1) === null, $k1 . ' ' . sc_mk($f1));
+list($n1, $f1) = $scHeld('ed3');
+$r = jv_details('owner', $n1, sc_certdoc('2026-05-01', array('retain_until' => 'rule')));
+A('FS-over-follow', $r['code'] === 200 && sc_mk($f1) === '2031-05-01 kr' && sc_kw($f1) === null, sc_mk($f1));
+list($n1, $f1) = $scHeld('ed4');
+sc_save(array(array('name' => 'Memo')));   // its type taken off the list: no rule says, so the date stays, and it still follows once one does
+$r = jv_details('owner', $n1, sc_certdoc('2026-05-01', array('expires_on' => '2027-03-03', 'retain_until' => 'rule'))); $k1 = sc_mk($f1);
+sc_save(array(sc_cert(array('keep' => 10))));
+A('FS-over-follow-no-rule', $r['code'] === 200 && $r['j']['changed'] === true && $k1 === '2031-06-01' && sc_mk($f1) === '2036-05-01 kr', $k1 . ' ' . sc_mk($f1));
+list($n1, $f1) = $scHeld('ed5');
+$DB->x('UPDATE PENUMBRA_FILES SET KEYWORDS = ? WHERE ID = ?', array('{"case":"A \"keep_over\":0 b","keep_over":1}', $f1)); $k1 = sc_mk($f1);
+jv_details('owner', $n1, sc_certdoc('2026-05-01', array('retain_until' => 'rule')));
+A('FS-over-other-words', $k1 === '2031-06-01 ko' && json_decode((string)sc_kw($f1), true) === array('case' => 'A "keep_over":0 b') && sc_mk($f1) === '2031-05-01 kr', $k1 . ' ' . sc_kw($f1));
+// a date set by hand stays, whichever way the rule goes (as before)
+list($n1, $f1) = $scHeld('hand');
+jv_details('owner', $n1, sc_certdoc('2026-05-01', array('retain_until' => '2028-01-01')));
+jv_details('kim', $n1, sc_certdoc('2026-07-01')); $k1 = sc_mk($f1); $r = sc_save(array(sc_cert(array('keep' => 20))));
+A('FS-hand-stays', $k1 === '2028-01-01' && sc_mk($f1) === '2028-01-01' && $r['j']['moved'] === 0, $k1 . ' ' . sc_mk($f1));
+// a new version: held back, said, marked on the row that is the file now - and the next one that may be kept longer is
+jf_reset(true); sc_save(array(sc_cert()));
+list($n1, $f1) = sc_add('kim', 'v1', sc_certdoc('2026-06-01'));
+$r = jv_version('kim', $n1, jf_bytes(3000, 'scv2'), 'v2.pdf', array('doc_date' => '2026-05-01', 'expires_on' => '')); $f2 = (int)$r['j']['file_id'];
+A('FS-over-version', $r['code'] === 200 && strpos((string)sc_msg($r), $scStays) !== false && isset($r['j']['meta']['ko']) && sc_mk($f2) === '2031-06-01 ko' && kp_k($f1) === '2031-06-01' && !$r['left_open'], jf_brief($r));
+$r = sc_save(array(sc_cert(array('keep' => 10)))); $k1 = sc_mk($f2); $k2 = kp_k($f1);
+A('FS-over-version-follows', $r['j']['moved'] === 1 && $k1 === '2036-05-01 kr' && $k2 === '2036-05-01', $k1 . ' ' . $k2);
+$r = jv_version('kim', $n1, jf_bytes(3000, 'scv3'), 'v3.pdf', array('doc_date' => '2025-05-01', 'expires_on' => '')); $f3 = (int)$r['j']['file_id']; $k1 = sc_mk($f3);
+$r = jv_version('kim', $n1, jf_bytes(3000, 'scv4'), 'v4.pdf', array('doc_date' => '2027-05-01', 'expires_on' => '')); $f4 = (int)$r['j']['file_id'];
+A('FS-over-version-next', $k1 === '2036-05-01 ko' && sc_mk($f4) === '2037-05-01 kr' && sc_kw($f4) === null && kp_k($f1) === '2037-05-01' && kp_k($f3) === '2037-05-01' && strpos((string)sc_msg($r), 'keep-until') === false,
+    $k1 . ' ' . sc_mk($f4));
+
+// ---- SC2: a document type renamed takes its files along
+jf_reset(true);
+sc_save(array(sc_cert(array('months' => 12)), array('name' => 'Memo'), array('name' => 'Badge', 'keep' => 2, 'keep_from' => 'doc')));
+list($n1, $f1) = sc_add('kim', 'r1', sc_certdoc('2026-06-01'));
+$r = jv_version('kim', $n1, jf_bytes(3000, 'scr2'), 'r2.pdf', array('doc_date' => '2026-06-01', 'expires_on' => '')); $f2 = (int)$r['j']['file_id'];
+list($n3, $f3) = sc_add('lee', 'r3', sc_certdoc('2026-07-01')); jf_del($n3, 'lee');                                          // in Deleted files
+list($n4, $f4) = sc_add('kim', 'r4', sc_certdoc('2026-08-01')); jv_details('owner', $n4, sc_certdoc('2026-08-01', array('retain_until' => '2040-01-01')));   // its date set by hand
+list($n5, $f5) = jf_stored(array('IS_PRIVATE' => 1), jf_bytes(3000, 'scr5'), null, array('DOC_TYPE' => 'cert', 'CATEGORY' => 'hr', 'DOC_DATE' => '2026-09-01', 'RETAIN_UNTIL' => '2031-09-01'));   // a private thread's
+list($n6, $f6) = sc_add('kim', 'r6', array('doc_type' => 'Memo'));
+$r = sc_save(array(sc_cert(array('name' => 'Certificate', 'group' => 'Personnel', 'months' => 12, 'keep' => 7) + sc_was('Cert', 'HR')), array('name' => 'Memo') + sc_was('Memo'), array('name' => 'Badge', 'keep' => 2, 'keep_from' => 'doc') + sc_was('Badge')));
+A('FS-rename-carries', $r['code'] === 200 && array_map('sc_f', array($f2, $f1, $f3, $f4, $f5, $f6)) === array(array('Certificate', 'Personnel', '2026-06-01', null, '2033-06-01'), array('Certificate', 'Personnel', '2026-06-01', null, '2033-06-01'),
+    array('Certificate', 'Personnel', '2026-07-01', null, '2033-07-01'), array('Certificate', 'Personnel', '2026-08-01', null, '2040-01-01'), array('Certificate', 'Personnel', '2026-09-01', null, '2033-09-01'), array('Memo', null, null, null, null)),
+    jf_brief($r) . json_encode(array_map('sc_f', array($f2, $f1, $f3, $f4, $f5, $f6))));
+$a = jf_aud($r, 'JOURNAL_FILE_SETTINGS');
+A('FS-rename-said', ($r['j']['renamed'] ?? null) === 3 && $r['j']['moved'] === 2 && ($r['j']['orphans'] ?? null) === array()
+    && sc_msg($r) === 'Saved. 3 files carry the new type name. 2 files\' keep-until dates moved with the keep periods.' && $a && ($a['after']['renamed'] ?? null) === array(array('from' => array('Cert', 'HR'), 'to' => array('Certificate', 'Personnel'))), jf_brief($r));
+$r = sc_save(array(sc_cert(array('name' => 'Certificate', 'group' => 'Personnel', 'months' => 12, 'keep' => 10))));
+$rv = jv_version('kim', $n1, jf_bytes(3000, 'scr3'), 'r3.pdf', array('doc_date' => '2026-06-01'));
+A('FS-rename-goes-on', kp_k($f3) === '2036-07-01' && $rv['code'] === 200 && sc_f((int)$rv['j']['file_id']) === array('Certificate', 'Personnel', '2026-06-01', '2027-06-01', '2036-06-01'), jf_brief($r) . jf_brief($rv));
+// two types that swap their names, in one save: each file goes with the type it had
+jf_reset(true); sc_save(array(array('name' => 'A', 'keep' => 3, 'keep_from' => 'doc'), array('name' => 'B', 'group' => 'G', 'keep' => 6, 'keep_from' => 'doc')));
+list($n1, $f1) = sc_add('kim', 's1', array('doc_type' => 'A', 'doc_date' => '2026-01-01', 'expires_on' => '')); list($n2, $f2) = sc_add('kim', 's2', array('doc_type' => 'B', 'doc_group' => 'G', 'doc_date' => '2026-01-01', 'expires_on' => ''));
+$r = sc_save(array(array('name' => 'B', 'group' => 'G', 'keep' => 4, 'keep_from' => 'doc') + sc_was('A'), array('name' => 'A', 'keep' => 6, 'keep_from' => 'doc') + sc_was('B', 'G')));
+A('FS-rename-swap', $r['code'] === 200 && ($r['j']['renamed'] ?? null) === 2 && $r['j']['moved'] === 1 && sc_f($f1) === array('B', 'G', '2026-01-01', null, '2030-01-01') && sc_f($f2) === array('A', null, '2026-01-01', null, '2032-01-01'),
+    jf_brief($r) . json_encode(array(sc_f($f1), sc_f($f2))));
+// renamed and kept for less time: asked first, and nothing done until the answer
+$ty = array(array('name' => 'Bee', 'keep' => 1, 'keep_from' => 'doc') + sc_was('B', 'G'), array('name' => 'A', 'keep' => 6, 'keep_from' => 'doc') + sc_was('A'));
+$rev = sc_rev(); $r = sc_save($ty); $f = sc_f($f1); $rev2 = sc_rev(); $r2 = sc_save($ty, array('keep_confirm' => 1));
+A('FS-rename-shorter-asks', $r['code'] === 409 && $r['j']['code'] === 'keep_earlier' && $r['j']['earlier'] === 1 && $f === array('B', 'G', '2026-01-01', null, '2030-01-01') && $rev === $rev2 && !$r['left_open']
+    && $r2['code'] === 200 && sc_f($f1) === array('Bee', null, '2026-01-01', null, '2027-01-01'), jf_brief($r) . jf_brief($r2));
+// a page from before sends no old names; a type taken off stays on its files; an old name that was not on the list, or is no name, renames nothing
+$r = sc_save(array(array('name' => 'Bea', 'keep' => 9, 'keep_from' => 'doc'), array('name' => 'A', 'keep' => 6, 'keep_from' => 'doc')));
+A('FS-type-left-behind', $r['code'] === 200 && ($r['j']['renamed'] ?? null) === 0 && ($r['j']['orphans'] ?? null) === array(array('name' => 'Bee', 'group' => '', 'files' => 1))
+    && sc_msg($r) === 'Saved. A file keeps the type "Bee", which is off the list now.' && sc_f($f1) === array('Bee', null, '2026-01-01', null, '2027-01-01'), jf_brief($r));
+$r = sc_save(array(array('name' => 'Bea') + sc_was('Bee'), array('name' => 'A', 'keep' => 6, 'keep_from' => 'doc', 'was' => 'B'), array('name' => 'C', 'was' => array('name' => array('A')))));
+A('FS-rename-odd', $r['code'] === 200 && ($r['j']['renamed'] ?? null) === 0 && ($r['j']['orphans'] ?? null) === array() && sc_f($f1)[0] === 'Bee' && sc_f($f2)[0] === 'A' && sc_msg($r) === 'Saved.', jf_brief($r));
+$r = sc_save(array(array('name' => 'a', 'keep' => 7, 'keep_from' => 'doc') + sc_was('A')));   // its capitals only
+A('FS-rename-capitals', $r['code'] === 200 && ($r['j']['renamed'] ?? null) === 1 && sc_f($f2) === array('a', null, '2026-01-01', null, '2033-01-01'), jf_brief($r));
+$DB->fail = function ($sql) { return strpos($sql, 'SET DOC_TYPE = :t, CATEGORY = :g WHERE REPORT_ID') !== false; };   // refused half way: all of it back
+$rev = sc_rev(); $r = jv_settings('owner', array('rev' => $rev, 'types' => array(array('name' => 'Z', 'keep' => 8, 'keep_from' => 'doc') + sc_was('a'))));
+A('FS-rename-whole', $r['code'] === 500 && sc_rev() === $rev && sc_f($f2) === array('a', null, '2026-01-01', null, '2033-01-01') && !$r['left_open'], jf_brief($r));
+
+// ---- SC3: what a save says it did counts the files the person sees; the others move all the same, and shorter is still asked
+jf_reset(true); sc_save(array(sc_cert()));
+list($n1, $f1) = sc_add('kim', 'c1', sc_certdoc('2026-06-01'));
+$pv = array('DOC_TYPE' => 'Cert', 'CATEGORY' => 'HR', 'DOC_DATE' => '2026-06-01', 'RETAIN_UNTIL' => '2031-06-01');
+list($n2, $f2) = jf_stored(array('IS_PRIVATE' => 1), jf_bytes(3000, 'scc2'), null, $pv);
+list($n3, $f3) = jf_stored(array('IS_PRIVATE' => 1), jf_bytes(3000, 'scc3'), null, $pv); jf_del($n3, 'kim');
+$r = sc_save(array(sc_cert(array('keep' => 7)))); $a = jf_aud($r, 'JOURNAL_FILE_SETTINGS');
+A('FS-count-moved', $r['code'] === 200 && $r['j']['moved'] === 1 && sc_msg($r) === 'Saved. A file\'s keep-until date moved with the keep periods.' && $a && $a['after']['moved'] === 1
+    && strpos($a['row']['msg'], '1 file\'s keep-until date moved') !== false && array_map('kp_k', array($f1, $f2, $f3)) === array('2033-06-01', '2033-06-01', '2033-06-01') && count(kp_auds($r, 'JOURNAL_FILE_DETAILS')) === 3, jf_brief($r));
+$r = sc_save(array(sc_cert(array('keep' => 4))));
+$rg = sc_save(array(sc_cert(array('group' => 'Personnel', 'keep' => 7)) + sc_was('Cert', 'HR')));   // another group only: no name is new
+A('FS-count-group', $rg['code'] === 200 && ($rg['j']['renamed'] ?? null) === 1 && sc_msg($rg) === 'Saved. A file moved with its type.' && sc_f($f1)[1] === 'Personnel', jf_brief($rg)); sc_save(array(sc_cert(array('keep' => 7)) + sc_was('Cert', 'Personnel')));
+A('FS-count-shorter', $r['code'] === 409 && $r['j']['earlier'] === 1 && $r['j']['deleted'] === 0 && $r['j']['moved'] === 1 && strpos(sc_msg($r), 'This keeps a file for less time than now.') === 0 && kp_k($f1) === '2033-06-01', jf_brief($r));
+$r = sc_save(array(sc_cert(array('keep' => 4))), array(), 'adm', true);   // an administrator sees the deleted private file, never the one still on its note
+A('FS-count-admin', $r['code'] === 409 && $r['j']['earlier'] === 2 && $r['j']['deleted'] === 1, jf_brief($r));
+jf_del($n1, 'kim'); $DB->x('DELETE FROM PENUMBRA_FILES WHERE ID = ?', array($f1));
+$r = sc_save(array(sc_cert(array('keep' => 4))));
+A('FS-count-unseen-asks', $r['code'] === 409 && $r['j']['code'] === 'keep_earlier' && $r['j']['earlier'] === 0 && $r['j']['moved'] === 0 && $r['j']['deleted'] === 0 && $r['j']['over'] === 0
+    && sc_msg($r) === 'Files may be kept for less time than now. Nothing was saved yet: confirm to go ahead.' && kp_k($f2) === '2033-06-01', jf_brief($r));
+$r = sc_save(array(sc_cert(array('keep' => 4))), array('keep_confirm' => 1)); $a = jf_aud($r, 'JOURNAL_FILE_SETTINGS');
+A('FS-count-unseen-moved', $r['code'] === 200 && $r['j']['moved'] === 0 && sc_msg($r) === 'Saved.' && $a && !isset($a['after']['moved']) && strpos($a['row']['msg'], 'moved') === false && kp_k($f2) === '2030-06-01' && kp_k($f3) === '2030-06-01', jf_brief($r));
+$r = sc_save(array());   // the type off the list: only files nobody told this person of have it
+A('FS-count-unseen-type', $r['code'] === 200 && ($r['j']['orphans'] ?? null) === array() && sc_msg($r) === 'Saved.', jf_brief($r));
+$pi = journalFilesPanelInfo(jf_rep(), 'kim', false); $DB->endRequest(); $r = jv_settings('pat');   // no keep period is said too, so a page does not keep the one it had
+A('FS-no-period-said', $pi && array_key_exists('keep', $pi['settings']) && $pi['settings']['keep'] === null && $pi['settings']['keep_from'] === 'added' && array_key_exists('keep', $r['j']) && $r['j']['keep'] === null && $r['j']['keep_from'] === 'added',
+    json_encode($pi ? $pi['settings'] : null) . jf_brief($r));
+
+// ---- SC4: requests that cross. Each holds the report's row, then the note's, then the file's, and reads again under them
+$scThree = function ($seed, $post = null) { jf_reset(true); sc_save(array(sc_cert(array('keep' => 3)), array('name' => 'Memo', 'keep' => 'forever'))); return sc_add('kim', $seed, $post === null ? sc_certdoc('2026-06-01') : $post); };
+$scTen = function () { return sc_save(array(sc_cert(array('keep' => 10)), array('name' => 'Memo', 'keep' => 'forever'))); };
+$scNew = array('doc_type' => 'Cert', 'doc_group' => 'HR', 'doc_date' => '2026-02-01', 'expires_on' => '');
+$sc12 = function () { return sc_save(array(sc_cert(array('keep' => 12)), array('name' => 'Memo', 'keep' => 'forever'))); };
+foreach (array('read' => 'SELECT ID, SOURCE_REF, KEYWORDS FROM PENUMBRA_FILES', 'wait' => $scReport) as $w => $pat) {   // the keep period saved after the first read, or while it waits for the row
+    $scThree('x0'); sc_at($pat, $scTen); list($n1, $f1) = sc_add('kim', 'x1', $scNew); $ok = sc_at_ok(); $k1 = sc_mk($f1); $r = $sc12();
+    A('FS-cross-add-' . $w, $ok && $k1 === '2036-02-01 kr' && sc_mk($f1) === '2038-02-01 kr' && $r['j']['moved'] === 2, json_encode($ok) . ' ' . $k1 . ' ' . sc_mk($f1));
+    list($n1, $f1) = $scThree('x2'); sc_at($pat, $scTen); $r = jv_details('kim', $n1, sc_certdoc('2026-07-01')); $ok = sc_at_ok(); $k1 = sc_mk($f1); $sc12();
+    A('FS-cross-details-' . $w, $ok && $r['code'] === 200 && $k1 === '2036-07-01 kr' && sc_mk($f1) === '2038-07-01 kr', json_encode($ok) . ' ' . $k1 . ' ' . sc_mk($f1));
+    list($n1, $f1) = $scThree('x3'); sc_at($pat, $scTen); $r = jv_details('owner', $n1, sc_certdoc('2026-07-01', array('retain_until' => 'rule'))); $ok = sc_at_ok();
+    A('FS-cross-rule-' . $w, $ok && $r['code'] === 200 && sc_mk($f1) === '2036-07-01 kr', json_encode($ok) . ' ' . sc_mk($f1));
+    list($n1, $f1) = $scThree('x4'); sc_at($pat, $scTen); $r = jv_version('kim', $n1, jf_bytes(3000, 'scx5'), 'x5.pdf', array('doc_date' => '2026-07-01', 'expires_on' => '')); $ok = sc_at_ok();
+    $f2 = (int)($r['j']['file_id'] ?? 0); $k1 = sc_mk($f2) . ' ' . kp_k($f1); $sc12();
+    A('FS-cross-version-' . $w, $ok && $r['code'] === 200 && $k1 === '2036-07-01 kr 2036-07-01' && sc_mk($f2) === '2038-07-01 kr' && kp_k($f1) === '2038-07-01', json_encode($ok) . ' ' . $k1 . ' ' . sc_mk($f2));
+}
+// details saved while a new version is on its way are the new version's too - its type, its keep-until date, kept for good by hand
+list($n1, $f1) = $scThree('y1', array());   // no type yet, and nothing keeps it
+sc_at('AS ROOT_BY', function () use ($n1) { return jv_details('owner', $n1, array('doc_type' => 'Memo', 'doc_group' => '', 'doc_date' => '2026-06-01', 'expires_on' => '', 'retain_until' => 'forever')); });
+$r = jv_version('kim', $n1, jf_bytes(3000, 'scy2'), 'y2.pdf', array('doc_date' => '2026-07-01', 'expires_on' => '')); $f2 = (int)($r['j']['file_id'] ?? 0);
+A('FS-cross-version-details', sc_at_ok() && $r['code'] === 200 && sc_f($f2) === array('Memo', null, '2026-07-01', null, $FV) && kp_k($f1) === $FV && isset($r['j']['meta']['t']) && $r['j']['meta']['t'] === 'Memo', jf_brief($r) . json_encode(sc_f($f2)));
+$rd = jf_del($n1, 'owner'); $k1 = jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES WHERE ID IN (?, ?) AND DELETED_AT IS NOT NULL', array($f1, $f2));   // its note deleted, and long enough ago for the clean-up: both stay
+$DB->x("UPDATE PENUMBRA_FILES SET DELETED_AT = '2026-10-01 08:00:00.000000' WHERE ID IN (?, ?)", array($f1, $f2)); jf_job();
+A('FS-cross-version-kept', $rd['code'] === 200 && $k1 === 2 && jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES WHERE ID IN (?, ?)', array($f1, $f2)) === 2, $k1 . ' ' . jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES WHERE ID IN (?, ?)', array($f1, $f2)));
+list($n1, $f1) = $scThree('y3');   // two versions sent at once: the second to come finds another file there
+sc_at('INSERT INTO PENUMBRA_FILES', function () use ($n1) { return jv_version('owner', $n1, jf_bytes(3000, 'scy4'), 'y4.pdf', array('expires_on' => '')); }, true);
+$r = jv_version('kim', $n1, jf_bytes(3000, 'scy5'), 'y5.pdf', array('expires_on' => ''));
+A('FS-cross-two-versions', sc_at_ok() && $r['code'] === 409 && $r['j']['code'] === 'changed' && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE FILE_NAME = 'y5.pdf'") === 0 && !$r['left_open'], jf_brief($r));
+// the type renamed, or taken off, while a new file's bytes are stored: refused like one picked from an old list, and nothing kept
+foreach (array('renamed' => array(sc_cert(array('name' => 'Certificate')) + sc_was('Cert', 'HR')), 'off' => array(array('name' => 'Memo'))) as $w => $ty) {
+    $scThree('z0'); $nn = jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL'); sc_at('SELECT ID, SOURCE_REF, KEYWORDS FROM PENUMBRA_FILES', function () use ($ty) { return sc_save($ty); });
+    list(, , $r) = sc_add('kim', 'z1', $scNew);
+    A('FS-cross-add-' . $w, sc_at_ok() && $r['code'] === 400 && $r['j']['code'] === 'doc_type' && ($r['j']['field'] ?? null) === 'doc_type' && ($r['j']['types'][0]['name'] ?? null) === $ty[0]['name']
+        && sc_msg($r) === 'The document type "Cert" is not on this report\'s list: pick one of its types, or none. Nothing was saved: your note and its file are still in the box.'
+        && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === $nn && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE FILE_NAME = 'z1.pdf'") === 0 && !$r['left_open'], jf_brief($r));
+}
+// the rows held, and in what order; what is checked is read under them; nobody waits for an upload's bytes
+list($n1, $f1) = $scThree('o1');
+$DB->log = array(); sc_add('kim', 'o2', $scNew); $o1 = sc_order($scMarks);
+$DB->log = array(); jv_details('kim', $n1, sc_certdoc('2026-07-01')); $o2 = sc_order($scMarks);
+$DB->log = array(); jv_version('kim', $n1, jf_bytes(3000, 'sco3'), 'o3.pdf', array('expires_on' => '')); $o3 = sc_order($scMarks);
+$DB->log = array(); $scTen(); $o4 = sc_order($scMarks);
+A('FS-order-add', $o1 === 'settings bytes REPORT settings keep note', $o1);
+A('FS-order-details', $o2 === 'settings head REPORT FILE head settings details keep settings', $o2);
+A('FS-order-version', $o3 === 'settings head bytes REPORT NOTE FILE head settings keep points settings', $o3);
+A('FS-order-settings', strpos($o4, 'settings REPORT list FILES keep') === 0 || strpos($o4, 'settings settings REPORT list FILES keep') === 0, $o4);
+// the report's row not to be had: an upload, details and a version go on without it, a save of the types says so and saves nothing
+$scBusy = function ($sql) { return strpos($sql, 'FROM PENUMBRA_REPORTS') !== false; };
+list($n1, $f1) = $scThree('b1');
+$DB->fail = $scBusy; list($n2, $f2, $r) = sc_add('kim', 'b2', $scNew);
+$DB->fail = $scBusy; $r2 = jv_details('kim', $n1, sc_certdoc('2026-07-01'));
+$DB->fail = $scBusy; $r3 = jv_version('kim', $n1, jf_bytes(3000, 'scb3'), 'b3.pdf', array('expires_on' => ''));
+A('FS-busy-goes-on', $r['j']['status'] === 'success' && sc_mk($f2) === '2029-02-01 kr' && $r2['code'] === 200 && $r3['code'] === 200 && preg_grep('/its row could not be held/', $r['logs']), jf_brief($r) . jf_brief($r2) . jf_brief($r3));
+$rev = sc_rev(); $DB->fail = $scBusy; $r = jv_settings('owner', array('rev' => $rev, 'types' => array(sc_cert(array('keep' => 10)))));
+A('FS-busy-settings', $r['code'] === 500 && strpos(sc_msg($r), 'Nothing was changed') !== false && sc_rev() === $rev && !$r['left_open'], jf_brief($r));
+
+// ---- SC5: two first saves of a report's types at one moment: the second is told, and one list is there
+jf_reset(true);
+sc_at($scReport, function () { return jv_settings('adm', array('rev' => '', 'types' => array(array('name' => 'Theirs'))), true); });
+$r = jv_settings('owner', array('rev' => '', 'types' => array(array('name' => 'Mine'))));
+A('FS-first-save', sc_at_ok() && $r['code'] === 409 && $r['j']['code'] === 'changed' && ($r['j']['settings']['types'][0]['name'] ?? null) === 'Theirs' && jv_setrows() === 1 && !$r['left_open'], jf_brief($r));
+jf_reset(true); $DB->log = array(); jv_settings('owner', array('rev' => '', 'types' => array(array('name' => 'Mine')))); $o1 = sc_order($scMarks);
+A('FS-first-save-holds', strpos($o1, 'settings REPORT bytes FILES') === 0, $o1);
+$r = jv_settings('owner', array('rev' => '', 'types' => array(array('name' => 'Late'))));   // ...and one made on no list at all, after the first
+A('FS-first-save-late', $r['code'] === 409 && jv_setrows() === 1 && $r['j']['settings']['types'][0]['name'] === 'Mine', jf_brief($r));
+
+// ---- SC6: Edit details saved from a form opened before somebody else's change
+jf_reset(true); sc_save(array(sc_cert(), array('name' => 'Memo')));
+list($n1, $f1) = sc_add('kim', 'w1');
+$w0 = array('doc_type' => '', 'doc_group' => '', 'doc_date' => '', 'expires_on' => '');
+$r = jv_details('owner', $n1, sc_certdoc('2026-06-01', array('expires_on' => '2027-01-01', 'retain_until' => 'forever', 'file_id' => $f1, 'was' => $w0 + array('retain_until' => ''))));
+$is = array('Cert', 'HR', '2026-06-01', '2027-01-01', $FV);
+A('FS-was-same', $r['code'] === 200 && $r['j']['changed'] === true && sc_f($f1) === $is, jf_brief($r));
+$r = jv_details('kim', $n1, array('doc_type' => '', 'doc_group' => '', 'doc_date' => '2026-02-02', 'expires_on' => '', 'file_id' => $f1, 'was' => $w0));
+A('FS-was-changed', $r['code'] === 409 && $r['j']['code'] === 'changed' && $r['j']['file_id'] === $f1 && ($r['j']['meta']['t'] ?? null) === 'Cert' && ($r['j']['meta']['g'] ?? null) === 'HR' && ($r['j']['meta']['d'] ?? null) === '2026-06-01'
+    && ($r['j']['meta']['e'] ?? null) === '2027-01-01' && ($r['j']['meta']['k'] ?? null) === $FV && sc_f($f1) === $is && !$r['left_open'] && !kp_auds($r, 'JOURNAL_FILE_DETAILS')
+    && sc_msg($r) === 'This file\'s details were changed since your list was read, so yours were not saved. The list shows what they are now: make your change again.', jf_brief($r));
+$w1 = array('doc_type' => 'Cert', 'doc_group' => 'HR', 'doc_date' => '2026-06-01', 'expires_on' => '2027-01-01', 'retain_until' => 'forever'); $o = array();
+foreach (array('doc_type' => 'Memo', 'doc_group' => '', 'doc_date' => '', 'expires_on' => '2027-01-02', 'retain_until' => '2031-06-01') as $k => $v) {   // each of the five on its own
+    $r = jv_details('owner', $n1, sc_certdoc('2026-06-02', array('expires_on' => '2027-01-01', 'retain_until' => 'forever', 'was' => array($k => $v) + $w1))); $o[$k] = $r['code'];
+}
+A('FS-was-each', $o === array('doc_type' => 409, 'doc_group' => 409, 'doc_date' => 409, 'expires_on' => 409, 'retain_until' => 409) && sc_f($f1) === $is, json_encode($o));
+$r = jv_details('kim', $n1, sc_certdoc('2026-06-01', array('expires_on' => '2027-03-03', 'was' => array('retain_until' => '2031-06-01') + $w1)));   // the keep-until date is not hers to set: not compared
+$r2 = jv_details('owner', $n1, sc_certdoc('2026-06-01', array('expires_on' => '2027-04-04', 'retain_until' => $FV, 'was' => array('expires_on' => '2027-03-03', 'retain_until' => $FV) + $w1)));   // for good, either way it is written
+$r3 = jv_details('owner', $n1, sc_certdoc('2026-06-01', array('expires_on' => '2027-05-05', 'retain_until' => 'forever', 'was' => array('expires_on' => '2027-04-04') + $w1)));
+A('FS-was-not-hers', $r['code'] === 200 && $r2['code'] === 200 && $r3['code'] === 200 && sc_f($f1) === array('Cert', 'HR', '2026-06-01', '2027-05-05', $FV), jf_brief($r) . jf_brief($r2) . jf_brief($r3));
+$r = jv_details('owner', $n1, sc_certdoc('2026-06-01', array('retain_until' => '2031-06-01')));   // a page from before sends neither
+A('FS-was-old-page', $r['code'] === 200 && $r['j']['changed'] === true && sc_f($f1) === array('Cert', 'HR', '2026-06-01', null, '2031-06-01'), jf_brief($r));
+$rv = jv_version('owner', $n1, jf_bytes(3000, 'scw2'), 'w2.pdf', array('doc_date' => '2026-06-01', 'expires_on' => '')); $f2 = (int)$rv['j']['file_id'];
+$r = jv_details('owner', $n1, sc_certdoc('2026-07-07', array('retain_until' => 'rule', 'file_id' => $f1)));
+A('FS-was-other-file', $r['code'] === 409 && $r['j']['code'] === 'changed' && $r['j']['file_id'] === $f2 && ($r['j']['meta']['v'] ?? null) === 2 && sc_f($f2)[2] === '2026-06-01'
+    && sc_msg($r) === 'This file was given a new version since your list was read, so nothing was saved. The list shows it as it is now: make your change again.', jf_brief($r));
+// the other one saved while this one waits for the row, or the file deleted then
+sc_at($scReport, function () use ($n1) { return jv_details('owner', $n1, sc_certdoc('2026-08-08', array('retain_until' => 'rule'))); });
+$r = jv_details('kim', $n1, sc_certdoc('2026-09-09', array('file_id' => $f2, 'was' => array('doc_type' => 'Cert', 'doc_group' => 'HR', 'doc_date' => '2026-06-01', 'expires_on' => ''))));
+A('FS-was-meanwhile', sc_at_ok() && $r['code'] === 409 && $r['j']['code'] === 'changed' && ($r['j']['meta']['d'] ?? null) === '2026-08-08' && sc_f($f2)[2] === '2026-08-08', jf_brief($r));
+sc_at("WHERE ID = :fid AND OWNER_KIND = 'note' AND DELETED_AT IS NULL FOR UPDATE", function () use ($n1) { return jf_del($n1, 'owner'); }, true);
+$r = jv_details('kim', $n1, sc_certdoc('2026-09-09'));
+A('FS-gone-meanwhile', sc_at_ok() && $r['code'] === 409 && $r['j']['code'] === 'changed' && array_key_exists('meta', $r['j']) && $r['j']['meta'] === null && $r['j']['file_id'] === null && sc_f($f2)[2] === '2026-08-08' && !$r['left_open'], jf_brief($r));
+
+// ---- SC7: a private thread's file: the audit has its dates, never its type; its thread made private meanwhile, not its name either
+jf_reset(true); sc_save(array(sc_cert(), array('name' => 'Memo')));
+list($n1, $f1) = jf_stored(array('IS_PRIVATE' => 1), $SMALL, null, array('FILE_NAME' => 'zqname.pdf', 'DOC_TYPE' => 'Cert', 'CATEGORY' => 'HR', 'DOC_DATE' => '2026-06-01', 'RETAIN_UNTIL' => '2031-06-01'));
+$r = jv_details('kim', $n1, array('doc_type' => 'Memo', 'doc_group' => '', 'doc_date' => '2026-06-02', 'expires_on' => '')); $a = jf_aud($r, 'JOURNAL_FILE_DETAILS');
+$r2 = jv_details('kim', $n1, array('doc_type' => 'Memo', 'doc_group' => '', 'doc_date' => '2026-06-03', 'expires_on' => '')); $a2 = jf_aud($r2, 'JOURNAL_FILE_DETAILS');
+A('FS-private-type', $a && $a['after'] === array('note_id' => $n1, 'file_id' => $f1, 'was' => array('doc_date' => '2026-06-01', 'expires_on' => null, 'retain_until' => '2031-06-01'),
+    'now' => array('doc_date' => '2026-06-02', 'expires_on' => null, 'retain_until' => '2031-06-01'), 'type_changed' => 1, 'private' => 1) && !preg_match('/Cert|HR|Memo|zqname/', json_encode($a)) && $a2 && !isset($a2['after']['type_changed']),
+    json_encode(array($a, $a2)));
+$DB->x("UPDATE PENUMBRA_JOURNAL SET MENTIONS = 'owner' WHERE ID = ?", array($n1));
+$r = jy_hist('owner', array('note_id' => (string)$n1)); $ev = array(); foreach ((array)($r['j']['events'] ?? array()) as $e) { if ($e['kind'] === 'details') $ev[] = !empty($e['type_changed']); }
+sort($ev);
+A('FS-private-history', $ev === array(false, true) && !preg_match('/"doc_type"|"Memo"/', json_encode($r['j']['events'])), jf_brief($r));
+list($n2, $f2) = sc_add('kim', 'open', sc_certdoc('2026-06-01'));
+$r = jv_details('kim', $n2, array('doc_type' => 'Memo', 'doc_group' => '', 'doc_date' => '2026-06-01', 'expires_on' => '')); $a = jf_aud($r, 'JOURNAL_FILE_DETAILS');
+A('FS-public-type', $a && $a['after']['was']['doc_type'] === 'Cert' && $a['after']['now']['doc_type'] === 'Memo' && !isset($a['after']['type_changed']) && strpos($a['row']['msg'], '"open.pdf"') !== false, json_encode($a));
+$scPriv = function ($who) use (&$n2) { return function () use ($who, &$n2) { $GLOBALS['DB']->x('UPDATE PENUMBRA_JOURNAL SET IS_PRIVATE = 1, CREATED_BY = ? WHERE ID = ?', array($who, $n2)); return array('code' => 200, 'j' => array('status' => 'success')); }; };
+sc_at($scReport, $scPriv('kim')); $r = jv_version('kim', $n2, $OTHER, 'zqnew.pdf', array('expires_on' => '')); $a = jf_aud($r, 'JOURNAL_FILE_VERSION');
+A('FS-private-meanwhile', sc_at_ok() && $r['code'] === 200 && $a && ($a['after']['private'] ?? 0) === 1 && !preg_match('/zqnew|open\.pdf/', json_encode($a)), json_encode($a));
+$DB->x('UPDATE PENUMBRA_JOURNAL SET IS_PRIVATE = 0 WHERE ID = ?', array($n2));
+sc_at($scReport, $scPriv('kim')); $r = jv_details('kim', $n2, sc_certdoc('2026-06-01')); $a = jf_aud($r, 'JOURNAL_FILE_DETAILS');
+A('FS-private-meanwhile-details', sc_at_ok() && $r['code'] === 200 && $a && ($a['after']['type_changed'] ?? 0) === 1 && !preg_match('/Cert|HR|Memo|zqnew/', json_encode($a)), json_encode($a));
+$DB->x('UPDATE PENUMBRA_JOURNAL SET IS_PRIVATE = 0 WHERE ID = ?', array($n2)); $nf = jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES'); $f = sc_f((int)jf_row('PENUMBRA_JOURNAL', $n2)['ATTACH_FILE_ID']);
+sc_at($scReport, $scPriv('kim')); $r = jv_version('owner', $n2, $SMALL, 'zqlate.pdf', array('expires_on' => '')); $ok = sc_at_ok();   // one who does not see the thread any more: as a file that is gone
+$DB->x('UPDATE PENUMBRA_JOURNAL SET IS_PRIVATE = 0 WHERE ID = ?', array($n2)); sc_at($scReport, $scPriv('kim')); $r2 = jv_details('owner', $n2, sc_certdoc('2026-12-12'));
+A('FS-private-meanwhile-unseen', $ok && sc_at_ok() && $r['code'] === 409 && $r['j']['code'] === 'changed' && $r2['code'] === 409 && ($r2['j']['meta'] ?? null) === null && !$r['audit'] && !$r2['audit']
+    && jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES') === $nf && sc_f((int)jf_row('PENUMBRA_JOURNAL', $n2)['ATTACH_FILE_ID']) === $f, jf_brief($r) . jf_brief($r2));
+
+// ---- SC8: saved, and the read for the answer fails: it is said to be saved
+$scBlind = function () { $GLOBALS['SC_COM'] = $GLOBALS['DB']->commits; $GLOBALS['DB']->fail = function ($sql) { return $GLOBALS['DB']->commits > $GLOBALS['SC_COM'] && strpos($sql, 'FROM PENUMBRA_FILES') !== false; }; };
+jf_reset(true); sc_save(array(sc_cert())); list($n1, $f1) = sc_add('kim', 'q1');
+$scBlind(); $r = jv_details('kim', $n1, sc_certdoc('2026-06-01'));
+A('FS-saved-details', $r['code'] === 200 && !$r['thrown'] && ($r['j']['status'] ?? null) === 'success' && $r['j']['changed'] === true && $r['j']['meta'] === null && ($r['j']['meta_unread'] ?? 0) === 1 && sc_f($f1) === array('Cert', 'HR', '2026-06-01', null, '2031-06-01')
+    && count(kp_auds($r, 'JOURNAL_FILE_DETAILS')) === 1, jf_brief($r));
+$r = jv_details('kim', $n1, sc_certdoc('2026-06-02'));
+A('FS-saved-details-read', $r['code'] === 200 && !isset($r['j']['meta_unread']) && $r['j']['meta']['d'] === '2026-06-02', jf_brief($r));
+$scBlind(); $r = jv_version('kim', $n1, jf_bytes(3000, 'scq2'), 'q2.pdf', array('expires_on' => ''));
+A('FS-saved-version', $r['code'] === 200 && !$r['thrown'] && ($r['j']['status'] ?? null) === 'success' && $r['j']['version_no'] === 2 && $r['j']['meta'] === null
+    && sc_msg($r) === 'Saved version 2 of the file. The earlier version is kept: see "1 earlier version" under the file.' && (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID'] === $r['j']['file_id'], jf_brief($r));
+list($n2, $f2) = sc_add('kim', 'q3', sc_certdoc('2026-06-01')); $rev = sc_rev();
+$scBlind(); $r = jv_settings('owner', array('rev' => $rev, 'types' => array(sc_cert(array('keep' => 6)))));   // the types: saved, without its numbers
+A('FS-saved-settings', $r['code'] === 200 && !$r['thrown'] && $r['j']['status'] === 'success' && sc_msg($r) === 'Saved.' && kp_k($f2) === '2032-06-01', jf_brief($r));
+$k1 = sc_f($f2); $GLOBALS['JF_COMMIT_FAIL'] = true; $r = jv_details('kim', $n2, sc_certdoc('2026-09-09')); $r2 = jv_version('kim', $n2, jf_bytes(3000, 'scq4'), 'q4.pdf'); $GLOBALS['JF_COMMIT_FAIL'] = false;   // not saved is said too
+A('FS-not-saved', $r['code'] === 500 && $r2['code'] === 500 && strpos(sc_msg($r), 'Nothing was changed') !== false && sc_f($f2) === $k1 && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE FILE_NAME = 'q4.pdf'") === 0 && !$r['audit'] && !$r2['audit'], jf_brief($r) . jf_brief($r2));
+
+// ---- SC9: a refusal says which box, and for a type off the list, the list as it is
+jf_reset(true); sc_save(array(sc_cert(), array('name' => 'Memo')));
+list($n1, $f1) = sc_add('kim', 't1', sc_certdoc('2026-06-01')); $ty = array('Cert', 'Memo'); $nm = function ($r) { return isset($r['j']['types']) ? array_column($r['j']['types'], 'name') : null; };
+list(, , $r) = sc_add('kim', 't2', array('doc_type' => 'Lease')); list(, , $r2) = sc_add('kim', 't3', array('doc_date' => '2026-13-01')); list(, , $r3) = sc_add('kim', 't4', array('doc_date' => '2026-06-01', 'expires_on' => '2026-05-01'));
+A('FS-refused-add', $r['code'] === 400 && $r['j']['code'] === 'doc_type' && ($r['j']['field'] ?? null) === 'doc_type' && $nm($r) === $ty && $r2['code'] === 400 && $r2['j']['code'] === 'doc_type' && ($r2['j']['field'] ?? null) === 'doc_date' && !isset($r2['j']['types'])
+    && ($r3['j']['field'] ?? null) === 'expires_on' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1, jf_brief($r) . jf_brief($r2) . jf_brief($r3));
+$r = jv_details('owner', $n1, array('doc_type' => 'Lease')); $r2 = jv_details('owner', $n1, sc_certdoc('soon')); $r3 = jv_details('owner', $n1, sc_certdoc('2026-06-01', array('expires_on' => '2026-02-30'))); $r4 = jv_details('owner', $n1, sc_certdoc('2026-06-01', array('retain_until' => 'soon')));
+A('FS-refused-details', $r['code'] === 400 && $r['j']['code'] === 'invalid' && ($r['j']['field'] ?? null) === 'doc_type' && $nm($r) === $ty && ($r2['j']['field'] ?? null) === 'doc_date' && ($r3['j']['field'] ?? null) === 'expires_on'
+    && $r4['code'] === 400 && $r4['j']['code'] === 'invalid' && ($r4['j']['field'] ?? null) === 'retain_until' && !$r['left_open'] && !$r4['left_open'] && sc_f($f1)[2] === '2026-06-01', jf_brief($r) . jf_brief($r2) . jf_brief($r3) . jf_brief($r4));
+$r = jv_version('kim', $n1, $OTHER, 't5.pdf', array('doc_date' => 'x')); $r2 = jv_version('kim', $n1, $OTHER, 't5.pdf', array('doc_date' => '2026-06-01', 'expires_on' => '2026-05-01'));
+A('FS-refused-version', $r['code'] === 400 && $r['j']['code'] === 'invalid' && ($r['j']['field'] ?? null) === 'doc_date' && ($r2['j']['field'] ?? null) === 'expires_on' && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES WHERE FILE_NAME = 't5.pdf'") === 0, jf_brief($r) . jf_brief($r2));
+$r = jv_details('kim', $n1, sc_certdoc('2026-06-01', array('retain_until' => 'forever')));
+A('FS-refused-not-hers', $r['code'] === 403 && $r['j']['code'] === 'rights' && kp_k($f1) === '2031-06-01' && !$r['left_open'], jf_brief($r));
+
+// ---- SC10: a file from before the store, moved into it: the report's keep period and its hold are its own too
+jf_reset(true); sc_save(array(), array('keep' => 5, 'keep_from' => 'added'));
+$n1 = jf_note(array('FILE' => $SMALL, 'ATTACH_NAME' => 'old.pdf', 'CREATED_AT' => '2026-03-01 08:00:00.000000')); $r0 = jf_hold(array('all' => 1, 'hold' => 1, 'reason' => 'case 7'));
+$DB->log = array(); $r = jf_files('files_move'); $o1 = sc_order($scMarks); $f1 = (int)jf_row('PENUMBRA_JOURNAL', $n1)['ATTACH_FILE_ID']; $f = jf_row('PENUMBRA_FILES', $f1);
+A('FS-moved-in', $r0['code'] === 200 && $r['code'] === 200 && $f && $f['RETAIN_UNTIL'] === '2031-03-01' && $f['HOLD_AT'] !== null && $f['HOLD_REASON'] === 'case 7' && $f['FILE_DATA'] === $SMALL && !$r['left_open'], jf_brief($r) . json_encode($f ? array($f['RETAIN_UNTIL'], $f['HOLD_AT']) : null));
+A('FS-moved-in-holds', strpos($o1, 'REPORT bytes settings keep') !== false, $o1);
+jf_hold(array('all' => 1, 'hold' => 0)); sc_save(array(), array('keep' => 9, 'keep_from' => 'added')); $k1 = kp_k($f1); jf_del($n1);
+$DB->x("UPDATE PENUMBRA_FILES SET DELETED_AT = '2026-10-01 08:00:00.000000' WHERE ID = ?", array($f1)); jf_job();
+A('FS-moved-in-kept', $k1 === '2035-03-01' && jf_row('PENUMBRA_FILES', $f1) !== null, $k1);
+
+// ---- SC11: after the file table was rebuilt from a backup, an old note can say the number of another note's file: not its own
+jf_reset(true); sc_save(array(sc_cert(), array('name' => 'Memo')));
+list($n1, $f1) = jf_stored(array('IS_PRIVATE' => 1, 'CREATED_BY' => 'lee'), $SMALL, null, array('FILE_NAME' => 'zqown.pdf', 'DOC_TYPE' => 'Cert', 'CATEGORY' => 'HR', 'DOC_DATE' => '2026-06-01', 'RETAIN_UNTIL' => '2031-06-01', 'CREATED_BY' => 'lee'));
+$n2 = jf_note(array('FILE' => $OTHER, 'ATTACH_NAME' => 'old.pdf', 'ATTACH_FILE_ID' => $f1)); $is = sc_f($f1);   // kim's, its own file gone
+$scMemo = array('doc_type' => 'Memo', 'doc_group' => '', 'doc_date' => '2026-06-02', 'expires_on' => '');
+$r = jv_details('kim', $n2, $scMemo); $r2 = jv_version('owner', $n2, jf_bytes(3000, 'scr9'), 'r9.pdf', array('expires_on' => '')); $r3 = jv_details('owner', $n2, $scMemo);
+A('FS-own-file', $r['code'] === 404 && $r2['code'] === 404 && $r3['code'] === 404 && $r['j']['code'] === 'gone' && $r2['j']['code'] === 'gone' && sc_f($f1) === $is && jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES WHERE OWNER_KIND <> ?', array('file_settings')) === 1
+    && !$r['audit'] && !$r2['audit'] && !preg_match('/zqown|Cert/', json_encode(array($r['j'], $r2['j'], $r3['j']))), jf_brief($r) . jf_brief($r2) . jf_brief($r3));
+$k = function_exists('journalNotesKeep') ? array_column(journalNotesKeep(100, array(array('ID' => $n1, 'ATTACH_NAME' => 'a'), array('ID' => $n2, 'ATTACH_NAME' => 'b'))), 'ATTACH_KEEP', 'ID') : null; $DB->endRequest();
+A('FS-own-file-keep', $k === array($n1 => '2031-06-01'), json_encode($k));
+$r = jv_details('lee', $n1, $scMemo); $c1 = sc_f($f1);   // the file's own note, and one from before the checksums
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_SHA256 = NULL, IS_PRIVATE = 0 WHERE ID = ?', array($n1)); $r2 = jv_details('lee', $n1, sc_certdoc('2026-06-01'));
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_SHA256 = UPPER(?) WHERE ID = ?', array(hash('sha256', $SMALL), $n1)); $r3 = jv_version('lee', $n1, $OTHER, 'r10.pdf', array('expires_on' => ''));
+A('FS-own-file-still', $r['code'] === 200 && $c1[0] === 'Memo' && $r2['code'] === 200 && sc_f($f1)[0] === 'Cert' && $r3['code'] === 200 && $r3['j']['version_no'] === 2, jf_brief($r) . jf_brief($r2) . jf_brief($r3));
+
+// ============================================================================================ SE: small ones (fsweep)
+jf_reset(true);
+$r = jv_settings('owner', array('rev' => '', 'types' => array(array('name' => '0', 'group' => 'Form'), array('name' => 'Lease', 'months' => 600))));
+$r = jf_run('add', 'kim', jf_upload($SMALL, 'z.pdf', array('doc_type' => '0', 'doc_group' => 'Form')));
+list($n, $f) = jv_lastfile();
+A('FS-type-zero', $r['j'] && $r['j']['status'] === 'success' && $f && $f['DOC_TYPE'] === '0' && $f['CATEGORY'] === 'Form', jf_brief($r) . json_encode($f ? array($f['DOC_TYPE'], $f['CATEGORY']) : null));
+$r = $n ? jv_details('kim', (int)$n['ID'], array('doc_type' => '0', 'doc_group' => 'Form', 'doc_date' => '2026-01-02')) : array('code' => 0, 'j' => null, 'thrown' => null, 'out' => '', 'warn' => array());
+list($n, $f) = jv_lastfile();
+A('FS-type-zero-details', $r['code'] === 200 && $f && $f['DOC_TYPE'] === '0' && $f['DOC_DATE'] === '2026-01-02', jf_brief($r));
+$nn = jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL');
+$r = jf_run('add', 'kim', jf_upload($SMALL, 'y.pdf', array('doc_type' => 'Lease', 'doc_date' => '2062-05-01')));
+A('FS-expiry-past-2100', $r['code'] === 400 && $r['j']['code'] === 'doc_type' && $r['j']['field'] === 'expires_on' && strpos($r['j']['message'], 'would expire after 2100') !== false
+    && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === $nn, jf_brief($r));
+$r = jf_run('add', 'kim', jf_upload($SMALL, 'y.pdf', array('doc_type' => 'Lease', 'doc_date' => '2050-12-31')));
+list($n, $f) = jv_lastfile();
+A('FS-expiry-last-day', $r['j'] && $r['j']['status'] === 'success' && $f && $f['EXPIRES_ON'] === '2100-12-31', jf_brief($r) . json_encode($f ? $f['EXPIRES_ON'] : null));
+$r = jf_run('add', 'kim', jf_upload($SMALL, 'y.pdf', array('doc_type' => 'Lease', 'doc_date' => '2062-05-01', 'expires_on' => '')));
+A('FS-expiry-past-2100-none', $r['j'] && $r['j']['status'] === 'success', jf_brief($r));
+// a number an old note still says, now another note's file (a private one): not this note's to show or to change
+jf_reset(true);
+list($nOld, $fOld) = jf_stored(array('NOTE_TEXT' => 'open to all', 'CREATED_BY' => 'lee'), jf_bytes(3000, 'se old'));
+$DB->x('DELETE FROM PENUMBRA_FILES WHERE ID = ?', array($fOld));
+list($nPv, $fPv) = jf_stored(array('NOTE_TEXT' => 'x', 'IS_PRIVATE' => 1, 'CREATED_BY' => 'zed'), $OTHER);
+$DB->x("UPDATE PENUMBRA_FILES SET ID = ?, CREATED_BY = 'zed', DOC_TYPE = 'Offer letter', RETAIN_UNTIL = '2031-05-01' WHERE ID = ?", array($fOld, $fPv));
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_FILE_ID = ? WHERE ID = ?', array($fOld, $nPv));
+$d = jv_details('lee', $nOld, array('doc_type' => '', 'doc_date' => '2026-01-01')); $v = jv_version('lee', $nOld, $SMALL, 'new.pdf');
+$row = jf_row('PENUMBRA_FILES', $fOld); $z = jv_details('zed', $nPv, array('doc_type' => '', 'doc_date' => '2026-01-01')); $row2 = jf_row('PENUMBRA_FILES', $fOld);
+A('FS-own-details', $d['code'] === 404 && ($d['j']['code'] ?? '') === 'gone' && $v['code'] === 404 && $row && $row['DOC_TYPE'] === 'Offer letter' && $row['DOC_DATE'] === null
+    && $z['code'] === 200 && $row2['DOC_DATE'] === '2026-01-01' && jf_n("SELECT COUNT(*) FROM PENUMBRA_FILES") === 1, jf_brief($d) . jf_brief($v) . jf_brief($z));
+$h = jf_run('file_history', 'owner', array('get' => array('report_id' => 'jj', 'note_id' => (string)$nOld), 'method' => 'GET'));
+A('FS-own-history', $h['code'] === 200 && $h['j'] && $h['j']['file']['file_id'] === null && strpos($h['out'], 'zed') === false && count($h['j']['events']) === 1, jf_brief($h));
+$code = jf_lift($MJ, 'function journalNotesKeep(', true); if ($code !== '' && !function_exists('journalNotesKeep')) eval($code);
+$kl = journalNotesKeep(100, journalFileNotesVisible(100, 'lee')); $kz = journalNotesKeep(100, journalFileNotesVisible(100, 'zed')); $ks = array();
+foreach ($kz as $x) $ks[(int)$x['ID']] = isset($x['ATTACH_KEEP']) ? $x['ATTACH_KEEP'] : null;
+ksort($ks);
+A('FS-own-keep-date', count($kl) === 1 && !isset($kl[0]['ATTACH_KEEP']) && $ks === array($nOld => null, $nPv => '2031-05-01'), json_encode($ks) . count($kl));
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_SHA256 = NULL WHERE ID = ?', array($nPv)); $z = jv_details('zed', $nPv, array('doc_type' => '', 'doc_date' => '2026-01-02'));
+A('FS-own-no-checksum', $z['code'] === 200 && jf_row('PENUMBRA_FILES', $fOld)['DOC_DATE'] === '2026-01-02', jf_brief($z));   // a note from before checksums is taken at its word
+$ks = array(); foreach (journalNotesKeep(100, journalFileNotesVisible(100, 'zed')) as $x) if (isset($x['ATTACH_KEEP'])) $ks[(int)$x['ID']] = $x['ATTACH_KEEP'];
+A('FS-own-no-checksum-keep', $ks === array($nPv => '2031-05-01'), json_encode($ks));
+$DB->x('UPDATE PENUMBRA_JOURNAL SET ATTACH_SHA256 = ? WHERE ID = ?', array(strtoupper(hash('sha256', $OTHER)), $nPv)); $z = jv_details('zed', $nPv, array('doc_type' => '', 'doc_date' => '2026-01-03'));
+A('FS-own-capitals', $z['code'] === 200 && jf_row('PENUMBRA_FILES', $fOld)['DOC_DATE'] === '2026-01-03', jf_brief($z));
+$got = array();
+foreach (array(array('trail.pdf.', 'application/pdf'), array('trail.pdf . ', 'application/pdf'), array('Consent v1.2', 'application/pdf'), array('Protocol 24.113', 'application/pdf'), array('24.113.pdf', 'application/pdf'),
+    array('x.bat', 'text/plain'), array('photo.jpeg.', 'image/jpeg'), array('...', 'application/pdf'), array('scan.7z', 'application/pdf'), array('notes.TXT', 'text/plain')) as $x) $got[] = journalAttachCanonicalName($x[0], $x[1]);
+A('FS-name-endings', $got === array('trail.pdf', 'trail.pdf', 'Consent v1.2.pdf', 'Protocol 24.113.pdf', '24.113.pdf', 'x.txt', 'photo.jpeg', 'attachment.pdf', 'scan.pdf', 'notes.TXT'), json_encode($got));
+// a name that ends in a dot is judged by the ending it is kept with: a macro document was kept as a .docx, and a letter refused
+$bad = array(); $zipE = "PK\x03\x04" . str_repeat("\x14\x00\x06\x00word/x.xml", 40);
+foreach (array('x.docm.', 'x.docm . ', 'Budget.xlsm..', 'Form.dotx.') as $nm) { $t = sd_take($zipE, $nm, 'application/zip'); if ($t[0] !== '' || strpos((string)$t[1], '), which the journal does not take. Save it as .') === false) $bad[] = json_encode($nm) . ' ' . json_encode($t); }
+foreach (array(array('letter.docx.', 'application/zip', $sdMimeE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', $zipE), array('notes.log.', 'text/x-php', 'text/plain', 'plain words'),
+    array('..', 'application/zip', '', $zipE), array('letter.docx.x', 'application/zip', '', $zipE)) as $x) { $t = sd_take($x[3], $x[0], $x[1]); if ($t[0] !== $x[2]) $bad[] = json_encode($x[0]) . ' ' . json_encode($t); }
+A('FS-name-end-dot', !$bad, implode(' | ', $bad));
+// saved while the report's row could not be had, its type kept longer in that moment (the other save written straight in: the bench has one connection):
+// the date is worked out once more, and is a rule's still - the next change moves it
+$SB_LOCK = 'FROM PENUMBRA_REPORTS WHERE ID = :lrid FOR UPDATE'; $seCert = function ($years) { return array('rev' => sc_rev(), 'types' => array(array('name' => 'Cert', 'keep' => $years))); };
+$seLate = function () { global $DB; return $DB->one("SELECT * FROM PENUMBRA_FILES WHERE FILE_NAME = 'Late.pdf'"); };
+$seLateAdd = function ($years, $then, $hand = '') use (&$no, $SB_LOCK, $seCert, $seLate) {   // the type kept $years, then $then by a save the add does not wait for; $hand: a date set by hand as the second look has the row
+    global $DB; jf_reset(true); jv_settings('owner', $seCert($years)); $no = 0; $DB->fail = function ($sql) use (&$no, $SB_LOCK) { return strpos($sql, $SB_LOCK) !== false && $no++ === 0; };
+    $set = str_replace("'", "''", json_encode(array('v' => 1, 'types' => array(array('name' => 'Cert') + ($then === null ? array() : array('keep' => $then))), 'notify' => array(), 'by' => 'owner', 'at' => '2026-12-23 09:00')));
+    $DB->after = function ($sql, $db) use (&$no, $SB_LOCK, $set, $hand) {
+        if (stripos($sql, 'INSERT INTO PENUMBRA_JOURNAL') !== false) $db->db->exec("UPDATE PENUMBRA_FILES SET KEYWORDS = '$set', SOURCE_REF = 'late' WHERE OWNER_KIND = 'file_settings'");
+        if ($hand !== '' && $no === 2 && strpos($sql, $SB_LOCK) !== false) $db->db->exec("UPDATE PENUMBRA_FILES SET RETAIN_UNTIL = '$hand' WHERE OWNER_KIND = 'note'");
+    };
+    $t = jf_run('add', 'kim', jf_upload(jf_bytes(3000, 'sel'), 'Late.pdf', array('doc_type' => 'Cert'))); $DB->fail = $DB->after = null; return array($t, $seLate());
+};
+$no = 0; list($t, $x) = $seLateAdd(5, 10); $y0 = (int)substr((string)$x['CREATED_AT'], 0, 4);
+$r = jv_settings('owner', $seCert(12)); $y = $seLate();
+A('FS-late-keep', $no === 2 && $t['j']['status'] === 'success' && !$t['left_open'] && substr($x['RETAIN_UNTIL'], 0, 4) === (string)($y0 + 10)
+    && $r['code'] === 200 && (int)$r['j']['moved'] === 1 && substr($y['RETAIN_UNTIL'], 0, 4) === (string)($y0 + 12), jf_brief($t) . json_encode(array($no, $x['RETAIN_UNTIL'], $y['RETAIN_UNTIL'], $r['j']['moved'] ?? null)));
+$bad = array();   // the first period of a type, a period taken off, and a date set by hand meanwhile, which stays
+foreach (array('first' => array(null, 10, '', (string)($y0 + 10)), 'none now' => array(5, null, '', ''), 'by hand' => array(5, 10, '2050-01-01', '2050')) as $w => $q) {
+    list($t, $x) = $seLateAdd($q[0], $q[1], $q[2]);
+    if ($no !== 2 || $t['j']['status'] !== 'success' || $t['left_open'] || substr((string)$x['RETAIN_UNTIL'], 0, 4) !== $q[3]) $bad[] = $w . ': ' . json_encode(array($no, $x['RETAIN_UNTIL'])) . jf_brief($t);
+}
+A('FS-late-keep-as-a-save', !$bad, implode(' | ', $bad));
+
+// a restore and a clear of the whole journal at the same moment: one waits for the other, and no cleared words come back
+$seKept = function ($hold) { return function () use ($hold) { global $DB; jf_reset(true); jf_note(array('NOTE_TEXT' => 'another', 'CREATED_BY' => 'lee'));
+    list($n, $f1) = jf_stored(array('NOTE_TEXT' => 'cleared words', 'CREATED_BY' => 'kim'), jf_bytes(300, 'c1'), null, array('CREATED_BY' => 'kim'));
+    $f = (int)jv_version('kim', $n, jf_bytes(310, 'c2'), 'two.pdf')['j']['file_id']; jf_del($n, 'kim');
+    if ($hold) $DB->x("UPDATE PENUMBRA_FILES SET HOLD_AT = '2026-12-18 08:00:00.000000', HOLD_BY = 'adm', HOLD_REASON = 'case' WHERE ID IN (?, ?)", array($f, $f1));
+    return array($n, $f, $f1, $hold); }; };
+$seBad = function ($r, $o, $x) { $in = count(array_filter(array(jf_row('PENUMBRA_FILES', $x[1]), jf_row('PENUMBRA_FILES', $x[2]))));
+    return jf_n("SELECT COUNT(*) FROM PENUMBRA_JOURNAL WHERE NOTE_TEXT = 'cleared words'") ? 'the words are back' : ($in !== ($x[3] ? 2 : 0) ? $in . ' of its files there' : ''); };
+$seWipe = function ($x) { return sa_wipe(); }; $seRest = function ($x) { return jf_rs($x[1], 'kim'); }; $say = array(); $ran = array();
+foreach (array(false, true) as $h) { foreach (array(array($seRest, $seWipe), array($seWipe, $seRest)) as $w) { list($k, $s) = sa_everywhere($seKept($h), $w[0], $w[1], $seBad, 'PENUMBRA_REPORTS'); $ran[] = $k; $say = array_merge($say, $s); } }
+A('FS-restore-or-clear', min($ran) >= 4 && !$say, json_encode($ran) . ' ' . implode(' | ', array_slice($say, 0, 3)));
+// ...what a restore finds once it has the row: its thread made private, or a clear that left a held file without its note
+$x = call_user_func($seKept(true)); $r = sa_race('COUNT(*) AS CNT FROM PENUMBRA_JOURNAL', function () { return sa_wipe(); }, function () use ($x) { return jf_rs($x[1], 'adm', true); }, 1, 'PENUMBRA_REPORTS');
+$x = call_user_func($seKept(true)); $r2 = sa_race('COUNT(*) AS CNT FROM PENUMBRA_JOURNAL', function () { return sa_wipe(); }, function () use ($x) { return jf_rs($x[1], 'kim'); }, 1, 'PENUMBRA_REPORTS');
+A('FS-restore-after-clear-says', $r['code'] === 409 && $r['j']['code'] === 'no_restore' && strpos($r['j']['message'], 'Its note was not kept') === 0 && $r2['code'] === 404 && $r2['j']['code'] === 'gone' && !$r['left_open'] && !$r2['left_open'], sa_msg($r) . ' | ' . sa_msg($r2));
+$x = call_user_func($seKept(false)); $r = sa_race('COUNT(*) AS CNT FROM PENUMBRA_JOURNAL', function () use ($x) { jf_rs($x[1], 'kim'); $GLOBALS['DB']->x("UPDATE PENUMBRA_JOURNAL SET NOTE_TEXT = 'edited since' WHERE ID = ?", array($x[0])); return jf_del($x[0], 'kim'); },
+    function () use ($x) { return jf_rs($x[1], 'kim'); }, 1, 'PENUMBRA_REPORTS'); $n = jf_row('PENUMBRA_JOURNAL', $x[0]);
+A('FS-restore-newest-copy', sa_ok($r) && sa_ok($GLOBALS['SA_OTHER']) && $n && $n['NOTE_TEXT'] === 'edited since', sa_msg($r) . json_encode($n ? $n['NOTE_TEXT'] : null));   // restored, edited and deleted again in that moment
 
 // ---- what PHP said along the way (not counted: read it)
 foreach ($WARN as $w) $ALLWARN[$w] = true;

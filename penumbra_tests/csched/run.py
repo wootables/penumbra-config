@@ -16,6 +16,7 @@
 # Writes nothing to the webroot (mutants run on copies in %TEMP%).
 # =============================================================================
 import os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -285,7 +286,7 @@ def run_test(paths, styles_only=False):
 EXTRACT = os.path.join(os.path.dirname(HERE), 'pivotparity', 'extract_mirror.php')
 if not os.path.exists(EXTRACT): EXTRACT = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\pivotparity\extract_mirror.php'   # (a kit's copy of the suite)
 def run_pvtiles(paths, styles_only=False):
-    d = tempfile.mkdtemp(prefix='pnb_pvt_')
+    d = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_pvt_'))
     try:
         os.makedirs(os.path.join(d, 'log'), exist_ok=True)   # the mirror's log_scheduler writes beside itself
         # (2026-11-29) themesync 64a9474 (2026-11-27): penumbra_main_css_theme_vars() reads dirname(__FILE__)/css/main.css, which
@@ -311,7 +312,7 @@ def run_pvtiles(paths, styles_only=False):
         if not res: res.append(('F-pvrun', False, ((out.stdout or '') + (out.stderr or ''))[-600:]))
         return res + styles
     finally:
-        shutil.rmtree(d, ignore_errors=True)
+        pnbserve.end(d)
 
 def mutated(name):
     d = tempfile.mkdtemp(prefix='pnb_csched_')

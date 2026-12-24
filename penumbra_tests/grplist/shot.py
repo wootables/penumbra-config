@@ -2,6 +2,7 @@
 #   py -3 shot.py --stage DIR --out OUTDIR [scn ...]      default scenarios: boot wide nested
 import base64, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.argv = sys.argv[:1] + [a for a in sys.argv[1:]]
@@ -29,7 +30,7 @@ j = src.rfind('});'); src = src[:j] + '})();' + src[j + 3:]
 hl = '    function hideLoading() {\r\n'
 src = src.replace(hl, hl + '        window.__HC_HIDES = (window.__HC_HIDES || 0) + 1;\r\n')
 
-stage = tempfile.mkdtemp(prefix='pnb_glshot_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_glshot_'))
 os.makedirs(os.path.join(stage, 'js'))
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 shutil.copyfile(os.path.join(APP, 'css', 'main.css'), os.path.join(stage, 'main.css'))
@@ -40,7 +41,7 @@ shutil.copyfile(os.path.join(stage_dir, 'css', 'penumbra_grouplist.css'), os.pat
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--disable-extensions',
                          '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900', '--hide-scrollbars=false',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -63,7 +64,7 @@ try:
                 if r.get('id') == mid: return r.get('result', {})
         call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Emulation.setDeviceMetricsOverride', {'width': 1500, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?scn=%s' % (hp, scn)})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?scn=%s' % (hp, scn))
         t0 = time.time()
         while time.time() - t0 < 120:
             time.sleep(0.3)
@@ -78,4 +79,4 @@ try:
         print('saved', p)
         ws.close()
 finally:
-    edge.kill(); srv.kill(); time.sleep(1); shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)

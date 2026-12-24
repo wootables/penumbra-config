@@ -4,7 +4,6 @@ report's tags as they were. Called by run.py."""
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 
@@ -41,7 +40,7 @@ def sheets(app, page, theme_css):
 
 
 def run(app):
-    rows, work = [], tempfile.mkdtemp(prefix='pnb_people_look_')
+    rows, work = [], runjs.pnbserve.watch(tempfile.mkdtemp(prefix='pnb_people_look_'))
     try:
         pp = os.path.join(work, 't.php')
         with open(pp, 'w', encoding='utf-8') as f:
@@ -101,4 +100,4 @@ def run(app):
             rows.append(('%s has one look in all %d places, theme by theme (%s)' % (what, len(some), '; '.join(sorted(some))), len(some) == 6 and not bad, bad[:8] or len(some)))
         return rows
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        runjs.pnbserve.end(work)       # its browser is gone, and the folder

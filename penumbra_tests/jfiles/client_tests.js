@@ -161,7 +161,7 @@ function runFiles() {
         return setFilter('QUARTERLY');
     }).then(function () {
         ok('C-text-case', names().join('|') === 'Beta.csv', names().join('|'));
-        ok('C-one-shown', $('#jfZipBtn').text() === 'Download the 1 shown (.zip)', $('#jfZipBtn').text());
+        ok('C-one-shown', $('#jfZipBtn').text() === 'Download the one shown (.zip)', $('#jfZipBtn').text());
         return setFilter('zzz');
     }).then(function () {
         ok('C-none', $('#jfLiveList .jf-empty').text() === 'No files match “zzz”.' && $('#jfZipBtn').prop('disabled'), $('#jfLiveList').text() + ' / ' + $('#jfZipBtn').text());
@@ -459,6 +459,7 @@ function runPagesAndTab() {
     return until(function () { return /Added by/.test($('#jfDelWrap .jf-item[data-file-id="201"] .jf-hist').text()); }).then(function (seen) {
         ok('T-del-hist', seen && /file_id=201$/.test(T.ajax[0]), T.ajax.join(' '));
         T.ajax = [];
+        _filesData = $.extend({}, _filesData);   // (2026-12-23, fsweep) another answer: the same one drawn again asks for nothing (FS-hist-once)
         paint();   // Deleted files drawn again: its open history with it
         return until(function () { return T.ajax.length === 1 && /Added by/.test($('#jfDelWrap .jf-item[data-file-id="201"] .jf-hist').text()); });
     }).then(function (seen) {
@@ -469,6 +470,194 @@ function runPagesAndTab() {
         _filesInfo = null;
         paint();
         ok('T-no-store', $('#jfDelWrap').html() === '' && $('#jfHoldWrap').html() === '' && $('#jfHoldTop').html() === '');
+    });
+}
+// ---- FS (2026-12-23, fsweep): what the journal file storage sweep found on this tab
+// a zip with its CRC-32s, as the server makes it: files = [[name, bytes]...]; spoil: a byte changed on the way
+function crcOf(b) { var c = -1, i, k; for (i = 0; i < b.length; i++) { c ^= b[i]; for (k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return (c ^ -1) >>> 0; }
+function fsZip(files, spoil) {
+    var ents = [{ name: '_index.csv', data: enc.encode('File,Note\r\n') }].concat(files.map(function (f) { return { name: f[0], data: f[1] }; }));
+    var z = mkzip(ents), dv = new DataView(z.buffer), off = 0, cd = dv.getUint32(z.length - 6, true), ends = [];
+    ents.forEach(function (e, i) {
+        dv.setUint32(off + 14, crcOf(e.data), true); dv.setUint32(cd + 16, crcOf(e.data), true);
+        cd += 46 + enc.encode(e.name).length;
+        off += 30 + enc.encode(e.name).length + e.data.length;
+        if (spoil === i) z[off - 1] ^= 1;
+        ends.push(off);
+    });
+    return { z: z, ends: ends };   // ends[i]: where entry i stops
+}
+function fsStream(chunks, err) { return new ReadableStream({ pull: function (c) { if (chunks.length) c.enqueue(chunks.shift()); else if (err) c.error(err); else c.close(); } }); }
+function fsZipSays(reply) { T.reply = reply; T.saves = []; T.loads = 0; $('#jfZipBtn').trigger('click'); return until(function () { return !_fl.busy; }).then(function () { return wait(5); }).then(zipText); }
+function runFsweep() {
+    var was$ = $.ajax, asked = [], answer = null;   // answer(q): {ok} or {fail, st, json}, given at once
+    $.ajax = function (o) {
+        var d = $.Deferred(), r;
+        asked.push(o); r = answer ? answer(o) : { ok: { status: 'success' } };
+        if (r.fail !== undefined) d.reject({ status: r.fail, statusText: r.st || 'error', responseJSON: r.json, responseText: JSON.stringify(r.json || {}) }, r.st || 'error'); else if (!r.wait) d.resolve(r.ok);
+        return d.promise();
+    };
+    notesCache = baseNotes(); installedState = true; _filesInfo = info(); _filesInfo.held = {}; _filesData = null; _fl = flFresh();
+    var gone = { status: 'success', ready: true, kept_days: 30, can_hold: false, data: [] };
+    var N = 'one.pdf|two.pdf|three.pdf'.split('|');
+    return shaAll(notesCache).then(function () {
+        paint();
+        // ---- a zip whose files are not the ones listed any more, or did not come whole
+        notesCache = notesCache.slice(0, 3); notesCache.forEach(function (n, i) { n.ATTACH_NAME = N[i]; });
+        paint();   // newest first: 3, 2, 1
+        T.fetches = [];
+        return fsZipSays(null);
+    }).then(function (t) {
+        ok('FS-zip-file-ids', JSON.stringify(T.fetches[0].note_ids) === '[3,2,1]' && JSON.stringify(T.fetches[0].file_ids) === '[103,102,101]' && T.saves.length === 1, JSON.stringify(T.fetches[0]));
+        return fsZipSays(function () { return Promise.resolve(zipResponse(fsZip([[N[2], DATA['3']], [N[1], new Uint8Array(700)], [N[0], DATA['1']]]).z)); });
+    }).then(function (t) {
+        ok('FS-zip-new-version', /^The zip was not saved: “two\.pdf” has a new version since this list was read\./.test(t) && !/damaged/.test(t) && $('#jfZipLine').attr('data-kind') === 'warn' && !T.saves.length && T.loads === 1 && _fl.plan === null, t + ' loads=' + T.loads);
+        var same = DATA['2'].slice(); same[9] ^= 255;
+        return fsZipSays(function () { return Promise.resolve(zipResponse(fsZip([[N[2], DATA['3']], [N[1], same], [N[0], DATA['1']]]).z)); });
+    }).then(function (t) {
+        ok('FS-zip-new-version-same-size', /“two\.pdf” has a new version/.test(t) && !T.saves.length && T.loads === 1, t + ' loads=' + T.loads);
+        return fsZipSays(function () { return Promise.resolve(zipResponse(fsZip([[N[2], DATA['3']], [N[1], DATA['2']], [N[0], DATA['1']]], 2).z)); });
+    }).then(function (t) {
+        ok('FS-zip-damaged', /damaged: “two\.pdf” does not match its SHA-256 checksum/.test(t) && !/new version/.test(t) && $('#jfZipLine').attr('data-kind') === 'error' && !T.saves.length && T.loads === 1, t + ' loads=' + T.loads);
+        // the server ends a zip behind the last file that read right: the next one is named
+        var f = fsZip([[N[2], DATA['3']], [N[1], DATA['2']], [N[0], DATA['1']]]);
+        return fsZipSays(function () { return Promise.resolve(zipResponse(f.z.slice(0, f.ends[1]), f.z.length)); }).then(function (t1) {
+            ok('FS-zip-stop-names-the-file', /stopped short \([^)]+ of [^)]+\) at “two\.pdf”/.test(t1) && /not even the files before it/.test(t1) && /download them without it/.test(t1) && !T.saves.length, t1);
+            return fsZipSays(function () { return Promise.resolve(zipResponse(f.z.slice(0, f.ends[0]), f.z.length)); });
+        }).then(function (t2) {
+            ok('FS-zip-stop-at-the-first', /at “three\.pdf”/.test(t2), t2);
+            return fsZipSays(function () { return Promise.resolve(new Response(fsStream([f.z.slice(0, 500), f.z.slice(500, f.ends[2])], new TypeError('network error')), { status: 200, headers: { 'Content-Type': 'application/zip', 'X-Penumbra-Zip-Bytes': String(f.z.length) } })); });
+        }).then(function (t3) {
+            ok('FS-zip-stop-as-the-browser-tells-it', /stopped short/.test(t3) && /at “one\.pdf”/.test(t3), t3);
+            return fsZipSays(function () { return Promise.resolve(zipResponse(f.z.slice(0, f.ends[1] + 100), f.z.length)); });
+        }).then(function (t4) {
+            ok('FS-zip-stop-inside-a-file', /stopped short \([^)]+\): a file did not read right on the server, or the connection dropped\./.test(t4) && !/“/.test(t4), t4);
+        });
+    }).then(function () {
+        return fsZipSays(function () { return Promise.resolve(new Response(JSON.stringify({ status: 'error', message: '“Network fetch plan.docx” could not be read.' }), { status: 500, headers: { 'Content-Type': 'application/json' } })); });
+    }).then(function (t) {
+        ok('FS-zip-words-by-the-kind-of-error', t === '“Network fetch plan.docx” could not be read.', t);
+        _fl.q = 'two.pdf'; paint();
+        ok('FS-zip-one-shown', $('#jfZipBtn').text() === 'Download the one shown (.zip)', $('#jfZipBtn').text());
+        // a zip of that one file which stops short: no words of other files
+        var f = fsZip([[N[1], DATA['2']]]);
+        return fsZipSays(function () { return Promise.resolve(zipResponse(f.z.slice(0, f.ends[0]), f.z.length)); }).then(function (t1) {
+            ok('FS-zip-stop-of-one-file', / at “two\.pdf”: most likely that file did not read right on the server\. It was not saved\. Try again; if it stops there again, tell the Penumbra team\.$/.test(t1), t1);
+            return fsZipSays(function () { return Promise.resolve(zipResponse(f.z.slice(0, f.ends[0] + 100), f.z.length)); });
+        });
+    }).then(function (t) {
+        ok('FS-zip-stop-inside-one-file', /: the file did not read right on the server, or the connection dropped\. Nothing was saved\. Try again; if it stops again, download the file by its name in the list\.$/.test(t), t);
+        _fl.q = '';
+        // ---- the parts of a zip: kept while the files to download stay the same, said when they do not
+        _filesInfo.zip.max_files = 1; paint();
+        return fsZipSays(null);
+    }).then(function (t) {
+        $('#jfSort').val('name').trigger('change');
+        ok('FS-parts-kept-over-a-sort', !!_fl.plan && _fl.plan.next === 1 && $('#jfZipBtn').text() === 'Download part 2 of 3' && /Download part 2 of 3 next/.test(zipText()), $('#jfZipBtn').text() + ' / ' + zipText());
+        paint();
+        ok('FS-parts-kept-over-a-redraw', $('#jfZipBtn').text() === 'Download part 2 of 3', $('#jfZipBtn').text());
+        T.reply = function (b, opts) { return new Promise(function (res, rej) { opts.signal.addEventListener('abort', function () { rej(new DOMException('aborted', 'AbortError')); }); }); };
+        $('#jfZipBtn').trigger('click');
+        return wait(20).then(function () { $('#jfZipLine .jf-zip-cancel').trigger('click'); return until(function () { return !_fl.busy; }); });
+    }).then(function () {
+        var f = fsZip([[N[1], DATA['2']]]), said = [zipText(), $('#jfZipBtn').text()];
+        return fsZipSays(function () { return Promise.resolve(zipResponse(f.z.slice(0, f.ends[0]), f.z.length)); }).then(function (t) {
+            ok('FS-zip-stop-of-a-part-of-one-file', / at “two\.pdf”: .* It was not saved\. Try again; if it stops there again, tick the other files and download them without it, and tell the Penumbra team\.$/.test(t), t);
+            return said;
+        });
+    }).then(function (was) {
+        ok('FS-part-cancelled', was[0] === 'Download of part 2 of 3 cancelled: that part was not saved.' && was[1] === 'Download part 2 of 3', was.join(' / '));
+        item(1).find('.jf-pick').prop('checked', true).trigger('change');
+        ok('FS-parts-start-again-said', _fl.plan === null && zipText() === 'Part 1 of 3 was saved. The files to download have changed, so the parts start again.' && $('#jfZipLine .jf-zip-drop').length === 0, zipText());
+        $('.jf-sel-clear').trigger('click'); _filesInfo.zip.max_files = 500; $('#jfSort').val('new').trigger('change'); paint();
+        // ---- the hold form keeps what is typed, and the caret, while the list is drawn again; a refusal keeps it too
+        item(2).find('.jf-file-hold').trigger('click');
+        var el = item(2).find('.jf-file-reason')[0];
+        el.value = 'Audit "A" <2026>'; el.dispatchEvent(new Event('input', { bubbles: true })); el.focus(); el.setSelectionRange(2, 5);
+        paint();
+        var now = item(2).find('.jf-file-reason')[0];
+        ok('FS-hold-text-kept', now && now !== el && now.value === 'Audit "A" <2026>' && document.activeElement === now && now.selectionStart === 2 && now.selectionEnd === 5, now ? now.value + ' ' + now.selectionStart + ' ' + (document.activeElement === now) : 'the form is gone');
+        ok('FS-hold-text-one-form', $('#jfLiveList .jf-file-holdform').length === 1 && item(2).find('.jf-file-hold').length === 1, $('#jfLiveList .jf-file-holdform').length);
+        T.loads = 0; T.statuses = [];
+        answer = function () { return { fail: 409, json: { status: 'error', code: 'changed', message: 'x' } }; };
+        item(2).find('.jf-file-hold-go').trigger('click');
+        paint();
+        ok('FS-hold-refused-text-kept', T.loads === 1 && item(2).find('.jf-file-reason').val() === 'Audit "A" <2026>' && !item(2).find('.jf-file-hold-go').prop('disabled'), 'loads=' + T.loads + ' ' + item(2).find('.jf-file-reason').val());
+        answer = null;
+        item(2).find('.jf-file-hold-go').trigger('click');
+        var last = (asked[asked.length - 1] || {}).data || '{}';
+        ok('FS-hold-sent', JSON.parse(last).reason === 'Audit "A" <2026>' && Object.keys(_fl.holds || {}).length === 0, last);
+        paint();
+        ok('FS-hold-form-gone-after', $('#jfLiveList .jf-file-holdform').length === 0);
+        // ---- the hold box: a file in a private thread nobody here can see; none yet; releasing one file under the report's hold
+        _filesInfo.hold = { report: { at: '2026-12-19 08:00:00', by: 'me', reason: 'r' }, files: 4, held: 4, deleted: 0, unseen: 1 }; paint();
+        ok('FS-holdbox-unseen', /All 4 files are on hold, 1 of them in a private thread you cannot see/.test($('#jfHoldTop .jf-counts').text()), $('#jfHoldTop .jf-counts').text());
+        _filesInfo.hold.unseen = 2; paint();
+        ok('FS-holdbox-unseen-more', /, 2 of them in private threads you cannot see/.test($('#jfHoldTop .jf-counts').text()), $('#jfHoldTop .jf-counts').text());
+        _filesInfo.hold.unseen = 0; paint();
+        ok('FS-holdbox-none-unseen', /All 4 files are on hold/.test($('#jfHoldTop .jf-counts').text()) && !/private/.test($('#jfHoldTop .jf-counts').text()), $('#jfHoldTop .jf-counts').text());
+        _filesInfo.hold = { report: { at: '2026-12-19 08:00:00', by: 'me', reason: 'r' }, files: 0, held: 0, deleted: 0, unseen: 0 }; paint();
+        ok('FS-holdbox-no-files', /^No files yet: files added are held/.test($('#jfHoldTop .jf-counts').text()), $('#jfHoldTop .jf-counts').text());
+        _filesInfo.hold = { report: null, files: 3, held: 1, deleted: 0 }; _filesInfo.held = { '101': { at: '2026-12-19 11:00:00', by: 'me', reason: 'audit' } }; paint();
+        var q = [], wc = window.confirm; window.confirm = function (x) { q.push(x); return false; };
+        item(1).find('.jf-file-release').trigger('click');
+        _filesInfo.hold.report = { at: '2026-12-19 08:00:00', by: 'me', reason: 'r' };
+        item(1).find('.jf-file-release').trigger('click');
+        window.confirm = wc;
+        ok('FS-release-under-a-report-hold', q.length === 2 && !/report's own hold/.test(q[0]) && / The report's own hold stays on, so this file stays held\.$/.test(q[1]), q.join(' | '));
+        // ---- Deleted files: how many more are kept, the earlier versions of one, no answer
+        _filesInfo.hold = null; _filesInfo.held = {}; _filesInfo.deleted = 302;
+        var kept = function (id, o) { return $.extend({ file_id: id, name: 'old' + id + '.txt', size: 10, can_download: true, can_restore: true, deleted_by: 'kim', deleted_at: '2026-12-18 10:00:00', kept_until: '2027-01-17' }, o || {}); };
+        _filesData = $.extend({}, gone, { data: [kept(201, { version_no: 3, vs: [{ id: 72, v: 2, name: 'v2 <a>.txt', size: 20, at: '2026-12-10 09:00:00', by: 'kim' }, { id: 71, v: 1, name: 'v1.txt', size: 10, at: '2026-12-09 09:00:00', by: 'kim' }] }), kept(202)], more: 300 });
+        paint();
+        ok('FS-deleted-more', /The newest 2 are listed; 300 more are kept\./.test($('#jfDelWrap').text()), $('#jfDelWrap .jf-intro').text());
+        _filesData = $.extend({}, _filesData, { more: 1 }); paint();
+        ok('FS-deleted-one-more', /The newest 2 are listed; 1 more is kept\./.test($('#jfDelWrap').text()), $('#jfDelWrap .jf-intro').text());
+        _filesData = $.extend({}, _filesData, { more: 0 }); paint();
+        ok('FS-deleted-no-more', !/are listed/.test($('#jfDelWrap').text()));
+        var d1 = function () { return $('#jfDelWrap .jf-item[data-file-id="201"]'); };
+        ok('FS-deleted-versions-button', d1().find('.jf-kvers-btn').text() === '2 earlier versions' && d1().find('.jf-vers').length === 0 && /version 3, 2 earlier versions kept with it/.test(d1().find('.jf-meta').first().text()), d1().find('.jf-meta').text());
+        d1().find('.jf-kvers-btn').trigger('click');
+        var hrefs = function () { return d1().find('.jf-vers a').map(function () { return $(this).attr('href'); }).get().join(' '); };
+        ok('FS-deleted-versions-list', d1().find('.jf-kvers-btn').attr('aria-expanded') === 'true' && /action=attachment&file_id=201&vid=72/.test(hrefs()) && /file_id=201&vid=71/.test(hrefs()) && !/note_id/.test(hrefs()) && texts('#jfDelWrap .jf-item[data-file-id="201"] .jf-ver-no').join() === 'Version 2,Version 1' && /v2 <a>\.txt/.test(d1().find('.jf-vers').text()), hrefs() + ' ' + d1().find('.jf-vers').text());
+        paint();
+        ok('FS-deleted-versions-stay-open', d1().find('.jf-vers').length === 1 && d1().find('.jf-kvers-btn').attr('aria-expanded') === 'true');
+        // ---- an open history: asked for once an answer, dropped with its file
+        _filesInfo.history = true; answer = function (o) { return { ok: { status: 'success', file: {}, events: [{ kind: 'added', by: 'kim', at: '2026-12-17 09:00:00' }] } }; };
+        paint(); asked = [];
+        d1().find('.jf-hist-btn').trigger('click');
+        paint(); paint();
+        ok('FS-hist-once', asked.length === 1 && /Added by/.test(d1().find('.jf-hist').text()), asked.length + ' requests');
+        _filesData = $.extend({}, _filesData); paint();
+        ok('FS-hist-again-with-a-new-answer', asked.length === 2, asked.length + ' requests');
+        item(1).find('.jf-hist-btn').trigger('click');
+        asked = [];
+        _filesData = $.extend({}, _filesData, { data: [kept(202)] }); notesCache = notesCache.slice(1); paint();
+        ok('FS-hist-dropped-with-the-file', !asked.length && !_fl.hist.f201 && !_fl.hist.n1, asked.length + ' ' + Object.keys(_fl.hist));
+        // the words of an event; no answer: Load again
+        answer = function () { return { ok: { status: 'success', file: {}, events: [{ kind: 'refused', by: 'lee', by_name: 'Lee Park', why: 'checksum', at: 'x' }, { kind: 'refused', by: 'lee', by_name: 'Lee Park', why: 'missing', version: 2, at: 'x' },
+            { kind: 'details', by: 'kim', by_name: 'Kim Doe', type_changed: 1, at: 'x' }] } }; };
+        item(2).find('.jf-hist-btn').trigger('click');
+        var ev = texts('#jfLiveList .jf-file[data-note-id="2"] .jf-ev .jf-ev-what').join('|');
+        ok('FS-hist-words', ev === 'Refused to Lee Park: it did not match its SHA-256 checksum|Refused to Lee Park (version 2): it was not in the file store|Its details changed by Kim Doe: type changed', ev);
+        item(2).find('.jf-hist-btn').trigger('click');
+        answer = function () { return { fail: 0 }; };
+        item(3).find('.jf-hist-btn').trigger('click');
+        ok('FS-hist-no-answer', /Could not load its history/.test(item(3).find('.jf-hist').text()) && item(3).find('.jf-hist .jf-again').length === 1, item(3).find('.jf-hist').text());
+        answer = function () { return { ok: { status: 'success', file: {}, events: [{ kind: 'added', by: 'kim', by_name: 'Kim Doe', at: 'x' }] } }; };
+        item(3).find('.jf-hist .jf-again').trigger('click');
+        ok('FS-hist-load-again', /Added by Kim Doe/.test(item(3).find('.jf-hist').text()) && !item(3).find('.jf-err').length, item(3).find('.jf-hist').text());
+        // Deleted files: no answer is said, never "No deleted files"
+        _filesData = null; answer = function () { return { fail: 0 }; };
+        loadFilesTab();
+        ok('FS-deleted-no-answer', /Could not load the deleted files/.test($('#jfDelWrap').text()) && $('#jfDelWrap .jf-again').length === 1 && !_filesLoaded, $('#jfDelWrap').text());
+        answer = function () { return { ok: $.extend({}, gone, { data: [kept(202)] }) }; };
+        $('#jfDelWrap .jf-again').trigger('click');
+        ok('FS-deleted-load-again', $('#jfDelWrap .jf-item').length === 1 && _filesLoaded, $('#jfDelWrap').text());
+        _filesData = null; answer = function () { return { fail: 0, st: 'abort' }; };
+        loadFilesTab();
+        ok('FS-deleted-stopped-on-purpose', !/Could not/.test($('#jfDelWrap').text()), $('#jfDelWrap').text());
+        $.ajax = was$; _filesInfo = info(); _fl = flFresh();
     });
 }
 // ---- V: main.js's upload bar
@@ -549,4 +738,4 @@ function finish() {
 }
 window.addEventListener('error', function (e) { ok('E-page-error', false, e.message + ' @' + e.lineno); });
 window.addEventListener('unhandledrejection', function (e) { ok('E-unhandled', false, String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
-runFiles().then(runUpbar).catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);
+(window.FS_ONLY ? Promise.resolve().then(function () { wireFilesTab(); wireFilesLive(); }).then(runFsweep) : runFiles().then(runFsweep).then(runUpbar)).catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);

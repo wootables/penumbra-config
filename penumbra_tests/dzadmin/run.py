@@ -23,7 +23,8 @@
 #
 # EXPECTED TAIL: "GREEN N / 0" (N = 27 as of 2026-10-09).
 # =============================================================================
-import json, os, re, subprocess, sys, tempfile, time, shutil, urllib.request, threading, functools, http.server, socketserver
+import json, os, re, subprocess, sys, tempfile, time, shutil, urllib.request, threading, functools, http.server, socket, socketserver
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 args = sys.argv[1:]
@@ -96,7 +97,7 @@ ok('<small style="color: var(--text-muted);">Using any nested sub-column placeho
 
 # ---------------------------------------------------------------- B. browser
 print('== B. browser (headless Edge, real mouse events)')
-work = tempfile.mkdtemp(prefix='pnb_dzadmin_')
+work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_dzadmin_'))
 try:
     shutil.copy(os.path.join(LIVE, 'js', 'chart-4.5.1.min.js'), work)
     open(os.path.join(work, 'density.css'), 'w', encoding='utf-8').write(d)
@@ -120,14 +121,15 @@ try:
 
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
-    httpd = socketserver.TCPServer(('127.0.0.1', 0), functools.partial(Q, directory=work))
+    socketserver.TCPServer.request_queue_size = 256   # python keeps 5: too few when several browsers start together (_lib\README.md)
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=work))   # threaded: a connection the browser opens in advance and leaves silent must not block the rest
     port = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
     import websocket
     EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
     prof = os.path.join(work, 'p')
-    dport = 9300 + (os.getpid() % 500)
+    with socket.socket() as k: k.bind(('127.0.0.1', 0)); dport = k.getsockname()[1]   # a free one: a number from the process id can be the same in two suites started together
     proc = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
                              '--disable-sync', '--disable-extensions', '--user-data-dir=' + prof, '--window-size=1200,700',
                              '--remote-debugging-port=%d' % dport, '--remote-allow-origins=*', 'about:blank'])
@@ -184,12 +186,9 @@ try:
                 hits.append(json.loads(ev('JSON.stringify(ch.getActiveElements().map(function(a){return a.index}))')))
             ok(hits == [[1], [4], [6]], 'zoom %s: a real hover over bars 1, 4, 6 activates exactly those bars  %s' % (z, hits))
     finally:
-        proc.kill()
         httpd.shutdown()
 finally:
-    time.sleep(0.5)
-    if os.path.basename(work).startswith('pnb_dzadmin_'):
-        shutil.rmtree(work, ignore_errors=True)
+    pnbserve.end(work)
 
 print(('GREEN' if failed == 0 else 'RED') + ' %d / %d' % (passed, failed))
 sys.exit(0 if failed == 0 else 1)

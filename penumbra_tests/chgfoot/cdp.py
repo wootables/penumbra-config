@@ -10,8 +10,9 @@ jobs.json = {"base": "file:///C:/.../chg.html", "viewport": [2400, 1100],
 A step's "as" stores its value under that key in the case's "steps" dict.
 realclick / hover = real Input.dispatchMouseEvent at the element's centre.
 """
-import json, os, subprocess, sys, tempfile, time, urllib.request, base64, random
+import json, os, subprocess, sys, tempfile, time, urllib.request, base64, socket
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
@@ -42,8 +43,8 @@ class Cdp:
 
 
 def launch(viewport):
-    port = random.randint(9400, 9800)
-    prof = tempfile.mkdtemp(prefix="pnbedge_chg_")
+    with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]   # from the system: two suites started together could draw the same number
+    prof = pnbserve.watch(tempfile.mkdtemp(prefix="pnbedge_chg_"))
     args = [EDGE, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
             "--no-default-browser-check", "--disable-sync", "--disable-extensions",
             "--allow-file-access-from-files", "--hide-scrollbars", "--force-device-scale-factor=1",
@@ -64,9 +65,9 @@ def launch(viewport):
             pass
         time.sleep(0.2)
     if not ws:
-        proc.kill()
+        pnbserve.end(prof)
         raise RuntimeError("no page target")
-    return proc, Cdp(ws)
+    return prof, Cdp(ws)
 
 
 def centre(cdp, sel):
@@ -142,7 +143,7 @@ def run_steps(cdp, steps, rec):
 def main():
     jobs = json.load(open(sys.argv[1], encoding="utf-8"))
     vp = jobs.get("viewport", [2400, 1100])
-    proc, cdp = launch(vp)
+    prof, cdp = launch(vp)
     results = []
     try:
         cdp.call("Page.enable")
@@ -170,15 +171,7 @@ def main():
             results.append(rec)
             print(case["name"], "ok" if done else "TIMEOUT", flush=True)
     finally:
-        try:
-            cdp.call("Browser.close", timeout=5)
-        except Exception:
-            pass
-        time.sleep(0.5)
-        try:
-            proc.kill()
-        except Exception:
-            pass
+        pnbserve.end(prof)
     json.dump(results, open(sys.argv[2], "w", encoding="utf-8"), indent=1)
 
 

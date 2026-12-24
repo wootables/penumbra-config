@@ -549,7 +549,7 @@ def run_build(label, text, mutant=None):
         rec('X0', 'harness', False, repr(e))
     finally:
         if br: br.close()
-        if run: shutil.rmtree(run, ignore_errors=True)
+        if run: cf.pnbserve.end(run)
     npass = sum(1 for r in R if r['pass'])
     print('== %s ==' % label)
     for r in R: print('%s %-3s %s%s' % ('ok  ' if r['pass'] else 'FAIL', r['id'], r['name'], '' if r['pass'] else '   -> ' + r['detail']))

@@ -45,7 +45,7 @@ $MUTANTS = array(
     'rownotes'      => array('manage_journal.php', "        // Private threads (2026-11-13, privnote): their audience's only - before anything is counted.\n        \$rows = journalVisibleNotes(\$rows, \$currentUserKey);\n", "", null),
     'parked'        => array('manage_journal.php', "\$parkedNotes = journalHasPrivateColumn() ? journalParkedNotesVisible(", "\$parkedNotes = false ? journalParkedNotesVisible(", null),
     'rowone'        => array('manage_journal.php', "journalNotesKeep((int)\$report['ID'], journalVisibleNotes(\$rows, \$currentUserKey))", "journalNotesKeep((int)\$report['ID'], \$rows)", null),   // (2026-12-20, delwords) row_notes_one adds the keep-until dates
-    'version'       => array('manage_journal.php', "    if (\$uid !== null && journalHasPrivateColumn()) {\n        \$parentSel = journalHasParentColumn() ? ', PARENT_ID' : '';\n        \$vis = ", "    if (false) {\n        \$parentSel = journalHasParentColumn() ? ', PARENT_ID' : '';\n        \$vis = ", null),
+    'version'       => array('manage_journal.php', "    if (\$uid !== null && journalHasPrivateColumn()) {\n", "    if (false) {\n", null),   // (2026-12-23, fsweep) shorter: it reads the notes' files too
     'version-flag'  => array('manage_journal.php', "            if (journalNoteIsPrivate(\$r)) \$pv += \$id;\n", "", null),
     'attach'        => array('manage_journal.php', "            if (!\$pm || (journalNoteIsPrivate(\$pm[0]) && !journalNoteVisibleTo(\$pm[0], (int)\$report['ID'], \$currentUserKey))) {", "            if (false) {", null),
     'addhidden'     => array('manage_journal.php', "                        if (!journalVisibleNotes(\$thread, \$currentUserKey)) {", "                        if (false) {", null),
@@ -75,7 +75,7 @@ $MUTANTS = array(
                 // (2026-11-17, replygone)", "            } elseif (false) {
                 // (2026-11-17, replygone)", null),
     'flaprace'      => array('manage_journal.php', "                    if (\$rootPriv !== (bool)\$is_private) {", "                    if (false) {", null),
-    'wipepriv'      => array('manage_journal.php', "            if (isset(\$wm['IS_PRIVATE']) && (int)\$wm['IS_PRIVATE'] === 1) {", "            if (false) {", null),
+    'wipepriv'      => array('manage_journal.php', "if (isset(\$wm['IS_PRIVATE']) && (int)\$wm['IS_PRIVATE'] ", "if (false && (int)\$wm['IS_PRIVATE'] ", null),   // (2026-12-23, fsweep) shorter: a thread is private when any note of it is
     'bulkmsg'       => array('manage_journal.php', "'That would go past this report\\'s limit of ' . JOURNAL_MAX_NOTES_PER_REPORT . ' journal notes.'", "'That would exceed this report\\'s note limit (' . JOURNAL_MAX_NOTES_PER_REPORT . '). It currently has ' . \$existing . '.'", null),
 );
 // The must-red sets, frozen from the first mutant run (each checked by hand against what the mutant cuts).
@@ -239,6 +239,7 @@ function queryViaOci8($sql, $binds = array()) {
             $x = pick($r, array('ID', 'SCOPE', 'CREATED_BY', 'AUTHOR_NAME', 'CREATED_AT', 'ATTACH_NAME'));
             $x['TEXT_LEN'] = (string)strlen($r['NOTE_TEXT']);
             if (strpos($sql, 'IS_PRIVATE') !== false) $x['IS_PRIVATE'] = (string)(int)$r['IS_PRIVATE'];
+            if (strpos($sql, 'PARENT_ID') !== false) $x['PARENT_ID'] = $r['PARENT_ID'];   // (2026-12-23, fsweep) a private thread's notes, all of them
             $o[] = $x;
         }
         return $o;
@@ -259,6 +260,10 @@ function queryViaOci8($sql, $binds = array()) {
     }
     if (strpos($sql, 'FROM PENUMBRA_REPORTS') !== false) return array(array('ID' => 100));
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL_TOGGLE') !== false) return array();
+    // (2026-12-23, fsweep) how many notes of a thread are private (journalNoteThreadPrivate)
+    if (strpos($sql, 'SELECT COUNT(*) AS N FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND NVL(IS_PRIVATE, 0) <> 0 AND (ID = :root') === 0) {
+        $c = 0; foreach (thread_of($binds[':root']) as $r) if ((int)$r['IS_PRIVATE'] !== 0) $c++; return array(array('N' => (string)$c));
+    }
     // a thread: its root and replies (journalNoteVisibleTo, add, set_private)
     if (preg_match('/AND \(ID = :root( OR PARENT_ID = :root2)?\)/', $sql)) {
         $o = array(); foreach (thread_of($binds[':root']) as $r) $o[] = $r; return $o;
@@ -418,12 +423,17 @@ foreach (array('summary', 'list', 'row_notes', 'notes_version', 'row_notes_one',
     $bodies[$ac] = lift_tokens($mj, "if (\$action === '$ac') {", false);
 }
 $fns = array();
-foreach (array('journalLobRead', 'journalRowNotesWhere', 'journalRowNotesVersion', 'journalNoteVisibleTo', 'journalParkedNotesVisible', 'journalSharedNoteOf', 'journalInstallStatements', 'journalReadKeyStale', 'journalNotesKeep') as $fn) {   // (delwords) the list answers' keep-until dates
+foreach (array('journalLobRead', 'journalRowNotesWhere', 'journalRowNotesVersion', 'journalNoteVisibleTo', 'journalParkedNotesVisible', 'journalSharedNoteOf', 'journalInstallStatements', 'journalReadKeyStale', 'journalNotesKeep',   // (delwords) the list answers' keep-until dates
+               // (2026-12-23, fsweep) what the reads answer beside the notes (the days a deleted file is kept, the document types, the
+               // Files panel's counts, each note's file), the attachment's refusal card and audit, the mail budget of add and edit,
+               // and whether any note of a thread is private. All ask journalFilesReady: no file store here.
+               'journalFilesKeptDays', 'journalDocTypesFor', 'journalFilesPanelInfo', 'journalFileIdSel', 'journalAttachCard', 'journalFileAudit',
+               'journalFmtBytes', 'journalMentionMailBudget', 'journalMentionMailTake', 'journalNoteThreadPrivate') as $fn) {
     $fns[$fn] = lift_tokens($mj, "function $fn(", true);
 }
 foreach ($fns as $fn => $code) { if ($code !== '' && !function_exists($fn)) eval($code); }
 if (!function_exists('journalFilesReady')) { function journalFilesReady() { return false; } }   // (2026-12-20, delwords) journalNotesKeep asks it: no file store here
-$badge = lift_tokens($ix, "if (\$pnbJrnWanted && !empty(\$currentUserKey)) {", false);
+$badge = lift_tokens($ix, "if (\$pnbJrnWanted && !empty(\$currentUserKey)", false);   // (2026-12-23, fsweep) the API's answer has none since apifix: "&& !$pnbJsonApi"
 $badge = str_replace("require_once __DIR__ . '/journal_export.php';", '', $badge);
 A('P-lifted', $bodies['set_private'] !== '' && $bodies['add'] !== '' && $bodies['summary'] !== '' && function_exists('journalVisibleNotes')
     && function_exists('journalNoteVisibleTo') && function_exists('journalParkedNotesVisible') && $badge !== '',

@@ -41,6 +41,7 @@
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -113,7 +114,7 @@ if control:
     if src.count(CONTROL_OLD) < 1: raise SystemExit('--control: the changed-cell test was not found in main.js')
     src = src.replace(CONTROL_OLD, CONTROL_NEW, 1)   # the first one is the compare-to-live engine's
 
-stage = tempfile.mkdtemp(prefix='pnb_dp_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_dp_'))
 for f in LIBS: shutil.copyfile(os.path.join(app_dir, 'js', f), os.path.join(stage, f))
 # (snapdate) the page's column formats and formula engine, in index.php's order (before main.js runs its boot here)
 shutil.copyfile(os.path.join(app_dir, 'js', 'penumbra_colfmt.js'), os.path.join(stage, 'penumbra_colfmt.js'))
@@ -147,8 +148,7 @@ open(os.path.join(stage, 'main_cf.js'), 'wb').write(hook(src).encode('utf-8', 's
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); pt = s.getsockname()[1]; s.close(); return pt
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
                          '--disable-sync', '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'],
@@ -174,7 +174,7 @@ def run_page(i):
             if msg.get('id') == mid: return msg.get('result', {})
     try:
         call('Page.enable')
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?mode=live&c=%d&t=%d' % (hp, i, int(time.time() * 1000))})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?mode=live&c=%d&t=%d' % (hp, i, int(time.time() * 1000)))
         t0 = time.time()
         while time.time() - t0 < 120:
             time.sleep(0.25)
@@ -248,10 +248,4 @@ try:
     else:
         print('RESULT: GREEN' if bad_n == 0 and ok_n > 0 and fetch_ok else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    if keep: print('kept: ' + stage)
-    else: shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv, keep=keep)

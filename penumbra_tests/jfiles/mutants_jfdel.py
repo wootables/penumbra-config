@@ -9,16 +9,16 @@ SRC = '//oitras.oit.ncsu.edu/c$/inetpub/wwwroot/sponsor_migration/penumbra'
 if '--app' in args:
     i = args.index('--app'); SRC = args[i + 1]; del args[i:i + 2]
 FILES = ('manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'purge_report_cli.php', 'penumbra_maintenance.php', 'journal_export.php',
-         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php')   # (jftext) the reader, its job, the accent table
+         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php')   # (jftext) the reader, its job, the accent table
 MJ, JOB, CLI = 'manage_journal.php', 'files_purge_job.php', 'purge_report_cli.php'
 M = [
  ('restore-no-lock-check', MJ, "                    if (!$still) {", "                    if (false) {"),
  ('restore-no-undelete', MJ, """                    $n = journalOciRun($oci, "UPDATE PENUMBRA_FILES SET DELETED_AT = NULL, DELETED_BY = NULL, NOTE_COPY = NULL WHERE ID = :fid AND DELETED_AT IS NOT NULL",
                         array(':fid' => $fidv));""", "                    $n = 1;"),
  ('restore-any-id', MJ, "$useId = ($oldId > 0 && $taken && (int)$taken[0]['N'] === 0) ? $oldId : null;", "$useId = $oldId;"),
- ('restore-into-private', MJ, "        if (journalNoteIsPrivate($r)) return null;\n", ""),
+ ('restore-into-private', MJ, "        if (journalNoteIsPrivate($r)) $priv = true;\n        if ((int)$r['ID'] === (int)$parentId) $root = $r;", "        if ((int)$r['ID'] === (int)$parentId) $root = $r;"),
  ('see-sql-open', MJ, "    if ($admin) return '';\n    $w = ", "    return '';\n    $w = "),
- ('see-sql-no-uploader', MJ, ' OR LOWER(TRIM(CREATED_BY)) = :kv_u2)";', ')"; unset($b[\':kv_u2\']);'),
+ ('see-sql-no-uploader', MJ, " OR LOWER(TRIM(CREATED_BY)) = :kv_u2\"\n", " OR :kv_u2 = '-'\"\n"),
  ('rights-private-download', MJ, "'download' => (bool)$admin && !$priv,", "'download' => (bool)$admin,"),
  ('rights-uploader-restores', MJ, "'restore' => (bool)($admin || $editor || $deleter),", "'restore' => (bool)($admin || $editor || $deleter || $own),"),
  ('out-private-name', MJ, "'name' => $priv ? null : (string)$r['FILE_NAME'],", "'name' => (string)$r['FILE_NAME'],"),
@@ -42,31 +42,32 @@ M = [
  ('job-no-retain', JOB, "f.RETAIN_UNTIL < TO_DATE(:today, 'YYYY-MM-DD'))", "f.RETAIN_UNTIL < TO_DATE(:today, 'YYYY-MM-DD') OR 1 = 1)"),
  ('job-no-pointer', JOB, '\n            . " AND NOT EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL j WHERE j.ATTACH_FILE_ID = f.ID)"', ''),
  ('job-no-version', 'files_purge_job.php', '\n            . " AND NOT EXISTS (SELECT 1 FROM PENUMBRA_FILES v WHERE v.DELETED_AT IS NULL AND (v.ID = NVL(f.VERSION_OF, f.ID) OR v.VERSION_OF = NVL(f.VERSION_OF, f.ID)))"', ''),
- ('job-no-guard', JOB, "if (files_purge_guard(count($due), $stats['files']) && !$opts['force']) {", "if (false) {"),
+ ('job-no-guard', JOB, "if ($over && !$past) {", "if (false) {"),
  ('job-dry-deletes', JOB, "} elseif ($opts['dry-run']) {", "} elseif (false) {"),
  ('job-one-day', JOB, "        $days = files_purge_keep_days();", "        $days = 1;"),
  ('job-any-kind', 'files_purge_job.php', '"f.OWNER_KIND IN (\'note\', \'note_version\') AND f.DELETED_AT IS NOT NULL', '"f.DELETED_AT IS NOT NULL'),
  ('cli-no-keep', CLI, "    return $table === 'PENUMBRA_FILES' ? ' AND HOLD_AT IS NULL AND (RETAIN_UNTIL IS NULL OR RETAIN_UNTIL < TRUNC(SYSDATE))' : '';", "    return '';"),   # (jfkeep) its keep period too
 ]
-only = args
-res = []
-for name, fn, old, new in M:
-    if only and name not in only: continue
-    s = open(os.path.join(SRC, fn), 'rb').read().decode('utf-8', 'surrogateescape').replace('\r\n', '\n')
-    c = s.count(old)
-    if c != 1: res.append((name, 'ANCHOR %d' % c)); print(name, 'ANCHOR', c, flush=True); continue
-    d = tempfile.mkdtemp(prefix='pnbjfdmut-')
-    try:
-        for f in FILES: shutil.copy(os.path.join(SRC, f), d)
-        open(os.path.join(d, fn), 'wb').write(s.replace(old, new).encode('utf-8', 'surrogateescape'))
-        t0 = time.time()
-        p = subprocess.run([P + '/php.exe', '-n', '-c', P + '/penumbra_tests/dbrestore/sqlite.ini', '-d', 'extension=mbstring', os.path.join(HERE, 'test_jfiles.php'), d],
-                           capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
-        out = p.stdout.strip().splitlines()
-        fails = [l.split()[1] for l in out if l.startswith('FAIL ')]
-        verdict = 'KILLED' if (out and out[-1] == 'RESULT: RED') else 'SURVIVED'
-        res.append((name, verdict)); print('%-28s %-8s %3ds  %s' % (name, verdict, time.time() - t0, ' '.join(fails[:6])), flush=True)
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
-print('DONE', sum(1 for r in res if r[1] == 'KILLED'), 'of', len(res), 'killed')
-sys.exit(0 if res and all(r[1] == 'KILLED' for r in res) else 1)
+if __name__ == '__main__':
+    only = args
+    res = []
+    for name, fn, old, new in M:
+        if only and name not in only: continue
+        s = open(os.path.join(SRC, fn), 'rb').read().decode('utf-8', 'surrogateescape').replace('\r\n', '\n')
+        c = s.count(old)
+        if c != 1: res.append((name, 'ANCHOR %d' % c)); print(name, 'ANCHOR', c, flush=True); continue
+        d = tempfile.mkdtemp(prefix='pnbjfdmut-')
+        try:
+            for f in FILES: shutil.copy(os.path.join(SRC, f), d)
+            open(os.path.join(d, fn), 'wb').write(s.replace(old, new).encode('utf-8', 'surrogateescape'))
+            t0 = time.time()
+            p = subprocess.run([P + '/php.exe', '-n', '-c', P + '/penumbra_tests/dbrestore/sqlite.ini', '-d', 'extension=mbstring', os.path.join(HERE, 'test_jfiles.php'), d],
+                               capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+            out = p.stdout.strip().splitlines()
+            fails = [l.split()[1] for l in out if l.startswith('FAIL ')]
+            verdict = 'KILLED' if (out and out[-1] == 'RESULT: RED') else 'SURVIVED'
+            res.append((name, verdict)); print('%-28s %-8s %3ds  %s' % (name, verdict, time.time() - t0, ' '.join(fails[:6])), flush=True)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    print('DONE', sum(1 for r in res if r[1] == 'KILLED'), 'of', len(res), 'killed')
+    sys.exit(0 if res and all(r[1] == 'KILLED' for r in res) else 1)

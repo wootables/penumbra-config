@@ -11,14 +11,16 @@ SRC = '//oitras.oit.ncsu.edu/c$/inetpub/wwwroot/sponsor_migration/penumbra'
 if '--app' in args:
     i = args.index('--app'); SRC = args[i + 1]; del args[i:i + 2]
 FILES = ('manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'purge_report_cli.php', 'penumbra_maintenance.php', 'journal_export.php',
-         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php')   # (jftext) the reader, its job, the accent table
+         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php')   # (jftext) the reader, its job, the accent table
 MJ = 'manage_journal.php'
 GATES = ("        if (!journalCallerCanView($report, $currentUserKey, $user_ouc, $isAdmin)) {\n"
+         "            $zipDenied('no_access', $zipAsked);\n"   # (fsweep) a refused zip is in the audit
          "            http_response_code(403);\n"
          "            echo json_encode(array('status' => 'error', 'message' => 'You do not have access to this report.'));\n"
          "            exit;\n"
          "        }\n"
          "        if (!journalCallerCanReadJournal($report, $currentUserKey, $isAdmin)) {\n"
+         "            $zipDenied('journal_off', $zipAsked);\n"
          "            http_response_code(403);\n"
          "            echo json_encode(array('status' => 'error', 'message' => 'The Report Journal is off for this report.'));\n"
          "            exit;\n"
@@ -42,9 +44,9 @@ M = [
  # the zip: which files
  ('zip-ids-lenient', MJ, "            if (!is_scalar($v) || !preg_match('/^[1-9][0-9]{0,17}$/D', (string)$v)) { $want = array(); break; }", "            if (!is_scalar($v)) continue;"),
  ('zip-too-many-off', MJ, "        if (count($want) > JOURNAL_FILES_ZIP_MAX_FILES) {", "        if (false) {"),
- ('zip-unsized-ok', MJ, "            if (!$n || !isset($n['ATTACH_SIZE']) || !is_numeric($n['ATTACH_SIZE']) || (int)$n['ATTACH_SIZE'] <= 0) { $gone++; continue; }",
-                        "            if (!$n) { $gone++; continue; }"),
- ('zip-gone-skipped', MJ, "        if ($gone) {\n            http_response_code(409);", "        if (false) {\n            http_response_code(409);"),
+ ('zip-unsized-ok', MJ, "            if (!$n || !isset($n['ATTACH_SIZE']) || !is_numeric($n['ATTACH_SIZE']) || (int)$n['ATTACH_SIZE'] <= 0) { $gone++; if (!$n) $missing[] = $id; continue; }",
+                        "            if (!$n) { $gone++; $missing[] = $id; continue; }"),   # (fsweep) re-anchored
+ ('zip-gone-skipped', MJ, "        if ($gone || $newer) {\n            if ($missing) {", "        if (false) {\n            if ($missing) {"),   # (fsweep) re-anchored
  ('zip-too-big-off', MJ, "        if ($bytes > JOURNAL_FILES_ZIP_MAX_BYTES) {", "        if (false) {"),
  ('zip-index-name-free', MJ, "        $used = array('_index.csv' => true);", "        $used = array();"),
  ('zip-priv-uncounted', MJ, "            if (isset($privThreads[journalNoteThreadId($n)])) $priv++;\n", ""),
@@ -90,17 +92,17 @@ M = [
  ('events-no-delete-needle', MJ, "        $add('BEFORE', '\"ID\":\"' . $n . '\"');", "        ;"),
  ('events-no-file-zip-needle', MJ, "        $add('AFTER', ' ' . $fid . ':');\n", ""),
  ('events-any-report', MJ, "\" FROM NC_REPORTING.PENUMBRA_AUDIT WHERE REPORT_ID = :rid\"", "\" FROM NC_REPORTING.PENUMBRA_AUDIT WHERE (REPORT_ID = :rid OR 1 = 1)\""),
- ('events-hold-any-file', MJ, "            if ($scope === 'file') { if ($fid <= 0 || !isset($a['file_id']) || (int)$a['file_id'] !== $fid) continue; }", "            if ($scope === 'file') { }"),
+ ('events-hold-any-file', MJ, "            if ($scope === 'file') { if (!isset($a['file_id']) || !in_array((int)$a['file_id'], $fids, true)) continue; }", "            if ($scope === 'file') { }"),
  ('events-report-hold-since', MJ, "            elseif ($scope === 'report') { if ($since !== '' && strcmp((string)$r['TS'], substr((string)$since, 0, 19)) < 0) continue; }",
                                   "            elseif ($scope === 'report') { }"),
- ('events-holds-to-all', MJ, "    if ($admin) {\n        $hr = ", "    if (true) {\n        $hr = "),
+ ('events-holds-to-all', MJ, "    if ($admin) {\n        $hb = array(", "    if (true) {\n        $hb = array("),
  ('events-partial-off', MJ, "    $partial = $raw > $max || $holdRaw > $max || count($ev) > $max;", "    $partial = false;"),
  # the list's word on files
  ('liveholds-report-as-own', MJ, "        $out[(int)$r['ID']] = $byReport ? 'r' : array(", "        $out[(int)$r['ID']] = false ? 'r' : array("),
  ('liveholds-deleted', MJ, " AND OWNER_KIND = 'note' AND DELETED_AT IS NULL AND HOLD_AT IS NOT NULL ORDER BY ID FETCH FIRST 5000 ROWS ONLY\"",
                            " AND OWNER_KIND = 'note' AND HOLD_AT IS NOT NULL ORDER BY ID FETCH FIRST 5000 ROWS ONLY\""),
  ('info-history-all', MJ, "'history' => (bool)($isAdmin || $editor));", "'history' => true);"),
- ('info-held-to-all', MJ, "            $out['held'] = utf8ize(journalFilesLiveHolds($rid, $hold));\n        }\n",
+ ('info-held-to-all', MJ, "            $out['held'] = utf8ize($lh);\n        }\n",
                           "        }\n        $out['held'] = utf8ize(journalFilesLiveHolds($rid, journalFilesReportHold($rid)));\n"),
  ('fileidsel-throws', MJ, "        return journalFilesReady() ? ', ATTACH_FILE_ID' : '';\n    } catch (Throwable $e) {\n        return '';\n    }",
                           "        return journalFilesReady() ? ', ATTACH_FILE_ID' : '';\n    } finally {\n    }"),

@@ -20,7 +20,7 @@ LANES = 4
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 FILES = ('manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'purge_report_cli.php', 'penumbra_maintenance.php', 'journal_export.php',
-         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php')
+         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php')
 MJ, JOB, EXP, CLI, PRD = 'manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'purge_report_cli.php', 'purge_report_data.php'
 FT = 'penumbra_filetext.php'
 M = [
@@ -35,8 +35,15 @@ M = [
  ('start-cap-doubled', MJ, "elseif ($size > JOURNAL_ATTACH_BIG_MAX_BYTES) $why =", "elseif ($size > 2 * JOURNAL_ATTACH_BIG_MAX_BYTES) $why ="),
  ('start-no-name', MJ, "        elseif ($name === '') $why = 'The file has no name.';\n", ""),
  ('start-per-user-4', MJ, "if ($mine >= JOURNAL_BIG_PER_USER) {", "if ($mine > JOURNAL_BIG_PER_USER) {"),
- ('start-everyones-counted', MJ, "if ($bu['user'] !== null && strtolower($bu['user']) === strtolower((string)$currentUserKey)) $mine++;", "$mine++;"),
+ ('start-everyones-counted', MJ, "            if ($bu['user'] !== null && strtolower($bu['user']) === strtolower((string)$currentUserKey)) {\n                $mine++;", "            if (true) {\n                $mine++;"),   # (fsweep) re-anchored
  ('start-no-total-cap', MJ, "if ($all + $size > JOURNAL_BIG_STAGE_MAX_BYTES) {", "if (false) {"),
+ # (2026-12-23, fsweep) a report that takes no more notes
+ ('start-full-unsaid', MJ, "if ($noteIs === 'open' || $noteIs === 'private') {", "if (false) {"),
+ ('start-full-any-upload', MJ, "if ($noteIs === 'open' || $noteIs === 'private') {", "if (true) {"),
+ ('start-full-private-too', MJ, "            if ($noteIs === 'open') {\n", "            if (true) {\n"),
+ ('start-full-private-counted', MJ, "$cr = queryViaOci8(\"SELECT COUNT(*) AS CNT FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid\" . (journalHasPrivateColumn() ? \" AND NVL(IS_PRIVATE, 0) = 0\" : ''),", "$cr = queryViaOci8(\"SELECT COUNT(*) AS CNT FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid\","),
+ ('start-full-own-share', MJ, "if ($capMsg === null) $capMsg = journalAuthorCapRefusal(", "if (false) $capMsg = journalAuthorCapRefusal("),
+ ('start-full-own-private', MJ, "if ($capMsg === null && $noteIs === 'private') $capMsg =", "if (false) $capMsg ="),
  ('start-no-sweep', MJ, "$bl = journalBigList(true);", "$bl = journalBigList(false);"),   # (bigdir) re-anchored
  ('idle-an-hour', MJ, "define('JOURNAL_BIG_IDLE_MIN', 15);", "define('JOURNAL_BIG_IDLE_MIN', 60);"),
  ('sweep-orphans-kept', MJ, "if ($sweep && !is_file($dir . '/' . $mm[1] . '.json') && $t !== false && $t < $idle) @unlink($p);", "if (false) @unlink($p);"),
@@ -54,7 +61,7 @@ M = [
  ('piece-length-unchecked', MJ, "if ($tmp === '' || (int)@filesize($tmp) !== $len || !hash_equals($psha, (string)@hash_file('sha256', $tmp))) {", "if ($tmp === '' || !hash_equals($psha, (string)@hash_file('sha256', $tmp))) {"),
  ('piece-sha-unchecked', MJ, "if ($tmp === '' || (int)@filesize($tmp) !== $len || !hash_equals($psha, (string)@hash_file('sha256', $tmp))) {", "if ($tmp === '' || (int)@filesize($tmp) !== $len) {"),
  ('piece-cut-taken', MJ, "if ($pf && isset($pf['error'], $pf['tmp_name']) && $pf['error'] === UPLOAD_ERR_OK && is_uploaded_file($pf['tmp_name'])) $tmp = $pf['tmp_name'];", "if ($pf && isset($pf['tmp_name']) && is_uploaded_file($pf['tmp_name'])) $tmp = $pf['tmp_name'];"),
- ('piece-sha-not-kept', MJ, "                    $bm['shas'][$idx] = $psha;\n", ""),
+ ('piece-sha-not-kept', MJ, "                    $bm['shas'][$idx] = $psha;", "                    "),   # (fsweep) re-anchored
  ('piece-next-not-moved', MJ, "                    $bm['next'] = $idx + 1;\n", ""),
  ('open-anyones', MJ, "|| !isset($m['user']) || strtolower((string)$m['user']) !== strtolower((string)$user)\n        || !is_file($dir . '/' . $tok . '.part')) {", "|| !isset($m['user'])\n        || !is_file($dir . '/' . $tok . '.part')) {"),
  ('open-dropped-ok', MJ, "if (!is_array($m) || !empty($m['dropped']) || !isset($m['user'])", "if (!is_array($m) || !isset($m['user'])"),
@@ -66,7 +73,7 @@ M = [
  # upload_cancel, the drops
  ('cancel-anyones', MJ, "if ($tok !== '') journalBigDrop($tok, $currentUserKey, true, false);", "if ($tok !== '') journalBigDrop($tok, null, true, false);"),
  ('cancel-taken-too', MJ, "if ($tok !== '') journalBigDrop($tok, $currentUserKey, true, false);", "if ($tok !== '') journalBigDrop($tok, $currentUserKey, true, true);"),
- ('drop-taken-anyway', MJ, "\n        || (!$evenTaken && is_array($m) && !empty($m['taken']))) {", ") {"),
+ ('drop-taken-anyway', MJ, "        || (!$evenTaken && is_array($m) && !empty($m['taken'])) || ", "        || "),   # (fsweep) re-anchored
  ('dropall-nothing', MJ, "    foreach ($l as $t => $u) journalBigDrop($t, $u);\n", ""),
  ('taken-not-registered', MJ, "    $GLOBALS['journalBigTaken'][$o['tok']] = (string)$user;\n", ""),
  # journalBigTake
@@ -75,12 +82,11 @@ M = [
  ('take-incomplete', MJ, "elseif ($pieces < 1 || !isset($m['next']) || (int)$m['next'] !== $pieces) $why = 'Not all", "elseif (false) $why = 'Not all"),
  ('take-size-unchecked', MJ, "if ((int)@filesize($o['part']) !== $size) $why = 'The file did not arrive whole.", "if (false) $why = 'The file did not arrive whole."),
  ('take-not-read-back', MJ, "if ($got !== $len || !isset($m['shas'][$i]) || !hash_equals((string)$m['shas'][$i], hash_final($hp))) {", "if ($got !== $len) {"),
- ('take-type-unchecked', MJ, "        if ($mime === '') { $why = 'That file type is not allowed. Accepted:", "        if (false) { $why = 'That file type is not allowed. Accepted:"),
+ ('take-type-unchecked', MJ, "        if ($mime === '') { $why = journalAttachRefusal(", "        if (false) { $why = journalAttachRefusal("),   # (fsweep) re-anchored
  ('take-type-no-office', MJ, "        $mime = journalAttachTypeOf($o['part'], isset($m['name']) ? (string)$m['name'] : '');", "        $mime = journalSniffMime($o['part']); if (!isset(journalAllowedAttachMime()[$mime])) $mime = '';"),
  ('take-refusal-kept', MJ, "    $m['taken'] = time();\n    journalBigSave($o, $m);\n    journalBigClose($o);\n", "    if ($why !== '') { journalBigClose($o); return array('error' => $why, 'http' => $http); }\n    $m['taken'] = time();\n    journalBigSave($o, $m);\n    journalBigClose($o);\n"),
  ('take-sha-first-piece', MJ, "        if ($why === '') $sha = hash_final($hc);", "        if ($why === '') $sha = (string)$m['shas'][0];"),
- ('type-rule-drifts', MJ, "if ((in_array($mime, array('application/zip', 'application/x-zip-compressed'), true) && in_array($ext, array('docx', 'xlsx', 'pptx', 'ods', 'odt'), true))\n            || (in_array($mime, array('application/cdfv2', 'application/x-ole-storage', 'application/vnd.ms-office', 'application/cdfv2-unknown'), true) && in_array($ext, array('doc', 'xls', 'ppt'), true))) {\n            if (isset($byExt[$ext])) $mime = $byExt[$ext];\n        }\n    }\n    return ($mime",
-                      "if ((in_array($mime, array('application/zip', 'application/x-zip-compressed'), true) && in_array($ext, array('docx', 'xlsx', 'ods', 'odt'), true))\n            || (in_array($mime, array('application/cdfv2', 'application/x-ole-storage', 'application/vnd.ms-office', 'application/cdfv2-unknown'), true) && in_array($ext, array('doc', 'ppt'), true))) {\n            if (isset($byExt[$ext])) $mime = $byExt[$ext];\n        }\n    }\n    return ($mime"),
+ ('type-rule-drifts', MJ, "    $mime = journalAttachTypeOf($f['tmp_name'], $name);\n", "    $mime = journalSniffMime($f['tmp_name']);\n"),   # (fsweep) one rule now (journalAttachTypeOf): a place that goes its own way. What the rule says: mutants_fsweep_srv_files.py
  # add, file_version, the store, a restore
  ('add-big-ignored', MJ, "        if ($bigTok !== '') $hasFile = true;\n", ""),
  ('add-big-store-off', MJ, "            if (!journalFilesReady()) {\n                http_response_code(400);\n                echo json_encode(array('status' => 'error', 'code' => 'upload', 'message' => 'Files over '", "            if (false) {\n                http_response_code(400);\n                echo json_encode(array('status' => 'error', 'code' => 'upload', 'message' => 'Files over '"),
@@ -107,8 +113,8 @@ M = [
  ('part-no-etag', MJ, "if (!$inline) { header('Accept-Ranges: bytes'); if ($sha !== '') header('ETag: \"' . $sha . '\"'); }", "if (!$inline) { header('Accept-Ranges: bytes'); }"),
  ('part-whole-not-cut', MJ, "        if ($isPart && !$servedPart && $sendFrom > 0) fseek($buf, $sendFrom); else rewind($buf);", "        rewind($buf);"),
  ('part-sends-to-end', MJ, "        $left = $sendTo - $sendFrom + 1;\n", "        $left = $total;\n"),
- ('audit-every-part', MJ, "            if (!$first && $had) return;\n", ""),
- ('audit-part-alone-not-kept', MJ, "            if ($first || !$had) $parts[$pKey] = $now;", "            if ($first) $parts[$pKey] = $now;"),
+ ('audit-every-part', MJ, "            if ($first ? $same : $had) return;\n", ""),
+ ('audit-part-alone-not-kept', MJ, "            if (($first && !$same) || !$had) $parts[$pKey] = $now;", "            if ($first) $parts[$pKey] = $now;"),
  ('audit-no-range', MJ, "            $m['RANGE'] = $sendFrom . '-' . $sendTo;   // the audit row says which\n", ""),
  ('audit-range-unsaid', MJ, "        if (!empty($meta['RANGE'])) $a['range'] = (string)$meta['RANGE'];", ""),
  # a page's reading leaves a file over 25 MB to the job

@@ -156,7 +156,7 @@ function runDetails() {
         // permanently: the date put away; sent as 'forever'
         openDet(1);
         var fv = form(1).find('.jf-keep-fv')[0];
-        fv.checked = true; fv.dispatchEvent(new Event('change', { bubbles: true }));
+        fv.click();   // (2026-12-23, fsweep) as a person does: input, then change
         ok('KC-det-forever', _fl.det['1'].ka === '0' && keepDate(1).prop('disabled') && hint(1) === 'Set by hand: the report\'s keep periods do not move it.', keepDate(1).prop('disabled'));
         T.reply = function () { return { ok: { status: 'success', changed: true, file_id: 301, meta: { v: 1, up: 'kim', t: 'Cert', g: 'HR', d: '2026-09-01', k: FV, ad: '2026-12-11' }, message: 'Saved.' } }; };
         form(1).find('.jf-det-save').trigger('click');
@@ -166,7 +166,7 @@ function runDetails() {
         openDet(1);
         var fv = form(1).find('.jf-keep-fv')[0];
         ok('KC-det-forever-open', fv.checked && keepDate(1).prop('disabled') && keepDate(1).val() === '' && _fl.det['1'].ka === '0', keepDate(1).val());
-        fv.checked = false; fv.dispatchEvent(new Event('change', { bubbles: true }));
+        fv.click();
         setInput(keepDate(1)[0], '');   // no keep period
         ok('KC-det-cleared', !keepDate(1).prop('disabled') && keepDate(1).val() === '', keepDate(1).val());
         T.reply = function () { return { ok: { status: 'success', changed: true, file_id: 301, meta: { v: 1, up: 'kim', t: 'Cert', g: 'HR', d: '2026-09-01' }, message: 'Saved.' } }; };
@@ -187,7 +187,7 @@ function runDetails() {
         setSelectByName(form(4).find('.journal-doc-type')[0], 'Badge');
         ok('KC-det-type-forever', form(4).find('.jf-keep-fv').prop('checked') && keepDate(4).prop('disabled') && hint(4) === 'Kept permanently, as its type says.', hint(4));
         setSelectByName(form(4).find('.journal-doc-type')[0], 'Waiver');
-        var ex1 = P.journalAddMonths(filesToday(), 1), kx1 = P.journalAddMonths(ex1, 12);   // valid a month: its expiry filled in, and counted from
+        var ex1 = P.journalAddMonths('2026-12-14', 1), kx1 = P.journalAddMonths(ex1, 12);   // valid a month: its expiry filled in, and counted from. (2026-12-23, fsweep) from the day the file was added, not today
         ok('KC-det-type-expiry', form(4).find('.journal-doc-exp').val() === ex1 && keepDate(4).val() === kx1 && hint(4) === 'Kept until ' + filesDay(kx1) + ', as its type says: 1 year from the day it expires.', hint(4));
         setInput(form(4).find('.journal-doc-exp')[0], '');
         ok('KC-det-type-no-expiry', keepDate(4).val() === '2027-12-14' && hint(4) === 'Kept until ' + filesDay('2027-12-14') + ', as its type says: 1 year from the day it was added (it has no expiry).', hint(4));
@@ -204,7 +204,9 @@ function runDetails() {
         // a type off the list, a date: no rule says - nothing to follow
         kbase(); _filesInfo.meta['305'] = { v: 1, up: 'kim', t: 'Old', g: '', k: '2030-01-01', ad: '2026-12-15' }; paint();
         openDet(5);
-        ok('KC-det-unlisted', _fl.det['5'].ka === '0' && keepDate(5).val() === '2030-01-01' && hint(5) === 'Set by hand: the report\'s keep periods do not move it.' && followBtn(5).prop('hidden'), hint(5));
+        ok('KC-det-unlisted', _fl.det['5'].ka === '0' && keepDate(5).val() === '2030-01-01' && hint(5) === 'Its type is not on the report\'s list any more: the file keeps the date it has, and no keep period moves it.' && followBtn(5).prop('hidden'), hint(5));   // (2026-12-23, fsweep) nobody had set it by hand
+        setInput(keepDate(5)[0], '2030-02-02');
+        ok('FS-keep-unlisted-typed', hint(5) === 'Set by hand: the report\'s keep periods do not move it.' && followBtn(5).prop('hidden'), hint(5));
         item(5).find('.jf-det-cancel').trigger('click');
         _filesInfo.meta['305'] = { v: 1, up: 'kim', t: 'Old', g: '', ad: '2026-12-15' }; _fl = flFresh(); paint();
         openDet(5);
@@ -328,15 +330,20 @@ function runWords() {
     var m2 = meta({ kept_until: null, keep: FV });
     ok('KC-del-forever', m2.indexOf(' · kept permanently (its keep period)') > 0 && m2.indexOf('kept until') < 0, m2);
     var m3 = meta({ kept_until: '2027-01-18', keep: '2027-01-05' });
-    ok('KC-del-30-days', m3.indexOf(' · kept until ' + filesDay('2027-01-18')) > 0 && m3.indexOf('(its keep period)') < 0, m3);
+    ok('KC-del-30-days', m3.indexOf(' · removed on or after ' + filesDay('2027-01-18')) > 0 && m3.indexOf('(its keep period)') < 0 && m3.indexOf('kept until') < 0, m3);
     var m4 = meta({ kept_until: '2027-01-18' });
-    ok('KC-del-no-keep', m4.indexOf(' · kept until ' + filesDay('2027-01-18')) > 0 && m4.indexOf('keep period') < 0, m4);
+    ok('KC-del-no-keep', m4.indexOf(' · removed on or after ' + filesDay('2027-01-18')) > 0 && m4.indexOf('keep period') < 0 && m4.indexOf('kept until') < 0, m4);
     var m5 = meta({ kept_until: null, keep: FV, held: true });
     ok('KC-del-held-first', m5.indexOf('On hold') > 0 && m5.indexOf('permanently') < 0, m5);
     var h = $('<ul>' + filesItemHtml({ file_id: 10, name: null, size: 10, private: true, deleted_at: '2026-12-19 10:00:00', kept_until: '2031-03-01', keep: '2031-03-01', version_no: 1 }) + '</ul>');
     ok('KC-del-private-why', /It is here only because its keep period has not ended\.$/.test(h.find('.jf-note').text()), h.find('.jf-note').text());
     h = $('<ul>' + filesItemHtml({ file_id: 11, name: null, size: 10, private: true, held: true, deleted_at: '2026-12-19 10:00:00', kept_until: '2027-01-18', version_no: 1 }) + '</ul>');
     ok('KC-del-private-held', /It is here only because it is on hold\.$/.test(h.find('.jf-note').text()), h.find('.jf-note').text());
+    // deleted before its thread was made private: neither held nor in its keep period, it only stays its 30 days
+    var late = [undefined, '2020-01-01'].map(function (k) { return $('<ul>' + filesItemHtml({ file_id: 12, name: null, size: 10, private: true, deleted_at: '2026-12-19 10:00:00', kept_until: '2027-01-18', keep: k, version_no: 1 }) + '</ul>').find('.jf-note').text(); });
+    ok('FS-del-private-30-days', late[0] === 'Its note was in a private thread, so nothing else about it was kept. It is removed for good when its 30 days are over.' && late[1] === late[0], late);
+    var tg = [1, 3].map(function (n) { return $('<ul>' + filesItemHtml({ file_id: 13, name: 'x.pdf', size: 10, can_restore: true, together: n, deleted_at: '2026-12-19 10:00:00', kept_until: '2027-01-18', version_no: 1 }) + '</ul>').find('.jf-together').text(); });
+    ok('FS-del-together', tg.join('|') === 'Comes back with 1 other file of its thread; notes without a file are not kept.|Comes back with 3 other files of its thread; notes without a file are not kept.', tg);
     var ev = flEventHtml({ kind: 'details', by: 'owner', at: '2026-12-20 10:00:00', rule: true, was: { retain_until: '2031-03-01' }, now: { retain_until: '2033-03-01' } });
     ok('KC-hist-rule', $(ev).find('.jf-ev-what').text() === 'Moved with the report\'s keep periods, changed by owner: keep-until date ' + filesDay('2031-03-01') + ' to ' + filesDay('2033-03-01'), $(ev).text());
     ev = flEventHtml({ kind: 'details', by: 'me', at: '2026-12-20 10:00:00', was: { doc_type: 'Cert', doc_group: 'HR', retain_until: FV }, now: { doc_type: 'Cert', doc_group: 'HR', retain_until: null } });
@@ -426,8 +433,52 @@ function runRelease() {
     window.confirm = was; _filesData = null;
     return Promise.resolve();
 }
+// ---- FS (2026-12-23, fsweep): Permanently on the first click; a date that stands longer than the rule says; two people at once
+async function runFsKeep() {
+    var b, m, fv, SAVED = { ok: { status: 'success', changed: true, file_id: 301, meta: { v: 1, t: 'Cert', g: 'HR', d: '2026-03-01', k: '2031-03-01', ad: '2026-12-11', kr: 1 }, message: 'Saved.' } };
+    var save = async function (id) { form(id).find('.jf-det-save').trigger('click'); b = body(lastAjax()); await wait(30); };
+    T.reply = function () { return SAVED; };
+    kbase(); paint(); openDet(1);
+    fv = form(1).find('.jf-keep-fv')[0]; fv.click();
+    ok('FS-keep-click', fv.checked && _fl.det['1'].ka === '0' && _fl.det['1'].kf === '1' && keepDate(1).prop('disabled'), hint(1));
+    await save(1);
+    ok('FS-keep-click-body', b.retain_until === 'forever' && b.was.retain_until === '2031-03-01', JSON.stringify(b));
+    openDet(1); fv = form(1).find('.jf-keep-fv')[0]; fv.click(); fv.click();
+    ok('FS-keep-click-off', !fv.checked && !keepDate(1).prop('disabled') && _fl.det['1'].kf === '');
+    item(1).find('.jf-det-cancel').trigger('click');
+    // kept longer than its rule says (ko): not by hand, and the date stays until the rule gives a later one
+    m = _filesInfo.meta['301'] = { v: 1, up: 'kim', t: 'Cert', g: 'HR', d: '2026-03-01', k: '2040-01-01', ko: 1, ad: '2026-12-11' }; paint();
+    openDet(1);
+    ok('FS-keep-over', keepDate(1).val() === '2040-01-01' && hint(1) === 'Kept longer than its type asks: the date it had stays until the keep period gives a later one.' && !followBtn(1).prop('hidden'), hint(1));
+    setInput(form(1).find('.journal-doc-date')[0], '2036-05-01');
+    ok('FS-keep-over-later', keepDate(1).val() === '2041-05-01' && hint(1) === 'Kept until ' + filesDay('2041-05-01') + ', as its type says: 5 years from the document\'s date.' && followBtn(1).prop('hidden'), keepDate(1).val() + ' ' + hint(1));
+    await save(1); ok('FS-keep-over-later-body', b.retain_until === 'rule', JSON.stringify(b));
+    _filesInfo.meta['301'] = m; paint(); openDet(1);
+    setInput(form(1).find('.journal-doc-date')[0], '2036-05-01'); setInput(form(1).find('.journal-doc-date')[0], '2026-06-01'); document.activeElement.blur(); flPaintList();
+    ok('FS-keep-over-back', keepDate(1).val() === '2040-01-01' && /^Kept longer than its type asks/.test(hint(1)), keepDate(1).val() + ' ' + hint(1));
+    await save(1); ok('FS-keep-over-body', b.retain_until === '2040-01-01' && b.was.retain_until === '2040-01-01' && b.doc_date === '2026-06-01', JSON.stringify(b));
+    _filesInfo.meta['301'] = m; paint(); openDet(1); followBtn(1).trigger('click');
+    ok('FS-keep-over-follow', keepDate(1).val() === '2031-03-01' && _fl.det['1'].ka === '1', keepDate(1).val());
+    await save(1); ok('FS-keep-over-follow-body', b.retain_until === 'rule', JSON.stringify(b));
+    _filesInfo.meta['301'] = $.extend({}, m, { k: FV, t: 'Memo', g: '' }); paint(); openDet(1);
+    ok('FS-keep-over-forever', form(1).find('.jf-keep-fv').prop('checked') && /^Kept longer than its type asks/.test(hint(1)), hint(1));
+    setInput(form(1).find('.journal-doc-date')[0], '2026-07-01');
+    await save(1); ok('FS-keep-over-forever-body', b.retain_until === 'forever' && b.was.retain_until === 'forever', JSON.stringify(b));
+    // someone else changed the date it is kept to, and the reader its own date: both stand
+    _filesInfo.meta['301'] = { v: 1, up: 'kim', t: 'Cert', g: 'HR', d: '2026-03-01', k: '2031-03-01', kr: 1, ad: '2026-12-11' }; paint(); openDet(1);
+    setInput(form(1).find('.journal-doc-date')[0], '2026-07-01');
+    T.reply = function () { return { fail: 409, json: { status: 'error', code: 'changed', file_id: 301, meta: { v: 1, up: 'kim', t: 'Cert', g: 'HR', d: '2026-03-01', k: FV, ad: '2026-12-11' }, message: 'x' } }; };
+    await save(1);
+    ok('FS-keep-409', form(1).find('.jf-keep-fv').prop('checked') && form(1).find('.journal-doc-date').val() === '2026-07-01' && /keep-until date 2031-03-01 to permanent/.test(form(1).find('.jf-det-note').text()), form(1).find('.jf-det-note').text());
+    T.reply = function () { return SAVED; };
+    await save(1); ok('FS-keep-409-second', b.retain_until === 'forever' && b.was.retain_until === 'forever' && b.doc_date === '2026-07-01', JSON.stringify(b));
+    // one who may not set it: nothing of it is sent, nor compared
+    kbase(); _filesInfo.settings.can_edit = false; T.me = 'kim'; T.admin = false; paint(); openDet(1);
+    await save(1); ok('FS-keep-not-editor', !('retain_until' in b) && !('retain_until' in b.was) && b.was.doc_type === 'Cert', JSON.stringify(b));
+    T.me = 'me';
+}
 window.addEventListener('error', function (e) { ok('E-page-error', false, e.message + ' @' + e.lineno); });
 window.addEventListener('unhandledrejection', function (e) { ok('E-unhandled', false, String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
 wireFilesTab(); wireFilesLive(); wireFilesDoc();   // the page's own handlers, once, as its start-up does
-runLine().then(runDetails).then(runSettings).then(runWords).then(runDetKeep).then(runRelease)
+runLine().then(runDetails).then(runSettings).then(runWords).then(runDetKeep).then(runRelease).then(runFsKeep)
     .catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);

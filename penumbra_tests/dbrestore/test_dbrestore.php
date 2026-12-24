@@ -111,6 +111,21 @@ try { db_restore_rename('ALTER TABLE "S"."PENUMBRA_A" ADD CONSTRAINT "F" FOREIGN
 has($x, 'still names PENUMBRA_B', 'a copy whose definition still names a live table is refused');
 eq(array(db_restore_ago(40), db_restore_ago(7200), db_restore_ago(86400 * 3), db_restore_n(1), db_restore_n(1234, 'table')), array('1 minute', '2 hours', '3 days', '1 row', '1,234 tables'), 'words for ages and counts');
 
+echo "1d. the journal's files (fsweep; over the job: bigfile)\n";
+$up = db_restore_upkeep('PENUMBRA_FILES'); eq(array($up, db_restore_upkeep_row($up, 'note') === $up, in_array('KEYWORDS', db_restore_upkeep_row($up, 'file_notices'), true)), array(array('TEXT_STATE', 'TEXT_BODY', 'TEXT_FOLD', 'TEXT_AT'), true, true), 'FS-upkeep: the words read from a file are the app\'s own; its keywords are not, except where they hold which expiry mails went out');
+eq(array(substr(db_restore_identity_sql('S', 'T', 'ID', 'ALWAYS', true), -26), substr(db_restore_identity_sql('S', 'T', 'ID', 'ALWAYS', 71), -16), substr(db_restore_identity_sql('S', 'T', 'ID', 'ALWAYS'), -13)), array(' (START WITH LIMIT VALUE))', '(START WITH 71))', ' AS IDENTITY)'), 'FS-start: numbers go on after the highest, or from a number of ours');
+$b = str_repeat("\x00\xfe", 9000); $rf = db_backup_blob_ref(hash('sha256', $b), 18000); $sm = str_repeat('x', 16383); $ex = str_repeat('y', 16384);
+eq(array(db_restore_brief(base64_encode($b), 'b64'), db_restore_brief($rf, 'b64'), db_restore_live($b, 'b64'), db_restore_brief(base64_encode($sm), 'b64') === db_restore_live($sm, 'b64'), db_restore_brief(base64_encode($ex), 'b64') === db_restore_live($ex, 'b64'), db_restore_brief(null, 'b64'), db_restore_brief('abc', 's'), db_restore_live(false, 's') === db_restore_live('', 's')),
+   array($rf, $rf, $rf, true, true, null, 'abc', false), 'FS-brief: a big file is compared by its SHA-256 and length, from the set, the store or the table; one byte under 16 KB as it is; what cannot be read is like nothing');
+$at = array('ID' => 0, 'TEXT_STATE' => 1, 'TEXT_BODY' => 2, 'TEXT_FOLD' => 3, 'TEXT_AT' => 4); $row = array('1', 'ok', null, 'f', 't');
+eq(array(db_restore_mend_gap('PENUMBRA_FILES', $at, $row, array('TEXT_BODY')), db_restore_mend_gap('PENUMBRA_FILES', $at, $row, array('FILE_DATA', 'TEXT_BODY')), db_restore_mend_gap('PENUMBRA_X', $at, $row, array('TEXT_BODY'))), array(array('1', null, null, null, null), null, null), 'FS-mend: a file whose words alone are missing goes back unread, anything else stays out');
+$p = db_restore_blank('PENUMBRA_X', 'PENUMBRA_X'); $p['insert'] = array('1' => 'f', '2' => 'f'); $p['lost'] = array('3' => 'why'); $p2 = $p; $p2['stop'] = array('x'); $p2['set_rows'] = 9;
+eq(array(db_restore_has_work($p), db_restore_stuck($p), db_restore_has_work($p2), db_restore_stuck($p2)), array(true, 1, false, 3), 'FS-stuck: a table that takes no row now is no work, its rows cannot go back');
+$own = array('t1', 'adm', 'own'); $rep = array('t2', 'adm', 'case'); $nu = array('t3', 'lee', 'new');
+eq(array(db_restore_hold_mark($rep, $rep, null, true), db_restore_hold_mark($rep, $rep, null, null), db_restore_hold_mark($rep, $rep, null, false), db_restore_hold_mark($rep, $rep, $nu, false), db_restore_hold_mark(null, null, $nu, false), db_restore_hold_mark($own, $rep, null, true), db_restore_hold_mark($own, $rep, $nu, false), db_restore_hold_mark($rep, null, null, false), db_restore_hold_mark(null, $rep, null, true)),
+   array(null, $rep, $rep, $nu, $nu, $own, $own, $rep, null), 'FS-hold-rule: the hold a file goes back with: its report\'s as it is now, its own as it was, and what is not known to be over stays');
+eq(array(db_restore_hold_notes(db_restore_blank('A', 'A')['holds']), count(db_restore_hold_notes(array('over' => array(7 => 1), 'now' => array(8 => 2), 'unknown' => array(9 => 1), 'free' => array(9 => 1))))), array(array(), 4), 'FS-hold-notes: nothing to say about no hold');
+
 // ------------------------------------------------------------------------------------------------ 2. a database, and sets of it
 /** The tables as they are (names, keys, links, number generators), a few of each; every text holds ZQX, which no output may. */
 function world(array $change = array()) {
@@ -417,6 +432,30 @@ foreach (array('free', 'quota') as $x) {
 $db = world(); $db->free = (string)(6 * $raw); $db->quota = (string)(7 * $raw); eq(array(go('--rehearse', $db, $ROOT)[0], $lim, $db->limit), array(0, 60000, null), '... and with it, it runs; only in the scheduler has a single call its limit');
 $db = world(); $DB = $db; $GLOBALS['config']['db_backup'] = array('dir' => $ROOT); ob_start(); $code = db_restore_drill_run(); $SAID .= ob_get_clean(); eq(array($code, $copies($db), differ($WAS, all($db))), array(0, array(), array()), 'the same as a maintenance job');
 
+echo "8b. a set that has a table not whole (fsweep)\n";
+/** The night's set again, these tables failed in it. */
+$half = function ($tables) use ($ROOT, $S, $TMP) {
+    static $n = 0; $r = "$TMP/half" . (++$n); mkdir($r); mkdir("$r/$S"); foreach (glob("$ROOT/$S/*") as $f) copy($f, "$r/$S/" . basename($f));
+    $m = db_backup_manifest_read("$r/$S"); foreach ($tables as $t) { foreach ($m['tables']["PENUMBRA_$t"]['parts'] as $p) unlink("$r/$S/{$p['file']}"); $m['tables']["PENUMBRA_$t"] = array('status' => 'failed', 'parts' => array(), 'rows' => 0, 'bytes' => 0, 'error' => 'ORA-01555') + $m['tables']["PENUMBRA_$t"]; }
+    db_backup_manifest_write("$r/$S", $m); return $r;
+};
+$H = $half(array('AUDIT', 'REPORT_VERIFY')); $db = world(); gone($db, 3);
+list($code, $out) = go('--report rpt-three', $db, $H); ok($code === 1 && strpos($out, 'REPORT_VERIFY: NOT in this run: PENUMBRA_REPORT_VERIFY is not whole in set') !== false && strpos($out, 'The same command with --apply does it. NOT looked at, FAILED: ') !== false, 'FS-part-look: a report from a set in which two of its tables failed: they are named, the others are looked at' . ($code === 1 ? '' : "\n$out"));
+list($code, $out) = go('--report rpt-three --apply', $db, $H); eq(array($code, differ($WAS, all($db))), array(1, array('AUDIT', 'REPORT_VERIFY')), 'FS-part: and put back, exit 1' . ($code === 1 ? '' : "\n$out"));
+$H2 = $half(array('REPORTS')); $db = world(); q($db, 'DELETE FROM PENUMBRA_REPORT_TAGS WHERE REPORT_ID = 3'); list($code, $out) = go('--report rpt-three --apply', $db, $H2);
+eq(array($code, differ($WAS, all($db)), strpos($out, 'REPORTS: NOT in this run') !== false), array(1, array(), true), 'FS-part-reports: the reports themselves failed in it, the report is in the table: what belongs to it goes back');
+gone($db, 3); $now = all($db); list($code, $out) = go('--report rpt-three --apply', $db, $H2); ok($code === 1 && all($db) === $now && strpos($out, 'is not in the table, so nothing can be put back from this set') !== false, 'FS-part-none: not in the table either: nothing is done, and why is said');
+$db = world(); list($code, $out) = go('--all', $db, $H); ok($code === 1 && strpos($out, 'Nothing was written. NOT looked at, FAILED: ') !== false && strpos($out, 'nothing to put back') === false, 'FS-last-failed: a look that could not see every table never says there is nothing to put back');
+$db = world(); gone($db, 3); list($code, $out) = go('REPORT_TAGS', $db, $ROOT); ok($code === 1 && strpos($out, 'Nothing was written; 2 rows cannot go back.') !== false && strpos($out, 'nothing to put back') === false, 'FS-last-stuck: rows that cannot go back: said in the last line, exit 1');
+$db = world(); list($code, $out) = go('--all', $db, $ROOT); ok($code === 0 && strpos($out, 'Nothing was written, and there is nothing to put back.') !== false, 'FS-last-nothing: nothing to put back is said when there is nothing');
+$db = world(array('MIX' => $NEW)); $db->row('PENUMBRA_MIX', array('ID' => 1, 'EXTRA' => 'x')); $db->row('PENUMBRA_MIX', array('ID' => 2, 'EXTRA' => 'x')); $db->row('PENUMBRA_MIX', array('ID' => 3, 'EXTRA' => 'x')); $db->commit();
+list($code, $out) = go('MIX --overwrite --apply', $db, $ROOT); ok($code === 0 && strpos($out, 'STOP') === false && $db->get('SELECT COUNT(*) FROM "NC_REPORTING"."PENUMBRA_MIX" WHERE CODE IS NOT NULL AND EXTRA = \'x\'') === '3', 'FS-last-need: a new column that must have a value stops only rows that would go in' . ($code ? "\n$out" : ''));
+$db = world(); $AUDIT = array(); list($code, $out) = go('--rehearse', $db, $H);
+ok($code === 1 && !$copies($db) && strpos($out, 'FAILED AUDIT is not whole in the set (failed)') !== false && strpos($out, '9 of 11 tables') !== false && strpos($note(), 'AUDIT is not whole in the set') !== false && $AUDIT[0]['action'] === 'DB_RESTORE_DRILL_FAIL', 'FS-rehearse-part: a rehearsal of a set that lacks two tables is no pass, and the Health page is told' . "\n" . $out);
+list($code, $out) = go('--rehearse REPORTS AUDIT', $db, $H); ok($code === 1 && strpos($out, '1 of 2 tables') !== false, 'FS-rehearse-named: nor when it was asked for by name');
+$R6 = "$TMP/sets6"; mkdir($R6); $db = world(); $a6 = backup($db, $R6, 60); $b6 = backup($db, $R6, 40); $c6 = backup($db, $R6, 20); file_put_contents("$R6/$b6/PENUMBRA_REPORTS.0001.jsonl.gz", 'x');
+list($code, $out) = go('--history REPORTS --where ID=3', $db, $R6); ok($code === 1 && preg_match("/^  $b6 +FAILED: /m", $out) && preg_match("/^  $a6 +1$/m", $out) && preg_match("/^  $c6 +1$/m", $out), 'FS-history: a set that cannot be read is named, the others are shown' . "\n" . $out);
+
 // ------------------------------------------------------------------------------------------------ 9. history
 echo "9. history, and what is never said\n";
 $R3 = "$TMP/sets3"; mkdir($R3); $db = world(); $h1 = backup($db, $R3, 72); q($db, "UPDATE PENUMBRA_REPORTS SET TITLE = 'ZQX x', LAST_RUN_AT = NULL WHERE ID = 3"); $h2 = backup($db, $R3, 48); gone($db, 3); $h3 = backup($db, $R3, 24);
@@ -440,8 +479,9 @@ $jobs = penumbra_maintenance_jobs(); $J = isset($jobs['db_restore_drill']) ? $jo
 eq(array(isset($J['file']) ? $J['file'] : null, isset($J['function']) ? $J['function'] : null, isset($J['audit_action']) ? $J['audit_action'] : null), array('db_restore_job.php', 'db_restore_drill_run', 'DB_RESTORE_DRILL'), 'the rehearsal is a maintenance job the Health page can run');
 $conn = (string)@file_get_contents("$app/db_connection.php"); ok(strpos($conn, "'DB_RESTORE_FAIL'") !== false && strpos($conn, "'DB_RESTORE_DRILL_FAIL'") !== false, 'a restore or a rehearsal that failed counts as an error');
 $me = (string)@file_get_contents("$app/README.md"); ok(strpos($me, '### "Put rows back from a backup"') !== false && strpos($me, 'db_restore.php --report') !== false, 'the README says how');
+ok(strpos($me, 'A copy needs the set\'s folder and the folder `files` side by side') !== false && strpos((string)@file_get_contents("$app/db_backup.php"), 'with the folder files beside it') !== false, 'FS-readme: a copy of a set needs the folder files: the README and the command say so');
 $say = substr($me, (int)strpos($me, '### "Put rows back from a backup"'), 6000); preg_match_all('/(?:db_restore\.php |`)(--[a-z-]+|[A-Z_]+ (?:<set> )?--[a-z-]+)[^`]*`/', $say, $m); $bad = array();
-foreach (array_unique($m[0]) as $c) { $c = trim(str_replace(array('db_restore.php ', '`', '<set>', "\n"), array('', '', '2026-12-16', ' '), $c)); if ($c === '--help' || preg_match('/^--(verify|list)/', $c)) continue; $o = db_restore_args(preg_split('/\s+/', preg_replace('/^(--(apply|overwrite|run-due|columns))/', 'REPORTS $1', $c))); if (isset($o['error']) && !preg_match('/needs a value|goes with/', $o['error'])) $bad[] = "$c: {$o['error']}"; }
+foreach (array_unique($m[0]) as $c) { $c = trim(str_replace(array('db_restore.php ', '`', '<set>', "\n"), array('', '', '2026-12-16', ' '), $c)); if ($c === '--help' || preg_match('/^--(verify|list)/', $c)) continue; $o = db_restore_args(preg_split('/\s+/', preg_replace('/^(--(apply|overwrite|run-due|columns|let-in))/', 'REPORTS $1', $c))); if (isset($o['error']) && !preg_match('/needs a value|goes with/', $o['error'])) $bad[] = "$c: {$o['error']}"; }
 eq($bad, array(), 'every command in the README is one the command takes');
 
 echo "\nPASS: $PASS   FAIL: $FAIL\n" . ($FAIL ? "RESULT: RED\n" : "RESULT: GREEN\n");

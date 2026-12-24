@@ -31,6 +31,7 @@
 # =============================================================================
 import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try: sys.stdout.reconfigure(errors='backslashreplace')
 except Exception: pass
 
@@ -506,7 +507,7 @@ def mutate(srcs, name):
     return out
 
 # --- staging + browser ------------------------------------------------------------------------
-stage = tempfile.mkdtemp(prefix='pnb_dg_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_dg_'))
 os.makedirs(os.path.join(stage, 'c'))
 for f in LIBS: shutil.copyfile(os.path.join(app_dir, 'js', f), os.path.join(stage, 'c', f))
 shutil.copyfile(os.path.join(app_dir, 'css', 'main.css'), os.path.join(stage, 'c', 'main.css'))
@@ -530,8 +531,7 @@ def write_build(srcs):
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 prof = os.path.join(stage, 'profile')
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
                          '--disable-sync', '--disable-extensions', '--user-data-dir=' + prof, '--window-size=1500,900',
@@ -560,7 +560,7 @@ def run_page(scn):
         call('Page.enable')
         call('Network.enable')
         call('Network.setCacheDisabled', {'cacheDisabled': True})   # every build is written to the same files
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/c/harness.html?scn=%s' % (hp, scn)})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/c/harness.html?scn=%s' % (hp, scn))
         t0 = time.time()
         while time.time() - t0 < 180:
             time.sleep(0.25)
@@ -668,10 +668,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    if keep: print('kept: ' + stage)
-    else: shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv, keep=keep)

@@ -52,11 +52,16 @@ function in_order($hay, $needles) {
 define('JOURNAL_PARK_OPEN_SQL', "UNISTR('\\2402')");
 $GLOBALS['__q'] = array(); $GLOBALS['__ret'] = array();
 function queryViaOci8($sql, $binds) { $GLOBALS['__q'][] = array($sql, $binds); return $GLOBALS['__ret']; }
+// (2026-12-23, fsweep) is the file store there? Off as before; on for the file part of S-ver-format.
+$GLOBALS['__store'] = false;
+function journalFilesReady() { return $GLOBALS['__store']; }
 
 $where = lift_fn($src, 'journalRowNotesWhere');
 $ver = lift_fn($src, 'journalRowNotesVersion');
+$fsel = lift_fn($src, 'journalFileIdSel');   // (2026-12-23, fsweep) the version reads the notes' files by it
 if ($where) eval($where);
 if ($ver) eval($ver);
+if ($fsel) eval($fsel);
 $rn = lift_action($src, 'row_notes');
 $nv = lift_action($src, 'notes_version');
 $one = lift_action($src, 'row_notes_one');
@@ -84,7 +89,20 @@ rec('S-ver-sql', count($GLOBALS['__q']) === 1 && strpos($sql, 'COUNT(*) AS CNT')
     count($GLOBALS['__q']) . ' queries: ' . $sql . ' binds ' . json_encode($q[1]));
 $GLOBALS['__ret'] = array();
 $v0 = function_exists('journalRowNotesVersion') ? journalRowNotesVersion(7) : null;
-rec('S-ver-format', $v1 === '3.904.1234.40.99' && $v0 === '....', 'with notes ' . var_export($v1, true) . ', none ' . var_export($v0, true));
+// (2026-12-23, fsweep) with the file store, the sum of the notes' file IDs on its end: a new version of a file is another ID, and an
+// open page went on showing the old one. (A build before it has no such sum: nothing to look at.)
+$vf = array(); $vfWant = array();
+if ($ver && strpos($ver, ' AS FI') !== false) {
+    $vfWant = array('3.904.1234.40.99.f77', '3.904.1234.40.99.f78', '3.904.1234.40.99.f0');
+    $GLOBALS['__store'] = true;
+    foreach (array('77', '78', null) as $fi) {
+        $GLOBALS['__ret'] = array(array('CNT' => '3', 'MX' => '904', 'KH' => '1234', 'TL' => '40', 'TH' => '99', 'FI' => $fi));
+        $vf[] = journalRowNotesVersion(7);
+    }
+    $GLOBALS['__store'] = false;
+}
+rec('S-ver-format', $v1 === '3.904.1234.40.99' && $v0 === '....' && $vf === $vfWant, 'with notes ' . var_export($v1, true) . ', none ' . var_export($v0, true)
+    . ($vfWant ? ', files 77 / 78 / none in the store ' . json_encode($vf) : ''));
 $pv = $rn ? strpos($rn, 'journalRowNotesVersion(') : false; $ps = $rn ? strpos($rn, 'SELECT ID, SCOPE, ROW_KEY') : false;
 rec('S-ver-before', $pv !== false && $ps !== false && $pv < $ps, 'version at ' . var_export($pv, true) . ', the notes SELECT at ' . var_export($ps, true));
 rec('S-ver-safe', $rn && strpos($rn, '$ver = null;') !== false && strpos($rn, 'try { $ver = journalRowNotesVersion($report[\'ID\']); }') !== false

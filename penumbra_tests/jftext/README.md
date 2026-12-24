@@ -7,13 +7,17 @@ journal side (reading on upload, the Files tab search, the files_text job) is se
     py -3 run.py                    # against live
     py -3 run.py --app <app dir>    # against a build (a folder holding penumbra_filetext.php and penumbra_search.php)
     py -3 run.py --mutants          # then mutants_reader.py: 30 single-point breakages, each must turn it red
+    py -3 mutants_fsweep_reader_pdf.py --app <app dir>   # the same for the PDF fixes of 2026-12-23
 
-Sections of `test_reader.php` (about 85 checks, 15 s):
+Sections of `test_reader.php` (about 170 checks, a minute):
 - F: `fx/` - Word, Excel, PowerPoint and LibreOffice files, their PDFs and an Edge-printed PDF; `*_pw` saved with a
   password. Plus a Word file made in the test (tracked changes, a field, a text box Word writes twice) and the deck
   with its slides put out of part order.
 - H: `fxh/` - hand-made PDFs (filters, fonts, object streams, RC4 and AES, user passwords, broken and hostile files),
   `expect.json` says what each must and must not give.
+  Its `FS-` checks (2026-12-23) make most of their PDFs in the test (`fspdf`): how glyphs make words, hyphens at a line's
+  end, right-to-left text, stamps and signatures, damaged and circular files, lists without end. `fxp/` holds those that
+  need a program or a key to make; its `expect.json` says the state and the words of each.
 - T: `fxt/` - one text in five encodings, CSV, JSON, XML, and a zip bomb.
 - L: limits - out of time (kept start, or "later"), the part limit, the character limit, pictures, empty and broken files.
 - M: a 64 MB memory limit - the hostile files are read within it, not a fatal error.

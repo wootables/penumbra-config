@@ -5,6 +5,7 @@
 # Stages into %TEMP%\pnb_btb_* and removes it. rig.put('main.css', text): what the next page gets.
 import base64, http.server, importlib.util, io, json, os, re, shutil, socket, socketserver, subprocess, tempfile, threading, time, urllib.parse, urllib.request
 import websocket
+import sys; sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
@@ -45,7 +46,7 @@ class Rig:
     def __init__(self, app, keep=False):
         self.app, self.keep, self.cfg, self.n = os.path.abspath(app), keep, {}, 0
         self.edges = {}            # ClearType letters or grey ones: an Edge of each, started when a page asks for it
-        self.stage = tempfile.mkdtemp(prefix='pnb_btb_')
+        self.stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_btb_'))
 
     def put(self, name, s): open(os.path.join(self.stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape') if isinstance(s, str) else s)
     def read(self, rel): return open(os.path.join(self.app, rel), 'rb').read().decode('utf-8', 'surrogateescape')
@@ -90,6 +91,7 @@ class Rig:
                 self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-store'); self.end_headers()
                 self.wfile.write(b)
 
+        socketserver.TCPServer.request_queue_size = 256   # python keeps 5: too few when several browsers start together (_lib\README.md)
         class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
             daemon_threads = True
             def handle_error(self, *a): pass
@@ -122,12 +124,7 @@ class Rig:
     def __exit__(self, *a):
         try: self.srv.shutdown(); self.srv.server_close()
         except Exception: pass
-        for proc, port in self.edges.values(): subprocess.run(['taskkill', '/T', '/F', '/PID', str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if self.keep: print('kept: ' + self.stage); return
-        for _ in range(20):
-            shutil.rmtree(self.stage, ignore_errors=True)
-            if not os.path.exists(self.stage): break
-            time.sleep(0.5)
+        pnbserve.end(self.stage, keep=self.keep)
 
 
 class Page:

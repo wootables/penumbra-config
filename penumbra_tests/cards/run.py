@@ -13,6 +13,7 @@
 # =============================================================================
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, urllib.parse, zlib
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -114,7 +115,7 @@ CHK = {
     # card menu's Add a note, Quick actions' add a note on the selected card, a hidden Notes column draws none;
     # the details window's notes, its Escape order, a post from it, a compact card's Add a note through it
     'cnote': ['autoDraw', 'refreshFollows', 'fullText', 'label', 'buttons', 'oneLine', 'noDelOnCard', 'linkThemed', 'quietIcons', 'capConsistent', 'showAll', 'textClickOpens', 'dblWaits', 'pencilHead', 'labelAdds', 'sizeWords', 'notesMenu', 'sharedEditLabel', 'mailNotes', 'addOpens', 'composeOpens', 'btnsUnder', 'escKeeps', 'carried', 'post', 'postKeepsShape', 'editOlder', 'topAligned', 'dblEdit', 'cardWording', 'capOff', 'reply', 'edit', 'del', 'menuAddNote', 'paletteNote', 'hiddenNone', 'focusKeepsClipped'],
-    'cnotedet': ['inDetails', 'delInDetails', 'addInDetails', 'escComposerFirst', 'escThenCloses', 'postInDetails', 'compactViaDetails'],
+    'cnotedet': ['inDetails', 'delInDetails', 'addInDetails', 'escComposerFirst', 'escThenCloses', 'postInDetails', 'closeKeepsNote', 'closeSaysLost', 'closeKeepsEdit', 'tableKeepsNote', 'compactViaDetails'],
     # (round I, cardsmenu) the table's own menus while the report offers cards: Show as cards (the sizes, the current one
     # ticked; This row as a card from a value), a size picked, a row's details, a heading's list without the row; (round N)
     # no size ticked while the table shows, Configure cards... last
@@ -1185,6 +1186,10 @@ MUTANTS = {
     'm-noteesc': ([('cards', "            if (esc && !e.defaultPrevented && P.journalInlineNotes && P.journalInlineNotes.escape(e.target)) { e.preventDefault(); e.stopPropagation(); return; }\n", "")], ['L-cnote-escKeeps', 'L-cnotedet-escComposerFirst'], ['cnote', 'cnotedet']),
     'm-noteclick': ([('cards', "        var np = e.target.closest('.journal-rownote-inline');\n        if (np) {\n", "        var np = e.target.closest('.journal-rownote-inline');\n        if (np) return;\n        if (np) {\n")], ['L-cnote-textClickOpens', 'L-cnote-labelAdds'], ['cnote']),   # (cfb8: re-anchored; the notes' click inert again)
     'm-notemenu': ([('cards', "title: it.title, run: function () { if (!addNoteIn(t.card, !!t.inDetails)) it.run(); } };", "title: it.title, run: function () { it.run(); } };")], ['L-cnote-menuAddNote', 'L-cnotedet-compactViaDetails'], ['cnote', 'cnotedet']),   # (re-anchored, round I: the label line changed)
+    # (2026-12-23, fsweep) a note box open in the window as it closes, or in a card as the table is picked
+    'fs-winhides': ([('cards', "        if (el && J && J.close) Array.prototype.forEach.call(", "        if (false) Array.prototype.forEach.call(")], ['L-cnotedet-closeKeepsNote', 'L-cnotedet-closeSaysLost'], ['cnotedet']),
+    'fs-winedit': ([('cards', "            if (!(b && !b.disabled && p.classList.contains('is-editing'))) J.close(p, false);", "            J.close(p, false);")], ['L-cnotedet-closeKeepsEdit'], ['cnotedet']),
+    'fs-totable': ([('cards', "rowsDrawn = []; landNotes(el, open); }", "rowsDrawn = []; }")], ['L-cnotedet-tableKeepsNote'], ['cnotedet']),
     'm-notedet': ([('cards', "        var nb = notesOn ? tr.querySelector('.journal-notes-btn') : null;\n        if (nb) h += '<div class=\"pnb-cdet-notes\">'", "        var nb = notesOn ? tr.querySelector('.journal-notes-btn') : null;\n        if (nb) h += nb.outerHTML; if (false) h += '<div class=\"pnb-cdet-notes\">'")], ['L-cnotedet-inDetails'], ['cnotedet']),
     'm-notepal': ([('cards', "        if (!nb || nb.disabled) return null;\n        return { card: card,", "        return null;\n        return { card: card,")], ['L-cnote-paletteNote'], ['cnote']),
     'm-jredraw': ([('main', "                try { if (window.Penumbra.cards && window.Penumbra.cards.redraw) window.Penumbra.cards.redraw(); } catch (e) { }   // (cardnotes) the cards' Notes too\n", "")], ['L-cnote-autoDraw'], ['cnote']),
@@ -2111,7 +2116,7 @@ def mutate(texts, name):
 
 sys.path.insert(0, HERE)
 import mk_harness
-stage = tempfile.mkdtemp(prefix='pnb_cd_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_cd_'))
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in CSS: shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 open(os.path.join(stage, 'help_stub.js'), 'wb').write(b'window.__HELP_STUB = "";\n')
@@ -2124,7 +2129,7 @@ open(os.path.join(stage, 'themes.js'), 'w', encoding='utf-8').write('window.__TH
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -2152,7 +2157,7 @@ def run_page(path, metrics=None, shot=None):
             mr = call('Emulation.setDeviceMetricsOverride', dict(metrics, screenWidth=metrics['width'], screenHeight=metrics['height']))
             call('Emulation.setTouchEmulationEnabled', {'enabled': True})
             if os.environ.get('PNB_INFO'): print('  metrics ->', mr)
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s' % (hp, path)})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/%s' % (hp, path))
         t0 = time.time()
         while time.time() - t0 < 240:
             time.sleep(0.25)
@@ -2307,9 +2312,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)

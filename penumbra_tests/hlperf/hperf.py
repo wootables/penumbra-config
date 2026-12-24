@@ -11,6 +11,7 @@
 # =============================================================================
 import base64, json, os, re, shutil, socket, statistics, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = '//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/penumbra_tests/bigperf'
@@ -164,7 +165,7 @@ SNIPOUT = ("var o = document.getElementById('reportSnippetOutput'); var h = o ? 
 PIV_ACTIONS = [('snipout', SNIPOUT), ('styled', STYLED), ('pv_search_open', search('Open')), ('pv_search_clear', search(''))]
 
 def main():
-    stage = tempfile.mkdtemp(prefix='pnb_hperf_')
+    stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_hperf_'))
     for f in LIBS: shutil.copyfile(os.path.join(LIVE, 'js', f), os.path.join(stage, f))
     for f in APPJS: shutil.copyfile(os.path.join(LIVE, 'js', f), os.path.join(stage, f))
     for f in CSS: shutil.copyfile(os.path.join(LIVE, 'css', f), os.path.join(stage, f))
@@ -201,15 +202,13 @@ def main():
         stamp = time.strftime('%Y%m%d_%H%M%S')
         try: open(os.path.join(HERE, 'out_%s%s.txt' % (stamp, ('_' + LABEL) if LABEL else '')), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
         except Exception as e: print('could not write the report: %s' % e)
-        time.sleep(1)
-        shutil.rmtree(stage, ignore_errors=True)
+        pnbserve.end(stage)
 
 def one(stage, key, desc, cfg, run, say, res):
     def free_port():
         s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
     hp, dp = free_port(), free_port()
-    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=stage)
+    srv = pnbserve.start(hp, stage)
     prof_dir = os.path.join(stage, 'p_%s_%d' % (key, run))
     edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
                              '--disable-sync', '--disable-extensions', '--user-data-dir=' + prof_dir,
@@ -285,10 +284,7 @@ def one(stage, key, desc, cfg, run, say, res):
                 mine['%s: %s ms (calls=%d)' % (name, k, e['n'])] = e['ms']
         rec.append(mine)
     finally:
-        try: edge.kill()
-        except Exception: pass
-        try: srv.kill()
-        except Exception: pass
+        pnbserve.end(prof_dir, srv)
 
 if __name__ == '__main__':
     main()

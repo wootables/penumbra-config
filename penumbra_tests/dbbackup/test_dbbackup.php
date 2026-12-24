@@ -180,6 +180,31 @@ $w = db_backup_checks(array('tables' => array('PENUMBRA_X' => array('skipped_col
 eq(count($w), 3, 'checks: unsupported column, lossy rows, low disk');
 eq(db_backup_checks(array('tables' => array('PENUMBRA_X' => array('skipped_columns' => array(), 'lossy' => 0))), 100 * 1048576, 1048576), array(), 'nothing to say -> empty list (clears last night\'s)');
 
+echo "1i. what a set does not have whole (fsweep)\n";
+$D = 86400; $now = 100 * $D;
+$st = function ($day, array $tables, $status = 'complete', $man = true) use ($now, $D) { $t = array(); foreach ($tables as $n => $s) $t["PENUMBRA_$n"] = is_array($s) ? array('status' => 'done', 'parts' => array($s)) : array('status' => $s, 'parts' => array());
+    return array('name' => sprintf('2026-10-%02d_0130', $day), 'status' => $status, 'started_ts' => $now - (30 - $day) * $D) + ($man ? array('manifest' => array('tables' => $t)) : array()); };
+$sets = array($st(1, array('A' => 'done', 'F' => 'done')), $st(2, array('A' => 'done', 'F' => 'done')), $st(3, array('A' => 'done', 'F' => 'failed')), $st(4, array('A' => 'done', 'F' => 'failed')), $st(5, array('A' => 'done')));
+eq(array(array_keys(db_backup_retention($sets, $now, 2, $held)), $held), array(array('2026-10-03_0130', '2026-10-01_0130'), array('2026-10-02_0130' => array('PENUMBRA_F' => true))), 'FS-held: the newest set with a table the newest one has not stays past its time, the older one goes');
+$sets[4] = $st(5, array('A' => 'done', 'F' => 'done')); eq(array(count(db_backup_retention($sets, $now, 2, $held)), $held), array(3, array()), 'FS-held-over: until the table is back');
+$sets = array($st(1, array('F' => 'done')), $st(2, array('F' => array('differ' => array('7')))), $st(3, array('F' => array('unread' => array(array('7', array('FILE_DATA'))))))); eq(array_keys(db_backup_retention($sets, $now, 1, $held)), array('2026-10-02_0130'), 'FS-held-whole: the same when it has the table, but not whole');
+$sets = array($st(1, array('FILES' => 'done')), $st(2, array('FILES' => 'done')), $st(3, array('FILES' => array('unread' => array(array('7', array('TEXT_BODY')))))));
+eq(count(db_backup_retention($sets, $now, 1, $held)), 2, 'FS-held-words: words read from a file are read again: nothing is kept for them');
+// file 1 is damaged from day 3 on and left; file 2 from day 6 on; and file 3 could not be read on day 9 alone
+$sets = array(); for ($i = 1; $i <= 12; $i++) $sets[] = $st($i, array('FILES' => array('differ' => array_merge($i >= 3 ? array('1') : array(), $i >= 6 ? array('2') : array()), 'unread' => $i === 9 ? array(array('3', array('FILE_DATA'))) : array())));
+$gone = array_keys(db_backup_retention($sets, $now, 3, $held)); sort($gone);
+eq(array($gone, $held), array(array_map(function ($i) { return sprintf('2026-10-%02d_0130', $i); }, array(1, 3, 4, 6, 7, 8, 9)), array('2026-10-05_0130' => array('PENUMBRA_FILES' => array(2)), '2026-10-02_0130' => array('PENUMBRA_FILES' => array(1)))),
+   'FS-held-row: two files damaged weeks apart: for each the newest set that has it as it should be stays, no other');
+$sets = array_values(array_filter($sets, function ($s) use ($gone) { return !in_array($s['name'], $gone, true); })); $sets[] = $st(13, array('FILES' => array('differ' => array('1', '2')))); $g2 = array_keys(db_backup_retention($sets, $now, 3, $held));
+$sets[] = $st(14, array('FILES' => array('differ' => array('2')))); $g3 = array_keys(db_backup_retention($sets, $now, 3, $held));
+eq(array($g2, $g3), array(array('2026-10-10_0130'), array('2026-10-11_0130', '2026-10-10_0130', '2026-10-02_0130')), 'FS-held-row-on: night after night; and when the first is mended, its set goes and the other one\'s stays');
+$sets = array($st(1, array('N' => 'done')), $st(2, array('N' => array('unread' => array(array(null, array('BODY')))))), $st(3, array('N' => array('unread' => array(array(null, array('BODY'))))))); $g = array_keys(db_backup_retention($sets, $now, 1, $held));
+eq(array($g, db_backup_held_words((isset($held['2026-10-01_0130']) ? $held['2026-10-01_0130'] : array()) + array('PENUMBRA_FILES' => array(9, 3), 'PENUMBRA_F' => true))), array(array('2026-10-02_0130'), 'with PENUMBRA_F and without a fault in 1 row of PENUMBRA_N, files 3, 9 of PENUMBRA_FILES'), 'FS-held-nokey: a table without a key: the newest set without such a row; and what a set is kept for, in words');
+eq(array_keys(db_backup_retention(array($st(1, array(), 'no manifest', false), $st(2, array(), 'empty', false), $st(9, array('A' => 'done'))), $now, 1)), array('2026-10-02_0130'), 'FS-nomanifest: a set with rows whose manifest cannot be read never goes; a folder without either does');
+try { db_backup_encode_row(array('1', false, null, null, null, null), $cp['columns']); $e = 'written'; } catch (Throwable $x) { $e = $x->getMessage(); } eq($e, 'TS could not be read', 'FS-false: a value that could not be read is never written as an empty one');
+$w = db_backup_checks(array('tables' => array('PENUMBRA_FILES' => array('parts' => array(array('unread' => array(array('3', array('FILE_DATA')), array('4', array('TEXT_BODY'))), 'differ' => range(1, 15), 'inline' => array('9')))), 'PENUMBRA_PEOPLE' => array('parts' => array(array('unread' => array(array('a name', array('NOTE')))))))), null, 0);
+ok(count($w) === 5 && strpos($w[0], 'FILE_DATA of file 3.') !== false && strpos($w[2], 'files 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 5 more in the database are damaged') !== false && strpos(implode($w), 'a name') === false && max(array_map('strlen', $w)) < 400, 'FS-health: each said by the number of the row, never by a key that is a name; ten of them, then how many more; short enough for the Health page');
+
 // ------------------------------------------------------- 2. the job, offline
 echo "2. the job over a fake database\n";
 
@@ -686,6 +711,31 @@ foreach (array('gone' => 'the account that owns the tables cannot be reached', '
     eq(array(is_file($s['dir'] . '/definitions.sql'), isset($m['definitions']['statements']) ? $m['definitions']['statements'] : 0), $how === 'gone' ? array(false, 0) : array(true, 12), $how === 'gone' ? '... no half file' : '... the others are in the file');
     rmtree($d);
 }
+
+// 2o. failures and cycles, a row with a gap, a set half removed (2026-12-23, fsweep)
+echo "2o. three tries, gaps, removing a set (fsweep)\n";
+$d = scratch('o'); $clock = (float)mktime(1, 30, 0, 10, 13, 2026); $db = new FakeDb(fixture(9000), $clock, 0.02); $n = 0;
+for ($i = 1; $i <= 12; $i++) {
+    if ($i === 4 || $i === 6) $db->fail['PENUMBRA_AUDIT'] = true; else $db->fail = array();
+    runjob($d, $db, $clock, array('budget_secs' => 30)); $clock += 300; $a = sets($d)[0]['manifest']['tables']['PENUMBRA_AUDIT']; if ($i === 6) $six = array($a['status'], $a['failures'], $a['attempts'] >= 6);
+    if (sets($d)[0]['manifest']['status'] !== 'in_progress') break;
+}
+eq(array($six, $a['status'], count(read_table(sets($d)[0]['dir'], sets($d)[0]['manifest'], 'PENUMBRA_AUDIT'))), array(array('error', 2, true), 'done', 9000), 'FS-tries: a table of many cycles is given up after three failures, not after the first one past its third cycle');
+rmtree($d);
+$d = scratch('o2'); $f = "$d/bk/PENUMBRA_A.0001.jsonl.gz"; $plan = db_backup_column_plan(array(col('ID', 'NUMBER'), col('B', 'CLOB')))['columns'];
+file_put_contents($f, gzencode(db_backup_header('s', 'NC', 'PENUMBRA_A', 1, $plan, array('name' => 'ID', 'kind' => 'n'), null, 'now', array()) . "\n[\"1\",\"x\"]\n" . db_backup_gap_line(array('B'), '["2",null]') . "\n[\"3\",\"y\"]\n" . db_backup_footer(3, '3', true) . "\n"));
+$got = array(); $why = null; try { $r = db_backup_read_part($f, function ($row) use (&$got) { $got[] = $row[0]; return true; }); } catch (Throwable $e) { $r = array('rows' => $e->getMessage(), 'gaps' => 0); }
+db_backup_read_part($f, function ($row) use (&$got) { $got[] = $row[0] . $row[1]; return true; }, null, null, function ($row, $h, $w) use (&$why) { $why = $w; $row[1] = '-'; return $row; });
+try { $x = db_backup_check_part($f, 3); } catch (Throwable $e) { $x = $e->getMessage(); }
+eq(array($r['rows'], $r['gaps'], $got, $why, $x === null), array(3, 1, array('1', '3', '1x', '2-', '3y'), array('gap' => array('B')), true), 'FS-gap: a marked row counts as a row and is given only to who asks for it');
+$ask = array(); db_backup_read_part($f, function ($row) use (&$got) { $got = $row; return true; }, null, function ($row, $h) use (&$ask) { $ask[] = $row[0]; return $row[0] === '1'; }, function () { return null; }); eq(array($ask, $got), array(array('1', '2', '3'), array('1', 'x')), 'FS-want: rows that are not wanted are passed over before anything is done for them');
+rmtree($d);
+$d = scratch('o3'); mkdir("$d/bk/2026-10-01_0130"); foreach (array('manifest.json', 'definitions.sql', 'PENUMBRA_A.0001.jsonl.gz', 'PENUMBRA_B.0001.jsonl.gz') as $x) file_put_contents("$d/bk/2026-10-01_0130/$x", 'x');
+$h = proc_open(array('powershell.exe', '-NoProfile', '-Command', "\$f = [IO.File]::Open('" . str_replace('/', '\\', "$d/bk/2026-10-01_0130/PENUMBRA_B.0001.jsonl.gz") . "', 'Open', 'Read', 'Read'); 'held'; [void][Console]::In.ReadLine(); \$f.Close()"), array(array('pipe', 'r'), array('pipe', 'w')), $pp); fgets($pp[1]);
+$left = db_backup_remove_set("$d/bk", '2026-10-01_0130'); $in = array_values(array_diff(scandir("$d/bk/2026-10-01_0130"), array('.', '..'))); fwrite($pp[0], "\n"); fclose($pp[0]); fclose($pp[1]); proc_close($h);
+eq(array($in, $left, sets($d)[0]['status']), array(array('PENUMBRA_B.0001.jsonl.gz', 'manifest.json'), array('PENUMBRA_B.0001.jsonl.gz', 'manifest.json'), 'no manifest'), 'FS-remove: a set that could not be removed whole keeps its manifest, so the next night can finish');
+file_put_contents("$d/bk/2026-10-01_0130/manifest.json", json_encode(array('format' => 'penumbra-backup-1', 'status' => 'complete', 'started_ts' => 1, 'tables' => array()))); eq(array(db_backup_remove_set("$d/bk", '2026-10-01_0130'), sets($d)), array(array(), array()), 'FS-remove-next: and does');
+rmtree($d);
 
 // 2j. the job file only declares
 echo "2j. job contract\n";

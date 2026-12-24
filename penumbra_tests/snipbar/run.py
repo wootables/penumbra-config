@@ -7,13 +7,14 @@ strip's markup cut from index.php. Then the hooks in main.js, index.php and main
 Exit code 1 when anything failed.
 """
 import argparse, html, os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 HERE = os.path.dirname(os.path.abspath(__file__))
 EDGE = next(p for p in (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(p))
 ap = argparse.ArgumentParser(); ap.add_argument('--app', default=LIVE)
 a = ap.parse_args()
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-w = tempfile.mkdtemp(prefix='pnbsb_')
+w = pnbserve.watch(tempfile.mkdtemp(prefix='pnbsb_'))
 def src(rel):
     p = os.path.join(a.app, rel)
     return p if os.path.exists(p) else os.path.join(LIVE, rel)
@@ -31,7 +32,7 @@ with open(out, 'wb') as fh:
     p = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--user-data-dir=' + os.path.join(w, 'p'),
                           '--virtual-time-budget=20000', '--window-size=1200,800', '--dump-dom', 'file:///' + w.replace('\\', '/') + '/snipbar.html'], stdout=fh, stderr=subprocess.DEVNULL)
     try: p.wait(60)
-    except subprocess.TimeoutExpired: p.kill()
+    except subprocess.TimeoutExpired: pnbserve.end(os.path.join(w, 'p'))
 m = re.search(r'RESULT(?:&gt;|>){2}(.*?)(?:&lt;|<){2}FIN', open(out, encoding='utf-8', errors='replace').read(), re.S)
 res = html.unescape(m.group(1)).split(' ;; ') if m else ['FAIL the page gave no result']
 def chk(name, cond): res.append(('PASS ' if cond else 'FAIL ') + name)
@@ -59,5 +60,5 @@ chk('24 the browser\'s own scrollbars are hidden in the two editor boxes (CodeMi
 f = [r for r in res if not r.startswith('PASS ')]
 for r in f: print('   ' + r)
 print('TOTAL %d pass, %d fail   (%s)' % (len(res) - len(f), len(f), a.app))
-shutil.rmtree(w, ignore_errors=True)
+pnbserve.end(w)
 sys.exit(1 if f else 0)

@@ -18,7 +18,7 @@ LANES = 4
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 FILES = ('manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'purge_report_cli.php', 'penumbra_maintenance.php', 'journal_export.php',
-         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php')
+         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php')
 MJ, JOB, EXP, CLI, PRD = 'manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'purge_report_cli.php', 'purge_report_data.php'
 M = [
  # the pure parts: a keep period, what it counts from, a date, the rule's date, shorter, the SQL that keeps a file
@@ -37,16 +37,16 @@ M = [
  ('write-no-versions', MJ, "    journalOciRun($oci, \"UPDATE PENUMBRA_FILES v SET RETAIN_UNTIL = TO_DATE(:k, 'YYYY-MM-DD') WHERE v.REPORT_ID = :rid AND \" . journalFileVersionsWhere('v'),\n"
                            "        array(':k' => $k, ':rid' => (int)$reportId, ':vr_root' => (int)$root, ':vr_root2' => (int)$root));\n", ""),
  ('stamp-nothing', MJ, "    if ($k === false || $k === '') return '';\n    journalKeepWrite(", "    return '';\n    journalKeepWrite("),
- ('moves-hand-moves', MJ, "        if ($o === false ? $was !== '' : $o !== $was) continue;", "        if ($o === false && $was !== '') continue;"),
- ('moves-back-not-dated', MJ, "        if ($o === false ? $was !== '' : $o !== $was) continue;", "        if ($o === false || $o !== $was) continue;"),
+ ('moves-hand-moves', MJ, "        $follows = $o === false ? $was === '' : $o === $was;", "        $follows = $o !== false || $was === '';"),
+ ('moves-back-not-dated', MJ, "        $follows = $o === false ? $was === '' : $o === $was;", "        $follows = $o !== false && $o === $was;"),
  ('moves-no-change-kept', MJ, "        if ($n === false || $n === $was) continue;", "        if ($n === false) continue;"),
  ('apply-no-versions', MJ, "            journalOciRun($oci, \"UPDATE PENUMBRA_FILES SET RETAIN_UNTIL = TO_DATE(:k, 'YYYY-MM-DD') WHERE REPORT_ID = :rid AND OWNER_KIND = '\" . JOURNAL_FILES_VERSION_KIND . \"'\"\n", "            if (0) journalOciRun($oci, \"UPDATE PENUMBRA_FILES SET RETAIN_UNTIL = TO_DATE(:k, 'YYYY-MM-DD') WHERE REPORT_ID = :rid AND OWNER_KIND = '\" . JOURNAL_FILES_VERSION_KIND . \"'\"\n"),
  # the settings: kept, told, saved, the dates they give moved
  ('set-type-keep-dropped', MJ, "        $types[] = array('name' => $name, 'group' => $group, 'months' => $mo) + journalKeepPair($kp, $kf);", "        $types[] = array('name' => $name, 'group' => $group, 'months' => $mo);"),
  ('set-default-dropped', MJ, "    return array('types' => $types, 'notify' => $notify) + journalKeepPair($dk, $df);", "    return array('types' => $types, 'notify' => $notify);"),
  ('set-default-unchecked', MJ, "    if ($dk === false) { $errs[] = 'Files with no type are kept", "    if ($dk === false) { $dk = null; } if (false) { $errs[] = 'Files with no type are kept"),
- ('set-view-no-keep', MJ, "$o = array('types' => $s['types'], 'can_edit' => $mayEdit) + array_intersect_key($s, array('keep' => 1, 'keep_from' => 1));", "$o = array('types' => $s['types'], 'can_edit' => $mayEdit);"),
- ('panel-no-keep', MJ, "            + array_intersect_key($set, array('keep' => 1, 'keep_from' => 1));   // (2026-12-20, jfkeep) the report's own keep period, when it has one", "            ;"),
+ ('set-view-no-keep', MJ, "$o = array('types' => $s['types'], 'can_edit' => $mayEdit) + array_intersect_key($s, array('keep' => 1, 'keep_from' => 1))", "$o = array('types' => $s['types'], 'can_edit' => $mayEdit)"),
+ ('panel-no-keep', MJ, "            + array_intersect_key($set, array('keep' => 1, 'keep_from' => 1))   // (2026-12-20, jfkeep) the report's own keep period\n", ""),
  ('set-no-confirm-asked', MJ, "                if ($short && empty($data['keep_confirm'])) throw new Exception('files kept for less time, not confirmed');\n", ""),
  ('set-confirm-ignored', MJ, "                if ($short && empty($data['keep_confirm'])) throw new Exception(", "                if ($short) throw new Exception("),
  ('set-moves-not-written', MJ, "                if ($moves) journalKeepApply($oci, $rid, $moves);\n", ""),
@@ -57,23 +57,23 @@ M = [
  ('history-no-rule', MJ, "                    if (!empty($a['by_rule'])) $e['rule'] = true;", ""),
  ('history-no-version-keep', MJ, "                    if (array_key_exists('retain_until', $a)) $e['keep'] = $a['retain_until'];", ""),
  # Edit details
- ('det-anyone-sets', MJ, "                if (!$mayKeep) {\n                    http_response_code(403);", "                if (false) {\n                    http_response_code(403);"),
+ ('det-anyone-sets', MJ, "                if (!$mayKeep) $no(403,", "                if (false) $no(403,"),
  ('det-rule-refused', MJ, "                if ($data['retain_until'] === 'rule') {", "                if (false) {"),
- ('det-never-follows', MJ, "                if (($kOld !== false && $kOld === $kWas) || ($kOld === false && $kWas === '')) {", "                if (false) {"),
- ('det-hand-follows', MJ, "                if (($kOld !== false && $kOld === $kWas) || ($kOld === false && $kWas === '')) {", "                if (true) {"),
- ('det-unlisted-stays', MJ, "                if (($kOld !== false && $kOld === $kWas) || ($kOld === false && $kWas === '')) {", "                if ($kOld !== false && $kOld === $kWas) {"),
- ('det-shortens', MJ, "                    if ($kNew !== false && ($mayKeep || !journalKeepShorter($kNew, $kWas))) $kNow = $kNew;", "                    if ($kNew !== false) $kNow = $kNew;"),
+ ('det-never-follows', MJ, "                list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, $over, $mayKeep);", "                $kNow = $kWas; $overNow = $over;"),
+ ('det-hand-follows', MJ, "                list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, $over, $mayKeep);", "                list($kNow, $overNow) = journalKeepNext($kWas, $kWas, $kNew, $over, $mayKeep);"),
+ ('det-unlisted-stays', MJ, "                list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, $over, $mayKeep);", "                list($kNow, $overNow) = journalKeepNext($kWas, $kOld === false ? '-' : $kOld, $kNew, $over, $mayKeep);"),
+ ('det-shortens', MJ, "                list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, $over, $mayKeep);", "                list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, $over, true);"),
  ('det-not-written', MJ, "                if ($kNow !== $kWas) journalKeepWrite($oci, $rid, $fid, journalFileRoot($head), $kNow);", ""),
  ('det-date-not-compared', MJ, "            if ($kWas !== '' || $kNow !== '') { $was['retain_until'] = $nul($kWas); $now['retain_until'] = $nul($kNow); }", ""),
  # a new version
- ('ver-no-restart', MJ, "        $kRule = $kOld !== false && $kOld === $kWas;", "        $kRule = false;"),
- ('ver-hand-restarts', MJ, "        $kRule = $kOld !== false && $kOld === $kWas;", "        $kRule = true;"),
- ('ver-shortens', MJ, "                if ($kr !== false && ($isAdmin || $editor || !journalKeepShorter($kr, $kWas))) $kNow = $kr;", "                if ($kr !== false) $kNow = $kr;"),
+ ('ver-no-restart', MJ, "            list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, !empty($h2['KEEP_OVER']), (bool)($isAdmin || $editor));", "            $kNow = $kWas; $overNow = !empty($h2['KEEP_OVER']);"),
+ ('ver-hand-restarts', MJ, "            list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, !empty($h2['KEEP_OVER']), (bool)($isAdmin || $editor));", "            list($kNow, $overNow) = journalKeepNext($kWas, $kWas, $kNew, !empty($h2['KEEP_OVER']), (bool)($isAdmin || $editor));"),
+ ('ver-shortens', MJ, "            list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, !empty($h2['KEEP_OVER']), (bool)($isAdmin || $editor));", "            list($kNow, $overNow) = journalKeepNext($kWas, $kOld, $kNew, !empty($h2['KEEP_OVER']), true);"),
  ('ver-not-written', MJ, "            if ($kNow !== '' || $kWas !== '') journalKeepWrite($oci, $rid, $newId, $root, $kNow);", ""),
  ('ver-audit-no-keep', MJ, "            + ($kNow !== $kWas ? array('retain_until' => $kNow !== '' ? $kNow : null, 'was_retain_until' => $kWas !== '' ? $kWas : null) : array()))),", "            + array())),"),
  # a new file; the list's word
- ('upload-not-stamped', MJ, "                    if ($keepSet !== null) journalKeepStamp($ociF, $report_id, $attach_file_id, $keepSet);", ""),
- ('meta-no-kr', MJ, "            if ($kr !== false && $kr === (string)$h['RETAIN_UNTIL']) $out[$id]['kr'] = 1;", ""),
+ ('upload-not-stamped', MJ, "                    journalKeepStamp($ociF, $report_id, $attach_file_id, $dset);", ""),
+ ('meta-no-kr', MJ, "            if ($kr !== false && $kr === (string)$h['RETAIN_UNTIL']) $out[$id]['kr'] = 1;", "            if (false) $out[$id]['kr'] = 1;"),
  ('meta-no-ad', MJ, "if (isset($o['k'])) { $o['ad'] = substr((string)$h['CREATED_AT'], 0, 10); $keepFor[$id] = $h; }", "if (isset($o['k'])) { $keepFor[$id] = $h; }"),
  ('kept-until-30-days', MJ, "        'kept_until' => ($kr === JOURNAL_KEEP_FOREVER) ? null : (($kr !== '' && ($ku === null || strcmp($kr, $ku) > 0)) ? $kr : $ku),", "        'kept_until' => $ku,"),
  ('kept-no-keep', MJ, "    if ($kr !== '') $o['keep'] = $kr;   // (jfkeep) its keep-until date (JOURNAL_KEEP_FOREVER: for good)\n", ""),
@@ -85,9 +85,9 @@ M = [
  ('release-private-goes', MJ, "f.HOLD_AT IS NULL AND \" . journalKeepSql('f') . \" AND f.DELETED_AT IS NOT NULL\"", "f.HOLD_AT IS NULL AND f.DELETED_AT IS NOT NULL\""),
  ('release-private-versions-go', MJ, "v.HOLD_AT IS NULL AND \" . journalKeepSql('v') . \" AND \" . journalFileVersionsWhere('v'),\n                array(':rid' => (int)$reportId, ':vr_root' => $root", "v.HOLD_AT IS NULL AND \" . journalFileVersionsWhere('v'),\n                array(':rid' => (int)$reportId, ':vr_root' => $root"),
  ('release-says-goes', MJ, "        $kLong = $isDel && $kTo !== ''", "        $kLong = false && $kTo !== ''"),
- ('release-report-all-due', MJ, "strcmp((string)$r['RETAIN_UNTIL'], $kDay) >= 0) $kLeft++; else $due++;", "strcmp((string)$r['RETAIN_UNTIL'], $kDay) >= 0 && false) $kLeft++; else $due++;"),
+ ('release-report-all-due', MJ, "SELECT COUNT(CASE WHEN \" . journalKeepSql('d') . \" THEN 1 END) AS DUE,", "SELECT COUNT(*) AS DUE,"),
  ('clear-purges-kept', MJ, " AND f.HOLD_AT IS NULL\"\n        . \" AND \" . journalKeepSql('f') . \" AND NOT EXISTS", " AND f.HOLD_AT IS NULL\"\n        . \" AND NOT EXISTS"),
- ('clear-private-unmarked', MJ, " WHERE j.REPORT_ID = :rid AND (f.HOLD_AT IS NOT NULL OR NOT \" . journalKeepSql('f') . \") AND EXISTS", " WHERE j.REPORT_ID = :rid AND (f.HOLD_AT IS NOT NULL) AND EXISTS"),
+ ('clear-private-unmarked', MJ, " WHERE j.REPORT_ID = :rid AND EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL p", " WHERE j.REPORT_ID = :rid AND f.HOLD_AT IS NOT NULL AND EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL p"),
  ('purge-data-no-keep', PRD, "                . \" AND (f.RETAIN_UNTIL IS NULL OR f.RETAIN_UNTIL < TRUNC(SYSDATE))\"\n", ""),
  ('purge-cli-no-keep', CLI, "' AND HOLD_AT IS NULL AND (RETAIN_UNTIL IS NULL OR RETAIN_UNTIL < TRUNC(SYSDATE))' : '';", "' AND HOLD_AT IS NULL' : '';"),
  # the jobs
@@ -95,7 +95,7 @@ M = [
  ('x-late-unbounded', EXP, "        if ($d < 1 || $d > FILES_KEEP_LATE_DAYS) return false;", "        if ($d < 1) return false;"),
  ('x-last-day-told', EXP, "        if ($d < 1 || $d > FILES_KEEP_LATE_DAYS) return false;", "        if ($d < 0 || $d > FILES_KEEP_LATE_DAYS) return false;"),
  ('x-told-again', EXP, "        return !(is_array($told) && isset($told['k']) && $told['k'] === $k);", "        return true;"),
- ('x-no-keep-files', EXP, "        foreach ($krows as $r) { $r['KEEP'] = 1; $byReport[(int)$r['REPORT_ID']][] = $r; }", ""),
+ ('x-no-keep-files', EXP, "                if (files_keep_due((string)$f['RETAIN_UNTIL'], $today, $toldOf($rid, 'k' . $fid))) $dueBy", "                if (false) $dueBy"),
  ('x-deleted-told', EXP, " FROM PENUMBRA_FILES f WHERE f.OWNER_KIND = 'note' AND f.DELETED_AT IS NULL AND f.RETAIN_UNTIL IS NOT NULL\"", " FROM PENUMBRA_FILES f WHERE f.OWNER_KIND = 'note' AND f.RETAIN_UNTIL IS NOT NULL\""),
  ('x-told-not-kept', EXP, "if ($f['mark'] === 'k') { $told[$fid] = array('k' => $f['exp'], 't' => $today); continue; }", "if ($f['mark'] === 'k') { continue; }"),
  ('x-never-pruned', EXP, "files_expiry_days($t['k'], $today) > FILES_KEEP_LATE_DAYS + 60) unset($told[$k]);", "files_expiry_days($t['k'], $today) > 99999) unset($told[$k]);"),

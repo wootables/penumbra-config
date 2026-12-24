@@ -144,6 +144,7 @@ function Invoke-Suite($s) {
   $tag = [Guid]::NewGuid().ToString('N').Substring(0, 8)
   $run = Join-Path $env:TEMP ('pnb_ov_' + $tag)
   New-Item -ItemType Directory -Force $run | Out-Null
+  if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID }      # should this script stop on the way, the folder goes all the same (_lib\README.md)
   $res = @()
   try {
     foreach ($k in @($s.Keys)) { [IO.File]::WriteAllText((Join-Path $run $outName[$k]), $s[$k], $utf8) }

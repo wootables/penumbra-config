@@ -9,6 +9,7 @@
 # =============================================================================
 import importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 # (2026-11-30) a check's detail can carry the journal's own glyphs (the unticked box, U+2610): under a cp1252 console
 # or pipe the print died with UnicodeEncodeError and the run reported nothing. The output is UTF-8 whatever the console.
@@ -133,14 +134,14 @@ def mutate(texts, name):
         t[f] = t[f].replace(hit[0], hit[1])
     return t
 
-stage = tempfile.mkdtemp(prefix='pnb_hj_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_hj_'))
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in ('density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_cellsel.css'): shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 shutil.copyfile(os.path.join(HERE, 'driver.js'), os.path.join(stage, 'driver.js'))
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -163,7 +164,7 @@ def run_page(path):
     try:
         call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s' % (hp, path)})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/%s' % (hp, path))
         t0 = time.time()
         while time.time() - t0 < 300:
             time.sleep(0.25)
@@ -259,9 +260,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)

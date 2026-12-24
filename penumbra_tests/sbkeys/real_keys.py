@@ -32,9 +32,10 @@
 #
 # Needs: pip install websocket-client. Prints PASS/FAIL lines and RESULT: GREEN/RED
 # (--json: one REAL_JSON: line for run.ps1 instead).
-import argparse, json, os, socket, subprocess, tempfile, time, urllib.request, uuid
+import argparse, json, os, socket, subprocess, sys, tempfile, time, urllib.request, uuid
 
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 KEYS = {'Enter': ('Enter', 13, '\r'), 'Space': (' ', 32, ' '), 'Escape': ('Escape', 27, None)}
@@ -114,7 +115,7 @@ def main():
         a.port = s.getsockname()[1]
         s.close()
 
-    prof = os.path.join(tempfile.gettempdir(), 'pnbedge_sbk_' + uuid.uuid4().hex[:8])
+    prof = pnbserve.watch(os.path.join(tempfile.gettempdir(), 'pnbedge_sbk_' + uuid.uuid4().hex[:8]))
     url = 'file:///' + a.dir.replace('\\', '/') + '/harness.html?real=1'
     proc = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files',
                              '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
@@ -253,14 +254,7 @@ def main():
     except Exception as e:  # noqa
         rec('R0 the real-keys run got to the end', False, repr(e)[:400])
     finally:
-        try:
-            proc.kill()
-        except Exception:
-            pass
-        # Edge leaves children on the throw-away profile; take ONLY those down.
-        subprocess.run(['powershell', '-NoProfile', '-Command',
-                        "Get-CimInstance Win32_Process -Filter \"Name = 'msedge.exe'\" | Where-Object { $_.CommandLine -like '*%s*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" % os.path.basename(prof)],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pnbserve.end(prof)
 
     if a.json:
         print('REAL_JSON:' + json.dumps(results))

@@ -35,6 +35,7 @@ _renderHtmlTableForPdf
 _email_nested_number
 render_json_table_php
 penumbra_custom_sort_entry
+penumbra_custom_order_map
 get_custom_sort_comparator
 pivot_split_registry
 pivot_max_bin_edges

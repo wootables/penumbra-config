@@ -7,6 +7,7 @@ Positive control: the pre-fix files (git show 4f23707:js/penumbra_dashboard.js e
 Exit code 1 when anything failed. dashboard.php itself: php -n page_check.php <dashboard.php> (8 cases).
 """
 import argparse, html, os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 from concurrent.futures import ThreadPoolExecutor
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -15,7 +16,7 @@ SCEN = ['html', 'lead', 'filter', 'snap', 'me', 'badges', 'editor', 'save', 'que
 ap = argparse.ArgumentParser(); ap.add_argument('--app', default=LIVE); ap.add_argument('--only', default='')
 a = ap.parse_args()
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-w = tempfile.mkdtemp(prefix='pnbdf_')
+w = pnbserve.watch(tempfile.mkdtemp(prefix='pnbdf_'))
 def src(rel):
     p = os.path.join(a.app, rel)
     return p if os.path.exists(p) else os.path.join(LIVE, rel)
@@ -32,7 +33,7 @@ def one(sc):
         p = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--user-data-dir=' + prof,
                               '--virtual-time-budget=60000', '--window-size=1400,1000', '--dump-dom', url], stdout=fh, stderr=subprocess.DEVNULL)
         try: p.wait(90)
-        except subprocess.TimeoutExpired: p.kill()
+        except subprocess.TimeoutExpired: pnbserve.end(prof)
     m = re.search(r'RESULT(?:&gt;|>){2}(.*?)(?:&lt;|<){2}FIN', open(out, encoding='utf-8', errors='replace').read(), re.S)
     return sc, (html.unescape(m.group(1)).split(' ;; ') if m else ['FAIL ' + sc + ' gave no result'])
 todo = [s for s in SCEN if not a.only or s in a.only.split(',')]
@@ -44,5 +45,5 @@ with ThreadPoolExecutor(4) as ex:
         print('%-10s %d pass, %d fail' % (sc, len(res) - len(f), len(f)))
         for r in f: print('   ' + r)
 print('TOTAL %d pass, %d fail   (%s)' % (good, bad, a.app))
-shutil.rmtree(w, ignore_errors=True)
+pnbserve.end(w)
 sys.exit(1 if bad else 0)

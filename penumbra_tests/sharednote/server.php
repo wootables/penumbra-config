@@ -41,7 +41,8 @@ $MUTANTS = array(
                           array('C-author', 'E-reply-author', 'E-pivot-author')),
     'nobase'     => array('manage_journal.php', "            if (\$base_in === null) {\n                http_response_code(400);", "            if (false) {\n                http_response_code(400);",
                           array('E-nobase')),
-    'stale'      => array('manage_journal.php', "if (\$base_in !== (string)\$note['NOTE_TEXT']) journalSharedConflict(", "if (false) journalSharedConflict(",
+    // (2026-12-23, fsweep) the refusal alone: the two texts are compared without their line ends' kind now
+    'stale'      => array('manage_journal.php', "journalSharedConflict(\$note, ", "if (false) journalSharedConflict(\$note, ",
                           array('E-stale')),
     'nocompare'  => array('manage_journal.php', "    if (\$base !== null) \$sql .= \" AND DBMS_LOB.COMPARE(NOTE_TEXT, :b_base) = 0\";", "",
                           array('U-base-sql')),
@@ -186,7 +187,9 @@ $editBody = lift_tokens($mj, "if (\$action === 'edit') {", false);
 $addBody = lift_tokens($mj, "if (\$action === 'add') {", false);
 $fns = array();
 foreach (array('journalReportStateFlags', 'journalUpdateNoteText', 'journalDeleteSharedNote', 'journalSharedNoteOf', 'journalSharedConflict', 'journalSharedHasReplies',
-                   'journalNoteVisibleTo', 'journalFmtBytes') as $fn) {   // (2026-12-18, attsweep) every edit reads the thread; a file's size in mails
+                   'journalNoteVisibleTo', 'journalFmtBytes',   // (2026-12-18, attsweep) every edit reads the thread; a file's size in mails
+                   // (2026-12-23, fsweep) a report's note cap, the hourly mail budget, and whether any note of a thread is private
+                   'journalNoteCap', 'journalMentionMailBudget', 'journalMentionMailTake', 'journalNoteThreadPrivate') as $fn) {
     $fns[$fn] = lift_tokens($mj, "function $fn(", true);
 }
 A('P-lifted', $editBody !== '' && $addBody !== '' && $fns['journalReportStateFlags'] !== '' && $fns['journalUpdateNoteText'] !== ''
@@ -228,6 +231,9 @@ function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL') !== false && strpos($sql, "SCOPE = 'row'") !== false) return $GLOBALS['EXPORT_NOTES'];
     // (2026-12-18, attsweep #6) journalNoteVisibleTo reads the note's thread on every edit: the note alone (a public thread)
     if (strpos($sql, 'MENTIONS, IS_PRIVATE FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND (ID = :root') !== false) return $GLOBALS['NOTE'] ? array($GLOBALS['NOTE']) : array();
+    // (2026-12-23, fsweep) the table has the IS_PRIVATE column, and no note of the thread is private (journalNoteThreadPrivate)
+    if (strpos($sql, "FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'PENUMBRA_JOURNAL' AND COLUMN_NAME = 'IS_PRIVATE'") !== false) return array(array('CNT' => '1'));
+    if (strpos($sql, 'COUNT(*) AS N FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND NVL(IS_PRIVATE, 0) <> 0 AND (ID = :root') !== false) return array(array('N' => '0'));
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL_TOGGLE') !== false) return array();
     if (strpos($sql, 'FROM PENUMBRA_REPORTS') !== false) return array(array('ID' => 7));
     throw new Exception('unexpected SQL: ' . substr($sql, 0, 200));

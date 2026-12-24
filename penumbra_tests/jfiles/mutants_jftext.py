@@ -16,7 +16,7 @@ LANES = 4
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 FILES = ('manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'purge_report_cli.php', 'penumbra_maintenance.php', 'journal_export.php',
-         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php')
+         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php')
 MJ, FT, TJ = 'manage_journal.php', 'penumbra_filetext.php', 'files_text_job.php'
 M = [
  # a new file asks for the job (not while it is paused); the check for the four columns
@@ -38,7 +38,7 @@ M = [
  ('page-no-time-left', MJ, "                if ($rem < 3) { $left[] = $fid; continue; }\n", ""),
  ('page-later-no-ask', MJ, "            if ($later) journalFilesTextRequest();   // the job gives those longer\n", ""),
  # files_search
- ('find-more-gt', MJ, "'more' => count($hits) >= JOURNAL_FILES_SEARCH_MAX)", "'more' => count($hits) > JOURNAL_FILES_SEARCH_MAX)"),
+ ('find-more-gt', MJ, "'more' => count($hits) > JOURNAL_FILES_SEARCH_MAX)", "'more' => count($hits) >= JOURNAL_FILES_SEARCH_MAX)"),
  ('find-states-unseen', MJ, "        $st = $vis ? array_intersect_key(pnbft_db_states($rid), $vis) : array();\n", "        $st = pnbft_db_states($rid);\n"),
  # files_text_reset
  ('reset-anyone', MJ, "        if ($action === 'files_text_reset') {\n            if (!$isAdmin) {", "        if ($action === 'files_text_reset') {\n            if (false) {"),
@@ -51,7 +51,7 @@ M = [
  ('reset-no-ask', MJ, "                    'Set ' . $done . ' journal file(s) to have their words read again');\n                journalFilesTextRequest();\n",
                       "                    'Set ' . $done . ' journal file(s) to have their words read again');\n"),
  # the list's word on each file; the status counts
- ('panel-all-files', MJ, "if ($want) $st = array_intersect_key(pnbft_db_states($rid), $want);", "$st = pnbft_db_states($rid);"),
+ ('panel-all-files', MJ, "$st = $own ? array_intersect_key(pnbft_db_states($rid), $own) : array();", "$st = pnbft_db_states($rid);"),   # (fsweep) re-anchored
  ('panel-unasked', MJ, "if (is_array($rows) && journalFilesTextReady())", "if (journalFilesTextReady())"),
  ('status-deleted', MJ, " AS C FROM PENUMBRA_FILES WHERE OWNER_KIND = 'note' AND DELETED_AT IS NULL\"\n", " AS C FROM PENUMBRA_FILES WHERE OWNER_KIND = 'note'\"\n"),
  ('status-off', MJ, "            if (journalFilesTextReady()) {\n                $tx = array('states' => array(), 'chars' => 0);", "            if (false) {\n                $tx = array('states' => array(), 'chars' => 0);"),
@@ -69,9 +69,9 @@ M = [
 # (not a mutant: the search's own DELETED_AT IS NULL - a deleted file is on no note the searcher can see, so $visible
 # already leaves it out; the query's check is the second wall)
  ('find-oldest-first', FT, "ORDER BY x.ID DESC\";", "ORDER BY x.ID\";"),
- ('find-no-cap', FT, "        if (count($out) >= $n) break;\n    }\n    return $out;\n}", "    }\n    return $out;\n}"),
- ('terms-seven', FT, "if (count($out) >= 6) break;", "if (count($out) >= 7) break;"),
- ('terms-one-letter', FT, "if (pnbft_len($t) < 2 || isset($out[$t])) continue;", "if (pnbft_len($t) < 1 || isset($out[$t])) continue;"),
+ ('find-no-cap', FT, "$show = array_slice($all + $some, 0, max(0, (int)$n), true);", "$show = $all + $some;"),
+ ('terms-seven', FT, "elseif (count($out) < 12) $out[$t] = true;", "elseif (count($out) < 7) $out[$t] = true;"),
+ ('terms-one-letter', FT, "        if ($t === '' || isset($out[$t]) || isset($over[$t])) continue;", "        if (pnbft_len($t) < 2 || isset($out[$t]) || isset($over[$t])) continue;"),
  ('terms-punct-kept', FT, r"            $u = preg_replace('/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/u', '', $t);", "            $u = $t;"),
  ('terms-curly-phrase', FT, r"""    $q = str_replace(array("\u{201C}", "\u{201D}", "\u{201E}"), '"', $q);""" + "\n", ""),
  ('fold-accents-kept', FT, "    if (function_exists('penumbra_fold')) {\n        $f = penumbra_fold($c);", "    if (false) {\n        $f = penumbra_fold($c);"),
@@ -83,7 +83,7 @@ M = [
  ('job-no-later', TJ, "$due = pnbft_db_due(null, true, 5000);", "$due = pnbft_db_due(null, false, 5000);"),
  ('job-takes-no-later', TJ, "'partial' => true, 'later' => true)", "'partial' => true, 'later' => false)"),
  ('job-not-partial', TJ, "'partial' => true, 'later' => true)", "'partial' => false, 'later' => true)"),
- ('job-no-budget', TJ, "if ($rem < 5) { $stats['left_for_next_run']++; continue; }", "if (false) { $stats['left_for_next_run']++; continue; }"),
+ ('job-no-budget', TJ, "if ($rem < 5 || ($begun && $rem < $fileSecs + 2)) { $stats['left_for_next_run']++; continue; }", "if (false) { $stats['left_for_next_run']++; continue; }"),
  ('job-asks-paused', TJ, "$again = !$paused && $stats['read'] > 0", "$again = $stats['read'] > 0"),
  ('job-asks-none-read', TJ, "$again = !$paused && $stats['read'] > 0", "$again = !$paused"),
  ('job-never-asks', TJ, "$again = !$paused && $stats['read'] > 0 && function_exists('penumbra_maintenance_flag_set') && penumbra_maintenance_flag_set('files_text', 'request', true, $stateDir);", "$again = false;"),

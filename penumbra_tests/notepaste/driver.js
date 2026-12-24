@@ -8,6 +8,7 @@
 //        text (alone or beside an image, as Excel / Word copy) still pastes as text; an
 //        edit (Attach hidden) refuses the image out loud.
 //   C-*  the hover preview of an image attachment is up to 900 x 700 (70% of the window).
+//   FS-* (2026-12-23, fsweep) the journal panel under the sign-in dialog, and a file dropped on the panel.
 //
 // GROUND TRUTH: the strings and sizes below, written out by hand - never computed by the
 // code under test. The harness is notesfresh's (the notescol fixture, real main.js).
@@ -166,6 +167,48 @@
     var wantH = Math.round(Math.min(700, vh * 0.7)), wantW = Math.round(Math.min(900, vw * 0.7));
     rec('C-pop-tall', a[0] === wantH && a[1] === wantH, 'window ' + vw + 'x' + vh + ': 2000x2000 shows ' + a.join('x') + ', want ' + wantH + 'x' + wantH);
     rec('C-pop-wide', b[0] === wantW && b[1] === Math.round(wantW / 5), '3000x600 shows ' + b.join('x') + ', want ' + wantW + 'x' + Math.round(wantW / 5));
+  };
+
+  // (2026-12-23, fsweep) the sign-in ran out with the journal panel open: the panel stays, with what is typed in it, under the
+  // dialog; Escape closes the dialog, and only then is the panel's again (a list or a form in it: journalFilesEscape)
+  function panel(on) { var lb = document.getElementById('journalLightbox'); lb.style.display = on ? 'flex' : 'none'; return lb; }
+  function escape() { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true })); }
+  S.signin = async function () {
+    var lb = panel(true), asked = 0, box = function () { return document.getElementById('ssoRefreshLightbox'); };
+    window.Penumbra.journalFilesEscape = function () { asked++; return true; };
+    await sleep(100);
+    window.Penumbra.handleSessionExpiredError();
+    await sleep(900);
+    var cs = getComputedStyle(lb);
+    rec('FS-signin-stays', !!box() && cs.display === 'flex' && cs.opacity === '1', !!box() + ' ' + cs.display + ' ' + cs.opacity);
+    rec('FS-signin-focus', !!box() && box().contains(document.activeElement), document.activeElement && (document.activeElement.id || document.activeElement.className));
+    lb.querySelector('button, input, textarea, [tabindex]').focus();   // even with the reader's cursor in the panel
+    escape();
+    await until(function () { return !box(); }, 2000);
+    rec('FS-signin-escape', !box() && asked === 0 && getComputedStyle(lb).display === 'flex', !!box() + ' asked ' + asked + ' ' + getComputedStyle(lb).display);
+    escape();
+    await sleep(100);
+    rec('FS-escape-after', asked === 1 && getComputedStyle(lb).display === 'flex', 'asked ' + asked);
+  };
+  // a table's file dropped on the panel while its note box is out of sight: the page's import does not get it; with the panel shut it does
+  S.panel = async function () {
+    function drop(x, y) {
+      var dt = new DataTransfer(); dt.items.add(new File(['A,B\n1,2\n'], 'awards.csv', { type: 'text/csv' }));
+      ['dragenter', 'dragover', 'drop'].forEach(function (t) { document.body.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt })); });
+    }
+    var dlg = function () { return document.getElementById('pnbPasteOverlay'); }, lb = panel(true), comp = document.getElementById('journalComposer');
+    comp.style.display = 'none';
+    window.Penumbra.journalPanelDropInput = function () { return null; };
+    await sleep(50);
+    var r = lb.querySelector('.lightbox-content').getBoundingClientRect(), x = (r.left + r.right) / 2, y = r.top + 40;
+    drop(x, y);
+    await sleep(1500);
+    rec('FS-panel-not-import', !dlg() && /The file was not attached/.test(document.getElementById('action_overlay').textContent) && getComputedStyle(document.getElementById('importDragOverlay')).display === 'none' && !comp.querySelector('.journal-attach-input').files.length,
+        !!dlg() + ' ' + document.getElementById('action_overlay').textContent.slice(0, 200));
+    panel(false);
+    drop(x, y);
+    await until(function () { return !!dlg(); }, 8000);
+    rec('FS-panel-shut-import', !!dlg(), document.getElementById('action_overlay').textContent.slice(0, 200));
   };
 
   (async function () {

@@ -62,6 +62,8 @@ if (!function_exists('journalFilesReady')) { function journalFilesReady() { retu
     if (!function_exists('journalCallerCanReadJournal')) { function journalCallerCanReadJournal() { return true; } }
     // (2026-12-18, attsweep #6) the delete reads the whole thread's privacy: this fixture's notes are all public.
     if (!function_exists('journalNoteVisibleTo')) { function journalNoteVisibleTo() { return true; } }
+    // (2026-12-23, fsweep) ...and whether any note of it is private: the build's own function (none in a build before it)
+    if (!function_exists('journalNoteThreadPrivate') && ($tp6 = liftFn($src, 'journalNoteThreadPrivate')) !== null) eval($tp6);
     function journalGetReport($c, $id) { return array('ID' => $id, 'SHORT_ID' => 'fixture'); }
     function journalCallerCanView() { return true; }
     function utf8ize($x) { return $x; }

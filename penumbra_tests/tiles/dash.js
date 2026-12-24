@@ -93,6 +93,11 @@
     // =========================================================================
     var DASH = (V.state && typeof V.state === 'object') ? V.state
              : { version: 1, theme: 'theme-default', refreshSeconds: 0, tiles: [] };
+    // (2026-12-17, dashfix 9) The dashboard is there but its saved layout could not be read. It used to open as an empty one,
+    // with Edit on offer, and a Save then replaced the real layout: now the page says so and offers no editing.
+    var LAYOUT_BAD = !!(V.shortId && V.found && !(V.state && typeof V.state === 'object' && Array.isArray(V.state.tiles)));
+    var _mayEdit = !!V.canEdit;   // an editor still gets Version history there
+    if (LAYOUT_BAD) { V.canEdit = false; }
     if (!DASH.tiles) { DASH.tiles = []; }
     var META = V.meta || { short_id: '', title: '', authorized: V.currentUserKey, owner_id: V.currentUserKey };
     META.tagsBase = Array.isArray(META.tags) ? META.tags.slice() : [];   // the list the page loaded (2026-10-09): a save posts it, so only this page's own changes move
@@ -115,6 +120,7 @@
     // V.urlSearchOverride exists for the harness (a page cannot fake its URL).
     // -------------------------------------------------------------------------
     var URL_ANSWERS = [], URL_SEARCH = '', URL_SEARCH_SET = false;   // URL_SEARCH_SET: the address carried search= (even empty)
+    var URL_KEEP = [];   // (2026-12-17, dashfix3) the preview switches the address carried (noadm, asgrant, debug, console): a filter or the Kiosk link wrote the address without them, and a reload opened the admin's own view
     var URL_IDLE = [];   // the app's own parameters in the address that a dashboard does not read (theme, rows, download)
     var DASH_READS = /^(?:id|kiosk|noadm|asgrant|console|debug|via|token|pnbdash)$/;
     (function () {
@@ -128,6 +134,7 @@
             if (!k) { return; }
             if (k.toLowerCase() === 'search') { URL_SEARCH = v; URL_SEARCH_SET = true; return; }
             if (reserved[k.toLowerCase()]) {
+                if (/^(?:noadm|asgrant|debug|console)$/.test(k.toLowerCase()) && !URL_KEEP.some(function (p) { return p.k.toLowerCase() === k.toLowerCase(); })) { URL_KEEP.push({ k: k, v: v, bare: i === -1 }); }
                 if (!DASH_READS.test(k.toLowerCase()) && (i === -1 || v.trim() !== '') && URL_IDLE.indexOf(k) === -1) { URL_IDLE.push(k); }
                 return;
             }
@@ -139,6 +146,7 @@
         var parts = [];
         if (shortId) { parts.push('id=' + encodeURIComponent(shortId)); }
         if (kiosk) { parts.push('kiosk=1'); }
+        URL_KEEP.forEach(function (p) { parts.push(encodeURIComponent(p.k) + (p.bare ? '' : '=' + encodeURIComponent(p.v))); });
         URL_ANSWERS.forEach(function (p) { parts.push(encodeURIComponent(p.k) + '=' + encodeURIComponent(p.v)); });
         // The address IS the filter - except the dashboard's own default filter
         // (2026-09-30), which a clean address applies for each viewer (its me()
@@ -161,8 +169,17 @@
     // penumbraDashAsks): report ID -> [{ n: name, l: takes several answers, b: takes an empty one, h: hidden, c: the custom code's }], null when it cannot be told
     var ASKS = V.asks || {}, _asksHad = {};   // _asksHad: those a kiosk has had, by dashboard, for an hour
     if (V.asks) { _asksHad[V.shortId] = { at: Date.now(), asks: V.asks }; }
+    // (2026-12-17, filetile) A data tile on an uploaded file: its import ID, else 0. An embed and a trend read a report.
+    function tileFileId(tile) {
+        return (tile && tile.type !== 'embed' && tile.type !== 'trend' && tile.type !== 'note' && tile.type !== 'controls' && T.effectiveSource(tile) === 'file') ? T.fileIdOf(tile) : 0;
+    }
+    // What a tile's rows come from, as the key its columns and values are remembered under: the report, or the file.
+    function tileSrcKey(tile) {
+        var fid = tileFileId(tile);
+        return fid ? 'file:' + fid : String((tile && tile.report) || '');
+    }
     function tileAsks(tile) {
-        if (tile.type === 'note' || tile.type === 'controls' || tileStaticReach(tile)) { return []; }   // nothing an answer could reach
+        if (tile.type === 'note' || tile.type === 'controls' || tileStaticReach(tile) || tileFileId(tile)) { return []; }   // nothing an answer could reach
         var id = String(tile.report || '').trim();
         return (Object.prototype.hasOwnProperty.call(ASKS, id) && Array.isArray(ASKS[id])) ? ASKS[id] : null;
     }
@@ -208,11 +225,13 @@
         var out = Object.create(null);
         URL_ANSWERS.forEach(function (p) { if (!(p.k in out) && p.v.trim() !== '') { out[p.k] = p.v.replace(/&#44;/g, ','); } });
         (tile ? [tile] : DASH.tiles).forEach(function (t) { addressAnswers(t).forEach(function (a) { out[a.name] = a.value.replace(/&#44;/g, ','); }); });
+        // (2026-12-17, dashfix 4) the address reaches no snapshot: its label names the answers the tile itself is set to
+        if (tile && T.effectiveSource(tile) === 'snapshot' && tile.type !== 'embed') { return $.extend({}, out, tile.prompts || {}); }
         return tile ? $.extend({}, tile.prompts || {}, out) : out;
     }
     // (linkfix3 #12) Names nobody answers a question with: what mail and tracking add, and a time that only makes the browser fetch the page
     // anew (js/main.js _PNB_LINK_QUIET and _PNB_LINK_STAMP; the suite compares them)
-    var LINK_QUIET = /^(?:_|cb|scn|pv|bom|qt_ms|asperson|cellsel|colwidths|find|nestcols|railfade|savedsql|routecheck|lcp_.*|utm_.*|fbclid|gclid|dclid|msclkid|yclid|mc_.*|_ga|_gl|_hs.*|mkt_tok|ref|source|sourceid)$/i;
+    var LINK_QUIET = /^(?:_|cb|scn|pv|bom|qt_ms|asperson|verify|cellsel|colwidths|find|nestcols|railfade|savedsql|routecheck|lcp_.*|utm_.*|fbclid|gclid|dclid|msclkid|yclid|mc_.*|_ga|_gl|_hs.*|mkt_tok|ref|source|sourceid)$/i;
     var LINK_STAMP = /^(?:t|ts|r|v|x|rnd|rand|time|timestamp|nocache|cachebust)=\d{9,}$/i;
     // The lines under the title: what of the address is in force and on how many tiles, and what did nothing. A viewer must be able to tell a
     // filtered dashboard from the plain one.
@@ -352,7 +371,11 @@
                 var c = fragCol(leads[j]);
                 if (c && !(c in tc.upper)) { same = false; }
             }
-            if (same) { _tileSearchSent[tl.id] = key; continue; }
+            if (same) {
+                _tileSearchSent[tl.id] = key;
+                if ($t.data('hasData')) { $t.data('shownKey', tileFetchKey(tl)).data('shownIdent', tileDataIdent(tl)); }   // (dashfix 3) the same rows, under the new key
+                continue;
+            }
             moved = true;
             if (tl.type === 'embed') { applySearchToEmbed($t, tl); } else { renderTileInto($t, tl); }
         }
@@ -373,6 +396,9 @@
     function searchSpecFor(tile, dash, text) {
         var own = String(tile.search || '').trim();
         if (!dash) { return { search: own, dsearch: '', note: '' }; }
+        // (2026-12-18, dashhold) a tile set to keep its own rows: the dashboard filter, the chips and the switches leave it
+        // alone, and it is marked "not filtered" with this reason like any other tile a filter does not reach
+        if (tile.hold) { return { search: own, dsearch: '', note: 'it is set to ignore the dashboard filter' }; }
         if (dash.or) {
             // (2026-11-17, metricsweep5) the tile's own filter stays, in parentheses beside the typed one: an "or"
             // in the dashboard filter used to drop it, so "Active awards" counted every status
@@ -451,7 +477,72 @@
         var tip = 'The dashboard filter does not reach this tile: ' + why + '.';
         $b.attr('title', tip).html('not filtered<span class="sr-only">. ' + escapeHtml(tip) + '</span>');
     }
+    // (2026-12-18, dashclick) The "Filtered by" bar: one chip per condition of the dashboard filter, wherever it
+    // came from (the box, a chip, a switch, a click on a chart or a cell, the address), each with an x that takes
+    // that one condition out, and Clear all. Drawn above the tiles, so it shows in kiosk mode too (the header's
+    // box does not). A condition in the chips' own shape reads "COLUMN: value"; anything else reads as typed.
+    function filterBarLabel(part) {
+        var m = /^\s*(\[[^\]]+\]|[^\s=]+)\s*=\s*\/\^\(\?:(.*)\)\$\/\s*$/.exec(part);
+        if (!m) { return { text: part, col: '' }; }
+        var col = m[1].replace(/^\[|\]$/g, ''), vals;
+        try { vals = T.strip.splitAlt(m[2]).map(function (v) { v = T.strip.decode(v); return v === '' ? '(blank)' : v; }); } catch (e) { return { text: part, col: '' }; }
+        return { text: vals.join(' or '), col: col };
+    }
+    function filterBarParts() {
+        var text = String(URL_SEARCH || '').trim();
+        if (!text) { return null; }
+        var sp = null;
+        try { sp = T.splitSearch(text); } catch (e) { sp = null; }
+        // an "or" filter, or one no split could read, is one piece: its x clears it whole
+        if (!sp || sp.or || !sp.fragments || !sp.fragments.length) { return { text: text, parts: [text], whole: true }; }
+        var parts = sp.fragments.map(function (f) { return String(f && f.text != null ? f.text : '').trim(); }).filter(Boolean);
+        if (!parts.length) { return { text: text, parts: [text], whole: true }; }
+        return { text: text, parts: parts, whole: false, prefix: String(sp.prefix || '').trim() };
+    }
+    function renderFilterBar() {
+        var $bar = $('#dashFilterBar');
+        var fb = (DASH && V.shortId && V.found && !editMode) ? filterBarParts() : null;
+        if (!fb) { if ($bar.length) { $bar.prop('hidden', true).empty().removeData('sig'); } return; }
+        if (!$bar.length) {
+            $bar = $('<div class="dash-fbar" id="dashFilterBar" role="group" aria-label="Filtered by"></div>');
+            $('#dashMain').before($bar);
+        }
+        var sig = fb.text + '\u0001' + (KIOSK ? 'k' : '');
+        if ($bar.data('sig') === sig && !$bar.prop('hidden')) { return; }   // unchanged: focus on an x stays put
+        var html = '<span class="dash-fbar-lead">Filtered by</span>';
+        if (fb.prefix) { html += '<span class="dash-fbar-mod" title="A modifier: it changes how the whole filter is read">' + escapeHtml(fb.prefix) + '</span>'; }
+        fb.parts.forEach(function (p, i) {
+            var lb = fb.whole ? { text: p, col: '' } : filterBarLabel(p);
+            var say = (lb.col ? lb.col + ': ' : '') + lb.text;
+            html += '<span class="dash-fbar-chip" title="' + escapeHtml(p) + '">' +
+                (lb.col ? '<span class="dash-fbar-col">' + escapeHtml(lb.col) + '</span>' : '') +
+                '<span class="dash-fbar-val">' + escapeHtml(lb.text) + '</span>' +
+                '<button type="button" class="dash-fbar-x" data-fbar="' + i + '" aria-label="Remove the filter ' + escapeHtml(say) + '" title="Remove this filter">&times;</button></span>';
+        });
+        if (fb.parts.length > 1) { html += '<button type="button" class="dash-fbar-clear" data-fbar="all">Clear all</button>'; }
+        $bar.html(html).data('sig', sig).prop('hidden', false);
+    }
+    $(document).on('click', '#dashFilterBar [data-fbar]', function (e) {
+        e.preventDefault();
+        var which = $(this).attr('data-fbar'), fb = filterBarParts();
+        if (!fb) { return; }
+        var next = '';
+        if (which !== 'all' && !fb.whole) {
+            var gone = fb.parts[parseInt(which, 10)];
+            next = (gone == null) ? fb.text : T.strip.remove(fb.text, gone);
+            if (next === null) { next = ''; }
+            if (next && fb.prefix && next.trim() === fb.prefix) { next = ''; }   // a modifier with nothing left to modify
+        }
+        var at = $('#dashFilterBar .dash-fbar-x').index(this);
+        controlsApply(next);
+        // focus follows to the chip that took this one's place, else to the box (or the page in kiosk mode)
+        var $xs = $('#dashFilterBar .dash-fbar-x'), nx = $xs.get(Math.min(at, $xs.length - 1));
+        if (which !== 'all' && nx && !$('#dashFilterBar').prop('hidden')) { nx.focus(); }
+        else if ($('#dashSearchInput').length) { $('#dashSearchInput').trigger('focus'); }
+        else { $('#dashMain').trigger('focus'); }
+    });
     function renderDashSearchNote() {
+        renderFilterBar();
         var parts = [];
         for (var i = 0; i < DASH.tiles.length; i++) {
             var tl = DASH.tiles[i], why = tileSearchReach(tl);
@@ -479,7 +570,7 @@
     // The header box. Mounted once per page (renderHead rebuilds the title and
     // the buttons, never this), so typing and focus survive every re-render.
     function mountDashFilter() {
-        if ($('#dashFilter').length || !V.shortId || !V.found) { return; }
+        if ($('#dashFilter').length || !V.shortId || !V.found || LAYOUT_BAD) { return; }
         var kh = keyHints();
         $('<div class="dash-filter" id="dashFilter" role="search" aria-label="Filter the dashboard">' +
             '<div class="dash-filter-box">' +
@@ -540,7 +631,7 @@
     $(document).on('mouseenter', '#dashFilter .dash-filter-box', function () { syncDashArrow(true); });
     $(document).on('focus', '#dashSearchInput', function () { syncDashArrow(true); });
     function applyDashSearch(text) {
-        text = resolveMeTokens(String(text == null ? '' : text)).trim();   // me(ouc) and the other me() words resolve for this viewer (2026-09-30)
+        text = resolveMeSearch(String(text == null ? '' : text)).trim();   // me(ouc) and the other me() words resolve for this viewer (2026-09-30)
         if (text === URL_SEARCH) { syncDashFilterBox(true); renderAllControls(); return; }
         URL_SEARCH = text;
         _tileSearchSkipped = {};
@@ -668,7 +759,8 @@
         var cu = String(col).toUpperCase(), key = null, tile = null, name = null;
         for (var i = 0; i < DASH.tiles.length; i++) {
             var tl = DASH.tiles[i], tc = tileBuilderCols(tl);
-            if (!tc || !(cu in tc.upper) || !tl.report) { continue; }
+            if (!tc || !(cu in tc.upper) || !tileSrcKey(tl)) { continue; }
+            if (tileFileId(tl)) { return null; }   // (filetile) a file's rows are not counted by a report run
             var k = rowsSeenKey(tl);
             if (key === null) { key = k; tile = tl; name = tc.upper[cu]; }
             else if (k !== key) { return null; }   // the column spans reports: one number could not mean anything
@@ -697,7 +789,7 @@
                 var ss = searchSpecFor({ report: src.tile.report, prompts: src.tile.prompts }, T.splitSearch(text), text);
                 T.fetchRows({ source: 'live', report: src.tile.report, prompts: effPrompts(src.tile), dashParams: dashParamNames(src.tile), limit: CTL_FILL_LIMIT, search: ss.search, dsearch: ss.dsearch })   // (apibatch6 #2) dashParams
                     .then(function (res) {
-                        _ctlCountRows[ck] = { rows: res.rows, capped: (typeof res.totalRows === 'number') && res.totalRows > res.rows.length };
+                        _ctlCountRows[ck] = { rows: res.rows, capped: !!res.rowLimit || ((typeof res.totalRows === 'number') && res.totalRows > res.rows.length) };   // (dashfix2 9) rowLimit
                         scheduleControls();
                     })
                     .catch(function () {
@@ -717,6 +809,33 @@
             out[lk] = (out[lk] || 0) + 1;
         }
         return out;
+    }
+    // (2026-12-18, dashclick) Why a column of chips has no values, once the tiles have answered: the column is
+    // hidden in the report (its list names it, its rows carry no values - index.php ?json=1 sends shown columns
+    // only), or no tile on the page has it. '' while a read is still out, when a framed report has the column (it
+    // lists hidden ones itself), or when the column is there and simply empty.
+    function controlsEmptyWhy(col) {
+        var cu = String(col).toUpperCase(), listed = false, anyData = false;
+        for (var i = 0; i < DASH.tiles.length; i++) {
+            var tl = DASH.tiles[i];
+            if (tl.type === 'note' || tl.type === 'controls' || tl.type === 'trend' || tileStaticReach(tl)) { continue; }
+            if (tl.type === 'embed') {
+                var tc = tileBuilderCols(tl);
+                if (!tc) { return ''; }                 // still loading
+                if (cu in tc.upper) { return ''; }
+                continue;
+            }
+            if (!tileSrcKey(tl)) { continue; }
+            var k = rowsSeenKey(tl), seen = _rowsSeen[k], env = _colsSeen[k];
+            if (!seen) { return ''; }                   // no answer yet
+            anyData = true;
+            if (seen.rows.some(function (r) { return T.getCell(r, col) !== undefined; })) { return ''; }
+            if (!seen.rows.length) { return ''; }       // a filter emptied it: nothing to tell from
+            if (env && env.some(function (c) { return String(c).toUpperCase() === cu; })) { listed = true; }
+        }
+        if (!anyData) { return ''; }
+        return listed ? 'hidden in the report, so there are no values to list (a typed filter on it still works)'
+                      : 'no tile on this page has this column';
     }
     function controlsGroups(spec, st, rinfo) {
         var byValue = function (a, b) { return a.v.localeCompare(b.v, undefined, { numeric: true, sensitivity: 'base' }); };
@@ -746,7 +865,7 @@
             if (idx['']) { list.splice(list.indexOf(idx['']), 1); list.push(idx['']); }   // the (blank) chip last, whatever the order
             var cnt = counts ? controlsCounts(col, spec, st) : null;
             if (cnt) { list.forEach(function (e) { e.n = cnt[String(e.v).toLowerCase()] || 0; }); }
-            return { field: f, values: list };
+            return { field: f, values: list, why: list.length ? '' : controlsEmptyWhy(col) };
         });
     }
     // Draws one Controls tile from the box. Returns true while a chip group
@@ -766,9 +885,12 @@
         } else if (spec) {
             var st = off ? { prefix: '', sel: {}, range: {}, rest: [], or: false } : T.strip.state(text, spec.fields);
             var groups = controlsGroups(spec, st, rinfo);
-            waiting = groups.some(function (g) { return g.range ? !g.range.kind : !g.values.length; });
+            waiting = groups.some(function (g) { return g.range ? !g.range.kind : (!g.values.length && !g.why); });   // (dashclick) a column that will never have values is not waited for
             html += T.strip.render(spec, { off: off, groups: groups }, _ctlExpanded[tile.id] || {}, { where: 'dashboard', emptyText: 'no values yet', find: _ctlFind[tile.id] || {} });
         }
+        // (2026-12-18, dashplus) questions: each sets one of the reports' prompts for the whole dashboard, through the address
+        var aks = Array.isArray(tile.asks) ? tile.asks.filter(function (x) { return x && String(x.name || '').trim(); }) : [];
+        if (aks.length) { html += '<div class="dash-ctl-asks">' + aks.map(function (x, i) { return askHtml(tile, x, i); }).join('') + '</div>'; }
         var tgs = Array.isArray(tile.toggles) ? tile.toggles : [];
         if (tgs.length) {
             html += '<div class="dash-ctl-toggles">' + tgs.map(function (x, i) {
@@ -791,6 +913,9 @@
         // marks its boxes drawn (controlsCommitRange), so its redraw goes ahead.
         var aeGrp = $(document.activeElement).closest('.pnb-fs-range')[0];
         if (aeGrp && $.contains($tile[0], aeGrp) && $(aeGrp).find('.pnb-fs-bound').filter(function () { return this.value !== this.defaultValue; }).length) { return waiting; }
+        // (2026-12-18, dashplus) ...nor over a question being answered
+        var aeAsk = $(document.activeElement).closest('.dash-ask-in')[0];
+        if (aeAsk && $.contains($tile[0], aeAsk) && aeAsk.value !== aeAsk.defaultValue) { return waiting; }
         if ($tile.data('ctlHtml') !== html) {
             var key = ctlFocusKey($tile);
             $tile.data('ctlHtml', html).find('.dash-tile-body').html(html);
@@ -799,6 +924,129 @@
         $tile.find('.dash-tile-foot').empty();
         return waiting;
     }
+    // ---- (2026-12-18, dashplus) A Controls tile's questions -------------------------------------------------------------
+    // tile.asks [{ label, name }]: a box that answers one prompt of the tiles' reports for the whole dashboard. The
+    // answer goes into the address (name=value), which every tile already reads, and the page loads again with it;
+    // cleared, each report is back on its own default (a me() default: the viewer). The list is the prompt's own:
+    // its fixed choices, or its type-ahead from the database, asked as the report page asks it.
+    function askRows(tile) { return Array.isArray(tile.asks) ? tile.asks.filter(function (a) { return a && String(a.name || '').trim(); }) : []; }
+    function askQuestion(name) {
+        var hit = null;
+        DASH.tiles.forEach(function (tl) {
+            if (hit || tl.type === 'note' || tl.type === 'controls') { return; }
+            var id = String(tl.report || '').trim(), list = (id && Object.prototype.hasOwnProperty.call(ASKS, id) && Array.isArray(ASKS[id])) ? ASKS[id] : [];
+            var q = list.filter(function (a) { return a.n === name; })[0] || list.filter(function (a) { return nameKey(a.n) === nameKey(name); })[0];
+            if (q) { hit = { report: id, q: q }; }
+        });
+        return hit;
+    }
+    function askCurrent(name) {
+        var got = URL_ANSWERS.filter(function (p) { return nameKey(p.k.replace(/\[\d*\]$/, '')) === nameKey(name) && p.v.trim() !== ''; });
+        return got.length ? got.map(function (p) { return p.v; }).join(',') : '';
+    }
+    // autofill=TABLE.COLUMN[:VALUE][|condition], or TABLE.EXPRESSION(...)[:VALUE][|condition]: js/main.js's reading of it
+    function askAutofill(text) {
+        var value = String(text || ''), pipe = value.indexOf('|'), main = (pipe > -1 ? value.substring(0, pipe) : value).trim(), cond = pipe > -1 ? value.substring(pipe + 1) : '';
+        if (/[{]|\bme\(/i.test(cond)) { return null; }   // a condition built from other answers: the report page works those out
+        var m = /^([a-zA-Z0-9_.]+)\.([a-zA-Z0-9_]+):([a-zA-Z0-9_]+)$/.exec(main);
+        if (m) { return { table: m[1], column: m[2], valueColumn: m[3], condition: cond }; }
+        m = /^([a-zA-Z0-9_.]+)\.([a-zA-Z0-9_]+)$/.exec(main);
+        if (m) { return { table: m[1], column: m[2], valueColumn: '', condition: cond }; }
+        var paren = main.indexOf('(');
+        if (paren > 0) {
+            var dot = main.substring(0, paren).lastIndexOf('.');
+            if (dot > 0) {
+                var table = main.substring(0, dot), rest = main.substring(dot + 1), depth = 0, colon = -1, vc = '', expr = rest;
+                for (var i = 0; i < rest.length; i++) { if (rest[i] === '(') { depth++; } else if (rest[i] === ')') { depth--; } else if (rest[i] === ':' && depth === 0) { colon = i; } }
+                if (colon > 0 && /^[a-zA-Z0-9_]+$/.test(rest.substring(colon + 1).trim())) { vc = rest.substring(colon + 1).trim(); expr = rest.substring(0, colon); }
+                if (/^[a-zA-Z0-9_.]+$/.test(table)) { return { table: table, column: expr.trim(), valueColumn: vc, condition: cond, isExpression: true }; }
+            }
+        }
+        return null;
+    }
+    function askShown(name, value) {   // what a value from a list with a hidden value column was picked as, in this browser
+        try { return window.sessionStorage.getItem('pnbDashAsk:' + nameKey(name) + ':' + value) || value; } catch (e) { return value; }
+    }
+    function askHtml(tile, x, i) {
+        var name = String(x.name).trim(), label = String(x.label || '').trim() || name, cur = askCurrent(name), info = askQuestion(name), q = info ? info.q : null;
+        var id = 'dashAsk_' + tile.id + '_' + i, opts = (q && q.o && !q.l && !/[:|]/.test(q.o)) ? q.o.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
+        var box;
+        if (opts.length && q.t !== 'text' && q.t !== 'textarea') {
+            if (cur && opts.indexOf(cur) === -1) { opts.unshift(cur); }
+            box = '<select class="dash-ask-in" id="' + id + '" data-ask-i="' + i + '"><option value="">(the report\'s own)</option>' +
+                opts.map(function (o) { return '<option value="' + escapeHtml(o) + '"' + (o === cur ? ' selected' : '') + '>' + escapeHtml(o) + '</option>'; }).join('') + '</select>';
+        } else {
+            var listed = !!(q && q.af && askAutofill(q.af));
+            box = '<input type="text" class="dash-ask-in" id="' + id + '" data-ask-i="' + i + '" autocomplete="off" spellcheck="false" maxlength="400"' +
+                (listed ? ' list="' + id + '_list" placeholder="Type three letters, then pick"' : ' placeholder="Type an answer, then Enter"') +
+                ' value="' + escapeHtml(cur ? askShown(name, cur) : '') + '">' + (listed ? '<datalist id="' + id + '_list"></datalist>' : '');
+        }
+        return '<span class="dash-ask"><label class="dash-ask-l" for="' + id + '">' + escapeHtml(label) + '</label>' + box +
+            (cur ? '<button type="button" class="dash-ask-x" data-ask-i="' + i + '" title="Clear: back to each report\'s own answer" aria-label="' + escapeHtml('Clear ' + label) + '">&times;</button>' : '') + '</span>';
+    }
+    function askSet(el, value) {
+        var c = controlsTileOf(el), x = c ? askRows(c.tile)[parseInt($(el).attr('data-ask-i'), 10)] : null;
+        if (!x) { return; }
+        var name = String(x.name).trim();
+        value = String(value == null ? '' : value).trim();
+        if (value === askCurrent(name)) { return; }
+        if (editMode && dirty) {
+            dashShowText('Save your changes first: an answer loads the dashboard again, and what is not saved would be lost.', 7000);
+            if (el.tagName === 'SELECT') { el.value = askCurrent(name); } else if (el.tagName === 'INPUT') { el.value = el.defaultValue; }
+            return;
+        }
+        URL_ANSWERS = URL_ANSWERS.filter(function (p) { return nameKey(p.k.replace(/\[\d*\]$/, '')) !== nameKey(name); });
+        if (value !== '') { URL_ANSWERS.push({ k: name, v: value }); }
+        $(el).closest('.dash-ask').addClass('is-busy');
+        var askUrl = dashPageUrl(META.short_id || V.shortId || '', KIOSK);
+        if (typeof window.PENUMBRA_DASH_NAVIGATE === 'function') { window.PENUMBRA_DASH_NAVIGATE(askUrl); } else { window.location.assign(askUrl); }   // the hook: a test page's
+    }
+    // the typed text as its list has it: the hidden value behind a label, remembered so the box can show the label again
+    function askResolve(el, typed) {
+        var rows = $(el).data('askRows') || [], t = String(typed).trim(), hit = rows.filter(function (r) { return r.label === t; })[0] || rows.filter(function (r) { return r.label.toLowerCase() === t.toLowerCase(); })[0];
+        if (!hit) { return null; }
+        if (hit.value !== hit.label) { try { window.sessionStorage.setItem('pnbDashAsk:' + nameKey($(el).data('askName') || '') + ':' + hit.value, hit.label); } catch (e) {} }
+        return hit.value;
+    }
+    var _askTimer = null, _askSeq = 0;
+    $(document).on('input', '#dashMain .dash-controls input.dash-ask-in[list]', function () {
+        var el = this, c = controlsTileOf(el), x = c ? askRows(c.tile)[parseInt($(el).attr('data-ask-i'), 10)] : null;
+        if (!x) { return; }
+        var info = askQuestion(String(x.name).trim()), a = info && info.q.af ? askAutofill(info.q.af) : null;
+        var term = String(el.value).replace(/[\x00-\x2f\x3a-\x40\x5b-\x60\x7b-\x7f]+/g, ' ').trim();
+        $(el).data('askName', String(x.name).trim());
+        clearTimeout(_askTimer);
+        if (!a || term.length < 3) { return; }
+        if (($(el).data('askRows') || []).some(function (r) { return r.label === el.value; })) { return; }   // a pick from the list, not typing
+        var seq = ++_askSeq;
+        _askTimer = setTimeout(function () {
+            $.ajax({ url: 'get_autofill_values.php', type: 'GET', dataType: 'json', timeout: 20000, global: false,
+                data: { table: a.table, column: a.column, condition: a.condition || '', valueColumn: a.valueColumn || '', term: term, isExpression: a.isExpression ? '1' : '', short_id: info.report } })
+                .done(function (d) {
+                    if (seq !== _askSeq || !Array.isArray(d) || !document.contains(el)) { return; }
+                    var rows = d.slice(0, 200).map(function (o) { return (o && typeof o === 'object') ? { label: String(o.label), value: String(o.value) } : { label: String(o), value: String(o) }; });
+                    $(el).data('askRows', rows);
+                    $('#' + el.id + '_list').html(rows.map(function (r) { return '<option value="' + escapeHtml(r.label) + '">'; }).join(''));
+                });
+        }, 250);
+    });
+    // a pick from the list answers at once; typed text answers on Enter (leaving the box with half a name answers nothing)
+    $(document).on('change', '#dashMain .dash-controls .dash-ask-in', function () {
+        if (this.tagName === 'SELECT') { askSet(this, this.value); return; }
+        if (!$(this).attr('list')) { return; }
+        var v = askResolve(this, this.value);
+        if (v !== null) { askSet(this, v); }
+    });
+    $(document).on('keydown', '#dashMain .dash-controls input.dash-ask-in', function (e) {
+        if (e.key === 'Escape') { this.value = this.defaultValue; return; }
+        if (e.key !== 'Enter') { return; }
+        e.preventDefault();
+        var v = askResolve(this, this.value);
+        askSet(this, v !== null ? v : this.value);
+    });
+    $(document).on('click', '#dashMain .dash-controls .dash-ask-x', function (e) { e.preventDefault(); askSet(this, ''); });
+    // ---- end of the questions
+
     function renderAllControls() {
         var waiting = false;
         for (var i = 0; i < DASH.tiles.length; i++) {
@@ -831,6 +1079,20 @@
     // per report and prompt set, and only on a dashboard with Controls chips.
     var CTL_FILL_LIMIT = 5000;
     var _ctlFillAsked = Object.create(null);
+    // (2026-12-17, dashfix2 5) With a filter on, every tile's read is filtered, so the chips' values and counts come from
+    // one unfiltered read made when the page opened - and never again: on a kiosk the tiles refreshed for days beside
+    // chips from the first morning. A refresh now marks that read old (at most once in 15 s for a report, the rule a
+    // tile's own refresh keeps), so the next redraw of the chips asks again; the old values stay up until it answers.
+    var _ctlFillAt = Object.create(null);
+    function controlsStale(tile, force) {
+        if (!tile || !tile.report || tile.type === 'note' || tile.type === 'controls' || tile.type === 'embed' || tile.type === 'trend' || T.effectiveSource(tile) !== 'live') { return; }
+        var k = rowsSeenKey(tile);
+        if (!force && _ctlFillAt[k] && (Date.now() - _ctlFillAt[k]) < 15000) { return; }
+        _ctlFillAt[k] = Date.now();
+        delete _ctlFillAsked[k];
+        if (_rowsSeen[k]) { _rowsSeen[k].stale = true; }
+        Object.keys(_ctlCountRows).forEach(function (ck) { if (ck.indexOf(k + '\u0001') === 0 && !_ctlCountRows[ck].pending) { delete _ctlCountRows[ck]; } });
+    }
     function controlsColumns() {
         var out = [];
         for (var i = 0; i < DASH.tiles.length; i++) {
@@ -857,7 +1119,7 @@
         }
         Object.keys(best).forEach(function (k) {
             var had = _rowsSeen[k];
-            if (best[k] === 7 || _ctlFillAsked[k] || (had && had.score === 7)) { return; }
+            if (best[k] === 7 || _ctlFillAsked[k] || (had && had.score === 7 && !had.stale)) { return; }   // (dashfix2 5) stale: a refresh came since
             // Only a report that has a Controls column - known once its tile's
             // first rows are in (the next redraw asks again until then).
             var tc = tileBuilderCols(pick[k]);
@@ -867,7 +1129,8 @@
             var tl = pick[k];
             T.fetchRows({ source: 'live', report: tl.report, prompts: effPrompts(tl), dashParams: dashParamNames(tl), limit: CTL_FILL_LIMIT, search: '', dsearch: '' })   // (apibatch6 #2) dashParams
                 .then(function (res) {
-                    var capped = (typeof res.totalRows === 'number') && res.totalRows > res.rows.length;
+                    var capped = !!res.rowLimit || ((typeof res.totalRows === 'number') && res.totalRows > res.rows.length);   // (dashfix2 9) rowLimit
+                    _ctlFillAt[k] = Date.now();   // (dashfix2 5)
                     // A tile that meanwhile holds MORE rows (a report the filter
                     // could not reach arrives whole) keeps them over a capped read.
                     var now = _rowsSeen[k];
@@ -997,23 +1260,106 @@
         controlsApply(next);
         return true;
     }
+    // (2026-12-18, dashdrill) Drill-through: Ctrl+click (Cmd+click on a Mac) on a bar, a slice, a legend entry or a
+    // table tile's cell opens the tile's REPORT in a new tab, filtered to that value on top of what the tile is
+    // filtered by now - the rows behind the mark. The dashboard itself is not filtered. Only a tile on a live
+    // report can: a file, a snapshot, a URL or pasted data has no report page to open ('' here, and the click
+    // filters as any other).
+    function drillUrl(tile, conds) {
+        if (!tile || !tile.report || tileFileId(tile) || tileStaticReach(tile) || (tile.source && tile.source !== 'live')) { return ''; }
+        var text = tile.hold ? '' : String(URL_SEARCH || '');
+        for (var i = 0; i < conds.length; i++) {
+            var nx = T.strip.add(text, conds[i]);
+            if (nx === null) { return ''; }
+            text = nx;
+        }
+        var t = $.extend({}, tile, { hold: false });
+        t.prompts = effPrompts(tile);
+        var ss = searchSpecFor(t, text ? T.splitSearch(text) : null, text);
+        t.search = ss.search; t.dsearch = ss.dsearch;
+        t.label = tileLabel(tile);
+        return T.openUrl(t, { via: 'dashboard ' + (META.short_id || V.shortId || '') + ' drill' });
+    }
+    function drillOpen(tile, pairs) {
+        var conds = [];
+        (pairs || []).forEach(function (p) {
+            var c = String(p[0] == null ? '' : p[0]).trim(), v = String(p[1] == null ? '' : p[1]).trim();
+            if (c && c !== '#' && v) { conds.push(crossFilterCond(c, v)); }
+        });
+        if (!conds.length || editMode) { return false; }
+        var url = drillUrl(tile, conds);
+        if (!url) { return false; }
+        if (typeof window.PENUMBRA_DASH_OPEN === 'function') { window.PENUMBRA_DASH_OPEN(url); }   // the hook: a test page's
+        else { try { window.open(url, '_blank', 'noopener'); } catch (eO) { return false; } }
+        dashAnnounce('Opened the report in a new tab, filtered to ' + pairs.map(function (p) { return p[0] + ' = ' + p[1]; }).join(' and ') + '.');
+        return true;
+    }
+    function drillKey(e) { return !!(e && (e.ctrlKey || e.metaKey)); }
+    var DRILL_WORD = /Mac|iPhone|iPad/.test(String(navigator.platform || '')) ? 'Cmd+click' : 'Ctrl+click';
+    // (2026-12-18, dashclick) "(blank)", "(other)" and "Other (n)" are buckets, not values to filter on.
+    function xfBucketLabel(label) {
+        return label == null || label === '(blank)' || label === '(other)' || /^Other \(\d+\)$/.test(String(label));
+    }
+    // The category a pointer falls in on a bar or line chart when it is on no mark: the marks at the nearest
+    // position along the category axis, inside the plot only (never the axis labels or the legend).
+    function chartNearEls(evt, chart) {
+        if (!chart || !evt || !chart.chartArea || !chart.config) { return []; }
+        var type = chart.config.type;
+        if (type !== 'bar' && type !== 'line') { return []; }
+        var a = chart.chartArea;
+        if (!(evt.x >= a.left && evt.x <= a.right && evt.y >= a.top && evt.y <= a.bottom)) { return []; }
+        try {
+            return chart.getElementsAtEventForMode(evt, 'index', { intersect: false, axis: (chart.options.indexAxis === 'y') ? 'y' : 'x' }, false) || [];
+        } catch (e) { return []; }
+    }
     // Chart tiles: the clicked category is the condition; a stacked segment
     // names its split value too, both in or both out. "(blank)" and "(other)"
     // are buckets, not values.
     function chartCrossFilterHooks(tile) {
         return {
-            onHover: function (evt, els) {
-                var el = evt && evt.native && evt.native.target;
-                if (el && el.style) { el.style.cursor = (els && els.length && !editMode) ? 'pointer' : ''; }
+            // (2026-12-18, dashclick) the pointer, from every move of the mouse: Chart.js calls onHover only when the
+            // mark under the pointer changes, which says nothing about the empty part of a bar's column. Over the
+            // legend the cursor is the legend's own (onHover / onLeave in renderChart).
+            onMove: function (e, chart) {
+                var el = chart && chart.canvas;
+                if (!el || !el.style) { return; }
+                var pos = { x: e.offsetX, y: e.offsetY, native: e }, lg = chart.legend;
+                if (lg && lg.options && lg.options.display !== false && pos.x >= lg.left && pos.x <= lg.left + lg.width && pos.y >= lg.top && pos.y <= lg.top + lg.height) { return; }
+                var on = false;
+                if (!editMode && tile.groupBy) {
+                    try { on = !!(chart.getElementsAtEventForMode(pos, 'nearest', { intersect: true }, false) || []).length; } catch (eM) { on = false; }
+                    if (!on) { on = !!chartNearEls(pos, chart).length; }
+                }
+                el.style.cursor = on ? 'pointer' : '';
+            },
+            // (2026-12-18, dashclick) the legend filters too: a pie's entry is a slice's value, a split chart's
+            // entry is a series' value. Without a group column (or while editing) the chart's own show / hide stays.
+            legendLive: function () { return !editMode && !!tile.groupBy; },
+            // (dashdrill) under the hover text of a tile that can drill
+            tipFooter: function () { return (!editMode && tile.groupBy && drillUrl(tile, [crossFilterCond(tile.groupBy, 'x')])) ? DRILL_WORD + ': open these rows in the report' : ''; },
+            onLegendClick: function (kind, text, chart, e) {
+                if (editMode || !tile.groupBy || text == null) { return false; }
+                var col = (kind === 'split') ? tile.splitBy : tile.groupBy;
+                if (!col || xfBucketLabel(text)) { return false; }
+                if (drillKey(e && e.native) && drillOpen(tile, [[col, text]])) { return true; }   // (dashdrill)
+                crossFilter(col, text);
+                return true;   // handled, even when an "or" filter refused it (the notice says why)
             },
             onClick: function (evt, els, chart) {
-                if (!chart || !els || !els.length || !tile.groupBy || editMode) { return; }
+                if (!chart || !tile.groupBy || editMode) { return; }
+                // (2026-12-18, dashclick) a click that misses the mark - above a short bar, between a line's points -
+                // takes the category it falls in: the group value alone, since no one series was pointed at
+                var near = false;
+                if (!els || !els.length) { els = chartNearEls(evt, chart); near = true; }
+                if (!els.length) { return; }
                 var e0 = els[0], label = chart.data.labels[e0.index];
                 // "Other (n)" is the folded remainder past Top N (2026-11-17), not a value to filter on: a click on it
                 // used to write a filter that matched no row, on every tile
                 if (label == null || label === '(blank)' || label === '(other)' || /^Other \(\d+\)$/.test(String(label))) { return; }
                 var ds = chart.data.datasets[e0.datasetIndex];
-                var split = (tile.splitBy && ds && ds.label != null && ds.label !== '(blank)' && ds.label !== '(other)') ? String(ds.label) : null;
+                var split = (!near && tile.splitBy && ds && ds.label != null && ds.label !== '(blank)' && ds.label !== '(other)') ? String(ds.label) : null;
+                // (dashdrill) Ctrl / Cmd held: the rows behind the mark, in the report
+                if (drillKey(evt && evt.native) && drillOpen(tile, split === null ? [[tile.groupBy, label]] : [[tile.groupBy, label], [tile.splitBy, split]])) { return; }
                 if (split === null) { crossFilter(tile.groupBy, label); return; }
                 var text = dashBoxText(), c1 = crossFilterCond(tile.groupBy, label), c2 = crossFilterCond(tile.splitBy, split);
                 var h1 = T.strip.has(text, c1), h2 = T.strip.has(text, c2);
@@ -1036,7 +1382,12 @@
         if (editMode || $(e.target).closest('a, button, input, select, textarea').length) { return; }
         var sel = window.getSelection();
         if (sel && !sel.isCollapsed) { return; }   // the click that ends a text selection
-        crossFilter($(this).attr('data-col'), $(this).text());
+        var xfVal = $(this).attr('data-val') !== undefined ? $(this).attr('data-val') : $(this).text();   // (dashfmt) data-val: the value under a format
+        if (drillKey(e)) {   // (dashdrill) the rows with this value, in the report
+            var dti = tileIndexById($(this).closest('.dash-tile').attr('data-tile-id'));
+            if (dti > -1 && drillOpen(DASH.tiles[dti], [[$(this).attr('data-col'), xfVal]])) { e.preventDefault(); return; }
+        }
+        crossFilter($(this).attr('data-col'), xfVal);
     });
     // -------------------------------------------------------------------------
     // Cross-filtering from the keyboard (WCAG 2.1.1, 2026-10-15). The clicks
@@ -1062,7 +1413,7 @@
         return T.strip.has(dashBoxText(), crossFilterCond(col, value));
     }
     function xfByCell(td) {
-        var $td = $(td), col = String($td.attr('data-col') || ''), value = $.trim($td.text());
+        var $td = $(td), col = String($td.attr('data-col') || ''), value = $.trim($td.attr('data-val') !== undefined ? $td.attr('data-val') : $td.text());   // (dashfmt)
         if (!col || !value || editMode) { return false; }
         var wasOn = xfIsOn(col, value);
         var $tile = $td.closest('.dash-tile');
@@ -1130,7 +1481,7 @@
         function add(col, v) {
             if (v == null) { return; }
             v = String(v).trim();
-            if (!v || v === '(blank)' || v === '(other)') { return; }
+            if (!v || v === '(blank)' || v === '(other)' || /^Other \(\d+\)$/.test(v)) { return; }   // (2026-12-17, dashfix2 7) "Other (12)" is no value: it matched no row, and every tile went blank
             var k = col + '\u0000' + v;
             if (seen[k]) { return; }
             seen[k] = 1;
@@ -1499,13 +1850,13 @@
     // rows alone could not say. Same key as _rowsSeen.
     var _colsSeen = Object.create(null);
     function noteColsSeen(tile, cols) {
-        if (!tile.report || !cols || !cols.length) { return; }
+        if (!tileSrcKey(tile) || !cols || !cols.length) { return; }
         _colsSeen[rowsSeenKey(tile)] = cols.slice();
         tileColsChanged();
     }
-    function rowsSeenKey(tile) { return String(tile.report || '') + '|' + JSON.stringify(effPrompts(tile)); }
+    function rowsSeenKey(tile) { return tileSrcKey(tile) + '|' + JSON.stringify(effPrompts(tile)); }
     function noteRowsSeen(tile, ss, rows, limit) {
-        if (!tile.report || !rows || !rows.length) { return; }
+        if (!tileSrcKey(tile) || !rows || !rows.length) { return; }
         var score = (ss && ss.dsearch ? 0 : 4) + (String(tile.search || '').trim() ? 0 : 2) + (limit ? 0 : 1);
         var k = rowsSeenKey(tile), had = _rowsSeen[k];
         if (!had || score >= had.score) { _rowsSeen[k] = { rows: rows, score: score }; }
@@ -1568,7 +1919,7 @@
             for (i = 0; vn && i < vn.length; i++) {
                 if (vn[i]) { nested.push(String(vn[i]).toUpperCase()); }
             }
-        } else if (tile.report) {
+        } else if (tileSrcKey(tile)) {
             var seen = _rowsSeen[rowsSeenKey(tile)], env = _colsSeen[rowsSeenKey(tile)];
             if (seen) {
                 T.sniffColumns(seen.rows).forEach(function (c) { names.push({ name: c.name, visible: true }); });
@@ -1868,7 +2219,7 @@
                 if (r.top < (window.innerHeight || 800) + 300) { n++; }
                 continue;
             }
-            if (!tl.report) { continue; }
+            if (!tileSrcKey(tl)) { continue; }
             var e = dataCache[tileFetchKey(tl)];
             if (e && e.rows === null && e.error === null) { n++; }
         }
@@ -1961,8 +2312,9 @@
     // default (first name, else the Unity ID). Shared by tile labels and the
     // dashboard filter (2026-09-30). missing, when given, collects the words
     // that resolved to nothing for this viewer.
-    function resolveMeTokens(text, missing) {
-        return String(text == null ? '' : text).replace(/\bme\(([^)]*)\)/gi, function (m, arg) {
+    // wrap, when given, has the last word on each value: wrap(value, offset, length of the me() word).
+    function resolveMeTokens(text, missing, wrap) {
+        return String(text == null ? '' : text).replace(/\bme\(([^)]*)\)/gi, function (m, arg, at) {
             var a = String(arg || '').trim().replace(/^['"]|['"]$/g, ''), out;
             if (!a) { out = SHIB.fname || SHIB.unity || V.currentUserKey || ''; }
             else {
@@ -1976,7 +2328,22 @@
                 }
             }
             if (missing && !String(out || '').trim()) { missing.push(a || 'me'); }
-            return out;
+            return wrap ? wrap(String(out), at, m.length) : out;
+        });
+    }
+    // (2026-12-17, dashfix 5) me() in a FILTER. A value with "and", "or", a comma or a parenthesis in it reads as more than
+    // one condition (DEPT = Sponsored Programs and Regulatory Compliance), so it goes in quotes. Not where the author
+    // has quotes or a /pattern/ round it already, nor where it is only a part of a word or of a longer value.
+    function resolveMeSearch(text, missing) {
+        var raw = String(text == null ? '' : text), inside = [], re = new RegExp(T.SPLIT_PROTECT_SRC + '|\\{[^}]*\\}', 'g'), m;
+        while ((m = re.exec(raw)) !== null) { if (m[0].length > 2) { inside.push([m.index, m.index + m[0].length]); } if (!m[0].length) { re.lastIndex++; } }
+        return resolveMeTokens(raw, missing, function (val, at, len) {
+            if (!/(?:^|\s)(?:and|or)(?=\s|$)|[,()<>=|\/{}!]/i.test(val) || inside.some(function (r) { return at >= r[0] && at < r[1]; })) { return val; }
+            var before = raw.slice(0, at), after = raw.slice(at + len);
+            if (/[^\s(=<>]$/.test(before) || !/^\s*(?:$|\)|(?:and|or)\s)/i.test(after)) { return val; }
+            // it must be the whole value: first in its condition, after an operator, or straight after a column's name
+            if (!/(?:^|[=<>(]|\s(?:contains|eq|ne|gt|lt|and|or)|(?:^|\(|\s(?:and|or)\s)\s*(?:'[^']+'|"[^"]+"|\{[^}]+\}|[A-Za-z_#$][\w#$]*))\s*$/i.test(before)) { return val; }
+            return val.indexOf('"') === -1 ? '"' + val + '"' : val.indexOf("'") === -1 ? "'" + val + "'" : val;
         });
     }
     // The dashboard's own default filter (Settings, 2026-09-30): DASH.filter in
@@ -1988,7 +2355,7 @@
         var raw = (DASH && DASH.filter != null) ? String(DASH.filter).trim() : '';
         _defaultFilterMissing = [];
         if (!raw) { return ''; }
-        var text = resolveMeTokens(raw, _defaultFilterMissing).trim();
+        var text = resolveMeSearch(raw, _defaultFilterMissing).trim();
         return _defaultFilterMissing.length ? '' : text;
     }
     // At boot and when the kiosk cycle swaps dashboards: a clean address applies
@@ -2029,7 +2396,7 @@
             function (m) { return (m.toLowerCase() in say) ? say[m.toLowerCase()] : m; });
     }
     function tileLabel(tile) {
-        var raw = tile.label || (tile.type === 'note' || tile.type === 'controls' ? '' : (tile.report || (tile.url ? 'JSON URL' : 'Inline data')));
+        var raw = tile.label || (tile.type === 'note' || tile.type === 'controls' ? '' : ((tile.type !== 'embed' && tile.type !== 'trend' && T.effectiveSource(tile) === 'file') ? (tile.fileName || 'Uploaded file') : (tile.report || (tile.url ? 'JSON URL' : 'Inline data'))));
         return resolveLabel(raw, tile);
     }
     var IS_NEW = !V.found;
@@ -2055,7 +2422,7 @@
     var _dashGen = 0;            // bumped when a kiosk cycle swaps dashboards: stale tile fetches must not touch the new dashboard's charts (duplicated dashboards share tile ids)
 
     window.addEventListener('beforeunload', function (e) {
-        if (dirty && !KIOSK) { e.preventDefault(); e.returnValue = ''; }
+        if ((dirty || (editMode && panelTouched())) && !KIOSK) { e.preventDefault(); e.returnValue = ''; }
     });
 
     // =========================================================================
@@ -2065,39 +2432,76 @@
     // that (&limit=, sliced after the saved sort). The limit is part of the cache
     // key: a capped table fetch must never be handed to a stat/chart tile that
     // needs the full rowset.
+    // (2026-12-17, dashfix 19) ...until a reader sorts it: an order over the rows in hand was no top 10 of the report, so a
+    // sorted tile that held a slice reads every row (_tileSorts: tile id -> { sorts, all }).
+    var _tileSorts = {};
+    function tileSorted(tile, sorts) {
+        var had = _tileSorts[tile.id], was = !!(had && had.all);
+        if (!sorts.length) { delete _tileSorts[tile.id]; return; }   // the next refresh goes back to the slice
+        var ent = dataCache[tileFetchKey(tile)], part = !!(ent && ent.rows && typeof ent.totalRows === 'number' && ent.totalRows > ent.rows.length);
+        _tileSorts[tile.id] = { sorts: sorts, all: was || part };
+        if (part && !was) {
+            var $t = $('#dashMain .dash-tile[data-tile-id="' + tile.id + '"]');
+            if ($t.length) { renderTileInto($t, tile); }
+        }
+    }
+    // (2026-12-18, tblmore) the rows a reader opened with the tile's "Show N more" link: tile id -> how many to show. Kept
+    // for the page only; the read is a longer slice of the same rows (the limit is part of the cache key).
+    var _tileMore = {};
+    function tileMore(tile, n) {
+        n = parseInt(n, 10) || 0;
+        if (n > 0) { _tileMore[tile.id] = Math.min(T.TABLE_MORE_MAX || 2000, n); } else { delete _tileMore[tile.id]; }
+        var $t = $('#dashMain .dash-tile[data-tile-id="' + tile.id + '"]');
+        if ($t.length) { renderTileInto($t, tile); }
+    }
     function tileRowLimit(tile) {
-        return (tile.type === 'table') ? Math.min(Math.max(1, tile.rows || 10), 200) : 0;
+        if (tile.type === 'table' && _tileSorts[tile.id] && _tileSorts[tile.id].all) { return 0; }
+        if (tile.type !== 'table') { return 0; }
+        var base = Math.min(Math.max(1, tile.rows || 10), 200);
+        return _tileMore[tile.id] ? Math.min(T.TABLE_MORE_MAX || 2000, Math.max(base, _tileMore[tile.id])) : base;
     }
     // Cache key = source kind + identity (report id / URL / a hash of the inline
     // JSON) + prompts + limit, so tiles sharing one source share ONE fetch.
-    function tileFetchKey(tile) {
+    function tileFetchKey(tile) { return tileDataIdent(tile) + '|' + tileRowLimit(tile); }
+    // What the rows ARE, however many of them: a tile whose new rows do not come keeps the old ones only while this stays
+    // the same (2026-12-17, dashfix 3). A tile no filter reaches has none in it, so a filter never reads it again.
+    function tileDataIdent(tile) {
         var src = T.effectiveSource(tile);
         var ident = (src === 'url') ? String(tile.url || '')
                   : (src === 'inline') ? T.hashStr(tile.json || '')
+                  : (src === 'file') ? String(T.fileIdOf(tile))   // (filetile)
                   : String(tile.report || '');
+        // (2026-12-17, dashfix2 1) a snapshot is read with the tile's own prompt values (dashfix 4), so it is kept under
+        // them too: keyed by the address's answers, two snapshot tiles of one report (FY 2025, FY 2024) on a page opened
+        // with &FY=2026 shared one read, and the second showed the first one's snapshot under its own label
         return src.charAt(0).toUpperCase() + ':' + ident + '|' +
-               JSON.stringify(effPrompts(tile)) + '|' + tileRowLimit(tile) + '|' + tileSearchKey(tile);
+               JSON.stringify(src === 'snapshot' ? (tile.prompts || {}) : effPrompts(tile)) + '|' + (tileStaticReach(tile) ? '' : tileSearchKey(tile));
     }
 
     // The fetch itself is the shared engine's (PenumbraTiles.fetchRows: live
     // ?json=1 with the VIEWER's session, newest snapshot, same-origin JSON URL,
     // inline JSON). This wrapper only adds the per-render cache and the entry
     // contract ({rows, asOf, totalRows, error}) the renderers and the builder read.
-    function fetchTileData(tile, force) {
-        var key = tileFetchKey(tile);
-        if (!force && dataCache[key] && dataCache[key].promise) { return dataCache[key].promise; }
+    // wanted (2026-12-17, dashfix 11): is the caller still waiting? A run whose turn comes when nobody is never starts.
+    function fetchTileData(tile, wanted) {
+        var key = tileFetchKey(tile), had = dataCache[key];
+        // (dashfix 2) noted for every tile, also one that shares another's read: without it the second tile on a report was
+        // never sent again once a short filter turned out to name a column (rerouteLeads), and showed 0 with no word
+        _tileSearchSent[tile.id] = tileSearchKey(tile);
+        // (dashfix 14) ...never a read that failed: the tile showed the old error after the report had recovered
+        if (had && had.promise && !had.error) { had.waiting.push(wanted); return had.promise; }
 
-        if (force) { _ctlCountRows = Object.create(null); }   // fresh rows: fresh chip counts (2026-10-01)
-        var entry = { rows: null, asOf: null, error: null, at: Date.now(), pending: true };   // (apibatch5 #22) until it answers
+        var entry = { rows: null, asOf: null, error: null, at: Date.now(), pending: true, waiting: [wanted] };   // (apibatch5 #22) until it answers
         dataCache[key] = entry;
 
         var ss = tileSearchSpec(tile);
-        _tileSearchSent[tile.id] = tileSearchKey(tile);
         var spec = { source: tile.source, report: tile.report, url: tile.url, json: tile.json,
-                     prompts: effPrompts(tile), limit: tileRowLimit(tile),
+                     file: tile.file, dash: META.short_id || V.shortId || '',   // (filetile) the dashboard is what shares the file with its readers
+                     prompts: (T.effectiveSource(tile) === 'snapshot') ? (tile.prompts || {}) : effPrompts(tile),   // (dashfix 4) the address reaches no snapshot
+                     limit: tileRowLimit(tile),
                      dashParams: dashParamNames(tile),   // (apibatch6 #2) the address's names, as &pnbdash=
                      search: ss.search, dsearch: ss.dsearch };   // the server filters the JSON rows (2026-09-05; routed fragments 2026-09-29)
-        entry.promise = T.fetchRows(spec)
+        entry.promise = T.fetchRows(spec, { wanted: function () { return entry.waiting.some(function (w) { return w(); }); } })
             .then(function (res) {
                 entry.pending = false;   // (apibatch5 #22)
                 entry.rows = res.rows;
@@ -2108,8 +2512,13 @@
                 entry.rowLimit = res.rowLimit || null;   // the source report's own row limit capped the read (2026-11-17, rowcap)
                 entry.searchSkipped = res.searchSkipped || null;   // dashboard-filter columns this report lacks
                 entry.columns = res.columns || null;
+                entry.snapPrompts = res.snapPrompts || null;   // (dashfix 4) what the snapshot was taken with
+                entry.file = res.file || null;                 // (filetile) the uploaded file's name and when it last changed
                 noteColsSeen(tile, res.columns);                    // the report's columns, rows or none (2026-09-30)
-                noteRowsSeen(tile, ss, res.rows, spec.limit);      // the Visual Search Builder's columns and values
+                // (2026-12-17, dashfix2 10) a snapshot's rows are not the live report's: they were kept under the same key,
+                // so chip counts could come from the snapshot and flip between refreshes. (dashfix2 9) Rows cut by the
+                // report's own row limit are an excerpt, like a tile's own limit: no chip counts over the first 200 rows.
+                if (T.effectiveSource(tile) !== 'snapshot') { noteRowsSeen(tile, ss, res.rows, spec.limit || res.rowLimit); }   // the Visual Search Builder's columns and values
                 scheduleControls();                                 // and a Controls tile's chips
                 return entry;
             })
@@ -2118,6 +2527,7 @@
                 // fail-closed case (the message is the engine's).
                 entry.pending = false;   // (apibatch5 #22)
                 entry.error = T.errorMessage(err);
+                if (err && err.dropped && dataCache[key] === entry) { delete dataCache[key]; }   // (dashfix 11) not an answer
                 throw entry;
             });
         return entry.promise;
@@ -2138,11 +2548,33 @@
     function trendFetchKey(tile) {
         return 'T:' + tile.report + '|' + (tile.agg || 'count') + '|' + (tile.column || '') + '|' + (tile.points || 12);
     }
-    function fetchTrendData(tile, force) {
+    // (2026-12-17, dashfix 13) One snapshot's number, read once: a snapshot's rows never change, and every Refresh read all
+    // of them again (three clicks, 39 reads for 13 snapshots). Also shared while the read is still out; a failed one is asked again.
+    var _trendVals = Object.create(null);   // snapshot id | aggregate | column -> promise of the number
+    function trendValue(snapId, agg, column) {
+        var k = snapId + '|' + agg + '|' + (column || '');
+        if (_trendVals[k]) { return _trendVals[k]; }
+        var p = $.getJSON('manage_snapshots.php', { action: 'load', snap_id: snapId }).then(function (r) {
+            if (!r || r.status !== 'success' || !r.data) { throw new Error((r && r.message) || 'Snapshot load failed.'); }
+            var rows;
+            try { rows = JSON.parse(r.data.SNAP_DATA); } catch (e) { rows = null; }
+            // (2026-11-17, snapsweep) the stored rows are {signature, rowData} wrappers: every
+            // point of a sum / average / distinct trend read 0
+            if (rows) { rows = T.snapshotRows(rows); }
+            if (!rows || Object.prototype.toString.call(rows) !== '[object Array]') {
+                throw new Error('A snapshot payload could not be read (encrypted reports are not supported).');
+            }
+            return computeStat(rows, agg, column);
+        });
+        _trendVals[k] = p;
+        p.then(null, function () { if (_trendVals[k] === p) { delete _trendVals[k]; } });
+        return p;
+    }
+    function fetchTrendData(tile) {
         var key = trendFetchKey(tile);
-        if (!force && dataCache[key] && dataCache[key].promise) { return dataCache[key].promise; }
+        if (dataCache[key] && dataCache[key].promise && !dataCache[key].error) { return dataCache[key].promise; }
 
-        var entry = { points: null, error: null, at: Date.now() };
+        var entry = { points: null, error: null, at: Date.now(), pending: true };
         dataCache[key] = entry;
         var wanted = Math.min(Math.max(2, tile.points || 12), 24);
 
@@ -2190,25 +2622,14 @@
                 var chain = $.Deferred().resolve().promise();
                 list.forEach(function (s) {
                     chain = chain.then(function () {
-                        return $.getJSON('manage_snapshots.php', { action: 'load', snap_id: s.ID }).then(function (r) {
-                            if (!r || r.status !== 'success' || !r.data) { throw new Error((r && r.message) || 'Snapshot load failed.'); }
-                            var rows;
-                            try { rows = JSON.parse(r.data.SNAP_DATA); } catch (e) { rows = null; }
-                            // (2026-11-17, snapsweep) the stored rows are {signature, rowData} wrappers: every
-                            // point of a sum / average / distinct trend read 0
-                            if (rows && window.PenumbraTiles && typeof window.PenumbraTiles.snapshotRows === 'function') {
-                                rows = window.PenumbraTiles.snapshotRows(rows);
-                            }
-                            if (!rows || Object.prototype.toString.call(rows) !== '[object Array]') {
-                                throw new Error('A snapshot payload could not be read (encrypted reports are not supported).');
-                            }
-                            points.push({ at: String(s.CREATED_AT || ''), value: computeStat(rows, tile.agg, tile.column) });
-                        });
+                        return trendValue(s.ID, tile.agg, tile.column).then(function (v) { points.push({ at: String(s.CREATED_AT || ''), value: v }); });
                     });
                 });
                 return chain.then(function () { entry.points = points; return entry; });
             })
+            .then(function (done) { entry.pending = false; return done; })
             .catch(function (err) {
+                entry.pending = false;
                 entry.error = (err && err.message) ? err.message
                             : (err && err.status === 403) ? 'You do not have access to the source report.'
                             : 'Could not load snapshot history.';
@@ -2631,6 +3052,9 @@
                 '<button type="button" class="dash-tt-btn" data-act="left" data-idx="' + idx + '" title="Move earlier" aria-label="Move tile earlier">&#9664;</button>' +
                 '<button type="button" class="dash-tt-btn" data-act="right" data-idx="' + idx + '" title="Move later" aria-label="Move tile later">&#9654;</button>' +
                 '<button type="button" class="dash-tt-btn" data-act="edit" data-idx="' + idx + '" title="Edit tile" aria-label="Edit tile">&#9998;</button>' +
+                // (2026-12-17, filetile3) a file tile: upload the file again, here
+                ((tile.type !== 'note' && tile.type !== 'controls' && T.effectiveSource(tile) === 'file' && tileFileId(tile))
+                    ? '<button type="button" class="dash-tt-btn" data-act="refile" data-idx="' + idx + '" title="Replace this tile\'s uploaded file with a newer one" aria-label="Replace the uploaded file">&#8613;</button>' : '') +
                 '<button type="button" class="dash-tt-btn" data-act="dupe" data-idx="' + idx + '" title="Duplicate tile" aria-label="Duplicate tile">&#10697;</button>' +
                 '<button type="button" class="dash-tt-btn dash-tt-danger" data-act="remove" data-idx="' + idx + '" title="Remove tile" aria-label="Remove tile">&#10005;</button>' +
                 '</span>';
@@ -2710,6 +3134,13 @@
         $b.attr('title', why).html('data from ' + okhm + '<span class="sr-only">. ' + escapeHtml(why) + '</span>');
         dashAnnounce(($tile.find('.dash-tile-label').text() || 'A tile') + ': ' + why);
     }
+    // (2026-12-17, dashfix 3) New rows are on their way for another filter, prompt or order, and the old ones are still up:
+    // the tile says so, and is dimmed until they come.
+    function tileBusy($tile, on) {
+        $tile.toggleClass('dash-tile-loading', !!on);
+        if (on) { $tile.attr('aria-busy', 'true'); } else { $tile.removeAttr('aria-busy'); }
+        tileFlag($tile, 'loading', on ? 'updating' : '', 'These are the earlier numbers: the new ones are still loading.');
+    }
     function tileFresh($tile) {
         // not the flags (capped ...): they share the badge's look, and were removed here the moment they were drawn
         $tile.data('hasData', true).data('okAt', new Date()).removeClass('dash-tile-stale').find('.dash-stale-badge').not('[class*="dash-flag-"]').remove();
@@ -2779,9 +3210,146 @@
     // sectional state) in place. The tile BODY - and any iframe inside it -
     // is never touched, so embeds don't reload just because the user wants
     // to rearrange things.
+    // ---- Undo / Redo while editing (2026-12-18, dashundo) ----
+    // Every change the editor makes lands in DASH (the tiles, their order and sizes, the dashboard's own settings) or
+    // in META's title, access list and tags. So the history is whole pictures of those, not a list of actions: after
+    // each click, key or drop while editing the picture is taken again, and one that differs from the last is a step.
+    // No place that changes the layout has to say so, and a change added later is covered the day it is written.
+    // Undo puts the picture before the step back; Redo the one after. A step back that changes only places and sizes
+    // moves the tiles where they stand; a tile whose settings changed is drawn again, alone; a change to the
+    // dashboard's own settings draws the page again. The steps last while the page is open (50 at most) and a Save
+    // does not end them: a step back from a saved layout is an unsaved change again.
+    var HIST_MAX = 50;
+    var _histUndo = [], _histRedo = [], _histNow = null, _histClean = null, _histTimer = null;
+    function histSnap() {
+        return JSON.stringify({ d: DASH, t: META.title || '', a: META.authorized || '', g: META.tags || [] });
+    }
+    function histButtons() {
+        var u = _histUndo.length, r = _histRedo.length;
+        $('#dashUndoBtn').prop('disabled', !u).attr('title', (u ? 'Undo the last change' : 'Nothing to undo') + ' (Ctrl+Z)');
+        $('#dashRedoBtn').prop('disabled', !r).attr('title', (r ? 'Redo the change you undid' : 'Nothing to redo') + ' (Ctrl+Y)');
+        if (window.PenumbraKeys) { var hb = document.getElementById('dashUndoBtn'); if (hb && hb.parentNode) { window.PenumbraKeys.dom(hb.parentNode); } }
+    }
+    function histReset() {
+        _histUndo = []; _histRedo = [];
+        _histNow = LAYOUT_BAD ? null : histSnap();
+        _histClean = (dirty || IS_NEW) ? null : _histNow;
+        histButtons();
+    }
+    function histCheck() {
+        if (!editMode || LAYOUT_BAD || _histNow === null) { return; }
+        var s = histSnap();
+        if (s === _histNow) { return; }
+        _histUndo.push(_histNow);
+        if (_histUndo.length > HIST_MAX) { _histUndo.shift(); }
+        _histRedo = [];
+        _histNow = s;
+        histButtons();
+    }
+    function histSoon() {
+        if (!editMode) { return; }
+        setTimeout(histCheck, 0);
+        clearTimeout(_histTimer);
+        _histTimer = setTimeout(histCheck, 500);   // a change that lands after its click (a file read, an answer from the server)
+    }
+    ['mouseup', 'pointerup', 'keyup', 'click', 'change', 'drop'].forEach(function (n) { document.addEventListener(n, histSoon, true); });
+    function histTileKey(t) {
+        var c = {}; for (var k in t) { if (Object.prototype.hasOwnProperty.call(t, k) && k !== 'w' && k !== 'h') { c[k] = t[k]; } }
+        return JSON.stringify(c);
+    }
+    function histDropTile(id) {
+        if (chartInstances[id]) { try { chartInstances[id].destroy(); } catch (e) { } delete chartInstances[id]; }
+        sweepTileObserver(id);
+        delete _tileLastRefresh[id];
+    }
+    // Put one picture on the page. Returns the ids of the tiles that changed, in page order.
+    function histApply(s) {
+        var o = JSON.parse(s), was = DASH, i, changed = [];
+        if ($('#dashOverlay').length) { closePanel(); }
+        var wasTop = JSON.stringify($.extend({}, was, { tiles: null })), nowTop = JSON.stringify($.extend({}, o.d, { tiles: null }));
+        var wasTheme = was.theme || 'theme-default';
+        var oldById = {}, oldAt = {};
+        for (i = 0; i < was.tiles.length; i++) { oldById[was.tiles[i].id] = was.tiles[i]; oldAt[was.tiles[i].id] = i; }
+        DASH = o.d;
+        META.title = o.t; META.authorized = o.a; META.tags = o.g;
+        for (i = 0; i < DASH.tiles.length; i++) {
+            var n = DASH.tiles[i], p = oldById[n.id];
+            if (!p || JSON.stringify(p) !== JSON.stringify(n) || oldAt[n.id] !== i) { changed.push(n.id); }
+        }
+        var $grid = $('#dashMain .dash-grid');
+        if ((DASH.theme || 'theme-default') !== wasTheme) { applyPageTheme(DASH.theme || 'theme-default'); }
+        if (wasTop !== nowTop || !$grid.length || !DASH.tiles.length) {
+            for (var gid in oldById) { histDropTile(gid); }
+            renderDash();
+            scheduleAutoRefresh();
+        } else {
+            var keep = {};
+            for (i = 0; i < DASH.tiles.length; i++) { keep[DASH.tiles[i].id] = true; }
+            for (var oid in oldById) {
+                if (!keep[oid]) { histDropTile(oid); $grid.children('.dash-tile[data-tile-id="' + oid + '"]').remove(); }
+            }
+            var prev = null;
+            for (i = 0; i < DASH.tiles.length; i++) {
+                var t = DASH.tiles[i], old = oldById[t.id];
+                var $n = $grid.children('.dash-tile[data-tile-id="' + t.id + '"]');
+                if (!$n.length || !old || histTileKey(old) !== histTileKey(t)) {
+                    if ($n.length) { histDropTile(t.id); $n.remove(); }
+                    $n = $(tileChrome(t, i));
+                    if (prev) { $n.insertAfter(prev); } else { $n.prependTo($grid); }
+                    renderTileInto($n, t);
+                } else {
+                    // the same tile: its place and its size only. A node already in its place is not touched (a frame
+                    // that is moved loads again).
+                    var at = prev ? prev.next('.dash-tile')[0] : $grid.children('.dash-tile')[0];
+                    if (at !== $n[0]) { if (prev) { $n.insertAfter(prev); } else { $n.prependTo($grid); } }
+                    if (old.w !== t.w || old.h !== t.h) {
+                        $n.css({ 'grid-column': 'span ' + colSpan(t), 'grid-row': 'span ' + clampH(t.h) });
+                        if (t.type === 'embed' && t.autoHeight) { autoSizeEmbed($n, t); }
+                    }
+                }
+                prev = $n;
+            }
+            renderHead();
+            applyGridCols();
+            renderDashSearchNote();
+        }
+        _histNow = s;
+        dirty = s !== _histClean;
+        selectTile(_selTileId && tileIndexById(_selTileId) !== -1 ? _selTileId : null);
+        histButtons();
+        return changed;
+    }
+    function histShow(ids) {
+        if (!ids.length) { return; }
+        var $n = $('#dashMain .dash-tile[data-tile-id="' + ids[0] + '"]');
+        if ($n.length && $n[0].scrollIntoView) { try { $n[0].scrollIntoView({ block: 'nearest' }); } catch (e) { } }
+        ids.forEach(function (id) {
+            var $t = $('#dashMain .dash-tile[data-tile-id="' + id + '"]').addClass('dash-tile-undone');
+            setTimeout(function () { $t.removeClass('dash-tile-undone'); }, 900);
+        });
+    }
+    function histStep(back) {
+        if (!editMode || LAYOUT_BAD || _dashSaving) { return false; }
+        histCheck();   // a change not yet counted is a step of its own
+        var from = back ? _histUndo : _histRedo, to = back ? _histRedo : _histUndo;
+        if (!from.length) { dashAnnounce(back ? 'Nothing to undo' : 'Nothing to redo'); return false; }
+        var cur = _histNow, s = from.pop();
+        to.push(cur);
+        var ids;
+        try { ids = histApply(s); }
+        catch (e) { to.pop(); from.push(s); histButtons(); return false; }
+        histShow(ids);
+        dashAnnounce((back ? 'Undone. ' : 'Redone. ') + (back ? _histUndo.length : _histRedo.length) + (back ? ' more to undo.' : ' more to redo.'));
+        return true;
+    }
+    $(document).on('click', '#dashUndoBtn', function () { histStep(true); });
+    $(document).on('click', '#dashRedoBtn', function () { histStep(false); });
+
     function setEditMode(on) {
         editMode = on;
+        if (on) { if (_histNow === null) { histReset(); } else { histCheck(); } }   // (dashundo) the steps start from the layout as edit mode found it
         renderHead();
+        renderFilterBar();   // (dashclick) the bar is a reader's: away while editing
         var $grid = $('#dashMain .dash-grid');
         if (!$grid.length) { renderDash(); return; }   // empty state has mode-specific copy
         $grid.toggleClass('dash-grid-edit', on);
@@ -2795,8 +3363,10 @@
             $tile.toggleClass('dash-tile-bare', bare);
             if (on) { $tile.attr({ tabindex: '0', role: 'group', 'aria-label': tileLabel(t) + ' tile. Arrow keys resize it, Shift plus Left or Right move it' }); }
             else { $tile.removeAttr('tabindex role aria-label'); }
+            // (2026-12-17, dashfix 6) "first 200 rows", "data from 09:00": what they say is still so under the new head
+            var $flags = $tile.children('.dash-tile-head').children('.dash-stale-badge').detach();
             $tile.children('.dash-tile-head').remove();
-            if (!bare) { $tile.prepend(tileHeadHtml(t, i)); }
+            if (!bare) { $tile.prepend(tileHeadHtml(t, i)); $tile.children('.dash-tile-head').append($flags); }
             $tile.children('.dash-resize').remove();
             if (on) { $tile.append(RESIZE_HANDLE_HTML); }
             // Sectional embeds just grew or lost their head row - re-snap the
@@ -2804,7 +3374,43 @@
             // frame; autoSizeEmbed only re-measures and re-observes).
             if (t.type === 'embed' && t.autoHeight) { autoSizeEmbed($tile, t); }
         }
+        renderDashSearchNote();   // (dashfix 6) and the "not filtered" badges
     }
+    // (2026-12-18, dashdrill) Framed reports start two at a time. Every frame is a whole report page, built on this
+    // page's one thread: measured on a dashboard of four slides, all four started together, ran the report four
+    // times at once and finished 6 to 9 seconds in, the first no sooner than the last. Two at a time, in page
+    // order, puts the first two on screen while the rest wait their turn. A frame far from the screen is not
+    // counted and keeps loading="lazy": the browser itself holds it until it is scrolled near. A turn ends when the
+    // frame has loaded, or after 10 seconds for a slow report. Printing starts every frame still waiting.
+    var _embedQ = [], _embedBusy = 0, EMBED_AT_ONCE = 2;
+    function embedNear(fr) {
+        try { var r = fr.getBoundingClientRect(), h = window.innerHeight || 800; return r.bottom > -800 && r.top < h + 800; } catch (e) { return true; }
+    }
+    function embedGo(fr, src) {
+        if (!embedNear(fr)) { fr.setAttribute('src', src); return; }
+        _embedBusy++;
+        var done = false, fin = function () { if (done) { return; } done = true; _embedBusy = Math.max(0, _embedBusy - 1); embedPump(); };
+        fr.addEventListener('load', function () { if (fr.getAttribute('src')) { fin(); } });
+        setTimeout(fin, 10000);
+        fr.setAttribute('loading', 'eager');   // its turn has come: the browser's own holding back would keep the turn for nothing
+        fr.setAttribute('src', src);
+    }
+    function embedPump() {
+        while (_embedBusy < EMBED_AT_ONCE && _embedQ.length) {
+            var fr = _embedQ.shift();
+            if (!document.contains(fr) || fr.getAttribute('src')) { continue; }   // gone, or given an address since (a Refresh)
+            embedGo(fr, fr.getAttribute('data-pnb-src'));
+        }
+    }
+    function embedStart(fr, src) {
+        if (!fr) { return; }
+        if (_embedBusy < EMBED_AT_ONCE) { embedGo(fr, src); return; }
+        fr.setAttribute('data-pnb-src', src);
+        _embedQ.push(fr);
+    }
+    window.addEventListener('beforeprint', function () {
+        _embedQ.splice(0).forEach(function (fr) { if (document.contains(fr) && !fr.getAttribute('src')) { fr.setAttribute('src', fr.getAttribute('data-pnb-src')); } });
+    });
     function autoSizeEmbed($tile, tile) {
         var iframe = $tile.find('iframe.dash-embed')[0];
         if (!iframe) { return; }
@@ -2908,7 +3514,7 @@
             if (renderControlsInto($tile, tile)) { scheduleControls(1500); }
             return;
         }
-        if (!T.hasSource(tile)) { renderTileError($tile, tile.type === 'embed' || !tile.source || tile.source === 'live' || tile.source === 'snapshot' ? 'No source report chosen.' : 'No data source given.'); return; }
+        if (!T.hasSource(tile)) { renderTileError($tile, tile.type === 'embed' || !tile.source || tile.source === 'live' || tile.source === 'snapshot' ? 'No source report chosen.' : (tile.source === 'file' ? 'No uploaded file chosen.' : 'No data source given.')); return; }
 
         if (tile.type === 'embed') {
             // The real report page, framed. The URL is the engine's (embedUrl:
@@ -2923,11 +3529,14 @@
             var et = effTile(tile);   // URL prompts + search on top, label resolved
             _tileSearchSent[tile.id] = tileSearchKey(tile);
             var src = T.embedUrl(et, embedOpts());
+            // (2026-12-18, dashdrill) the address is given by embedStart, two frames at a time: see there
             $tile.find('.dash-tile-body').html(
-                '<iframe class="dash-embed" src="' + escapeHtml(src) + '" loading="lazy" ' +
+                '<iframe class="dash-embed" loading="lazy" ' +
                 'title="' + escapeHtml(et.label || tile.report) + '"></iframe>');
             $tile.find('.dash-tile-foot').empty();
-            $tile.find('iframe.dash-embed').on('load', function () { $(this).data('pnbFrameLoaded', 1); scheduleControls(1000); tileColsChanged(); });
+            // a frame with no address yet fires load for its empty page: that is not the report
+            $tile.find('iframe.dash-embed').on('load', function () { if (!this.getAttribute('src')) { return; } $(this).data('pnbFrameLoaded', 1); scheduleControls(1000); tileColsChanged(); });
+            embedStart($tile.find('iframe.dash-embed')[0], src);
             // Chart embeds are a fixed-size stage (the carousel overlay fills the
             // frame) - auto-height would measure the page BEHIND the overlay.
             if (tile.autoHeight !== false && tile.show !== 'chart') { autoSizeEmbed($tile, tile); }
@@ -2935,8 +3544,9 @@
         }
 
         if (tile.type === 'trend') {
+            var _trTok = (_tileRenderTok[tile.id] = (_tileRenderTok[tile.id] || 0) + 1);   // (dashfix 13) the newest render draws, once
             fetchTrendData(tile).then(function (entry) {
-                if (_rGen !== _dashGen) { return; }
+                if (_rGen !== _dashGen || _tileRenderTok[tile.id] !== _trTok) { return; }
                 var pts = entry.points || [];
                 var $body = $tile.find('.dash-tile-body');
                 $tile.find('.dash-tile-foot').html(
@@ -2985,17 +3595,22 @@
                 try { if (window.enhanceChartA11y) { window.enhanceChartA11y(chartInstances[tile.id]); } } catch (e) {}
                 tileFresh($tile);
             }).catch(function (entry) {
-                if (_rGen !== _dashGen) { return; }
+                if (_rGen !== _dashGen || _tileRenderTok[tile.id] !== _trTok) { return; }
                 tileFailed($tile, (entry && entry.error) || 'Could not load snapshot history.');
             });
             return;
         }
 
         var _tok = (_tileRenderTok[tile.id] = (_tileRenderTok[tile.id] || 0) + 1);
-        fetchTileData(tile).then(function (entry) {
+        var _key = tileFetchKey(tile), _ident = tileDataIdent(tile);   // (2026-12-17, dashfix 3) the rows asked for, against the ones on show
+        tileBusy($tile, !!$tile.data('hasData') && $tile.data('shownKey') !== _key);
+        fetchTileData(tile, function () { return _rGen === _dashGen && _tileRenderTok[tile.id] === _tok && tileIndexById(tile.id) !== -1; }).then(function (entry) {
             // A newer render of this tile (a dashboard filter applied while this
-            // fetch was in flight) owns the tile now.
-            if (_tileRenderTok[tile.id] !== _tok) { return; }
+            // fetch was in flight) owns the tile now. (2026-12-17, dashfix3) So does the next dashboard of a kiosk cycle.
+            if (_rGen !== _dashGen || _tileRenderTok[tile.id] !== _tok) { return; }
+            tileBusy($tile, false);
+            tileFlag($tile, 'slice', '');
+            $tile.data('shownKey', _key).data('shownIdent', _ident);
             var rows = entry.rows || [];
             var totalRows = (typeof entry.totalRows === 'number') ? entry.totalRows : rows.length;
             var $body = $tile.find('.dash-tile-body');
@@ -3008,13 +3623,37 @@
                 'The source report has its row limit switched on, so this tile reads only its first ' + (entry.rowLimit || 200) + ' rows, not the whole report. Switch the limit off in the report and save it to read everything.');
             if (entry.rowLimit) { footBits[0] = 'first ' + fmtNumber(entry.rowLimit, 0) + ' rows only'; }
             if (entry.asOf) { footBits.push('as of ' + escapeHtml(String(entry.asOf).substring(0, 16))); }
+            // (2026-12-17, filetile) which file, and how old: nothing refreshes an uploaded file but a new upload
+            if (entry.file && entry.file.name) {
+                footBits.push('<span class="dash-foot-file" title="' + escapeHtml('Uploaded file ' + (entry.file.filename || entry.file.name) + (entry.file.changed ? ', last changed ' + entry.file.changed : '') + '. It changes only when someone uploads it again.') + '">' +
+                    escapeHtml('file ' + entry.file.name + (entry.file.changed ? ', changed ' + String(entry.file.changed).substring(0, 10) : '')) + '</span>');
+            }
+            // (2026-12-17, dashfix 4) ...and what that snapshot was taken with: a report's scheduled tasks can each answer its prompts differently
+            var taken = (Array.isArray(entry.snapPrompts) ? entry.snapPrompts : []).filter(function (p) { return p && p.name && String(p.value == null ? '' : p.value).trim() !== ''; })
+                .map(function (p) { var v = T.decodeEntities(String(p.value)); return p.name + ' = ' + (v.length > 30 ? v.slice(0, 30) + '...' : v); });
+            if (taken.length) { footBits.push('<span title="' + escapeHtml('This snapshot was taken with ' + taken.join(', ')) + '">' + escapeHtml(taken.slice(0, 2).join(', ') + (taken.length > 2 ? ', ...' : '')) + '</span>'); }
             $foot.html(footBits.join(' &middot; '));
 
             // Stat / chart / table bodies are the engine's renderers (the same
             // markup an infobox tile shows). Chart instances stay tracked here so
             // re-renders and kiosk swaps can destroy them.
-            var res = T.renderInto($body, tile, { rows: rows, totalRows: totalRows, chartHooks: (tile.type === 'chart') ? chartCrossFilterHooks(tile) : null, cellFilter: tile.type === 'table' });
-            if (res.error) { renderTileError($tile, res.error); xfRestoreFocus($tile, tile); return; }
+            // (2026-12-18, dashplus) a stat's comparison: the same read with the comparison's filter in place of the tile's own. The number shows
+            // at once, the line under it when those rows are here. A tile no filter reaches (a snapshot, inline data) has none.
+            var cmpOn = tile.type === 'stat' && String(tile.compare || '').trim() !== '' && !tileStaticReach(tile), cmpRows;
+            var res = T.renderInto($body, tile, { rows: rows, totalRows: totalRows, chartHooks: (tile.type === 'chart') ? chartCrossFilterHooks(tile) : null, cellFilter: tile.type === 'table',
+                columns: tileSrcKey(tile) ? (_colsSeen[rowsSeenKey(tile)] || null) : null,   // (dashclick) the report's own list: tells a hidden column from a missing one
+                compareRows: cmpOn ? cmpRows : null,
+                sorts: (_tileSorts[tile.id] || {}).sorts, onSort: function (sorts) { tileSorted(tile, sorts); },   // (dashfix 19)
+                shown: _tileMore[tile.id] || 0, onMore: function (n) { tileMore(tile, n); } });   // (tblmore)
+            if (cmpOn && !res.error) {
+                var cmpTile = $.extend({}, tile, { search: String(tile.compare).trim() }), cmpSent = _tileSearchSent[tile.id];
+                var cmpLive = function () { return _rGen === _dashGen && _tileRenderTok[tile.id] === _tok && tileIndexById(tile.id) !== -1; };
+                var cmpDraw = function (rws) { if (cmpLive() && document.contains($body[0])) { T.renderInto($body, tile, { rows: rows, totalRows: totalRows, compareRows: rws }); } };
+                fetchTileData(cmpTile, cmpLive).then(function (ce) { cmpDraw((ce && ce.rows) || []); }).catch(function () { cmpDraw(null); });
+                _tileSearchSent[tile.id] = cmpSent;   // the tile's own read is the one a filter change is measured against
+            }
+            if (res.note) { footBits.push(escapeHtml(res.note)); $foot.html(footBits.join(' &middot; ')); }   // (dashfix 20) "top 5 of 30 groups"
+            if (res.error) { renderTileError($tile, res.error); dropDeadChart(tile); xfRestoreFocus($tile, tile); return; }
             xfRestoreFocus($tile, tile);
             if (tile.type === 'chart') {
                 if (chartInstances[tile.id]) { try { chartInstances[tile.id].destroy(); } catch (e) {} }
@@ -3024,9 +3663,21 @@
             noteTileSearch(tile, entry.searchSkipped);
         }).catch(function (entry) {
             if (_rGen !== _dashGen || _tileRenderTok[tile.id] !== _tok) { return; }
+            tileBusy($tile, false);
+            // (dashfix 3) rows of another filter or prompt are not this tile's "earlier data": the error shows, not the old number
+            if ($tile.data('shownIdent') !== _ident) { $tile.removeData('hasData').find('.dash-tile-foot').empty(); }
             tileFailed($tile, (entry && entry.error) || 'Could not load data.');
+            // (dashfix 19) a reader's sort whose full read failed: the order is one of the rows in hand only
+            if ($tile.data('hasData') && $tile.data('shownKey') !== _key) { tileFlag($tile, 'slice', 'sorted in part', 'The whole report could not be read, so this order covers only the rows that were already here.'); }
+            dropDeadChart(tile);
             xfRestoreFocus($tile, tile);
         });
+    }
+    // (2026-12-17, dashfix3) A chart whose drawing is off the page ("No data to chart.", an error in its place) is destroyed and
+    // forgotten: its Filter menu went on listing the values of the chart that was there before.
+    function dropDeadChart(tile) {
+        var c = chartInstances[tile.id];
+        if (c && (!c.canvas || !document.contains(c.canvas))) { try { c.destroy(); } catch (e) {} delete chartInstances[tile.id]; }
     }
 
     function renderHead() {
@@ -3063,14 +3714,18 @@
         }
         // A viewer-facing pause (WCAG 2.2.2): auto-refresh replaces tile content on
         // its own schedule; anyone reading can hold it, not just an owner in Settings.
-        if (!editMode && (parseInt(DASH.refreshSeconds, 10) || 0) >= 30) {
+        // (2026-12-17, dashfix2 20) ...or any one tile does: with the dashboard's refresh Off and a tile on 1 min, the tile
+        // changed every minute and nothing (no button, no p key) could hold it still
+        if (!editMode && ((parseInt(DASH.refreshSeconds, 10) || 0) >= 30 || (DASH.tiles || []).some(function (tl) { return tl && tl.type !== 'note' && tl.type !== 'controls' && tileEffRefresh(tl) >= 30; }))) {
             btns += '<button type="button" class="dash-btn" id="dashPauseBtn" aria-pressed="' + (_refreshPaused ? 'true' : 'false') + '" ' +
                     'title="' + (_refreshPaused ? 'Resume the automatic refresh' : 'Pause the automatic refresh so nothing changes while you read') + kh.tip('p') + '"' + kh.attr('p') + '>' +
                     (_refreshPaused ? 'Resume refresh' : 'Pause refresh') + '</button>';
         }
         if (V.canEdit) {
             btns += editMode
-                ? '<button type="button" class="dash-btn" id="dashSettingsBtn" title="Title, access, theme, refresh and kiosk cycle' + kh.tip('s') + '"' + kh.attr('s') + '>Settings</button>' +
+                ? '<button type="button" class="dash-btn dash-btn-step" id="dashUndoBtn" aria-label="Undo" aria-keyshortcuts="Control+z" title="Undo the last change (Ctrl+Z)" disabled>&#8630;</button>' +
+                  '<button type="button" class="dash-btn dash-btn-step" id="dashRedoBtn" aria-label="Redo" aria-keyshortcuts="Control+y Control+Shift+z" title="Redo the change you undid (Ctrl+Y)" disabled>&#8631;</button>' +
+                  '<button type="button" class="dash-btn" id="dashSettingsBtn" title="Title, access, theme, refresh and kiosk cycle' + kh.tip('s') + '"' + kh.attr('s') + '>Settings</button>' +
                   '<button type="button" class="dash-btn" id="dashAddTileBtn" title="Add a tile' + kh.tip('a') + '"' + kh.attr('a') + '>+ Add tile</button>' +
                   '<button type="button" class="dash-btn dash-btn-primary" id="dashSaveBtn" title="Save the layout (Ctrl+S)" aria-keyshortcuts="Control+s">Save</button>' +
                   '<button type="button" class="dash-btn" id="dashDoneBtn" title="Leave edit mode' + kh.tip('e') + '. While editing: click a tile, then arrow keys resize it and Shift+Left/Right move it"' + kh.attr('e') + '>Done</button>'
@@ -3081,6 +3736,7 @@
         // Center lives on the report page, so this opens it there at the topic.
         btns += dashHelpLink(kh);
         $a.html(btns);
+        histButtons();   // (dashundo) rebuilt with the head: on or off as the steps stand
         if (window.PenumbraKeys) { window.PenumbraKeys.dom($a[0]); }   // (2026-12-06, mackeys) Save's key
         if (_prevFocusId) {
             var twin = ({ dashEditBtn: 'dashDoneBtn', dashDoneBtn: 'dashEditBtn' })[_prevFocusId] || _prevFocusId;
@@ -3098,6 +3754,12 @@
         _tileSearchSkipped = {};   // every tile reports again as it renders
         if (forceRefetch) {
             dataCache = {};
+        }
+        if (LAYOUT_BAD) {
+            $main.html('<div class="dash-tile-err" id="dashLayoutBad">The layout of this dashboard could not be read, so nothing is shown and it cannot be edited here. Nothing has been changed.' +
+                '<div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;"><button type="button" class="dash-btn dash-btn-primary dash-reload">Try again</button>' +
+                (_mayEdit ? '<button type="button" class="dash-btn" id="dashBadHistory" title="The saves of this dashboard, and putting an earlier layout back">Version history&hellip;</button>' : '') + '</div></div>');
+            return;
         }
         if (!DASH.tiles.length) {
             $main.html('<div class="dash-empty">' +
@@ -3118,6 +3780,56 @@
         applyGridCols();   // sets body.dash-cols-6 to match the spans tileSpanStyle just wrote
         renderDashSearchNote();   // badges live in the heads just rebuilt
     }
+
+    // (2026-12-18, dashundel) Recently deleted: a delete keeps the whole dashboard in the history, and this list puts one
+    // back, under its own ID, with its title, layout, access list and owner. For the owner and for administrators.
+    function deletedLinkHtml() {
+        return V.canCreate ? '<div class="dash-home-deleted"><button type="button" class="dash-deleted-btn" id="dashDeletedBtn" title="Dashboards deleted in the last 90 days, and putting one back">Recently deleted&hellip;</button></div>' : '';
+    }
+    function openDashDeleted() {
+        var hE = function (s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+        $('#dsHistoryBox').remove();
+        var $box = $('<div id="dsHistoryBox" role="dialog" aria-modal="true" data-pnb-modal="1" tabindex="-1" aria-label="Recently deleted dashboards" style="position:fixed; left:0; top:0; right:0; bottom:0; z-index:100600; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center;">' +
+            '<div style="background:var(--bg-surface, #fff); color:inherit; border:1px solid var(--border-color, #ccc); border-radius:6px; padding:16px 18px; width:720px; max-width:94vw; max-height:84vh; overflow:auto; box-shadow:0 8px 30px rgba(0,0,0,.35); text-align:left;">' +
+            '<div style="font-weight:600; margin-bottom:6px;">Recently deleted dashboards</div>' +
+            '<div style="font-size:12px; opacity:.8; margin-bottom:10px;">Deleted in the last 90 days. Restore puts a dashboard back under its own ID, with its title, layout, access list and owner as they were when it was deleted.</div>' +
+            '<div class="ds-hist-body" style="font-size:13px;">Loading&hellip;</div>' +
+            '<div style="text-align:right; margin-top:12px;"><button type="button" class="dash-btn ds-hist-close">Close</button></div></div></div>');
+        $('body').append($box);
+        if (window.PenumbraA11y) { window.PenumbraA11y.sweep(); }
+        $box.find('.ds-hist-close').trigger('focus');
+        $box.on('click', '.ds-hist-close', function () { $box.remove(); $('#dashDeletedBtn').trigger('focus'); });
+        $box.on('keydown', function (e) { if (e.keyCode === 27) { e.preventDefault(); e.stopPropagation(); $box.remove(); $('#dashDeletedBtn').trigger('focus'); } });
+        var $body = $box.find('.ds-hist-body');
+        $.getJSON('manage_dashboard.php', { action: 'deleted' }).done(function (r) {
+            var rows = (r && r.status === 'success' && r.data) ? r.data : [];
+            if (!rows.length) { $body.text('Nothing of yours was deleted in the last 90 days.'); return; }
+            var h = '<table style="width:100%; border-collapse:collapse;"><thead><tr style="text-align:left;"><th style="padding:4px 6px;">Dashboard</th><th style="padding:4px 6px;">Owner</th><th style="padding:4px 6px;">Deleted</th><th style="padding:4px 6px;"></th></tr></thead><tbody>';
+            rows.forEach(function (x) {
+                h += '<tr style="border-top:1px solid var(--border-color, #ddd);"><td style="padding:4px 6px;">' + hE(x.title || x.dash) + '<div style="font-size:11px; opacity:.75;">' + hE(x.dash) + '</div></td>' +
+                     '<td style="padding:4px 6px;">' + hE(x.owner_id) + '</td><td style="padding:4px 6px;">' + hE(x.at) + '<div style="font-size:11px; opacity:.75;">by ' + hE(x.by) + '</div></td><td style="padding:4px 6px; text-align:right;">' +
+                     (x.in_use
+                        ? '<span style="opacity:.75;" title="Another dashboard uses this ID now. Rename or delete that one first.">ID in use again</span>'
+                        : '<button type="button" class="dash-btn ds-del-restore" data-aid="' + hE(x.id) + '" data-title="' + hE(x.title || x.dash) + '">Restore</button>') + '</td></tr>';
+            });
+            $body.html(h + '</tbody></table>');
+        }).fail(function (x) { $body.text((x.responseJSON && x.responseJSON.message) || 'The list could not be loaded.'); });
+        $box.on('click', '.ds-del-restore', function () {
+            var $b = $(this);
+            $b.prop('disabled', true).text('Restoring...');
+            $.ajax({ url: 'manage_dashboard.php?action=undelete', type: 'POST', contentType: 'application/json',
+                     data: JSON.stringify({ audit_id: $b.attr('data-aid') }), dataType: 'json' })
+                .done(function (r) {
+                    if (r && r.status === 'success') {
+                        if (r.tags_left && r.tags_left.length) { alert('Restored. These tags could not be put back: ' + r.tags_left.join(', ') + '.'); }
+                        var go = 'dashboard.php?id=' + encodeURIComponent(r.short_id);
+                        if (typeof window.PENUMBRA_DASH_NAVIGATE === 'function') { window.PENUMBRA_DASH_NAVIGATE(go); } else { window.location.href = go; }
+                    } else { $b.prop('disabled', false).text('Restore'); alert((r && r.message) || 'Restore failed.'); }
+                })
+                .fail(function (x) { $b.prop('disabled', false).text('Restore'); alert((x.responseJSON && x.responseJSON.message) || 'Restore failed.'); });
+        });
+    }
+    $(document).on('click', '#dashDeletedBtn', openDashDeleted);
 
     // ---------------- Home (no id) ----------------
     function renderHome() {
@@ -3141,7 +3853,7 @@
             }
             if (!resp.data.length) {
                 $main.html('<div class="dash-empty">No dashboards yet.' +
-                    (V.canCreate ? ' Create the first one with <strong>+ New dashboard</strong>.' : '') + '</div>');
+                    (V.canCreate ? ' Create the first one with <strong>+ New dashboard</strong>.' : '') + '</div>' + deletedLinkHtml());
                 return;
             }
             var pins = loadPins();
@@ -3178,6 +3890,7 @@
             });
             html += '</div>';
             html += '<div class="dash-tile-err" id="dashHomeNoMatch" hidden>No dashboard matches this filter.</div>';   // (2026-11-14, homefilter)
+            html += deletedLinkHtml();
             $main.html(html);
             // Filter (2026-10-09): title / id / owner text, or tag:NAME for exactly one tag;
             // a pill click fills it; ?search= on the address runs it first (the Tags tool's link).
@@ -3204,6 +3917,35 @@
     // =========================================================================
     // Panels (settings / tile editor / create) - small self-contained overlay.
     // =========================================================================
+    // (2026-12-17, dashfix 10) Has the person changed anything in the open panel? Their own typing and choosing only: the
+    // form is drawn again by itself as a report's columns arrive.
+    var _panelTouched = false;
+    function panelTouched() { return _panelTouched && $('#dashOverlay').length > 0; }
+    function touchPanel(e) { if (e.originalEvent && $('#dashOverlay').length) { _panelTouched = true; } }
+    $(document).on('input change', '#dashOverlay :input:not([readonly])', touchPanel);
+    $(document).on('click', '#dashOverlay .dash-rr-item, #dashOverlay .dash-ctl-del', touchPanel);
+    // (2026-12-17, dashfix3) ...and a pill taken off the access or tag list (its x, or Backspace in the empty box): typing is an
+    // 'input' event, a removal is not, so Escape after one closed the window without asking. Caught on the way down,
+    // because the pill is off the page by the time the click comes back up.
+    document.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('#dashOverlay .remove-access')) { _panelTouched = true; }
+    }, true);
+    document.addEventListener('keydown', function (e) {
+        var t = e.target;
+        if (e.key !== 'Backspace' || e.repeat || !t || t.tagName !== 'INPUT' || t.value || !t.closest || !t.closest('#dashOverlay')) { return; }
+        var box = t.closest('#dsAuthBox, #dsTagBox') || t.parentNode;
+        if (box && box.querySelector && box.querySelector('.access-capsule:not(.locked)')) { _panelTouched = true; }
+    }, true);
+    // (2026-12-17, dashfix3) One text for a value whatever order its keys were written in: Apply compares what it read with what was there.
+    function stableJson(v) {
+        return JSON.stringify(v, function (k, x) {
+            if (x && typeof x === 'object' && !Array.isArray(x)) { var o = {}; Object.keys(x).sort().forEach(function (n) { o[n] = x[n]; }); return o; }
+            return x;
+        });
+    }
+    function mayDropPanel() { return !panelTouched() || confirm('Discard the changes you made in this window?'); }
+    // The X, Escape and the backdrop: they ask before they drop what was entered. Apply closes through closePanel().
+    function dismissPanel() { if (mayDropPanel()) { closePanel(); } }
     function openPanel(title, bodyHtml, onReady) {
         closePanel();
         // data-pnb-modal: the shared modal manager (js/penumbra_a11y.js) traps Tab
@@ -3228,6 +3970,7 @@
     // theme DASH.theme never agreed to, and a later Save would write the old id
     // over a page that looks different.
     function closePanel() {
+        _panelTouched = false;
         stopChartProbe();
         if (themePreviewing) { themePreviewing = false; applyPageTheme(DASH.theme || 'theme-default'); }
         $('#dashOverlay').remove();
@@ -3323,28 +4066,45 @@
         }
         return lbl;
     }
-    $(document).on('click', '.dash-panel-close', closePanel);
+    $(document).on('click', '.dash-panel-close', dismissPanel);
     $(document).on('keydown', function (e) {
         // The sign-in dialog outranks the panels (it sits over them); Escape = its Close.
         if (e.key === 'Escape' && $('#dashSsoLightbox').length) { e.stopPropagation(); $('#dashSsoClose').trigger('click'); return; }
         // The help panel stacks above everything - the builder too - so Escape takes it first.
         if (e.key === 'Escape' && $('#dashHelpOverlay').length) { e.stopPropagation(); closeHelpPanel(); return; }
+        if (e.key === 'Escape' && $('#dsHistoryBox').length) { e.preventDefault(); e.stopPropagation(); $('#dsHistoryBox').remove(); return; }   // (dashfix2 12) over Settings
         // The Visual Search Builder is modal: no page shortcut while it is open
         // (its Escape is handled on the window, in the builder block).
         if ($('#searchBuilderLightbox').is(':visible')) { return; }
-        if (e.key === 'Escape' && $('#dashOverlay').length) { e.stopPropagation(); closePanel(); return; }
+        if (e.key === 'Escape' && $('#dashOverlay').length) { e.stopPropagation(); dismissPanel(); return; }
         // Shortcuts (2026-09-05) - see the keyboard block above the reorder code.
         if ($('#dashHelpOverlay').length) { return; }
+        // Ctrl+S saves while editing; the browser's "save page" is never wanted here. (2026-12-17, dashfix 10) From a text box
+        // and with a tile or the settings open too: what is open is applied first, and a refused Apply saves nothing.
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S') && editMode && V.canEdit && !KIOSK) {
+            e.preventDefault();
+            if ($('#dashOverlay').length) {
+                var $ap = $('#dashOverlay').find('#teApply, #dsApply'), ae = document.activeElement;
+                if (!$ap.length) { return; }
+                if (ae && $(ae).is(':input')) { ae.blur(); }   // what is being typed counts as entered
+                $ap.trigger('click');
+                if ($('#dashOverlay').length) { if (ae && document.body.contains(ae)) { ae.focus(); } return; }
+            }
+            $('#dashSaveBtn').trigger('click');
+            return;
+        }
         if (!V.shortId || $('#dashOverlay').length || KIOSK) { return; }
         var tg = e.target;
         if (tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable)) { return; }
         var k = e.key || '';
-        if (e.ctrlKey || e.metaKey) {
-            // Ctrl+S saves while editing; the browser's "save page" is never wanted here.
-            if ((k === 's' || k === 'S') && editMode && V.canEdit) { e.preventDefault(); $('#dashSaveBtn').trigger('click'); }
-            return;
+        // (2026-12-18, dashundo) Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z, while editing. Not from a text box (its own undo
+        // is the one wanted there) and not with a tile or the settings open: both returned above.
+        if (editMode && V.canEdit && (e.ctrlKey || e.metaKey) && !e.altKey) {
+            var zk = k.toLowerCase();
+            if (zk === 'z' && !e.shiftKey) { e.preventDefault(); histStep(true); return; }
+            if (zk === 'y' || (zk === 'z' && e.shiftKey)) { e.preventDefault(); histStep(false); return; }
         }
-        if (e.altKey) { return; }
+        if (e.ctrlKey || e.metaKey || e.altKey) { return; }
         if (editMode && k.indexOf('Arrow') === 0) { if (nudgeSelected(k, e.shiftKey)) { e.preventDefault(); } return; }
         if (editMode && k === 'Escape') { selectTile(null); return; }
         if (dashKeysOff()) { return; }   // the help panel's checkbox (WCAG 2.1.4)
@@ -3362,7 +4122,7 @@
         }
     });
     // Clicking the dim backdrop closes; clicks inside the panel do not.
-    $(document).on('mousedown', '#dashOverlay', function (e) { if (e.target === this) { closePanel(); } });
+    $(document).on('mousedown', '#dashOverlay', function (e) { if (e.target === this) { dismissPanel(); } });
 
     var _fieldRowSeq = 0;
     function fieldRow(label, inner, hint) {
@@ -3377,6 +4137,12 @@
                 hintId = m[1] + 'FieldHint';
                 inner = inner.replace(/<((?:input|select|textarea)\b[^>]*\sid="[^"]+")/i, '<$1 aria-describedby="' + hintId + '"');
             }
+        } else if (/^<div\b[^>]*\bclass="dash-col-checks"/i.test(inner)) {
+            // (2026-12-17, dashfix3) a set of checkboxes: the label names the set, and each box keeps the name beside it
+            // (the first box alone was announced as "Columns")
+            var gid = 'dashFieldLbl' + (++_fieldRowSeq);
+            lblAttr = ' id="' + gid + '"';
+            inner = inner.replace(/^<div\b/i, '<div role="group" aria-labelledby="' + gid + '"');
         } else if (/<(input|select|textarea)\b/i.test(inner)) {
             var lid = 'dashFieldLbl' + (++_fieldRowSeq);
             lblAttr = ' id="' + lid + '"';
@@ -3598,6 +4364,203 @@
         };
     }
 
+    // The dashboard's saves (described at the button, in Settings); the page of an unreadable layout opens it too (dashfix 9).
+    function openDashHistory() {
+        var hE = function (s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+        $('#dsHistoryBox').remove();
+        var $box = $('<div id="dsHistoryBox" role="dialog" aria-modal="true" data-pnb-modal="1" tabindex="-1" aria-label="Dashboard version history" style="position:fixed; left:0; top:0; right:0; bottom:0; z-index:100600; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center;">' +
+            '<div style="background:var(--bg-surface, #fff); color:inherit; border:1px solid var(--border-color, #ccc); border-radius:6px; padding:16px 18px; width:640px; max-width:94vw; max-height:84vh; overflow:auto; box-shadow:0 8px 30px rgba(0,0,0,.35); text-align:left;">' +
+            '<div style="font-weight:600; margin-bottom:6px;">Version history of this dashboard</div>' +
+            '<div style="font-size:12px; opacity:.8; margin-bottom:10px;">Restore puts the layout and title back as they were <b>before</b> that save. The access list and the tags stay as they are now.</div>' +
+            '<div class="ds-hist-body" style="font-size:13px;">Loading&hellip;</div>' +
+            '<div style="text-align:right; margin-top:12px;"><button type="button" class="dash-btn ds-hist-close">Close</button></div></div></div>');
+        $('body').append($box);
+        // (2026-12-17, dashfix2 12) Focus goes in, and Tab stays in (the shared modal manager, by data-pnb-modal): opened
+        // from Settings, focus stayed on the button underneath, Tab never reached Restore or Close, and Escape closed
+        // Settings instead (the document handler below now closes this box first).
+        if (window.PenumbraA11y) { window.PenumbraA11y.sweep(); }
+        $box.find('.ds-hist-close').trigger('focus');
+        $box.on('click', '.ds-hist-close', function () { $box.remove(); });
+        $box.on('keydown', function (e) { if (e.keyCode === 27) { e.preventDefault(); e.stopPropagation(); $box.remove(); } });
+        var $body = $box.find('.ds-hist-body');
+        $.getJSON('manage_dashboard.php', { action: 'history', id: META.short_id }).done(function (r) {
+            var rows = (r && r.status === 'success' && r.data) ? r.data : [];
+            if (!rows.length) { $body.text('No saves are recorded for this dashboard yet.'); return; }
+            var h = '<table style="width:100%; border-collapse:collapse;"><thead><tr style="text-align:left;"><th style="padding:4px 6px;">Saved</th><th style="padding:4px 6px;">By</th><th style="padding:4px 6px;">Tiles after</th><th style="padding:4px 6px;"></th></tr></thead><tbody>';
+            rows.forEach(function (x) {
+                h += '<tr style="border-top:1px solid var(--border-color, #ddd);"><td style="padding:4px 6px;">' + hE(x.AT_TXT) + (x.SAVE_MODE === 'restore' ? ' <em>(a restore)</em>' : '') + '</td>' +
+                     '<td style="padding:4px 6px;">' + hE(x.USER_ID) + '</td><td style="padding:4px 6px;">' + hE(x.TILES) + '</td><td style="padding:4px 6px; text-align:right;">' +
+                     (String(x.HAS_COPY) === '1'
+                        ? '<button type="button" class="dash-btn ds-hist-restore" data-aid="' + hE(x.ID) + '" data-at="' + hE(x.AT_TXT) + '" title="Put the layout and title back as they were before this save">Restore what was there before</button>'
+                        : '<span style="opacity:.7;" title="Saves made before 2026-11-14 kept no copy of what they replaced">no copy kept</span>') + '</td></tr>';
+            });
+            $body.html(h + '</tbody></table>');
+        }).fail(function (x) { $body.text((x.responseJSON && x.responseJSON.message) || 'The history could not be loaded.'); });
+        $box.on('click', '.ds-hist-restore', function () {
+            var $b = $(this), aid = $b.attr('data-aid');
+            if (!confirm('Put this dashboard back as it was BEFORE the save of ' + $b.attr('data-at') + '?\n\nThe layout and title are replaced for everyone it is shared with. The access list and tags are not changed.\nThe current layout is kept in this history, so this can be put back too.' +
+                         (dirty ? '\n\nYou have unsaved changes on this page: they will be lost.' : ''))) { return; }
+            $b.prop('disabled', true).text('Restoring...');
+            $.ajax({ url: 'manage_dashboard.php?action=restore', type: 'POST', contentType: 'application/json',
+                     data: JSON.stringify({ short_id: META.short_id, audit_id: aid }), dataType: 'json' })
+                .done(function (r) {
+                    if (r && r.status === 'success') { dirty = false; window.location.reload(); }
+                    else { $b.prop('disabled', false).text('Restore what was there before'); alert((r && r.message) || 'Restore failed.'); }
+                })
+                .fail(function (x) { $b.prop('disabled', false).text('Restore what was there before'); alert((x.responseJSON && x.responseJSON.message) || 'Restore failed.'); });
+        });
+    }
+
+    // ---------------- (2026-12-17, filetile3) A file for a tile: the editor's upload and a tile's "Replace file" ----------------
+    // A workbook (XLSX, XLS, ODS) is opened here by SheetJS, the reader a report's upload uses. When more than one of
+    // its worksheets holds rows the person is asked which (only the first was ever read, and nothing said which that
+    // was). A one-sheet XLSX goes to the server as it is; anything else is sent on as the chosen sheet's CSV.
+    var FILE_TYPES = ['csv', 'tsv', 'txt', 'json', 'xlsx', 'xls', 'ods'], FILE_MAX = 26214400;
+    function fileExt(name) { return (/\.([A-Za-z0-9]+)$/.exec(String(name || '')) || ['', ''])[1].toLowerCase(); }
+    function fileRefusal(file) {
+        if (FILE_TYPES.indexOf(fileExt(file.name)) === -1) { return 'That file type cannot be read. Use CSV, TSV, TXT, JSON, XLSX, XLS or ODS.'; }
+        return file.size > FILE_MAX ? 'That file is over the 25 MB limit.' : '';
+    }
+    // -> { file, sheets }: sheets is null for a file sent as it is, else [{ name, idx, rows, csv }] (the ones with rows)
+    function fileOpen(file) {
+        var ext = fileExt(file.name);
+        if (ext !== 'xlsx' && ext !== 'xls' && ext !== 'ods') { return Promise.resolve({ file: file, sheets: null }); }
+        return new Promise(function (resolve, reject) {
+            var go = function () {
+                var rd = new FileReader();
+                rd.onerror = function () { reject('The file could not be read.'); };
+                rd.onload = function () {
+                    try {
+                        var X = window.XLSX, wb = X.read(new Uint8Array(rd.result), { type: 'array' }), sheets = [];
+                        (wb.SheetNames || []).forEach(function (nm, i) {
+                            var ws = wb.Sheets && wb.Sheets[nm];
+                            var csv = ws ? X.utils.sheet_to_csv(ws, { blankrows: false }) : '';
+                            if (!$.trim(csv)) { return; }
+                            var rows = Math.max(0, $.trim(csv).split('\n').length - 1);
+                            try { if (ws['!ref'] && X.utils.decode_range) { var rg = X.utils.decode_range(ws['!ref']); rows = Math.max(0, rg.e.r - rg.s.r); } } catch (e2) {}
+                            sheets.push({ name: String(nm), idx: i, rows: rows, csv: csv });
+                        });
+                        if (!sheets.length) { reject('No rows could be read from that file.'); return; }
+                        // the server reads the first worksheet of an XLSX itself
+                        resolve({ file: file, sheets: (ext === 'xlsx' && sheets.length === 1 && sheets[0].idx === 0) ? null : sheets });
+                    } catch (e) { reject('That file could not be read as a spreadsheet.'); }
+                };
+                rd.readAsArrayBuffer(file);
+            };
+            if (window.XLSX && window.XLSX.read) { go(); return; }
+            $.ajax({ url: 'js/xlsx.full.min.js', dataType: 'script', cache: true }).done(go).fail(function () { reject('The spreadsheet reader could not be loaded.'); });
+        });
+    }
+    function fileSheetSelect(o, id) {
+        return '<select id="' + id + '" aria-label="Worksheet to read">' + o.sheets.map(function (s, i) {
+            return '<option value="' + i + '">' + escapeHtml(s.name + ' (' + fmtNumber(s.rows, 0) + (s.rows === 1 ? ' row)' : ' rows)')) + '</option>';
+        }).join('') + '</select>';
+    }
+    // What is sent for the i-th listed sheet, and the name the stored file takes: the workbook's own, plus the sheet's
+    // when it is not the workbook's first (so two sheets of one workbook are two files, and the same pick next month
+    // replaces the same one).
+    function filePart(o, i) {
+        var base = o.file.name.replace(/\.[^.]+$/, '');
+        if (!o.sheets) { return { blob: o.file, fileName: o.file.name, name: base, sheet: '' }; }
+        var s = o.sheets[i] || o.sheets[0], several = o.sheets.length > 1;
+        return { blob: new Blob([s.csv], { type: 'text/csv' }), fileName: base + (several ? ' (' + s.name + ')' : '') + '.csv',
+                 name: base + (several && s.idx > 0 ? ' ' + s.name : ''), sheet: several ? s.name : '', of: o.sheets.length };
+    }
+    function fileSend(part, opt) {
+        var fd = new FormData();
+        fd.append('file', part.blob, part.fileName);
+        fd.append('name', part.name);
+        if (opt && opt.overwrite) { fd.append('overwrite', '1'); }
+        if (opt && opt.replaceId) { fd.append('replace_id', String(opt.replaceId)); }
+        return $.ajax({ url: 'manage_dashboard.php?action=file_upload', type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' });
+    }
+    function fileSendFailed(x) {
+        return (x && x.responseJSON && x.responseJSON.message) || (x && x.status === 413 ? 'That file is too large for the server.' : 'The upload failed. Try again.');
+    }
+    function fileStoredSays(r, part) {
+        return (r.replaced ? 'Replaced ' : 'Uploaded ') + '<strong>' + escapeHtml(r.name) + '</strong>: ' + fmtNumber(r.rows, 0) + (r.rows === 1 ? ' row' : ' rows') + '.' +
+            (part.sheet ? ' Worksheet ' + escapeHtml(part.sheet) + ', one of ' + part.of + '.' : '') +
+            (r.left_out ? ' Its last line (' + escapeHtml(String(r.left_out)) + ') looks like a totals line and was left out.' : '');   // (filetile2)
+    }
+    // Every tile on a file reads it again (its rows changed under the page).
+    function fileTilesReload(id) {
+        DASH.tiles.forEach(function (tl) {
+            if (tileFileId(tl) !== id) { return; }
+            Object.keys(dataCache).forEach(function (k) { if (k.indexOf('F:' + id + '|') === 0) { delete dataCache[k]; } });
+            var $t = $('#dashMain .dash-tile[data-tile-id="' + tl.id + '"]');
+            if ($t.length) { renderTileInto($t, tl); }
+        });
+    }
+    // A tile's "Replace file" (edit mode): the same file, new rows, for everything that reads it. Not part of the
+    // dashboard's own save: the file changes at once.
+    function openFileReplace(tile) {
+        var id = tileFileId(tile), got = null, busy = false;
+        if (!id) { return; }
+        openPanel('Replace the uploaded file', '<div id="frBody"><p class="dash-field-hint">Reading your files&hellip;</p></div>', function ($ov) {
+            var say = function (html, isErr) { $('#frSay').html(isErr ? '<span class="dash-err-inline">' + html + '</span>' : html); };
+            $.getJSON('manage_dashboard.php', { action: 'files' })
+                .done(function (r) {
+                    if (!$('#frBody').length) { return; }
+                    var x = ((r && Array.isArray(r.data)) ? r.data : []).filter(function (f) { return +f.id === id; })[0];
+                    if (!x || !x.mine || !r.can_upload) {
+                        $('#frBody').html('<p style="margin:0 0 10px;">' + (x && x.mine
+                            ? 'Uploading a file needs the imports permission: ask an administrator.'
+                            : 'Only the person who uploaded <strong>' + escapeHtml(tile.fileName || 'this file') + '</strong> can replace it.') + '</p>' +
+                            '<p class="dash-field-hint" style="margin:0;">To show a file of your own on this tile, edit the tile (&#9998;) and pick or upload it there.</p>');
+                        return;
+                    }
+                    $('#frBody').html(
+                        '<p style="margin:0 0 8px;"><strong>' + escapeHtml(x.name) + '</strong> (' + escapeHtml((x.filename ? x.filename + ', ' : '') + fmtNumber(x.rows, 0) + (x.rows === 1 ? ' row' : ' rows') +
+                            (x.changed ? ', changed ' + String(x.changed).substring(0, 10) : '')) + ')</p>' +
+                        '<p class="dash-field-hint" style="margin:0 0 10px;"><strong>The new rows show at once, for everyone</strong>: on every dashboard tile and report that reads this file. ' +
+                            'Leaving this dashboard without saving does not put the old rows back. Keep the same column names, or tiles that use a missing column show nothing.</p>' +
+                        '<div class="dash-file-up" style="margin:0 0 8px;"><button type="button" class="dash-btn" id="frPick">Choose a file&hellip;</button>' +
+                        '<input type="file" id="frInput" accept=".csv,.tsv,.txt,.json,.xlsx,.xls,.ods" aria-label="File to upload" tabindex="-1" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">' +
+                        '<span class="dash-field-hint" id="frChosen">CSV, TSV, TXT, JSON, XLSX, XLS or ODS. Up to 25 MB and ' + fmtNumber(50000, 0) + ' rows.</span></div>' +
+                        '<div id="frSheetRow" class="dash-field" style="display:none;"><label for="frSheet">Worksheet</label><span id="frSheetBox"></span></div>' +
+                        '<div class="dash-field-hint" id="frSay" role="status" style="margin:0 0 10px;"></div>' +
+                        '<div class="dash-panel-actions"><button type="button" class="dash-btn" id="frCancel">Cancel</button> ' +
+                        '<button type="button" class="dash-btn dash-btn-primary" id="frGo" disabled>Replace the file</button></div>');
+                })
+                .fail(function () { $('#frBody').html('<p><span class="dash-err-inline">Your uploaded files could not be listed. Close this window and try again.</span></p>'); });
+            $ov.on('click', '#frCancel', function () { closePanel(); });
+            $ov.on('click', '#frPick', function () { var el = $('#frInput')[0]; if (el && !busy) { el.value = ''; el.click(); } });
+            $ov.on('change', '#frInput', function () {
+                var file = this.files && this.files[0];
+                if (!file || busy) { return; }
+                got = null; $('#frGo').prop('disabled', true); $('#frSheetRow').hide();
+                var no = fileRefusal(file);
+                if (no) { say(escapeHtml(no), true); return; }
+                say('Reading ' + escapeHtml(file.name) + '&hellip;');
+                fileOpen(file).then(function (o) {
+                    if (!$('#frBody').length) { return; }
+                    got = o; say('');
+                    $('#frChosen').text(file.name);
+                    if (o.sheets && o.sheets.length > 1) { $('#frSheetBox').html(fileSheetSelect(o, 'frSheet')); $('#frSheetRow').show(); }
+                    $('#frGo').prop('disabled', false).trigger('focus');
+                }, function (why) { say(escapeHtml(String(why)), true); });
+            });
+            $ov.on('click', '#frGo', function () {
+                if (!got || busy) { return; }
+                var part = filePart(got, parseInt($('#frSheet').val(), 10) || 0);
+                busy = true; $('#frGo, #frPick').prop('disabled', true);
+                say('Uploading ' + escapeHtml(got.file.name) + '&hellip;');
+                fileSend(part, { replaceId: id })
+                    .done(function (r) {
+                        busy = false;
+                        if (!r || r.status !== 'success') { $('#frGo, #frPick').prop('disabled', false); say(escapeHtml((r && r.message) || 'The file could not be stored.'), true); return; }
+                        fileTilesReload(id);
+                        if (!$('#frBody').length) { return; }
+                        $('#frBody').html('<p style="margin:0 0 12px;" role="status">' + fileStoredSays(r, part) + '</p>' +
+                            '<div class="dash-panel-actions"><button type="button" class="dash-btn dash-btn-primary" id="frCancel">Done</button></div>');
+                        _panelTouched = false;
+                        $('#frCancel').trigger('focus');
+                    })
+                    .fail(function (x) { busy = false; $('#frGo, #frPick').prop('disabled', false); say(escapeHtml(fileSendFailed(x)), true); });
+            });
+        });
+    }
+
     // ---------------- Dashboard settings ----------------
     function openSettings() {
         var themeOpts = V.themes.map(function (t) {
@@ -3647,6 +4610,13 @@
         openPanel('Dashboard settings', body, function ($ov) {
             var authBox = buildAccessPillbox($('#dsAuthBox'), META.authorized || '');
             var tagBox = (V.tagsReady && $('#dsTagBox').length) ? buildTagPillbox($('#dsTagBox'), META.tags || []) : null;
+            // (2026-12-17, dashfix3) what the window holds, as one text: Apply marks the dashboard unsaved only when this changed
+            // (looking and pressing Apply brought "Leave site?", an "unsaved" Done, and no kiosk cycle)
+            var settingsNow = function () {
+                return stableJson([$.trim($('#dsTitle').val()), $.trim($('#dsSubtitle').val()), $.trim($('#dsFilter').val()), authBox.value(), tagBox ? tagBox.value() : null,
+                    $('#dsTheme').val(), parseInt($('#dsRefresh').val(), 10) || 0, $.trim($('#dsCycleIds').val()), $('#dsCycleSecs').val()]);
+            };
+            var settingsAtOpen = settingsNow();
             // Live preview: the page chrome AND this panel are var-driven, so the
             // swap is visible through the translucent backdrop the moment a theme
             // is picked. Tiles are deliberately left alone until Apply - rebuilding
@@ -3669,7 +4639,7 @@
                     .map(function (s) { return $.trim(s); })
                     .filter(function (s) { return /^[A-Za-z0-9\-_]{1,100}$/.test(s) && s !== (META.short_id || V.shortId); });
                 DASH.cycle = cycIds.length ? { ids: cycIds, seconds: parseInt($('#dsCycleSecs').val(), 10) || 60 } : null;
-                dirty = true;
+                if (IS_NEW || settingsNow() !== settingsAtOpen) { dirty = true; }   // (2026-12-17, dashfix3)
                 // A theme change shows immediately: swap the page chrome BEFORE
                 // renderDash() so the rebuilt tiles (embed URLs carry &theme=,
                 // native charts read the CSS vars at build time) all pick up the
@@ -3691,53 +4661,15 @@
                 scheduleAutoRefresh();
             });
             $ov.on('click', '#dsDuplicate', function () {
+                if (!mayDropPanel()) { return; }   // (dashfix 10) its window takes this one's place
                 openDuplicate();
             });
             // (2026-11-14, dashhistory) The dashboard's saves, newest first. "Restore" puts the layout and title back as
             // they were BEFORE that save (the same rule as a report's Version History); the restore is itself a save
             // that keeps a copy, so it can be put back too. Saves made before today kept no copy.
-            $ov.on('click', '#dsHistory', function () {
-                var hE = function (s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-                $('#dsHistoryBox').remove();
-                var $box = $('<div id="dsHistoryBox" role="dialog" aria-modal="true" aria-label="Dashboard version history" style="position:fixed; left:0; top:0; right:0; bottom:0; z-index:100600; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center;">' +
-                    '<div style="background:var(--bg-surface, #fff); color:inherit; border:1px solid var(--border-color, #ccc); border-radius:6px; padding:16px 18px; width:640px; max-width:94vw; max-height:84vh; overflow:auto; box-shadow:0 8px 30px rgba(0,0,0,.35); text-align:left;">' +
-                    '<div style="font-weight:600; margin-bottom:6px;">Version history of this dashboard</div>' +
-                    '<div style="font-size:12px; opacity:.8; margin-bottom:10px;">Restore puts the layout and title back as they were <b>before</b> that save. The access list and the tags stay as they are now.</div>' +
-                    '<div class="ds-hist-body" style="font-size:13px;">Loading&hellip;</div>' +
-                    '<div style="text-align:right; margin-top:12px;"><button type="button" class="dash-btn ds-hist-close">Close</button></div></div></div>');
-                $('body').append($box);
-                $box.on('click', '.ds-hist-close', function () { $box.remove(); });
-                $box.on('keydown', function (e) { if (e.keyCode === 27) { e.preventDefault(); e.stopPropagation(); $box.remove(); } });
-                var $body = $box.find('.ds-hist-body');
-                $.getJSON('manage_dashboard.php', { action: 'history', id: META.short_id }).done(function (r) {
-                    var rows = (r && r.status === 'success' && r.data) ? r.data : [];
-                    if (!rows.length) { $body.text('No saves are recorded for this dashboard yet.'); return; }
-                    var h = '<table style="width:100%; border-collapse:collapse;"><thead><tr style="text-align:left;"><th style="padding:4px 6px;">Saved</th><th style="padding:4px 6px;">By</th><th style="padding:4px 6px;">Tiles after</th><th style="padding:4px 6px;"></th></tr></thead><tbody>';
-                    rows.forEach(function (x) {
-                        h += '<tr style="border-top:1px solid var(--border-color, #ddd);"><td style="padding:4px 6px;">' + hE(x.AT_TXT) + (x.SAVE_MODE === 'restore' ? ' <em>(a restore)</em>' : '') + '</td>' +
-                             '<td style="padding:4px 6px;">' + hE(x.USER_ID) + '</td><td style="padding:4px 6px;">' + hE(x.TILES) + '</td><td style="padding:4px 6px; text-align:right;">' +
-                             (String(x.HAS_COPY) === '1'
-                                ? '<button type="button" class="dash-btn ds-hist-restore" data-aid="' + hE(x.ID) + '" data-at="' + hE(x.AT_TXT) + '" title="Put the layout and title back as they were before this save">Restore what was there before</button>'
-                                : '<span style="opacity:.7;" title="Saves made before 2026-11-14 kept no copy of what they replaced">no copy kept</span>') + '</td></tr>';
-                    });
-                    $body.html(h + '</tbody></table>');
-                }).fail(function (x) { $body.text((x.responseJSON && x.responseJSON.message) || 'The history could not be loaded.'); });
-                $box.on('click', '.ds-hist-restore', function () {
-                    var $b = $(this), aid = $b.attr('data-aid');
-                    if (!confirm('Put this dashboard back as it was BEFORE the save of ' + $b.attr('data-at') + '?\n\nThe layout and title are replaced for everyone it is shared with. The access list and tags are not changed.\nThe current layout is kept in this history, so this can be put back too.' +
-                                 (dirty ? '\n\nYou have unsaved changes on this page: they will be lost.' : ''))) { return; }
-                    $b.prop('disabled', true).text('Restoring...');
-                    $.ajax({ url: 'manage_dashboard.php?action=restore', type: 'POST', contentType: 'application/json',
-                             data: JSON.stringify({ short_id: META.short_id, audit_id: aid }), dataType: 'json' })
-                        .done(function (r) {
-                            if (r && r.status === 'success') { dirty = false; window.location.reload(); }
-                            else { $b.prop('disabled', false).text('Restore what was there before'); alert((r && r.message) || 'Restore failed.'); }
-                        })
-                        .fail(function (x) { $b.prop('disabled', false).text('Restore what was there before'); alert((x.responseJSON && x.responseJSON.message) || 'Restore failed.'); });
-                });
-            });
+            $ov.on('click', '#dsHistory', openDashHistory);
             $ov.on('click', '#dsDelete', function () {
-                if (!confirm('Delete this dashboard?\n\nThe layout is removed for everyone it is shared with. Source reports and their data are not touched.')) { return; }
+                if (!confirm('Delete this dashboard?\n\nThe layout is removed for everyone it is shared with. Source reports and their data are not touched.\nFor 90 days you can put it back from "Recently deleted" on the dashboards page.')) { return; }
                 $.ajax({
                     url: 'manage_dashboard.php?action=delete', type: 'POST', contentType: 'application/json',
                     data: JSON.stringify({ short_id: META.short_id }), dataType: 'json'
@@ -3817,6 +4749,19 @@
             '<button type="button" class="dash-btn dash-ctl-del" title="Remove this switch" aria-label="Remove this switch">&times;</button>' +
             '</div>';
     }
+    function ctlAskRowHtml(x) {
+        x = x || { label: '', name: '' };
+        return '<div class="dash-ctl-trow">' +
+            '<input type="text" class="teCtlALabel" maxlength="80" placeholder="Label, e.g. Investigator" aria-label="Question label" value="' + escapeHtml(x.label || '') + '">' +
+            '<input type="text" class="teCtlAName" maxlength="80" list="teCtlAskList" placeholder="Prompt name, e.g. pi_name" aria-label="Prompt name" autocomplete="off" spellcheck="false" value="' + escapeHtml(x.name || '') + '">' +
+            '<button type="button" class="dash-btn dash-ctl-del" title="Remove this question" aria-label="Remove this question">&times;</button>' +
+            '</div>';
+    }
+    function ctlAskNames() {
+        var out = [];
+        Object.keys(ASKS || {}).forEach(function (id) { (Array.isArray(ASKS[id]) ? ASKS[id] : []).forEach(function (q) { if (q && q.n && !q.c && out.indexOf(q.n) === -1) { out.push(q.n); } }); });
+        return out;
+    }
     function controlsEditorHtml(t) {
         var saved = Array.isArray(t.strip) && t.strip.length;
         var spec = saved ? T.strip.parseArgs(t.strip) : null;
@@ -3841,6 +4786,7 @@
             (names.length ? 'The column box suggests the columns of the tiles on this dashboard.' : 'Column suggestions appear once the tiles have loaded.') + '</div>' +
             (spec && spec.error ? '<div class="dash-field-hint"><span class="dash-err-inline">The saved chips could not be read (' + escapeHtml(spec.error) + '). Set them up again.</span></div>' : '') +
             '</div>' +
+            '<div class="dash-field-hint" id="teCtlStyleOff" style="display:none">The settings below shape the chips. Add a column of chips to use them; a switch has one look.</div>' +
             '<div class="dash-ctl-style">' +
             fieldRow('Look', '<select id="teCtlLook">' + ctlOptions(CTL_LOOKS, has('segmented') ? 'segmented' : has('ghost') ? 'ghost' : has('bare') ? 'bare' : '') + '</select>') +
             fieldRow('Size', '<select id="teCtlSize">' + ctlOptions(CTL_SIZES, has('small') ? 'small' : has('large') ? 'large' : '') + '</select>') +
@@ -3851,12 +4797,29 @@
             fieldRow('Counts', '<label class="dash-check"><input type="checkbox" id="teCtlCounts"' + (has('nocounts') ? '' : ' checked') + '> Show how many rows each chip would add</label>',
                 'Shown when every tile that has the column reads one report; across reports, or on a report over 5,000 rows, no number is shown.') +
             '</div>' +
+            // (2026-12-18, dashplus)
+            '<div class="dash-field"><label id="teCtlAsksLbl">Questions: each answers one prompt of the reports, for every tile</label>' +
+            '<div id="teCtlAsks" role="group" aria-labelledby="teCtlAsksLbl">' + (Array.isArray(t.asks) ? t.asks : []).map(ctlAskRowHtml).join('') + '</div>' +
+            '<button type="button" class="dash-btn" id="teCtlAddAsk">+ Add a question</button>' +
+            '<datalist id="teCtlAskList">' + ctlAskNames().map(function (n) { return '<option value="' + escapeHtml(n) + '">'; }).join('') + '</datalist>' +
+            '<div class="dash-field-hint">A box that sets a prompt of the tiles&#39; reports, such as the person a report is about. The answer goes into the address, ' +
+            'so a copied link carries it; cleared, each report uses its own default (a <code>me()</code> default shows the viewer). ' +
+            'The name is the prompt&#39;s <code>name=</code>, as a link to the report writes it. A prompt with a list offers that list.</div>' +
+            '</div>' +
             '<div class="dash-field"><label id="teCtlTogglesLbl">Switches: each adds one condition to the filter while on</label>' +
             '<div id="teCtlToggles" role="group" aria-labelledby="teCtlTogglesLbl">' + toggles.map(ctlToggleRowHtml).join('') + '</div>' +
             '<button type="button" class="dash-btn" id="teCtlAddToggle">+ Add a switch</button>' +
             '<div class="dash-field-hint">A condition in the filter&#39;s own grammar, such as <code>STATUS = Active</code> or <code>AMOUNT &gt; 100000</code>; ' +
             'several joined with <code>and</code> go on and off together. No <code>or</code>. Switching it off takes out its own condition and leaves the rest.</div>' +
             '</div>';
+    }
+    // (2026-12-17, dashfix3) Look, Size, Group labels, Layout, Alignment, Width and Counts are words of the chip list: with switches
+    // only they were taken, dropped on Apply, and shown as their defaults again. They are off until a chip row has a column.
+    function ctlStyleSync() {
+        if (!$('.dash-ctl-style').length) { return; }
+        var any = $('#teCtlFields .teCtlCol').filter(function () { return $.trim(this.value) !== ''; }).length > 0;
+        $('.dash-ctl-style').toggleClass('is-off', !any).find(':input').prop('disabled', !any);
+        $('#teCtlStyleOff').toggle(!any);
     }
     // The form back into { strip, toggles }, or { error } naming what to fix.
     function readControlsEditor() {
@@ -3903,8 +4866,20 @@
             toggles.push({ label: label || cond, cond: cond });
         });
         if (err) { return { error: err }; }
-        if (!nFields && !toggles.length) { return { error: 'Add at least one column of chips or one switch.' }; }
-        return { strip: args, toggles: toggles };
+        var asks = [];   // (2026-12-18, dashplus)
+        $('#teCtlAsks .dash-ctl-trow').each(function () {
+            if (err) { return; }
+            var $r = $(this), label = $.trim($r.find('.teCtlALabel').val()), name = $.trim($r.find('.teCtlAName').val());
+            if (!label && !name) { return; }
+            if (!name) { err = 'Enter the prompt name for the question ' + label + '.'; return; }
+            if (!/^[A-Za-z0-9_.\- ]{1,80}$/.test(name)) { err = 'A prompt name holds letters, digits, spaces, _ . and - only: ' + name; return; }
+            if (/^(?:id|kiosk|search|noadm|asgrant|debug|console|via|token|pnbdash|theme)$/i.test(name)) { err = name + ' is a word of the address itself, not a prompt.'; return; }
+            if (asks.some(function (a) { return nameKey(a.name) === nameKey(name); })) { err = 'The prompt ' + name + ' is asked twice.'; return; }
+            asks.push({ label: label || name, name: name });
+        });
+        if (err) { return { error: err }; }
+        if (!nFields && !toggles.length && !asks.length) { return { error: 'Add at least one column of chips, one question or one switch.' }; }
+        return { strip: args, toggles: toggles, asks: asks };
     }
 
     function openTileEditor(tile, isNewTile) {
@@ -3913,6 +4888,7 @@
         // report-bound, so their saved source (if any) can only be live/snapshot.
         var srcNow = T.effectiveSource(t);
         if (t.type === 'embed' || t.type === 'trend' || t.type === 'note' || t.type === 'controls') { srcNow = (t.source === 'snapshot') ? 'snapshot' : 'live'; }
+        if (srcNow !== 'file') { delete t.file; delete t.fileName; }
         var body =
             fieldRow('Tile type', '<select id="teType">' +
                 ['stat', 'chart', 'table', 'trend', 'embed', 'note', 'controls'].map(function (ty) {
@@ -3931,6 +4907,7 @@
                 '<option value="snapshot"' + (srcNow === 'snapshot' ? ' selected' : '') + '>Report&#39;s latest snapshot (instant, as-of dated)</option>' +
                 '<option value="url"' + (srcNow === 'url' ? ' selected' : '') + '>JSON URL (same-origin, fetched with your own session)</option>' +
                 '<option value="inline"' + (srcNow === 'inline' ? ' selected' : '') + '>Inline JSON rows (typed into the tile)</option>' +
+                '<option value="file"' + (srcNow === 'file' ? ' selected' : '') + '>Uploaded file (CSV, Excel, JSON; no report needed)</option>' +
                 '</select>') + '</div>' +
             '<div class="dash-field" id="teReportField"><label for="teReportSearch">Source report</label>' +
             '<div class="dash-report-pick">' +
@@ -3945,6 +4922,16 @@
             fieldRow('Rows (JSON)', '<textarea id="teJson" rows="5" spellcheck="false" placeholder=\'[{"Name":"A","Amount":100},{"Name":"B","Amount":250}]\'>' + escapeHtml(t.json || '') + '</textarea>',
                 'An array of objects, one per row (or <code>{"data":[...]}</code>). Saved with the dashboard.') +
             '<div class="dash-field-hint" id="teJsonHint"></div></div>' +
+            // (2026-12-17, filetile) An uploaded file: one of the author's stored imports, or a new upload stored as one
+            '<div id="teFileField" style="display:none;">' +
+            fieldRow('Uploaded file', '<select id="teFile"><option value="">(reading your files&hellip;)</option></select>',
+                '<strong>Everyone who can open this dashboard can read every row and column of this file through the tile</strong>, whoever owns the file. ' +
+                'The tile shows the file as it was last uploaded: upload it again under the same name to update every tile and report that reads it.') +
+            '<div class="dash-file-up" id="teFileUp" style="display:none;">' +
+            '<button type="button" class="dash-btn" id="teFilePick">Upload a file&hellip;</button>' +
+            '<input type="file" id="teFileInput" accept=".csv,.tsv,.txt,.json,.xlsx,.xls,.ods" aria-label="File to upload" tabindex="-1" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">' +
+            '<span class="dash-field-hint">CSV, TSV, TXT, JSON, XLSX, XLS or ODS, with the column names on the first line. Up to 25 MB and ' + fmtNumber(50000, 0) + ' rows. A workbook with several worksheets asks which one.</span></div>' +
+            '<div class="dash-field-hint" id="teFileHint" role="status"></div><div class="dash-field-hint" id="teFileInfo"></div></div>' +
             fieldRow('Label', '<input type="text" id="teLabel" maxlength="200" value="' + escapeHtml(t.label || '') + '">') +
             fieldRow('Auto-refresh', '<select id="teRefresh">' +
                 ['', -1, 60, 300, 900, 1800, 3600, 7200, 14400].map(function (s) {
@@ -3974,10 +4961,76 @@
 
         openPanel(isNewTile ? 'Add tile' : 'Edit tile', body, function ($ov) {
             var columns = [];   // sniffed from a sample fetch
-
+            // (2026-12-17, dashfix 7, 15-17) The form is drawn again when the columns arrive, a prompt changes or the type is
+            // switched. What the author has chosen is taken off it first (drafts, one per type), not put back to the saved
+            // tile: Apply saved those. colsFor: the source `columns` were read from; sniffSeq: the newest read, the only
+            // one that may fill them.
+            var drafts = {}, kept = {}, shownType = null, colsFor = null, colsPending = false, sniffSeq = 0;
+            // (2026-12-18, dashfmt) a table tile's number formats: column -> format, one small list per ticked column
+            var colFmts = $.extend({}, (t.formats && typeof t.formats === 'object') ? t.formats : {});
+            var COL_FMTS = [['', 'as it is'], ['number', '1,234'], ['currency', '$1,234'], ['compactcurrency', '$1.2M'], ['compact', '1.2M'], ['percent', '12.3%']];
+            function syncColFmts() {
+                var $box = $('#teColFmts');
+                if (!$box.length) { return; }
+                var names = $('#teCols input:checked').map(function () { return this.value; }).get();
+                $box.html(names.length ? names.map(function (n) {
+                    return '<label class="dash-colfmt"><span>' + escapeHtml(n) + '</span> <select data-col="' + escapeHtml(n) + '" aria-label="Format of ' + escapeHtml(n) + '">' +
+                        COL_FMTS.map(function (o) { return '<option value="' + o[0] + '"' + ((colFmts[n] || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
+                }).join('') : '<em>Tick a column first.</em>');
+            }
+            $(document).off('change.teColFmts').on('change.teColFmts', '#teCols input', syncColFmts)
+                .on('change.teColFmts', '#teColFmts select', function () { var c = String($(this).attr('data-col')); if (this.value) { colFmts[c] = this.value; } else { delete colFmts[c]; } });
+            function srcIdent() {
+                var src = currentSource();
+                return src === 'url' ? 'U:' + $.trim($('#teUrl').val()) : src === 'inline' ? 'J:' + $('#teJson').val() : src === 'file' ? 'F:' + (T.fileIdOf(t) || '') : 'R:' + (t.report || '');
+            }
+            var origIdent = isNewTile ? null : srcIdent();
+            function needsColumns(ty) { return ty === 'stat' || ty === 'chart' || ty === 'table' || ty === 'trend'; }
+            // Is a chosen column still to be offered when the list does not have it? While the list is loading, and for the
+            // saved tile's own source (renamed there: the author should see it). Not one left over from another report.
+            function keepColumn(name) { return colsPending || (origIdent !== null && srcIdent() === origIdent) || columns.some(function (c) { return c.name === name; }); }
+            function emptyCols() { return colsPending ? '(reading the columns...)' : (srcIdent().length > 2 ? '(no columns found)' : '(pick a report first)'); }
+            function takeTypeFields() {
+                if (!shownType) { return; }
+                // these types do not depend on the columns: their fields are kept as they stand
+                if (!needsColumns(shownType)) { kept[shownType] = $('#teTypeFields').contents().detach(); return; }
+                var d = drafts[shownType] = drafts[shownType] || {};
+                var take = function (map) { for (var k in map) { var $f = $(map[k]); if ($f.length) { d[k] = $f.val() || ''; } } };
+                if ($('#teHold').length) { d.hold = $('#teHold').is(':checked'); }   // (dashhold)
+                if (shownType === 'stat') { take({ agg: '#teAgg', column: '#teColumn', format: '#teFormat', sub: '#teSub', search: '#teStatFilter', compare: '#teCompare', compareLabel: '#teCompareLabel', target: '#teTarget', targetLabel: '#teTargetLabel', spark: '#teSpark' }); d.compareLower = $('#teCompareLower').is(':checked'); }
+                else if (shownType === 'trend') { take({ agg: '#teAgg', column: '#teColumn', format: '#teFormat', chartType: '#teChartType', points: '#tePoints' }); }
+                else if (shownType === 'chart') { take({ chartType: '#teChartType', groupBy: '#teGroupBy', valueAgg: '#teValueAgg', valueColumn: '#teValueColumn', splitBy: '#teSplitBy', topN: '#teTopN', sort: '#teChartSort', format: '#teChartFormat' }); }
+                else {
+                    take({ rows: '#teRows', rowHeight: '#teRowHeight' });
+                    if ($('#teCols input').length) { d.columns = $('#teCols input:checked').map(function () { return this.value; }).get(); }
+                }
+            }
             function renderTypeFields() {
                 var ty = $('#teType').val();
+                if (ty === shownType && !needsColumns(ty)) { applySourceFields(); return; }
+                var ae = document.activeElement, aeId = (ae && ae.id && $(ae).closest('#teTypeFields').length) ? ae.id : '';
+                var aeSel = (aeId && ae.type === 'text') ? [ae.selectionStart, ae.selectionEnd] : null;
+                takeTypeFields();
+                shownType = ty;
+                if (kept[ty]) { $('#teTypeFields').empty().append(kept[ty]); delete kept[ty]; }
+                else { $('#teTypeFields').html(typeFieldsHtml(ty, drafts[ty] ? $.extend({}, t, drafts[ty]) : t)); }
+                syncColFmts();   // (dashfmt)
+                applySourceFields();
+                $('#teCopySnippet').toggle(ty !== 'note' && ty !== 'trend' && ty !== 'controls');
+                $('#teRefresh').closest('.dash-field').toggle(ty !== 'controls');   // nothing to refetch
+                if (ty === 'embed' && $('#teShow').val() === 'chart') { refreshChartPick(); }
+                else if (ty !== 'embed') { stopChartProbe(); }
+                var $back = aeId ? $('#' + aeId) : $();
+                if ($back.length) { $back.trigger('focus'); if (aeSel) { try { $back[0].setSelectionRange(aeSel[0], aeSel[1]); } catch (eSel) { } } }
+            }
+            // t: the tile, with the author's choices so far on top.
+            function typeFieldsHtml(ty, t) {
                 var numCols = columns.filter(function (c) { return c.numeric; });
+                // (2026-12-18, dashhold)
+                var holdRow = fieldRow('Dashboard filter', '<label class="dash-check"><input type="checkbox" id="teHold"' + (t.hold ? ' checked' : '') + '> Ignore it: this tile keeps its own rows</label>',
+                    'Ticked, the dashboard filter, the chips and the switches leave this tile alone, and it is marked &ldquo;not filtered&rdquo; while one is on. For a number that must stay whole, such as a grand total beside the filtered ones.');
+                // (2026-12-18, dashfmt) the short formats, in words
+                var FMT_WORDS = { compact: 'short (1.2M)', compactcurrency: 'short currency ($1.2M)' };
                 function colOpts(sel, wantNumeric) {
                     var list = wantNumeric && numCols.length ? numCols : columns;
                     var o = list.map(function (c) {
@@ -3985,14 +5038,14 @@
                     }).join('');
                     // (2026-11-17, metricsweep5) the saved column stays the selection even when this list does not hold
                     // it (not sniffed numeric, renamed): the select used to show the first option, and Apply saved THAT
-                    if (sel && !list.some(function (c) { return c.name === sel; })) {
-                        o = '<option value="' + escapeHtml(sel) + '" selected>' + escapeHtml(sel) + ' (saved; not in this list)</option>' + o;
+                    if (sel && keepColumn(sel) && !list.some(function (c) { return c.name === sel; })) {
+                        o = '<option value="' + escapeHtml(sel) + '" selected>' + escapeHtml(sel) + (columns.length ? ' (saved; not in this list)' : '') + '</option>' + o;
                     }
-                    return o || '<option value="">(pick a report first)</option>';
+                    return o || '<option value="">' + emptyCols() + '</option>';
                 }
                 var h = '';
                 if (ty === 'controls') {
-                    h = controlsEditorHtml(t);
+                    h = controlsEditorHtml(t); setTimeout(ctlStyleSync, 0);
                 } else if (ty === 'note') {
                     h = fieldRow('Text', '<textarea id="teText" rows="3">' + escapeHtml(t.text || '') + '</textarea>',
                         'HTML is allowed and renders as-is; plain text keeps its line breaks.');
@@ -4001,16 +5054,31 @@
                             'The same aggregate set as column summaries and pivots.') +
                         fieldRow('Column', '<select id="teColumn">' + colOpts(t.column, false) + '</select>',
                             'Ignored for <code>count (all rows)</code>. <code>(#)</code> marks numeric columns.') +
-                        fieldRow('Format', '<select id="teFormat">' + ['number', 'currency', 'percent', 'raw'].map(function (f) {
-                            return '<option value="' + f + '"' + ((t.format || 'number') === f ? ' selected' : '') + '>' + f + '</option>';
+                        fieldRow('Format', '<select id="teFormat">' + ['number', 'currency', 'percent', 'compact', 'compactcurrency', 'raw'].map(function (f) {
+                            return '<option value="' + f + '"' + ((t.format || 'number') === f ? ' selected' : '') + '>' + (FMT_WORDS[f] || f) + '</option>';
                         }).join('') + '</select>') +
-                        fieldRow('Sub-label', '<input type="text" id="teSub" maxlength="120" value="' + escapeHtml(t.sub || '') + '">', 'Small text under the number.');
+                        fieldRow('Sub-label', '<input type="text" id="teSub" maxlength="120" value="' + escapeHtml(t.sub || '') + '">', 'Small text under the number.') +
+                        // (2026-12-18, dashplus)
+                        fieldRow('Only these rows', '<input type="text" id="teStatFilter" maxlength="400" autocomplete="off" spellcheck="false" placeholder="e.g. FISCAL_YEAR = FY2026" value="' + escapeHtml(t.search || '') + '">',
+                            'A filter for this tile alone, in the dashboard filter&#39;s own grammar. The dashboard filter still applies on top.') +
+                        fieldRow('Compare with', '<input type="text" id="teCompare" maxlength="400" autocomplete="off" spellcheck="false" placeholder="e.g. FISCAL_YEAR = FY2025" value="' + escapeHtml(t.compare || '') + '">' +
+                            ' <input type="text" id="teCompareLabel" maxlength="60" placeholder="Words after it, e.g. vs FY2025" aria-label="Comparison label" value="' + escapeHtml(t.compareLabel || '') + '">' +
+                            ' <label class="dash-check"><input type="checkbox" id="teCompareLower"' + (t.compareLower ? ' checked' : '') + '> Lower is better</label>',
+                            'The same number over other rows: this filter stands in for &ldquo;Only these rows&rdquo;. Under the number goes the change, up or down, in percent (in points for a percent). Empty: no comparison.') +
+                        fieldRow('Target', '<input type="text" id="teTarget" maxlength="30" inputmode="decimal" placeholder="e.g. 50000000" value="' + escapeHtml(t.target != null ? String(t.target) : '') + '">' +
+                            ' <input type="text" id="teTargetLabel" maxlength="40" placeholder="What it is called, e.g. goal" aria-label="Target label" value="' + escapeHtml(t.targetLabel || '') + '">',
+                            'A number to reach: a bar under the number shows how far along it is. Empty: no bar.') +
+                        fieldRow('Trend line over', '<select id="teSpark"><option value="">(none)</option>' + colOpts(t.spark || '', false) + '</select>',
+                            'A small line of this number for each value of a column, in A to Z order: a year or a month column reads left to right in time.') + holdRow;
                 } else if (ty === 'chart') {
                     var CHART_TYPES = [['bar', 'bar'], ['hbar', 'horizontal bar'], ['line', 'line'], ['area', 'area'],
                                        ['pie', 'pie'], ['doughnut', 'doughnut'], ['radar', 'radar'], ['polarArea', 'polar area']];
                     var splitOpts = '<option value="">(none)</option>' + columns.map(function (c) {
                         return '<option value="' + escapeHtml(c.name) + '"' + (t.splitBy === c.name ? ' selected' : '') + '>' + escapeHtml(c.name) + '</option>';
                     }).join('');
+                    if (t.splitBy && keepColumn(t.splitBy) && !columns.some(function (c) { return c.name === t.splitBy; })) {
+                        splitOpts += '<option value="' + escapeHtml(t.splitBy) + '" selected>' + escapeHtml(t.splitBy) + (columns.length ? ' (saved; not in this list)' : '') + '</option>';
+                    }
                     h = fieldRow('Chart type', '<select id="teChartType">' + CHART_TYPES.map(function (ct) {
                             return '<option value="' + ct[0] + '"' + ((t.chartType || 'bar') === ct[0] ? ' selected' : '') + '>' + ct[1] + '</option>';
                         }).join('') + '</select>') +
@@ -4025,18 +5093,27 @@
                             + '<option value=""' + (!t.sort ? ' selected' : '') + '>Automatic (lines and areas by label, others by value)</option>'
                             + '<option value="value"' + (t.sort === 'value' ? ' selected' : '') + '>By value, biggest first</option>'
                             + '<option value="label"' + (t.sort === 'label' ? ' selected' : '') + '>By label (numbers, months, then A to Z)</option>'
-                            + '</select>', 'By label keeps years and months in order. Past Top N, by value folds the rest into &ldquo;Other&rdquo;; by label keeps the last N.');
+                            + '</select>', 'By label keeps years and months in order. Past Top N, by value folds the rest into &ldquo;Other&rdquo;; by label keeps the last N.') +
+                        // (2026-12-18, dashfmt)
+                        fieldRow('Value format', '<select id="teChartFormat"><option value=""' + (t.format === 'currency' ? '' : ' selected') + '>number</option><option value="currency"' + (t.format === 'currency' ? ' selected' : '') + '>currency</option></select>',
+                            'Currency puts a dollar sign on the axis and in the hover text. Either way the axis writes big numbers short, such as 1.2M.') + holdRow;
                 } else if (ty === 'table') {
                     var chosen = t.columns || [];
-                    h = fieldRow('Columns', '<div class="dash-col-checks" id="teCols">' + (columns.length ? columns.map(function (c) {
-                            return '<label><input type="checkbox" value="' + escapeHtml(c.name) + '"' + (chosen.indexOf(c.name) > -1 ? ' checked' : '') + '> ' + escapeHtml(c.name) + '</label>';
-                        }).join('') : '<em>(pick a report first)</em>') + '</div>') +
+                    // (dashfix 15) the saved columns stay on offer while the list is loading, empty, or without them
+                    var offered = columns.map(function (c) { return c.name; });
+                    var lost = chosen.filter(function (n) { return offered.indexOf(n) === -1 && keepColumn(n); });
+                    h = fieldRow('Columns', '<div class="dash-col-checks" id="teCols">' + (offered.concat(lost).map(function (n) {
+                            return '<label><input type="checkbox" value="' + escapeHtml(n) + '"' + (chosen.indexOf(n) > -1 ? ' checked' : '') + '> ' + escapeHtml(n) + (columns.length && lost.indexOf(n) > -1 ? ' (saved; not in this list)' : '') + '</label>';
+                        }).join('') || '<em>' + emptyCols() + '</em>') + '</div>') +
+                        // (2026-12-18, dashfmt)
+                        fieldRow('Number formats', '<div class="dash-colfmts" id="teColFmts"></div>',
+                            'How each ticked column writes its numbers. A formatted column lines up on the right; a value that is not a number stays as it is. Sorting and a click to filter still use the report&#39;s own value.') +
                         fieldRow('Rows to show', '<input type="number" id="teRows" min="1" max="200" value="' + (t.rows || 10) + '">',
-                            'The tile fetches only this many rows from the server (plus the true total), so big reports stay fast.') +
+                            'The tile fetches only this many rows from the server (plus the true total), so big reports stay fast. When a reader sorts it, it reads the whole report, so the top rows are the real top. A reader can open more with the &ldquo;Show more&rdquo; link under the table.') +
                         fieldRow('Row height', '<select id="teRowHeight">' +
                             '<option value="uniform"' + (t.rowHeight === 'grow' ? '' : ' selected') + '>Uniform (clip long values; hover a cell to read it)</option>' +
                             '<option value="grow"' + (t.rowHeight === 'grow' ? ' selected' : '') + '>Grow to fit (wrap long values)</option></select>',
-                            'The same choice the report page offers. Uniform keeps the row count predictable on a wall display.') +
+                            'The same choice the report page offers. Uniform keeps the row count predictable on a wall display.') + holdRow +
                         '<div class="dash-field-hint" style="margin: -4px 0 11px;">Excerpt table: viewers can sort it (click a header; Shift-click adds a secondary sort) and <code>@@HTML</code> columns render. ' +
                         'For search, summaries, pagination and <code>@@JSON</code> sub-tables, use the <strong>Embedded report</strong> type with Show: Table only.</div>';
                 } else if (ty === 'embed') {
@@ -4078,8 +5155,8 @@
                     h = fieldRow('Aggregate', '<select id="teAgg">' + aggOptions(TREND_AGGS, t.agg || 'count') + '</select>',
                         '<code>count</code> reads snapshot metadata directly - the fastest kind of trend. Anything else loads each snapshot&#39;s data.') +
                         fieldRow('Column', '<select id="teColumn">' + colOpts(t.column, true) + '</select>', 'Ignored for <code>count</code>.') +
-                        fieldRow('Format', '<select id="teFormat">' + ['number', 'currency', 'percent', 'raw'].map(function (f) {
-                            return '<option value="' + f + '"' + ((t.format || 'number') === f ? ' selected' : '') + '>' + f + '</option>';
+                        fieldRow('Format', '<select id="teFormat">' + ['number', 'currency', 'percent', 'compact', 'compactcurrency', 'raw'].map(function (f) {
+                            return '<option value="' + f + '"' + ((t.format || 'number') === f ? ' selected' : '') + '>' + (FMT_WORDS[f] || f) + '</option>';
                         }).join('') + '</select>') +
                         fieldRow('Style', '<select id="teChartType">' +
                             '<option value="line"' + (t.chartType !== 'bar' ? ' selected' : '') + '>line</option>' +
@@ -4087,12 +5164,7 @@
                         fieldRow('Points', '<input type="number" id="tePoints" min="2" max="24" value="' + (t.points || 12) + '">',
                             'How many of the newest snapshots to plot (oldest &rarr; newest).');
                 }
-                $('#teTypeFields').html(h);
-                applySourceFields();
-                $('#teCopySnippet').toggle(ty !== 'note' && ty !== 'trend' && ty !== 'controls');
-                $('#teRefresh').closest('.dash-field').toggle(ty !== 'controls');   // nothing to refetch
-                if (ty === 'embed' && $('#teShow').val() === 'chart') { refreshChartPick(); }
-                else if (ty !== 'embed') { stopChartProbe(); }
+                return h;
             }
             // Which source a tile of the chosen type can have, and which inputs
             // that source needs. Trend reads snapshot HISTORY and an embed IS the
@@ -4111,11 +5183,99 @@
                 var src = currentSource();
                 var dataTile = (ty === 'stat' || ty === 'chart' || ty === 'table');
                 $('#teSourceField').toggle(dataTile);
-                $('#teReportField').toggle(ty !== 'note' && ty !== 'controls' && src !== 'url' && src !== 'inline');
+                $('#teReportField').toggle(ty !== 'note' && ty !== 'controls' && src !== 'url' && src !== 'inline' && src !== 'file');
                 $('#teUrlField').toggle(dataTile && src === 'url');
                 $('#teJsonField').toggle(dataTile && src === 'inline');
+                $('#teFileField').toggle(dataTile && src === 'file');   // (filetile)
+                if (dataTile && src === 'file') { loadFiles(); }
                 // Prompts ride only into REPORT fetches (live / snapshot / embed).
-                $('#teDataFields').toggle(ty !== 'note' && ty !== 'trend' && ty !== 'controls' && src !== 'url' && src !== 'inline');
+                $('#teDataFields').toggle(ty !== 'note' && ty !== 'trend' && ty !== 'controls' && src !== 'url' && src !== 'inline' && src !== 'file');
+            }
+
+            // ---- (2026-12-17, filetile) The author's uploaded files, and a new upload ----
+            // fileList: null until read. The tile's own file stays offered when it is not one of the author's (a
+            // colleague's file already on the dashboard: a save keeps it).
+            var fileList = null, filesBusy = false, fileCanUpload = false, fileUpBusy = false;
+            function fileOptLabel(x) {
+                return x.name + ' (' + (x.filename && x.filename.replace(/\.[^.]+$/, '').toUpperCase() !== x.name ? x.filename + ', ' : '') +
+                    fmtNumber(x.rows, 0) + (x.rows === 1 ? ' row' : ' rows') + (x.changed ? ', changed ' + String(x.changed).substring(0, 10) : '') +
+                    (x.mine ? '' : ', ' + x.owner + '\'s') + ')';
+            }
+            function drawFiles() {
+                var cur = T.fileIdOf(t), list = fileList || [], has = false;
+                var h = '<option value="">' + (list.length ? '(pick a file)' : (fileCanUpload ? '(none yet: upload one below)' : '(you have no uploaded files)')) + '</option>';
+                list.forEach(function (x) {
+                    if (x.id === cur) { has = true; }
+                    h += '<option value="' + x.id + '"' + (x.id === cur ? ' selected' : '') + '>' + escapeHtml(fileOptLabel(x)) + '</option>';
+                });
+                if (cur && !has) { h += '<option value="' + cur + '" selected>' + escapeHtml((t.fileName || 'File ' + cur) + ' (on this dashboard already; not one of yours)') + '</option>'; }
+                $('#teFile').html(h);
+                $('#teFileUp').toggle(fileCanUpload);
+                if (!fileCanUpload && !$('#teFileHint').text()) {
+                    $('#teFileHint').text('Uploading a new file needs the imports permission: ask an administrator. Any file listed above can be used.');
+                }
+            }
+            function loadFiles(force) {
+                if (filesBusy || (fileList !== null && !force)) { return; }
+                filesBusy = true;
+                $.getJSON('manage_dashboard.php', { action: 'files' })
+                    .done(function (r) {
+                        fileList = (r && r.status === 'success' && Array.isArray(r.data)) ? r.data : [];
+                        fileCanUpload = !!(r && r.can_upload);
+                    })
+                    .fail(function () { fileList = []; $('#teFileHint').html('<span class="dash-err-inline">Your uploaded files could not be listed. Close the editor and try again.</span>'); })
+                    .always(function () { filesBusy = false; if ($('#teFile').length) { drawFiles(); } });
+            }
+            function fileSay(html, isErr) { $('#teFileHint').html(isErr ? '<span class="dash-err-inline">' + html + '</span>' : html); }
+            function fileChosen(id, name) {
+                t.file = id; t.fileName = name || '';
+                if (id && name && !$.trim($('#teLabel').val())) { $('#teLabel').val(name.replace(/_/g, ' ')); }
+                sniffFromReport();
+            }
+            // (filetile3) pick: the opened file and the sheet chosen, on the pass after the worksheet or the replace question
+            var filePending = null;
+            function uploadFile(file, overwrite, pick) {
+                if (fileUpBusy || !file) { return; }
+                var no = fileRefusal(file);
+                if (no) { fileSay(escapeHtml(no), true); return; }
+                fileUpBusy = true; filePending = null;
+                $('#teFilePick').prop('disabled', true);
+                fileSay('Uploading ' + escapeHtml(file.name) + '&hellip;');
+                var free = function () { fileUpBusy = false; $('#teFilePick').prop('disabled', false); };
+                (pick ? Promise.resolve(pick.o) : fileOpen(file)).then(function (o) {
+                    if (!$('#teFile').length) { free(); return; }   // the editor was closed meanwhile
+                    if (!pick && o.sheets && o.sheets.length > 1) {
+                        // more than one worksheet holds rows: which one?
+                        free();
+                        filePending = { file: file, o: o };
+                        fileSay('<strong>' + escapeHtml(file.name) + '</strong> has ' + o.sheets.length + ' worksheets with rows. A tile reads one: ' +
+                            fileSheetSelect(o, 'teSheet') + ' <button type="button" class="dash-btn" id="teSheetGo">Upload this worksheet</button> ' +
+                            '<button type="button" class="dash-btn" id="teSheetNo">Cancel</button>');
+                        $('#teSheet').trigger('focus');
+                        return;
+                    }
+                    var i = pick ? pick.i : 0, part = filePart(o, i);
+                    fileSend(part, { overwrite: overwrite })
+                        .done(function (r) {
+                            free();
+                            if (!$('#teFile').length) { return; }   // the editor was closed meanwhile
+                            if (r && r.status === 'conflict') {
+                                fileSay('');
+                                if (confirm('You already have an uploaded file named ' + r.name + ' (' + (r.filename || r.name) + ', ' + fmtNumber(r.rows, 0) + ' rows).\n\n' +
+                                            'Replace it with this one (' + fmtNumber(r.new_rows, 0) + ' rows)? Every report and tile that reads ' + r.name + ' then shows the new rows.\n\n' +
+                                            'Cancel keeps it as it is: pick it from the list, or rename your file and upload it again.')) { uploadFile(file, true, { o: o, i: i }); }
+                                return;
+                            }
+                            if (!r || r.status !== 'success') { fileSay(escapeHtml((r && r.message) || 'The file could not be stored.'), true); return; }
+                            fileSay(fileStoredSays(r, part));
+                            fileList = null;
+                            t.file = r.id; t.fileName = r.name;
+                            loadFiles(true);
+                            fileChosen(r.id, r.name);
+                            if (r.replaced) { fileTilesReload(+r.id); }   // tiles already on the page that read it
+                        })
+                        .fail(function (x) { free(); fileSay(escapeHtml(fileSendFailed(x)), true); });
+                }, function (why) { free(); fileSay(escapeHtml(String(why)), true); });
             }
 
             // Populate the chart/slide picker from the framed report's own
@@ -4146,33 +5306,51 @@
                     '<span class="dash-panel-load-sub">The report runs once so its own chart list can be read.</span>');
             }
 
+            // The columns of an answer: from its rows, and from the list that comes with it when it has none (dashfix 15).
+            function columnsOf(res) {
+                var out = sniffColumns(res.rows);
+                if (out.length || !res.columns) { return out; }
+                return res.columns.filter(function (n) { return n !== '#' && n.indexOf('__') !== 0; }).map(function (n) { return { name: n, numeric: false }; });
+            }
             function sniffFromReport() {
                 // Non-report sources: sample the URL / parse the JSON for columns.
                 var src = currentSource();
-                if (src === 'url' || src === 'inline') {
+                var seq = ++sniffSeq, ident = srcIdent();   // (dashfix 16) a slower, older answer never fills the list
+                colsPending = false;
+                if (colsFor !== ident) { columns = []; colsFor = null; }   // another source's columns
+                // A read that failed (a prompt value the report refuses): the columns already read from this source still stand.
+                var sniffFailed = function () { colsPending = false; if (colsFor !== ident) { columns = []; } };
+                if (src === 'url' || src === 'inline' || src === 'file') {
                     var spec = (src === 'url') ? { source: 'url', url: $.trim($('#teUrl').val()) }
+                             : (src === 'file') ? { source: 'file', file: T.fileIdOf(t), dash: META.short_id || V.shortId || '', limit: 100 }   // (filetile) a sample, as a report's
                                                : { source: 'inline', json: $('#teJson').val() };
-                    var $hint = $(src === 'url' ? '#teUrlHint' : '#teJsonHint');
+                    var $hint = $(src === 'url' ? '#teUrlHint' : src === 'file' ? '#teFileInfo' : '#teJsonHint');
                     promptDefs = null;
                     renderPromptRows();
-                    if (!(spec.url || $.trim(spec.json || ''))) { columns = []; $hint.empty(); renderTypeFields(); return; }
-                    if (src === 'url' && !T.isSameOrigin(spec.url)) {
+                    if (!(spec.url || $.trim(spec.json || '') || spec.file)) { columns = []; $hint.empty(); renderTypeFields(); return; }
+                    // (2026-12-19, getwrite) same origin AND a read: the tile engine's own rule (an older penumbra_tiles.js: origin only)
+                    var urlWhy = src !== 'url' ? '' : (T.urlTileRefusal ? T.urlTileRefusal(spec.url) : (T.isSameOrigin(spec.url) ? '' : T.CROSS_ORIGIN_MSG));
+                    if (urlWhy) {
                         columns = [];
-                        $hint.html('<span class="dash-err-inline">' + escapeHtml(T.CROSS_ORIGIN_MSG) + '</span>');
+                        $hint.html('<span class="dash-err-inline">' + escapeHtml(urlWhy) + '</span>');
                         renderTypeFields();
                         return;
                     }
                     $hint.html('Reading columns&hellip;');
-                    T.fetchRows(spec)
+                    colsPending = !columns.length;
+                    renderTypeFields();
+                    T.fetchRows(spec, { wanted: function () { return seq === sniffSeq; } })
                         .then(function (res) {
-                            if (currentSource() !== src) { return; }   // source switched mid-flight
-                            columns = sniffColumns(res.rows);
+                            if (seq !== sniffSeq) { return; }   // source switched mid-flight
+                            colsPending = false;
+                            columns = columnsOf(res);
+                            colsFor = ident;
                             $hint.html(fmtNumber(res.totalRows, 0) + ' rows &middot; ' + columns.length + ' columns.');
                             renderTypeFields();
                         })
                         .catch(function (err) {
-                            if (currentSource() !== src) { return; }
-                            columns = [];
+                            if (seq !== sniffSeq) { return; }
+                            sniffFailed();
                             $hint.html('<span class="dash-err-inline">' + escapeHtml(T.errorMessage(err)) + '</span>');
                             renderTypeFields();
                         });
@@ -4187,21 +5365,31 @@
                     if ($('#teShow').val() === 'chart') { refreshChartPick(); }
                     return;
                 }
+                if (!needsColumns($('#teType').val())) { return; }   // a note, Controls
                 $('#teReportHint').html('Reading columns from <strong>' + escapeHtml(t.report) + '</strong>&hellip;');
                 // Column sniffing needs a SAMPLE, not the rowset: cap the fetch so
                 // configuring a tile on a 50k-row report doesn't drag. total_rows
                 // still reports the report's true size.
-                fetchTileData({ report: t.report, source: 'live', type: 'table', rows: 100,
-                                prompts: textToPrompts($('#tePrompts').val()) }, true)
+                colsPending = !columns.length;
+                renderTypeFields();
+                // Not under the dashboard's filter: the report's own columns are wanted, whatever the page shows just now.
+                var sample = { report: t.report, source: 'live', type: 'table', prompts: textToPrompts($('#tePrompts').val()) };
+                T.fetchRows({ source: 'live', report: sample.report, prompts: effPrompts(sample), dashParams: dashParamNames(sample), limit: 100 },
+                            { wanted: function () { return seq === sniffSeq && $('#teType').length > 0; } })
                     .then(function (entry) {
-                        columns = sniffColumns(entry.rows);
+                        if (seq !== sniffSeq) { return; }
+                        colsPending = false;
+                        columns = columnsOf(entry);
+                        colsFor = ident;
                         var total = (typeof entry.totalRows === 'number') ? entry.totalRows : entry.rows.length;
                         $('#teReportHint').html('Using <strong>' + escapeHtml(t.report) + '</strong> &middot; ' +
-                            fmtNumber(total, 0) + ' rows &middot; ' + columns.length + ' columns.');
+                            fmtNumber(total, 0) + ' rows &middot; ' + columns.length + ' columns.' +
+                            (entry.rows.length || !columns.length ? '' : ' It has no rows just now, so its number columns are not marked.'));
                         renderTypeFields();
                     })
                     .catch(function (entry) {
-                        columns = [];
+                        if (seq !== sniffSeq) { return; }
+                        sniffFailed();
                         $('#teReportHint').html('<span class="dash-err-inline">' + escapeHtml((entry && entry.error) || 'Could not read the report.') + '</span>');
                         renderTypeFields();
                     });
@@ -4213,16 +5401,27 @@
             // write through to it, unknown/extra lines are preserved, and teApply
             // reads it exactly as before.
             var promptDefs = null;
+            // (2026-12-17, dashfix2 4) promptsFor: the report whose prompt rows are on screen. They were fetched and drawn
+            // again on every re-read of the columns, and a prompt value commits on change: tabbing from one text prompt
+            // to the next re-read the columns half a second later, and the row being typed in was replaced empty, its
+            // focus gone. A report's prompts are read once; only another report reads them again.
+            // (dashfix2 15) autoLabel: the label the editor filled in itself. It follows the report until the author
+            // types one (a second pick kept the FIRST report's title), and a saved tile's empty label stays empty.
+            var promptsFor = null, autoLabel = null, reportAtOpen = isNewTile ? '' : String(t.report || '');
             function loadPromptDefs() {
                 var forReport = t.report;
+                if (promptsFor === forReport) { return; }
                 $.getJSON('manage_dashboard.php', { action: 'report_prompts', report_id: forReport })
                     .done(function (resp) {
                         if (t.report !== forReport) { return; }   // report changed mid-flight
+                        promptsFor = forReport;
                         // Label autofill: an EMPTY label at selection time takes
                         // the source report's title. Never overwrites anything
                         // the author typed.
-                        if (resp && resp.status === 'success' && resp.title && !$.trim($('#teLabel').val())) {
-                            $('#teLabel').val(String(resp.title));
+                        var labNow = $.trim($('#teLabel').val());
+                        if (resp && resp.status === 'success' && resp.title && (!labNow || labNow === autoLabel) && forReport !== reportAtOpen) {
+                            autoLabel = $.trim(String(resp.title));
+                            $('#teLabel').val(autoLabel);
                         }
                         // resp.unknown = the report's state couldn't be read (e.g.
                         // encrypted): prompt existence is UNKNOWN, keep the manual box.
@@ -4370,18 +5569,37 @@
             $ov.on('change', '#teReportSearch', function () {
                 var vRaw = $.trim($(this).val());
                 if (vRaw && vRaw !== t.report && /^[A-Za-z0-9\-_]+$/.test(vRaw)) { t.report = vRaw; sniffFromReport(); }
+                // (2026-12-17, dashfix2 17) emptied, or not an ID: the box showed that text while Apply saved the report
+                // picked before. It goes back to the report the tile reads - after a moment, so a click on a search result
+                // (which fires this change first) is not undone.
+                else if (vRaw !== String(t.report || '')) {
+                    var boxEl = this;
+                    setTimeout(function () {
+                        if (!document.contains(boxEl) || document.activeElement === boxEl) { return; }
+                        if ($.trim($(boxEl).val()) !== String(t.report || '')) { $(boxEl).val(t.report || ''); $('#teReportResults').hide(); }
+                    }, 250);
+                }
             });
-            $ov.on('change', '#teType', renderTypeFields);
+            $ov.on('change', '#teType', function () {
+                renderTypeFields();
+                // (dashfix 17) an embed reads no columns, so a tile switched to a type that needs them reads them now
+                if (needsColumns($('#teType').val()) && colsFor !== srcIdent() && srcIdent().length > 2) { sniffFromReport(); }
+            });
             // Controls: rows in and out (an empty row is simply not saved).
             $ov.on('click', '#teCtlAddField', function () {
                 $('#teCtlFields').append(ctlFieldRowHtml(null));
                 $('#teCtlFields .dash-ctl-row').last().find('.teCtlLabel').trigger('focus');
             });
+            $ov.on('input change', '.teCtlCol', ctlStyleSync);
+            $ov.on('click', '#teCtlAddAsk', function () {   // (2026-12-18, dashplus)
+                $('#teCtlAsks').append(ctlAskRowHtml(null));
+                $('#teCtlAsks .dash-ctl-trow').last().find('.teCtlALabel').trigger('focus');
+            });
             $ov.on('click', '#teCtlAddToggle', function () {
                 $('#teCtlToggles').append(ctlToggleRowHtml(null));
                 $('#teCtlToggles .dash-ctl-trow').last().find('.teCtlTLabel').trigger('focus');
             });
-            $ov.on('click', '.dash-ctl-del', function () { $(this).closest('.dash-ctl-row, .dash-ctl-trow').remove(); });
+            $ov.on('click', '.dash-ctl-del', function () { $(this).closest('.dash-ctl-row, .dash-ctl-trow').remove(); ctlStyleSync(); });
             $ov.on('change', '.teCtlRange', function () {
                 var $row = $(this).closest('.dash-ctl-row');
                 $row.find('.teCtlEx, .teCtlBlank, .teCtlList').prop('disabled', this.checked);
@@ -4390,8 +5608,19 @@
             $ov.on('change', '.teCtlList', function () {   // a list has no fold: show N stays out (2026-10-01)
                 $(this).closest('.dash-ctl-row').find('.teCtlTop').prop('disabled', this.checked);
             });
-            $ov.on('change', '#teSource', function () { columns = []; applySourceFields(); sniffFromReport(); });
+            $ov.on('change', '#teSource', function () { applySourceFields(); sniffFromReport(); });
             $ov.on('change', '#teUrl, #teJson', function () { sniffFromReport(); });
+            // (filetile)
+            $ov.on('change', '#teFile', function () {
+                var id = parseInt($(this).val(), 10) || 0, hit = (fileList || []).filter(function (x) { return x.id === id; })[0];
+                $('#teFileHint').empty();
+                fileChosen(id, hit ? hit.name : (id === T.fileIdOf(tile || {}) ? (tile.fileName || '') : ''));
+            });
+            $ov.on('click', '#teFilePick', function () { var el = $('#teFileInput')[0]; if (el) { el.value = ''; el.click(); } });
+            $ov.on('change', '#teFileInput', function () { if (this.files && this.files[0]) { uploadFile(this.files[0], false); } });
+            // (filetile3) the worksheet question's two buttons
+            $ov.on('click', '#teSheetGo', function () { var p = filePending; if (p) { uploadFile(p.file, false, { o: p.o, i: parseInt($('#teSheet').val(), 10) || 0 }); } });
+            $ov.on('click', '#teSheetNo', function () { filePending = null; fileSay(''); });
             $ov.on('change', '#teShow', function () {
                 var isChart = $(this).val() === 'chart';
                 $('#teChartNField').toggle(isChart);
@@ -4438,17 +5667,26 @@
                     if (cr.error) { alert(cr.error); return; }
                     next.strip = cr.strip;
                     next.toggles = cr.toggles;
+                    if (cr.asks.length) { next.asks = cr.asks; }   // (2026-12-18, dashplus)
                 } else {
                     var srcSel = currentSource();
+                    if (needsColumns(ty) && colsPending && srcIdent() !== origIdent) { alert('The columns are still being read. Try again in a moment.'); return; }   // (dashfix 16)
                     if (srcSel === 'url') {
                         next.source = 'url';
                         next.url = $.trim($('#teUrl').val());
                         if (!next.url) { alert('Enter the JSON URL to read.'); return; }
-                        if (!T.isSameOrigin(next.url)) { alert(T.CROSS_ORIGIN_MSG); return; }
+                        var urlNo = T.urlTileRefusal ? T.urlTileRefusal(next.url) : (T.isSameOrigin(next.url) ? '' : T.CROSS_ORIGIN_MSG);   // (2026-12-19, getwrite)
+                        if (urlNo) { alert(urlNo); return; }
                     } else if (srcSel === 'inline') {
                         next.source = 'inline';
                         next.json = $('#teJson').val();
                         try { JSON.parse(next.json); } catch (e) { alert('Rows must be valid JSON: ' + e.message); return; }
+                    } else if (srcSel === 'file') {   // (filetile)
+                        if (fileUpBusy) { alert('The file is still uploading. Try again in a moment.'); return; }
+                        if (!T.fileIdOf(t)) { alert('Pick an uploaded file first.'); return; }
+                        next.source = 'file';
+                        next.file = T.fileIdOf(t);
+                        next.fileName = String(t.fileName || '');
                     } else {
                         if (!t.report) { alert('Pick a source report first.'); return; }
                         next.report = t.report;
@@ -4461,6 +5699,18 @@
                         next.format = $('#teFormat').val();
                         next.sub = $.trim($('#teSub').val());
                         if (next.agg !== 'count' && !next.column) { alert('Pick a column for ' + next.agg + '.'); return; }
+                        // (2026-12-18, dashplus)
+                        var sCmp = $.trim($('#teCompare').val()), sTgt = $.trim($('#teTarget').val()), sSpark = $('#teSpark').val() || '';
+                        var badF = [$.trim($('#teStatFilter').val()), sCmp].filter(function (x) { return x && T.splitTopLevel(x).prefix; })[0];
+                        if (badF) { alert('A tile\'s filter cannot start with __ROW, __ALL or __SRC: ' + badF); return; }
+                        if (sCmp) { next.compare = sCmp; if ($.trim($('#teCompareLabel').val())) { next.compareLabel = $.trim($('#teCompareLabel').val()); } if ($('#teCompareLower').is(':checked')) { next.compareLower = true; } }
+                        if (sTgt) {
+                            var nTgt = parseFloat(sTgt.replace(/[$,\s]/g, ''));
+                            if (!isFinite(nTgt) || nTgt === 0) { alert('The target is a number other than 0, such as 50000000.'); return; }
+                            next.target = nTgt;
+                            if ($.trim($('#teTargetLabel').val())) { next.targetLabel = $.trim($('#teTargetLabel').val()); }
+                        }
+                        if (sSpark) { next.spark = sSpark; }
                     } else if (ty === 'chart') {
                         next.chartType = $('#teChartType').val();
                         next.groupBy = $('#teGroupBy').val() || '';
@@ -4470,6 +5720,7 @@
                         next.topN = Math.max(2, Math.min(50, parseInt($('#teTopN').val(), 10) || 10));
                         var _cs = String($('#teChartSort').val() || '');
                         if (_cs === 'value' || _cs === 'label') { next.sort = _cs; } else { delete next.sort; }
+                        if ($('#teChartFormat').val() === 'currency') { next.format = 'currency'; }   // (dashfmt)
                         if (!next.groupBy) { alert('Pick a group-by column.'); return; }
                         if (next.valueAgg !== 'count' && !next.valueColumn) { alert('Pick a value column for ' + next.valueAgg + '.'); return; }
                     } else if (ty === 'table') {
@@ -4478,6 +5729,9 @@
                         // Uniform is the default and is stored as absence (JSON.stringify drops undefined).
                         next.rowHeight = ($('#teRowHeight').val() === 'grow') ? 'grow' : undefined;
                         if (!next.columns.length) { alert('Tick at least one column.'); return; }
+                        var fmtOut = {};   // (dashfmt)
+                        next.columns.forEach(function (n) { if (colFmts[n]) { fmtOut[n] = colFmts[n]; } });
+                        if (Object.keys(fmtOut).length) { next.formats = fmtOut; }
                     } else if (ty === 'trend') {
                         next.agg = $('#teAgg').val();
                         next.column = $('#teColumn').val() || '';
@@ -4503,6 +5757,10 @@
                         }
                         delete next.source;   // an embed IS the live page
                     }
+                    // (dashfix 7) a data tile's own filter has no field here: it stays, for the source it was written for
+                    if ((ty === 'stat' || ty === 'chart' || ty === 'table') && $('#teHold').is(':checked')) { next.hold = true; }   // (dashhold)
+                    if (t.search && (ty === 'chart' || ty === 'table') && t.type !== 'embed' && srcIdent() === origIdent) { next.search = t.search; }
+                    if (ty === 'stat' && $('#teStatFilter').length) { if ($.trim($('#teStatFilter').val())) { next.search = $.trim($('#teStatFilter').val()); } else { delete next.search; } }   // (2026-12-18, dashplus) a stat has the field
                 }
                 return next;
             }
@@ -4515,6 +5773,8 @@
                 // The infobox tile|/embed| grammar sizes h in 150px rows (its own
                 // unit, unchanged); the grid's rows are 68px, so halve on the way out.
                 tl.h = Math.max(1, Math.round(clampH(tl.h) / 2));
+                // (filetile) a file is shared through this dashboard: the snippet names it, and works for whoever can open it
+                if (tl.source === 'file' && (META.short_id || V.shortId)) { tl.dash = String(META.short_id || V.shortId); }
                 var snip = T.tileToInfoboxSnippet(tl, $.trim($('#teLabel').val()));
                 $('#teSnippetText').val(snip);
                 $('#teSnippetOut').show();
@@ -4524,16 +5784,31 @@
                     navigator.clipboard.writeText(snip).then(done, fallback);
                 } else { fallback(); }
             });
+            // (2026-12-17, dashfix3) Apply on a tile nobody changed is not an edit: it brought "Leave site?", an "unsaved" Done and no
+            // kiosk cycle. The form fills in what a saved tile leaves out (a first column, empty prompts), so the tile is
+            // compared with the form as it stood at the person's first press or key in this window, before any change of
+            // theirs. No such reading (or one that differs) is a change.
+            var formAtFirstTouch = null, firstTouchSeen = false;
+            var noteFirstTouch = function () {
+                if (firstTouchSeen) { return; }
+                firstTouchSeen = true;
+                if (isNewTile || _panelTouched) { return; }   // something was entered before any press or key was seen: no reading to trust
+                var keepAlert = window.alert;
+                window.alert = function () { };   // the read can say "pick a report": not now, nobody asked
+                try { var b0 = readTileFromEditor(); formAtFirstTouch = b0 ? stableJson(b0) : null; } catch (eB) { formAtFirstTouch = null; } finally { window.alert = keepAlert; }
+            };
+            ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'beforeinput', 'paste', 'dragenter'].forEach(function (n) { $ov[0].addEventListener(n, noteFirstTouch, true); });
             $ov.on('click', '#teApply', function () {
                 var next = readTileFromEditor();
                 if (!next) { return; }
+                var sameTile = !isNewTile && formAtFirstTouch !== null && stableJson(next) === formAtFirstTouch;
                 if (isNewTile) { DASH.tiles.push(next); }
-                else {
+                else if (!sameTile) {
                     for (var i = 0; i < DASH.tiles.length; i++) {
                         if (DASH.tiles[i].id === next.id) { DASH.tiles[i] = next; break; }
                     }
                 }
-                dirty = true;
+                if (!sameTile) { dirty = true; }
                 closePanel();
                 // Only the edited/added tile re-renders - every other tile's
                 // iframe keeps its loaded state instead of reloading.
@@ -4542,7 +5817,7 @@
             });
 
             renderTypeFields();
-            if (t.report) { sniffFromReport(); }
+            if (srcIdent().length > 2) { sniffFromReport(); }
         });
     }
 
@@ -4843,13 +6118,102 @@
         openDuplicate(true);
     });
 
+    var _dashSaving = false;
+    // (2026-12-18, dashclick) Before a save: the columns each tile names against what its source sent this page.
+    // Told from the rows already here, so it costs no read; a tile whose rows have not arrived, were emptied by a
+    // filter, or come from a framed report is not judged. hidden = the report's list names it, its rows do not
+    // carry it; missing = neither does.
+    function tileWantedColumns(tile) {
+        var want = [], add = function (c) { c = String(c == null ? '' : c).trim(); if (c && c !== '#' && want.indexOf(c) === -1) { want.push(c); } };
+        if (tile.type === 'stat') { if ((tile.agg || 'count') !== 'count') { add(tile.column); } }
+        else if (tile.type === 'chart') { add(tile.groupBy); add(tile.splitBy); if ((tile.valueAgg || 'count') !== 'count') { add(tile.valueColumn); } }
+        else if (tile.type === 'table') { (Array.isArray(tile.columns) ? tile.columns : []).forEach(add); }
+        return want;
+    }
+    function dashColumnProblems() {
+        var out = [];
+        (DASH && DASH.tiles || []).forEach(function (tile) {
+            if (tile.type === 'controls') {
+                var spec = controlsSpec(tile);
+                if (!spec || spec.error) { return; }
+                var bad = [];
+                spec.fields.forEach(function (f) {
+                    if (f.range) { return; }
+                    var why = controlsEmptyWhy(f.col);
+                    if (why && dashColumnValues(String(f.col).toUpperCase()) === null) { bad.push({ col: String(f.col), hidden: why.indexOf('hidden') === 0 }); }
+                });
+                if (bad.length) { out.push({ tile: tile, cols: bad }); }
+                return;
+            }
+            if ((tile.type !== 'stat' && tile.type !== 'chart' && tile.type !== 'table') || !tileSrcKey(tile) || tileStaticReach(tile)) { return; }
+            var k = rowsSeenKey(tile), seen = _rowsSeen[k], env = _colsSeen[k];
+            if (!seen || !seen.rows.length) { return; }
+            var cols = [];
+            tileWantedColumns(tile).forEach(function (c) {
+                if (seen.rows.some(function (r) { return T.getCell(r, c) !== undefined; })) { return; }
+                cols.push({ col: c, hidden: !!(env && env.some(function (e) { return String(e).toUpperCase() === c.toUpperCase(); })) });
+            });
+            if (cols.length) { out.push({ tile: tile, cols: cols }); }
+        });
+        return out;
+    }
+    var _dashSaveUnchecked = false;   // one save only: "Save anyway" on the note below
+    function _dashCloseColumnNotes() {
+        _dashToastCards.slice().forEach(function (t) { if (t.el && t.el.querySelector('.dash-save-cols-acts')) { _dashToastClose(t); } });
+    }
+    function _dashShowColumnProblems(probs) {
+        var n = probs.length, rows = probs.slice(0, 6).map(function (p) {
+            var hid = p.cols.filter(function (c) { return c.hidden; }).map(function (c) { return c.col; });
+            var mis = p.cols.filter(function (c) { return !c.hidden; }).map(function (c) { return c.col; });
+            var say = [];
+            if (mis.length) { say.push(mis.join(', ') + (mis.length === 1 ? ' is' : ' are') + ' not in its source'); }
+            if (hid.length) { say.push(hid.join(', ') + (hid.length === 1 ? ' is' : ' are') + ' hidden in the report'); }
+            return '<li><button type="button" class="dash-save-cols-tile" data-tile="' + escapeHtml(p.tile.id) + '">' + escapeHtml($.trim(tileLabel(p.tile)) || (p.tile.type === 'controls' ? 'Filter chips' : 'Untitled tile')) + '</button>: ' + escapeHtml(say.join('; ')) + '</li>';
+        }).join('');
+        _dashCloseColumnNotes();
+        dashShowText("<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>NOT SAVED YET:</span> " +
+            (n === 1 ? 'One tile names' : n + ' tiles name') + ' a column that sends it no values, so readers will see a message in place of the data.</p>' +
+            '<ul class="dash-save-cols-list">' + rows + (n > 6 ? '<li>and ' + (n - 6) + ' more</li>' : '') + '</ul>' +
+            '<span class="dash-save-cols-acts" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">' +
+            '<button type="button" class="dash-btn dash-save-cols-force">Save anyway</button>' +
+            '<button type="button" class="dash-btn dash-save-cols-back">Go back and fix</button></span>', 600000);
+        var ae = document.activeElement, msg = $('#action_overlay .dash-save-cols-acts').last().parent().find('#undo_text')[0];
+        if (msg && (!ae || ae === document.body || ae.id === 'dashSaveBtn')) {
+            msg.setAttribute('tabindex', '-1');
+            try { msg.focus({ preventScroll: true }); } catch (eF) { msg.focus(); }
+        }
+    }
+    $(document).on('click', '.dash-save-cols-force', function (e) {
+        e.preventDefault();
+        _dashCloseColumnNotes();
+        _dashSaveUnchecked = true;
+        saveDashboard();
+    });
+    $(document).on('click', '.dash-save-cols-back', function (e) { e.preventDefault(); _dashCloseColumnNotes(); });
+    $(document).on('click', '.dash-save-cols-tile', function (e) {
+        e.preventDefault();
+        var id = $(this).attr('data-tile'), $t = $('#dashMain .dash-tile[data-tile-id="' + id + '"]');
+        _dashCloseColumnNotes();
+        if (!$t.length) { return; }
+        try { $t[0].scrollIntoView({ block: 'center' }); } catch (eS) { }
+        if (editMode) { selectTile(id); }
+    });
     function saveDashboard() {
+        if (_dashSaving) { dashShowText('The last save is still on its way. Save again when it is done.', 4000); return; }   // (dashfix 8)
+        var skipCols = _dashSaveUnchecked;   // (dashclick) read and cleared before anything can stop this save
+        _dashSaveUnchecked = false;
+        if (!skipCols && !_dashSaveForce) {
+            var colProbs = [];
+            try { colProbs = dashColumnProblems(); } catch (eC) { colProbs = []; }   // a check that fails never blocks a save
+            if (colProbs.length) { _dashShowColumnProblems(colProbs); return; }
+        }
+        _dashCloseColumnNotes();
         var forceNow = _dashSaveForce;   // one save only: read and cleared before anything can stop this one
         _dashSaveForce = false;
         var payload = {
             short_id: META.short_id || V.shortId,
             title: META.title || META.short_id || V.shortId,
-            authorized: META.authorized || V.currentUserKey,
+            authorized: META.authorized || META.owner_id || V.currentUserKey,   // (2026-12-17, dashfix2 16) emptied by another editor: the owner alone, not that editor
             tags: META.tags || [],
             tags_base: Array.isArray(META.tagsBase) ? META.tagsBase : (META.tags || []),   // what this page loaded (2026-10-09): only its own changes move
             state_data: JSON.stringify(DASH),
@@ -4857,22 +6221,43 @@
         };
         if (!IS_NEW && typeof META.version === 'string') { payload.base_updated_at = META.version; }   // the version this page holds (2026-10-16)
         if (forceNow) { payload.force = true; }
+        var sentTags = JSON.stringify(payload.tags);
+        _dashSaving = true;
         var $btn = $('#dashSaveBtn').prop('disabled', true).text('Saving…');
         $.ajax({
             url: 'manage_dashboard.php?action=save', type: 'POST', contentType: 'application/json',
             data: JSON.stringify(payload), dataType: 'json'
-        }).done(function (r) {
+        }).always(function () { _dashSaving = false; }).done(function (r) {
             $btn.prop('disabled', false).text('Save');
             if (r && r.status === 'success') {
-                dirty = false;
+                // (2026-12-17, dashfix 8) only what was sent is saved: a change made while the save was on its way is not, and
+                // was marked so, with no warning on leaving the page
+                var tagsMoved = JSON.stringify(META.tags || []) !== sentTags;
+                dirty = tagsMoved || JSON.stringify(DASH) !== payload.state_data ||
+                        (META.title || META.short_id || V.shortId) !== payload.title || (META.authorized || V.currentUserKey) !== payload.authorized;
                 IS_NEW = false;
+                if (!dirty) { setTimeout(function () { if (!dirty) { histCheck(); _histClean = histSnap(); } }, 0); }   // (dashundo) after the tags below are set
                 $btn.text('Saved ✓');
                 setTimeout(function () { $btn.text('Save'); }, 1600);
-                if (Array.isArray(r.tags)) { META.tags = r.tags.slice(); }   // the list as stored (2026-10-09): the next save starts from it
-                META.tagsBase = (META.tags || []).slice();
+                META.tagsBase = (Array.isArray(r.tags) ? r.tags : payload.tags).slice();   // the list as stored (2026-10-09): the next save starts from it
+                if (!tagsMoved) { META.tags = META.tagsBase.slice(); }
                 if (typeof r.version === 'string') { META.version = r.version; }   // the row as this save left it (2026-10-16): saving twice is never a conflict
                 if (r.tags_failed) { dashShowText("<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>WARNING:</span> " + escapeHtml(r.message || 'The layout is saved; its tags are not.') + "</p>"); }
+                else if (dirty) { dashShowText("<p id='undo_text'><span style='color: lightgreen'>SUCCESS:</span> Dashboard saved, without what you changed while it was saving. Save again to keep that too.</p>", 12000); }
                 else { dashShowText("<p id='undo_text'><span style='color: lightgreen'>SUCCESS:</span> Dashboard saved.</p>"); }
+                // (2026-12-18, dashdrill) saved all the same: the reports its tiles name that the saver cannot open
+                // (no access, or no such ID - the server does not say which). Their tiles show a refusal.
+                var closed = Array.isArray(r.reports_closed) ? r.reports_closed.map(String) : [];
+                if (closed.length) {
+                    var cl = closed.slice(0, 6).map(function (rid) {
+                        var who = DASH.tiles.filter(function (x) { return String(x.report || '').trim() === rid; }).map(function (x) { return $.trim(tileLabel(x)); }).filter(function (lb) { return lb && lb !== rid; });   // an unnamed tile is labelled by its report: no need to say it twice
+                        return '<li><b>' + escapeHtml(rid) + '</b>' + (who.length ? ' (' + escapeHtml(who.slice(0, 4).join(', ') + (who.length > 4 ? ' and ' + (who.length - 4) + ' more' : '')) + ')' : '') + '</li>';
+                    }).join('');
+                    dashShowText("<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>CHECK:</span> The dashboard is saved, but you cannot open " +
+                        (closed.length === 1 ? 'one report its tiles use' : closed.length + ' reports its tiles use') + ". Either the ID is mistyped or you have no access to it. " +
+                        "Those tiles show a refusal to you, and to every reader who cannot open the report.</p>" +
+                        '<ul class="dash-save-cols-list dash-save-closed-list">' + cl + (closed.length > 6 ? '<li>and ' + (closed.length - 6) + ' more</li>' : '') + '</ul>', 60000);
+                }
             } else {
                 dashShowText("<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>ERROR:</span> Save failed: " + escapeHtml((r && r.message) || 'unknown error') + " - your changes are NOT stored yet.</p>", 15000);
             }
@@ -5002,6 +6387,10 @@
         // A login PAGE where JSON was expected: 200 + HTML body + no parsed JSON.
         if (jqXHR.status === 200 && jqXHR.responseJSON === undefined &&
             typeof jqXHR.responseText === 'string' && /^\s*<(!doctype|html)\b/i.test(jqXHR.responseText)) {
+            // (2026-12-17, dashfix2 6) ...unless the page is one of Penumbra's own: a JSON URL tile whose address lacks
+            // &json=1 gets the report PAGE, which only a signed-in person is served. Every viewer of such a tile got
+            // "session expired" on each load and refresh; the tile's own "not JSON" error is the whole story.
+            if (/<title>\s*(?:Pre-award Explorer\b|Penumbra\b)/i.test(jqXHR.responseText.substring(0, 300000))) { return; }
             showSsoDialog();
         }
     });
@@ -5049,6 +6438,15 @@
         }
         return parseInt(DASH.refreshSeconds, 10) || 0;
     }
+    // (2026-12-24, rowsave) Somebody is typing in the report a tile frames (a note, a row in Add rows): that focus is the
+    // frame's own, and a reload would take what they typed with it. Not a frame that was only clicked: it would never refresh again.
+    function typingInFrame($tile) {
+        try {
+            var fr = $tile.find('iframe.dash-embed')[0], doc = fr && fr.contentDocument, a = doc && doc.activeElement;
+            if (!doc) { return false; }
+            return !!doc.getElementById('pnbPasteOverlay') || (document.activeElement === fr && !!a && (/^(?:INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable));
+        } catch (e) { return false; }   // another site's page
+    }
     function refreshTile($tile, tile) {
         _tileLastRefresh[tile.id] = Date.now();
         if (tile.type === 'note' || tile.type === 'controls') { return; }   // static text / chips over other tiles - nothing to refetch
@@ -5073,6 +6471,7 @@
         // queries for N same-report tiles due in the same tick.
         var key = (tile.type === 'trend') ? trendFetchKey(tile) : tileFetchKey(tile);
         var ent = dataCache[key];
+        controlsStale(tile, false);   // (dashfix2 5) the chips read again too
         // (apibatch5 #22) Its fetch is still out (the report is slower than this tile's interval): no second run. The
         // render below joins the call already out, and its answer renders when it comes.
         if (!cacheEntryPending(ent) && !(ent && ent.at && (Date.now() - ent.at) < 15000)) { delete dataCache[key]; }
@@ -5085,7 +6484,7 @@
         var dashS = parseInt(DASH.refreshSeconds, 10) || 0;
         // The countdown bar shows the DASHBOARD cadence (what inheriting tiles
         // follow); tiles with their own interval simply do their thing.
-        if (dashS >= 30) { armCountdown(dashS); }
+        if (dashS >= 30 && !_refreshPaused) { armCountdown(dashS); }   // (2026-12-17, dashfix 12) a bar only when something will refresh
         refreshTimer = setInterval(function () {
             // Re-arm the bar each dashboard cycle whether or not tiles ran -
             // the next ATTEMPT is always one interval away.
@@ -5108,7 +6507,7 @@
                 if (readable && $tile.is(':hover')) { continue; }
                 // Keyboard reader: a focused control inside the tile (or the tile
                 // itself) would be destroyed by the re-render. Same rule, any tile.
-                if ($tile.is(':focus') || $tile.find(':focus').length) { continue; }
+                if ($tile.is(':focus') || $tile.find(':focus').length || typingInFrame($tile)) { continue; }
                 refreshTile($tile, t);
             }
         }, 5000);
@@ -5159,6 +6558,7 @@
     // The pre-kiosk refresh interval, so leaving kiosk restores the author's
     // setting instead of keeping the kiosk default forever. null = kiosk never
     // overrode it.
+    var _preKioskPaused = false;   // (2026-12-17, dashfix 12) a paused refresh, set aside while the kiosk shows
     var _preKioskRefresh = null;
 
     // ── Kiosk auto-cycle ─────────────────────────────────────────────────────
@@ -5228,7 +6628,11 @@
                 sweepEmbedObservers();
                 dataCache = {};
                 _tileLastRefresh = {};
+                _tileSorts = {};   // (dashfix 19) a duplicate has the same tile ids
+                _tileMore = {};    // (tblmore)
+                LAYOUT_BAD = false;
                 DASH = normalizeGridUnits(st);
+                _histUndo = []; _histRedo = []; _histNow = null; _histClean = null;   // (dashundo) another dashboard: no step leads back to the last one
                 if (r.asks) { _asksHad[sid] = { at: Date.now(), asks: r.asks }; }
                 ASKS = r.asks || (_hopAsks && _hopAsks.asks) || {};
                 applyDefaultFilter();   // its own default, unless the address carried a filter (2026-09-30)
@@ -5288,6 +6692,10 @@
         KIOSK = true;
         document.body.className += ' dash-kiosk';
         armCursorHide();
+        // (2026-12-17, dashfix 12) A pause belongs to the person reading: the kiosk has no Resume button, and a display
+        // opened from a paused page never refreshed. It is back when the kiosk is left.
+        _preKioskPaused = _refreshPaused;
+        _refreshPaused = false;
         // An unattended screen must stay current even when the author never
         // set an interval - EXCEPT when the author chose "Never" (-1), which
         // means static everywhere, kiosk included. In-memory only.
@@ -5316,6 +6724,7 @@
         disarmCursorHide();
         $('body').removeClass('dash-kiosk');
         if (_preKioskRefresh !== null) { DASH.refreshSeconds = _preKioskRefresh; _preKioskRefresh = null; }
+        if (_preKioskPaused) { _refreshPaused = true; _preKioskPaused = false; }
         $('.dash-kiosk-exit').remove();
         $('.dash-kiosk-hint').remove();
         $(document).off('.dashKioskFs');
@@ -5418,7 +6827,12 @@
         if (dirty && !confirm('You have unsaved changes. Leave edit mode anyway? (They stay until you reload.)')) { return; }
         setEditMode(false);
     });
+    $(document).on('click', '.dash-reload', function () { window.location.reload(); });
+    $(document).on('click', '#dashBadHistory', function () { openDashHistory(); });
     $(document).on('click', '#dashRefreshBtn', function () {
+        if (LAYOUT_BAD) { window.location.reload(); return; }   // (dashfix 9) the layout itself is what is missing
+        _ctlCountRows = Object.create(null);   // fresh rows: fresh chip counts (2026-10-01)
+        DASH.tiles.forEach(function (tl) { controlsStale(tl, true); });   // (dashfix2 5) ...and fresh chip values
         renderDash(true);
         scheduleAutoRefresh();   // manual refresh restarts the interval AND the countdown bar
     });
@@ -5440,19 +6854,34 @@
             if (chartInstances[gone.id]) { try { chartInstances[gone.id].destroy(); } catch (e) {} delete chartInstances[gone.id]; }
             sweepTileObserver(gone.id);
             delete _tileLastRefresh[gone.id];
+            // (2026-12-17, dashfix2 19) focus goes to the tile that took its place (it fell to the top of the page)
+            var $nextTile = $tileEl.next('.dash-tile').length ? $tileEl.next('.dash-tile') : $tileEl.prev('.dash-tile');
+            var hadFocus = $.contains($tileEl[0], document.activeElement) || document.activeElement === $tileEl[0];
             DASH.tiles.splice(idx, 1);
             $tileEl.remove();
             if (!DASH.tiles.length) { renderDash(); }   // back to the empty-state card
+            else if (hadFocus && $nextTile.length) { var $nb = $nextTile.find('.dash-tt-btn[data-act="remove"]'); ($nb.length ? $nb : $nextTile).trigger('focus'); }
+            dashAnnounce('Tile removed. ' + DASH.tiles.length + (DASH.tiles.length === 1 ? ' tile left.' : ' tiles left.'));
         } else if (act === 'left' && idx > 0) {
             var a = DASH.tiles[idx - 1]; DASH.tiles[idx - 1] = DASH.tiles[idx]; DASH.tiles[idx] = a;
             // Moving a node reloads ITS iframe (unavoidable - the browser
             // reloads relocated frames); the neighbor and everyone else stay.
+            // (2026-12-17, dashfix2 19) a node that is moved loses focus: the button (or the tile) takes it back, and the
+            // new place is said. A second step by keyboard meant tabbing back from the top of the page.
+            var fromL = document.activeElement;
             $tileEl.insertBefore($tileEl.prev('.dash-tile'));
+            if (fromL && ($.contains($tileEl[0], fromL) || fromL === $tileEl[0])) { try { fromL.focus(); } catch (eF1) {} }
+            dashAnnounce('Tile moved to position ' + idx + ' of ' + DASH.tiles.length);
         } else if (act === 'right' && idx < DASH.tiles.length - 1) {
             var b = DASH.tiles[idx + 1]; DASH.tiles[idx + 1] = DASH.tiles[idx]; DASH.tiles[idx] = b;
+            var fromR = document.activeElement;
             $tileEl.insertAfter($tileEl.next('.dash-tile'));
+            if (fromR && ($.contains($tileEl[0], fromR) || fromR === $tileEl[0])) { try { fromR.focus(); } catch (eF2) {} }
+            dashAnnounce('Tile moved to position ' + (idx + 2) + ' of ' + DASH.tiles.length);
         } else if (act === 'edit') {
             openTileEditor(DASH.tiles[idx], false); return;
+        } else if (act === 'refile') {   // (filetile3)
+            openFileReplace(DASH.tiles[idx]); return;
         } else if (act === 'dupe') {
             var copy = JSON.parse(JSON.stringify(DASH.tiles[idx]));
             copy.id = uid();
@@ -5481,8 +6910,18 @@
             } catch (e) { }
         }
         if (!V.shortId) { renderHome(); return; }
+        // (2026-12-17, dashfix 9, 18) a wall display whose page came up in a bad moment asks again by itself
+        if (kioskLink && (V.loadFailed || LAYOUT_BAD)) {
+            setTimeout(function () { window.location.href = dashPageUrl(V.shortId, true); }, 60000);
+        }
         if (!V.found) {
             renderHead();
+            // (dashfix 18) the database did not answer: that is not "no such dashboard", and no reason to make one
+            if (V.loadFailed) {
+                $('#dashMain').html('<div class="dash-tile-err" id="dashLoadFailed">This dashboard could not be loaded: the database did not answer. Nothing is lost. Wait a moment and try again.' +
+                    '<div style="margin-top:10px;"><button type="button" class="dash-btn dash-btn-primary dash-reload">Try again</button></div></div>');
+                return;
+            }
             $('#dashMain').html('<div class="dash-tile-err">No dashboard named &ldquo;' + escapeHtml(V.shortId) + '&rdquo; exists' +
                 (V.canCreate ? ' &mdash; <a href="dashboard.php">create it from the dashboards home</a>.' : '.') + '</div>');
             return;

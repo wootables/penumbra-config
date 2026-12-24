@@ -30,6 +30,7 @@
 # =============================================================================
 import base64, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request, zlib
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -221,14 +222,14 @@ def mutate(texts, name):
         t[which] = t[which].replace(old, new)
     return t
 
-stage = tempfile.mkdtemp(prefix='pnb_lo_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_lo_'))
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in CSS: shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 for f in ('harness.html', 'driver.js'): shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -254,7 +255,7 @@ def run_page(scn, extra, inject=None):
         call('Page.enable')
         if inject is not None:
             call('Page.addScriptToEvaluateOnNewDocument', {'source': 'window.__INJECT = ' + json.dumps(inject) + ';'})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?scn=%s%s' % (hp, scn, extra)})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?scn=%s%s' % (hp, scn, extra))
         t0 = time.time()
         held = scn in HELD   # (2026-12-20, suitefix) a ?state= link waits for the reader's own Run it (linkhold)
         while time.time() - t0 < 240:
@@ -351,9 +352,4 @@ try:
                 if red: print('NOTE: the fix is not in this build: %d of its checks are red as on the build before it' % len(red))
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)

@@ -20,6 +20,7 @@
 #       noaudit    the DATA_PURGE row loses its "refused" list
 #       noerrors   a refusal is not listed in errors[]
 #       noentry    a refusal is not named on the per-report entry
+#       notx       (2026-12-23, fsweep) a refused statement does not take the report's erased notes back
 # Writes summary.txt. ONE run at a time (the run ends in `exit 1` on a failure).
 # From a UNC path run it as a scriptblock with `$here = $PSScriptRoot` replaced.
 # =============================================================================
@@ -37,6 +38,7 @@ $mutants = @{
   'noaudit'  = @('if ($refused) { $audit[''refused''] = $refused; }', '/* mutant: refusals not audited */')
   'noerrors' = @('foreach ($refused as $why) { $errors[] = ''Report '' . $shortId . '' ('' . $rid . ''): '' . $why; }', '/* mutant: refusals not listed */')
   'noentry'  = @('$entry[''error''] = implode(''; '', $refused);', '/* mutant: refusal not on the entry */')
+  'notx'     = @('if ($oracleConn->inTransaction()) $oracleConn->rollBack();', '/* mutant: nothing taken back */')
 }
 $txt = [IO.File]::ReadAllText($src)
 if ($Mutant) {
@@ -50,6 +52,9 @@ if ($Mutant) {
 $appDir = Join-Path $here 'app'
 if (-not (Test-Path -LiteralPath $appDir)) { New-Item -ItemType Directory -Path $appDir | Out-Null }
 [IO.File]::WriteAllText((Join-Path $appDir 'purge_report_data.php'), $txt, (New-Object System.Text.UTF8Encoding($false)))
+# (2026-12-23, fsweep) the file it asks for beside it: what marks the journal's files that stay
+$clear = Join-Path $App 'penumbra_files_clear.php'
+if (Test-Path -LiteralPath $clear) { Copy-Item -LiteralPath $clear -Destination $appDir -Force }
 
 # Through cmd so php.exe's stderr (the workstation build's missing-extension warnings)
 # never reaches PowerShell: under $ErrorActionPreference = 'Stop' a native stderr line

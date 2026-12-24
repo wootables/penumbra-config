@@ -2,7 +2,8 @@
 # The Activity filter's SQL and wording are checked by ..\anactivity (section B2); here: the chip that survives
 # "Fetch older" and a filter change, the KPI card whose rows the filter keeps out, and "Show them".
 #   py -3 run.py [--app <app dir>] [--mutants]      (no --app: live)
-import html, json, os, re, shutil, subprocess, sys, tempfile
+import html, json, os, re, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 sys.stdout.reconfigure(errors='replace')
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 APP = sys.argv[sys.argv.index('--app') + 1] if '--app' in sys.argv else LIVE
@@ -56,13 +57,13 @@ PAGES = [
   ('f', ['all', 'sched', 'change'], 'change', False, "R.arrive = pressed(); R.left = sessionStorage.getItem('pnbFeedFam'); kpiGo({ dataset: { go: 'feed:change' } }); R.chip = pressed(); R.sent = SENT.length;"),
   ('d', ['all'], 'change', True, "R.arrive = pressed(); q('#feedShowHidden').click(); R.sent = SENT; R.fam = String(feedFam);")]
 edge = next(p for p in (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(p))
-st = tempfile.mkdtemp(prefix='pnb_actf_')
+st = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_actf_'))
 # one window walks the pages, so sessionStorage is carried as it is for a reader
 shell = '<!doctype html><meta charset="utf-8"><pre id="ALL"></pre><iframe id="f"></iframe><script>var N = %s, OUT = {}, f = document.getElementById("f"); (function go(i) { if (i === N.length) { document.getElementById("ALL").textContent = JSON.stringify(OUT); return; } f.onload = function () { OUT[N[i]] = f.contentDocument.getElementById("OUT").textContent; go(i + 1); }; f.src = N[i] + ".html"; })(0);</script>' % json.dumps([p[0] for p in PAGES])
 open(os.path.join(st, 'shell.html'), 'w', encoding='utf-8').write(shell)
 for n, chips, preset, empty, steps in PAGES: open(os.path.join(st, n + '.html'), 'w', encoding='utf-8').write(page(chips, preset, empty, steps))
 o = subprocess.run([edge, '--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', '--allow-file-access-from-files', '--user-data-dir=' + os.path.join(st, 'prof'), '--virtual-time-budget=8000', '--dump-dom', 'file:///' + os.path.join(st, 'shell.html').replace('\\', '/')], capture_output=True, timeout=120).stdout.decode('utf-8', 'replace')
-shutil.rmtree(st, ignore_errors=True)
+pnbserve.end(st)
 m = re.search(r'<pre id="ALL">(.*?)</pre>', o, re.S); raw = json.loads(html.unescape(m.group(1))) if m and m.group(1) else {}
 D = {k: (json.loads(v) if v else {}) for k, v in raw.items()}
 a, b, c, d, e, f = (D.get(k, {}) for k in 'abcdef'); bad = 0

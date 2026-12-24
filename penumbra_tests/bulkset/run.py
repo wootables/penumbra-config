@@ -33,6 +33,7 @@
 # =============================================================================
 import html, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 
@@ -400,8 +401,7 @@ def free_port():
 class Edge:
     def __init__(self, stage):
         self.hp, self.dp = free_port(), free_port()
-        self.srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(self.hp), '--bind', '127.0.0.1', '--directory', stage],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.srv = pnbserve.start(self.hp, stage)
         self.edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
                                       '--disable-sync', '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1400,900',
                                       '--remote-debugging-port=%d' % self.dp, '--remote-allow-origins=*', 'about:blank'],
@@ -437,18 +437,6 @@ class Edge:
             time.sleep(0.1)
         r = self.cmd('Runtime.evaluate', {'expression': 'window.__run()', 'awaitPromise': True, 'returnByValue': True})
         return r.get('result', {}).get('result', {}).get('value') or [{'id': 'Z no result', 'ok': False, 'info': json.dumps(r)[:400]}]
-    def close(self):
-        # asked to close: a killed Edge leaves its helpers for a moment, and they hold files in the stage folder
-        for f in (lambda: self.cmd('Browser.close'), lambda: self.edge.wait(15), self.ws.close, self.edge.kill, self.srv.kill, lambda: self.srv.wait(5)):
-            try: f()
-            except Exception: pass
-
-def clear(folder):
-    for _ in range(50):
-        shutil.rmtree(folder, ignore_errors=True)
-        if not os.path.isdir(folder): return
-        time.sleep(0.1)
-    print('left behind: ' + folder)
 
 def stage_page(stage, name, module_src, twin='twins.js'):
     open(os.path.join(stage, name + '_bulkset.js'), 'wb').write(module_src.encode('utf-8'))
@@ -477,7 +465,7 @@ def php_half():
     return out
 
 def main():
-    stage = tempfile.mkdtemp(prefix='pnb_bulkset_')
+    stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_bulkset_'))
     shutil.copy(os.path.join(LIVE, 'js', 'jquery-3.7.1.min.js'), os.path.join(stage, 'jquery.js'))
     shutil.copy(os.path.join(LIVE, 'js', 'jquery-ui.min.js'), os.path.join(stage, 'jquery-ui.js'))
     shutil.copy(os.path.join(LIVE, 'css', 'jquery-ui.css'), os.path.join(stage, 'jquery-ui.css'))
@@ -527,9 +515,7 @@ def main():
             print('RESULT: %s' % ('GREEN' if f == 0 else 'RED'))
             rc = 0 if f == 0 else 1
     finally:
-        edge.close()
-        if not keep: clear(stage)
-        else: print('kept ' + stage)
+        pnbserve.end(stage, edge.srv, keep=keep)
     sys.exit(rc)
 
 main()

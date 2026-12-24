@@ -15,14 +15,14 @@
 #   py -3 -I run.py --mutants [--app <dir>]             each mutant must turn exactly its checks red
 # Prints one line per check and RESULT: GREEN / RED. Stages into a pnb_psw_* folder under %TEMP% and removes it.
 # =============================================================================
-import json, os, shutil, subprocess, sys, tempfile, uuid
+import json, os, subprocess, sys, tempfile, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.join(os.path.dirname(HERE), '_lib')
 if not os.path.isdir(LIB):
     LIB = '//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/penumbra_tests/_lib'
 sys.path.insert(0, LIB)
-import pnblift
+import pnblift, pnbserve
 
 LIVE = '//oitras.oit.ncsu.edu/c$/inetpub/wwwroot/sponsor_migration/penumbra'
 PHP = '//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/php.exe'
@@ -251,7 +251,7 @@ def run_once(app, main, css, runner, keep=False):
     res = {}
     for r in source_checks(app, main, css, runner):
         res[r['id']] = (r['pass'], r['detail'])
-    tmp = os.path.join(tempfile.gettempdir(), 'pnb_psw_' + uuid.uuid4().hex[:8])
+    tmp = pnbserve.watch(os.path.join(tempfile.gettempdir(), 'pnb_psw_' + uuid.uuid4().hex[:8]))
     os.makedirs(tmp)
     try:
         # ---- browser half ----
@@ -319,8 +319,7 @@ def run_once(app, main, css, runner, keep=False):
             res['P1'] = (False, 'one engine gave no results')
             res['P2'] = (False, 'one engine gave no results')
     finally:
-        if not keep:
-            shutil.rmtree(tmp, ignore_errors=True)
+        pnbserve.end(tmp, keep=keep)
     return res
 
 

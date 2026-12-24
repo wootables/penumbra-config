@@ -14,6 +14,7 @@
 #   after:  load 1.3 s, search 0.2 s, clear 0.16 s, sort 0.4 s; + one format() rule:  2.2 s / 1.6 s
 import json, os, subprocess, sys, time, shutil, socket, urllib.request, tempfile
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -63,7 +64,7 @@ def patch_main(src_path, out_path):
     p = p.replace(hl, hl + b'        window.__HP_HIDES = (window.__HP_HIDES || 0) + 1; window.__HP_HIDE_T = performance.now();\r\n')
     open(out_path, 'wb').write(p)
 
-WWW = tempfile.mkdtemp(prefix='pnb_hc_bench_')
+WWW = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_hc_bench_'))
 for f in LIBS:
     shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(WWW, f))
 shutil.copyfile(os.path.join(APP, 'css', 'main.css'), os.path.join(WWW, 'main.css'))
@@ -75,9 +76,8 @@ def free_port():
 
 http_port = free_port()
 dbg_port = free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(http_port), '--bind', '127.0.0.1', '--directory', WWW],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-prof = tempfile.mkdtemp(prefix='pnbedge_hc_')
+srv = pnbserve.start(http_port, WWW)
+prof = os.path.join(WWW, 'p')
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
                          '--no-default-browser-check', '--disable-sync', '--disable-extensions',
                          '--user-data-dir=' + prof, '--window-size=1500,900',
@@ -297,10 +297,4 @@ try:
 finally:
     with open(os.path.join(tempfile.gettempdir(), 'pnb_hc_bench_%s.json' % label), 'w') as f:
         json.dump(out, f, indent=1)
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(prof, ignore_errors=True)
-    shutil.rmtree(WWW, ignore_errors=True)
+    pnbserve.end(WWW, srv)

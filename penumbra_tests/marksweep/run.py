@@ -20,6 +20,7 @@
 # =============================================================================
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -413,7 +414,7 @@ SCN_OF = [('V-stale', 'V-stale'), ('V-reader', 'V-reader'), ('V-noadm', 'V-noadm
 def scn_of(check): return [s for p, s in SCN_OF if check.startswith(p)][0]
 
 # ---- the stage, its server and the browser --------------------------------------------------------------------------------
-stage = tempfile.mkdtemp(prefix='pnb_mks_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_mks_'))
 def put(name, s): open(os.path.join(stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape') if isinstance(s, str) else s)
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
@@ -434,7 +435,7 @@ hp, dp = free_port(), free_port()
 srv = edge = None
 def start():
     global srv, edge
-    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    srv = pnbserve.start(hp, stage)
     edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
                              '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1500,900', '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -472,7 +473,7 @@ class Tab:
             time.sleep(0.05)
         return False
     def go(self, what, cfg, qs):
-        self.call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s.html?scn=x&pv=%s&id=lrfix%s' % (hp, what, cfg or 'none', qs)})
+        pnbserve.open_page(self.call, 'http://127.0.0.1:%d/%s.html?scn=x&pv=%s&id=lrfix%s' % (hp, what, cfg or 'none', qs))
         if not self.wait('document.readyState === "complete" && !!window.MS && location.pathname.indexOf(%s) >= 0' % json.dumps(what + '.html')): raise RuntimeError('the page did not load')
     def mouse(self, typ, x, y, button='none', clicks=0): self.call('Input.dispatchMouseEvent', {'type': typ, 'x': x, 'y': y, 'button': button, 'clickCount': clicks})
     def move(self, x, y): self.mouse('mouseMoved', x, y)
@@ -543,9 +544,5 @@ try:
         else: rc = 0 if res and not failed else 1
     print('RESULT: %s' % ('GREEN' if rc == 0 else 'RED'))
 finally:
-    for p in (edge, srv):
-        try: p.kill()
-        except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)
 sys.exit(rc)

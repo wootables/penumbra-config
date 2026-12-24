@@ -81,8 +81,8 @@
  "limit25": {
   "edits": [
    [
-    "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) {   // (2026-12-21, jfbig) over 25 MB goes in pieces",
-    "if (f.size > JOURNAL_ATTACH_MAX_BYTES) {"
+    "if (+file.size > JOURNAL_ATTACH_BIG_MAX_BYTES) return 'is too large",
+    "if (+file.size > JOURNAL_ATTACH_MAX_BYTES) return 'is too large"
    ]
   ],
   "must": [
@@ -95,12 +95,8 @@
  "nolimit": {
   "edits": [
    [
-    "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) {   // (2026-12-21, jfbig) over 25 MB goes in pieces",
-    "if (false) {"
-   ],
-   [
-    "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) {   // (2026-12-18, attsweep #18) checked before the input is replaced",
-    "if (false) {"
+    "if (+file.size > JOURNAL_ATTACH_BIG_MAX_BYTES) return 'is too large",
+    "if (false) return 'is too large"
    ]
   ],
   "must": [

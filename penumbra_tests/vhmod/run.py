@@ -2,6 +2,7 @@
 # and main.css in headless Edge, with fake endpoints. Nothing reaches the server.
 #   py -3 run.py [--app <app dir>] [--mutants] [--shot]      (no --app: live)
 import os, re, sys, json, subprocess, tempfile, shutil, html
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = LIVE = sys.argv[sys.argv.index('--app') + 1] if '--app' in sys.argv else r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 SHOT = '--shot' in sys.argv
 sys.stdout.reconfigure(errors='replace')   # a red line may hold a sign the console has no letter for
@@ -46,7 +47,7 @@ if '--mutants' in sys.argv:
         reds = [x for x in o.splitlines() if x.startswith(('FAIL', 'NO OUTPUT'))]; hit = any(m[3].lower() in x.lower() for x in reds); bad += not hit
         print('ok  ' if hit else 'FAIL', 'mutant', name, '->', len(reds), 'red', '' if hit else (reds[:3] or o[-600:]))
     print('RESULT: ' + ('RED' if bad else 'GREEN')); sys.exit(1 if bad else 0)
-st = tempfile.mkdtemp(prefix='pnb_vhmod_')
+st = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_vhmod_'))
 for d in ('js', 'css'): os.makedirs(os.path.join(st, d))
 for f in ('js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_a11y.js', 'css/main.css', 'css/density.css'): shutil.copy(os.path.join(LIVE, f), os.path.join(st, f))
 open(os.path.join(st, MOD), 'w', encoding='utf-8', newline='\n').write(src(MOD))
@@ -223,5 +224,5 @@ else:
     for n, c in W: t += '\n' + ('ok   ' if c else 'FAIL ') + n
     bad = t.count('FAIL') + ('END' not in t)
     print(t); print(t.count('ok   '), 'ok', bad, 'fail'); print('RESULT: ' + ('RED' if bad else 'GREEN'))
-shutil.rmtree(st, ignore_errors=True)
+pnbserve.end(st)
 sys.exit(0 if SHOT or not bad else 1)

@@ -20,6 +20,7 @@
 # Stages into %TEMP%; writes nothing to the webroot. Needs Python 3 and Edge.
 # =============================================================================
 import html as htmllib, json, os, re, shutil, subprocess, sys, tempfile, time
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 
@@ -100,7 +101,7 @@ window.addEventListener('load', function () {
 
 
 def stage(app):
-    d = tempfile.mkdtemp(prefix='pnbhdrart_')
+    d = pnbserve.watch(tempfile.mkdtemp(prefix='pnbhdrart_'))
     os.makedirs(os.path.join(d, 'css'))
     for f in ('css/main.css', 'css/density.css', 'themes_config.php'):
         src = os.path.join(app, f) if app and os.path.isfile(os.path.join(app, f)) else os.path.join(LIVE, f)
@@ -127,7 +128,7 @@ def run_page(d, w):
                 time.sleep(0.5)
                 if b'</html>' in open(dom, 'rb').read()[-400:]:
                     break
-        subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pnbserve.end(prof)
         m = re.search(r'<pre id="out">(.*?)</pre>', open(dom, encoding='utf-8', errors='replace').read(), flags=re.S)
         if m:
             o = json.loads(htmllib.unescape(m.group(1)))
@@ -255,14 +256,7 @@ def main():
                 print('%-4s mutant %-12s red: %s%s' % ('ok' if ok else 'FAIL', name, ' '.join(red) or 'none', '' if ok else '   wanted: ' + ' '.join(want)))
             print('\n%d mutants, %d wrong' % (len(MUTANTS), fails))
     finally:
-        if '--keep' in args:
-            print('kept', d)
-        else:
-            for _ in range(6):
-                shutil.rmtree(d, ignore_errors=True)
-                if not os.path.exists(d):
-                    break
-                time.sleep(0.5)
+        pnbserve.end(d, keep='--keep' in args)
     sys.exit(1 if fails else 0)
 
 

@@ -123,6 +123,10 @@ function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, 'AS C FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND NVL(IS_PRIVATE, 0) <> 0') !== false) return array(array('C' => isset($GLOBALS['PRIVCNT']) ? $GLOBALS['PRIVCNT'] : 0));
     if (strpos($sql, 'SELECT DISTINCT LOWER(CREATED_BY) AS CREATOR') !== false) return array();
     if (strpos($sql, 'SELECT ROW_SNAPSHOT FROM PENUMBRA_JOURNAL') !== false) return array();
+    // (2026-12-23, fsweep) how many notes of the thread are private (journalNoteThreadPrivate)
+    if (strpos($sql, 'SELECT COUNT(*) AS N FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND NVL(IS_PRIVATE, 0) <> 0 AND (ID = :root') === 0) {
+        $c = 0; foreach (thread6($binds[':root']) as $r) if ((int)$r['IS_PRIVATE'] !== 0) $c++; return array(array('N' => $c));
+    }
     if (preg_match('/AND \(ID = :root( OR PARENT_ID = :root2)?\)/', $sql)) return thread6($binds[':root']);
     if (strpos($sql, 'WHERE PARENT_ID = :nid AND REPORT_ID = :rid ORDER BY ID') !== false) { $o = array(); foreach ($N as $r) if ((string)$r['PARENT_ID'] === (string)$binds[':nid']) $o[] = $r; return $o; }
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL WHERE ID = :nid') !== false) { $r = by_id6($binds[':nid']); return $r ? array($r) : array(); }
@@ -249,7 +253,9 @@ foreach (array('journalNoteVisibleTo', 'journalTagNotesVisible', 'journalTargetC
                'journalReadKeyStale', 'journalIsMissingColumnError', 'journalReportJournalEnabled', 'journalSanitizeToggleKey', 'journalFitSnapshot', 'journalChartSnapshot', 'journalOffSince',
                // (2026-11-30, grantfix6 #20) the mention-mail budget the add / edit blocks ask before they mail; no
                // penumbraSessionStart here, so every mail is allowed (the helper's own no-session branch)
-               'journalMentionMailBudget', 'journalMentionMailTake', 'journalNoteCap') as $fn) fx_lift($mj, $fn);   // (notecap 2026-12-18)
+               'journalMentionMailBudget', 'journalMentionMailTake', 'journalNoteCap',   // (notecap 2026-12-18)
+               // (2026-12-23, fsweep) the delete and the edit ask whether any note of the thread is private
+               'journalNoteThreadPrivate') as $fn) fx_lift($mj, $fn);
 if (!defined('JOURNAL_MENTION_MAILS_PER_HOUR')) define('JOURNAL_MENTION_MAILS_PER_HOUR', 60);
 
 $run = function ($action, $user, $admin, $body, $setup = array()) use ($mj) {

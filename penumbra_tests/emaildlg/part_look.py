@@ -3,7 +3,6 @@ email reads too), and the highlighted row of a suggestion list, measured in head
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 
@@ -67,7 +66,7 @@ PAGE_JS = r'''
 def run(app, m):
     """[(name, ok, info)] for the app folder; m (main.js) is not used"""
     rows = []
-    work = tempfile.mkdtemp(prefix='pnb_emaildlg_look_')
+    work = runjs.pnbserve.watch(tempfile.mkdtemp(prefix='pnb_emaildlg_look_'))
     try:
         pp = os.path.join(work, 't.php')
         with open(pp, 'w', encoding='utf-8') as f:
@@ -101,4 +100,4 @@ def run(app, m):
         rows.append(('suggestion list: the highlighted row at 4.5:1 or more on every theme (%d)' % len(got), len(got) == len(show) and len(got) > 10 and not low, low or len(got)))
         return rows
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        runjs.pnbserve.end(work)       # its browser is gone, and the folder

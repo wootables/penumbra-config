@@ -17,15 +17,16 @@ COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'manage_journal.php')
 M = [
     # on or off; when the words are looked for inside
     ('t-on-ignores-off', PJ, "function flTextOn() { return !!(_filesInfo && _filesInfo.text && _filesInfo.text.on); }", "function flTextOn() { return !!(_filesInfo && _filesInfo.text); }"),
-    ('t-will-one-letter', PJ, r"""q.replace(/["\s]/g, '').length >= 2 &&""", r"""q.replace(/["\s]/g, '').length >= 1 &&"""),
-    ('t-will-quotes-count', PJ, r"""q.replace(/["\s]/g, '').length >= 2 &&""", r"""q.replace(/\s/g, '').length >= 2 &&"""),
+    # (2026-12-23, fsweep) one letter is a word of its own now: asked too; quotes alone are not
+    ('t-will-one-letter', PJ, "flTextOn() && flTerms(q).terms.length > 0 &&", "flTextOn() && flTerms(q).terms.join('').length > 1 &&"),
+    ('t-will-quotes-count', PJ, "flTextOn() && flTerms(q).terms.length > 0 &&", "flTextOn() && String(q || '').trim() !== '' &&"),
     ('t-will-no-stored-file', PJ, " && flRows().some(function (r) { return +r.n.ATTACH_FILE_ID > 0; });", ";"),
     ('t-placeholder-same', PJ, "var ph = flTextOn() ? 'Filter by name, type, note, person, row or words inside\\u2026' :", "var ph = false ? 'Filter by name, type, note, person, row or words inside\\u2026' :"),
     # the filter
     ('t-for-any-words', PJ, "return (t && !t.err && t.q === String(_fl.q || '').trim()) ? t : null; }", "return (t && !t.err) ? t : null; }"),
-    ('t-hit-any-term', PJ, "            for (i = 0; i < tx.terms.length; i++) { if (h.t.indexOf(i) < 0 && hay.indexOf(tx.terms[i]) < 0) return false; }", ""),
+    ('t-hit-any-term', PJ, "            return !!h && txHas.every(function (f, i) { return h.t.indexOf(i) >= 0 || f(hay); });", "            return !!h;"),
     ('t-fold-accents', PJ, "        try { s = s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); } catch (e) { /* an old browser: as it is */ }\n", ""),
-    ('t-filter-quotes', PJ, r"""var words = flFold(q).replace(/"/g, ' ').trim().split(/\s+/)""", r"""var words = flFold(q).split(/\s+/)"""),
+    ('t-filter-quotes', PJ, r"""re = /"([^"]*)"?|([^\s"]+)/g;""", r"""re = /"([^"]*)"(?!)|(\S+)/g;"""),
     # files_search
     ('t-search-get', PJ, "        $.ajax({ url: API, method: 'POST', contentType: 'application/json', dataType: 'json',   // POST: the words stay out of the web server's log",
                          "        $.ajax({ url: API, method: 'GET', contentType: 'application/json', dataType: 'json',   // POST: the words stay out of the web server's log"),
@@ -41,14 +42,14 @@ M = [
     ('t-need-ignores-error', PJ, "&& !(_fl.tx && _fl.tx.q === q && !_fl.tx.err && !_fl.tx.stale); }", "&& !(_fl.tx && _fl.tx.q === q && !_fl.tx.stale); }"),
     ('t-looking-not-set', PJ, "                _fl.tq = flTextNeed(v) ? String(v).trim() : '';   // (jftext) an empty list says it is looking (the words are looked for once the typing rests)\n", ""),
     ('t-said-too-soon', PJ, "                if (!flTextNeed(v)) flSay(String(v).trim() ?", "                if (true) flSay(String(v).trim() ?"),
-    ('t-said-no-reason', PJ, "        flSay(n + ' file' + (n === 1 ? '' : 's') + ' match.' + ((t && t.q === q && t.err) ? ' ' + t.err : ''));", "        flSay(n + ' file' + (n === 1 ? '' : 's') + ' match.');"),
+    ('t-said-no-reason', PJ, "        flSay(flMatches(n) + ((t && t.q === q && t.err) ? ' ' + t.err : ''));", "        flSay(flMatches(n));"),
     ('t-fail-not-drawn', PJ, "                flPaintList();   // the files whose names match, the reason above them", "                flTextLine();"),
     ('t-no-need-not-drawn', PJ, "            if (was) flPaintList(); else flTextLine();   // a list that said it was looking shows what it has", "            flTextLine();"),
     ('t-start-not-drawn', PJ, "        if (was !== q) flPaintList(); else flTextLine();   // an empty list says it is looking, not that nothing matches", "        flTextLine();"),
     # the line under the filter; the line inside a file
-    ('t-line-unescaped', PJ, "            else if (_fl.tx && _fl.tx.q === q && _fl.tx.err) out.push(esc(_fl.tx.err));", "            else if (_fl.tx && _fl.tx.q === q && _fl.tx.err) out.push(_fl.tx.err);"),
+    ('t-line-unescaped', PJ, "            else if (_fl.tx && _fl.tx.q === q && _fl.tx.err) out.push(esc(_fl.tx.err) + flAgain('search', 'Search again'));", "            else if (_fl.tx && _fl.tx.q === q && _fl.tx.err) out.push(_fl.tx.err + flAgain('search', 'Search again'));"),
     ('t-line-no-locked', PJ, "                if (c.l) no.push(c.l + ' locked with a password');\n", ""),
-    ('t-line-no-more', PJ, "                if (tx && tx.more) out.push(", "                if (false) out.push("),
+    ('t-line-no-more', PJ, "                if (tx && tx.more) {   // (2026-12-23, fsweep)", "                if (false) {   // (2026-12-23, fsweep)"),
     ('t-line-no-long', PJ, "                if (c.c) out.push(", "                if (false) out.push("),
     ('t-inside-unescaped', PJ, "            return (p && p[1]) ? '<mark class=\"jf-hit\">' + esc(p[0]) + '</mark>' : esc(p ? p[0] : '');",
                                "            return (p && p[1]) ? '<mark class=\"jf-hit\">' + esc(p[0]) + '</mark>' : (p ? p[0] : '');"),
@@ -70,7 +71,7 @@ M = [
     ('t-tab-not-read', PJ, "        flTextRead();   // (2026-12-19, jftext) the words of the files listed that were not read yet\n", ""),
 ]
 def judge(d):
-    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'client_doc.py'), '--app', d, '--tests', 'client_text_tests.js'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'client_doc.py'), '--app', d, '--tests', 'client_text_tests.js'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1700)
     t = re.search(r'TOTAL pass=(\d+) fail=(\d+)', r.stdout)
     return t, [l.split()[1] for l in r.stdout.splitlines() if l.startswith('FAIL')], r.stdout
 def copy_app():

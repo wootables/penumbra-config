@@ -96,6 +96,21 @@
         // the table views
         var dt = card().querySelectorAll('details.pnb-fh-table');
         ok('C-tables', dt.length === 2 && dt[0].querySelectorAll('tbody tr').length === N1 && dt[1].querySelectorAll('tbody tr').length === 6 && !dt[0].open, dt.length);
+        // (fsweep) the small tables' headings are quiet: not the report table's bar, in no theme - which a table elsewhere keeps
+        dt[0].open = true;
+        var th = dt[0].querySelector('thead th'), cls = document.body.className, bad = [], barred = 0;
+        var other = document.createElement('table'); other.innerHTML = '<thead><tr><th>A</th></tr></thead>'; document.body.appendChild(other);
+        [''].concat(THEMES).forEach(function (t) {
+            document.body.className = cls + ' ' + t;
+            var s1 = getComputedStyle(th), muted, probe = document.createElement('span');
+            probe.style.color = 'var(--text-muted)'; th.parentNode.parentNode.parentNode.parentNode.appendChild(probe); muted = getComputedStyle(probe).color; probe.remove();
+            if (s1.backgroundImage !== 'none' || s1.backgroundColor !== 'rgba(0, 0, 0, 0)' || s1.color !== muted || s1.textShadow !== 'none' || s1.boxShadow !== 'none' || s1.cursor !== 'default') {
+                bad.push([t, s1.backgroundImage.slice(0, 40), s1.backgroundColor, s1.color, muted, s1.textShadow, s1.cursor].join(' '));
+            }
+            if (getComputedStyle(other.querySelector('th')).backgroundImage !== 'none') barred++;
+        });
+        document.body.className = cls; other.remove(); dt[0].open = false;
+        ok('FS-C-table-headings', !bad.length && THEMES.length > 20 && barred > THEMES.length / 2, bad.length + ' of ' + (THEMES.length + 1) + '; a table elsewhere has its bar in ' + barred + ': ' + bad.slice(0, 3).join(' | '));
         // the colours: the theme's brand ink for the marks, the text inks for the words, the surface for the end dot's ring
         ok('C-colours', getComputedStyle(L.querySelector('.pnb-fh-ln')).stroke === 'rgb(153, 0, 0)' && getComputedStyle(C.querySelector('.pnb-fh-bar')).fill === 'rgb(153, 0, 0)'
             && getComputedStyle(L.querySelector('.pnb-fh-ax')).fill === 'rgb(102, 102, 102)' && getComputedStyle(L.querySelector('.pnb-fh-val')).fill === 'rgb(34, 34, 34)'

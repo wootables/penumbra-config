@@ -6,6 +6,7 @@
 #   py -3 bench_lr.py <label>=<main.js> [<label>=<main.js> ...] -- "<qs>" ["<qs>" ...]
 import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC_WWW = os.path.join(os.path.dirname(HERE), 'hcperf', 'www')
@@ -15,7 +16,7 @@ cut = argv.index('--')
 builds = [a.split('=', 1) for a in argv[:cut]]
 configs = argv[cut + 1:]
 
-www = tempfile.mkdtemp(prefix='pnb_lrb_')
+www = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_lrb_'))
 for f in os.listdir(SRC_WWW):
     fp = os.path.join(SRC_WWW, f)
     if os.path.isfile(fp) and f != 'main_perf.js': shutil.copyfile(fp, os.path.join(www, f))
@@ -38,7 +39,7 @@ def perf_build(path):
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', www], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, www)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(www, 'profile'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -112,9 +113,4 @@ try:
             open(os.path.join(www, 'main_perf.js'), 'wb').write(perf_build(path))
             print('  %-8s %s' % (label, json.dumps(run(qs)))); sys.stdout.flush()
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(www, ignore_errors=True)
+    pnbserve.end(www, srv)

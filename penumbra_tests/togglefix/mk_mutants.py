@@ -912,11 +912,13 @@ M = {
                          "        $hold = null;\n")], ['SP-hold', 'SP-wired'], ['srvp']),
     'p-mj-hold-notes': ([('manage_journal.php', "        $hold = journalFilingHold($report);   // the filing held still until the notes commit (2026-10-09)\n",
                           "        $hold = null;\n")], ['SP-hold', 'SP-wired'], ['srvp']),
-    'p-mj-hold-add': ([('manage_journal.php', "        if ($scope === 'row') {\n            $hold = journalFilingHold($report);\n",
-                        "        if ($scope === 'row') {\n            $hold = null;\n")], ['SP-hold', 'SP-wired'], ['srvp']),
+    # (2026-12-23, fsweep) re-anchored, this and p-mj-commit: add holds the filing later when a file comes with the note, and
+    # set_toggle asks whether its commit went through; the same reversions
+    'p-mj-hold-add': ([('manage_journal.php', "            $hold = journalFilingHold($report);\n            if ($hold !== null) { echo json_encode(array('status' => 'error', 'message' => $hold)); exit; }\n        }\n",
+                        "            $hold = null;\n            if ($hold !== null) { echo json_encode(array('status' => 'error', 'message' => $hold)); exit; }\n        }\n")], ['SP-hold', 'SP-wired'], ['srvp']),
     'p-mj-hold-rekey': ([('manage_journal.php', "        $hold = journalFilingHold($report);   // the filing held still until the moves commit (2026-10-09)\n",
                           "        $hold = null;\n")], ['SP-hold', 'SP-wired'], ['srvp']),
-    'p-mj-commit': ([('manage_journal.php', "        $changed = (int)oci_num_rows($stmt) > 0;\n        oci_commit($oci);\n", "        $changed = (int)oci_num_rows($stmt) > 0;\n")],
+    'p-mj-commit': ([('manage_journal.php', "        $changed = (int)oci_num_rows($stmt) > 0;\n", "        $changed = (int)oci_num_rows($stmt) > 0;\n        if (false)\n")],
                     ['SP-hold'], ['srvp']),
     'p-mj-fromdb': ([('manage_journal.php', "$f['keyCols'], $assumeFrom, true);   // read from the saved state just now", "$f['keyCols'], $assumeFrom);")], ['SP-wired'], ['srvp']),
     'p-mj-cleared': ([('manage_journal.php', "        return journalKeySig($kc) === '' ? null\n", "        return true ? null\n")], ['SP-cleared'], ['srvp']),

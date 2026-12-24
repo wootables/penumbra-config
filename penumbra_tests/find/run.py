@@ -27,6 +27,7 @@
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -88,7 +89,7 @@ def mutate(texts, name):
         t[f] = t[f].replace(old, new)
     return t
 
-stage = tempfile.mkdtemp(prefix='pnb_find_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_find_'))
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in CSS_LIBS: shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 open(os.path.join(stage, 'help_stub.js'), 'wb').write(b'window.__HELP_STUB = "";\n')
@@ -96,7 +97,7 @@ for f in ('harness.html', 'driver.js'): shutil.copyfile(os.path.join(HERE, f), o
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -127,7 +128,7 @@ def run_page(scn, extra):
         if mw:
             mh = re.search(r'[?&]vh=(\d+)', extra or '')
             call('Emulation.setDeviceMetricsOverride', {'width': int(mw.group(1)), 'height': int(mh.group(1)) if mh else 800, 'deviceScaleFactor': 1, 'mobile': False})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?scn=%s%s' % (hp, scn, extra)})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?scn=%s%s' % (hp, scn, extra))
         t0 = time.time()
         while time.time() - t0 < 300:
             time.sleep(0.25)
@@ -272,9 +273,4 @@ try:
         print('TOTAL pass=%d fail=%d   failed: %s' % (p, f, ' '.join(failed)))
         print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)

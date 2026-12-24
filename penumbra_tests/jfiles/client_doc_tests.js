@@ -21,8 +21,8 @@ $.ajax = function (o) {
     var d = $.Deferred();
     setTimeout(function () {
         var r = T.reply ? T.reply(rec) : { ok: { status: 'success' } };
-        if (r.fail) d.reject({ status: r.fail, responseJSON: r.json || null, responseText: JSON.stringify(r.json || {}) });
-        else d.resolve(r.ok);
+        if (r.fail !== undefined) d.reject({ status: r.fail, responseJSON: r.json || null, responseText: JSON.stringify(r.json || {}), getResponseHeader: function (h) { return (r.hdr || {})[h] || null; } }, 'error');   // (fsweep) fail 0: no answer
+        else d.resolve(r.ok, 'success');
     }, T.delay ? T.delay(rec) : 1);
     var p = d.promise();
     p.abort = function () { };
@@ -246,12 +246,17 @@ function runDetails() {
     setInput($f.find('.journal-doc-exp')[0], '2024-01-01');   // before its date
     $f.find('.jf-det-save').trigger('click');
     ok('G-bad-dates', T.ajax.length === 0 && lastStatus()[0] === 'warn' && /cannot expire before/.test(lastStatus()[1]), lastStatus().join(' '));
+    var dw = P.journalDatesWrong; P.journalDatesWrong = null; T.statuses.push(['', '']);   // (2026-12-23, fsweep) beside a main.js of before it: said all the same
+    item(3).find('.jf-det-save').trigger('click');
+    ok('G-bad-dates-old', T.ajax.length === 0 && lastStatus()[0] === 'warn' && /cannot expire before/.test(lastStatus()[1]), lastStatus().join(' '));
+    P.journalDatesWrong = dw;
     setInput($f.find('.journal-doc-exp')[0], '2026-01-01');
     T.reply = function (rec) { return { ok: { status: 'success', changed: true, file_id: 203, meta: { v: 1, up: 'me', t: 'Training cert', g: 'HR', d: '2025-01-01', e: '2026-01-01' }, message: 'Saved.' } }; };
     $f.find('.jf-det-save').trigger('click');
     var rec = lastAjax();
     ok('G-busy', item(3).find('.jf-det-save').prop('disabled') && item(3).find('.jf-det-save').text() === 'Saving…');
-    ok('G-body', rec && rec.method === 'POST' && JSON.stringify(body(rec)) === JSON.stringify({ action: 'file_details', report_id: 'rpt1', note_id: 3, doc_type: 'Training cert', doc_group: 'HR', doc_date: '2025-01-01', expires_on: '2026-01-01' }), rec && rec.data);
+    ok('G-body', rec && rec.method === 'POST' && JSON.stringify(body(rec)) === JSON.stringify({ action: 'file_details', report_id: 'rpt1', note_id: 3, doc_type: 'Training cert', doc_group: 'HR', doc_date: '2025-01-01', expires_on: '2026-01-01',
+        file_id: 203, was: { doc_type: 'Old type', doc_group: 'Gone', doc_date: '2025-01-01', expires_on: '' } }), rec && rec.data);   // (2026-12-23, fsweep) what the form opened on goes with it
     return wait(30).then(function () {
         ok('G-saved', !item(3).find('.jf-docform').length && item(3).find('.jf-type').text() === 'HR · Training cert' && _filesInfo.meta['203'].e === '2026-01-01'
             && lastStatus()[0] === 'success' && document.activeElement === item(3).find('.jf-det-btn')[0], item(3).find('.jf-type').text());
@@ -362,7 +367,7 @@ function runVersion() {
     T.reply = function () { return { fail: 409, json: { status: 'error', code: 'same', message: 'That is this file\'s newest version already.' } }; };
     $f.find('.jf-nv-go').trigger('click');
     var rec = lastAjax(), fo = rec && rec.data instanceof FormData ? fdObj(rec.data) : null;
-    ok('H-body', fo && JSON.stringify(fo) === JSON.stringify({ action: 'file_version', report_id: 'rpt1', note_id: '1', doc_date: '2026-11-30', expires_on: '2027-11-30', attachment: { file: 'cert 2027.pdf', size: 8 } })
+    ok('H-body', fo && JSON.stringify(fo) === JSON.stringify({ action: 'file_version', report_id: 'rpt1', note_id: '1', doc_date: '2026-11-30', expires_on: '2027-11-30', attachment: { file: 'cert 2027.pdf', size: 8 }, file_name: 'cert 2027.pdf' })   // (2026-12-23, fsweep) its name beside it
         && rec.o.contentType === false && rec.o.processData === false && typeof rec.o.xhr === 'function', JSON.stringify(fo));
     ok('H-sending', item(1).find('.jf-nv-go').text() === 'Sending…' && item(1).find('.jf-nv-go').prop('disabled') && item(1).find('.jf-nv-cancel').prop('disabled'));
     return wait(30).then(function () {
@@ -467,7 +472,8 @@ function runSettings() {
         $('#jfSetWrap .jf-set-save').trigger('click');
         var rec = lastAjax();
         ok('S-body', rec.method === 'POST' && JSON.stringify(body(rec)) === JSON.stringify({ action: 'files_settings', report_id: 'rpt1', rev: 'r4',
-            types: [{ name: 'Training certificate', group: 'HR', months: '12' }, { name: 'Clearance', group: 'HR', months: '36' }, { name: 'Waiver', group: '', months: '6' }], notify: ['kim', 'gone1', 'xyz'] }), rec.data);
+            types: [{ name: 'Training certificate', group: 'HR', months: '12', was: { name: 'Training cert', group: 'HR' } }, { name: 'Clearance', group: 'HR', months: '36' }, { name: 'Waiver', group: '', months: '6' }],   // (2026-12-23, fsweep) was: a rename
+            notify: ['kim', 'gone1', 'xyz'] }), rec.data);
         ok('S-saving', $('#jfSetWrap .jf-set-save').prop('disabled') && $('#jfSetWrap .jf-set-save').text() === 'Saving…');
         return wait(30);
     }).then(function () {
@@ -570,11 +576,361 @@ function runSend() {
     P.journalSend = was;
     return wait(5);
 }
+// ---- FS (2026-12-23, fsweep): the forms of the Files tab - two people at once, dates typed in part, no answer, the panel closed meanwhile
+function half(el) { Object.defineProperty(el, 'validity', { configurable: true, value: { badInput: true, valid: false } }); return el; }   // typed only in part: its value reads as ''
+function whole(el) { delete el.validity; return el; }
+function said(re) { return re.test(lastStatus()[1]) ? '' : ' said: ' + lastStatus().join(' '); }
+function toast() { return (T.toasts && T.toasts.length) ? T.toasts[T.toasts.length - 1] : ''; }
+function fresh() { base(); T.ajax = []; T.statuses = []; T.toasts = []; T.loads = 0; T.rowChanged = 0; T.reply = null; T.delay = null; T.rid = null; _lostPost = null; $('#journalLightbox').show(); paint(); }
+function saved203(o) { return { ok: $.extend({ status: 'success', changed: true, file_id: 203, meta: { v: 1, up: 'me', t: 'Badge', d: '2025-01-01' }, message: 'Saved.' }, o || {}) }; }
+async function runFsDetails() {
+    var $f, b, node, now;
+    fresh();
+    item(3).find('.jf-det-btn').trigger('click'); $f = item(3).find('.jf-docform');
+    // a date typed only in part: nothing sent, the box as it is
+    node = half($f.find('.journal-doc-date')[0]);
+    $f.find('.jf-det-save').trigger('click');
+    ok('FS-det-half', T.ajax.length === 0 && lastStatus()[0] === 'warn' && /Dated.* is not finished/.test(lastStatus()[1]) && item(3).find('.journal-doc-date')[0] === node && document.activeElement === node, lastStatus().join(' '));
+    whole(node);
+    // someone else stored other details since the form opened: said, theirs shown where nothing was typed, and Save again goes on theirs
+    setInput($f.find('.journal-doc-exp')[0], '2027-07-07');
+    now = { v: 1, up: 'me', t: 'Badge', d: '2026-02-02', e: '2026-12-31' };
+    T.reply = function () { return { fail: 409, json: { status: 'error', code: 'changed', file_id: 203, meta: now, message: 'Someone else changed it.' } }; };
+    $f.find('.jf-det-save').trigger('click');
+    ok('FS-det-was', (b = body(lastAjax())) && b.file_id === 203 && JSON.stringify(b.was) === JSON.stringify({ doc_type: 'Old type', doc_group: 'Gone', doc_date: '2025-01-01', expires_on: '' }), JSON.stringify(b));
+    await wait(30);
+    $f = item(3).find('.jf-docform');
+    ok('FS-det-409-kept', $f.length === 1 && $f.find('.journal-doc-exp').val() === '2027-07-07' && !$f.find('.jf-det-save').prop('disabled') && document.activeElement === $f.find('.jf-det-save')[0], $f.find('.journal-doc-exp').val());
+    ok('FS-det-409-theirs', $f.find('.journal-doc-date').val() === '2026-02-02' && $f.find('.journal-doc-type option:selected').attr('data-name') === 'Badge', $f.find('.journal-doc-date').val());
+    ok('FS-det-409-said', /changed since you opened this form: type Gone · Old type to Badge; dated 2025-01-01 to 2026-02-02; expires none to 2026-12-31\. Yours were not saved\./.test($f.find('.jf-det-note[role="alert"]').text()), $f.find('.jf-det-note').text());
+    ok('FS-det-409-list', T.loads === 1 && _filesInfo.meta['203'] === now);
+    T.reply = function () { return saved203({ meta: $.extend({}, now, { e: '2027-07-07' }) }); };
+    $f.find('.jf-det-save').trigger('click');
+    b = body(lastAjax());
+    ok('FS-det-second', b && b.doc_type === 'Badge' && b.doc_date === '2026-02-02' && b.expires_on === '2027-07-07' && JSON.stringify(b.was) === JSON.stringify({ doc_type: 'Badge', doc_group: '', doc_date: '2026-02-02', expires_on: '2026-12-31' }), JSON.stringify(b));
+    await wait(30);
+    ok('FS-det-second-saved', !item(3).find('.jf-docform').length && lastStatus()[0] === 'success', lastStatus().join(' '));
+    // what is stored now is what was typed (the save whose answer was lost): done, not a quarrel with oneself
+    fresh(); item(3).find('.jf-det-btn').trigger('click'); setInput(item(3).find('.journal-doc-exp')[0], '2027-07-07');
+    T.reply = function () { return { fail: 0 }; };
+    item(3).find('.jf-det-save').trigger('click');
+    await wait(30);
+    ok('FS-det-noanswer', item(3).find('.journal-doc-exp').val() === '2027-07-07' && !item(3).find('.jf-det-save').prop('disabled') && lastStatus()[0] === 'warn' && /may be saved or not\. Choose Save again/.test(lastStatus()[1]), lastStatus().join(' '));
+    T.reply = function () { return { fail: 409, json: { status: 'error', code: 'changed', file_id: 203, meta: { v: 1, up: 'me', t: 'Old type', g: 'Gone', d: '2025-01-01', e: '2027-07-07' }, message: 'x' } }; };
+    item(3).find('.jf-det-save').trigger('click');
+    await wait(30);
+    ok('FS-det-409-own', !item(3).find('.jf-docform').length && lastStatus()[0] === 'success' && /stored as you typed them/.test(lastStatus()[1]), lastStatus().join(' '));
+    // nothing typed: said so
+    fresh(); item(3).find('.jf-det-btn').trigger('click');
+    T.reply = function () { return { fail: 409, json: { status: 'error', code: 'changed', file_id: 299, meta: { v: 2, t: 'Badge' }, message: 'x' } }; };
+    item(3).find('.jf-det-save').trigger('click');
+    await wait(30);
+    ok('FS-det-409-version', /This file has a new version since you opened this form.*You had changed nothing, so nothing was saved\./.test(item(3).find('.jf-det-note').text()) && _fl.det['3'].fid === 299 && _filesInfo.meta['299'].t === 'Badge', item(3).find('.jf-det-note').text());
+    // saved, but not read back: the list is read, the details kept until then
+    fresh(); item(3).find('.jf-det-btn').trigger('click');
+    T.reply = function () { return saved203({ meta: null, meta_unread: 1 }); };
+    item(3).find('.jf-det-save').trigger('click');
+    await wait(30);
+    ok('FS-det-unread', !!_filesInfo.meta['203'] && T.loads === 1 && !_fl.det['3'] && lastStatus()[0] === 'success', lastStatus().join(' '));
+    // the type picked is off the list: the list as it is now, everything typed kept, the reader in that box
+    fresh(); item(3).find('.jf-det-btn').trigger('click');
+    setSelectByName(item(3).find('.journal-doc-type')[0], 'Badge'); setInput(item(3).find('.journal-doc-exp')[0], '2027-01-01');
+    T.reply = function () { return { fail: 400, json: { status: 'error', code: 'invalid', field: 'doc_type', types: [{ name: 'Card', group: '', months: null }], message: 'Not on the list.' } }; };
+    item(3).find('.jf-det-save').trigger('click');
+    await wait(30);
+    var $s = item(3).find('.journal-doc-type');
+    ok('FS-det-types', $s.find('option').map(function () { return $(this).text(); }).get().join('|') === 'None|Card|Badge (no longer on the list)|Old type (no longer on the list)' && $s.find('option:selected').attr('data-name') === 'Badge'
+        && item(3).find('.journal-doc-exp').val() === '2027-01-01' && document.activeElement === $s[0] && P.journalDocTypesGet().length === 1, $s.find('option').map(function () { return $(this).text(); }).get().join('|'));
+    T.reply = function () { return { fail: 400, json: { status: 'error', code: 'invalid', field: 'doc_date', message: 'No such day.' } }; };
+    item(3).find('.jf-det-save').trigger('click');
+    await wait(30);
+    ok('FS-det-field', document.activeElement === item(3).find('.journal-doc-date')[0] && !item(3).find('.jf-det-save').prop('disabled'));
+    // the months of its type count from the day the file was added
+    fresh(); _filesInfo.meta['204'] = { v: 1, up: 'lee', ad: '2026-05-10' }; T.me = 'lee'; paint();
+    item(4).find('.jf-det-btn').trigger('click');
+    setSelectByName(item(4).find('.journal-doc-type')[0], 'Training cert');
+    ok('FS-det-added', item(4).find('.jf-docform').attr('data-added') === '2026-05-10' && item(4).find('.journal-doc-exp').val() === '2027-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 1 year after the day it was added.', item(4).find('.journal-doc-exp').val() + ' ' + item(4).find('.journal-doc-hint').text());
+    paint(); ok('FS-det-added-kept', item(4).find('.journal-doc-exp').val() === '2027-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 1 year after the day it was added.', item(4).find('.journal-doc-hint').text());
+    // its type's months changed while the form is open: the date and the words say the same; the date the file HAS stays
+    document.activeElement.blur(); _filesInfo.types[0].months = 24; flPaintList();
+    ok('FS-det-months', item(4).find('.journal-doc-exp').val() === '2028-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 2 years after the day it was added.', item(4).find('.journal-doc-exp').val() + ' ' + item(4).find('.journal-doc-hint').text());
+    fresh(); _filesInfo.meta['201'].e = '2027-03-01'; T.me = 'kim'; paint(); item(1).find('.jf-det-btn').trigger('click');
+    document.activeElement.blur(); _filesInfo.types[0].months = 24; flPaintList();
+    ok('FS-det-months-own', item(1).find('.journal-doc-exp').val() === '2027-03-01' && item(1).find('.journal-doc-hint').text() === '', item(1).find('.journal-doc-exp').val() + ' ' + item(1).find('.journal-doc-hint').text());
+    // a form left alone follows its file; one typed in does not
+    _filesInfo.meta['201'] = { v: 4, up: 'lee', t: 'Badge', d: '2026-10-10' }; paint();
+    ok('FS-det-follow', item(1).find('.journal-doc-date').val() === '2026-10-10' && item(1).find('.journal-doc-type option:selected').attr('data-name') === 'Badge' && _fl.det['1'].was.doc_date === '2026-10-10', item(1).find('.journal-doc-date').val());
+    setInput(item(1).find('.journal-doc-date')[0], '2026-11-11'); _filesInfo.meta['201'] = { v: 4, up: 'lee', t: 'Badge', d: '2026-10-12' }; paint();
+    ok('FS-det-follow-typed', item(1).find('.journal-doc-date').val() === '2026-11-11' && _fl.det['1'].was.doc_date === '2026-10-10', item(1).find('.journal-doc-date').val());
+    T.reply = function () { return { fail: 409, json: { status: 'error', code: 'changed', file_id: 201, meta: _filesInfo.meta['201'], message: 'x' } }; };
+    item(1).find('.jf-det-save').trigger('click');
+    ok('FS-det-was-opened', (b = body(lastAjax())).was.doc_date === '2026-10-10' && b.doc_date === '2026-11-11', JSON.stringify(b));   // what the form opened on, not the list as it is by now
+    await wait(30);
+    // 409 changed when the panel was closed before the answer: the form is thrown away when it opens again, so it is said outside of it
+    var other = { v: 1, up: 'me', t: 'Badge', d: '2026-02-02' }, UNSAVED = '“old.txt”: The details of this file were changed since you opened them, so yours were not saved. Edit details shows them as they are now.';
+    var late = async function (json, typed, act, ms) {
+        fresh(); await wait(650); T.toasts = [];   // what the checks before it said is looked at again until then (ifPanelGoes)
+        item(3).find('.jf-det-btn').trigger('click'); if (typed) setInput(item(3).find('.journal-doc-exp')[0], '2027-07-07');
+        T.reply = function () { return json.ok ? json : { fail: 409, json: $.extend({ status: 'error', code: 'changed', file_id: 203, message: 'x' }, json) }; };
+        item(3).find('.jf-det-save').trigger('click'); act(); await wait(ms || 30);
+    };
+    var shut = function () { $('#journalLightbox').hide(); }, anew = function () { _fl = flFresh(); paint(); };
+    await late({ meta: other }, true, shut);
+    ok('FS-det-409-closed', T.toasts.length === 1 && toast() === UNSAVED && !!_lostPost && _lostPost.kind === 'warn' && _lostPost.rid === 'rpt1' && /old\.txt/.test(_lostPost.msg) && !T.statuses.length, JSON.stringify(T.toasts));
+    await late({ meta: $.extend({ e: '2027-07-07' }, { v: 1, up: 'me', t: 'Old type', g: 'Gone', d: '2025-01-01' }) }, true, shut);
+    ok('FS-det-409-own-closed', toast() === '“old.txt”: The details are stored as you typed them.' && !_lostPost, toast());
+    await late({ meta: other }, false, shut);
+    ok('FS-det-409-untouched-closed', /You had changed nothing, so nothing was saved\.$/.test(toast()) && !_lostPost, toast());
+    // ...closed right after it (the sign-in dialog clears the page): then; left open: only in the form
+    await late({ meta: other }, true, function () { setTimeout(shut, 40); }, 750);
+    ok('FS-det-409-cleared', T.toasts.length === 1 && toast() === UNSAVED, JSON.stringify(T.toasts));
+    await late({ meta: other }, true, function () { }, 750);
+    ok('FS-det-409-once', !T.toasts.length && !T.statuses.length && /Yours were not saved/.test(item(3).find('.jf-det-note').text()), JSON.stringify(T.toasts));
+    // the panel closed and opened again before the answer: the form is gone, so the line names the file; with the form there it need not
+    await late({ code: 'gone', message: 'Gone words.' }, true, anew);
+    ok('FS-det-reopened', lastStatus().join(' ') === 'warn &ldquo;old.txt&rdquo;: Gone words.', lastStatus().join(' '));
+    await late(saved203(), true, anew); ok('FS-det-reopened-saved', lastStatus()[1] === '&ldquo;old.txt&rdquo;: Saved.', lastStatus().join(' '));
+    await late(saved203(), true, function () { }); ok('FS-det-there', lastStatus()[1] === 'Saved.', lastStatus().join(' '));
+}
+async function runFsVersion() {
+    var $f, node, busy;
+    var open = function (id) { item(id).find('.jf-nv-btn').trigger('click'); return item(id).find('.jf-nvform'); };
+    fresh(); T.me = 'kim'; paint();
+    $f = open(1); node = half($f.find('.journal-doc-date')[0]);
+    pickFile($f.find('.jf-nv-file')[0], new File(['abc'], 'say "hi".pdf'));
+    $f = item(1).find('.jf-nvform');
+    ok('FS-nv-half-pick', $f.find('.journal-doc-date')[0] === node && /say "hi"\.pdf/.test($f.find('.jf-nv-name').text()) && !$f.find('.jf-nv-go').prop('disabled') && $f.children('.journal-doc-f').length === 2, $f.find('.jf-nv-name').text());
+    $f.find('.jf-nv-go').trigger('click');
+    ok('FS-nv-half', T.ajax.length === 0 && $f.find('.journal-doc-date')[0] === node && document.activeElement === node && /Dated.* is not finished/.test(item(1).find('.jf-err[role="alert"]').text()), item(1).find('.jf-err').text());
+    whole(node);
+    // refused before it is sent, in the words used everywhere
+    pickFile(item(1).find('.jf-nv-file')[0], new File(['abc'], 'macro.docm'));
+    ok('FS-nv-refusal', item(1).find('.jf-err').text() === '"macro.docm" ' + P.journalAttachRefusal(new File(['abc'], 'macro.docm')) && /\.docm/.test(item(1).find('.jf-err').text()), item(1).find('.jf-err').text());
+    // no answer: it may be there
+    pickFile(item(1).find('.jf-nv-file')[0], new File(['abc'], 'c.pdf'));
+    T.reply = function () { return { fail: 0 }; };
+    item(1).find('.jf-nv-go').trigger('click');
+    ok('FS-nv-name', fdObj(lastAjax().data).file_name === 'c.pdf');
+    await wait(40);
+    ok('FS-nv-noanswer', /may have been added: look at the list/.test(item(1).find('.jf-err').text()) && item(1).find('.jf-nv-name').text().indexOf('c.pdf') === 0 && T.loads === 0, item(1).find('.jf-err').text());
+    await wait(2100);
+    ok('FS-nv-noanswer-list', T.loads === 1 && T.rowChanged === 1 && !T.toasts.length, 'loads ' + T.loads);
+    // the panel closed meanwhile: a toast with the file's name, and once more when it is opened on this report
+    T.reply = function () { return { fail: 422, json: { status: 'error', message: 'The bytes do not match.' } }; };
+    item(1).find('.jf-nv-go').trigger('click');
+    $('#journalLightbox').hide();
+    await wait(40);
+    ok('FS-nv-late', toast() === '“cert.pdf”: The bytes do not match.' && !!_lostPost && /cert\.pdf/.test(_lostPost.msg) && _lostPost.rid === 'rpt1', toast());
+    $('#journalLightbox').show(); T.toasts = [];
+    // the sign-in dialog clears the page just after the answer: said in a toast then
+    item(1).find('.jf-nv-go').trigger('click');
+    await wait(40); $('#journalLightbox').hide(); await wait(700);
+    ok('FS-nv-cleared', T.toasts.length === 1 && toast() === '“cert.pdf”: The bytes do not match.', JSON.stringify(T.toasts));
+    $('#journalLightbox').show(); T.toasts = [];
+    item(1).find('.jf-nv-go').trigger('click');
+    await wait(700); ok('FS-nv-said-once', !T.toasts.length && /do not match/.test(item(1).find('.jf-err').text()), JSON.stringify(T.toasts));
+    // another report in the panel by the answer: nothing of it is touched
+    T.reply = function () { return { ok: { status: 'success', message: 'Saved version 4 of the file.' } }; };
+    T.loads = 0; busy = _fl.nv['1'];
+    item(1).find('.jf-nv-go').trigger('click');
+    T.rid = 'rpt2'; T.statuses = [];
+    await wait(40);
+    ok('FS-nv-other-report', T.loads === 0 && _fl.nv['1'] === busy && !T.statuses.length && toast() === 'In the report you had open before: “cert.pdf”: Saved version 4 of the file.', toast());
+    T.rid = null;
+    // a field the server names
+    fresh(); T.me = 'kim'; paint(); $f = open(1); pickFile($f.find('.jf-nv-file')[0], new File(['abc'], 'c.pdf'));
+    T.reply = function () { return { fail: 400, json: { status: 'error', code: 'invalid', field: 'expires_on', message: 'No such day.' } }; };
+    item(1).find('.jf-nv-go').trigger('click');
+    await wait(40);
+    ok('FS-nv-field', document.activeElement === item(1).find('.jf-nvform .journal-doc-exp')[0] && /No such day/.test(item(1).find('.jf-err').text()));
+    // the months of its type changed while the form is open
+    fresh(); T.me = 'kim'; paint(); open(1); document.activeElement.blur(); _filesInfo.types[0].months = 24; flPaintList();
+    ok('FS-nv-months', item(1).find('.journal-doc-exp').val() === P.journalAddMonths(filesToday(), 24) && item(1).find('.journal-doc-hint').text() === 'Expires 2 years after today.', item(1).find('.journal-doc-exp').val());
+    _filesInfo.types.shift(); flPaintList();
+    ok('FS-nv-months-gone', item(1).find('.journal-doc-exp').val() === '' && item(1).find('.journal-doc-hint').text() === '', item(1).find('.journal-doc-exp').val());
+    // the panel closed and opened again before the answer: the line names the file, whose form is gone
+    var again = async function (r) {
+        fresh(); T.me = 'kim'; paint(); $f = open(1); pickFile($f.find('.jf-nv-file')[0], new File(['abc'], 'c.pdf')); T.reply = function () { return r; };
+        item(1).find('.jf-nv-go').trigger('click'); _fl = flFresh(); paint(); await wait(40);
+    };
+    await again({ fail: 409, json: { status: 'error', code: 'same', message: 'The very same bytes.' } });
+    ok('FS-nv-reopened', lastStatus().join(' ') === 'error &ldquo;cert.pdf&rdquo;: The very same bytes.' && !item(1).find('.jf-nvform').length, lastStatus().join(' '));
+    await again({ fail: 409, json: { status: 'error', code: 'too_many', message: 'Enough versions.' } });
+    ok('FS-nv-reopened-many', lastStatus().join(' ') === 'warn &ldquo;cert.pdf&rdquo;: Enough versions.', lastStatus().join(' '));
+    await again({ ok: { status: 'success', message: 'Version 4 added.' } });
+    ok('FS-nv-reopened-saved', lastStatus().join(' ') === 'success &ldquo;cert.pdf&rdquo;: Version 4 added.', lastStatus().join(' '));
+}
+// the list drawn again while a form is being typed in
+async function runFsDraw() {
+    var node, li;
+    fresh();
+    item(3).find('.jf-det-btn').trigger('click');
+    node = half(item(3).find('.journal-doc-date')[0]); node.focus(); li = item(3)[0];
+    notesCache.unshift(withFile(note(7, { CREATED_BY: 'kim' }), 'newest.pdf', 10, 'application/pdf', 207)); _fl.rows = null;
+    _filesInfo.meta['202'].t = 'Clearance'; _filesInfo.meta['202'].g = 'HR';
+    var order = flFilter(flSorted()).map(function (r) { return r.id; }).join(',');
+    paint();
+    ok('FS-draw-typed', item(3)[0] === li && item(3).find('.journal-doc-date')[0] === node && document.activeElement === node, String(document.activeElement && document.activeElement.className));
+    ok('FS-draw-others', ids() === order && order.indexOf('7') >= 0 && item(2).find('.jf-type').text() === 'HR · Clearance' && item(7).length === 1, ids() + ' / ' + order);
+    _fl.vers['3'] = true; _filesInfo.meta['203'].t = 'Badge'; _filesInfo.meta['203'].g = ''; paint();
+    ok('FS-draw-round', item(3).find('.journal-doc-date')[0] === node && item(3).find('.jf-chipline .jf-type').text() === 'Badge' && item(3).find('.jf-docform').length === 1 && item(3).children('.jf-actions').length === 1, item(3).find('.jf-type').text());
+    // the file itself is another now: drawn anew
+    notesCache.filter(function (n) { return n.ID === '3'; })[0].ATTACH_FILE_ID = '233'; _fl.rows = null; paint();
+    ok('FS-draw-other-file', item(3).attr('data-file-id') === '233' && item(3).find('.journal-doc-date')[0] !== node);
+    // a filter that leaves it out takes it off the list
+    fresh(); item(3).find('.jf-det-btn').trigger('click'); half(item(3).find('.journal-doc-date')[0]); item(3).find('.journal-doc-date')[0].focus();
+    notesCache = notesCache.filter(function (n) { return n.ID !== '3'; }); _fl.rows = null; paint();
+    ok('FS-draw-gone', !item(3).length && ids().split(',').length === 5, ids());
+    // the reader's place in a form that is drawn anew: its file is another now
+    fresh(); item(3).find('.jf-det-btn').trigger('click'); node = item(3).find('.journal-doc-exp')[0]; node.focus();
+    notesCache.filter(function (n) { return n.ID === '3'; })[0].ATTACH_FILE_ID = '233'; _filesInfo.meta['233'] = _filesInfo.meta['203']; _fl.rows = null;
+    var cls = node.className; paint();
+    ok('FS-draw-focus', !!cls && document.activeElement !== node && document.activeElement.className === cls && $(document.activeElement).closest('.jf-file').attr('data-note-id') === '3', cls + ' / ' + (document.activeElement && document.activeElement.className));
+}
+async function runFsSettings() {
+    var GET = { status: 'success', ready: true, types: TYPES(), can_edit: true, notify: ['kim'], names: { kim: 'Kim Doe' }, rev: 'r4', keep: 7, keep_from: 'expiry', warn: [], types_max: 100, notify_max: 50 }, b, sent;
+    var open = async function (get) { fresh(); _filesInfo.settings.can_edit = true; paint(); T.reply = function () { return { ok: get || GET }; }; $('#jfSetWrap .jf-set-open').trigger('click'); await wait(30); };
+    var err = function () { return $('#jfSetWrap .jf-set-err').text(); }, name = function (i) { return $('#jfSetWrap .jf-t-name').eq(i); };
+    // renamed, put in a group, new: only the first two say what they were
+    await open();
+    name(0).val('Course'); $('#jfSetWrap .jf-t-group').eq(1).val('Site'); $('#jfSetWrap .jf-t-add').trigger('click'); name(3).val('Fresh');
+    T.reply = function () { return { ok: $.extend({}, GET, { rev: 'r5', moved: 0, renamed: 1, orphans: [], message: 'Saved. 4 files carry the new type name.' }) }; };
+    $('#jfSetWrap .jf-set-save').trigger('click');
+    b = body(lastAjax());
+    ok('FS-set-was', b && JSON.stringify(b.types.map(function (t) { return t.was || null; })) === JSON.stringify([{ name: 'Training cert', group: 'HR' }, { name: 'Badge', group: '' }, null, null]), JSON.stringify(b && b.types));
+    await wait(30);
+    ok('FS-set-renamed', T.loads === 1 && T.rowChanged === 1 && lastStatus()[1] === 'Saved. 4 files carry the new type name.' && $('#jfSetWrap .jf-set-msg').text() === 'Saved. 4 files carry the new type name.', lastStatus().join(' '));
+    // the answer's words also when no date moved and nothing was renamed
+    await open();
+    T.reply = function () { return { ok: $.extend({}, GET, { rev: 'r5', moved: 0, renamed: 0, orphans: [{ name: 'Badge', group: '', files: 2 }], message: 'Saved. 2 files keep the type "Badge".' }) }; };
+    $('#jfSetWrap .jf-set-save').trigger('click'); await wait(30);
+    ok('FS-set-message', lastStatus()[1] === 'Saved. 2 files keep the type &quot;Badge&quot;.' && T.loads === 0, lastStatus().join(' '));
+    // someone else saved first, and set no keep period for files of no type: none is shown
+    await open(); ok('FS-set-keep-shown', $('#jfSetWrap .jf-d-keep').val() === '7');
+    T.reply = function () { return { fail: 409, json: { status: 'error', code: 'changed', message: 'Changed.', settings: { types: [{ name: 'Theirs' }], can_edit: true, notify: [], rev: 'r6' } } }; };
+    $('#jfSetWrap .jf-set-save').trigger('click'); await wait(30);
+    ok('FS-set-409-keep', $('#jfSetWrap .jf-d-keep').val() === '' && name(0).val() === 'Theirs', $('#jfSetWrap .jf-d-keep').val());
+    T.reply = function () { return { ok: GET }; };
+    $('#jfSetWrap .jf-set-save').trigger('click');
+    ok('FS-set-409-second', body(lastAjax()).keep === undefined && body(lastAjax()).rev === 'r6', lastAjax().data);
+    // months that are no number
+    await open(); T.ajax = [];
+    var mo = half($('#jfSetWrap .jf-t-months')[0]);
+    $('#jfSetWrap .jf-set-save').trigger('click');
+    ok('FS-set-half', T.ajax.length === 0 && /is not finished: type a number/.test(err()) && document.activeElement === mo, err());
+    // it cannot be read: said, with Try again
+    fresh(); _filesInfo.settings.can_edit = true; paint(); T.reply = function () { return { fail: 0 }; };
+    $('#jfSetWrap .jf-set-open').trigger('click'); await wait(30);
+    ok('FS-set-unread', /could not be read/.test($('#jfSetWrap').text()) && document.activeElement === $('#jfSetWrap .jf-set-again')[0] && $('#jfSetWrap .jf-set-cancel').length === 1, $('#jfSetWrap').text());
+    T.reply = function () { return { ok: GET }; };
+    $('#jfSetWrap .jf-set-again').trigger('click'); await wait(30);
+    ok('FS-set-again', $('#jfSetWrap .jf-t-row').length === 3 && document.activeElement === name(0)[0]);
+    // no answer to a save: read again after a moment, and held against what was sent
+    var look = async function (get, change) {
+        await open();
+        name(0).val('Two  words '); if (change) change();
+        T.reply = function (rec) { return rec.method === 'POST' ? { fail: 0 } : get(); };
+        $('#jfSetWrap .jf-set-save').trigger('click'); sent = body(lastAjax());
+        await wait(40);
+    };
+    var kept = function (o) { return $.extend({}, GET, { rev: 'r9', types: [{ name: 'Two words', group: 'HR', months: 12 }, { name: 'Badge', group: '', months: null }, { name: 'Clearance', group: 'HR', months: 36 }] }, o || {}); };
+    await look(function () { return { ok: kept() }; });
+    ok('FS-set-look', /Looking whether it was saved/.test(err()) && $('#jfSetWrap .jf-set-save').prop('disabled') && name(0).val() === 'Two  words ', err());
+    $('#jfSetWrap .jf-set-save').trigger('click');
+    await wait(2100);
+    ok('FS-set-look-saved', !$('#jfSetWrap .is-open').length && /No answer came back, but the document types were saved\./.test(lastStatus()[1]) && lastStatus()[0] === 'success' && _filesInfo.settings.rev === 'r9' && T.loads === 1
+        && T.ajax.filter(function (r) { return r.method === 'POST'; }).length === 1, lastStatus().join(' '));
+    await look(function () { return { ok: GET }; }); await wait(2100);
+    ok('FS-set-look-not', err() === 'No answer came back, and the types are as they were: save again.' && name(0).val() === 'Two  words ' && !$('#jfSetWrap .jf-set-save').prop('disabled') && $('#jfSetWrap .jf-set-save').text() === 'Save', err());
+    await look(function () { return { ok: kept({ keep: 3 }) }; }); await wait(2100);
+    ok('FS-set-look-other', /the list is not as you typed it/.test(err()) && name(0).val() === 'Two  words ', err());
+    await look(function () { return { ok: kept({ notify: [] }) }; }); await wait(2100);
+    ok('FS-set-look-people', /the list is not as you typed it/.test(err()), err());
+    await look(function () { return { fail: 0 }; }); await wait(2100);
+    ok('FS-set-look-unread', /may have been saved/.test(err()) && name(0).val() === 'Two  words ' && !$('#jfSetWrap .jf-set-save').prop('disabled'), err());
+    // the sign-in ran out: nothing to look for
+    await open(); T.reply = function () { return { fail: 401, json: null, hdr: { 'X-Penumbra-Auth': 'expired' } }; };
+    $('#jfSetWrap .jf-set-save').trigger('click'); await wait(30);
+    ok('FS-set-signin', /Nothing was saved: your sign-in has run out/.test(err()) && !$('#jfSetWrap .jf-set-save').prop('disabled'), err());
+    // the panel closed meanwhile
+    await open(); T.toasts = []; T.reply = function () { return { ok: $.extend({}, GET, { rev: 'r5', message: 'Saved.' }) }; };
+    $('#jfSetWrap .jf-set-save').trigger('click'); $('#journalLightbox').hide(); await wait(30);
+    ok('FS-set-late', toast() === 'Document types and expiry emails: Saved.', toast());
+    // ...and refused because of someone else, or because it has to be confirmed first: the form that says so is gone when the panel opens again
+    var refused = async function (json, act, ms) {
+        await open(); await wait(650); T.toasts = []; T.statuses = []; T.reply = function () { return { fail: 409, json: $.extend({ status: 'error' }, json) }; };
+        $('#jfSetWrap .jf-set-save').trigger('click'); act(); await wait(ms || 30);
+    };
+    var shut = function () { $('#journalLightbox').hide(); }, stay = function () { }, about = 'Document types and expiry emails: ';
+    var CHANGED = { code: 'changed', message: 'Theirs came first.', settings: { types: [{ name: 'Theirs' }], can_edit: true, notify: [], rev: 'r6' } }, EARLIER = { code: 'keep_earlier', earlier: 2, message: 'This keeps 2 files for less time.' };
+    await refused(CHANGED, shut);
+    ok('FS-set-409-closed', T.toasts.length === 1 && toast() === about + 'Theirs came first.' && !!_lostPost && _lostPost.kind === 'warn' && !T.statuses.length, JSON.stringify(T.toasts));
+    await refused(EARLIER, shut);
+    ok('FS-set-earlier-closed', T.toasts.length === 1 && toast().indexOf(about + 'Nothing was saved yet: the change would keep files for less time than now') === 0 && !!_lostPost && !T.statuses.length, JSON.stringify(T.toasts));
+    await refused(EARLIER, function () { setTimeout(shut, 40); }, 750); ok('FS-set-earlier-cleared', T.toasts.length === 1 && /Nothing was saved yet/.test(toast()), JSON.stringify(T.toasts));
+    await refused(EARLIER, stay, 750); ok('FS-set-earlier-once', !T.toasts.length && !T.statuses.length && $('#jfSetWrap .jf-set-anyway').length === 1, JSON.stringify(T.toasts));
+    await refused(CHANGED, stay, 750); ok('FS-set-409-once', !T.toasts.length && !T.statuses.length && err() === 'Theirs came first.', JSON.stringify(T.toasts));
+    // closed and opened again before the answer: the line says what it is about
+    await refused({ code: 'invalid', message: 'Bad name.' }, function () { _fl = flFresh(); paint(); });
+    ok('FS-set-reopened', lastStatus().join(' ') === 'warn ' + about + 'Bad name.', lastStatus().join(' '));
+    await open(); T.reply = function () { return { ok: $.extend({}, GET, { rev: 'r5', message: 'Saved.' }) }; };
+    $('#jfSetWrap .jf-set-save').trigger('click'); _fl = flFresh(); paint(); await wait(30);
+    ok('FS-set-reopened-saved', lastStatus().join(' ') === 'success ' + about + 'Saved.', lastStatus().join(' '));
+    // the words: a rename takes its files; a file on a note is not deleted when its keep period ends
+    await open();
+    ok('FS-set-words', /given another name here takes its files with it/.test($('#jfSetWrap').text()) && /a file on a note is not deleted: it is marked Keep period over/.test($('#jfSetWrap').text()) && /never before its 30 days there/.test($('#jfSetWrap').text()));
+}
+// Escape and a file dropped, as main.js asks
+async function runFsPanel() {
+    var esc1 = function () { return P.journalFilesEscape(); }, $in;
+    fresh(); _filesInfo.settings.can_edit = true; paint();
+    ok('FS-esc-none', esc1() === false);
+    T.reply = function () { return { ok: { status: 'success', ready: true, types: TYPES(), can_edit: true, notify: [], names: {}, rev: 'r4', warn: [] } }; };
+    $('#jfSetWrap .jf-set-open').trigger('click'); await wait(30);
+    $in = $('#jfSetWrap .jf-n-input'); $in[0].focus(); $in.val('pet').trigger('input'); await wait(320);
+    ok('FS-esc-hits', $('#jfSetWrap .jf-n-hit').length === 1 && esc1() === true && !$('#jfSetWrap .jf-n-hit').length && $in.val() === 'pet' && $('#jfSetWrap .is-open').length === 1 && document.activeElement === $in[0]);
+    ok('FS-esc-typed', esc1() === false && $('#jfSetWrap .is-open').length === 1, 'a name typed: asks nothing, closes nothing');
+    $in.val(''); $('#jfSetWrap .jf-t-name').eq(0).val('X');
+    ok('FS-esc-changed', esc1() === false && $('#jfSetWrap .is-open').length === 1);
+    $('#jfSetWrap .jf-t-name').eq(0).val('Training cert');
+    ok('FS-esc-set', esc1() === true && !$('#jfSetWrap .is-open').length && document.activeElement === $('#jfSetWrap .jf-set-open')[0]);
+    item(3).find('.jf-det-btn').trigger('click');
+    setInput(item(3).find('.journal-doc-date')[0], '2026-05-05'); item(3).find('.journal-doc-date')[0].focus();
+    ok('FS-esc-det-typed', esc1() === false && item(3).find('.jf-docform').length === 1);
+    setInput(item(3).find('.journal-doc-date')[0], '2025-01-01'); half(item(3).find('.journal-doc-exp')[0]);
+    ok('FS-esc-det-half', esc1() === false && item(3).find('.jf-docform').length === 1);
+    whole(item(3).find('.journal-doc-exp')[0]);
+    ok('FS-esc-det', esc1() === true && !item(3).find('.jf-docform').length && document.activeElement === item(3).find('.jf-det-btn')[0]);
+    item(3).find('.jf-nv-btn').trigger('click'); pickFile(item(3).find('.jf-nv-file')[0], new File(['abc'], 'c.pdf'));
+    ok('FS-esc-nv-file', esc1() === false && item(3).find('.jf-nvform').length === 1);
+    item(3).find('.jf-nv-cancel').trigger('click'); item(3).find('.jf-nv-btn').trigger('click');
+    var $sso = $('<div id="ssoRefreshLightbox">sign in</div>').appendTo('body');
+    ok('FS-esc-signin', esc1() === false && item(3).find('.jf-nvform').length === 1, 'the sign-in dialog over it has the key');
+    $sso.remove();
+    ok('FS-esc-nv', esc1() === true && !item(3).find('.jf-nvform').length && document.activeElement === item(3).find('.jf-nv-btn')[0]);
+    // a file dropped on the panel
+    var drop = P.journalPanelDropInput, $c = $('<div id="journalComposer"><input type="file" class="journal-attach-input"></div>').appendTo('#journalLightbox'), into = $c.find('input')[0];
+    T.tabs = [];
+    ok('FS-drop-peek', drop(true) === into && !T.tabs.length);
+    ok('FS-drop-note', drop() === into && T.tabs.join() === 'notes', T.tabs.join());
+    editTarget = { id: '1' }; ok('FS-drop-edit', drop(true) === null); editTarget = null;
+    $c.css('display', 'none'); ok('FS-drop-no-box', drop(true) === null); $c.css('display', '');
+    item(3).find('.jf-nv-btn').trigger('click');
+    T.tabs = [];
+    ok('FS-drop-version', drop() === item(3).find('.jf-nv-file')[0] && !T.tabs.length);
+    T.me = 'me'; T.admin = true; paint(); item(2).find('.jf-nv-btn').trigger('click');
+    ok('FS-drop-version-mine', drop(true) === item(2).find('.jf-nv-file')[0], 'the form the reader is in');
+    _fl.nv['2'].busy = true; _fl.nv['2'].fresh = 1; paint();
+    var one = drop(true) === item(3).find('.jf-nv-file')[0];
+    _fl.nv['2'].busy = false; _fl.nv['3'].busy = true; _fl.nv['2'].fresh = _fl.nv['3'].fresh = 1; document.activeElement.blur(); paint();
+    ok('FS-drop-busy', one && drop(true) === item(2).find('.jf-nv-file')[0], 'never the form whose version is on its way');
+    $c.remove(); T.admin = false;
+}
 function finish() {
     var el = document.getElementById('out');
     el.textContent = OUT.join('\n') + '\nTOTAL pass=' + NPASS + ' fail=' + NFAIL;
 }
 window.addEventListener('error', function (e) { ok('E-page-error', false, e.message + ' @' + e.lineno); });
 window.addEventListener('unhandledrejection', function (e) { ok('E-unhandled', false, String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
-runDoc().then(runList).then(runDetails).then(runVersion).then(runSettings).then(runMisc).then(runSend)
+runDoc().then(runList).then(runDetails).then(runVersion).then(runSettings).then(runMisc).then(runSend).then(runFsDetails).then(runFsVersion).then(runFsDraw).then(runFsSettings).then(runFsPanel)
     .catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);

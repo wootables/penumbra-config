@@ -63,6 +63,4 @@ try:
     shot(pg, 'builder_bucket_row.png')
     print('errors', pg.ev('T.errors()'))
 finally:
-    try: edge.kill()
-    except Exception: pass
-    time.sleep(1); RUN.shutil.rmtree(work, ignore_errors=True)
+    RUN.pnbserve.end(work)

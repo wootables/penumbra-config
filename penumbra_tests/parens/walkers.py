@@ -8,6 +8,7 @@
 #   py -3 walkers.py [--stage DIR]      EXPECTED: GREEN
 # =============================================================================
 import argparse, html, json, os, shutil, subprocess, sys, tempfile, time
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -78,7 +79,7 @@ def render(parts):
 
 
 def browser_half(mainjs):
-    work = tempfile.mkdtemp(prefix='pnb_parensw_')
+    work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_parensw_'))
     try:
         for f in LIBS:
             shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(work, f))
@@ -135,11 +136,7 @@ $(function () { setTimeout(function () {
             return {'fatal': txt[:400]}
         return json.loads(txt[13:])
     finally:
-        for _ in range(5):
-            try:
-                shutil.rmtree(work); break
-            except OSError:
-                time.sleep(2)
+        pnbserve.end(work)
 
 
 def server_half(search_php, runner_php):

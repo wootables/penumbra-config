@@ -227,6 +227,7 @@
 # =============================================================================
 import glob, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -571,7 +572,7 @@ def mutate(js, css, help_text, name):
     return files['js'], files['css'], files['help']
 
 # --- Stage + browser --------------------------------------------------------------
-stage = tempfile.mkdtemp(prefix='pnb_acrow_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_acrow_'))
 for f in ['jquery-3.7.1.min.js', 'jquery-ui.min.js']: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 shutil.copyfile(os.path.join(APP, 'css', 'main.css'), os.path.join(stage, 'main.css'))
 for f in ['harness.html', 'driver.js']: shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
@@ -587,8 +588,8 @@ def write_build(js, css):
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-prof = os.path.join(os.environ.get('TEMP', stage), 'pnbedge_acrow_%d' % dp)
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+prof = os.path.join(stage, 'p')
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + prof, '--window-size=1366,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -621,7 +622,7 @@ class Tab(object):
         self.call('Page.enable')
         self.call('Page.bringToFront')
         self.call('Emulation.setFocusEmulationEnabled', {'enabled': True})
-        self.call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html' % hp})
+        pnbserve.open_page(self.call, 'http://127.0.0.1:%d/harness.html' % hp)
         t0 = time.time()
         while time.time() - t0 < 15:
             if self.ev("!!(window.T && window._penumbraSearchBuilder && document.readyState === 'complete')"): break
@@ -1882,18 +1883,7 @@ try:
         out_name = 'summary_control.txt' if control else 'summary_control5.txt' if control5 else 'summary.txt'
     lines.append('RESULT: ' + ('GREEN' if ok_all else 'RED'))
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    try:
-        out = subprocess.run(['powershell', '-NoProfile', '-Command',
-                              "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*%s*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" % os.path.basename(prof)],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
-    except Exception: pass
-    shutil.rmtree(stage, ignore_errors=True)
-    shutil.rmtree(prof, ignore_errors=True)
+    pnbserve.end(stage, srv)
 
 text = '\n'.join(lines)
 print(text)

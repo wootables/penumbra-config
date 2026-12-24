@@ -332,7 +332,7 @@
     if (rcan) clickEl(rcan);
     // A post still on its way is no draft.
     if (rin2) { rin2.textContent = 'posting this'; rin2.dispatchEvent(new Event('input', { bubbles: true })); }
-    if (rc2) $(rc2.querySelector('.journal-rownote-panel')).data('postInFlight', true);
+    if (rc2) $(rc2.querySelector('.journal-rownote-panel')).data('postInFlight', true).data('postSent', { html: rin2.innerHTML, text: 'posting this', file: null, replyTo: null, priv: false });   // (2026-12-23, fsweep) as a real post leaves it
     if (rc2) clickEl(rc2.querySelector('.journal-rownote-close'));
     await sleep(150);
     clickEl(findBtn(K.leaf));

@@ -19,7 +19,9 @@
 #
 # -n (skip php.ini): nothing here needs an extension.
 #
-# EXPECTED TAIL: "PASS: 128   FAIL: 0" then "RESULT: GREEN"  (count as of 2026-09-23 pm, checks added)
+# Beside it (2026-12-23, fsweep): client_anyway.py, the page's "Run anyway" button in headless Edge, and mutants_fsweep_jobs.py, planted breaks.
+#
+# EXPECTED TAIL: "PASS: 167   FAIL: 0" then "RESULT: GREEN"  (count as of 2026-12-23, fsweep checks added)
 #
 # UNC .ps1 files are GPO-blocked here ("not digitally signed") - run the body as
 # a scriptblock rather than with -File. Never add a bare `exit` for the same
@@ -51,14 +53,15 @@ if (-not $Mutant) {
 $text = [IO.File]::ReadAllText($src)
 $tmp  = Join-Path $env:TEMP ('pnb_maint_mut_' + $PID)
 New-Item -ItemType Directory -Force $tmp | Out-Null
+Copy-Item (Join-Path $App 'penumbra_home.php') $tmp   # (2026-12-23, fsweep) the framework asks it for the state folder; without it no mutant was judged
 
 $mutants = @(
     @{ Name = 'once-per-day marker ignored (a job would relaunch every 5-minute cycle)';
-       From = 'if (trim((string)$lastYmd) === $today) {';   To = 'if (false) {';   Expect = 9 },
+       From = 'if (trim((string)$lastYmd) === $today) {';   To = 'if (false) {';   Expect = 10 },
     @{ Name = 'registry check removed (any name in config would be launched)';
        From = 'if (!isset($jobs[$name])) {';   To = 'if (false) {';   Expect = 3 },
     @{ Name = 'run-now requests ignored (the .request file would do nothing)';
-       From = 'if (!$on || !isset($jobs[$name]) || isset($out[''launch''][$name])) continue;';   To = 'continue;';   Expect = 8 },
+       From = 'if (!$on || !isset($jobs[$name]) || isset($out[''launch''][$name])) continue;';   To = 'continue;';   Expect = 19 },
     @{ Name = 'checks read stops filtering (a hand-edited or corrupt file could hand the hub a non-string or a blank warning)';
        From = 'foreach ($r[''warnings''] as $x) { if (is_string($x) && trim($x) !== '''') $w[] = $x; }';   To = 'foreach ($r[''warnings''] as $x) { $w[] = $x; }';   Expect = 2 }
 )

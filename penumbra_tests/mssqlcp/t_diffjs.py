@@ -3,6 +3,7 @@
 # Stage and base (git) side by side, and the WHOLE stage main.js parsed (new Function: parsed, never run) - a syntax
 # error there would break every page.
 import html, json, os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # run under -I: PYTHONIOENCODING is ignored
 APP =os.environ['PNB_APP'].replace('\\', '/').rstrip('/') + '/'
@@ -56,7 +57,7 @@ link = ('@@HTML<a href="https://oitras.oit.ncsu.edu/resolver/103?id=P12345678" t
 cases = ['St. Jude Children\u0092s \u0096 \u00805', 'St. Jude Children\u2019s \u2013 \u20ac5', 'Aret\u00e9 \u2019 \u4e01 \u00a9 \u00a0',
          '', 'plain', link, link + ' \u0092', link + ' \u2019', '@@HTML<b>x</b>', None]
 
-tmp = tempfile.mkdtemp(prefix='pnb_mcpjs_')
+tmp = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_mcpjs_'))
 try:
     shutil.copyfile(APP + 'js/main.js', os.path.join(tmp, 'stage_main.js'))
     shutil.copyfile(BASE + 'js/main.js', os.path.join(tmp, 'base_main.js'))
@@ -101,6 +102,6 @@ try:
         ok(str(out.get('parseStage', '')).startswith('OK ') and str(out.get('parseBase', '')).startswith('OK '),
            'the whole stage main.js parses (base too): ' + str(out.get('parseStage')), [out.get('parseStage'), out.get('parseBase')])
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    pnbserve.end(tmp)
 print('PASS %d   FAIL %d' % (P, F))
 sys.exit(1 if F else 0)

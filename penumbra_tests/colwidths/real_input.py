@@ -11,11 +11,12 @@ every check passes. Needs `py -3 -m pip install websocket-client`.
 """
 import json, os, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 RUN = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else sys.exit(__doc__)
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 PORT = 9336
-prof = tempfile.mkdtemp(prefix='pnbedge_cwr_')
+prof = pnbserve.watch(tempfile.mkdtemp(prefix='pnbedge_cwr_'))
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files',
                          '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
                          '--user-data-dir=' + prof, '--window-size=1400,1000', '--remote-debugging-port=%d' % PORT,
@@ -32,7 +33,7 @@ for _ in range(60):
         pass
     time.sleep(0.5)
 if not ws_url:
-    edge.kill()
+    pnbserve.end(prof)
     sys.exit('no CDP page target')
 ws = websocket.create_connection(ws_url, timeout=120)
 _id = [0]
@@ -430,11 +431,7 @@ finally:
         ws.close()
     except Exception:
         pass
-    edge.kill()
-    time.sleep(0.5)
-    subprocess.run(['powershell', '-NoProfile', '-Command',
-                    "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*pnbedge_cwr_*' } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch {} }"],
-                   capture_output=True)
+    pnbserve.end(prof)
 
 npass = sum(1 for r in results if r[1])
 for name, ok, detail in results:

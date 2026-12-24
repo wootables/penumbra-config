@@ -10,7 +10,7 @@ PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIB = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'
 sys.path.insert(0, LIB)
-import pnblift
+import pnblift, pnbserve
 
 Y = datetime.date.today().year
 ASK, TWO = 'asked', 'asked: two dates'
@@ -81,7 +81,7 @@ document.getElementById('out').textContent = 'PNBOUT' + JSON.stringify(OUT) + 'P
 
 
 def page(app, texts):
-    d = tempfile.mkdtemp(prefix='pnb_lnkd_')
+    d = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_lnkd_'))
     try:
         for f in ('moment.min.js', 'moment.js'):
             p = os.path.join(app, 'js', f)
@@ -93,7 +93,7 @@ def page(app, texts):
         m = re.search(r'<pre id="out">PNBOUT(.*?)PNBEND</pre>', o, re.S)
         if not m: raise SystemExit('dates: the page said nothing: ' + o[:400])
         return json.loads(html.unescape(m.group(1)))
-    finally: shutil.rmtree(d, ignore_errors=True)
+    finally: pnbserve.end(d)
 
 
 SERVER = r'''<?php

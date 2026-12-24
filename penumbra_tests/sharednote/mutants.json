@@ -2,8 +2,8 @@
  "nobase": {
   "edits": [
    [
-    "                body = { action: 'edit', note_id: box._snId, note_text: text, base_text: base, mentions: mentions };",
-    "                body = { action: 'edit', note_id: box._snId, note_text: text, mentions: mentions };"
+    "                    body = { action: 'edit', note_id: run.id, note_text: text, base_text: base, mentions: mentions };",
+    "                    body = { action: 'edit', note_id: run.id, note_text: text, mentions: mentions };"
    ]
   ],
   "must": [
@@ -45,8 +45,8 @@
  "flat": {
   "edits": [
    [
-    "            if (sharedOn()) { var sn = sharedNoteIn(notes); return sn ? String(sn.NOTE_TEXT == null ? '' : sn.NOTE_TEXT).replace(/\\r\\n|\\r/g, '\\n').replace(/^[ \\t\\n]+|[ \\t\\n]+$/g, '') : ''; }\n",
-    ""
+    "            if (sharedOn()) {\n                var sn = sharedNoteIn(notes);\n",
+    "            if (false) {\n                var sn = sharedNoteIn(notes);\n"
    ]
   ],
   "must": [
@@ -211,13 +211,13 @@
    "I-escape",
    "E-inline"
   ],
-  "scn": null
+  "scn": ["cell", "card", "cancel", "blank", "mention", "files", "filesonly", "paste", "layout", "smallcard", "conflict", "clear", "export", "setup", "restore", "inline", "discussion"]
  },
  "draft": {
   "edits": [
    [
-    "            if (keep && ta && (snText(ta) !== (box._snBase || '').replace(/\\s+$/, '') || (box._snFiles && box._snFiles.length))) _snDrafts[snDraftKey(key)] = { html: ta.innerHTML, base: box._snBase, id: box._snId, files: (box._snFiles || []).slice() };\n",
-    ""
+    "            if (keep && ta && (typed || left.length)) {\n",
+    "            if (false) {\n"
    ]
   ],
   "must": [
@@ -369,7 +369,8 @@
    "G-remove",
    "E-files",
    "H-first",
-   "H-set"
+   "H-set",
+   "H-cell"
   ],
   "scn": [
    "files",
@@ -379,7 +380,7 @@
  "firstfile": {
   "edits": [
    [
-    "                            root = (resp.attachment && resp.attachment.note_id) ? String(resp.attachment.note_id) : null;\n",
+    "                        root = id || null;\n",
     ""
    ]
   ],

@@ -14,6 +14,7 @@
 # =============================================================================
 import base64, http.server, json, os, re, shutil, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, zlib
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -46,7 +47,7 @@ if args: raise SystemExit('unknown arguments: %s' % ' '.join(args))
 def read_t(rel): return open(os.path.join(app, rel), 'rb').read().decode('utf-8', 'surrogateescape')
 
 # ---- the stage and its server --------------------------------------------------------------------------------------------
-stage = tempfile.mkdtemp(prefix='pnb_lnk_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_lnk_'))
 def put(name, s): open(os.path.join(stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape') if isinstance(s, str) else s)
 def php(*a):
     return subprocess.run([PHP, '-n'] + list(a), stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode('utf-8', 'replace')
@@ -115,6 +116,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         self.wfile.write(b)
+socketserver.TCPServer.request_queue_size = 256   # python keeps 5: too few when several browsers start together (_lib\README.md)
 class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     def handle_error(self, *a): pass
@@ -322,8 +324,5 @@ try:
         else: rc = 0 if n_pass and not n_fail else 1
     print('RESULT: %s' % ('GREEN' if rc == 0 else 'RED'))
 finally:
-    try: edge.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage)
 sys.exit(rc)

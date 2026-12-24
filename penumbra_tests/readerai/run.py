@@ -1,9 +1,9 @@
 # =============================================================================
-# READERAI SUITE (2026-12-19) - Ask about this report, the page half: js/penumbra_reader_ai.js (the panel, the plan's
+# READERAI SUITE (2026-12-19) - Ask about this report, the page half: js/penumbra_reader_ai.js (the card, the plan's
 # request, the steps, the chart builder's Describe box, the figures worked out on the page, the number check and the
 # fill), its css, main.js's window.Penumbra.readerHost / window.Penumbra.readerAi (the readings and the lazy loader)
-# and the #readerAiBtn click, index.php's pilot gate, asset lines, toolbar button and icon, Quick actions' two rows
-# (js/penumbra_palette.js). The REAL main.js on the pvshade harness as the actlist suite builds it (the grouping dialog,
+# and the #readerAiBtn click, index.php's pilot gate, asset lines, toolbar button and icon, Quick actions' two rows and
+# its reader mode, where the question is typed and refused (js/penumbra_palette.js, askmerge 2026-12-22). The REAL main.js on the pvshade harness as the actlist suite builds it (the grouping dialog,
 # the pivot builder and the chart builder lifted from the index.php under test, the action list, the column menu, the
 # card view, Quick actions), PLUS the module, its css, the asset line and the toolbar button lifted from index.php.
 # ai_reader.php and viz_describe.php are faked in driver.js: nothing here calls a model. guard_cases.json (beside
@@ -15,6 +15,7 @@
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests'
@@ -24,40 +25,46 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_tiles.js',
         'penumbra_colwidths.js', 'penumbra_presets.js', 'penumbra_grouplist.js', 'search_builder.js',
-        'penumbra_keys.js', 'penumbra_colmenu.js', 'penumbra_cards.js', 'penumbra_palette_boot.js',
+        'penumbra_keys.js', 'penumbra_colmenu.js', 'penumbra_cards.js',
         'penumbra_groupapply.js', 'penumbra_pivotapply.js']
-CSSF = ['density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_colmenu.css', 'penumbra_cards.css', 'penumbra_palette.css']
+CSSF = ['density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_colmenu.css', 'penumbra_cards.css']
 JSDIR = ['chart-4.5.1.min.js', 'chartjs-plugin-datalabels-2.0.0.min.js', 'chartjs-chart-treemap-3.1.0.min.js', 'chartjs-chart-sankey-0.19.1.min.js', 'penumbra_charts.js', 'penumbra_geo_us.js']
 # x*: the flat table; g*: grouped by H_GROUP, every level open; p*: the harness's saved pivot
-SCN = ['xopen', 'xview', 'xretry', 'xsum', 'xnames', 'xguard', 'xchart', 'xnone', 'gsum', 'psum', 'xvalue', 'xrail', 'pfilt', 'xyear', 'xpal', 'pshut']
+SCN = ['xopen', 'xview', 'xretry', 'xsum', 'xnames', 'xguard', 'xchart', 'xnone', 'gsum', 'psum', 'xvalue', 'xrail', 'pfilt', 'xyear', 'xpal', 'pshut', 'xbox', 'xcold', 'xwarm', 'xfail']
 CHK = {
-    'xopen': ['lazyBefore', 'lazyAfter', 'opened', 'examples', 'privacy', 'escClose', 'emptyAsk', 'palStatic', 'palStaticRun', 'palTyped', 'escNoOpener'],
-    'xview': ['planBody', 'planCols', 'planUnavail', 'viewApplied', 'viewUndo'],
+    'xopen': ['lazyBefore', 'lazyAfter', 'opened', 'examples', 'privacy', 'escClose', 'emptyAsk', 'palStatic', 'palStaticRun', 'palTyped', 'arrows'],
+    'xview': ['planBody', 'planCols', 'planUnavail', 'viewApplied', 'viewUndo', 'viewCard', 'cardEsc', 'cardBack', 'escNoOpener', 'emptyAgain'],
     'xretry': ['retrySent', 'retryApplied', 'retryTwice'],
     'xsum': ['planFilterHidden', 'noValues', 'factRows', 'factGroups', 'factShares', 'factOthers', 'labelsNoNames', 'factPeriods', 'factChange',
              'factDates', 'factAvg', 'filled', 'escaped', 'figList', 'noUndo'],
     'xnames': ['namesFilter', 'namesLabels', 'namesPrivacy'],
     'xguard': ['twinCases', 'serverDropped', 'clientDigit', 'clientUnknown', 'clientDirection'],
     'xchart': ['chApplied', 'chDescribe', 'chSaid', 'chUndo', 'chRefused'],
-    'xnone': ['noneNote', 'problems', 'err429', 'err0', 'oneAtATime', 'staleDropped', 'snapRefused'],
+    'xnone': ['noneNote', 'problems', 'err429', 'err0', 'oneAtATime', 'staleDropped', 'snapRefused', 'writeErr'],
     'gsum': ['gView', 'gFigures', 'gClosed'],
     'psum': ['pView', 'pFigures'],
     # (2026-12-20, raifix) the pilot's live check: a guessed value, the floating buttons, a filter over a pivot, the focus
-    'xvalue': ['guessRefused', 'guessPicks', 'pickApplied', 'pickFocus', 'undoFocus', 'valueSetListed', 'neRefused', 'nePicked', 'zeroJoin', 'clearThen'],
+    'xvalue': ['guessRefused', 'guessPicks', 'pickApplied', 'pickFocus', 'undoFocus', 'valueSetListed', 'neRefused', 'nePicked', 'zeroJoin', 'clearThen', 'pickReword', 'pickRows', 'clearRows', 'clearFocus'],
     'xrail': ['railClear', 'railMoved', 'railOver', 'railGone'],
     'pfilt': ['pfKept', 'pfFigures', 'pfUndo', 'pfGuess'],
     # (2026-12-22, yearcol) the r3deploy live check: a column of plain years (FY) asked by fiscal year gave no period
     'xyear': ['yearPeriods', 'yearOnce', 'yearCycle', 'yearsSent'],
     # (2026-12-22, viewfix) the user's test as a viewer: a sentence in Quick actions went to the Help Center; the AI not told
     # what the report closes to its viewers; an example it refuses
-    'xpal': ['palFirst', 'palHowTo', 'palGuessed', 'palLocal', 'palWord', 'palCompare', 'palEditor', 'palElsewhere', 'flatExamples'],
+    'xpal': ['palFirst', 'palHowTo', 'palGuessed', 'palLocal', 'palWord', 'palCompare', 'palEditor', 'palElsewhere', 'flatExamples', 'palLine', 'palLineRow'],
     'pshut': ['shutExamples', 'shutTold', 'shutKept', 'shutFilter', 'shutPalette'],
+    # (2026-12-22, askmerge) the user: fewer UIs; the question typed, waited for and refused in Quick actions' box
+    'xbox': ['bxLoad', 'bxWait', 'bxEsc', 'bxBack', 'bxRefused', 'bxHeld', 'bxReword', 'bxAgain', 'bxEmpty', 'cardDrop'],
+    'xcold': ['coldEsc', 'coldNext', 'noBox', 'oldBox'],
+    'xwarm': ['warmBox', 'warmEsc'],
+    'xfail': ['failSaid'],
 }
 STATIC = ['S-asset', 'S-gate', 'S-btn', 'S-sym', 'S-loader', 'S-host', 'S-click', 'S-pal', 'S-twin', 'S-emdash']
 # the checks live fails until their change is deployed (see --control); empty it once it is (raifix 12-20 is live:
 # the guessed values, a filter over a pivot, the panel beside the floating buttons, focus). yearcol (2026-12-22) is
 # live too, 25cf7c8: plain years asked by a finer time line come out by year, each figure once
 # live too, viewfix 2026-12-22: a viewer's question first in Quick actions; the day, the years and what is closed told to the plan
+# live too, askmerge 2026-12-23: the question in Quick actions' box, the answer on its card
 LIVE_RED = []
 M_LOAD = "                    loadingR = loadScript(RA.js || 'js/penumbra_reader_ai.js').then(function () {"
 M_CLICK = "            $(document).on('click', '#readerAiBtn', function () { window.Penumbra.readerAi.open('', false); });"
@@ -109,14 +116,14 @@ MUTANTS = {
                  "            return { ok: true, summary: 'The chart builder was closed.' };")], ['L-xview-viewUndo', 'L-xchart-chUndo'], ['xview', 'xchart']),
     'm-chartclose': ([('mod', "            $('#visualizationLightbox').find('.close-lightbox').first().trigger('click');\n", "")], ['L-xchart-chUndo'], ['xchart']),
     'm-chartready': ([('mod', "        if (plan.answer === 'chart' && !chartReady()) throw", "        if (false) throw")], ['L-xchart-chRefused'], ['xchart']),
-    'm-seq': ([('mod', "        S.seq++;   // a question still out is dropped when its answer comes\n", "")], ['L-xnone-staleDropped'], ['xnone']),
-    'm-busy': ([('mod', "        if (S.busy) { err('One question at a time", "        if (false) { err('One question at a time")], ['L-xnone-oneAtATime'], ['xnone']),
-    'm-snap': ([('mod', "        if (document.body.classList.contains('snapshot-comparison-active')) { err(", "        if (false) { err(")], ['L-xnone-snapRefused'], ['xnone']),
-    'm-escclose': ([('mod', "            e.preventDefault(); e.stopImmediatePropagation(); close();\n", "")], ['L-xopen-escClose'], ['xopen']),
+    'm-seq': ([('mod', "    function cancel() { S.run = null; }\n", "    function cancel() { }\n")], ['L-xnone-staleDropped', 'L-xbox-bxEsc', 'L-xbox-bxBack', 'L-xbox-cardDrop'], ['xnone', 'xbox']),
+    'm-busy': ([('mod', "        if (S.run) return no('One question at a time", "        if (false) return no('One question at a time")], ['L-xnone-oneAtATime'], ['xnone']),
+    'm-snap': ([('mod', "        if (document.body.classList.contains('snapshot-comparison-active')) return no(", "        if (false) return no(")], ['L-xnone-snapRefused'], ['xnone']),
+    'm-escclose': ([('mod', "            e.preventDefault(); e.stopImmediatePropagation(); close();\n", "")], ['L-xview-cardEsc', 'L-xbox-bxAgain'], ['xview', 'xbox']),
     'm-escdoc': ([('mod', "        window.addEventListener('keydown', function (e) {\n            if (e.key !== 'Escape'", "        document.addEventListener('keydown', function (e) {\n            if (e.key !== 'Escape'")],
-                 ['L-xopen-escClose'], ['xopen']),
-    'm-focus': ([('mod', "            try { x.focus(); } catch (e) { return false; }\n", "")], ['L-xopen-escClose', 'L-xopen-escNoOpener'], ['xopen']),
-    'm-empty': ([('mod', "        if (!q) { err('Type a question first.'); return Promise.resolve(null); }\n", "")], ['L-xopen-emptyAsk'], ['xopen']),
+                 ['L-xview-cardEsc'], ['xview']),
+    'm-focus': ([('mod', "            try { x.focus(); } catch (e) { return false; }\n", "")], ['L-xview-cardEsc', 'L-xview-escNoOpener'], ['xview']),
+    'm-empty': ([('pal', "&& !ui.input.value.trim() && !cmpOn()) { status('Type a question first.'); return; }   // (askmerge)", "&& !ui.input.value.trim() && !cmpOn()) { return; }   // (askmerge)")], ['L-xopen-emptyAsk'], ['xopen']),
     # Quick actions
     'm-palrow': ([('pal', P_ROW, "          hide: function () { return true; }, needs: function () { return false; } },")], ['L-xopen-palStatic', 'S-pal'], ['xopen']),
     'm-palsec': ([('pal', P_SEC, "        rai = []; asks = false;")], ['L-xopen-palTyped', 'S-pal'], ['xopen']),
@@ -131,8 +138,7 @@ MUTANTS = {
     'm-palnote': ([('pal', "        if (asks) { note = ''; }", "        if (false) { note = ''; }")], ['L-xpal-palGuessed'], ['xpal']),
     'm-palcmp': ([('pal', "off: cmp, why: cmp ?", "off: false, why: false ?")], ['L-xpal-palCompare'], ['xpal']),
     'm-palcode': ([('pal', "&& isQuestion(q) && !looksLikeCode(q);   // (viewfix)", "&& isQuestion(q);   // (viewfix)")], ['L-xpal-palEditor'], ['xpal']),
-    'm-palenter': ([('pal', "        if (ui.enter) { ui.enter.textContent = mode.kind === 'pick' ? 'pick' : (rows[sel] && (rows[sel].ask || rows[sel].rai) ? 'ask' : 'run'); }\n", "        if (ui.enter) { ui.enter.textContent = mode.kind === 'pick' ? 'pick' : (rows[sel] && rows[sel].ask ? 'ask' : 'run'); }\n"),
-                    ('pal', "        ui.enter.textContent = mode.kind === 'pick' ? 'pick' : (rows[sel] && (rows[sel].ask || rows[sel].rai) ? 'ask' : 'run');\n", "        ui.enter.textContent = mode.kind === 'pick' ? 'pick' : (rows[sel] && rows[sel].ask ? 'ask' : 'run');\n")], ['L-xpal-palFirst'], ['xpal']),
+    'm-palenter': ([('pal', "((r && (r.ask || r.rai)) || mode.kind === 'reader' ? 'ask' : 'run')", "((r && r.ask) || mode.kind === 'reader' ? 'ask' : 'run')")], ['L-xpal-palFirst'], ['xpal']),
     'm-palchart': ([('pal', "(shown(el('visualizeBtn')) ? ', a chart' : '')", "', a chart'")], ['L-pshut-shutPalette'], ['pshut']),
     # (viewfix) the years sent, the examples, what the report closes to its viewers
     'm-years': ([('mod', "            if (yr) o.years = yr;\n", "")], ['L-xview-planCols', 'L-xyear-yearsSent'], ['xview', 'xyear']),
@@ -153,15 +159,13 @@ MUTANTS = {
     'm-single': ([('mod', "            can = v.single && at >= 0", "            can = at >= 0")], ['L-xvalue-valueSetListed'], ['xvalue']),
     'm-ne': ([('mod', "(v.op === 'not_equals' ? ', so leaving it out would keep every row.' : '.')", "'.'")], ['L-xvalue-neRefused'], ['xvalue']),
     # the focus
-    'm-focusbtn': ([('mod', "        [o, el('readerAiBtn')].some(function (x) {\n", "        [o].some(function (x) {\n")], ['L-xopen-escNoOpener'], ['xopen']),
-    'm-keepundo': ([('mod', "            keepFocus();\n            return r;\n        }, function (e) { showFail(e); keepFocus(); return null; });\n",
-                     "            return r;\n        }, function (e) { showFail(e); keepFocus(); return null; });\n")], ['L-xvalue-undoFocus'], ['xvalue']),
-    'm-keeptab': ([('mod', " && a.id !== 'tableSearch' && document.contains(a)) return;", " && document.contains(a)) return;")], ['L-xvalue-undoFocus'], ['xvalue']),
-    'm-keeppick': ([('mod', "        return Promise.resolve().then(function () { return onPlan(ctx, plan, true); }).catch(function (e) {\n            if (!stale(ctx)) showFail(e);\n            return null;\n        }).then(function (r) {\n            if (!stale(ctx)) { busy(false); keepFocus(); }\n",
-                     "        return Promise.resolve().then(function () { return onPlan(ctx, plan, true); }).catch(function (e) {\n            if (!stale(ctx)) showFail(e);\n            return null;\n        }).then(function (r) {\n            if (!stale(ctx)) { busy(false); }\n")],
-                    ['L-xvalue-pickFocus'], ['xvalue']),
+    'm-focusbtn': ([('mod', "        [o, el('readerAiBtn')].some(function (x) {\n", "        [o].some(function (x) {\n")], ['L-xview-escNoOpener'], ['xview']),
+    'm-keepundo': ([('mod', "            takeFocus();\n            return r;\n        }, function (e) { showFail(null, e); takeFocus(); return null; });\n",
+                     "            return r;\n        }, function (e) { showFail(null, e); takeFocus(); return null; });\n")], ['L-xvalue-undoFocus'], ['xvalue']),
+    'm-keeptab': ([('mod', " && a.id !== 'tableSearch' && document.contains(a) && a.getClientRects().length) return;", " && document.contains(a) && a.getClientRects().length) return;")], ['L-xvalue-undoFocus'], ['xvalue']),
+    'm-keeppick': ([('mod', "        if (ctx.left) { buttons(); takeFocus(); }\n", "        if (ctx.left) { buttons(); }\n")], ['L-xvalue-clearFocus'], ['xvalue']),
     # the floating buttons
-    'm-place': ([('mod', "        undoButton();\n        place();\n", "        undoButton();\n")], ['L-xrail-railClear'], ['xrail']),
+    'm-place': ([('mod', "        buttons();\n        place();\n", "        buttons();\n")], ['L-xrail-railClear'], ['xrail']),
     'm-placewatch': ([('mod', "        if (r && window.MutationObserver) new MutationObserver(placeSoon)", "        if (false) new MutationObserver(placeSoon)")], ['L-xrail-railMoved'], ['xrail']),
     'm-over': ([('mod', "        else d.classList.add('pnb-rai-over');\n", "")], ['L-xrail-railOver'], ['xrail']),
     'm-overcss': ([('rcss', ".pnb-rai.pnb-rai-over { z-index: 9998; }\n", "")], ['L-xrail-railOver'], ['xrail']),
@@ -174,6 +178,46 @@ MUTANTS = {
     # (2026-12-22, yearcol) plain years under a finer time line take the years; a cycle keeps what was asked; each figure once
     'm-yearcol': ([('mod', "            if (asked) return (seen && coarse) ? 'year' : asked;\n", "            if (asked) return asked;\n")], ['L-xyear-yearPeriods', 'L-xyear-yearOnce'], ['xyear']),
     'm-yearcycle': ([('mod', "            if (asked === 'year' || CYCLES[asked]) return asked;\n", "            if (asked === 'year') return asked;\n")], ['L-xyear-yearCycle'], ['xyear']),
+    # (2026-12-22, askmerge) the module: the answer leaves the box for the card
+    'm-left': ([('mod', "        ctx.left = true;\n        card(ctx, from);\n", "        card(ctx, from);\n")], ['L-xnone-writeErr', 'L-xnone-oneAtATime'], ['xnone']),
+    'm-did': ([('mod', "        out((ctx && ctx.did) || '');   // the steps made", "        out('');   // the steps made")], ['L-xnone-writeErr'], ['xnone']),
+    'm-by': ([('mod', "        u.textContent = (S.undo && S.undo.by !== S.on) ? 'Undo the last change' : 'Undo';\n", "")], ['L-xbox-bxAgain'], ['xbox']),
+    'm-tall': ([('mod', "top = Math.min(p.top, p.bottom - (parseFloat(window.getComputedStyle(d).maxHeight) || 0));", "top = p.top;")], ['L-xrail-railClear'], ['xrail']),
+    'm-title': ([('mod', "        t.textContent = ctx.q;\n", "        t.textContent = 'Ask about this report';\n")], ['L-xview-viewCard', 'L-xvalue-pickRows', 'L-xbox-bxReword'], ['xview', 'xvalue', 'xbox']),
+    'm-opener': ([('mod', "        if (from && from !== document.body && !d.contains(from)) S.opener = from; else if (d.hidden) S.opener = null;\n", "        S.opener = null;\n")], ['L-xview-cardBack'], ['xview']),
+    'm-rowsay': ([('mod', "        return say(n) + (all ? ' of ' + say(all) : '')", "        return say(n) + ''")], ['L-xvalue-pickRows', 'L-pfilt-pfGuess'], ['xvalue', 'pfilt']),
+    'm-rowclear': ([('mod', "/^(?:filter|clearFilter)$/i", "/^(?:filter)$/i")], ['L-xvalue-clearRows'], ['xvalue']),
+    'm-cardrun': ([('mod', "        if (S.run && S.run.left) cancel();   // an answer still being made goes with its card\n", "")], ['L-xbox-cardDrop'], ['xbox']),
+    'm-againq': ([('mod', "open(S.on ? S.on.q : '', false); });", "open('', false); });")], ['L-xbox-bxAgain'], ['xbox']),
+    'm-bxphone': ([('pcss', "    .pnb-pal-chip-w { display: none; }\n", "")], ['L-xbox-bxWait'], ['xbox']),
+    'm-oldbox': ([('mod', "        if (Q.ready) return Promise.reject(new Fail('Quick actions has been updated.", "        if (false) return Promise.reject(new Fail('Quick actions has been updated.")], ['L-xcold-oldBox'], ['xcold']),
+    'm-bxkey': ([('pal', "            lead = secs[0].items[0];", "            lead = ask[0];")], ['L-xvalue-guessPicks'], ['xvalue']),
+    'm-colddrop': ([('mod', "            if (Q.boot.state() !== 'failed' && !Q.boot.hasShell()) return null;\n", "")], ['L-xcold-coldEsc'], ['xcold']),
+    'm-coldopen': ([('mod', "        if (!Q.boot.hasShell()) Q.boot.key();\n", "        Q.boot.load();\n")], ['L-xwarm-warmBox'], ['xwarm']),
+    'm-nobox': ([('mod', "        if (!(Q && Q.boot && Q.boot.hasShell()) && typeof", "        if (typeof")], ['L-xfail-failSaid'], ['xfail']),
+    'm-gone': ([('mod', "        if (B.gone(q)) return null;", "        if (false) return null;")], ['L-xbox-bxLoad'], ['xbox']),
+    # the box: its reader mode
+    'm-bxdrop': ([('pal', "        if (window.PenumbraReaderAi) { window.PenumbraReaderAi.cancel(); } else { raiLost.push(mode.q); }\n", "")], ['L-xbox-bxLoad', 'L-xbox-bxEsc', 'L-xbox-bxBack'], ['xbox']),
+    'm-bxback': ([('pal', "        raiDrop();   // (askmerge) as from a waiting Jarvis question\n", "")], ['L-xbox-bxBack'], ['xbox']),
+    'm-bxleft': ([('pal', "raiLeft = mode.state === 'done' ? '' : ui.input.value.trim(); }", "raiLeft = ''; }")], ['L-xbox-bxEsc', 'L-xnone-staleDropped'], ['xbox', 'xnone']),
+    'm-bxdone': ([('pal', "            if (mode.kind === 'reader') { mode.state = 'done'; }\n", "")], ['L-xview-viewApplied', 'L-xview-emptyAgain'], ['xview']),
+    'm-bxlost': ([('pal', "            P.reader.gone(q);\n            if (mode && mode.kind === 'reader' && mode.state === 'waiting' && mode.q === q) { raiMode({ state: 'typing' }, q); }\n", "            P.reader.gone(q);\n")], ['L-xbox-bxLoad'], ['xbox']),
+    'm-bxhold': ([('pal', "        if (k === 'Enter' && e.repeat && mode.kind === 'reader')", "        if (false)")], ['L-xbox-bxHeld'], ['xbox']),
+    'm-bxread': ([('pal', "        ui.input.readOnly = out;\n", "")], ['L-xbox-bxWait'], ['xbox']),
+    'm-bxsel': ([('pal', "        if (!q && !userPick) { select(-1, false); }", "        if (false) { select(-1, false); }")], ['L-xopen-opened', 'L-xopen-emptyAsk', 'L-xbox-bxEmpty'], ['xopen', 'xbox']),
+    'm-bxup': ([('pal', "        var i = (sel < 0 && dir < 0) ? 0 : sel, n = rows.length, k;", "        var i = sel, n = rows.length, k;")], ['L-xopen-arrows'], ['xopen']),
+    'm-bxesc': ([('pal', "'<span class=\"pnb-pal-rai-why\">' + esc(said) + '</span>'", "'<span class=\"pnb-pal-rai-why\">' + said + '</span>'")], ['L-xnone-noneNote'], ['xnone']),
+    'm-bxheard': ([('pal', "        if (mode.fresh) { mode.fresh = false; status('', said); }", "        if (mode.fresh) { mode.fresh = false; status(''); }")], ['L-xbox-bxRefused'], ['xbox']),
+    'm-bxvals': ([('pal', "            if (same && vals.length) { secs.reverse(); }\n", "")], ['L-xvalue-guessPicks', 'L-xvalue-pickApplied'], ['xvalue']),
+    'm-bxsame': ([('pal', "        same = mode.state === 'refused' && q === mode.at;", "        same = mode.state === 'refused';")], ['L-xvalue-pickReword', 'L-xbox-bxReword'], ['xvalue', 'xbox']),
+    'm-bxline': ([('pal', "        var on = here || (root && (ui.raiFor", "        var on = here || (false && (ui.raiFor")], ['L-xpal-palLine', 'L-xpal-palLineRow', 'L-xnames-namesPrivacy'], ['xpal', 'xnames']),
+    'm-bxstick': ([('pal', "(root && (ui.raiFor !== null || rows.some(", "(root && (false || rows.some(")], ['L-xpal-palLineRow'], ['xpal']),
+    'm-bxlineall': ([('pal', "return r.rai && !r.off && (i === sel || r.section === 'Top match'); })));", "return r.rai; })));")], ['L-xpal-palLineRow', 'L-xpal-palCompare'], ['xpal']),
+    'm-bxlinesee': ([('pal', "        if (on && was && rows[sel] && rows[sel].rai) {", "        if (false) {")], ['L-xpal-palLineRow'], ['xpal']),
+    'm-bxname': ([('pal', "            ? 'Your question, the column names, the years their dates cover and, for a summary,", "            ? 'Your question, the column names and, for a summary,")], ['L-xnames-namesPrivacy'], ['xnames']),
+    'm-bxenter': ([('pal', "        if (e.id === 'readerai') { raiEnter(); return; }   // (askmerge)\n", "")], ['L-xopen-palStaticRun'], ['xopen']),
+    'm-bxskel': ([('pcss', ".pnb-pal-rai .pnb-pal-ai-skel { display: none; }\n", "")], ['L-xbox-bxWait'], ['xbox']),
+    'm-bxcmp': ([('pal', "        } else if (!cmpOn()) {\n            secs = [{ title: 'Try',", "        } else {\n            secs = [{ title: 'Try',")], ['L-xnone-snapRefused'], ['xnone']),
     'm-yearonce': ([('mod', "                if (done[pk]) return;\n", "")], ['L-xyear-yearOnce'], ['xyear']),
 }
 
@@ -198,7 +242,8 @@ def pick(rel):
     return p if os.path.exists(p) else os.path.join(APP, rel)
 RELS = {'main': os.path.join('js', 'main.js'), 'mod': os.path.join('js', 'penumbra_reader_ai.js'), 'rcss': os.path.join('css', 'penumbra_reader_ai.css'),
         'css': os.path.join('css', 'main.css'), 'index': 'index.php', 'pal': os.path.join('js', 'penumbra_palette.js'),
-        'act': os.path.join('js', 'penumbra_actions.js'), 'lib': 'ai_reader_lib.php'}
+        'act': os.path.join('js', 'penumbra_actions.js'), 'lib': 'ai_reader_lib.php',
+        'pcss': os.path.join('css', 'penumbra_palette.css'), 'boot': os.path.join('js', 'penumbra_palette_boot.js')}   # (askmerge)
 cand = {k: pick(v) for k, v in RELS.items()}
 if control: cand = {k: os.path.join(APP, v) for k, v in RELS.items()}
 def read_b(p):
@@ -254,7 +299,7 @@ def static_checks(texts):
     a = numwords(texts['lib'], r'function pnb_rai_numwords\(\) \{\s*return array\((.*?)\);')
     b = numwords(texts['mod'], r'var NUMWORDS = \[(.*?)\];')
     out.append(('S-twin', len(a) > 60 and a == b, 'words %d / %d' % (len(a), len(b))))
-    md = texts['mod'] + texts['rcss']
+    md = texts['mod'] + texts['rcss'] + texts['pal'] + texts['pcss'].split('(askmerge, 2026-12-22)')[-1]
     out.append(('S-emdash', bool(texts['mod']) and bool(texts['rcss']) and '\u2014' not in md and '\u2013' not in md, 'dashes %d' % (md.count('\u2014') + md.count('\u2013'))))
     return out
 
@@ -314,7 +359,8 @@ def build_page(index_src):
         + (' window.PENUMBRA_READERAI_ASSETS = { js: "penumbra_reader_ai.js?v=1", css: "penumbra_reader_ai.css?v=1", names: false };' if btn else '')
         + '</script>\n'
         '<script src="penumbra_keys.js"></script>\n<script src="penumbra_presets.js"></script>\n'
-        '<script src="penumbra_palette_boot.js" data-js="penumbra_palette.js?v=1" data-css="penumbra_palette.css?v=1" data-fn=""></script>\n'
+        '<script>if (/^x(?:cold|warm)$/.test(window.__SCN)) { (function () { var r = window.requestIdleCallback; window.requestIdleCallback = function (f, o) { return (f && f.name === "prefetch") ? 0 : r.call(window, f, o); }; })(); }\n'
+        'document.write(\'<script src="penumbra_palette_boot.js" data-js="\' + (window.__SCN === "xfail" ? "penumbra_palette_missing.js" : "penumbra_palette.js?v=1") + \'" data-css="penumbra_palette.css?v=1" data-fn=""><\\/script>\');</script>\n'
         '<script src="main_hc.js"></script>\n<script src="search_builder.js"></script>\n'
         '<link rel="stylesheet" href="penumbra_grouplist.css">\n<script src="penumbra_grouplist.js"></script>\n'
         '<link rel="stylesheet" href="penumbra_cards.css">\n<script defer src="penumbra_cards.js"></script>\n'
@@ -339,7 +385,7 @@ def build_page(index_src):
         "    if (window.__SCN === 'xyear') rows.forEach(function (r) { r.V_DATE = r.V_DATE.split('/')[2]; });\n    window.__rowsFixture = rows;\n")
     return src
 
-stage = tempfile.mkdtemp(prefix='pnb_ra_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_ra_'))
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in CSSF: shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 os.makedirs(os.path.join(stage, 'js'))
@@ -351,7 +397,7 @@ shutil.copyfile(os.path.join(HERE, 'driver.js'), os.path.join(stage, 'driver.js'
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -361,7 +407,16 @@ for _ in range(150):
     try: jget('/json/version'); break
     except Exception: time.sleep(0.2)
 
+# the page's own files that never came (before its DOM is in: a file a scenario leaves out on purpose comes later)
+LOST = ('<script>window.__lost = []; document.addEventListener("DOMContentLoaded", function () { window.__dom = 1; });'
+        'window.addEventListener("error", function (e) { var t = e.target; if (!window.__dom && t && (t.src || t.href)) window.__lost.push((t.src || t.href).split("/").pop()); }, true);</script>')
 def run_page(path):
+    r = open_page(path)
+    if r.get('again'):
+        print('  (%s: %s; opened once more)' % (path.split('=')[-1], r['fatal'][:200])); r = open_page(path)
+    return r
+
+def open_page(path):
     t = jget('/json/new?about:blank', 'PUT')
     ws = websocket.create_connection(t['webSocketDebuggerUrl'], timeout=300, suppress_origin=True)
     n = [0]
@@ -378,7 +433,11 @@ def run_page(path):
         t0 = time.time()
         while time.time() - t0 < 300:
             time.sleep(0.25)
-            v = call('Runtime.evaluate', {'expression': 'window.__HCDONE ? JSON.stringify(window.__HCRESULT) : null', 'returnByValue': True}).get('result', {}).get('value')
+            v = call('Runtime.evaluate', {'expression': 'window.__HCDONE ? JSON.stringify(window.__HCRESULT) : (window.__lost && window.__lost.length ? "LOST " + window.__lost.join(" ") : (window.__queryDone >= 1 ? null : "WAIT"))', 'returnByValue': True}).get('result', {}).get('value')
+            if v and v.startswith('LOST'): return {'fatal': 'the test page lost its own files: ' + v[5:], 'again': True}
+            if v == 'WAIT':
+                if time.time() - t0 > 40: return {'fatal': 'the test page never loaded its report (40 s)', 'again': True}
+                continue
             if v: return json.loads(v)
         return {'fatal': 'timeout (300 s)'}
     finally:
@@ -389,13 +448,16 @@ def run_page(path):
 
 def write_stage(texts):
     def w(name, s): open(os.path.join(stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape'))
-    w('harness.html', build_page(texts['index']))
+    page = build_page(texts['index']); assert '<head>' in page
+    w('harness.html', page.replace('<head>', '<head>' + LOST, 1))
     w('main_hc.js', hook(texts['main']))
     w('main.css', texts['css'])
     w('penumbra_actions.js', texts['act'])
     w('penumbra_palette.js', texts['pal'])
     w('penumbra_reader_ai.js', texts['mod'])
     w('penumbra_reader_ai.css', texts['rcss'])
+    w('penumbra_palette.css', texts['pcss'])
+    w('penumbra_palette_boot.js', texts['boot'])
 
 FULL = bool(os.environ.get('PNB_INFO'))
 def run_browser(scns):
@@ -451,9 +513,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)

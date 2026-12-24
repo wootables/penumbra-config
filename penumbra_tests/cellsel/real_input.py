@@ -1,15 +1,16 @@
 # cellsel round 3 (2026-10-09): REAL input (CDP Input.dispatchMouseEvent / dispatchKeyEvent), which the
 # synthetic events in driver.js cannot prove: a real press focuses the cell, a real ArrowDown then moves
 # it (and scrolls nothing), Shift+arrows select, a real drag selects, and with no cell focused ArrowDown
-# scrolls the page as ever. Runs on the NEWEST %TEMP%\pnb_cs_* stage: run run.py (any scenario) first.
+# scrolls the page as ever. Runs on the NEWEST %TEMP%\pnb_cs_* stage: run run.py --keep (any scenario) first.
 #   py -3 real_input.py      -> prints a JSON of booleans (all must be true)
 import json, os, glob, subprocess, socket, sys, time, urllib.request, websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 stage = sorted(glob.glob(os.path.join(os.environ['TEMP'], 'pnb_cs_*')), key=os.path.getmtime)[-1]
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 def fp():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = fp(), fp()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage, os.path.join(stage, 'p3'))
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + os.path.join(stage, 'p3'), '--window-size=1400,800',
     '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
     '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -142,5 +143,5 @@ try:
     keyp('Shift', 'ShiftLeft', 16); time.sleep(0.15); out['headKeyRing'] = ev('__hd("V_AMOUNT").matches(":focus-visible")') is True
     out['errors'] = ev('JSON.stringify(window.__errors)')
 finally:
-    edge.kill(); srv.kill()
+    pnbserve.end(os.path.join(stage, 'p3'), srv)
 print(json.dumps(out, indent=1))

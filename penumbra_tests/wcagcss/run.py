@@ -21,7 +21,8 @@ CHECKS (one line each in the page's <pre id="out">, per theme where it says so):
 MUTANTS (single-point reverts of the stage; each must turn exactly its own checks red):
   m11 (C11 on the 7 DEEPFILL themes), m11ink (C11 on the 6 light-brand themes), m18 (C18-cursor), m19open (C19-open, C19-newest), m19focus (C19-focus), m20 (C20), m21 (C21)
 """
-import argparse, os, re, shutil, subprocess, sys, tempfile, time, uuid
+import argparse, os, re, subprocess, sys, tempfile, time, uuid
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
@@ -52,7 +53,7 @@ def pick(stage, rel):
 
 
 def run_once(stage, mutant=None, keep=False):
-    tmp = os.path.join(tempfile.gettempdir(), 'wcagcss_' + uuid.uuid4().hex[:6])
+    tmp = pnbserve.watch(os.path.join(tempfile.gettempdir(), 'pnb_wcagcss_' + uuid.uuid4().hex[:6]))
     os.makedirs(tmp)
     try:
         css = open(os.path.join(stage, 'css', 'main.css'), 'rb').read()
@@ -105,10 +106,7 @@ def run_once(stage, mutant=None, keep=False):
             if mm: res.append((mm.group(1), mm.group(2), mm.group(3)))
         return res
     finally:
-        if not keep and os.path.basename(tmp).startswith('wcagcss_'):
-            shutil.rmtree(tmp, ignore_errors=True)
-        elif keep:
-            print('kept', tmp)
+        pnbserve.end(tmp, keep=keep)
 
 
 def main():

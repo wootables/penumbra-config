@@ -36,6 +36,7 @@
 # =============================================================================
 import json, os, random, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -260,8 +261,7 @@ class Browser:
         def free_port():
             s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
         self.hp, self.dp = free_port(), free_port()
-        self.srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(self.hp), '--bind', '127.0.0.1', '--directory', stage],
-                                    cwd=stage, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.srv = pnbserve.start(self.hp, stage)
         self.edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                                       '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900',
                                       '--remote-debugging-port=%d' % self.dp, '--remote-allow-origins=*', 'about:blank'],
@@ -287,7 +287,7 @@ class Browser:
             call('Network.enable')
             call('Network.setCacheDisabled', {'cacheDisabled': True})   # every build is the same main_hc.js
             page = 'amp.html' if scn.startswith('amp') else 'harness.html'   # (2026-12-21, sumdec2) the & page
-            call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s?scn=%s%s' % (self.hp, page, scn, extra)})
+            pnbserve.open_page(call, 'http://127.0.0.1:%d/%s?scn=%s%s' % (self.hp, page, scn, extra))
             t0 = time.time()
             while time.time() - t0 < 180:
                 time.sleep(0.25)
@@ -301,9 +301,7 @@ class Browser:
             except Exception: pass
 
     def close(self):
-        for p in (self.edge, self.srv):
-            try: p.kill()
-            except Exception: pass
+        pnbserve.end(os.path.join(self.stage, 'profile'), self.srv)
 
 
 def stage_page(stage, appdir):
@@ -430,7 +428,7 @@ def static_checks(appdir):
 
 # ---------------------------------------------------------------- one build
 def run_build(appdir, scns, halves):
-    stage = tempfile.mkdtemp(prefix='pnb_ns_')
+    stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_ns_'))
     res = []
     try:
         fx, fz = make_fixture(), make_fuzz()
@@ -459,8 +457,7 @@ def run_build(appdir, scns, halves):
         if 'static' in halves:
             res += static_checks(appdir)
     finally:
-        time.sleep(1)
-        shutil.rmtree(stage, ignore_errors=True)
+        pnbserve.end(stage)
     return res
 
 

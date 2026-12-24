@@ -145,9 +145,10 @@ T('H2', 'help: the arrows read << < > >>', strpos($help, '<strong>First</strong>
 // 5fa3239 (2026-11-18, journal batch 4, replypriv) added "|| gotPrivate !== sentPrivate" to the same test.
 // (editoff, 2026-11-28) the panel's edit toast has an offj of its own, earlier in the file: T1 starts at the
 // composer's count, which alone adds the reply fan-out's skips
+// (fsweep, 2026-12-23) sayLate(msg, ..., rid): the same words, as a toast when the panel was closed meanwhile
 $t1From = preg_match('/var offj = mr\.filter\(function \(r\) \{ return r\.skipped === \'journal_off\'; \}\)\.length\s*\+ \(resp\.reply_results/', $jrnjs, $t1f, PREG_OFFSET_CAPTURE) ? $t1f[0][1] : false;
 $t1At = $t1From === false ? false : strpos($jrnjs, 'if (offj) msg +=', $t1From);
-$t1Warn = $t1At !== false && preg_match('/status\(msg, \(([^()]*)\) \? \'warn\' : \'success\'\);/', substr($jrnjs, $t1At, 1500), $t1m)
+$t1Warn = $t1At !== false && preg_match('/(?:status|sayLate)\(msg, \(([^()]*)\) \? \'warn\' : \'success\'(?:, rid)?\);/', substr($jrnjs, $t1At, 1500), $t1m)
     && in_array('offj', array_map('trim', explode('||', $t1m[1])), true);
 T('T1', 'the composer toast counts the skipped notifications and says why', strpos($jrnjs, "r.skipped === 'journal_off'") !== false && $t1At !== false
     && $t1Warn);

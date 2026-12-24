@@ -1,14 +1,17 @@
-import json, subprocess, time, urllib.request, tempfile, os, shutil, threading, functools, http.server, socketserver
+import json, subprocess, sys, time, urllib.request, os, threading, functools, http.server, socket, socketserver
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 class Browser:
     def __init__(self, site, port=9351, size="1300,800"):
         class Q(http.server.SimpleHTTPRequestHandler):
             def log_message(self, *a): pass
+        socketserver.TCPServer.request_queue_size = 256   # python keeps 5: too few when several browsers start together (_lib\README.md)
         self.httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=site))   # threaded: a queued script request must not be dropped
         self.base = 'http://127.0.0.1:%d/' % self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.prof = tempfile.mkdtemp(prefix="pnbedge_")
+        self.prof = os.path.join(pnbserve.watch(site), 'p')      # site: the suite's own folder
+        with socket.socket() as k: k.bind(('127.0.0.1', 0)); port = k.getsockname()[1]   # a free one: the callers count theirs from the process id, and two suites started together can get the same
         self.p = subprocess.Popen([EDGE, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions",
             "--user-data-dir=" + self.prof, "--window-size=" + size, "--remote-debugging-port=%d" % port, "--remote-allow-origins=*", "about:blank"])
         wsu = None
@@ -62,6 +65,4 @@ class Browser:
     def click(self, x, y):
         self.mouse("mouseMoved", x, y); self.mouse("mousePressed", x, y, 1, 1); time.sleep(0.05); self.mouse("mouseReleased", x, y, 0, 1); time.sleep(0.15)
     def close(self):
-        try: self.p.kill()
-        except Exception: pass
-        self.httpd.shutdown(); time.sleep(0.4); shutil.rmtree(self.prof, ignore_errors=True)
+        self.httpd.shutdown(); pnbserve.end(self.prof)

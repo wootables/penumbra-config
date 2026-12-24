@@ -123,6 +123,10 @@ function queryViaOci8($sql, $binds = array()) {
         $o = array(); $s = array(); foreach (thread5($binds[':root']) as $r) { $u = strtolower($r['CREATED_BY']); if (!isset($s[$u])) { $s[$u] = 1; $o[] = array('CREATOR' => $u); } } return $o;
     }
     if (strpos($sql, 'SELECT ROW_SNAPSHOT FROM PENUMBRA_JOURNAL') !== false) return array();
+    // (2026-12-23, fsweep) how many notes of the thread are private (journalNoteThreadPrivate)
+    if (strpos($sql, 'SELECT COUNT(*) AS N FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND NVL(IS_PRIVATE, 0) <> 0 AND (ID = :root') === 0) {
+        $c = 0; foreach (thread5($binds[':root']) as $r) if ((int)$r['IS_PRIVATE'] !== 0) $c++; return array(array('N' => $c));
+    }
     if (preg_match('/AND \(ID = :root( OR PARENT_ID = :root2)?\)/', $sql)) return thread5($binds[':root']);
     if (strpos($sql, 'WHERE PARENT_ID = :nid AND REPORT_ID = :rid ORDER BY ID') !== false) {
         $o = array(); foreach ($N as $r) if ((string)$r['PARENT_ID'] === (string)$binds[':nid']) $o[] = $r; return $o;
@@ -145,6 +149,11 @@ function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, "SCOPE = 'row' AND ROW_KEY IS NOT NULL") !== false) {
         $GLOBALS['EXPORT_SQL'][] = $sql;
         $o = array(); foreach ($N as $r) if ($r['SCOPE'] === 'row') $o[] = $r; return $o;
+    }
+    // (2026-12-23, fsweep) the row's Shared note, its newest open root (journalSharedNoteOf): what the refusal of a delete says depends on it
+    if (strpos($sql, "SCOPE = 'row' AND ROW_KEY = :rk AND PARENT_ID IS NULL AND NVL(IS_PRIVATE, 0) = 0") !== false) {
+        $o = array(); foreach ($N as $r) if ($r['SCOPE'] === 'row' && (string)$r['ROW_KEY'] === (string)$binds[':rk'] && (string)$r['PARENT_ID'] === '' && (int)$r['IS_PRIVATE'] === 0) $o[] = $r;
+        usort($o, function ($a, $b) { return array((string)$b['CREATED_AT'], (int)$b['ID']) <=> array((string)$a['CREATED_AT'], (int)$a['ID']); }); return $o;
     }
     if (strpos($sql, 'FROM PENUMBRA_REPORTS') !== false) return array(array('ID' => 7));
     throw new Exception('unexpected SQL: ' . substr(preg_replace('/\s+/', ' ', $sql), 0, 200));
@@ -218,7 +227,9 @@ foreach (array('journalNoteVisibleTo', 'journalTagNotesVisible', 'journalAllowed
                'journalDeleteSharedNote', 'journalReportJournalEnabled', 'journalTargetCanOpenJournal', 'journalCallerCanReadJournal', 'journalSharedNoteOf',
                // (2026-11-30, grantfix6 #20) the mention-mail budget the add / edit blocks ask before they mail; no
                // penumbraSessionStart here, so every mail is allowed (the helper's own no-session branch)
-               'journalMentionMailBudget', 'journalMentionMailTake', 'journalNoteCap') as $fn) fx_lift($mj, $fn);   // (notecap 2026-12-18)
+               'journalMentionMailBudget', 'journalMentionMailTake', 'journalNoteCap',   // (notecap 2026-12-18)
+               // (2026-12-23, fsweep) the text kinds' extensions, and whether any note of a thread is private
+               'journalAttachTextExts', 'journalNoteThreadPrivate') as $fn) fx_lift($mj, $fn);
 if (!defined('JOURNAL_MENTION_MAILS_PER_HOUR')) define('JOURNAL_MENTION_MAILS_PER_HOUR', 60);
 
 $run = function ($action, $user, $admin, $body, $setup = array()) use ($mj) {
@@ -351,7 +362,10 @@ $cases = array(array('go.js', 'text/plain', 'go.txt'), array('x.bat', 'image/gif
 $bad = array(); foreach ($cases as $c) { $got = $cn($c[0], $c[1]); if ($got !== $c[2]) $bad[] = $c[0] . ' (' . $c[1] . ') -> ' . $got . ' (want ' . $c[2] . ')'; }
 A('I6-names', !$bad, $bad ? implode(' | ', $bad) : 'every name ends in its type\'s extension');
 $mjn = str_replace("\r\n", "\n", $mj);
-A('I6-wired', strpos($mjn, "'name' => journalAttachCanonicalName(journalSafeFilename(\$f['name']), \$mime)") !== false
+// (2026-12-23, fsweep) the name is the page's own field once there is one ($fname; without it the upload's, as before): a
+// double quote in a file's name reached PHP as %22
+A('I6-wired', (strpos($mjn, "'name' => journalAttachCanonicalName(journalSafeFilename(\$f['name']), \$mime)") !== false
+     || strpos($mjn, "'name' => journalAttachCanonicalName(journalSafeFilename(\$fname), \$mime), 'mime' => \$mime") !== false)
     && strpos($mjn, "\$fname = journalAttachCanonicalName(journalSafeFilename(\$m['ATTACH_NAME']), \$m['ATTACH_MIME']);") !== false,
     'the upload stores it, the download sends it (a file stored before too)');
 

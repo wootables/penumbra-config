@@ -8,10 +8,10 @@ or a Promise in window.__OUTP; the page writes JSON.stringify(...) into <pre id=
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,13 +31,14 @@ def edge(work, page, *args, query=''):
                                    '--user-data-dir=' + os.path.join(work, 'prof%d' % i)] + list(args)
                                   + ['--dump-dom', 'file:///' + page.replace(BS, '/') + query], capture_output=True, timeout=wait)
         except subprocess.TimeoutExpired:
+            pnbserve.end(os.path.join(work, 'prof%d' % i))
             if i:
                 raise
 
 
 def rows(page, vt, query='', what=''):
     """[(name, ok, info)] of a page whose test leaves { R: [{ name, ok, info }], errs } in <pre id="out">"""
-    work = tempfile.mkdtemp(prefix='pnb_emaildlg_')
+    work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_emaildlg_'))
     try:
         hp = os.path.join(work, 'p.html')
         with open(hp, 'w', encoding='utf-8', newline='') as f:
@@ -50,7 +51,7 @@ def rows(page, vt, query='', what=''):
         res = json.loads(m.group(1).replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&amp;', '&'))
         return [(what + x['name'], bool(x['ok']), x.get('info')) for x in res['R']] + [(what + 'no page errors', not res.get('errs'), res.get('errs'))]
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        pnbserve.end(work)
 
 
 def main(argv):
@@ -80,7 +81,7 @@ def main(argv):
              'if(window.__OUTP&&typeof window.__OUTP.then==="function"){o.textContent="PENDING";'
              'window.__OUTP.then(fin,function(e){window.__errs.push("rejected: "+(e&&e.stack||e));fin(null);});}'
              'else fin(window.__OUT);})();</script></body></html>')
-    work = tempfile.mkdtemp(prefix='pnb_emaildlg_')
+    work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_emaildlg_'))
     try:
         hp = os.path.join(work, 'p.html')
         with open(hp, 'w', encoding='utf-8', newline='') as f:
@@ -103,7 +104,7 @@ def main(argv):
         sys.stdout.buffer.write((json.dumps(res, indent=1, ensure_ascii=False) + '\n').encode('utf-8', 'replace'))
         return 0 if not res.get('errs') else 1
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        pnbserve.end(work)
 
 
 if __name__ == '__main__':

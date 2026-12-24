@@ -14,6 +14,7 @@
 # Writes nothing to the webroot; stages into %TEMP%\pnb_cg_*.
 # =============================================================================
 import html, json, os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
@@ -65,7 +66,7 @@ LAYOUT = pick('penumbra_layout.php')   # the encrypted-report stub's tail (pnb_s
 print('under test: %s' % json.dumps(SRC))
 
 def run_once(texts, tag):
-    st = tempfile.mkdtemp(prefix='pnb_cg_')
+    st = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_cg_'))
     try:
         for f in ('grpparity.html', 'grpcorpus.js', 'grpparity.php'): shutil.copy(os.path.join(HERE, f), os.path.join(st, f))
         open(os.path.join(st, 'penumbra_calc.js'), 'wb').write(texts['js'].encode('utf-8', 'surrogateescape'))
@@ -82,7 +83,7 @@ def run_once(texts, tag):
         out = r.stdout.decode('utf-8', 'replace').splitlines()
         return out, any(l.startswith('RESULT: GREEN') for l in out)
     finally:
-        shutil.rmtree(st, ignore_errors=True)
+        pnbserve.end(st)
 
 texts = {k: open(v, 'rb').read().decode('utf-8', 'surrogateescape') for k, v in SRC.items()}
 if allm or one:

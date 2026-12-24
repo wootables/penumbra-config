@@ -1194,7 +1194,7 @@ ok($code === 200 && penumbra_mute_has(penumbra_mutes_read($config), 'db:hrscript
 
 section('10. The job handler, for real (2026-09-23)');
 $jobH = cut($page, '// --- maintenance job control (admin only, POST)', '// --- known-window mute toggle (admin only, POST)', 'job handler');
-ok(substr_count($jobH, 'exit;') === 5, 'handler exits on refusal (403), two bad inputs (400), a write failure (500) and success');
+ok(substr_count($jobH, 'exit;') === 8, 'handler exits on refusal (403), two bad inputs (400), three with nothing to answer (409: no stop to run past, not the stop the page showed, nothing to withdraw), a write failure (500) and success');   // (2026-12-23, fsweep) 5 -> 7: "Run anyway"
 $jobHarness = str_replace(array('exit;', 'header(', 'http_response_code('), array('return;', 'pnb_test_header(', 'pnb_test_code('), $jobH);
 file_put_contents($TMP . DIRECTORY_SEPARATOR . 'job.php', "<?php\n" . $jobHarness);
 $maintLib = dirname($PAGE) . DIRECTORY_SEPARATOR . 'penumbra_maintenance.php';

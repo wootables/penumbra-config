@@ -62,6 +62,7 @@
 # =============================================================================
 import glob, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 
@@ -456,7 +457,7 @@ def mutate(texts, name):
     out = dict(texts); out[f] = src
     return out
 
-stage = tempfile.mkdtemp(prefix='pnb_pv_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_pv_'))
 for f in LIBS: shutil.copyfile(os.path.join(app_dir, 'js', f), os.path.join(stage, f))
 os.makedirs(os.path.join(stage, 'js'), exist_ok=True)
 # 2026-10-13: main.js's chart chain gained chartjs-chart-sankey-0.19.1.min.js (c3aaf0f, 10-12); a lib missing from the
@@ -471,7 +472,7 @@ for mk in ('<!--PV_VIEW_OPTIONS-->', '<!--PV_JOURNAL_LIGHTBOX-->'):
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*',
@@ -482,7 +483,7 @@ edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox'
                          'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def jget(p, m='GET'):
     return json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d%s' % (dp, p), method=m), timeout=15).read().decode())
-for _ in range(150):
+for _ in range(900):
     try: jget('/json/version'); break
     except Exception: time.sleep(0.2)
 
@@ -509,7 +510,7 @@ def run_page(scn):
         call('Network.enable')
         call('Network.setCacheDisabled', {'cacheDisabled': True})   # every build is written to the same file names
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?id=pvfix&scn=%s%s' % (hp, scn, '&dp=1' if dragprobe else '')})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?id=pvfix&scn=%s%s' % (hp, scn, '&dp=1' if dragprobe else ''))
         t0 = time.time()
         while time.time() - t0 < 180:
             time.sleep(0.25)
@@ -658,10 +659,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    if keep: print('kept: ' + stage)
-    else: shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv, keep=keep)

@@ -29,6 +29,7 @@
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -145,7 +146,7 @@ def lift_main(src):
             + '      return { order: finalColumnOrder, vis: Array.from(visibleColumnsSet || []) };\n    };\n'
               '  } catch (e) { window.__LIFT_ERR = String(e && e.stack || e); }\n})();\n')
 
-stage = tempfile.mkdtemp(prefix='pnb_lds_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_lds_'))
 for f in ('parity.html', 'parity.js'): shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
 open(os.path.join(stage, 'lifted.js'), 'wb').write(lift_main(read_b(main_js)).encode('utf-8', 'surrogateescape'))
 
@@ -153,7 +154,7 @@ def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 def page_side():
     hp, dp = free_port(), free_port()
-    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    srv = pnbserve.start(hp, stage)
     edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                              '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--remote-debugging-port=%d' % dp,
                              '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -173,7 +174,7 @@ def page_side():
                 r = json.loads(ws.recv())
                 if r.get('id') == mid: return r.get('result', {})
         call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/parity.html' % hp})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/parity.html' % hp)
         t0 = time.time()
         while time.time() - t0 < 120:
             time.sleep(0.25)
@@ -181,10 +182,8 @@ def page_side():
             if v: return json.loads(v)
         return {'fx': [], 'errors': ['timeout (120 s)']}
     finally:
-        # the whole tree: a headless Edge left behind holds every other session's Edge suite in its queue
-        subprocess.run(['taskkill', '/PID', str(edge.pid), '/T', '/F'], capture_output=True)
-        try: srv.kill()
-        except Exception: pass
+        # a headless Edge left behind holds every other session's Edge suite in its queue
+        pnbserve.end(os.path.join(stage, 'p'), srv)
 
 def php_lines(exe, script, *a, mb=True):
     cmd = [exe, '-n'] + (['-d', 'extension=' + MBSTRING] if mb else []) + [os.path.join(HERE, script)] + list(a)
@@ -287,7 +286,4 @@ else:
     else:
         print('TOTAL pass=%d fail=%d' % (len(res) - len(bad), len(bad)))
         print('RESULT: GREEN' if not bad else 'RESULT: RED')
-if not keep:
-    shutil.rmtree(stage, ignore_errors=True)
-else:
-    print('kept: ' + stage)
+pnbserve.end(stage, keep=keep)

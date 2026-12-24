@@ -26,7 +26,7 @@ LANES = 4
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 FILES = ('manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'purge_report_cli.php', 'penumbra_maintenance.php', 'journal_export.php',
-         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php',
+         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php',
          'penumbra_files_health.php', 'db_backup_lib.php', 'penumbra_home.php', 'health.php', 'penumbra_health.php')   # (fhealth) the card's lib and what reads it
 FHL, PH, HP, JOB = 'penumbra_files_health.php', 'penumbra_health.php', 'health.php', 'files_purge_job.php'
 M = [
@@ -117,7 +117,7 @@ M = [
  # the nightly totals
  ('day-keep-whole', FHL, "((int)$set['daily_keep_days'] - 1)", "(int)$set['daily_keep_days']"),
  ('day-no-prune', FHL, "        foreach (array_keys($days) as $k) { if (strcmp($k, $cut) < 0) unset($days[$k]); }\n", ""),
- ('day-no-store-writes', FHL, "            if (!pnb_fh_store_ready()) return array('error' => 'no file store on this server');\n", ""),
+ ('day-no-store-writes', FHL, "            if (!pnb_fh_store_ready()) return array('error' => 'no file store on this server') + $aside();\n", ""),
  # the growth that warns, the card, the chip
  ('warn-at-not-past', FHL, "&& $wk > $set['week_warn_bytes'];", "&& $wk >= $set['week_warn_bytes'];"),
  ('warn-zero-warns', FHL, "$out['over'] = $set['week_warn_bytes'] > 0 && $wk", "$out['over'] = $set['week_warn_bytes'] >= 0 && $wk"),

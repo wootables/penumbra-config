@@ -13,18 +13,34 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function until(fn, n) {
     n = n || 20000;
     return new Promise(function (res) {
-        (function go(i) { var v = false; try { v = fn(); } catch (e) { v = false; } if (v || i >= n) res(!!v); else setTimeout(function () { go(i + 1); }, 5); })(0);
+        (function go(i) { var v = false; try { v = fn(); } catch (e) { v = false; } if (v || i >= n) res(!!v); else setTimeout(function () { if (i % 100 === 99) realTime().then(function () { go(i + 1); }); else go(i + 1); }, 5); })(0);
     });
 }
+// (2026-12-23, fsweep) The clock here is virtual: it runs on while a checksum is worked out on another thread, so on a busy PC two "minutes" went by
+// inside one piece of 4 MB, and a send that was well was called hung. Reading as many bytes of a file and their checksum take real
+// time, whatever the clock says.
+var PAD = new Blob([new Uint8Array(4 * 1048576 + 1)]);
+function realTime() { return PAD.slice(1).arrayBuffer().then(function (ab) { return crypto.subtle.digest('SHA-256', ab); }); }
 // A send or a download that never ends (a mutant's loop, a bar never drawn) fails the run here instead of hanging it: the
 // fake servers then refuse every request (410), so a loop that would run on is stopped too. A loop that keeps the page busy
 // holds the virtual clock (no timer comes due), so the fake servers also count: past REQ_CAP requests in one case, it hung.
 var STOPPED = false, REQ_CAP = 64;
 function hung(what) { ok('E-hung', false, what); STOPPED = true; }
 function settle(r, what, ms) {
-    var t = null;
-    return Promise.race([r.end, new Promise(function (res) { t = setTimeout(function () { res('hung'); }, ms || 120000); })]).then(function (v) {
-        clearTimeout(t);
+    var over = false;
+    var dog = async function () {   // hung: its time is up, and no request came for as long as 120 readings take
+        var seen = -1, quiet = 0, waited = 0;
+        while (!over) {
+            await wait(200); waited += 200;
+            await realTime();
+            var n = (SRV ? SRV.reqs.length : 0) + ((typeof FS !== 'undefined' && FS) ? FS.reqs.length : 0);
+            if (n !== seen) { seen = n; quiet = 0; } else quiet++;
+            if (waited >= (ms || 120000) && quiet >= 120) return 'hung';
+        }
+        return 'over';
+    };
+    return Promise.race([r.end, dog()]).then(function (v) {
+        over = true;
         if (v !== 'hung') return v;
         hung(what);
         try { r.p.abort(); } catch (e) { }
@@ -38,7 +54,7 @@ function sha(x) {
 }
 var MB = 1048576, PIECE = 4 * MB, PART = 8 * MB;
 function mkbytes(n) { var u = new Uint8Array(n); for (var i = 0; i < n; i += 65536) crypto.getRandomValues(u.subarray(i, Math.min(n, i + 65536))); return u; }
-function mkfile(n, name) { return new File([mkbytes(n)], name || 'big.bin', { type: 'application/octet-stream' }); }
+function mkfile(n, name) { return new File([mkbytes(n)], name || 'big.pdf', { type: 'application/octet-stream' }); }
 var BIG = mkfile(26 * MB + 5), BIGSHA = '';
 var NP = Math.ceil(BIG.size / PIECE);   // 7
 
@@ -105,6 +121,7 @@ $.ajax = function (o) {
         } };
     d.promise(x);
     rq.x = x;
+    rq.bar = (document.querySelector('#upHost .pnb-upbar-text') || {}).textContent || '';   // (2026-12-23, fsweep) what the bar says as the request leaves
     SRV.reqs.push(rq);
     if (typeof o.xhr === 'function') rq.xhrObj = o.xhr();
     setTimeout(function () {
@@ -129,7 +146,7 @@ function gaps(rs) { var g = []; for (var i = 1; i < rs.length; i++) g.push(rs[i]
 function mkopts(file, action, more) {
     var fd = new FormData();
     fd.append('action', action || 'add'); fd.append('report_id', 'rpt1'); fd.append('note_text', 'see the file');
-    if (file instanceof Blob) fd.append('attachment', file, file.name || 'big.bin');
+    if (file instanceof Blob) fd.append('attachment', file, file.name || 'big.pdf');
     return $.extend({ url: 'manage_journal.php', method: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' }, more || {});
 }
 var HOST = document.getElementById('upHost');
@@ -185,7 +202,7 @@ async function runSend() {
     r = go(BIG, o3); await settle(r, 'J3');
     var st = SRV.reqs[0], sb = st ? JSON.parse(st.o.data) : {};
     ok('J-big-order', kinds() === 'upload_start ' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return 'upload_piece:' + i; }).join(' ') + ' add' && NP === 7, kinds());
-    ok('J-big-start', st && st.global === false && st.o.timeout === 60000 && st.o.contentType === 'application/json' && sb.report_id === 'rpt1' && sb.name === 'big.bin' && sb.size === BIG.size, JSON.stringify(sb));
+    ok('J-big-start', st && st.global === false && st.o.timeout === 60000 && st.o.contentType === 'application/json' && sb.report_id === 'rpt1' && sb.name === 'big.pdf' && sb.size === BIG.size && sb.note === 'open', JSON.stringify(sb));
     var pr = pieceReqs(), pOk = pr.length === NP;
     pr.forEach(function (q, i) {
         var fd = q.o.data;
@@ -198,10 +215,10 @@ async function runSend() {
         && ffd.get('report_id') === 'rpt1' && !('xhr' in fin.o) && fin.xhrObj === null, fin ? JSON.stringify(Object.keys(fin.o)) : 'none');
     ok('J-big-whole', SRV.whole && SRV.whole.sha === BIGSHA && SRV.whole.size === BIG.size && r.state === 'resolved' && r.args[0].note.ID === 77 && !SRV.cancels.length,
         JSON.stringify(SRV.whole) + ' ' + r.state);
-    var pcts = r.texts.map(function (t) { var m = /^Sending big\.bin: .* \((\d+)%\)$/.exec(t); return m ? +m[1] : null; }).filter(function (v) { return v !== null; });
+    var pcts = r.texts.map(function (t) { var m = /^Sending big\.pdf: .* \((\d+)%\)$/.exec(t); return m ? +m[1] : null; }).filter(function (v) { return v !== null; });
     var mono = pcts.every(function (v, i) { return i === 0 || v >= pcts[i - 1]; });
     var lastHalf = Math.floor((6 * PIECE + Math.floor((BIG.size - 6 * PIECE) / 2)) / BIG.size * 100);   // 96
-    ok('J-big-bar', pcts.length >= NP && mono && pcts.some(function (v) { return v > 40 && v < 60; }) && pcts[0] === 0 && pcts[pcts.length - 1] === lastHalf && lastHalf === 96 && /^Checking and saving big\.bin/.test(r.texts[r.texts.length - 1]) && r.cancelHidden === true,
+    ok('J-big-bar', pcts.length >= NP && mono && pcts.some(function (v) { return v > 40 && v < 60; }) && pcts[0] === 0 && pcts[pcts.length - 1] === lastHalf && lastHalf === 96 && /^Checking and saving big\.pdf/.test(r.texts[r.texts.length - 1]) && r.cancelHidden === true,
         JSON.stringify(pcts) + ' | ' + r.texts.slice(-2).join(' | '));
 
     // J4: a piece's connection dropped: sent again a second on, the bar says so, then goes on
@@ -211,7 +228,10 @@ async function runSend() {
     var p2 = pieceReqs(2);
     ok('J-retry-dropped', r.state === 'resolved' && p2.length === 2 && pieceReqs().length === NP + 1 && SRV.whole.sha === BIGSHA && gaps(p2)[0] >= 900
         && r.texts.some(function (t) { return /the connection was lost: sending it again \(1 of 3\)/.test(t); })
-        && r.texts.some(function (t, i) { return i > r.texts.findIndex(function (u) { return /sending it again/.test(u); }) && /^Sending big\.bin: [^·]*\(\d+%\)$/.test(t); }), kinds() + ' ' + gaps(p2));
+        && r.texts.some(function (t, i) { return i > r.texts.findIndex(function (u) { return /sending it again/.test(u); }) && /^Sending big\.pdf: [^·]*\(\d+%\)$/.test(t); }), kinds() + ' ' + gaps(p2));
+    // (2026-12-23, fsweep) ...said while it waits, not only once the piece is on its way again; gone before the next piece
+    ok('FS-retry-said-at-once', p2.length === 2 && /the connection was lost: sending it again \(1 of 3\)/.test(p2[1].bar) && pieceReqs(3).length === 1 && !/again/.test(pieceReqs(3)[0].bar) && /^Sending big\.pdf/.test(pieceReqs(3)[0].bar),
+        p2.map(function (q) { return q.bar; }).join(' | ') + ' || ' + pieceReqs(3).map(function (q) { return q.bar; }).join(' | '));
     // J5: a piece arrived damaged twice: sent again, 1 then 2 seconds on
     srvReset(); var n5 = 0;
     SRV.fault = function (q) { if (q.kind === 'upload_piece' && +q.o.data.get('index') === 1 && n5++ < 2) return answerJ(422, { status: 'error', code: 'damaged', message: 'A piece of the file arrived damaged.' }); return null; };
@@ -266,6 +286,17 @@ async function runSend() {
     SRV.fault = function (q) { if (q.kind === 'upload_start') return answerJ(429, { status: 'error', code: 'busy', message: 'You are sending 3 large files already.' }); return null; };
     r = go(BIG, mkopts(BIG)); await settle(r, 'a send');
     ok('J-start-refused', r.state === 'rejected' && SRV.reqs.length === 1 && msgOf(r) === 'You are sending 3 large files already.' && !SRV.cancels.length, kinds());
+    // (2026-12-23, fsweep) whose file it is goes with the start - a note everyone sees, a private one (a reply in a private thread is one), a version -
+    // so that a report that takes no more notes says so before the first byte
+    var full = [], FULL = 'This report has reached the maximum of 1000 journal notes. Delete old notes first.', k11 = [['add', {}], ['add', { 'private': '1' }], ['add', { parent_id: '7', expect_private: '1' }], ['add', { parent_id: '7', expect_private: '0' }], ['file_version', { note_id: '7' }]];
+    for (var i11 = 0; i11 < k11.length; i11++) {
+        srvReset();
+        SRV.fault = function (q) { if (q.kind === 'upload_start') return answerJ(400, { status: 'error', code: 'cap', message: FULL }); return null; };
+        var o11 = mkopts(BIG, k11[i11][0]); Object.keys(k11[i11][1]).forEach(function (k) { o11.data.append(k, k11[i11][1][k]); });
+        r = go(BIG, o11); await settle(r, 'a full report ' + i11);
+        full.push([JSON.parse(SRV.reqs[0].o.data).note, r.state, SRV.reqs.length, msgOf(r) === FULL].join(' '));
+    }
+    ok('FS-start-whose-file', full.join('|') === 'open rejected 1 true|private rejected 1 true|private rejected 1 true|open rejected 1 true| rejected 1 true', full.join('|'));
     srvReset(); var e12 = T.expired;
     SRV.fault = function (q) { if (q.kind === 'upload_start') return answerJ(403, { status: 'error' }, { headers: { 'X-Penumbra-Auth': 'expired' } }); return null; };
     r = go(BIG, mkopts(BIG)); await settle(r, 'a send');
@@ -279,7 +310,8 @@ async function runSend() {
     srvReset(); var n12c = 0;
     SRV.fault = function (q) { if (q.kind === 'upload_start' && !n12c++) return answerJ(0, undefined, { st: 'error' }); return null; };
     r = go(BIG, mkopts(BIG));
-    await until(function () { return n12c === 1 && SRV.reqs[0] && SRV.reqs[0].x.readyState === 4; });
+    // (fsweep) looked for every 5 ms: until()'s pause for real time could run past the second before the next try
+    for (var w12 = 0; w12 < 400000 && !(n12c === 1 && SRV.reqs[0] && SRV.reqs[0].x.readyState === 4); w12++) await wait(5);
     var b12 = HOST.querySelector('.pnb-upbar-cancel');
     if (b12) b12.click(); else { try { r.p.abort(); } catch (e) { } }
     await settle(r, 'J12c');
@@ -335,7 +367,7 @@ async function runSend() {
     // (J3 checked no cancel went)
     // J16: over 100 MB: refused before anything is sent
     srvReset();
-    r = go({ size: 100 * MB + 1, name: 'huge.bin', slice: function () { return new Blob(['x']); } }, mkopts(null), true); await settle(r, 'J16');
+    r = go({ size: 100 * MB + 1, name: 'huge.pdf', slice: function () { return new Blob(['x']); } }, mkopts(null), true); await settle(r, 'J16');
     ok('J-too-big', r.state === 'rejected' && !SRV.reqs.length && msgOf(r) === 'The file is too large (max 100 MB).' && _T.BIG === 100 * MB && _T.MAX === 25 * MB, msgOf(r));
     // J17: the server counts the pieces otherwise (an app of another build): nothing sent, the upload dropped
     srvReset(); SRV.piecesSaid = 99;

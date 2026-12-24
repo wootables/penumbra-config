@@ -53,6 +53,9 @@ const penumbra_dash_vars = {
   function src(id) { var t = tileEl(id), f = t && t.querySelector('iframe.dash-embed'); return f ? f.getAttribute('src') : null; }
   function openHref(id) { var t = tileEl(id), a = t && t.querySelector('a.dash-tile-open'); return a ? a.getAttribute('href') : null; }
   function visible(sel) { var e = document.querySelector(sel); return !!e && e.offsetParent !== null && getComputedStyle(e).display !== 'none'; }
+  // (srvqueue 2026-12-23) the dashboard starts two framed reports at a time, so on a busy PC the later tiles get their address after any
+  // fixed wait: wait for the address itself (a turn ends after 10 s at the latest)
+  async function started(ids) { var t0 = Date.now(); while (!ids.every(function (id) { return src(id); }) && Date.now() - t0 < 25000) { await wait(25); } }
   async function save() {
     var n = POSTS.length;
     if (!$('#dashSaveBtn').length) { $('#dashHeadActions').append('<button type="button" id="dashSaveBtn">Save</button>'); }
@@ -71,6 +74,7 @@ const penumbra_dash_vars = {
     await wait(400);
     var T = window.PenumbraTiles;
     if (SCN === 'render') {
+      await started(['e1', 'e2', 'e3', 'e4', 'e5']);
       var s1 = src('e1'), s2 = src('e2'), s3 = src('e3'), s4 = src('e4'), s5 = src('e5');
       info.srcs = [s1, s2, s3, s4, s5]; info.open = openHref('e1');
       chk.cardsUrl = !!s1 && s1.indexOf('&cards=1&cardsize=large') > -1;
@@ -85,7 +89,7 @@ const penumbra_dash_vars = {
       // (cnest sweep) an old tile: The report's view (none saved), kept by an edit that leaves the View alone
       await editor('e3');
       chk.legacyShown = visible('#teViewField') && $('#teView').val() === '';
-      $('#teApply').trigger('click'); await wait(250);
+      $('#teApply').trigger('click'); await wait(250); await started(['e3']);
       var p0 = await save(), s0 = p0 ? JSON.parse(p0.state_data) : null, e30 = s0 ? s0.tiles.filter(function (x) { return x.id === 'e3'; })[0] : null;
       info.legacy = { saved: e30, src: src('e3') };
       chk.legacyKept = !!e30 && !('view' in e30) && (src('e3') || 'cards=').indexOf('cards=') === -1;
@@ -100,7 +104,7 @@ const penumbra_dash_vars = {
       chk.tableShows = visible('#teViewField');
       $('#teShow').val('both').trigger('change');
       $('#teCardSize').val('xl');
-      $('#teApply').trigger('click'); await wait(250);
+      $('#teApply').trigger('click'); await wait(250); await started(['e3']);
       var sv = src('e3'); info.after = sv;
       chk.appliedUrl = !!sv && sv.indexOf('&cards=1&cardsize=xl') > -1;
       var p = await save(), st = p ? JSON.parse(p.state_data) : null, e3 = st ? st.tiles.filter(function (x) { return x.id === 'e3'; })[0] : null;
@@ -109,7 +113,7 @@ const penumbra_dash_vars = {
       await editor('e3');   // re-edit: the saved choice comes back
       chk.reedit = $('#teView').val() === 'cards' && $('#teCardSize').val() === 'xl' && visible('#teCardSize');
       $('#teView').val('table').trigger('change');
-      $('#teApply').trigger('click'); await wait(250);
+      $('#teApply').trigger('click'); await wait(250); await started(['e3']);
       p = await save(); st = JSON.parse(p.state_data); e3 = st.tiles.filter(function (x) { return x.id === 'e3'; })[0];
       chk.backToTable = e3.view === 'table' && !('cardSize' in e3) && (src('e3') || '').indexOf('&cards=0') > -1;
       await editor('e4');   // a header tile saves no view

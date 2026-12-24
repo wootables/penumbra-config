@@ -137,6 +137,13 @@ function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL WHERE ID = :nid') !== false && strpos($sql, 'ATTACH_NAME') !== false) {
         return array(array('REPORT_ID' => $GLOBALS['ATTACH_RID'], 'ATTACH_NAME' => 'a.txt', 'ATTACH_MIME' => 'text/plain', 'ATTACH_SIZE' => 3));
     }
+    // (2026-12-23, fsweep) the six reads (runRead): the table has the private flag, and the file's note is everyone's
+    if (!empty($GLOBALS['READ_FLAG'])) {
+        if (strpos($sql, 'ALL_TAB_COLUMNS') !== false && strpos($sql, "COLUMN_NAME = 'IS_PRIVATE'") !== false) return array(array('CNT' => 1));
+        if (strpos($sql, 'CREATED_BY, MENTIONS, IS_PRIVATE FROM PENUMBRA_JOURNAL') !== false) {
+            return array(array('ID' => '55', 'PARENT_ID' => null, 'CREATED_BY' => 'owner1', 'MENTIONS' => null, 'IS_PRIVATE' => 0));
+        }
+    }
     return array();
 }
 // Round P (2026-10-09): the streamed read (db_connection.php's queryViaOci8Each), through the fake above.
@@ -253,17 +260,28 @@ foreach ($READS as $act) {
     } catch (Throwable $e) { $lifted[$act] = 'parse: ' . $e->getMessage(); }
 }
 // (2026-12-18, attsweep) the attachment read answers a refusal through journalAttachCard (errtheme) and audits it
-// (journalFileAudit): lifted here, before the gate runs it
-foreach (array('journalAttachCard', 'journalFileAudit', 'journalFmtBytes') as $fn0) { if (!function_exists($fn0)) defineLifted($mj, $fn0); }
+// (journalFileAudit): lifted here, before the gate runs it. (2026-12-23, fsweep) and it asks whose thread the file is in
+foreach (array('journalAttachCard', 'journalFileAudit', 'journalFmtBytes', 'journalNoteVisibleTo') as $fn0) { if (!function_exists($fn0)) defineLifted($mj, $fn0); }
 function runRead($act, $sid, $uid, $admin) {
     $GLOBALS['QLOG'] = array();
     $_GET = array('action' => $act, 'report_id' => $sid, 'row_key' => 'k1', 'toggle_key' => 'done', 'note_id' => '55');
     $GLOBALS['ATTACH_RID'] = $GLOBALS['RID_BY_SID'][$sid];
     $GLOBALS['conn'] = 'pdo'; $GLOBALS['currentUserKey'] = $uid; $GLOBALS['user_ouc'] = ''; $GLOBALS['isAdmin'] = $admin;
+    $GLOBALS['READ_FLAG'] = true;
     ob_start(); $err = null;
     try { call_user_func('ut_read_' . $act); } catch (Throwable $e) { $err = get_class($e) . ': ' . $e->getMessage(); }
     $txt = ob_get_clean();
+    $GLOBALS['READ_FLAG'] = false;
     $q = array_values(array_filter($GLOBALS['QLOG'], function ($s) { return strpos($s, 'ATTACH_NAME') === false || strpos($s, 'WHERE ID = :nid') === false; }));
+    // (2026-12-23, fsweep) Opening a file asks first whose thread it is in: a private note's file answers as a missing one, before
+    // the report's own rules. That question, once - is there a flag, the note's row, its thread's - is not counted; any other query is.
+    $asked = 0;
+    if ($act === 'attachment') {
+        foreach (array("COLUMN_NAME = 'IS_PRIVATE'", 'IS_PRIVATE FROM PENUMBRA_JOURNAL WHERE ID = :nid AND REPORT_ID = :rid', 'IS_PRIVATE FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND (ID = :root') as $ask) {
+            foreach ($q as $i => $s) { if (strpos($s, $ask) !== false) { unset($q[$i]); $asked++; break; } }
+        }
+        $GLOBALS['FILE_ASKED'] = $asked;
+    }
     return array('refused' => strpos($txt, 'The Report Journal is off for this report.') !== false, 'queries' => count($q), 'err' => $err);
 }
 $gate = function ($sid, $uid, $admin, $wantRefused) use ($READS, $lifted) {
@@ -277,7 +295,7 @@ $gate = function ($sid, $uid, $admin, $wantRefused) use ($READS, $lifted) {
     return $bad;
 };
 $b = $gate('jroff', 'viewer1', false, true);
-rec('S-gate-off', !$b, $b ? implode(' | ', $b) : 'a viewer of a journal-off report: all 6 reads refused before any query');
+rec('S-gate-off', !$b, $b ? implode(' | ', $b) : 'a viewer of a journal-off report: all 6 reads refused before any query' . ($GLOBALS['FILE_ASKED'] ? ' (a file\'s but for whose thread it is in: ' . $GLOBALS['FILE_ASKED'] . ')' : ''));
 $b = $gate('jron', 'viewer1', false, false);
 rec('S-gate-on', !$b, $b ? implode(' | ', $b) : 'journal on: all 6 reads go past the checks');
 $b = $gate('jroff', 'owner1', false, false);
@@ -1767,6 +1785,8 @@ foreach (array('journalReportStateFlags', 'journalReportJournalEnabled', 'journa
                // (2026-12-18, attsweep) the per-report note cap (notecap), the file's refusal card (errtheme), its audit and
                // size line, and the thread read every delete / edit / file open makes (journalNoteVisibleTo)
                'journalNoteCap', 'journalAttachCard', 'journalFileAudit', 'journalFmtBytes', 'journalNoteVisibleTo',
+               // (2026-12-23, fsweep) the delete asks whether any note of the thread is private
+               'journalNoteThreadPrivate',
                // (2026-12-20, suitefix) the file store's words the two reads now carry: row_notes the days a deleted note's file
                // is kept (journalFilesKeptDays, jfdel 2b517fa) and the document types (journalDocTypesFor, jfdoc 2c1013f); list
                // the Files panel's counts (journalFilesPanelInfo, jfdel) and each note's store row (journalFileIdSel, jfpanel
@@ -2422,8 +2442,17 @@ foreach (array('set_toggle', 'set_toggles_bulk', 'add_notes_bulk', 'add', 'rekey
     $a = strpos($mj, "    if (\$action === '" . $act . "') {");
     $bb = ($a === false) ? null : braceBlock($mj, $a);
     $have = $bb ? substr_count(substr($mj, $bb[0], $bb[1] - $bb[0]), 'journalFilingHold($report)') : 0;
+    // (2026-12-23, fsweep) add with a file for the file store holds it once the bytes are stored, before the note is written: held
+    // from before them, every other write on the report waited for the upload. So two in add, one on each way.
+    if ($act === 'add' && $bb && strpos(substr($mj, $bb[0], $bb[1] - $bb[0]), '$fileFirst') !== false) {
+        $t = substr($mj, $bb[0], $bb[1] - $bb[0]);
+        $h1 = strpos($t, 'journalFilingHold($report)'); $h2 = ($h1 === false) ? false : strpos($t, 'journalFilingHold($report)', $h1 + 1);
+        $noF = strpos($t, "if (\$scope === 'row' && !\$fileFirst) {"); $fIn = strpos($t, '$attach_file_id = journalFileInsert(');
+        $nIn = strpos($t, '$new_note_id = journalInsertNoteReturningId(');
+        $have = ($have === 2 && $noF !== false && $noF < $h1 && $fIn !== false && $h1 < $fIn && $fIn < $h2 && $h2 < $nIn) ? 'one on each way' : $have . ', not one on each way';
+    }
     $wiredP[$act] = $have;
-    if ($have !== 1) $wpOk = false;
+    if ($have !== 1 && $have !== 'one on each way') $wpOk = false;
 }
 $fromDb = strpos($mj, "journalEnsureFiled((int)\$report['ID'], \$f['keyCols'], \$assumeFrom, true)") !== false;
 rec('SP-wired', $wpOk && $fromDb, 'the hold in each row write ' . json_encode($wiredP) . ' | the page files by the state it read ' . json_encode($fromDb));
@@ -2431,18 +2460,35 @@ rec('SP-wired', $wpOk && $fromDb, 'the hold in each row write ' . json_encode($w
 $safeAt = strpos($mj, '$safe_messages = array(');
 $safeBb = ($safeAt === false) ? null : strpos($mj, ');', $safeAt);
 $safeList = ($safeBb === null || $safeBb === false) ? '' : substr($mj, $safeAt, $safeBb - $safeAt);
-$thrown = array();
+$thrown = array(); $forLog = array();
+// (2026-12-23, fsweep) One thrown to the action's own catch, which throws the page's message (read here itself), is for the log
+// alone: "the commit failed" of the notes in bulk, a commit the database did not take.
+$ownCatch = function ($t, $at) {
+    $from = 0;
+    while (($try = strpos($t, 'try {', $from)) !== false) {
+        $from = $try + 5;
+        $tb = braceBlock($t, $try);
+        if (!$tb || $at < $tb[0] || $at > $tb[1] || !preg_match('/^\}\s*catch\s*\(/', substr($t, $tb[1], 40))) continue;
+        $cb = braceBlock($t, $tb[1] + 1);
+        if ($cb && strpos(substr($t, $cb[0], $cb[1] - $cb[0]), 'throw new Exception(') !== false) return true;
+    }
+    return false;
+};
 foreach (array('set_toggle', 'set_toggles_bulk', 'add_notes_bulk', 'rekey') as $act) {
     $a = strpos($mj, "    if (\$action === '" . $act . "') {");
     $bb = ($a === false) ? null : braceBlock($mj, $a);
     if (!$bb) continue;
-    if (preg_match_all('/throw new Exception\((["\'])(.+?)\1\)/', substr($mj, $bb[0], $bb[1] - $bb[0]), $tm, PREG_SET_ORDER)) {
-        foreach ($tm as $t) $thrown[$t[2]] = (strpos($safeList, "'" . $t[2] . "'") !== false);
+    $t0 = substr($mj, $bb[0], $bb[1] - $bb[0]);
+    if (preg_match_all('/throw new Exception\((["\'])(.+?)\1\)/', $t0, $tm, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        foreach ($tm as $t) {
+            if ($ownCatch($t0, $t[0][1])) { $forLog[$t[2][0]] = 1; continue; }
+            $thrown[$t[2][0]] = (strpos($safeList, "'" . $t[2][0] . "'") !== false);
+        }
     }
 }
 $unsafe = array_keys(array_filter($thrown, function ($ok) { return !$ok; }));
 rec('SP-safe-msg', $safeList !== '' && count($thrown) >= 4 && !$unsafe,
-    count($thrown) . ' messages thrown on purpose; not on the safe list (the page shows the generic one): ' . nShow($unsafe));
+    count($thrown) . ' messages thrown on purpose; not on the safe list (the page shows the generic one): ' . nShow($unsafe) . ' | for the log alone: ' . nShow(array_keys($forLog)));
 if (!empty($GLOBALS['NUNKNOWN']) || !empty($GLOBALS['NUNKNOWNQ'])) {
     rec('SP-sql', false, 'statements the fake does not know: ' . nShow(array_slice(array_merge((array)$GLOBALS['NUNKNOWN'], (array)$GLOBALS['NUNKNOWNQ']), 0, 6)));
 } else {

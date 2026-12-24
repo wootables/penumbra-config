@@ -3,7 +3,6 @@ main.js and run against send_stubs.js in headless Edge (nothing is served, nothi
 import json
 import os
 import re
-import shutil
 import tempfile
 
 import runjs
@@ -76,7 +75,7 @@ def run(app, m):
             '<script>const penumbra_vars = { currentUserKey: "jdoe", shibboleth: { email: "Jane Doe <JDoe@ncsu.edu>" } };</script>'
             '<script>' + safe(stubs) + '</script><script>' + safe(scope) + '</script><script>' + safe(tests) + '</script>'
             '</body></html>')
-    work = tempfile.mkdtemp(prefix='pnb_emaildlg_')
+    work = runjs.pnbserve.watch(tempfile.mkdtemp(prefix='pnb_emaildlg_'))
     try:
         hp = os.path.join(work, 'u.html')
         with open(hp, 'w', encoding='utf-8', newline='') as f:
@@ -92,4 +91,4 @@ def run(app, m):
         rows.append(('no page errors', not res.get('errs') and not res.get('unhandled'), [res.get('errs'), res.get('unhandled')]))
         return rows
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        runjs.pnbserve.end(work)       # its browser is gone, and the folder

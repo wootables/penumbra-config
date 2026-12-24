@@ -375,8 +375,8 @@
  "p-vertext": {
   "edits": [
    [
-    "                SUM(NVL(ORA_HASH(DBMS_LOB.SUBSTR(NOTE_TEXT, 1000, 1)), 0)) AS TH\n",
-    "                0 AS TH\n",
+    "                SUM(NVL(ORA_HASH(DBMS_LOB.SUBSTR(NOTE_TEXT, 1000, 1)), 0)) AS TH",
+    "                0 AS TH",
     "php"
    ]
   ],

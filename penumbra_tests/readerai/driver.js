@@ -3,13 +3,17 @@
 // the chart builder and Quick actions. ai_reader.php and viz_describe.php are faked here: every body sent is kept
 // (SENT, DESC) and each scenario sets the answers. The figures a summary should send are worked out HERE from the
 // fixture rows (window.__rowsFixture), not with the module's own readings.
-//   xopen     the toolbar button (Enter on it): the module and its css load on first use; the panel (a dialog, the
-//             title, the box, the examples from the columns, the privacy line); Esc closes it and the focus goes back
-//             (to the toolbar's button when what opened it is gone);
-//             an empty question sends nothing; Quick actions' row opens it, the typed words ask it
+// (2026-12-22, askmerge) The question is typed, waited for and refused in Quick actions' box (its 'reader' mode: bx(),
+// bwhy(), tries(), priv()); what changed, or a summary, comes on the card (outText(), errText(), the Undo).
+//   xopen     the toolbar button (Enter on it): the module and its css load on first use; the box in its reader mode (the
+//             chip, the examples from the columns with none chosen, the line on what is sent); Esc closes it and the focus
+//             goes back; Enter on an empty box sends nothing; Quick actions' row enters the mode in the same box, the typed
+//             words are asked and refused there
 //   xview     an example asked: the plan's request (the question, the report, the rows, the columns and their kinds,
-//             no @@JSON column, what the page cannot do now), the steps applied, Undo takes them back
-//   xretry    steps the page refuses: asked again once with the refusal; refused twice, or by the fallback, shown
+//             no @@JSON column, what the page cannot do now), the box gone, the steps applied, the card (the question, what
+//             was done), Undo takes them back; Esc in the card closes it and the focus goes back (to the toolbar's button
+//             when what opened it is gone)
+//   xretry    steps the page refuses: asked again once with the refusal; refused twice, or by the fallback, said in the box
 //   xsum      a summary over a filter: the filter's text not sent, no row's values and no group's name in any request,
 //             the figures (rows, group totals, shares, the others, periods, changes, a date, an average, a median),
 //             the paragraph filled in and escaped, the figures listed, no Undo for a summary
@@ -19,14 +23,20 @@
 //   xchart    a chart: the steps, the chart builder opened, the Describe box given the words; Undo closes the builder
 //             and takes the steps back; refused where the chart button is not offered
 //   xnone     a 'none' answer's note (escaped), the plan's problems, the endpoint's errors (429, unreachable, 502, an
-//             error answer), one question at a time, an answer after the panel closed dropped, a snapshot comparison
+//             error answer), all said in the box with the words kept; one question at a time; a summary's own error on the
+//             card; an answer after the box closed dropped; a snapshot comparison
+//   xbox      (askmerge) the box: the module's file missing or still loading, a question on its way, Esc and the chip over
+//             it, refused, asked again, put another way, emptied; a held Enter; the card's "Ask something else", the Undo of
+//             the change before; the card closed over a summary
+//   xcold     the box asked for before Quick actions has loaded, closed while it loads, asked for again; switched off
+//   xwarm     the same, left to load; xfail: its file missing
 //   gsum      on a grouping: the grouping described, the figures over every row, every group closed too
 //   psum      over a pivot: the pivot described, the figures over every row
 //   xvalue    (raifix) a filter's values counted before any step runs: a value no row holds refused, the values that
-//             come close offered as buttons, one picked runs the same steps with it (no new question), the focus kept
-//             in the box after the pick and after Undo; a value set's guess listed, != a guess, a filter that would keep
-//             no row with the one already on, a clear before it counted from the empty box
-//   xrail     (raifix) the floating buttons: the panel sits to their left, follows them when they move, goes over them
+//             come close offered as rows, one picked runs the same steps with it (no new question), the focus kept
+//             on the card after the pick and after Undo; a value set's guess listed, != a guess, a filter that would keep
+//             no row with the one already on, a clear before it counted from the empty box; how many rows a filter kept
+//   xrail     (raifix) the floating buttons: the card sits to their left, follows them when they move, goes over them
 //             where there is no room, back in its corner once they are hidden
 //   pfilt     (raifix) over a pivot: a filter step narrows the rows it counts (the pivot kept), the summary's figures
 //             from those rows, Undo takes the filter off; a guessed value refused and picked there
@@ -59,7 +69,8 @@
     function outText() { return txt(el('pnbRaiOut')); }
     function errText() { var e = el('pnbRaiErr'); return e ? e.textContent : ''; }
     function undoShown() { var b = el('pnbRaiUndo'); return !!b && !b.hidden && $(b).is(':visible'); }
-    function askReady() { var b = el('pnbRaiAsk'); return !!b && !b.disabled; }
+    // nothing on its way: the box not waiting, a card on screen with its buttons back (live before askmerge: the panel's Ask)
+    function askReady() { var b = el('pnbRaiAsk'), g = el('pnbRaiAgain'); if (b) return !b.disabled; return bx() !== 'waiting' && !(isOpen() && !!g && g.hidden); }
     async function idle(ms) { await until(function () { return askReady(); }, ms || 30000); await sleep(80); }
     async function calm() { await until(function () { return !$('#loadingOverlay').is(':visible'); }, 20000); await sleep(150); }
     function ths() { return Array.prototype.slice.call(document.querySelectorAll('#tableHeader th')); }
@@ -188,6 +199,7 @@
         if (/^p/.test(SCN) && !(await until(function () { return document.querySelectorAll('#pivotResultTable tbody td[data-agg-idx]').length > 0; }, 20000))) throw new Error('no pivot value cells');
         if (/^x/.test(SCN) && !(await until(function () { return keptTrs().length > 0; }, 20000))) throw new Error('no table rows');
         await sleep(600);
+        if (!/^x(?:cold|warm|fail)$/.test(SCN)) await until(function () { return !!PP().ready; }, 10000);
         window.__toasts = [];
         window.show_text = function (html) { window.__toasts.push(String(html)); };
         window.__confirms = 0; window.confirm = function () { window.__confirms++; return true; };
@@ -216,7 +228,7 @@
     function key(k, o) {
         o = o || {};
         var t = o.target || document.activeElement || document.body;
-        return !t.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ctrlKey: !!o.ctrl, metaKey: !!o.meta, shiftKey: !!o.shift, altKey: !!o.alt }));
+        return !t.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ctrlKey: !!o.ctrl, metaKey: !!o.meta, shiftKey: !!o.shift, altKey: !!o.alt, repeat: !!o.repeat }));
     }
     async function palOpen(text) {
         if (pbox() && PP() && PP().isOpen && PP().isOpen()) { key('Escape', { target: pinput() }); await sleep(80); }
@@ -231,96 +243,126 @@
     function prow(text, exact) { var rs = prows(); for (var i = 0; i < rs.length; i++) { if (exact ? rs[i].text === text : rs[i].text.indexOf(text) === 0) return { i: i, r: rs[i] }; } return null; }
     async function palRun(i) { if (PP().select) PP().select(i); await sleep(40); key('Enter', { target: pinput() }); await sleep(150); }
 
+    // ------------------------------------------------------------------ (askmerge) the box, asking
+    function bx() { return (PP() && PP().reader) ? PP().reader.state() : null; }   // null, typing, waiting or refused
+    function bwhy() { return txt(document.querySelector('#pnbPalette .pnb-pal-rai-why')); }
+    function priv() { var p = el('pnbPalPrivacy'); return (p && $(p).is(':visible')) ? p.textContent : ''; }
+    function chip() { var c = document.querySelector('#pnbPalette .pnb-pal-chip'); return (c && $(c).is(':visible')) ? txt(c.querySelector('.pnb-pal-chip-t')) : ''; }
+    function foot() { var s = document.querySelector('#pnbPalette .pnb-pal-status'); return s ? txt(s) : ''; }
+    function entersay() { return txt(document.querySelector('#pnbPalette .pnb-pal-enter')); }
+    function phoneChip() {   // at a phone's width the label is its first word
+        return [].some.call(document.styleSheets, function (s) {
+            var rs; try { rs = s.cssRules; } catch (e) { return false; }
+            return [].some.call(rs || [], function (r) { return r.media && r.media.mediaText.indexOf('max-width: 480px') !== -1 && [].some.call(r.cssRules, function (x) { return x.selectorText === '.pnb-pal-chip-w' && x.style.display === 'none'; }); });
+        });
+    }
+    function enterRow() {   // the row that names the Enter key
+        var n = -1;
+        [].forEach.call(document.querySelectorAll('#pnbPalette .pnb-pal-it'), function (x, i) { if (n < 0 && [].some.call(x.querySelectorAll('.pnb-pal-keys .pnb-pal-kbd'), function (k) { return txt(k) === 'Enter'; })) n = i; });
+        return n;
+    }
+    function tries() { return prows().filter(function (r) { return r.section === 'Try'; }).map(function (r) { return r.text; }); }
+    function picks() { return prows().filter(function (r) { return /^(?:Values of \S+ that come close|The values \S+ holds)$/.test(r.section); }).map(function (r) { return r.text; }); }
+    function rowsSay() { return prows().map(function (r) { return r.section + ' | ' + r.text + (r.off ? ' (off: ' + r.why + ')' : ''); }); }
+    function chosen() { return (PP() && PP().selected) ? PP().selected() : null; }
+    function words() { var i = pinput(); return i ? i.value : null; }
+    function allChosen() { var i = pinput(); return !!i && i.value !== '' && i.selectionStart === 0 && i.selectionEnd === i.value.length; }
+    function inCard() { var p = panel(); return isOpen() && p.contains(document.activeElement); }
+    function ae() { var a = document.activeElement; return a ? (a.id || a.className || a.tagName) : null; }
+    async function askBox() {   // as the toolbar's button opens it
+        await go(window.Penumbra.readerAi.open('', false));
+        if (!PP() || !PP().reader) return false;
+        var r = await until(function () { return bx() === 'typing'; }, 5000);
+        await sleep(60);
+        return r;
+    }
+    async function say(text) { var i = pinput(); if (!i) return; i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await sleep(60); }
+    function enter(o) { if (pinput()) key('Enter', jQuery.extend({ target: pinput() }, o || {})); }
+    async function esc() { if (pinput()) key('Escape', { target: pinput() }); await sleep(100); }
+    async function shutAll() { if (pbox()) await esc(); if (RA()) RA().close(); await sleep(80); }
+
     var SC = {};
     SC.xopen = async function () {
         var btn = el('readerAiBtn');
-        set('lazyBefore', !window.PenumbraReaderAi && !document.querySelector('script[src*="penumbra_reader_ai"]') && !el('pnbReaderAiCss') && !panel() && !!btn
+        set('lazyBefore', !window.PenumbraReaderAi && !document.querySelector('script[src*="penumbra_reader_ai"]') && !el('pnbReaderAiCss') && !panel() && !pbox() && !!btn
             && btn.getAttribute('role') === 'button' && btn.getAttribute('tabindex') === '0' && btn.getAttribute('aria-label') === 'Ask about this report',
             { mod: !!window.PenumbraReaderAi, btn: !!btn });
         PLAN = function () { return planAns({ answer: 'none', note: 'That is not something this can do.' }); };
         // Enter on the toolbar button (the toolbar icons' own key handler presses it)
         btn.focus();
         $(btn).trigger($.Event('keydown', { which: 13, keyCode: 13, key: 'Enter' }));
-        var up = await until(function () { return isOpen(); }, 15000);
-        var css = await until(function () { var p = panel(); return !!p && getComputedStyle(p).position === 'fixed'; }, 8000);
+        var up = await until(function () { return bx() === 'typing' && tries().length > 0; }, 15000);
+        var css = await until(function () { return Array.prototype.some.call(document.styleSheets, function (s) { return /penumbra_reader_ai\.css/.test(s.href || ''); }); }, 8000);
         var lnk = el('pnbReaderAiCss');
         set('lazyAfter', up && css && !!window.PenumbraReaderAi && document.querySelectorAll('script[src="penumbra_reader_ai.js?v=1"]').length === 1
             && !!lnk && /penumbra_reader_ai\.css\?v=1$/.test(lnk.getAttribute('href') || '') && lnk.parentNode === document.head
             && !window.__toasts.some(function (t) { return /could not be loaded/.test(t); }),
             { up: up, css: css, link: lnk && lnk.getAttribute('href'), toasts: window.__toasts });
         if (!up) return;
-        await until(function () { return document.activeElement === el('pnbRaiInput'); }, 3000);
-        var p = panel(), inp = el('pnbRaiInput');
-        set('opened', p.getAttribute('role') === 'dialog' && p.getAttribute('aria-modal') === 'false' && p.getAttribute('aria-labelledby') === 'pnbRaiTitle'
-            && txt(el('pnbRaiTitle')) === 'Ask about this report' && document.activeElement === inp && inp.maxLength === 300 && txt(el('pnbRaiAsk')) === 'Ask' && askReady()
-            && !undoShown() && outText() === '' && errText() === '',
-            { ae: document.activeElement && (document.activeElement.id || document.activeElement.tagName), max: inp.maxLength, ask: txt(el('pnbRaiAsk')) });
-        var ex = Array.prototype.map.call(document.querySelectorAll('#pnbRaiExamples button'), function (b) { return [txt(b), b.getAttribute('data-q')]; });
+        var inp = pinput();
+        set('opened', PP().mode() === 'reader' && chip() === 'Ask about this report' && inp.getAttribute('placeholder') === 'Ask about the rows in view' && document.activeElement === inp
+            && inp.maxLength === 300 && !inp.readOnly && words() === '' && chosen() === -1 && !inp.hasAttribute('aria-activedescendant') && entersay() === 'ask' && !isOpen() && SENT.length === 0,
+            { mode: PP().mode(), chip: chip(), ph: inp.getAttribute('placeholder'), ae: ae(), max: inp.maxLength, sel: chosen(), enter: entersay(), card: isOpen() });
         var WANT = ['Total V_AMOUNT by V_STATUS', 'Sort by V_AMOUNT, largest first', 'Chart V_AMOUNT by year of V_DATE'];
-        set('examples', same(ex.map(function (e) { return e[0]; }), WANT) && ex.every(function (e) { return e[0] === e[1]; }), ex);
-        set('privacy', txt(el('pnbRaiPrivacy')) === NAMES_OFF, txt(el('pnbRaiPrivacy')));
-        // Esc in the box closes the panel; the focus goes back to the button
-        inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-        await sleep(120);
-        set('escClose', !isOpen() && document.activeElement === btn, { open: isOpen(), ae: document.activeElement && (document.activeElement.id || document.activeElement.tagName) });
-        // opened from what is gone once it closes (Quick actions' box, closed by then): the focus goes to the toolbar's button
-        var tmp = document.createElement('button');
-        tmp.type = 'button'; tmp.textContent = 'opener'; document.body.appendChild(tmp); tmp.focus();
-        await go(window.Penumbra.readerAi.open('', false));
-        await until(function () { return document.activeElement === el('pnbRaiInput'); }, 3000);
-        tmp.parentNode.removeChild(tmp);
-        el('pnbRaiInput').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-        await sleep(120);
-        set('escNoOpener', !isOpen() && document.activeElement === btn, { open: isOpen(), ae: document.activeElement && (document.activeElement.id || document.activeElement.tagName) });
-        // an empty question sends nothing
-        await go(window.Penumbra.readerAi.open('', false));
-        inp.value = '   ';
-        var n0 = SENT.length;
-        el('pnbRaiAsk').click();
+        set('examples', same(tries(), WANT) && prows().length === 3, rowsSay());
+        set('privacy', priv() === NAMES_OFF && inp.getAttribute('aria-describedby') === 'pnbPalPrivacy', { line: priv(), by: inp.getAttribute('aria-describedby') });
+        // an empty question sends nothing; the arrows go to the ends from no row at all
+        enter();
         await sleep(200);
-        set('emptyAsk', SENT.length === n0 && errText() === 'Type a question first.' && askReady(), { sent: SENT.length - n0, err: errText() });
-        // Quick actions: the row, run; the typed words, asked
-        RA().close();
-        await sleep(80);
-        var o1 = await palOpen('ask about'), row = prow('Ask about this report', true);
-        set('palStatic', o1 && !!row && !row.r.off && row.r.sub === 'a question in plain words: a view, a chart or a short summary',
-            { open: o1, row: row && row.r, texts: prows().slice(0, 12).map(function (r) { return r.section + ' | ' + r.text; }) });
+        var said = foot();
+        await say('   ');
+        enter();
+        await sleep(200);
+        set('emptyAsk', SENT.length === 0 && said === 'Type a question first.' && foot() === 'Type a question first.' && bx() === 'typing', { sent: SENT.length, first: said, second: foot(), state: bx() });
+        await say('');
+        key('ArrowUp', { target: inp });
+        var up1 = chosen();
+        await say('');
+        key('ArrowDown', { target: inp });
+        set('arrows', up1 === 2 && chosen() === 0 && inp.getAttribute('aria-activedescendant') === 'pnbPaletteOpt0', { up: up1, down: chosen(), by: inp.getAttribute('aria-activedescendant') });
+        // Esc closes the box; the focus goes back to the button
+        await esc();
+        set('escClose', !pbox() && !isOpen() && document.activeElement === btn, { box: !!pbox(), ae: ae() });
+        // Quick actions: the row enters the mode in the same box, nothing sent; Backspace on the empty box goes back, the words there kept
+        var n0 = SENT.length, o1 = await palOpen('ask about'), row = prow('Ask about this report', true);
+        set('palStatic', o1 && !!row && !row.r.off && row.r.sub === 'a question in plain words: a view, a chart or a short summary'
+            && /type a question/.test(txt(document.querySelector('#pnbPalette .pnb-pal-it[data-i="' + (row ? row.i : 0) + '"] .pnb-pal-arrow'))),
+            { open: o1, row: row && row.r, texts: rowsSay().slice(0, 12) });
         if (row) {
+            var b0 = pbox();
             await palRun(row.i);
-            var u2 = await until(function () { return isOpen(); }, 6000);
-            set('palStaticRun', u2 && !(PP().isOpen && PP().isOpen()) && el('pnbRaiInput').value.trim() === '' && SENT.length === n0,
-                { open: u2, palOpen: !!(PP().isOpen && PP().isOpen()), box: el('pnbRaiInput').value, sent: SENT.length - n0 });
+            var u2 = await until(function () { return bx() === 'typing' && tries().length === 3; }, 6000), same1 = pbox() === b0, w1 = words(), sel1 = chosen();
+            key('Backspace', { target: pinput() });
+            await sleep(80);
+            set('palStaticRun', u2 && same1 && w1 === '' && sel1 === -1 && SENT.length === n0 && pbox() === b0 && PP().mode() === 'root' && words() === 'ask about' && pinput().maxLength !== 300 && priv() === '',
+                { up: u2, sameBox: same1, words: w1, sel: sel1, sent: SENT.length - n0, back: PP().mode(), kept: words(), max: pinput().maxLength, line: priv() });
         }
-        RA().close();
-        await sleep(80);
         var Q = 'Total V_AMOUNT by V_STATUS';
-        var o2 = await palOpen(Q), row2 = prow('Ask about this report: ' + Q, true);
+        var o2 = await palOpen(Q), row2 = prow('Ask about this report: ' + Q, true), b1 = pbox();
         if (row2) {
             await palRun(row2.i);
             await until(function () { return SENT.length > n0; }, 8000);
             await idle(15000);
         }
         var b2 = lastBody('plan');
-        set('palTyped', o2 && !!row2 && row2.r.sub === 'a view, a chart or a short summary of the rows in view' && isOpen() && !!b2 && b2.question === Q
-            && /That is not something this can do\./.test(outText()),
-            { open: o2, row: row2 && row2.r, q: b2 && b2.question, out: outText(), texts: prows().slice(0, 12).map(function (r) { return r.section + ' | ' + r.text; }) });
+        set('palTyped', o2 && !!row2 && row2.r.sub === 'a view, a chart or a short summary of the rows in view' && !!b2 && b2.question === Q && pbox() === b1 && bx() === 'refused'
+            && bwhy() === 'That is not something this can do.' && words() === Q && !isOpen(),
+            { open: o2, row: row2 && row2.r, q: b2 && b2.question, state: bx(), why: bwhy(), words: words(), card: isOpen(), texts: rowsSay().slice(0, 12) });
     };
 
     SC.xview = async function () {
-        var STEPS = [{ action: 'sort', column: 'V_AMOUNT', direction: 'desc' }, { action: 'hide', column: 'V_LINK' }];
+        var STEPS = [{ action: 'sort', column: 'V_AMOUNT', direction: 'desc' }, { action: 'hide', column: 'V_LINK' }], Q = 'Sort by V_AMOUNT, largest first', btn = el('readerAiBtn');
         PLAN = function () { return planAns({ answer: 'view', steps: STEPS }); };
         var k0 = HM().sortKeys(), s0 = sig(), d0 = await go(X().describe()), ck = await go(X().check(STEPS));
-        await go(window.Penumbra.readerAi.open('', false));
-        await until(function () { return document.querySelectorAll('#pnbRaiExamples button').length > 0; }, 5000);
-        var exb = Array.prototype.filter.call(document.querySelectorAll('#pnbRaiExamples button'), function (b) { return b.getAttribute('data-q') === 'Sort by V_AMOUNT, largest first'; })[0];
-        if (!exb) throw new Error('no example to press');
-        exb.click();
+        await askBox();
+        var exb = Array.prototype.filter.call(document.querySelectorAll('#pnbPalette .pnb-pal-it'), function (b) { return txt(b.querySelector('.pnb-pal-lab')) === Q; })[0];
+        if (exb) exb.click(); else window.Penumbra.readerAi.open(Q, true);   // (live before askmerge: its panel has the examples)
         await until(function () { return SENT.length > 0; }, 8000);
         await idle(20000);
         var s = SENT[0] || {}, b = s.body || {};
         var keysOk = same(Object.keys(b).sort(), ['columns', 'filtered', 'phase', 'question', 'report', 'rows', 'title', 'unavailable', 'view']);
         set('planBody', SENT.length === 1 && keysOk && s.method.toUpperCase() === 'POST' && /application\/json/.test(s.ctype) && b.phase === 'plan' && b.report === 'lrfix'
-            && b.question === 'Sort by V_AMOUNT, largest first' && typeof b.title === 'string' && b.title !== '' && b.rows === FX.length && b.filtered === false
+            && b.question === Q && typeof b.title === 'string' && b.title !== '' && b.rows === FX.length && b.filtered === false
             && b.view && b.view.view === 'table' && b.view.filter === '' && same(b.view.sort, []) && !b.view.groupedBy && !b.view.pivot,
             { n: SENT.length, keys: Object.keys(b), method: s.method, ctype: s.ctype, report: b.report, q: b.question, title: b.title, rows: b.rows, view: b.view });
         var cols = b.columns || [], by = {};
@@ -335,13 +377,39 @@
         var un = b.unavailable || {};
         set('planUnavail', same(un, unavailFrom(d0)) && un.ungroup === 'The table is not grouped.' && !('sort' in un) && !('filter' in un) && !('hide' in un), un);
         await sleep(200);
-        set('viewApplied', same(HM().sortKeys(), ['V_AMOUNT']) && HM().sortDir('V_AMOUNT') === 'desc' && !vis('V_LINK') && !!ck && ck.ok === true && outText() === ck.summary && undoShown(),
+        set('viewApplied', same(HM().sortKeys(), ['V_AMOUNT']) && HM().sortDir('V_AMOUNT') === 'desc' && !vis('V_LINK') && !!ck && ck.ok === true && outText() === ck.summary && undoShown() && errText() === '',
             { keys: HM().sortKeys(), link: vis('V_LINK'), out: outText(), want: ck && ck.summary, undo: undoShown() });
+        // the card: the question over what was done, the box gone, the focus on the card
+        var p = panel(), t = el('pnbRaiTitle'), g = el('pnbRaiAgain');
+        set('viewCard', !!exb && !pbox() && isOpen() && !!p && p.getAttribute('role') === 'dialog' && p.getAttribute('aria-modal') === 'false' && p.getAttribute('aria-labelledby') === 'pnbRaiTitle'
+            && !!t && t.textContent === Q && t.title === Q && !!g && $(g).is(':visible') && txt(g) === 'Ask something else' && txt(el('pnbRaiUndo')) === 'Undo' && document.activeElement === p
+            && !p.querySelector('input, textarea'), { box: !!pbox(), title: t && t.textContent, undo: txt(el('pnbRaiUndo')), again: txt(g), ae: ae() });
         el('pnbRaiUndo').click();
         await until(function () { return /^Taken back/.test(outText()) || errText() !== ''; }, 15000);
         await sleep(200);
         set('viewUndo', /^Taken back/.test(outText()) && same(HM().sortKeys(), k0) && vis('V_LINK') && sig() === s0 && !undoShown() && errText() === '',
             { out: outText(), err: errText(), keys: HM().sortKeys(), link: vis('V_LINK') });
+        // Esc in the card closes it; the focus goes back to what opened the box
+        if (p) p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await sleep(120);
+        set('cardEsc', !isOpen() && document.activeElement === btn, { open: isOpen(), ae: ae() });
+        // to what had it, not always that button; and to that button where what had it is gone
+        var tmp = document.createElement('button');
+        tmp.type = 'button'; tmp.textContent = 'opener'; document.body.appendChild(tmp); tmp.focus();
+        await asked(Q);
+        if (p) p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await sleep(120);
+        set('cardBack', !isOpen() && document.activeElement === tmp, { open: isOpen(), ae: ae() });
+        PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'sort', column: 'V_DATE', direction: 'asc' }] }); };
+        tmp.focus();
+        await asked('Sort by the date');
+        tmp.parentNode.removeChild(tmp);
+        if (p) p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await sleep(120);
+        set('escNoOpener', !isOpen() && document.activeElement === btn, { open: isOpen(), ae: ae() });
+        // an answered question is not brought back
+        await askBox();
+        set('emptyAgain', bx() === 'typing' && words() === '' && tries().length === 3, { state: bx(), words: words(), rows: rowsSay() });
     };
 
     SC.xretry = async function () {
@@ -360,14 +428,14 @@
         var s1 = sig(), n1 = SENT.length;
         PLAN = function () { return planAns({ answer: 'view', steps: BAD }); };
         await asked('Hide the column');
-        var twice = SENT.length - n1, e1 = errText();
+        var twice = SENT.length - n1, e1 = bwhy();
         // refused by the fallback model's answer: not asked a third time
         var n2 = SENT.length;
         PLAN = function () { return planAns({ answer: 'view', steps: BAD, fallback: true, model: 'claude-sonnet-5-5' }); };
         await asked('Hide that column');
-        var once = SENT.length - n2, e2 = errText();
-        set('retryTwice', twice === 2 && once === 1 && e1 === 'Those changes cannot be made here: ' + why && e2 === e1 && sig() === s1 && askReady(),
-            { twice: twice, once: once, e1: e1, e2: e2, why: why });
+        var once = SENT.length - n2, e2 = bwhy();
+        set('retryTwice', twice === 2 && once === 1 && e1 === 'Those changes cannot be made here: ' + why && e2 === e1 && sig() === s1 && askReady() && words() === 'Hide that column',
+            { twice: twice, once: once, e1: e1, e2: e2, why: why, words: words() });
     };
 
     SC.xsum = async function () {
@@ -469,7 +537,10 @@
         set('namesFilter', !!pb && typeof f === 'string' && /Open/.test(f) && pb.view.filter === f, { sent: pb && pb.view.filter, now: f });
         var top = ranked(OPEN, 'H_GROUP', amt).slice(0, 3), gl = labelsOf(wb, 'a value of H_GROUP');
         set('namesLabels', same(gl.map(function (l) { return l.label; }), top.map(function (g) { return g.name; })), { sent: gl, want: top.map(function (g) { return g.name; }) });
-        set('namesPrivacy', txt(el('pnbRaiPrivacy')) === NAMES_ON, txt(el('pnbRaiPrivacy')));
+        await palOpen('which group has the most of them');   // the ordinary list, the AI's row first
+        var p1 = priv();
+        await askBox();
+        set('namesPrivacy', p1 === NAMES_ON && priv() === NAMES_ON, { list: p1, mode: priv() });
     };
 
     SC.xguard = async function () {
@@ -530,7 +601,7 @@
         var n0 = DESC.length;
         await asked('Chart it again', 20000);
         await sleep(200);
-        set('chRefused', errText() === 'Charts by description are not offered on this report.' && !lightbox() && DESC.length === n0, { err: errText(), open: lightbox(), desc: DESC.length - n0 });
+        set('chRefused', bwhy() === 'Charts by description are not offered on this report.' && !lightbox() && DESC.length === n0, { why: bwhy(), open: lightbox(), desc: DESC.length - n0 });
         $('#visualizeBtn').show();
     };
 
@@ -538,49 +609,71 @@
         var s0 = sig();
         PLAN = function () { return planAns({ answer: 'none', note: '<i>Rows</i> are not sent, so that cannot be answered here.' }); };
         await asked('Who is the top person?');
-        var nn = document.querySelector('#pnbRaiOut .pnb-rai-note');
-        set('noneNote', !!nn && nn.textContent === '<i>Rows</i> are not sent, so that cannot be answered here.' && !el('pnbRaiOut').querySelector('i') && !undoShown() && sig() === s0,
-            { note: nn && nn.textContent, undo: undoShown() });
+        set('noneNote', bx() === 'refused' && bwhy() === '<i>Rows</i> are not sent, so that cannot be answered here.' && !document.querySelector('#pnbPalette .pnb-pal-rai-why i') && words() === 'Who is the top person?'
+            && !isOpen() && sig() === s0, { state: bx(), why: bwhy(), words: words(), card: isOpen() });
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'sort', column: 'V_AMOUNT', direction: 'desc' }], problems: ['V_FOO is not a column of this report'] }); };
         await asked('Sort by foo');
-        set('problems', errText() === 'That could not be answered here: V_FOO is not a column of this report.' && sig() === s0 && outText() === '', { err: errText(), out: outText() });
+        set('problems', bwhy() === 'That could not be answered here: V_FOO is not a column of this report.' && sig() === s0 && !isOpen() && words() === 'Sort by foo', { why: bwhy(), words: words() });
         PLAN = function () { return { http: 429, json: { status: 'error', message: 'You have asked a lot in the last minute: try again in a moment.', retry: 30 }, delay: 20 }; };
         await asked('Again');
-        set('err429', errText() === 'You have asked a lot in the last minute: try again in a moment.' && outText() === '' && askReady(), { err: errText(), out: outText() });
+        set('err429', bwhy() === 'You have asked a lot in the last minute: try again in a moment.' && bx() === 'refused' && !isOpen() && askReady(), { why: bwhy(), state: bx() });
         PLAN = function () { return { http: 0, json: null, delay: 20 }; };
-        await asked('Again please'); var e0 = errText();
+        await asked('Again please'); var e0 = bwhy();
         PLAN = function () { return { http: 502, json: null, delay: 20 }; };
-        await asked('Once more'); var e502 = errText();
+        await asked('Once more'); var e502 = bwhy();
         PLAN = function () { return { http: 200, json: { status: 'error', message: 'Ask about this report is not on for this report.' }, delay: 20 }; };
-        await asked('And again'); var eOk = errText();
+        await asked('And again'); var eOk = bwhy();
         set('err0', e0 === 'The AI service could not be reached.' && e502 === 'The AI service answered with an error (502).' && eOk === 'Ask about this report is not on for this report.', { e0: e0, e502: e502, eOk: eOk });
-        // one question at a time
+        await shutAll();
+        // one question at a time: a summary still being written on the card, another question typed meanwhile
         var n0 = SENT.length;
-        PLAN = function () { return planAns({ answer: 'none', note: 'Not here.' }, 700); };
+        PLAN = function () { return planAns({ answer: 'summary', figures: [{ measure: null, agg: 'count', by: null, period: null, top: 0 }] }); };
+        WRITE = function () { return writeAns('There are {f1} rows in view.', 1500); };
         var p1 = window.Penumbra.readerAi.open('first', true);
-        await sleep(60);
-        var busyNow = !askReady() && txt(el('pnbRaiAsk')) === 'Asking\u2026';
-        var r2 = await go(RA().ask('second'), 5000), e2 = errText();
+        await until(function () { return outText() === 'Writing the summary\u2026'; }, 8000);
+        var g1 = el('pnbRaiAgain'), busyNow = isOpen() && !pbox() && !undoShown() && !!g1 && g1.hidden;
+        await askBox();
+        await say('second');
+        enter();
+        await until(function () { return bx() === 'refused'; }, 3000);
+        var e2 = bwhy(), w2 = words(), n1 = SENT.length - n0;
         await go(p1, 10000);
-        await sleep(80);
-        var qs = SENT.slice(n0).map(function (s) { return s.body.question; });
-        set('oneAtATime', busyNow && r2 === null && e2 === 'One question at a time: this answer is still coming.' && same(qs, ['first']) && askReady() && txt(el('pnbRaiAsk')) === 'Ask',
-            { busy: busyNow, r2: r2, e2: e2, qs: qs });
-        // the panel closed before the answer came: dropped
+        await sleep(120);
+        var t1 = outText(), up1 = bx() === 'refused' && words() === 'second';
+        set('oneAtATime', busyNow && e2 === 'One question at a time: the last answer is still coming.' && w2 === 'second' && n1 === 2 && up1 && t1.indexOf('There are ' + FX.length.toLocaleString('en-US') + ' rows in view.') !== -1
+            && !!g1 && !g1.hidden, { busy: busyNow, e2: e2, words: w2, sent: n1, stays: up1, card: t1 });
+        await shutAll();
+        // the summary's own error: on the card, under what was done
+        PLAN = function () { return planAns({ answer: 'summary', steps: [{ action: 'sort', column: 'V_DATE', direction: 'asc' }], figures: [{ measure: null, agg: 'count', by: null, period: null, top: 0 }] }); };
+        WRITE = function () { return { http: 429, json: { status: 'error', message: 'You have asked a lot in the last minute: try again in a moment.' }, delay: 20 }; };
+        await asked('Sort by the date and count');
+        set('writeErr', isOpen() && !pbox() && errText() === 'You have asked a lot in the last minute: try again in a moment.' && /^Sort/.test(outText()) && undoShown() && askReady() && same(HM().sortKeys(), ['V_DATE']),
+            { err: errText(), out: outText(), undo: undoShown(), box: !!pbox() });
+        if (el('pnbRaiUndo')) el('pnbRaiUndo').click();
+        await until(function () { return /^Taken back/.test(outText()); }, 15000);
+        await sleep(200);
+        await shutAll();
+        // the box closed before the answer came: dropped, its words kept for the next time
+        var s1 = sig();
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'sort', column: 'V_AMOUNT', direction: 'desc' }] }, 700); };
         var p3 = window.Penumbra.readerAi.open('Sort by amount', true);
+        await until(function () { return bx() === 'waiting'; }, 3000);
         await sleep(80);
-        RA().close();
+        await esc();
         await go(p3, 10000);
         await sleep(400);
-        var shut = !isOpen(), keys = HM().sortKeys();
-        await go(window.Penumbra.readerAi.open('', false));
-        set('staleDropped', shut && sig() === s0 && askReady() && !undoShown() && errText() === '' && outText() === '', { shut: shut, keys: keys, ready: askReady(), undo: undoShown(), out: outText() });
-        // a snapshot comparison: refused, nothing sent
+        var shut = !pbox() && !isOpen(), keys = HM().sortKeys();
+        await askBox();
+        set('staleDropped', shut && sig() === s1 && !isOpen() && words() === 'Sort by amount' && allChosen() && bx() === 'typing', { shut: shut, keys: keys, words: words(), chosen: allChosen(), state: bx() });
+        // a snapshot comparison: refused, nothing sent; the row says so too, and the examples are not offered
         var n3 = SENT.length;
         document.body.classList.add('snapshot-comparison-active');
         await asked('How many rows?');
-        set('snapRefused', errText() === 'Leave the snapshot comparison first: answers work from the report\'s own rows.' && SENT.length === n3, { err: errText(), sent: SENT.length - n3 });
+        var w3 = bwhy(), r3 = prows();
+        enter();
+        await say('');
+        set('snapRefused', w3 === 'Leave the snapshot comparison first: answers work from the report\'s own rows.' && bwhy() === w3 && r3.length > 0 && r3[0].off && !tries().length && SENT.length === n3,
+            { why: w3, empty: bwhy(), rows: r3, sent: SENT.length - n3 });
         document.body.classList.remove('snapshot-comparison-active');
     };
 
@@ -624,58 +717,61 @@
     };
 
     // ------------------------------------------------------------------ (raifix) a filter's values, counted first
-    function note() { return txt(document.querySelector('#pnbRaiOut .pnb-rai-note')); }
-    function picks() { return Array.prototype.map.call(document.querySelectorAll('#pnbRaiOut .pnb-rai-picks button.pnb-rai-pick'), txt); }
-    function ae() { var a = document.activeElement; return a ? (a.id || a.tagName) : null; }
-    async function picked(b) {   // a value's button pressed: the steps run with it
-        if (b) { b.focus(); b.click(); }
+    async function picked() {   // Enter on the value chosen: the steps run with it
+        enter();
         await until(function () { return undoShown() || errText() !== ''; }, 20000);
         await idle(20000);
         await calm();
     }
     SC.xvalue = async function () {
         var s0 = sig(), OPEN = FX.filter(function (r) { return r.V_STATUS === 'Open'; }), CLOSED = FX.filter(function (r) { return r.V_STATUS === 'Closed'; });
-        var NOT_OPEN = FX.filter(function (r) { return r.V_STATUS !== 'Open'; });
+        var NOT_OPEN = FX.filter(function (r) { return r.V_STATUS !== 'Open'; }), ALL = FX.length.toLocaleString('en-US');
         // a value no row holds, in a query of two conditions: nothing changed, the values that come close offered
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'filter', condition: "V_STATUS = 'Opened' and V_AMOUNT > 0" }, { action: 'sort', column: 'V_AMOUNT', direction: 'desc' }] }); };
-        await asked('Show the opened ones, largest first');
+        var Q1 = 'Show the opened ones, largest first';
+        await asked(Q1);
         var n1 = SENT.length;
-        set('guessRefused', note() === 'Nothing was changed: no row has Opened in V_STATUS.' && sig() === s0 && !undoShown() && errText() === '' && bodies('plan').length === 1,
-            { note: note(), out: outText(), err: errText(), sent: SENT.length, same: sig() === s0 });
-        var grp = document.querySelector('#pnbRaiOut .pnb-rai-picks');
-        set('guessPicks', same(picks(), ['Open']) && outText().indexOf('Values of V_STATUS that come close (pick one to use it):') !== -1 && !!grp
-            && grp.getAttribute('role') === 'group' && grp.getAttribute('aria-label') === 'Values of V_STATUS', { picks: picks(), out: outText() });
+        set('guessRefused', bx() === 'refused' && bwhy() === 'Nothing was changed: no row has "Opened" in V_STATUS.' && sig() === s0 && !isOpen() && bodies('plan').length === 1,
+            { state: bx(), why: bwhy(), card: isOpen(), sent: SENT.length, same: sig() === s0 });
+        var rs = prows();
+        set('guessPicks', same(picks(), ['Open']) && rs.length === 2 && rs[0].section === 'Values of V_STATUS that come close' && rs[1].text === 'Ask again: ' + Q1 && chosen() === 0 && enterRow() === 0 && entersay() === 'pick'
+            && words() === Q1, { rows: rowsSay(), sel: chosen(), enter: entersay() });
+        // a word changed: the new words first, the values under them; the words as they were: the values first again
+        await say(Q1 + ' please');
+        var rs2 = prows(), w2 = bwhy(), sel2 = chosen(), en2 = entersay();
+        await say(Q1);
+        set('pickReword', rs2.length === 2 && rs2[0].text === 'Ask about this report: ' + Q1 + ' please' && rs2[1].text === 'Open' && sel2 === 0 && en2 === 'ask' && w2 === bwhy() && prows()[0].text === 'Open',
+            { rows: rs2, sel: sel2, enter: en2, after: rowsSay() });
         // Open picked: the same steps with it, the other condition kept, nothing asked of the AI again
-        var b = document.querySelector('#pnbRaiOut button.pnb-rai-pick');
-        await picked(b);
-        var kv = keptVals('V_STATUS');
-        set('pickApplied', !!b && SENT.length === n1 && String(window._pnbAppliedSearch || '') === 'V_STATUS = Open and V_AMOUNT > 0' && kv.length > 0 && kv.length <= OPEN.length
-            && kv.every(function (v) { return v === 'Open'; }) && same(HM().sortKeys(), ['V_AMOUNT']) && undoShown() && errText() === '',
+        await picked();
+        var kv = keptVals('V_STATUS'), ran = undoShown();
+        set('pickApplied', SENT.length === n1 && String(window._pnbAppliedSearch || '') === 'V_STATUS = Open and V_AMOUNT > 0' && kv.length > 0 && kv.length <= OPEN.length
+            && kv.every(function (v) { return v === 'Open'; }) && same(HM().sortKeys(), ['V_AMOUNT']) && ran && errText() === '' && !pbox(),
             { applied: window._pnbAppliedSearch, n: kv.length, open: OPEN.length, keys: HM().sortKeys(), sent: SENT.length - n1, err: errText(), out: outText() });
-        set('pickFocus', !!b && document.activeElement === el('pnbRaiInput'), { ae: ae() });
-        // Undo: the filter and the sort taken back; the focus in the box, not the filter box
+        set('pickRows', txt(document.querySelector('#pnbRaiOut .pnb-rai-rows')) === kv.length.toLocaleString('en-US') + ' of ' + ALL + ' rows' && el('pnbRaiTitle').textContent === Q1,
+            { rows: txt(document.querySelector('#pnbRaiOut .pnb-rai-rows')), kept: kv.length, all: ALL });
+        set('pickFocus', ran && inCard(), { ae: ae() });
+        // Undo: the filter and the sort taken back; the focus on the card, not the filter box
         var u = el('pnbRaiUndo');
-        u.focus(); u.click();
+        if (u) { u.focus(); u.click(); }
         await until(function () { return /^Taken back/.test(outText()) || errText() !== ''; }, 15000);
         await sleep(300);
-        set('undoFocus', /^Taken back/.test(outText()) && sig() === s0 && document.activeElement === el('pnbRaiInput'), { out: outText(), err: errText(), ae: ae(), same: sig() === s0 });
-        // a value set holding a guess: the values listed, no buttons (one pick would stand for one value of the set)
+        set('undoFocus', /^Taken back/.test(outText()) && sig() === s0 && inCard(), { out: outText(), err: errText(), ae: ae(), same: sig() === s0 });
+        // a value set holding a guess: the values listed, none to pick (one pick would stand for one value of the set)
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'filter', condition: 'V_STATUS = /^(?:Open|Shut)$/' }] }); };
         await asked('Show the open and shut ones');
-        set('valueSetListed', note() === 'Nothing was changed: no row has Shut in V_STATUS.' && picks().length === 0 && outText().indexOf('The values V_STATUS holds: Closed, Open, Pending.') !== -1
-            && sig() === s0 && errText() === '', { note: note(), out: outText(), picks: picks() });
+        set('valueSetListed', bwhy() === 'Nothing was changed: no row has "Shut" in V_STATUS. The values V_STATUS holds: Closed, Open, Pending.' && picks().length === 0 && sig() === s0, { why: bwhy(), rows: rowsSay() });
         // != a value no row holds: leaving it out would keep every row; the pick keeps the != (Openings: close by its
         // first letters alone)
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'filter', condition: 'V_STATUS != Openings' }] }); };
         await asked('Leave out the openings');
         var p2 = picks();
-        set('neRefused', note() === 'Nothing was changed: no row has Openings in V_STATUS, so leaving it out would keep every row.' && same(p2, ['Open']) && sig() === s0, { note: note(), picks: p2 });
-        var b2 = document.querySelector('#pnbRaiOut button.pnb-rai-pick');
-        await picked(b2);
+        set('neRefused', bwhy() === 'Nothing was changed: no row has "Openings" in V_STATUS, so leaving it out would keep every row.' && same(p2, ['Open']) && sig() === s0, { why: bwhy(), picks: p2 });
+        if (p2.length) await picked();
         var kv2 = keptVals('V_STATUS');
-        set('nePicked', !!b2 && String(window._pnbAppliedSearch || '') === 'V_STATUS != Open' && kv2.length === NOT_OPEN.length && kv2.indexOf('Open') === -1,
+        set('nePicked', p2.length === 1 && String(window._pnbAppliedSearch || '') === 'V_STATUS != Open' && kv2.length === NOT_OPEN.length && kv2.indexOf('Open') === -1,
             { applied: window._pnbAppliedSearch, n: kv2.length, want: NOT_OPEN.length, err: errText() });
-        if (b2) { await go(X().undo(), 20000); await calm(); }
+        if (p2.length) { await go(X().undo(), 20000); await calm(); }
         // the filter there and the new one together keep no row: nothing changed. The box cleared first, whatever the
         // checks before left in it (where the guesses were applied, as on live before raifix, they pile up there)
         if (String($('#tableSearch').val() || '') || String(window._pnbAppliedSearch || '')) { $('#clearTableSearch').trigger('click'); await calm(); }
@@ -683,18 +779,23 @@
         var s1 = sig();
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'filter', condition: 'V_STATUS = Closed' }] }); };
         await asked('Now the closed ones');
-        set('zeroJoin', note() === 'Nothing was changed: no row matches V_STATUS = Closed together with the filter already on (V_STATUS = Open).' && picks().length === 0 && sig() === s1,
-            { note: note(), out: outText(), same: sig() === s1 });
+        set('zeroJoin', bwhy() === 'Nothing was changed: no row matches V_STATUS = Closed together with the filter already on (V_STATUS = Open).' && picks().length === 0 && sig() === s1,
+            { why: bwhy(), rows: rowsSay(), same: sig() === s1 });
         // cleared first: counted from an empty box, applied
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'clearFilter' }, { action: 'filter', condition: 'V_STATUS = Closed' }] }); };
         await asked('Only the closed ones');
         var kv3 = keptVals('V_STATUS');
         set('clearThen', String(window._pnbAppliedSearch || '') === 'V_STATUS = Closed' && kv3.length === CLOSED.length && undoShown() && errText() === '',
             { applied: window._pnbAppliedSearch, n: kv3.length, want: CLOSED.length, err: errText(), out: outText() });
+        // the filter taken off: every row
+        PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'clearFilter' }] }); };
+        await asked('Show every row again');
+        set('clearFocus', inCard(), { ae: ae() });   // taking the filter off puts the focus in the filter box
+        set('clearRows', String(window._pnbAppliedSearch || '') === '' && txt(document.querySelector('#pnbRaiOut .pnb-rai-rows')) === ALL + ' rows', { rows: txt(document.querySelector('#pnbRaiOut .pnb-rai-rows')), out: outText() });
     };
 
     SC.xrail = async function () {
-        // the floating buttons where index.php has them (the lower right, over the panel's corner), there before the panel
+        // the floating buttons where index.php has them (the lower right, over the card's corner), there before the card
         var rail = document.getElementById('floating-button-container'), made = !rail;   // the page's own, where the harness has one
         if (!rail) { rail = document.createElement('div'); rail.id = 'floating-button-container'; document.body.appendChild(rail); }
         rail.className = 'pnb-rail';
@@ -702,25 +803,32 @@
         rail.innerHTML = '<button type="button" id="raiRailBtn" style="width:38px;height:38px;margin:7px">^</button>';
         function box(e) { var r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) }; }
         function meets(a, b) { return a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t; }
-        var vw = document.documentElement.clientWidth;
-        await go(window.Penumbra.readerAi.open('', false));
-        // at once, before a frame: open() placed it (the observers only place it a frame later); and still there after
-        var p = panel(), pb0 = p ? box(p) : null, rb = box(rail);
+        var vw = document.documentElement.clientWidth, pb0 = null;
+        PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'sort', column: 'V_AMOUNT', direction: 'desc' }] }); };
+        await asked('Sort by amount');
+        RA().close();
+        if (panel()) panel().style.cssText = '';   // not where the last answer left it
+        // at once, before a frame: card() placed it (the observers only place it a frame later); and still there after
+        var p = panel(), rb = box(rail), mo = new MutationObserver(function () { if (!pb0 && !p.hidden) pb0 = box(p); });
+        if (p) mo.observe(p, { attributes: true, attributeFilter: ['hidden'] });
+        PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'sort', column: 'V_AMOUNT', direction: 'asc' }] }); };
+        await asked('Sort by amount the other way');
+        mo.disconnect();
         await sleep(250);
         var pb = p ? box(p) : null;
-        set('railClear', !!p && !meets(pb0, rb) && Math.abs(pb0.r - (rb.l - 10)) <= 1 && !meets(pb, rb) && Math.abs(pb.r - (rb.l - 10)) <= 1 && pb.l >= 0
+        set('railClear', !!p && !!pb0 && !meets(pb0, rb) && Math.abs(pb0.r - (rb.l - 10)) <= 1 && !meets(pb, rb) && Math.abs(pb.r - (rb.l - 10)) <= 1 && pb.l >= 0
             && !p.classList.contains('pnb-rai-over'), { panel0: pb0, panel: pb, rail: rb, vw: vw, right: p && p.style.right, maxw: p && p.style.maxWidth, cls: rail.className, made: made });
-        // dragged (its style changed): the panel follows
+        // dragged (its style changed): the card follows
         rail.style.right = '200px';
         await sleep(250);
         var pb2 = box(p), rb2 = box(rail);
         set('railMoved', !meets(pb2, rb2) && Math.abs(pb2.r - (rb2.l - 10)) <= 1, { panel: pb2, rail: rb2, right: p.style.right, cls: rail.className });
-        // across most of the page: no room beside it, the panel over it
+        // across most of the page: no room beside it, the card over it
         rail.style.right = '30px'; rail.style.width = (vw - 130) + 'px';
         await sleep(250);
         set('railOver', p.classList.contains('pnb-rai-over') && getComputedStyle(p).zIndex === '9998' && p.style.right === '' && Math.abs(box(p).r - (vw - 16)) <= 1,
             { cls: p.className, z: getComputedStyle(p).zIndex, right: p.style.right, panel: box(p), rail: box(rail) });
-        // hidden (an empty rail): the panel back in its corner
+        // hidden (an empty rail): the card back in its corner
         rail.style.width = '52px'; rail.classList.add('pnb-rail-empty');
         await sleep(250);
         set('railGone', !p.classList.contains('pnb-rai-over') && p.style.right === '' && p.style.maxWidth === '' && Math.abs(box(p).r - (vw - 16)) <= 1,
@@ -752,11 +860,11 @@
         // a value no row holds, over the pivot: refused; the pick narrows the pivot
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'filter', condition: 'V_STATUS = Pendin' }] }); };
         await asked('Only the pending ones');
-        var nr = note(), b = document.querySelector('#pnbRaiOut button.pnb-rai-pick'), bt = b ? txt(b) : '';
-        await picked(b);
-        var kept = window.Penumbra.readerHost.rowsKept() || [];
-        set('pfGuess', nr === 'Nothing was changed: no row has Pendin in V_STATUS.' && bt === 'Pending' && pivotOn() && String(window._pnbAppliedSearch || '') === 'V_STATUS = Pending'
-            && kept.length === PEND.length, { note: nr, pick: bt, pivot: pivotOn(), applied: window._pnbAppliedSearch, kept: kept.length, want: PEND.length, err: errText() });
+        var nr = bwhy(), bt = picks()[0] || '';
+        if (bt) await picked();
+        var kept = window.Penumbra.readerHost.rowsKept() || [], rl = txt(document.querySelector('#pnbRaiOut .pnb-rai-rows'));
+        set('pfGuess', nr === 'Nothing was changed: no row has "Pendin" in V_STATUS.' && bt === 'Pending' && rl === PEND.length + ' of ' + FX.length + ' rows' && pivotOn() && String(window._pnbAppliedSearch || '') === 'V_STATUS = Pending'
+            && kept.length === PEND.length, { why: nr, pick: bt, rows: rl, pivot: pivotOn(), applied: window._pnbAppliedSearch, kept: kept.length, want: PEND.length, err: errText() });
     };
 
     // (2026-12-22, yearcol) the r3deploy live check on awdspon: FY holds plain years, and asked by fiscal year it gave no
@@ -824,7 +932,6 @@
         return { open: o, top: rs.filter(function (r) { return r.section === 'Top match'; }).map(name), all: rs.map(name), rows: rs, enter: txt(document.querySelector('#pnbPalette .pnb-pal-enter')), note: txt(note),
                  say: rs.slice(0, 9).map(function (r) { return r.section + ' | ' + r.text + (r.off ? ' (off: ' + r.why + ')' : ''); }) };
     }
-    function chips() { return Array.prototype.map.call(document.querySelectorAll('#pnbRaiExamples button'), txt); }
     var LONG = 'adjust the pivot so all years are the fiscal year to date';
     SC.xpal = async function () {
         var bad, t, list = [];
@@ -838,14 +945,18 @@
         // a viewer's sentence: the AI's row, then Ask help; Enter asks it (no Help Center)
         bad = [];
         t = await want(LONG, ['AI', 'help'], function (g) { return g.enter === 'ask' && g.all.filter(function (n) { return n === 'AI' || n === 'help'; }).length === 2; });
-        key('Enter', { target: pinput() });
+        var l0 = priv(), d0 = document.querySelector('#pnbPalette .pnb-pal-it.is-sel');
+        d0 = d0 && d0.getAttribute('aria-describedby');
+        if (PP().select) PP().select(1);   // Ask help chosen: its row still leads, the line stays
+        var l1 = priv();
+        if (PP().select) PP().select(0);
+        enter();
         await until(function () { return SENT.length > 0; }, 8000);
         await idle(15000);
         var b = lastBody('plan');
-        set('palFirst', !bad.length && SENT.length === 1 && !!b && b.question === LONG && isOpen() && !window.__helpOpens.length && !(PP().isOpen && PP().isOpen()), { bad: bad, sent: SENT.length, q: b && b.question, help: window.__helpOpens, say: t.say });
-        if (RA()) RA().close();
-        if (pbox()) key('Escape', { target: pinput() });
-        await sleep(80);
+        set('palFirst', !bad.length && SENT.length === 1 && !!b && b.question === LONG && bx() === 'refused' && bwhy() === 'Not here.' && words() === LONG && !window.__helpOpens.length, { bad: bad, sent: SENT.length, q: b && b.question, state: bx(), help: window.__helpOpens, say: t.say });
+        set('palLine', l0 === NAMES_OFF && l1 === NAMES_OFF && d0 === 'pnbPalPrivacy', { first: l0, second: l1, by: d0 });
+        await shutAll();
         // how to do a thing: the free Ask help first, the AI's row under it
         bad = [];
         await want('how do I group by status', ['help', 'AI']);
@@ -883,12 +994,22 @@
         // a word or two: nothing moves, the AI's row just above Ask help at the end
         t = await typed('status');
         set('palWord', t.top.indexOf('AI') < 0 && t.all.indexOf('AI') >= 0 && t.all.indexOf('AI') === t.all.indexOf('help') - 1 && t.all.indexOf('AI') === t.all.length - 2, { top: t.top, n: t.all.length, ai: t.all.indexOf('AI'), help: t.all.indexOf('help'), say: t.say });
-        // a snapshot comparison: the panel refuses there, so the row is greyed and leads nothing
+        // the line on what is sent once Enter would send it: on its row (still in sight in a short window), there until the words change
+        var w0 = priv(), ai = t.all.indexOf('AI');
+        document.querySelector('#pnbPalette .pnb-pal').style.maxHeight = '300px';
+        if (PP().select) PP().select(ai);
+        var w1 = priv(), n1 = document.querySelector('#pnbPalette .pnb-pal-it.is-sel'), bd = document.querySelector('#pnbPalette .pnb-pal-body'), long = bd.scrollHeight > bd.clientHeight + 40,
+            seen = !!n1 && n1.getBoundingClientRect().bottom <= bd.getBoundingClientRect().bottom + 1;
+        if (PP().select) PP().select(0);
+        var w2 = priv();
+        await say('statu');
+        set('palLineRow', ai > 0 && long && w0 === '' && w1 === NAMES_OFF && seen && w2 === NAMES_OFF && priv() === '', { off: w0, on: w1, long: long, seen: seen, stays: w2, after: priv() });
+        // a snapshot comparison: refused there, so the row is greyed and leads nothing, and no line on what is sent
         document.body.classList.add('snapshot-comparison-active');
         t = await typed(LONG);
-        var gr = t.rows.filter(function (r) { return r.text === 'Ask about this report: ' + LONG; })[0];
+        var gr = t.rows.filter(function (r) { return r.text === 'Ask about this report: ' + LONG; })[0], gl = priv();
         document.body.classList.remove('snapshot-comparison-active');
-        set('palCompare', same(t.top, ['help']) && !!gr && gr.off && gr.why === 'Leave the snapshot comparison first', { top: t.top, row: gr, say: t.say });
+        set('palCompare', same(t.top, ['help']) && !!gr && gr.off && gr.why === 'Leave the snapshot comparison first' && gl === '', { top: t.top, row: gr, line: gl, say: t.say });
         // an editor: Ask Jarvis between them; first for how to, and for code
         person('editor');
         bad = [];
@@ -902,7 +1023,7 @@
         var A = window.PENUMBRA_READERAI_ASSETS;
         window.PENUMBRA_READERAI_ASSETS = null;
         bad = [];
-        function none(g) { return g.all.indexOf('AI') < 0; }
+        function none(g) { return g.all.indexOf('AI') < 0 && !el('pnbPalPrivacy'); }
         await want(LONG, ['jarvis', 'help'], none);
         person('viewer');
         await want(LONG, ['help'], none);
@@ -914,9 +1035,167 @@
         // a flat table whose viewers get no grouping, pivot or chart: a sort can still be asked for
         document.body.classList.add('restrict-pivot', 'restrict-grouping');
         $('#visualizeBtn').hide();
-        await go(window.Penumbra.readerAi.open('', false));
+        await askBox();
+        await say('');   // the question refused above comes back in it
+        set('flatExamples', same(tries(), ['Total V_AMOUNT by V_STATUS', 'Sort by V_AMOUNT, largest first', 'How did V_AMOUNT change by year of V_DATE?']), rowsSay());
+    };
+
+    // ------------------------------------------------------------------ (2026-12-22, askmerge) the question in Quick actions' box
+    SC.xbox = async function () {
+        person('viewer');
+        var Q = 'Show me the rows largest amount first', SORT = [{ action: 'sort', column: 'V_AMOUNT', direction: 'desc' }], s0 = sig(), btn = el('readerAiBtn'), n0, b0;
+        PLAN = function () { return planAns({ answer: 'view', steps: SORT }, 600); };
+        // the module not loaded yet: its file missing, the box goes back to typing with the words; found again, the same words are sent
+        var A = window.PENUMBRA_READERAI_ASSETS, js = A.js;
+        A.js = 'penumbra_reader_ai_missing.js';
+        await palOpen(Q); b0 = pbox();
+        enter();
+        await until(function () { return bx() === 'typing'; }, 8000);
+        var miss = { state: bx(), words: words(), box: pbox() === b0, ro: pinput() && pinput().readOnly };
+        A.js = js;
+        // Esc over a question whose file is still loading: never sent; asked again, it is
+        enter();
+        var waited = bx();
+        await esc();
+        await until(function () { return !!window.PenumbraReaderAi; }, 8000);
+        await sleep(300);
+        var early = SENT.length, still = !pbox() && !isOpen();
+        await palOpen(Q); b0 = pbox();
+        enter();
+        await until(function () { return SENT.length > 0; }, 8000);
+        set('bxLoad', miss.state === 'typing' && miss.words === Q && miss.box && !miss.ro && waited === 'waiting' && early === 0 && still && SENT.length === 1, { missing: miss, waited: waited, early: early, still: still, sent: SENT.length });
+        // on its way: the same box, the words as they were sent, one line on what is happening, the line on what is sent
+        var i = pinput(), body = document.querySelector('#pnbPalette .pnb-pal-body'), sk = body && body.querySelector('.pnb-pal-ai-skel');
+        set('bxWait', bx() === 'waiting' && pbox() === b0 && i.value === Q && i.readOnly && i.getAttribute('aria-busy') === 'true' && document.activeElement === i && prows().length === 0
+            && txt(body.querySelector('.pnb-pal-ai-busytext')) === 'Reading your question' && !!sk && getComputedStyle(sk).display === 'none' && body.getAttribute('role') === 'region'
+            && body.getAttribute('aria-label') === 'Ask about this report' && foot() === 'Reading your question. Esc cancels.' && priv() === NAMES_OFF && chip() === 'Ask about this report' && txt(document.querySelector('#pnbPalette .pnb-pal-chip-w')) === 'about this report' && phoneChip(),
+            { state: bx(), box: pbox() === b0, ro: i.readOnly, busy: i.getAttribute('aria-busy'), text: txt(body), role: body.getAttribute('role'), label: body.getAttribute('aria-label'), foot: foot(), line: priv() });
+        // Esc: dropped, nothing done when the answer comes; the words back, chosen, the next time
+        await esc();
+        await sleep(900);
+        var shut = !pbox() && !isOpen() && sig() === s0;
+        await askBox();
+        set('bxEsc', shut && words() === Q && allChosen() && bx() === 'typing' && !pinput().readOnly && !pinput().hasAttribute('aria-busy') && SENT.length === 1, { shut: shut, words: words(), chosen: allChosen(), state: bx(), sent: SENT.length });
+        await say(''); await esc();
+        // the chip steps back to the list, its words with it; the question dropped
+        await palOpen(Q);
+        enter();
+        await until(function () { return SENT.length > 1; }, 8000);
+        document.querySelector('#pnbPalette .pnb-pal-chip').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        await sleep(60);
+        var back = { mode: PP().mode(), words: words(), ro: pinput().readOnly, top: prows()[0] && prows()[0].text, busy: pinput().hasAttribute('aria-busy') };
+        await sleep(900);
+        set('bxBack', back.mode === 'root' && back.words === Q && !back.ro && !back.busy && back.top === 'Ask about this report: ' + Q && PP().mode() === 'root' && !isOpen() && sig() === s0, { back: back, after: PP().mode(), card: isOpen(), same: sig() === s0 });
+        // refused: why, heard too; the same words again or Ask help; new words are asked as new
+        PLAN = function () { return planAns({ answer: 'none', note: 'It cannot tell which rows you mean.' }); };
+        enter();
+        await until(function () { return bx() === 'refused'; }, 8000);
+        var r1 = prows();
+        set('bxRefused', bwhy() === 'It cannot tell which rows you mean.' && foot().indexOf('It cannot tell which rows you mean.') !== -1 && same(r1.map(function (r) { return r.text; }), ['Ask again: ' + Q, 'Ask help: ' + Q]) && chosen() === 0 && enterRow() === 0
+            && entersay() === 'ask' && !pinput().readOnly && words() === Q && document.activeElement === pinput() && document.querySelector('#pnbPalette .pnb-pal-body').getAttribute('role') === 'listbox',
+            { why: bwhy(), foot: foot(), rows: rowsSay(), sel: chosen(), ro: pinput().readOnly });
+        n0 = SENT.length;
+        enter({ repeat: true });
+        await sleep(150);
+        set('bxHeld', SENT.length === n0 && bx() === 'refused', { sent: SENT.length - n0, state: bx() });
+        await say(Q + ' of 2026');
+        var r2 = prows(), y2 = bwhy(), k2 = enterRow();
+        PLAN = function (b) { return planAns({ answer: 'view', steps: b.retry ? SORT : [{ action: 'hide', column: 'NOT_A_COLUMN' }] }, b.retry ? 500 : 20); };
+        enter();
+        await until(function () { return txt(document.querySelector('#pnbPalette .pnb-pal-ai-busytext')) === 'Checking the answer again'; }, 8000);
+        var ag = txt(document.querySelector('#pnbPalette .pnb-pal-ai-busytext'));
+        await until(function () { return isOpen() && askReady(); }, 15000);
         await sleep(80);
-        set('flatExamples', same(chips(), ['Total V_AMOUNT by V_STATUS', 'Sort by V_AMOUNT, largest first', 'How did V_AMOUNT change by year of V_DATE?']), chips());
+        set('bxReword', r2.length === 2 && k2 === 0 && r2[0].text === 'Ask about this report: ' + Q + ' of 2026' && y2 === 'It cannot tell which rows you mean.' && lastBody('plan').question === Q + ' of 2026' && ag === 'Checking the answer again'
+            && !pbox() && el('pnbRaiTitle').textContent === Q + ' of 2026' && same(HM().sortKeys(), ['V_AMOUNT']), { rows: r2, why: y2, q: lastBody('plan').question, again: ag, box: !!pbox(), title: txt(el('pnbRaiTitle')) });
+        // the card's "Ask something else": the box on the last question, chosen; Esc goes back to that button
+        el('pnbRaiAgain').focus(); el('pnbRaiAgain').click();
+        await until(function () { return bx() === 'typing'; }, 5000);
+        await sleep(60);
+        var a1 = { words: words(), chosen: allChosen(), card: isOpen() };
+        await esc();
+        var a2 = ae();
+        // a summary that changes nothing: the Undo of the change before it, named so; its own answer on the same card
+        PLAN = function () { return planAns({ answer: 'summary', figures: [{ measure: null, agg: 'count', by: null, period: null, top: 0 }] }); };
+        WRITE = function () { return writeAns('There are {f1} rows in view.'); };
+        el('pnbRaiAgain').click();
+        await until(function () { return bx() === 'typing'; }, 5000);
+        await say('How many rows are there?');
+        enter();
+        await until(function () { return isOpen() && askReady() && /^There are/.test(outText()); }, 15000);
+        await sleep(80);
+        var a3 = { title: txt(el('pnbRaiTitle')), undo: undoShown() && txt(el('pnbRaiUndo')), ae: ae() };
+        panel().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await sleep(120);
+        set('bxAgain', a1.words === Q + ' of 2026' && a1.chosen && a1.card && a2 === 'pnbRaiAgain' && a3.title === 'How many rows are there?' && a3.undo === 'Undo the last change' && a3.ae === 'pnbReaderAi' && !isOpen() && document.activeElement === btn,
+            { first: a1, back: a2, second: a3, after: ae() });
+        // a refused question emptied: the examples again, the reason gone
+        PLAN = function () { return planAns({ answer: 'none', note: 'Not here.' }); };
+        await asked('Who is it?');
+        await say('');
+        set('bxEmpty', bx() === 'typing' && bwhy() === '' && tries().length === 3 && chosen() === -1, { state: bx(), why: bwhy(), rows: rowsSay() });
+        await esc();
+        // the card closed over a summary on its way: dropped
+        WRITE = function () { return writeAns('There are {f1} rows in view.', 700); };
+        PLAN = function () { return planAns({ answer: 'summary', figures: [{ measure: null, agg: 'count', by: null, period: null, top: 0 }] }); };
+        var pr = window.Penumbra.readerAi.open('How many now?', true);
+        await until(function () { return outText() === 'Writing the summary\u2026'; }, 8000);
+        RA().close();
+        await go(pr, 10000);
+        await sleep(300);
+        var gone = !isOpen() && !/^There are/.test(outText());
+        await asked('How many rows now?');
+        set('cardDrop', gone && isOpen() && /^There are/.test(outText()), { gone: gone, out: outText() });
+    };
+
+    // The box asked for before Quick actions has loaded (its idle moment held back, run.py's page)
+    SC.xcold = async function () {
+        var btn = el('readerAiBtn'), B = PP().boot, k0 = B.key, st0 = B.state(), stub = null;
+        PLAN = function () { return planAns({ answer: 'none', note: 'Not here.' }); };
+        // the stub's empty box shown at once; closed before the rest came: it stays closed
+        B.key = function () { k0(); stub = !!pbox() && !PP().ready; key('Escape', { target: pinput() }); };
+        btn.focus();
+        $(btn).trigger('click');
+        await until(function () { return !!PP().ready; }, 15000);
+        await sleep(500);
+        set('coldEsc', st0 === 'idle' && stub === true && !pbox() && bx() === null && window.__toasts.length === 0, { state: st0, stub: stub, box: !!pbox(), mode: bx(), toasts: window.__toasts });
+        B.key = k0;
+        await askBox();
+        set('coldNext', bx() === 'typing' && tries().length === 3, { mode: bx(), rows: rowsSay() });
+        await esc();
+        // switched off (penumbra_palette.off: no stub on the page): said, nothing opened
+        var P0 = window.PenumbraPalette;
+        window.PenumbraPalette = undefined;
+        window.__toasts = [];
+        var r = await go(window.Penumbra.readerAi.open('', false), 8000), t = window.__toasts.slice();
+        window.PenumbraPalette = P0;
+        // a page left open since before the box took questions (its Quick actions loaded, no reader in it): said, nothing opened, nothing sent
+        var R0 = P0.reader, n0 = SENT.length;
+        P0.reader = undefined;
+        window.__toasts = [];
+        var r2 = [await go(window.Penumbra.readerAi.open('How many rows are there?', true), 8000), await go(window.Penumbra.readerAi.open('', false), 8000)], t2 = window.__toasts.slice();
+        P0.reader = R0;
+        set('oldBox', !r2[0] && !r2[1] && t2.length === 2 && t2.every(function (x) { return x.indexOf('Quick actions has been updated. Reload the page and try again.') !== -1; }) && !pbox() && SENT.length === n0, { r: r2, toasts: t2, box: !!pbox(), sent: SENT.length - n0 });
+        set('noBox', r === false && t.length === 1 && t[0].indexOf('Questions are typed in Quick actions, which is switched off.') !== -1 && !pbox(), { r: r, toasts: t });
+    };
+    SC.xwarm = async function () {   // the same, left to load: the mode in the box the stub had shown, what was typed there kept
+        var btn = el('readerAiBtn'), B = PP().boot, k0 = B.key, first = null;
+        B.key = function () { k0(); first = { shell: B.hasShell(), ready: !!PP().ready }; pinput().value = 'how many'; };
+        btn.focus();
+        $(btn).trigger('click');
+        await until(function () { return bx() === 'typing'; }, 15000);
+        await sleep(100);
+        set('warmBox', !!first && first.shell && !first.ready && bx() === 'typing' && words() === 'how many' && document.activeElement === pinput() && priv() === NAMES_OFF, { first: first, mode: bx(), words: words(), line: priv() });
+        await esc();
+        set('warmEsc', !pbox() && document.activeElement === btn, { box: !!pbox(), ae: ae() });
+    };
+    SC.xfail = async function () {   // its file missing: the stub's own box says so, no second message
+        var btn = el('readerAiBtn');
+        btn.focus();
+        $(btn).trigger('click');
+        await until(function () { return PP().boot.state() === 'failed' && PP().boot.hasShell() && !!window.PenumbraReaderAi; }, 15000);
+        await sleep(300);
+        set('failSaid', PP().boot.state() === 'failed' && !!pbox() && /Quick actions could not be loaded/.test(txt(pbox())) && window.__toasts.length === 0, { state: PP().boot.state(), text: txt(pbox()), toasts: window.__toasts });
     };
 
     // ------------------------------------------------------------------ (viewfix) a pivot the report keeps for its viewers
@@ -927,9 +1206,8 @@
         function pivotOn() { return $('#pivot-output-container').is(':visible') && document.querySelectorAll('#pivotResultTable tbody td[data-agg-idx]').length > 0; }
         var KEPT = 'This report keeps its pivot for its readers', last = spanOf(FX)[1];
         PLAN = function () { return planAns({ answer: 'none', note: 'Not here.' }); };
-        await go(window.Penumbra.readerAi.open('', false));
-        await sleep(80);
-        set('shutExamples', same(chips(), ['Total V_AMOUNT by V_STATUS', 'Show only rows with V_DATE in ' + last, 'How did V_AMOUNT change by year of V_DATE?']), chips());
+        await askBox();
+        set('shutExamples', same(tries(), ['Total V_AMOUNT by V_STATUS', 'Show only rows with V_DATE in ' + last, 'How did V_AMOUNT change by year of V_DATE?']), rowsSay());
         await asked('How many rows are in view?');
         var un = (lastBody('plan') || {}).unavailable || {};
         set('shutTold', un.group === 'Grouping is turned off for this report.' && un.pivot === 'Pivots are turned off for this report.' && un.leavePivot === KEPT + '.'
@@ -948,10 +1226,9 @@
         PLAN = function () { return planAns({ answer: 'view', steps: [{ action: 'leavePivot' }, { action: 'sort', column: 'V_AMOUNT', direction: 'desc' }] }); };
         await asked('List the rows, largest first');
         var bs = SENT.slice(n0).map(function (s) { return s.body; });
-        set('shutKept', bs.length === 2 && !!bs[1].retry && bs[1].retry.error === 'step 1: ' + KEPT + '.' && errText() === 'Those changes cannot be made here: step 1: ' + KEPT + '.' && pivotOn(),
-            { n: bs.length, retry: bs[1] && bs[1].retry, err: errText(), pivot: pivotOn() });
-        RA().close();
-        await sleep(80);
+        set('shutKept', bs.length === 2 && !!bs[1].retry && bs[1].retry.error === 'step 1: ' + KEPT + '.' && bwhy() === 'Those changes cannot be made here: step 1: ' + KEPT + '.' && pivotOn(),
+            { n: bs.length, retry: bs[1] && bs[1].retry, why: bwhy(), pivot: pivotOn() });
+        await shutAll();
         // Quick actions' two rows: no chart in what they offer
         var t = await typed(LONG), r1 = t.rows[0] || {}, o = await palOpen('ask about'), r2 = prow('Ask about this report', true);
         set('shutPalette', same(t.top, ['AI', 'help']) && r1.sub === 'a view or a short summary of the rows in view' && o && !!r2 && r2.r.sub === 'a question in plain words: a view or a short summary', { top: t.top, r1: r1, r2: r2 && r2.r });

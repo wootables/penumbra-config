@@ -155,6 +155,44 @@ try {
     ok('S-sig-keep-moved', S(sa) !== S([note(31, { ATTACH_NAME: 'a.pdf', ATTACH_KEEP: '2035-01-01' }), note(32)]), S(sa));
     ok('S-sig-keep-gone', S(sa) !== S([note(31, { ATTACH_NAME: 'a.pdf' }), note(32)]), S(sa));
     ok('S-sig-same', S(sa) === S([note(31, { ATTACH_NAME: 'a.pdf', ATTACH_KEEP: FAR }), note(32)]) && S(sa) !== S([note(31, { ATTACH_NAME: 'a.pdf', ATTACH_KEEP: FAR })]), S(sa));
+    // ---- (2026-12-23, fsweep) a file with replies, one the server would refuse, a refusal, the row's note gone with it
+    function sentOf() { return T.ajax.length === 1 ? JSON.parse(T.ajax[0].data) : null; }
+    function said() { return $('#box').children('.journal-rownote-status').text(); }
+    T.rows = { k1: [note(11, { NOTE_TEXT: '', ATTACH_NAME: 'cert.pdf' }), note(12, { PARENT_ID: '11', CREATED_BY: 'pat' }), note(13, { PARENT_ID: '11', CREATED_BY: 'pat' }), note(14)] };
+    penumbra_vars.canEditReport = true;
+    q = fileDel('k1', '11', true); sent = sentOf();
+    ok('FS-del-replies', q === 'The note with "cert.pdf" has 2 replies, whose text this card does not show (the Journal panel does).\n\n'
+        + 'Delete this note and its 2 replies (all written by other people)? The whole thread is deleted. A copy of each note\'s text is kept in the audit log.' + days30('cert.pdf'), q);
+    ok('FS-del-reply-ids', !!sent && JSON.stringify((sent.reply_ids || []).map(String)) === '["12","13"]', JSON.stringify(sent));
+    T.rows.k1 = [T.rows.k1[0], T.rows.k1[1]]; q = fileDel('k1', '11', false);
+    ok('FS-del-one-reply', q.indexOf('The note with "cert.pdf" has a reply, whose text this card does not show') === 0 && T.ajax.length === 0, q);
+    T.rows.k1 = [T.rows.k1[0], note(14)]; q = fileDel('k1', '11', true); sent = sentOf();
+    ok('FS-del-none', q === FQ + ' It is kept in Deleted files for 30 days (the journal\'s Files tab), where you can restore it.' && !!sent && Array.isArray(sent.reply_ids) && !sent.reply_ids.length, JSON.stringify([q, sent]));
+    // neither editor nor administrator: a file somebody else answered is not asked about
+    penumbra_vars.canEditReport = false; window._penumbraJournalNotesMode = 'shared';
+    T.rows = { k1: [note(11, { SCOPE: 'row', NOTE_TEXT: '', ATTACH_NAME: 'cert.pdf' }), note(12, { SCOPE: 'row', PARENT_ID: '11', CREATED_BY: 'pat' })] };
+    q = fileDel('k1', '11', true);
+    ok('FS-del-bar', q === '(no question)' && T.ajax.length === 0 && said() === 'Other people answered this file\'s note, so only the report\'s owner or editors can remove it.', JSON.stringify([q, T.ajax.length, said()]));
+    T.rows.k1.pop(); q = fileDel('k1', '11', false);
+    ok('FS-del-own', q.indexOf(FQ) === 0, q);
+    // refused, or no answer: said, the x usable again, the row read again
+    T.alerts = []; T.fail = { status: 409 }; fileDel('k1', '11', true);
+    ok('FS-del-fail', T.alerts.length === 1 && T.alerts[0] === 'Could not remove the file.' && !box.querySelector('.pnb-sharednote-filedel').disabled && T.refreshed.length === 1, JSON.stringify([T.alerts, T.refreshed]));
+    T.fail = null; T.alerts = []; T.resp = { status: 'error', message: 'It is on hold.' }; fileDel('k1', '11', true);
+    ok('FS-del-said', T.alerts.length === 1 && T.alerts[0] === 'It is on hold.' && !box.querySelector('.pnb-sharednote-filedel').disabled, JSON.stringify(T.alerts));
+    // the row's note went with its last file: an edit open on it, and a kept one, start as a first note
+    T.resp = { status: 'success', also_deleted: [10] }; box._snId = '10'; box._snBase = ''; _snDrafts['row|k1'] = { html: 'x', id: '10', base: '' }; _snDrafts['row|k2'] = { html: 'x', id: '20', base: '' };
+    fileDel('k1', '11', true);
+    ok('FS-del-also', box._snId === null && box._snBase === null && _snDrafts['row|k1'].id === null && _snDrafts['row|k1'].base === null && _snDrafts['row|k2'].id === '20', JSON.stringify([box._snId, _snDrafts]));
+    T.resp = { status: 'success' }; box._snId = '10'; box._snBase = ''; fileDel('k1', '11', true);
+    ok('FS-del-stays', box._snId === '10' && box._snBase === '', JSON.stringify([box._snId, box._snBase]));
+    T.resp = null; box._snId = null; window._penumbraJournalNotesMode = '';
+    // a reply of a thread that is private through another of its notes
+    q = Q([note(1), note(2, { PARENT_ID: '1' }), note(3, { PARENT_ID: '1', IS_PRIVATE: '1', CREATED_BY: 'pat' })], '2');
+    ok('FS-priv-thread', q === PRIV1, q);
+    // a new version of a file may keep its name: its size, its checksum or its number tell
+    var S2 = window.__rowNotesSig, f0 = { ATTACH_NAME: 'a.pdf', ATTACH_SIZE: 10, ATTACH_SHA256: 'aa', ATTACH_FILE_ID: 5 };
+    ['ATTACH_SIZE', 'ATTACH_SHA256', 'ATTACH_FILE_ID'].forEach(function (c) { var o = {}; o[c] = c === 'ATTACH_SHA256' ? 'bb' : 77; ok('FS-sig-' + c.slice(7).toLowerCase(), S2([note(31, f0)]) !== S2([note(31, $.extend({}, f0, o))]) && S2([note(31, f0)]) === S2([note(31, f0)]), S2([note(31, f0)])); });
 } catch (e) {
     ok('E-threw', false, e && e.stack ? e.stack : String(e));
 }

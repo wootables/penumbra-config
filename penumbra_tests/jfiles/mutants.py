@@ -47,7 +47,7 @@ M = [
 ]
 only = args
 src = open(os.path.join(SRC, 'manage_journal.php'), 'rb').read().decode('utf-8', 'surrogateescape').replace('\r\n', '\n')
-FILES = ('journal_export.php', 'purge_report_data.php', 'purge_report_cli.php', 'restore_server_report.php', 'files_purge_job.php', 'penumbra_maintenance.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php')
+FILES = ('journal_export.php', 'purge_report_data.php', 'purge_report_cli.php', 'restore_server_report.php', 'files_purge_job.php', 'penumbra_maintenance.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php')
 
 
 def run_suite(d):

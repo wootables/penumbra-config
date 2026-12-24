@@ -13,28 +13,18 @@
 # downloaded in parts; then client_big.py: main.js's journalSend and the chip's download in parts, in headless Edge.
 # (fhealth) Section FH of test_jfiles.php: the Health page's File storage card - the store's figures, the uploads waiting,
 # the backup's file store, Oracle's own count, the nightly totals, the growth that warns; then client_fh.py: its charts.
+# (fsweep, 2026-12-23) Sections SA to SE of test_jfiles.php: what the bug sweep of the whole file store found on the server.
 #   py -3 run.py [--app <app dir>] [--mutants]      (no --app: live)
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = '//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra'
 APP = sys.argv[sys.argv.index('--app') + 1] if '--app' in sys.argv else '//oitras.oit.ncsu.edu/c$/inetpub/wwwroot/sponsor_migration/penumbra'
-if '--mutants' in sys.argv:
-    a = subprocess.call([sys.executable, os.path.join(HERE, 'mutants.py'), '--app', APP])
-    b = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jfdel.py'), '--app', APP])   # (jfdel)
-    c = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jfpanel.py'), '--app', APP])   # (jfpanel)
-    d = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_client.py'), '--app', APP])   # (jfpanel) the page code
-    e = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jfdoc.py'), '--app', APP])   # (jfdoc) types, expiry, versions
-    f = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jfdoc_client.py'), '--app', APP])   # (jfdoc) their page code
-    g = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jftext.py'), '--app', APP])   # (jftext) search inside files
-    h = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jftext_client.py'), '--app', APP])   # (jftext) its page code
-    i = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jfkeep.py'), '--app', APP])   # (jfkeep) keep periods
-    j = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jfkeep_client.py'), '--app', APP])   # (jfkeep) their page code
-    l = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_delwords_client.py'), '--app', APP])   # (delwords) the delete question
-    m = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jfbig.py'), '--app', APP])   # (jfbig) files over 25 MB
-    n = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_jfbig_client.py'), '--app', APP])   # (jfbig) their page code
-    o = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_fhealth.py'), '--app', APP])   # (fhealth) the File storage card
-    p = subprocess.call([sys.executable, os.path.join(HERE, 'mutants_fhealth_client.py'), '--app', APP])   # (fhealth) its charts' page code
-    sys.exit(a or b or c or d or e or f or g or h or i or j or l or m or n or o or p)
+if '--mutants' in sys.argv:   # (2026-12-23, fsweep) every list beside this file: the server's in one go (fast_mutants.py, minutes), then the others - the page code's - one after another
+    fast = [sys.executable, os.path.join(HERE, 'fast_mutants.py')]
+    done = subprocess.run(fast + ['--lists'], capture_output=True, text=True).stdout.split(); rc = [subprocess.call(fast + ['--app', APP])]
+    for f in sorted(os.listdir(HERE)):
+        if f.startswith('mutants') and f.endswith('.py') and f not in done: print('---- ' + f, flush=True); rc.append(subprocess.call([sys.executable, os.path.join(HERE, f), '--app', APP]))
+    sys.exit(1 if any(rc) or not done else 0)
 s = subprocess.call([P + '/php.exe', '-n', '-c', P + '/penumbra_tests/dbrestore/sqlite.ini', '-d', 'extension=mbstring', '-d', 'extension=zip',   # (jfpanel) ZipArchive reads the zip back
                      os.path.join(HERE, 'test_jfiles.php'), APP])
 c = subprocess.call([sys.executable, os.path.join(HERE, 'client.py'), '--app', APP])   # (jfpanel) the page code, in headless Edge

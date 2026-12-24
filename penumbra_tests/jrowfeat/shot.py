@@ -2,6 +2,7 @@
 #   py -3 shot.py <kept stage dir> <out dir>
 import base64, json, os, socket, subprocess, sys, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 stage, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
@@ -9,9 +10,9 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-import tempfile, shutil
-PROFILE = tempfile.mkdtemp(prefix='pnb_shot_')   # a plain %TEMP% path: Edge would not start on the scratchpad's '--oitras' path
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+import tempfile
+PROFILE = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_shot_'))   # a plain %TEMP% path: Edge would not start on the scratchpad's '--oitras' path
+srv = pnbserve.start(hp, stage, PROFILE)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + PROFILE, '--window-size=1400,1000', '--hide-scrollbars',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -36,7 +37,7 @@ try:
     def ev(expr):
         return call('Runtime.evaluate', {'expression': expr, 'returnByValue': True, 'awaitPromise': True}).get('result', {}).get('value')
     call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
-    call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=cfg' % hp})
+    pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=cfg' % hp)
     for _ in range(240):
         time.sleep(0.25)
         if ev('window.__queryDone >= 1 && (window.__JR_HIDES || 0) >= 1'): break
@@ -73,9 +74,4 @@ try:
     shot('5_removed_undo.png')
     print('shots in', out)
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    if os.path.basename(PROFILE).startswith('pnb_shot_'): shutil.rmtree(PROFILE, ignore_errors=True)
+    pnbserve.end(PROFILE, srv)

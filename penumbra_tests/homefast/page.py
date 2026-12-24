@@ -3,6 +3,7 @@
 #   py -3 page.py --app DIR --page hf_page.json [--shots DIR] [--quiet]      DIR holds css/ and js/
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, base64
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 def opt(n, d=None): return sys.argv[sys.argv.index(n) + 1] if n in sys.argv else d
@@ -237,7 +238,7 @@ def looks(t, themes, tmp):
         if SHOTS: t.shot(os.path.join(SHOTS, 'home_phone_%d.png' % w), {'x': 0, 'y': 0, 'width': w, 'height': 800})
 
 def main():
-    tmp = tempfile.mkdtemp(prefix='pnb_hf_'); srv = edge = None
+    tmp = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_hf_')); srv = edge = None
     try:
         for d, fs in (('css', ['main.css', 'density.css']), ('js', ['landing.js', 'pinned_reports.js'])):
             os.makedirs(os.path.join(tmp, d)); [shutil.copyfile(os.path.join(APP, d, f), os.path.join(tmp, d, f)) for f in fs]
@@ -248,7 +249,7 @@ def main():
         ports = []
         for _ in range(2):
             s = socket.socket(); s.bind(('127.0.0.1', 0)); ports.append(s.getsockname()[1]); s.close()
-        srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(ports[0]), '--bind', '127.0.0.1', '--directory', tmp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        srv = pnbserve.start(ports[0], tmp)
         edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=%d' % ports[1], '--user-data-dir=' + os.path.join(tmp, 'prof'), 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
             try: urllib.request.urlopen('http://127.0.0.1:%d/json/version' % ports[1], timeout=2); break
@@ -258,9 +259,7 @@ def main():
             try: half()
             except Exception as e: ck('X the run went through', False, repr(e))
     finally:
-        for p in (edge, srv):
-            if p: subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(0.5); shutil.rmtree(tmp, ignore_errors=True)
+        pnbserve.end(tmp, srv)
     bad = [n for n, ok, _ in R if not ok]
     print('pass %d fail %d%s' % (len(R) - len(bad), len(bad), ('   failed: ' + '; '.join(x.split(' ')[0] for x in bad)) if bad else '')); sys.exit(1 if bad else 0)
 main()

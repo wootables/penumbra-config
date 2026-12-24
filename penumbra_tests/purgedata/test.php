@@ -10,6 +10,9 @@
 // report's DATA_PURGE audit row as "refused" with the true rows_deleted; the second
 // statement of 'toggles' is named on its own while the first one's rows count; the batch
 // goes on past a refusal; a report that is not found is still reported as before.
+// (2026-12-23, fsweep) 'notes': one transaction a report, with penumbra_files_clear.php's reads and marks in it - committed
+// once when every statement ran, taken back when one was refused (0 rows, named, no file said to stay), the files that
+// stay counted. What the statements do to real rows is jfiles/test_jfiles.php's section SA.
 // Prints "N assertions, F failed" and exits 1 on a failure. The PRE-FIX file is the
 // positive control: its helper swallows every error, so the refusal assertions go red.
 $APP = isset($argv[1]) ? rtrim($argv[1], '\\/') : '';
@@ -26,6 +29,9 @@ function ok($name, $cond, $detail = '') {
 }
 
 $src = str_replace("\r\n", "\n", file_get_contents($APP . '/purge_report_data.php'));
+
+// (2026-12-23, fsweep) the files that stay when the notes go: asked for beside the page, once there
+if (strpos($src, "require_once 'penumbra_files_clear.php';") !== false) { require_once $APP . '/penumbra_files_clear.php'; }
 
 // ---- 1. the helpers, from the first helper's doc comment to the batch's try
 $s = strpos($src, '/** True for Oracle');                    // the 2026-10-01 form
@@ -44,9 +50,16 @@ class StubStmt {
     function execute() { if ($this->plan instanceof Exception) { throw $this->plan; } return true; }
     function rowCount() { return is_int($this->plan) ? $this->plan : 0; }
     function fetchColumn() { return $this->plan; }
+    function fetchAll($m = null) { return is_array($this->plan) ? $this->plan : array(); }
 }
 class StubConn {
     public $plans; public $log = array();
+    // (2026-12-23, fsweep) the transaction, as the app's connection has it: each step in $tx, a second begin and an end without one refused
+    public $tx = array(); public $in = false; public $commitFails = false;
+    function beginTransaction() { if ($this->in) { throw new Exception('There is already an active transaction'); } $this->in = true; $this->tx[] = 'begin'; return true; }
+    function commit() { if (!$this->in) { throw new Exception('There is no active transaction'); } $this->in = false; if ($this->commitFails) { $this->tx[] = 'commit refused'; throw new Exception('ORA-02091: transaction rolled back'); } $this->tx[] = 'commit'; return true; }
+    function rollBack() { if (!$this->in) { throw new Exception('There is no active transaction'); } $this->in = false; $this->tx[] = 'rollback'; return true; }
+    function inTransaction() { return $this->in; }
     function __construct($plans) { $this->plans = $plans; }
     function prepare($sql) {
         $this->log[] = $sql;
@@ -83,6 +96,7 @@ if ($ls === false || $le === false) { echo "FATAL: loop markers not found\n"; ex
 $LOOP = substr($src, $ls, $le - $ls);
 function runBatch($ids, $what, $oracleConn) {
     global $LOOP;
+    $currentUserKey = 'adm';   // (fsweep) 'notes' marks the files that stay as deleted by whoever erased the notes
     eval($LOOP);
     return array('per_report' => $perReport, 'errors' => $errors, 'deleted' => $grandTotal);
 }
@@ -114,6 +128,31 @@ ok('batch: a refusal on one report does not stop the next (both reported, both a
 $AUDIT = array();
 $r = runBatch(array(7), 'audit', new StubConn(array('SELECT TRIM(SHORT_ID)' => false)));
 ok('batch: a report that is not found is reported as before, nothing audited', $r['per_report'] === array() && $r['errors'] === array('Report 7 not found.') && $AUDIT === array(), json_encode($r));
+
+// ---- 3. (2026-12-23, fsweep) 'notes': all of a report's or nothing, and the files that stay counted
+$NOTES = array('SELECT TRIM(SHORT_ID)' => 'zz-x', 'SELECT j.ID, j.ATTACH_FILE_ID' => array(array('ID' => 5, 'ATTACH_FILE_ID' => 9)), 'DELETE FROM PENUMBRA_JOURNAL WHERE' => 4,
+    'DELETE FROM PENUMBRA_FILES' => 2, 'DELETE FROM PENUMBRA_JOURNAL_SEEN' => 1, 'SELECT ID FROM PENUMBRA_FILES' => array(array('ID' => 8), array('ID' => 9)));
+$AUDIT = array(); $conn = new StubConn($NOTES);
+$r = runBatch(array(7), 'notes', $conn);
+ok('notes: one transaction, committed once', $conn->tx === array('begin', 'commit'), json_encode($conn->tx));
+ok('notes: the rows that went, and the files that stay, in the answer and in the audit row', $r['deleted'] === 7 && $r['errors'] === array() && $r['per_report'] === array(array('id' => 7, 'short_id' => 'zz-x', 'deleted' => 7, 'files_kept' => 2))
+    && count($AUDIT) === 1 && $AUDIT[0]['details'] === array('short_id' => 'zz-x', 'what' => 'notes', 'rows_deleted' => 7, 'files_kept' => 2), json_encode(array($r, $AUDIT)));
+$marks = array_values(array_filter($conn->log, function ($s) { return strpos($s, 'UPDATE PENUMBRA_FILES SET NOTE_COPY = :cp') === 0; }));
+$at = function ($s) use ($conn) { foreach ($conn->log as $i => $x) { if (strpos($x, $s) === 0) { return $i; } } return -1; };
+ok('notes: which files are private threads\' is read before the notes go, and one of the two that stay gets the private mark', count($marks) === 1
+    && $at('SELECT j.ID, j.ATTACH_FILE_ID') >= 0 && $at('SELECT j.ID, j.ATTACH_FILE_ID') < $at('DELETE FROM PENUMBRA_JOURNAL WHERE') && $at('DELETE FROM PENUMBRA_FILES') < $at('UPDATE PENUMBRA_FILES f SET DELETED_AT'), json_encode($conn->log));
+foreach (array('DELETE FROM PENUMBRA_FILES' => 'DELETE on PENUMBRA_FILES refused: ORA-01031: insufficient privileges', 'UPDATE PENUMBRA_FILES f SET DELETED_AT' => null, 'FOR UPDATE' => null) as $what1 => $named) {
+    $AUDIT = array(); $conn = new StubConn(array($what1 => $ORA01031) + $NOTES);
+    $r = runBatch(array(7), 'notes', $conn); $e = isset($r['per_report'][0]['error']) ? $r['per_report'][0]['error'] : '';
+    ok('notes: "' . $what1 . '" refused: taken back, 0 rows, named, no file said to stay', $conn->tx === array('begin', 'rollback') && $r['deleted'] === 0 && !isset($r['per_report'][0]['files_kept'])
+        && ($named !== null ? $e === $named : strpos($e, 'Erasing the notes failed: ') === 0 && strpos($e, 'ORA-01031') !== false) && count($r['errors']) === 1 && $AUDIT[0]['details']['rows_deleted'] === 0 && $AUDIT[0]['details']['refused'] === array($e), json_encode(array($conn->tx, $r)));
+}
+$AUDIT = array(); $conn = new StubConn($NOTES); $conn->commitFails = true;
+$r = runBatch(array(7), 'notes', $conn);
+ok('notes: a commit the database did not take is 0 rows, and named', $conn->tx === array('begin', 'commit refused') && $r['deleted'] === 0 && isset($r['per_report'][0]['error']) && strpos($r['per_report'][0]['error'], 'ORA-02091') !== false, json_encode(array($conn->tx, $r)));
+$AUDIT = array(); $conn = new StubConn(array('PENUMBRA_FILES' => $ORA00942) + $NOTES + array('j.ATTACH_FILE_ID' => $ORA00942));
+$r = runBatch(array(7, 8), 'notes', $conn);
+ok('notes: before the file store is set up the notes go as ever, each report in a transaction of its own', $conn->tx === array('begin', 'commit', 'begin', 'commit') && $r['deleted'] === 10 && $r['errors'] === array() && !isset($r['per_report'][0]['files_kept']), json_encode(array($conn->tx, $r)));
 
 echo implode("\n", $lines), "\n";
 echo ($pass + $fail), " assertions, ", $fail, " failed\n";

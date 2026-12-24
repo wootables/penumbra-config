@@ -13,6 +13,7 @@
 # Headless Edge; PHP CLI; stages into %TEMP%; writes nothing to the webroot.
 # =============================================================================
 import html, json, os, re, shutil, subprocess, sys, tempfile, time
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,7 +80,7 @@ WANT = {   # set fix, column -> its cell on each row
 }
 TAG = {'PCT': '4', 'SHARE': '4', 'P2': '15', 'PPASS': '15', 'N2': '15', 'L2': '19', 'D2': '19', 'F2': '20', 'CUR': '4', 'CUR2': '4', 'G': '7'}
 if ONLY & {'R', 'E'}:
-    w = tempfile.mkdtemp(prefix='pnb_cf_')
+    w = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_cf_'))
     shutil.copyfile(f(os.path.join('js', 'penumbra_calc.js')), os.path.join(w, 'penumbra_calc.js'))
     shutil.copyfile(os.path.join(APP, 'js', 'penumbra_colfmt.js'), os.path.join(w, 'penumbra_colfmt.js'))
     shutil.copyfile(os.path.join(HERE, 'eng.html'), os.path.join(w, 'eng.html'))
@@ -95,6 +96,7 @@ if ONLY & {'R', 'E'}:
     _pt = r.stdout.decode('utf-8', 'replace')
     try: ph = json.loads(_pt[_pt.index('{'):])   # past any startup line PHP printed
     except Exception: ph = {'fatal': (r.stdout + r.stderr).decode('utf-8', 'replace')[-600:]}
+    pnbserve.end(w)
     chk('E-js-ran', not js.get('fatal'), js.get('fatal'))
     chk('E-php-ran', not ph.get('fatal'), ph.get('fatal'))
     if 'R' in ONLY:
@@ -118,7 +120,7 @@ if ONLY & {'R', 'E'}:
 
 # ---------------------------------------------------------------- S: the scheduler (a mirror of its functions)
 if 'S' in ONLY:
-    w = tempfile.mkdtemp(prefix='pnb_cfs_')
+    w = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_cfs_'))
     mir = os.path.join(w, 'sr_mirror.php')
     r = subprocess.run([PHP, '-n', MIRROR, f('schedule_runner.php'), mir], capture_output=True, timeout=300)
     chk('S-mirror', os.path.exists(mir), (r.stdout + r.stderr).decode('utf-8', 'replace')[-300:])
@@ -133,6 +135,7 @@ if 'S' in ONLY:
             name = 'S-%s-%s' % (mm.group(2)[1:], re.sub(r'[^A-Za-z0-9]+', '_', mm.group(3)).strip('_')[:40])
             chk(name, mm.group(1) == 'ok', line)
         chk('S-ran', got >= 27 and 'Fatal' not in out, out[-400:] + r.stderr.decode('utf-8', 'replace')[-300:])
+    pnbserve.end(w)
 
 # ---------------------------------------------------------------- U: the page (the reviewers' scenarios)
 UI = [('unver', '&id=zzconf&rc=tri', '3'), ('rmver', '&id=zzconf&rc=tri', '3'), ('rmsave', '&id=zzconf&rc=two', '3'), ('rmdep', '&id=zzconf&rc=dep', '3'),
@@ -178,9 +181,10 @@ if 'U' in ONLY:
 
 # the reviewers' consumer probes (cons/): #6 a report column hidden in the loaded layout, #10 Year / Month of a formatted date
 if 'U' in ONLY:
-    env = dict(os.environ); env['CF_CAND'] = STAGE; env['CF_STAGE'] = tempfile.mkdtemp(prefix='pnb_cfc_')
+    env = dict(os.environ); env['CF_CAND'] = STAGE; env['CF_STAGE'] = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_cfc_'))
     p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'cons', 'runp.py'), '--build', 'p_hidecalc', 'p_grp2'], capture_output=True, timeout=1200,
                        cwd=os.path.join(HERE, 'cons'), env=env)
+    pnbserve.end(env['CF_STAGE'])
     def cons(name):
         op = os.path.join(HERE, 'cons', 'out', name + '.json')
         try: return json.load(open(op, encoding='utf-8')).get('out') if os.path.exists(op) and os.path.getmtime(op) > time.time() - 1200 else None

@@ -9,6 +9,7 @@
 # Usage: py -3 -I run.py [--main <main.js>] [--scn a,b]   (default main.js: the live site's js\main.js)
 # Headless Edge over CDP; stages into %TEMP%\pnb_b7_*; reads the app's libraries from the live folder, writes nothing there.
 import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try:
     import websocket
 except ImportError:   # -I leaves out the user site-packages, where websocket-client lives
@@ -92,7 +93,7 @@ def harness():
     return src
 
 print('main.js under test: %s' % main_js, flush=True)
-stage = tempfile.mkdtemp(prefix='pnb_b7_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_b7_'))
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in ('main.css', 'density.css', 'penumbra_colwidths.css'): shutil.copyfile(os.path.join(APP, 'css', f), os.path.join(stage, f))
 shutil.copyfile(os.path.join(APP, 'js', 'penumbra_colwidths.js'), os.path.join(stage, 'penumbra_colwidths.js'))
@@ -104,8 +105,7 @@ open(os.path.join(stage, 'main_hc.js'), 'wb').write(hook(open(main_js, 'rb').rea
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -128,7 +128,7 @@ def run_page(scn):
     try:
         call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?scn=%s%s' % (hp, scn, URLX.get(scn, ''))})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?scn=%s%s' % (hp, scn, URLX.get(scn, '')))
         t0 = time.time()
         while time.time() - t0 < 300:
             time.sleep(0.25)
@@ -161,9 +161,4 @@ try:
     print('TOTAL pass=%d fail=%d   failed: %s' % (p, f, ' '.join(failed)))
     print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)

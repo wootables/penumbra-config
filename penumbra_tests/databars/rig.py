@@ -11,6 +11,7 @@
 """
 import base64, http.server, importlib.util, json, os, re, shutil, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
@@ -47,7 +48,7 @@ def free_port():
 class Rig:
     def __init__(self, app, keep=False, size='1500,900', args=()):
         self.app, self.keep, self.size, self.args = os.path.abspath(app), keep, size, list(args)   # args: switches for Edge, e.g. --disable-lcd-text (letters in grey, not ClearType)
-        self.stage = tempfile.mkdtemp(prefix='pnb_dbr_')
+        self.stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_dbr_'))
         self.cfg = {}
         self.edge = None
 
@@ -115,6 +116,7 @@ class Rig:
                 self.end_headers()
                 self.wfile.write(b)
 
+        socketserver.TCPServer.request_queue_size = 256   # python keeps 5: too few when several browsers start together (_lib\README.md)
         class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
             daemon_threads = True
 
@@ -134,14 +136,7 @@ class Rig:
     def __exit__(self, *a):
         try: self.srv.shutdown()
         except Exception: pass
-        if self.edge:
-            subprocess.run(['taskkill', '/T', '/F', '/PID', str(self.edge.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if not self.keep:
-            for _ in range(10):
-                shutil.rmtree(self.stage, ignore_errors=True)
-                if not os.path.exists(self.stage): break
-                time.sleep(0.5)
-        else: print('kept', self.stage)
+        pnbserve.end(self.stage, keep=self.keep)
 
     def jget(self, p, m='GET'):
         return json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/json/%s' % (self.dp, p), method=m), timeout=10).read() or b'null')

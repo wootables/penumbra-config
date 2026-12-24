@@ -36,6 +36,7 @@
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
@@ -115,7 +116,7 @@ search = lift('<div id="resultsHeader">', '<div id="paginatorContainer"') + '</d
 sbc = rd('search_builder_content.php', LIVE)
 sbc = sbc[sbc.index('?>') + 2:]
 
-stage = tempfile.mkdtemp(prefix='pnb_subsettip_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_subsettip_'))
 for f in ('jquery-3.7.1.min.js', 'jquery-ui.min.js', 'penumbra_a11y.js'): shutil.copyfile(os.path.join(LIVE, 'js', f), os.path.join(stage, f))
 for f in ('jquery-ui.css', 'search_builder.css'): shutil.copyfile(os.path.join(LIVE, 'css', f), os.path.join(stage, f))
 def wr(name, s): open(os.path.join(stage, name), 'wb').write(s.encode('utf-8', 'surrogateescape'))
@@ -152,7 +153,7 @@ window.READY = true;
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1400,1000',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -186,7 +187,7 @@ try:
         for typ in ('rawKeyDown', 'keyUp'):
             call('Input.dispatchKeyEvent', {'type': typ, 'key': 'Escape', 'code': 'Escape', 'windowsVirtualKeyCode': 27})
     call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
-    call('Page.navigate', {'url': 'http://127.0.0.1:%d/h.html' % hp})
+    pnbserve.open_page(call, 'http://127.0.0.1:%d/h.html' % hp)
     for _ in range(100):
         if ev('window.READY === true'): break
         time.sleep(0.1)
@@ -250,11 +251,7 @@ try:
     errs = ev('ERR')
     ok('E', 'no page errors', not errs, '; '.join(errs or []))
 finally:
-    try: edge.kill()
-    except Exception: pass
-    srv.kill()
-    time.sleep(0.5)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)
 
 red = [r for r in res if not r[2]]
 for i, name, p, det in res:

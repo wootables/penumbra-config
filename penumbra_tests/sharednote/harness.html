@@ -256,7 +256,8 @@
     if (S === 'cfg') { st.viewOptions = { journalEnabled: true }; }
     window.__STORED = st;
     window.penumbra_vars = {
-      isAdmin: true, isGlobalAdmin: true, canEditReport: true, currentUserKey: P.get('me') || 'harness', shibboleth: { ouc: '', dept: '' },
+      isAdmin: P.get('ed') !== '0', isGlobalAdmin: P.get('ed') !== '0', canEditReport: P.get('ed') !== '0',   // (2026-12-23, fsweep) ed=0: a reader, neither editor nor administrator
+      currentUserKey: P.get('me') || 'harness', shibboleth: { ouc: '', dept: '' },
       tables: { oracle: [], pins: [], infoed: [], hr: [], fin: [] },
       imports: [], reports: [], themes: {}, prompts: {}, grants: [],
       totalExemptions: [],
@@ -378,6 +379,24 @@
     var d = jQuery.Deferred();
     var isQuery = /query\.php/.test(url);
     var isJournal = /manage_journal\.php/.test(url);
+    // (2026-12-23, fsweep) the FS- scenarios' own server (driver.js fsServer): each answer worked out when it is due, late, refused or
+    // never given (status 0). Its promise can be aborted, as a real request can.
+    var fsA = (isJournal && window.__FS) ? window.__FS(url, opts) : null;
+    if (fsA) {
+      var fsOver = false, fsEnd = function (a) {
+        if (fsOver) return; fsOver = true;
+        if (a.status === 200) {
+          try { if (opts.success) opts.success(a.body, 'success', { status: 200 }); } catch (e) { window.__errors.push('ajax success threw: ' + String(e)); }
+          d.resolve(a.body, 'success', { status: 200 });
+        } else {
+          var fx = { status: a.status, statusText: a.abort ? 'abort' : 'error', responseJSON: a.body, responseText: a.body ? JSON.stringify(a.body) : '' };
+          try { if (opts.error) opts.error(fx, a.abort ? 'abort' : 'error', ''); } catch (e) { window.__errors.push('ajax error threw: ' + String(e)); }
+          d.reject(fx, a.abort ? 'abort' : 'error', '');
+        }
+      };
+      (fsA.gate || new Promise(function (r) { setTimeout(r, fsA.wait); })).then(function () { if (!fsOver) fsEnd(fsA.then()); });
+      var fsP = d.promise(); fsP.abort = function () { fsEnd({ status: 0, abort: true }); }; return fsP;
+    }
     // ?jdelay=N: the journal STATE (toggles / row notes) answers N ms late - after the
     // report has rendered and grouped, as a slow journal fetch does on a fast query.
     var jState = isJournal && /[?&]action=(toggles|row_notes)/.test(url);

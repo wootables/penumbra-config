@@ -151,7 +151,7 @@ def edge(lab):
     while time.time() < end and not os.path.exists(out):
         time.sleep(.2)
     time.sleep(.3)
-    subprocess.run(['taskkill', '/F', '/T', '/PID', str(e.pid)], capture_output=True)
+    page.pnbserve.end(os.path.join(lab.out, 'edge'))
     if not os.path.exists(out):
         ok('the page tests ran to their end', False)
         return

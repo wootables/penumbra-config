@@ -43,6 +43,7 @@
 # =============================================================================
 import glob, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 
@@ -123,7 +124,7 @@ def mutate(src, name):
         src = src.replace(old, new)
     return src
 
-stage = tempfile.mkdtemp(prefix='pnb_adm_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_adm_'))
 for f in LIBS: shutil.copyfile(os.path.join(app_dir, 'js', f), os.path.join(stage, f))
 shutil.copyfile(os.path.join(app_dir, 'css', 'main.css'), os.path.join(stage, 'main.css'))
 for f in ('driver.js', 'harness.html'): shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
@@ -131,7 +132,7 @@ for f in ('driver.js', 'harness.html'): shutil.copyfile(os.path.join(HERE, f), o
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 # --disable-popup-blocking: "Open in Window" is a window.open() from a synthetic click.
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--disable-popup-blocking', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900',
@@ -164,7 +165,7 @@ def run_page(scn):
         call('Network.setCacheDisabled', {'cacheDisabled': True})   # every build is written to the same main_adm.js
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
         call('Page.bringToFront')
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?id=jjornl&page=%s&scn=%s%s' % (hp, PAGE[scn], scn, EXTRA.get(scn, ''))})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?id=jjornl&page=%s&scn=%s%s' % (hp, PAGE[scn], scn, EXTRA.get(scn, '')))
         t0 = time.time()
         while time.time() - t0 < 180:
             time.sleep(0.25)
@@ -252,10 +253,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    if keep: print('kept: ' + stage)
-    else: shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv, keep=keep)

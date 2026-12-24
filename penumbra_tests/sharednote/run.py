@@ -18,6 +18,7 @@
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 
@@ -28,10 +29,14 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
-SCN = ['cell', 'card', 'cancel', 'blank', 'mention', 'files', 'filesonly', 'paste', 'layout', 'smallcard', 'conflict', 'clear', 'export', 'setup', 'restore', 'inline', 'discussion']
+SCN = ['cell', 'card', 'cancel', 'blank', 'mention', 'files', 'filesonly', 'paste', 'layout', 'smallcard', 'conflict', 'clear', 'export', 'setup', 'restore', 'inline', 'discussion',
+       'fsdraft', 'fspost', 'fsedit', 'fsx', 'fswipe', 'fssend', 'fslost', 'fsdel', 'fsdelx',   # (2026-12-23, fsweep) files in the card and in the Shared note
+       'fsagain', 'fsagaintwo', 'fsagainpriv', 'fscaret', 'fsagainsh', 'fswords', 'fswordsed', 'fslock', 'fsnotice', 'fsedtyped', 'fsedtwo']   # ...what failed comes back to a card opened again
 SH = '&mode=shared'
 QS = {'cell': SH, 'card': SH + '&me=kim', 'cancel': SH + '&me=kim', 'blank': SH + '&me=kim', 'mention': SH + '&me=kim', 'files': SH + '&me=kim', 'filesonly': SH + '&me=kim', 'paste': SH + '&me=kim', 'layout': '&me=kim', 'smallcard': SH + '&me=kim', 'conflict': SH + '&me=kim', 'clear': SH + '&me=kim',
-      'export': SH + '&nx=1', 'setup': '', 'restore': SH, 'inline': SH + '&me=kim', 'discussion': ''}
+      'export': SH + '&nx=1', 'setup': '', 'restore': SH, 'inline': SH + '&me=kim', 'discussion': '',
+      'fsdraft': '&me=kim', 'fspost': '&me=kim', 'fsedit': '&me=kim', 'fsx': '&me=kim&ed=0', 'fswipe': '&me=kim', 'fssend': SH + '&me=kim', 'fslost': SH + '&me=kim', 'fsdel': SH + '&me=kim', 'fsdelx': SH + '&me=kim&ed=0',
+      'fsagain': '&me=kim', 'fsagaintwo': '&me=kim', 'fsagainpriv': '&me=kim', 'fscaret': '&me=kim', 'fsagainsh': SH + '&me=kim', 'fswords': SH + '&me=kim', 'fswordsed': '&me=kim', 'fslock': '&me=kim', 'fsnotice': SH + '&me=kim', 'fsedtyped': '&me=kim', 'fsedtwo': '&me=kim'}
 EXPECT = {
     'cell': ['L-preview', 'L-nocount', 'L-tip', 'L-empty'],
     'card': ['K-view', 'K-meta', 'K-editbtn', 'K-box', 'K-post', 'K-after', 'K-cell'],
@@ -50,6 +55,27 @@ EXPECT = {
     'restore': ['T-restore'],
     'inline': ['I-html', 'I-compose', 'I-draft', 'I-escape'],
     'discussion': ['C-cell', 'C-card', 'C-flat'],
+    # (2026-12-23, fsweep)
+    'fsdraft': ['FS-keep-typed', 'FS-land-paint', 'FS-land-keeps', 'FS-sent-no-draft', 'FS-fail-newer', 'FS-fail-open', 'FS-fail-stays', 'FS-fail-files', 'FS-fail-priv', 'FS-keep-priv', 'FS-draft-doc', 'FS-fail-doc', 'FS-fail-reply', 'FS-keep-reply-priv', 'FS-inline-taken', 'FS-inline-waits'],
+    'fspost': ['FS-name', 'FS-empty', 'FS-dates', 'FS-type', 'FS-noans-saved', 'FS-noans-not', 'FS-noans-list', 'FS-noans-blind', 'FS-noans-edit', 'FS-next-priv'],
+    'fsedit': ['FS-edit-newer', 'FS-edit-open', 'FS-edit-saves', 'FS-edit-before', 'FS-edit-before-priv'],
+    'fsx': ['FS-x-grey', 'FS-x-says', 'FS-x-inline', 'FS-x-own', 'FS-x-priv', 'FS-hidden', 'FS-priv-gone'],
+    'fswipe': ['FS-sig', 'FS-wipe-words'],
+    'fssend': ['FS-sh-added', 'FS-sh-next', 'FS-sh-typed', 'FS-sh-now', 'FS-sh-unpick', 'FS-sh-id', 'FS-sh-gone', 'FS-sh-paint', 'FS-sh-snap', 'FS-sh-empty', 'FS-sh-changed', 'FS-sh-changed-mix', 'FS-sh-leave'],
+    'fslost': ['FS-sh-lost', 'FS-sh-lost-open', 'FS-sh-lost-saves', 'FS-sh-lost-more', 'FS-sh-lost-conflict', 'FS-sh-draft-base', 'FS-sh-draft-file', 'FS-sh-noans', 'FS-sh-noans-not'],
+    'fsdel': ['FS-sh-del-replies', 'FS-sh-del-plain', 'FS-sh-del-also', 'FS-sh-long'],
+    'fsdelx': ['FS-sh-x-grey'],
+    'fsagain': ['FS-again-edit', 'FS-again-edit-posted', 'FS-again-edit-gone', 'FS-again-post-editing', 'FS-again-post-posted'],
+    'fsagaintwo': ['FS-two-boxes', 'FS-two-boxes-first', 'FS-two-boxes-posted', 'FS-two-boxes-failed'],
+    'fsagainpriv': ['FS-priv-reply', 'FS-priv-reply-same', 'FS-priv-reply-behind', 'FS-priv-reply-added'],
+    'fscaret': ['FS-caret', 'FS-caret-top', 'FS-caret-empty'],
+    'fsagainsh': ['FS-sh-own-wait', 'FS-sh-own-text', 'FS-sh-own-first', 'FS-sh-twice', 'FS-sh-twice-closed', 'FS-sh-caret', 'FS-sh-none'],
+    'fswords': ['FS-sh-words-same', 'FS-sh-words-theirs', 'FS-sh-words-gone', 'FS-sh-words-other', 'FS-sh-words-cleared'],
+    'fswordsed': ['FS-words-edit-same', 'FS-words-edit-theirs', 'FS-words-edit-gone'],
+    'fsedtyped': ['FS-edit-typed', 'FS-edit-typed-saves', 'FS-edit-typed-blank', 'FS-edit-typed-inline'],
+    'fsedtwo': ['FS-edit-two', 'FS-edit-two-open', 'FS-edit-two-hand'],
+    'fslock': ['FS-lock', 'FS-lock-next', 'FS-edit-notice', 'FS-mention-warn'],
+    'fsnotice': ['FS-sh-notice'],
 }
 # The build before the change (frozen from its first control run): every Shared-note assert fails; the
 # Discussion rows (C-*) pass - the fixture and the read-out are not the change.
@@ -140,7 +166,7 @@ def mutate(src, name, which='js'):
         src = src.replace(old, new)
     return src
 
-stage = tempfile.mkdtemp(prefix='pnb_snb_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_snb_'))
 if not re.search(r'pnb_snb_[^\\/]+$', stage): raise SystemExit('bad stage dir')
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 # round 4: ExcelJS where createXlsxWorkbook() loads it (js/...), and the cell-selection module of the build
@@ -169,19 +195,32 @@ if not os.path.exists(os.path.join(stage, 'parity.json')):
 
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
-hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
-                         '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900',
-                         '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
-                         '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+hp, dp, edge, _starts = free_port(), 0, None, 0
+srv = pnbserve.start(hp, stage)
 def jget(p, m='GET'):
     return json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d%s' % (dp, p), method=m), timeout=15).read().decode())
-for _ in range(150):
-    try: jget('/json/version'); break
-    except Exception: time.sleep(0.2)
+def start_edge():
+    global dp, edge, _starts
+    if edge:
+        try: edge.kill()
+        except Exception: pass
+    dp = free_port(); _starts += 1
+    edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
+                             '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile%d' % _starts), '--window-size=1500,900',
+                             '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+                             '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(900):   # it may wait for its turn on a busy computer
+        try: jget('/json/version'); break
+        except Exception: time.sleep(0.2)
+start_edge()
+def run_page(scn):   # (2026-12-23, fsweep) a browser that goes away in the middle (a busy PC) is started again for that page
+    for left in (2, 1, 0):
+        try: return run_page_once(scn)
+        except (OSError, RuntimeError, websocket.WebSocketException) as e:   # URLError and a reset connection are OSErrors
+            if not left: return {'fatal': 'the browser went away 3 times: ' + str(e)}
+            start_edge()
 
-def run_page(scn):
+def run_page_once(scn):
     t = jget('/json/new?about:blank', 'PUT')
     ws = websocket.create_connection(t['webSocketDebuggerUrl'], timeout=300, suppress_origin=True)
     n = [0]
@@ -195,7 +234,7 @@ def run_page(scn):
         call('Network.enable')
         call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=%s%s' % (hp, scn, QS.get(scn, ''))})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=%s%s' % (hp, scn, QS.get(scn, '')))
         t0 = time.time()
         while time.time() - t0 < 180:
             time.sleep(0.25)
@@ -275,10 +314,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    if keep: print('kept: ' + stage)
-    else: shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv, keep=keep)

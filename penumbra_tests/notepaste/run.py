@@ -5,6 +5,8 @@
 # dropped file; the image hover preview is up to 900 x 700 (70% of the window).
 # BROWSER HALF ONLY: the REAL main.js + main.css on notesfresh's harness (the notescol
 # fixture); driver.js records P-* the paste, C-* the preview size, E-* no page errors.
+# (2026-12-23, fsweep) FS-*: with the journal panel open, the sign-in dialog over it (the panel stays, Escape and the focus are the
+# dialog's), and a file dropped on it while its note box is out of sight (never the import's).
 #
 #   py -3 run.py                     the live build
 #   py -3 run.py --app DIR           a build laid out like the app (the stage)
@@ -15,6 +17,7 @@
 # =============================================================================
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 
@@ -25,7 +28,7 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
-SCN = ['shot', 'named', 'jpeg', 'mixed', 'text', 'big', 'svg', 'edit', 'pop']
+SCN = ['shot', 'named', 'jpeg', 'mixed', 'text', 'big', 'svg', 'edit', 'pop', 'signin', 'panel']
 QS = {}
 EXPECT = {
     'shot': ['P-shot-file', 'P-shot-pill', 'P-shot-notext'],
@@ -33,6 +36,8 @@ EXPECT = {
     'mixed': ['P-mixed-text', 'P-mixed-nofile'],
     'text': ['P-text'], 'big': ['P-over25', 'P-big'], 'svg': ['P-svg'], 'edit': ['P-edit'],
     'pop': ['C-pop-tall', 'C-pop-wide'],
+    'signin': ['FS-signin-stays', 'FS-signin-focus', 'FS-signin-escape', 'FS-escape-after'],
+    'panel': ['FS-panel-not-import', 'FS-panel-shut-import'],
 }
 SRV_EXPECT = []   # no server half: the upload path is the Attach button's own
 # The build before the change: an image paste did nothing (text only), the preview was 340 px.
@@ -109,7 +114,7 @@ def mutate(src, name, which='js'):
         src = src.replace(old, new)
     return src
 
-stage = tempfile.mkdtemp(prefix='pnb_np_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_np_'))
 if not re.search(r'pnb_np_[^\\/]+$', stage): raise SystemExit('bad stage dir')
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 # round 4: ExcelJS where createXlsxWorkbook() loads it (js/...), and the cell-selection module of the build
@@ -143,19 +148,32 @@ def server_half(app, mutant_src=None):
 
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
-hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
-                         '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900',
-                         '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
-                         '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+hp, dp, edge, _starts = free_port(), 0, None, 0
+srv = pnbserve.start(hp, stage)
 def jget(p, m='GET'):
     return json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d%s' % (dp, p), method=m), timeout=15).read().decode())
-for _ in range(150):
-    try: jget('/json/version'); break
-    except Exception: time.sleep(0.2)
+def start_edge():
+    global dp, edge, _starts
+    if edge:
+        try: edge.kill()
+        except Exception: pass
+    dp = free_port(); _starts += 1
+    edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
+                             '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile%d' % _starts), '--window-size=1500,900',
+                             '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+                             '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(900):   # it may wait for its turn (edge_slot.py)
+        try: jget('/json/version'); break
+        except Exception: time.sleep(0.2)
+start_edge()
+def run_page(scn):   # (2026-12-23, fsweep) a browser that goes away in the middle (a busy PC: it is stopped after a while) is started again for that page
+    for left in (2, 1, 0):
+        try: return run_page_once(scn)
+        except (OSError, RuntimeError, websocket.WebSocketException) as e:   # URLError and a reset connection are OSErrors
+            if not left: return {'fatal': 'the browser went away 3 times: ' + str(e)}
+            start_edge()
 
-def run_page(scn):
+def run_page_once(scn):
     t = jget('/json/new?about:blank', 'PUT')
     ws = websocket.create_connection(t['webSocketDebuggerUrl'], timeout=300, suppress_origin=True)
     n = [0]
@@ -169,7 +187,7 @@ def run_page(scn):
         call('Network.enable')
         call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=%s%s' % (hp, scn, QS.get(scn, ''))})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=%s%s' % (hp, scn, QS.get(scn, '')))
         t0 = time.time()
         while time.time() - t0 < 180:
             time.sleep(0.25)
@@ -253,10 +271,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    if keep: print('kept: ' + stage)
-    else: shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv, keep=keep)

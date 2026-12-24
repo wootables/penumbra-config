@@ -18,33 +18,38 @@ if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
 COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'manage_journal.php')
-SUITE = {'big': ['client_big.py'], 'doc': ['client_doc.py']}
+SUITE = {'big': ['client_big.py', '--page', 'big'], 'doc': ['client_doc.py']}   # (2026-12-23, fsweep) the second page's breaks: mutants_fsweep_sendfile.py
 M = [
     # journalSend: which file goes in pieces
-    ('send-big-whole', MJ, "if (!file || !(+file.size > JOURNAL_ATTACH_MAX_BYTES) || typeof FormData", "if (true || !file || !(+file.size > JOURNAL_ATTACH_MAX_BYTES) || typeof FormData", 'big'),
-    ('send-small-pieces', MJ, "!(+file.size > JOURNAL_ATTACH_MAX_BYTES)", "!(+file.size > 0)", 'big'),
+    ('send-big-whole', MJ, "big = +file.size > JOURNAL_ATTACH_MAX_BYTES;", "big = false;", 'big'),
+    ('send-small-pieces', MJ, "big = +file.size > JOURNAL_ATTACH_MAX_BYTES;", "big = +file.size > 0;", 'big'),
     ('send-no-formdata-pieces', MJ, " || typeof FormData === 'undefined' || !(fd instanceof FormData)) {", " || typeof FormData === 'undefined') {", 'big'),
-    ('send-small-no-bar', MJ, "                if (up) opts.xhr = up.xhr;\n                var one = $.ajax(opts);", "                var one = $.ajax(opts);", 'big'),
-    ('send-small-unbound', MJ, "return (up && up.bind) ? up.bind(one) : one;", "return one;", 'big'),
-    ('cap-off', MJ, "if (+file.size > JOURNAL_ATTACH_BIG_MAX_BYTES) { fail(", "if (false) { fail(", 'big'),
-    ('no-subtle-sent', MJ, "if (!window.crypto || !window.crypto.subtle || typeof fd.get !== 'function'", "if (typeof fd.get !== 'function'", 'big'),
+    ('send-small-no-bar', MJ, "                if (up) opts.xhr = up.xhr;\n                cur = $.ajax(opts);", "                cur = $.ajax(opts);", 'big'),
+    ('send-small-unbound', MJ, "            if (up && up.bind) up.bind(p);\n", "", 'big'),
+    ('cap-off', MJ, "if (+file.size > JOURNAL_ATTACH_BIG_MAX_BYTES) return 'is too large", "if (false) return 'is too large", 'big'),
+    ('no-subtle-sent', MJ, "if (big && (!window.crypto || !window.crypto.subtle || typeof fd.get !== 'function'", "if (big && (typeof fd.get !== 'function'", 'big'),
     # what was sent, dropped
     ('drop-none', MJ, "                var t = tok; tok = '';\n                $.ajax({ url: base, method: 'POST', dataType: 'json', contentType: 'application/json', global: !!global, data: JSON.stringify({ action: 'upload_cancel', token: t }) });", "                var t = tok; tok = '';", 'big'),
     ('drop-global-always', MJ, "global: !!global, data: JSON.stringify({ action: 'upload_cancel'", "global: true, data: JSON.stringify({ action: 'upload_cancel'", 'big'),
     ('drop-global-never', MJ, "drop(!!x && (+x.status === 0 || st === 'parsererror'));", "drop(false);", 'big'),
     ('expired-ignored', MJ, "if (h !== 'expired') return false;", "return false;", 'big'),
-    ('abort-no-drop', MJ, "if (c && c.abort) { try { c.abort(); } catch (e) { } }\n                drop(false);", "if (c && c.abort) { try { c.abort(); } catch (e) { } }", 'big'),
-    ('abort-request-left', MJ, "                var c = cur; cur = null;\n                if (c && c.abort) { try { c.abort(); } catch (e) { } }", "                var c = cur; cur = null;", 'big'),
+    ('abort-no-drop', MJ, "if (c && c.abort && (tok || !big)) { try { c.abort(); } catch (e) { } }\n                drop(false);", "if (c && c.abort && (tok || !big)) { try { c.abort(); } catch (e) { } }", 'big'),
+    ('abort-request-left', MJ, "                if (c && c.abort && (tok || !big)) { try { c.abort(); } catch (e) { } }\n", "", 'big'),
     # upload_start
     ('start-stopped-no-drop', MJ, "if (stopped || D.state() !== 'pending') { drop(false); return; }", "if (stopped || D.state() !== 'pending') { return; }", 'big'),
     ('start-piece-size-ignored', MJ, "if (+r.piece_bytes > 0) PIECE = +r.piece_bytes;", "", 'big'),
+    # (2026-12-23, fsweep) whose file it is
+    ('start-note-unsaid', MJ, "note: fd.get('action') === 'add' ?", "note: false ?", 'big'),
+    ('start-version-as-a-note', MJ, "note: fd.get('action') === 'add' ?", "note: true ?", 'big'),
+    ('start-private-as-open', MJ, "? 'private' : 'open') : undefined }) });", "? 'open' : 'open') : undefined }) });", 'big'),
+    ('start-private-reply-as-open', MJ, "String(fd.get('private') || fd.get('expect_private'))", "String(fd.get('private'))", 'big'),
     ('start-pieces-unchecked', MJ, "if (+r.pieces > 0 && +r.pieces !== n) { fail(", "if (false) { fail(", 'big'),
     ('start-retry-none', MJ, "if ((s === 0 || s === 502 || s === 504 || st === 'timeout') && tries < 3) {", "if (false) {", 'big'),
     ('start-retry-refusals', MJ, "if ((s === 0 || s === 502 || s === 504 || st === 'timeout') && tries < 3) {", "if (tries < 3) {", 'big'),
     ('start-expired-ignored', MJ, "                    if (expired(x)) return;\n                    var s = x ? +x.status || 0 : 0;\n                    if ((s === 0 || s === 502", "                    var s = x ? +x.status || 0 : 0;\n                    if ((s === 0 || s === 502", 'big'),
     ('start-cancel-ignored', MJ, "setTimeout(function () { if (!stopped) start(tries + 1); }, wait(tries));", "setTimeout(function () { start(tries + 1); }, wait(tries));", 'big'),
     ('start-token-unchecked', MJ, "if (r && /^[0-9a-f]{32}$/.test(String(r.token || ''))) tok = String(r.token);", "if (r && r.token) tok = String(r.token);", 'big'),
-    ('start-bar-late', MJ, "if (up && up.say) up.say('');   // a large file's bar at once", "", 'big'),
+    ('start-bar-late', MJ, "if (up && up.begin) up.begin();   // a large file's bar at once", "", 'big'),
     # upload_piece
     ('piece-sha-other', MJ, "f.append('sha256', sha);", "f.append('sha256', sha.split('').reverse().join(''));", 'big'),
     ('piece-index-off', MJ, "f.append('index', String(i));", "f.append('index', String(i + 1));", 'big'),
@@ -92,29 +97,26 @@ M = [
     ('parts-total-from-chip', MJ, "if (from === 0) { head = r; etag = r.headers.get('ETag') || ''; total = +cr[3]; }", "if (from === 0) { head = r; etag = r.headers.get('ETag') || ''; }", 'big'),
     ('parts-whole-dropped', MJ, "                    if (res.whole) return res.whole;\n", "", 'big'),
     # the chip
-    ('chip-never-parts', MJ, "var inParts = bigSize > JOURNAL_ATTACH_MAX_BYTES &&", "var inParts = false &&", 'big'),
-    ('chip-small-parts', MJ, "var inParts = bigSize > JOURNAL_ATTACH_MAX_BYTES &&", "var inParts = bigSize > 0 &&", 'big'),
+    ('chip-never-parts', MJ, "var inParts = bigSize > JOURNAL_PARTS_OVER &&", "var inParts = false &&", 'big'),
+    ('chip-small-parts', MJ, "var inParts = bigSize > JOURNAL_PARTS_OVER &&", "var inParts = bigSize > 0 &&", 'big'),
     ('chip-size-kept', MJ, "if (inParts && szEl) szEl.textContent = szWas;", "", 'big'),
     ('chip-count-unsaid', MJ, "function (got, all) { if (szEl) szEl.textContent = _journalFmtSize(got) + ' of ' + _journalFmtSize(all); }", "function (got, all) { }", 'big'),
     # every form's cap, and how it sends
-    ('cap-picker-25', MJ, "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) {   // (2026-12-21, jfbig) over 25 MB goes in pieces", "if (f.size > JOURNAL_ATTACH_MAX_BYTES) {   // (2026-12-21, jfbig) over 25 MB goes in pieces", 'big'),
-    ('cap-drop-25', MJ, "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) {   // (2026-12-18, attsweep #18)", "if (f.size > JOURNAL_ATTACH_MAX_BYTES) {   // (2026-12-18, attsweep #18)", 'big'),
-    ('cap-rownote-25', MJ, "if (file && file.size > JOURNAL_ATTACH_BIG_MAX_BYTES) { $status", "if (file && file.size > JOURNAL_ATTACH_MAX_BYTES) { $status", 'big'),
-    ('cap-shared-25', MJ, "if (f.size > JOURNAL_ATTACH_BIG_MAX_BYTES) { refused.push(", "if (f.size > JOURNAL_ATTACH_MAX_BYTES) { refused.push(", 'big'),
-    ('cap-words-25', MJ, "is over 100 MB'", "is over 25 MB'", 'big'),
+    # (2026-12-23, fsweep) the picker, the drop, journalSend, a note's card and the Shared note all ask journalAttachRefusal: one cap for the five
+    ('cap-refusal-25', MJ, "if (+file.size > JOURNAL_ATTACH_BIG_MAX_BYTES) return", "if (+file.size > JOURNAL_ATTACH_MAX_BYTES) return", 'big'),
     ('cap-pj-composer-25', PJ, "var maxB = +P.journalAttachMaxBytes || 25 * 1048576;", "var maxB = 25 * 1048576;", 'big'),
-    ('cap-pj-version-25', PJ, "var max = +P.journalAttachMaxBytes || 25 * 1048576;", "var max = 25 * 1048576;", 'doc'),
-    ('cap-penumbra-25', MJ, "window.Penumbra.journalAttachMaxBytes = JOURNAL_ATTACH_BIG_MAX_BYTES;", "window.Penumbra.journalAttachMaxBytes = JOURNAL_ATTACH_MAX_BYTES;", 'doc'),
+    ('cap-pj-version-25', PJ, "var max = +P.journalAttachMaxBytes || 25 * 1048576;", "var max = 25 * 1048576;", 'big'),   # (2026-12-23, fsweep) the page's words come from main.js: the source check has this one
+    ('cap-penumbra-25', MJ, "window.Penumbra.journalAttachMaxBytes = JOURNAL_ATTACH_BIG_MAX_BYTES;", "window.Penumbra.journalAttachMaxBytes = JOURNAL_ATTACH_MAX_BYTES;", 'big'),
     ('pj-send-bypass', PJ, "        if (P.journalSend) return P.journalSend(opts, file, up);\n", "", 'doc'),
     ('pj-old-main-no-bar', PJ, "        if (P.journalSend) return P.journalSend(opts, file, up);\n        if (up) opts.xhr = up.xhr;\n", "        if (P.journalSend) return P.journalSend(opts, file, up);\n", 'doc'),
-    ('pj-composer-whole', PJ, "        sendWithFile(opts, file, up).done(function (resp) {   // (jfpanel) Cancel aborts this one", "        $.ajax(opts).done(function (resp) {   // (jfpanel) Cancel aborts this one", 'big'),
+    ('pj-composer-whole', PJ, "        sendWithFile(opts, file, up).done(function (resp) { landed(resp); })", "        $.ajax(opts).done(function (resp) { landed(resp); })", 'big'),
     ('pj-version-whole', PJ, "        sendWithFile(opts, file, up).done(function (resp) {   // (2026-12-21, jfbig)", "        $.ajax(opts).done(function (resp) {   // (2026-12-21, jfbig)", 'doc'),
-    ('mj-rownote-whole', MJ, "window.Penumbra.journalSend(opts, file, _pgUp).done(", "$.ajax(opts).done(", 'big'),
+    ('mj-rownote-whole', MJ, "var _pgReq = window.Penumbra.journalSend(opts, file, _pgUp).", "var _pgReq = $.ajax(opts).", 'big'),
     ('mj-shared-whole', MJ, "return window.Penumbra.journalSend(o, f, up);", "return $.ajax(o);", 'big'),
 ]
 only = args
 def judge(d, suite):
-    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, SUITE[suite][0]), '--app', d], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, SUITE[suite][0])] + SUITE[suite][1:] + ['--app', d], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
     t = re.search(r'TOTAL pass=(\d+) fail=(\d+)', r.stdout)
     return t, [l.split()[1] for l in r.stdout.splitlines() if l.startswith('FAIL')], r.stdout
 def copy_app():

@@ -35,7 +35,7 @@ M = [
     ('k-sync-hand-moves', PJ, "        if (st.ka === '1') {\n            var rule = flDetKeepRule(r, m, st);\n            if (rule !== null) { st.k = rule === FL_FOREVER ? '' : rule; st.kf = rule === FL_FOREVER ? '1' : ''; kin.value = st.k;",
                               "        if (true) {\n            var rule = flDetKeepRule(r, m, st);\n            if (rule !== null) { st.k = rule === FL_FOREVER ? '' : rule; st.kf = rule === FL_FOREVER ? '1' : ''; kin.value = st.k;"),
     ('k-typed-not-hand', PJ, "        $(document).on('input change', '.jf-docform .jf-keep-date', function () { var id = $(this).closest('.jf-file').attr('data-note-id'); if (id && _fl.det[id]) _fl.det[id].ka = '0'; });\n", ""),
-    ('k-forever-not-hand', PJ, "        $(document).on('change', '.jf-docform .jf-keep-fv', function () { var id = $(this).closest('.jf-file').attr('data-note-id'); if (id && _fl.det[id]) _fl.det[id].ka = '0'; });\n", ""),
+    ('k-forever-not-hand', PJ, "        $(document).on('input change', '.jf-docform .jf-keep-fv', function () { var id = $(this).closest('.jf-file').attr('data-note-id'); if (id && _fl.det[id]) _fl.det[id].ka = '0'; });\n", ""),
     ('k-follow-dead', PJ, "            st.ka = '1';\n            flRepaintItem(id, '.jf-keep-date');", "            flRepaintItem(id, '.jf-keep-date');"),
     ('k-send-rule-as-date', PJ, "retain_until: st.ka === '0' ? (st.kf === '1' ? 'forever' : (st.k || '')) : 'rule'", "retain_until: st.kf === '1' ? 'forever' : (st.k || '')"),
     ('k-send-forever-as-date', PJ, "retain_until: st.ka === '0' ? (st.kf === '1' ? 'forever' : (st.k || '')) : 'rule'", "retain_until: st.ka === '0' ? (st.k || '') : 'rule'"),
@@ -59,17 +59,20 @@ M = [
     ('k-earlier-not-asked', PJ, "            } else if (xhr && xhr.status === 409 && code === 'keep_earlier') {", "            } else if (false) {"),
     ('k-earlier-stays', PJ, "            if (!$(e.target).closest('.jf-set-earlier').length) $('#jfSetWrap .jf-set-earlier').empty().prop('hidden', true);\n", ""),
     ('k-anyway-dead', PJ, "        $(document).on('click', '.jf-set-anyway', function () { flSetSave(true); });   // (2026-12-20, jfkeep)\n", ""),
-    ('k-moved-no-reload', PJ, "            if (+resp.moved > 0) { loadNotes(false); rowNotesChanged(); }", "            if (+resp.moved > 0) { rowNotesChanged(); }"),   # (delwords) the line now reads the rows too
-    ('k-moved-word-lost', PJ, "st.msg = (+resp.moved > 0 && resp.message) ? String(resp.message) : 'Saved.';", "st.msg = 'Saved.';"),
+    ('k-moved-no-reload', PJ, "                if (+resp.moved > 0 || +resp.renamed > 0) { loadNotes(false); rowNotesChanged(); }", "                if (+resp.moved > 0 || +resp.renamed > 0) { rowNotesChanged(); }"),   # (delwords) the line now reads the rows too
+    ('k-moved-word-lost', PJ, "st.msg = String(resp.message || 'Saved.');", "st.msg = 'Saved.';"),
     ('k-applied-keep-lost', PJ, "rev: s.rev || '', keep: s.keep || null, keep_from: s.keep_from || null });", "rev: s.rev || '' });"),
     ('k-summary-no-kept', PJ, "        if (kt.length || dk) s += ' Kept: '", "        if (false) s += ' Kept: '"),
     # Deleted files, a file's history
     ('k-del-forever-unsaid', PJ, "        else if (it.keep === FL_FOREVER) meta += ' · kept permanently (its keep period)';   // (2026-12-20, jfkeep)\n", ""),
-    ('k-del-keep-unmarked', PJ, "(it.keep && it.keep === it.kept_until ? ' (its keep period)' : '')", "''"),
+    ('k-del-keep-unmarked', PJ, "' · kept until ' + esc(filesDay(it.kept_until)) + ' (its keep period)'", "' · kept until ' + esc(filesDay(it.kept_until))"),
+    ('k-del-private-days', PJ, "(it.held || (it.keep && String(it.keep) >= filesToday()) ? 'It is here only because '", "(true ? 'It is here only because '"),
+    ('k-del-private-days-over', PJ, "(it.keep && String(it.keep) >= filesToday())", "(it.keep)"),
+    ('k-del-30-as-kept', PJ, "' · removed on or after '", "' · kept until '"),
     ('k-del-private-why', PJ, "(it.held ? 'it is on hold' : 'its keep period has not ended')", "'it is on hold'"),
     ('k-del-intro', PJ, "', or once its keep period is over, if that is later. Restore puts a file back with its note.'", "'. Restore puts a file back with its note.'"),
-    ('k-hist-rule-unsaid', PJ, r"t = (e.rule ? 'Moved with the report\'s keep periods, changed by ' + who : 'Its details changed by ' + who) + flDetChange(e.was, e.now);",
-                               "t = 'Its details changed by ' + who + flDetChange(e.was, e.now);"),
+    ('k-hist-rule-unsaid', PJ, r"t = (e.rule ? 'Moved with the report\'s keep periods, changed by ' + who : 'Its details changed by ' + who) + t; break;",
+                               "t = 'Its details changed by ' + who + t; break;"),
     ('k-hist-version-keep', PJ, "                + (e.keep !== undefined ? '; its keep-until date now ' + esc(flKeepDay(e.keep || '')) : ''); break;", "                + ''; break;"),
     ('k-hist-change-keep', PJ, "        if ((was.retain_until || '') !== (now.retain_until || '')) out.push('keep-until date '", "        if (false) out.push('keep-until date '"),
     ('k-keepday-forever', PJ, "function flKeepDay(k) { return !k ? 'none' : k === FL_FOREVER ? 'permanent' : filesDay(k); }", "function flKeepDay(k) { return !k ? 'none' : filesDay(k); }"),
@@ -81,18 +84,18 @@ M = [
     ('dw-det-rows-always', PJ, "            if (kNow !== kWas && r.rowish) rowNotesChanged();", "            rowNotesChanged();"),
     ('dw-det-rows-not-rowish', PJ, "            if (kNow !== kWas && r.rowish) rowNotesChanged();", "            if (kNow !== kWas) rowNotesChanged();"),
     ('dw-det-rows-moved-blind', PJ, "            if (kNow !== kWas && r.rowish) rowNotesChanged();", "            if (r.rowish) rowNotesChanged();"),
-    ('dw-set-no-rows', PJ, "            if (+resp.moved > 0) { loadNotes(false); rowNotesChanged(); }", "            if (+resp.moved > 0) { loadNotes(false); }"),
-    ('dw-set-rows-always', PJ, "            if (+resp.moved > 0) { loadNotes(false); rowNotesChanged(); }", "            rowNotesChanged(); if (+resp.moved > 0) { loadNotes(false); }"),
+    ('dw-set-no-rows', PJ, "                if (+resp.moved > 0 || +resp.renamed > 0) { loadNotes(false); rowNotesChanged(); }", "                if (+resp.moved > 0 || +resp.renamed > 0) { loadNotes(false); }"),
+    ('dw-set-rows-always', PJ, "                if (+resp.moved > 0 || +resp.renamed > 0) { loadNotes(false); rowNotesChanged(); }", "                rowNotesChanged(); if (+resp.moved > 0 || +resp.renamed > 0) { loadNotes(false); }"),
     # (delwords) the hold-release questions and the Files tab's title
     ('dw-rel-report-plain', PJ, "' days is removed at the next clean-up, and a private thread\\'s deleted file now, but one within its keep period stays in'\n                + ' Deleted files to its end. A file held on its own stays held.'", "' days is removed at the next clean-up, and a private thread\\'s deleted file now. A file held on its own stays held.'"),
-    ('dw-rel-priv-plain', PJ, "            if (it && it.private) q += (it.keep && it.keep >= filesToday())", "            if (it && it.private) q += (false)"),
-    ('dw-rel-priv-boundary', PJ, "            if (it && it.private) q += (it.keep && it.keep >= filesToday())", "            if (it && it.private) q += (it.keep && it.keep > filesToday())"),
+    ('dw-rel-priv-plain', PJ, "            else if (it && it.private) q += (it.keep && it.keep >= filesToday())", "            else if (it && it.private) q += (false)"),
+    ('dw-rel-priv-boundary', PJ, "            else if (it && it.private) q += (it.keep && it.keep >= filesToday())", "            else if (it && it.private) q += (it.keep && it.keep > filesToday())"),
     ('dw-rel-priv-no-forever', PJ, "(it.keep === FL_FOREVER ? 'for good: its keep period has no end.' : 'until '", "(false ? 'for good: its keep period has no end.' : 'until '"),
     ('dw-rel-priv-keep-day', PJ, "'until ' + filesDay(it.kept_until || it.keep) + ', then it is deleted for good.'", "'until ' + filesDay(it.keep) + ', then it is deleted for good.'"),
     ('dw-tab-title-days', PJ, "'; ' + n + ' deleted, kept at least ' + filesDays() + ' days'", "'; ' + n + ' deleted, kept ' + filesDays() + ' days'"),
 ]
 def judge(d):
-    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'client_doc.py'), '--app', d, '--tests', 'client_keep_tests.js'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'client_doc.py'), '--app', d, '--tests', 'client_keep_tests.js'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1700)
     t = re.search(r'TOTAL pass=(\d+) fail=(\d+)', r.stdout)
     return t, [l.split()[1] for l in r.stdout.splitlines() if l.startswith('FAIL')], r.stdout
 def copy_app():

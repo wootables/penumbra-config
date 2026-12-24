@@ -8,8 +8,9 @@
 #
 #   py -3 run_js.py [--stage DIR] [--mutants | --mutant NAME]
 # Headless Edge over CDP; one headless-Edge suite at a time.
-import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+import json, os, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
@@ -78,12 +79,12 @@ while args:
 src = os.path.join(stage_dir or APP, 'js', 'penumbra_palette.js')
 PAL = open(src, 'rb').read().decode('utf-8', 'surrogateescape')
 
-tmp = tempfile.mkdtemp(prefix='pnb_palmiss_')
+tmp = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_palmiss_'))
 os.makedirs(os.path.join(tmp, 'js'))
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', tmp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, tmp)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + os.path.join(tmp, 'p'), '--window-size=1300,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def jget(p, m='GET'):
@@ -141,4 +142,4 @@ try:
         red = report(run(PAL))
         print('PASS %d   FAIL %d' % (len(CHECKS) - len([x for x in red if x in CHECKS]), len(red)))
 finally:
-    edge.kill(); srv.kill(); time.sleep(1); shutil.rmtree(tmp, ignore_errors=True)
+    pnbserve.end(tmp, srv)

@@ -24,11 +24,11 @@ M = [
     ('r-cut-mid-word', r"""    if ($sp > 0 && strlen($t) - $sp < 400) $t = substr($t, 0, $sp);""" + "\n", ""),
     ('r-kind-by-name-only', r"""    if (strpos(substr($b, 0, 1024), '%PDF-') !== false) return 'pdf';""" + "\n", ""),
     ('r-json-as-text', r"""        elseif ($kind === 'json') $run->add(pnbft_json_text(pnbft_text_decode($bytes)));""", r"""        elseif ($kind === 'json') $run->add(pnbft_text_decode($bytes));"""),
-    ('r-xml-as-text', r"""        elseif ($kind === 'xml') $run->add(pnbft_xml_plain(pnbft_text_decode($bytes)));""", r"""        elseif ($kind === 'xml') $run->add(pnbft_text_decode($bytes));"""),
+    ('r-xml-as-text', r"""        elseif ($kind === 'xml') $run->add(pnbft_xml_plain(pnbft_text_decode($bytes), true));""", r"""        elseif ($kind === 'xml') $run->add(pnbft_text_decode($bytes));"""),
     ('r-no-time-limit', r"""            if (microtime(true) > $this->until) throw new PnbFtStop('time');""" + "\n", ""),
     # text: encodings, cleaning
     ('r-utf16be-unseen', r"""            if ($ev > $n * 0.2 && $od < $n * 0.02) return pnbft_utf16($b, 'UTF-16BE');""" + "\n", ""),
-    ('r-no-cp1252', "    if (preg_match('//u', $b)) return $b;\n    return pnbft_cp1252($b);", "    return $b;"),
+    ('r-no-cp1252', "    if (preg_match('//u', $b)) return $b;", "    return $b;"),
     ('r-zero-width-kept', r"""        '/[\x{00AD}\x{200B}-\x{200D}\x{2060}\x{FEFF}\x{0300}-\x{036F}]/u',""", r"""        '/[\x{FEFF}]/u',"""),
     ('r-ligature-kept', r""""\u{FB01}" => 'fi', """, ""),
     ('r-controls-kept', r"""    $s = preg_replace('/[\x00-\x08\x0E-\x1D\x1F\x7F]/', '', $s);""" + "\n", ""),
@@ -39,8 +39,8 @@ M = [
     # (Dropping delText / instrText from the list changes nothing: only w:t is read. moveFrom and mc:Fallback hold w:t.)
     ('r-docx-moved-away-kept', r"""$w . 'moveFrom', """, ""),
     ('r-docx-text-box-twice', r"""    foreach (array($mc . 'Fallback', $w . 'delText',""", r"""    foreach (array($w . 'delText',"""),
-    ('r-pptx-no-notes', r"""            if ($rel[0] === 'notesSlide' || $rel[0] === 'diagramData' || $rel[0] === 'comments') $one($rel[1]);""",
-                        r"""            if ($rel[0] === 'diagramData' || $rel[0] === 'comments') $one($rel[1]);"""),
+    ('r-pptx-no-notes', r"""            if ($rel[0] === 'notesSlide' || $rel[0] === 'diagramData' || $rel[0] === 'comments' || $rel[0] === 'chart') $one($rel[1], $rel[0]);""",
+                        r"""            if ($rel[0] === 'diagramData' || $rel[0] === 'comments' || $rel[0] === 'chart') $one($rel[1], $rel[0]);"""),
     ('r-pptx-part-order', r"""    if ($pres !== null && preg_match_all('#<(?:\w+:)?sldId\b""", r"""    if (false && preg_match_all('#<(?:\w+:)?sldId\b"""),
     ('r-xlsx-no-shared-strings', "    if ($ssPart !== '') {\n        $sx = null;", "    if (false) {\n        $sx = null;"),
     ('r-no-part-limit', r"""function pnbft_zip_feed($b, array $e, PnbFtRun $run, $cut, callable $fn, $cap = PNBFT_PART_MAX) {""",
@@ -56,9 +56,9 @@ M = [
     ('r-pdf-start-lost', r"""                if ($st['out'] !== '') { $t = $st['out']; $st['out'] = ''; $this->run->add($t . "\n\n"); }""" + "\n", ""),
     ('r-pdf-password-unseen', r"""        if (!$ok) throw new PnbFtLocked('pdf: needs a password to open');""" + "\n", ""),
     ('r-pdf-no-rc4', r"""    if ($kl === 0 || $data === '') return $data;""", r"""    return $data;"""),
-    ('r-pdf-no-lzw', r"""        case 'LZWDecode': case 'LZW': return pnbft_predict(pnbft_lzw($data, isset($pp['EarlyChange']) ? (int)$pp['EarlyChange'] : 1, $cap), $pp);""",
+    ('r-pdf-no-lzw', r"""        case 'LZWDecode': case 'LZW': return pnbft_predict(pnbft_lzw($data, isset($pp['EarlyChange']) ? (int)$pp['EarlyChange'] : 1, $cap), $pp, $run);""",
                      r"""        case 'LZWDecode': case 'LZW': return '';"""),
-    ('r-pdf-object-stream-offsets', r"""                        if (!isset($offs[$o])) $offs[$o] = $first + (int)$x[2];""", r"""                        if (!isset($offs[$o])) $offs[$o] = (int)$x[2];"""),
+    ('r-pdf-object-stream-offsets', r"""$run->cut = true; else $offs[$o] = $first + (int)$x[2];""", r"""$run->cut = true; else $offs[$o] = (int)$x[2];"""),
     ('r-pdf-stream-past-memory', r"""        $cap = $this->run->fit($cap);   // what it unpacks to: no more than memory allows""" + "\n", ""),
     # (check()'s memory test is a second guard: fit() keeps every stream of the fixtures under it)
 ]

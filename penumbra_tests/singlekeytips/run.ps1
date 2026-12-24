@@ -146,6 +146,7 @@ function Apply-Mutant([string]$name) {
 function New-RunDir([string]$tag) {
   $d = Join-Path $env:TEMP ('pnb_skt_' + $tag + '_' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
   New-Item -ItemType Directory -Force $d | Out-Null
+  if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $d $PID }      # what is left of its browsers goes with this script (_lib\README.md)
   return $d
 }
 function Invoke-Edge([string]$run, [string]$page, [string]$query, [string]$tag) {

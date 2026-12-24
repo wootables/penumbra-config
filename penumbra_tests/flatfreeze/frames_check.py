@@ -24,6 +24,7 @@
 import argparse, base64, json, os, subprocess, sys, tempfile, time, urllib.request, uuid
 
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 
@@ -61,7 +62,7 @@ def main():
     ap.add_argument('--port', type=int, default=9347)
     a = ap.parse_args()
 
-    prof = os.path.join(tempfile.gettempdir(), 'pnbedge_ff_' + uuid.uuid4().hex[:8])
+    prof = pnbserve.watch(os.path.join(tempfile.gettempdir(), 'pnbedge_ff_' + uuid.uuid4().hex[:8]))
     url = 'file:///' + a.dir.replace('\\', '/') + '/harness.html?frames=1'
     proc = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files',
                              '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
@@ -202,14 +203,7 @@ def main():
     except Exception as e:  # noqa
         rec('frames check ran to the end', False, repr(e)[:400])
     finally:
-        try:
-            proc.kill()
-        except Exception:
-            pass
-        # Edge leaves children on the throw-away profile; take ONLY those down.
-        subprocess.run(['powershell', '-NoProfile', '-Command',
-                        "Get-CimInstance Win32_Process -Filter \"Name = 'msedge.exe'\" | Where-Object { $_.CommandLine -like '*%s*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" % os.path.basename(prof)],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pnbserve.end(prof)
 
     ok = bool(results) and all(results)
     print('SUMMARY frames pass=%d fail=%d' % (sum(results), len(results) - sum(results)))

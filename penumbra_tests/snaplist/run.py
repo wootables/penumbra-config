@@ -2,6 +2,7 @@
 #   py -3 run.py [--app DIR] [--mutants]     DIR holds js/main.js and index.php (default: live)
 # The real code (cut out of main.js by its own markers) and the real markup, in headless Edge.
 import glob, json, os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 sys.stdout.reconfigure(encoding='utf-8')
 LIVE = 'R:/inetpub/wwwroot/sponsor_migration/penumbra/'
 a = sys.argv[1:]
@@ -78,7 +79,7 @@ document.getElementById('o').textContent=JSON.stringify(R);
 '''
 def run(src):
     js, html = build(src)
-    d = tempfile.mkdtemp(prefix='pnbsnaplist_')
+    d = pnbserve.watch(tempfile.mkdtemp(prefix='pnbsnaplist_'))
     try:
         shutil.copy(JQ[0], d+'/jq.js')
         fold = "window.penumbraFold=function(s){return String(s).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();};"
@@ -92,7 +93,7 @@ def run(src):
         if not m or not m.group(1).startswith('['): return [['page ran', False, m.group(1) if m else 'no output']]
         import html as H
         return json.loads(H.unescape(m.group(1)))
-    finally: shutil.rmtree(d, ignore_errors=True)
+    finally: pnbserve.end(d)
 res = run(SRC)
 for n, ok, x in res: print('  %s  %s %s' % ('PASS' if ok else 'FAIL', n, x))
 bad = [r for r in res if not r[1]]

@@ -33,6 +33,7 @@
 # =============================================================================
 import argparse, html, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.path.dirname(HERE)
@@ -275,7 +276,7 @@ HOOKS = ('try { window.__FB = { parseQ: parseAdvancedQuery, evalQ: evaluateParse
          'catch (e) { window.__FB_ERR = String(e); }')
 
 def stage_dir(F):
-    work = tempfile.mkdtemp(prefix='pnb_fbucket_')
+    work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_fbucket_'))
     for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(work, f))
     shutil.copyfile(os.path.join(APP, 'css', 'main.css'), os.path.join(work, 'main.css'))
     for f in ('engine.html', 'builder.html'): shutil.copyfile(os.path.join(HERE, f), os.path.join(work, f))
@@ -303,7 +304,7 @@ def engine_half(work):
     try:
         out, _ = p.communicate(timeout=300)
     except subprocess.TimeoutExpired:
-        subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
+        pnbserve.end(os.path.join(work, 'profile_e'))
         return {'fatal': 'headless Edge timed out'}
     d = out.decode('utf-8', 'replace')
     i = d.find('<pre id="out">'); j = d.find('</pre>', i)
@@ -390,9 +391,7 @@ def builder_half(work):
         pg.wait("typeof window.T === 'object' && document.readyState === 'complete'", 30000); time.sleep(0.8)
         builder_checks(pg)
     finally:
-        try: edge.kill()
-        except Exception: pass
-        time.sleep(1)
+        pnbserve.end(prof)
 
 def builder_checks(pg):
     def st(i=0): return pg.ev('T.state(%d)' % i)
@@ -937,10 +936,7 @@ def halves(F, want=('engine', 'server', 'builder')):
             builder_half(work)
             out['U'] = R[mark:]; del R[mark:]
     finally:
-        if work:
-            for _ in range(5):
-                try: shutil.rmtree(work); break
-                except OSError: time.sleep(2)
+        if work: pnbserve.end(work)
     return out
 
 def assemble(h):

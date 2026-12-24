@@ -11,6 +11,7 @@
 # Headless Edge --dump-dom in %TEMP%\pnb_sbgi_*; writes nothing to the webroot. One headless suite at a time.
 # =============================================================================
 import html, json, os, re, shutil, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
@@ -45,7 +46,7 @@ def themes():
     return out
 
 def run(css_text):
-    work = tempfile.mkdtemp(prefix='pnb_sbgi_')
+    work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_sbgi_'))
     try:
         open(os.path.join(work, 'search_builder.css'), 'wb').write(css_text.encode('utf-8'))
         open(os.path.join(work, 'themes.js'), 'w', encoding='utf-8').write('window.PNB_THEMES = ' + json.dumps(themes()) + ';\n')
@@ -60,7 +61,7 @@ def run(css_text):
         if not txt.startswith('RESULTS_JSON:'): return {'fatal': 'FAIL harness wrote nothing: ' + d[:300]}
         return json.loads(txt[13:])
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        pnbserve.end(work)
 
 args = sys.argv[1:]
 stage = args[args.index('--stage') + 1] if '--stage' in args else None

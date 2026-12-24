@@ -19,7 +19,7 @@ M = [
     ('c-sync-typed-overwritten', MJ, "            else if (a !== '0' || (why === 'type' && mo)) {", "            else {"),
     ('c-sync-type-no-win', MJ, "            else if (a !== '0' || (why === 'type' && mo)) {", "            else if (a !== '0') {"),
     ('c-sync-clears-typed', MJ, "                if (v || a === '1') ex.value = v;", "                ex.value = v;"),
-    ('c-sync-hint-date', MJ, "+ ((dd && dd.value) ? 'its date' : 'today') + '.' : '';", "+ 'today' + '.' : '';"),
+    ('c-sync-hint-date', MJ, "+ ((dd && dd.value) ? 'its date' : (added ? 'the day it was added' : 'today')) + '.' : '';", "+ (added ? 'the day it was added' : 'today') + '.' : '';"),
     ('c-append-always', MJ, "            if (!opt && !dd && !ex) return;\n", "\n"),
     ('c-append-no-group', MJ, " fd.append('doc_group', opt.getAttribute('data-group') || '');", ""),
     ('c-row-without-types', MJ, "            if (!$sel || !$sel.length || !_jDocTypes.length) return;", "            if (!$sel || !$sel.length) return;"),
@@ -49,14 +49,14 @@ M = [
     ('c-det-bad-dates-sent', PJ, "        if (dd && ex && ex < dd) {", "        if (false) {"),
     ('c-det-body-group', PJ, "doc_group: t ? t.group : ''", "doc_group: ''"),
     ('c-det-draft-lost', PJ, "        $(document).on('change', '.jf-docform', function () { flDetDraft(this); });", ""),
-    ('c-det-meta-not-applied', PJ, "                if (resp.meta) _filesInfo.meta[fid] = resp.meta; else delete _filesInfo.meta[fid];", ""),
-    ('c-det-409-no-reload', PJ, "            if (xhr && (xhr.status === 404 || c === 'changed')) { delete _fl.det[id]; loadNotes(false); return; }", ""),
-    ('c-nv-file-not-kept', PJ, "            else { st.file = f; st.err = ''; }", "            else { st.err = ''; }"),
-    ('c-nv-type-unchecked', PJ, "            else if (P.journalAttachAllowed && !P.journalAttachAllowed(f)) st.err =", "            else if (false) st.err ="),
-    ('c-nv-size-unchecked', PJ, "            if (f.size > max) st.err =", "            if (false) st.err ="),
+    ('c-det-meta-not-applied', PJ, "                if (resp.meta) _filesInfo.meta[fid] = resp.meta; else if (!resp.meta_unread) delete _filesInfo.meta[fid];", ""),
+    ('c-det-409-no-reload', PJ, "            if (here() && xhr && (xhr.status === 404 || c === 'changed')) { if (open()) delete _fl.det[id]; loadNotes(false); return; }", ""),
+    ('c-nv-file-not-kept', PJ, "if (!no) st.file = f; }", "}"),
+    ('c-nv-type-unchecked', PJ, "            var no = P.journalAttachRefusal ? P.journalAttachRefusal(f) : null;", "            var no = '';"),
+    ('c-nv-size-unchecked', PJ, "            var no = P.journalAttachRefusal ? P.journalAttachRefusal(f) : null;", "            var no = P.journalAttachRefusal(f); if (/too large/.test(no)) no = '';"),
     # the settings box
     ('c-set-stale-answer', PJ, "                if (st !== _fl.set || !st.open || my !== _flSetReq) return;   // shut, or the panel opened again since", "                if (!st.open) return;"),
-    ('c-set-409-theirs-lost', PJ, "                st.data = $.extend({}, d, j.settings);   // theirs, to change again", ""),
+    ('c-set-409-theirs-lost', PJ, "                st.data = $.extend({}, d, { keep: null, keep_from: null }, j.settings);", ""),
     ('c-set-rev-not-sent', PJ, "rev: d.rev || '', types: c.types", "rev: '', types: c.types"),
     ('c-ncommit-splits-names', PJ, "        v.split(/[,;]+/).forEach(function (p) { p = $.trim(p); if (p && (/\\s/.test(p) || !flNAdd(p, ''))) bad.push(p); });",
                                    "        v.split(/[\\s,;]+/).forEach(function (p) { p = $.trim(p); if (p && !flNAdd(p, '')) bad.push(p); });"),
@@ -64,12 +64,11 @@ M = [
     ('c-nadd-dupes', PJ, "        if ($box.find('.jf-np').filter(function () { return this.getAttribute('data-uid') === uid; }).length) { flSay(uid + ' is on the list already.'); return true; }", ""),
     # history, Deleted files
     ('c-hist-version-unescaped', PJ, "+ (e.name ? ': ' + esc(e.name) : '')", "+ (e.name ? ': ' + e.name : '')"),
-    ('c-hist-details-dropped', PJ, r"            case 'details': t = (e.rule ? 'Moved with the report\'s keep periods, changed by ' + who : 'Its details changed by ' + who) + flDetChange(e.was, e.now); break;",   # (jfkeep)
-                                   r"            case 'details': t = (e.rule ? 'Moved with the report\'s keep periods, changed by ' + who : 'Its details changed by ' + who); break;"),
+    ('c-hist-details-dropped', PJ, "                t = flDetChange(e.was, e.now);\n", "                t = '';\n"),
     ('c-deleted-private-type', PJ, "        if (!it.private && it.doc_type) chip =", "        if (it.doc_type) chip ="),
 ]
 def judge(d):
-    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'client_doc.py'), '--app', d], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'client_doc.py'), '--app', d], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1700)
     t = re.search(r'TOTAL pass=(\d+) fail=(\d+)', r.stdout)
     return t, [l.split()[1] for l in r.stdout.splitlines() if l.startswith('FAIL')], r.stdout
 def copy_app():

@@ -1768,6 +1768,11 @@
       var body = {}; try { body = (typeof o.data === 'string') ? JSON.parse(o.data) : {}; } catch (e) { }
       var act = body.action || ((/[?&]action=([a-z_]+)/.exec(url) || [])[1]) || '', resp = { status: 'error', message: 'not in the harness' }, i, k;
       JS.log.push({ act: act, body: body });
+      if (act === 'add' && JS.failAdd) {   // (2026-12-23, fsweep) the server answers that it could not, after so many ms
+        var fd = J.Deferred(), fp = fd.promise();
+        setTimeout(function () { fd.reject({ status: 500, responseText: '{"status":"error","message":"Failed to save note."}', getResponseHeader: function () { return null; } }, 'error', 'Internal Server Error'); }, JS.failAdd);
+        fp.abort = function () { }; return fp;
+      }
       if (act === 'add') {
         var n = { ID: ++seq, NOTE_TEXT: body.note_text, CREATED_BY: 'harness', AUTHOR_NAME: 'Harness User', CREATED_AT: '2026-10-29 12:' + pad2(seq % 60) + ':00', PARENT_ID: body.parent_id || null };
         (JS.notes[body.row_key] = JS.notes[body.row_key] || []).push(n);
@@ -2334,6 +2339,38 @@
     var d2 = q('#pnbCardDetails .pnb-cdet-notes .journal-rownote-inline');
     R.chk.postInDetails = kept && acted('add').length === 1 && itemTexts(d2)[2] === 'From the window' && itemTexts(panelOf(cardFor(rows[1])))[2] === 'From the window' && detOpen();
     R.info.det = { kept: kept, adds: acted('add').length, n: items(d2).length, card: items(panelOf(cardFor(rows[1]))).length };
+    // (2026-12-23, fsweep) the window closed by its x over a note being written: no box stays open in the hidden window, the text is the row's draft
+    async function winClose(t, sel, btn) {
+      var w = q('#pnbCardDetails .pnb-cdet-notes .journal-rownote-inline'); if (w && q(btn, w)) q(btn, w).click(); await sleep(150);
+      w = q('#pnbCardDetails .pnb-cdet-notes .journal-rownote-inline'); var f = w ? q(sel, w) : null; if (f) typeIn(f, t);
+      return { w: w, f: f };
+    }
+    function winShut() { q('#pnbCardDetails .pnb-cdet-close').click(); return !detOpen() && !qa('#pnbCardDetails .journal-rownote-inline.is-composing').length; }
+    async function inCard(sel, btn) { var p = panelOf(cardFor(rows[1])); if (p && q(btn, p)) q(btn, p).click(); await sleep(150); var f = panelOf(cardFor(rows[1])) ? q(sel, panelOf(cardFor(rows[1]))) : null; return f ? text(f) : null; }
+    var W1 = await winClose('Not posted yet', '.journal-rownote-input', '.journal-rownote-addbtn'), shut1 = winShut(); await sleep(120);
+    var back1 = await inCard('.journal-rownote-input', '.journal-rownote-addbtn');
+    R.chk.closeKeepsNote = !!W1.f && shut1 && back1 === 'Not posted yet';
+    if (inputOf(panelOf(cardFor(rows[1])))) { typeIn(inputOf(panelOf(cardFor(rows[1]))), ''); keyOn(inputOf(panelOf(cardFor(rows[1]))), 'Escape'); } await sleep(100);
+    // ...and a note that fails after the window closed says so, and is the draft
+    q('.pnb-card-title', cardFor(rows[1])).click(); await sleep(150); JS.failAdd = 400;
+    var W2 = await winClose('Did not arrive', '.journal-rownote-input', '.journal-rownote-addbtn'); if (W2.w) q('.journal-rownote-post', W2.w).click(); await sleep(60); var shut2 = winShut(); await sleep(900);
+    var says2 = text(document.getElementById('action_overlay')); JS.failAdd = 0; var back2 = await inCard('.journal-rownote-input', '.journal-rownote-addbtn');
+    R.chk.closeSaysLost = !!W2.f && shut2 && /NOT SAVED/.test(says2) && back2 === 'Did not arrive';
+    R.info.winClosed = { shut1: shut1, back1: back1, shut2: shut2, says2: says2, back2: back2 };
+    if (inputOf(panelOf(cardFor(rows[1])))) { typeIn(inputOf(panelOf(cardFor(rows[1]))), ''); keyOn(inputOf(panelOf(cardFor(rows[1]))), 'Escape'); } await sleep(100);
+    // ...an edit not saved yet stays in it as it is
+    q('.pnb-card-title', cardFor(rows[1])).click(); await sleep(150);
+    var eb = qa('#pnbCardDetails .pnb-cdet-notes .journal-rownote-edit-btn').pop(), w3, f3; if (eb) eb.click(); await sleep(150);
+    f3 = inputOf(q('#pnbCardDetails .pnb-cdet-notes .journal-rownote-inline')); if (f3) typeIn(f3, 'From the window, and more'); q('#pnbCardDetails .pnb-cdet-close').click(); await sleep(150);
+    q('.pnb-card-title', cardFor(rows[1])).click(); await sleep(150); w3 = q('#pnbCardDetails .pnb-cdet-notes .journal-rownote-inline');
+    R.chk.closeKeepsEdit = !!f3 && !!w3 && w3.classList.contains('is-editing') && !!inputOf(w3) && text(inputOf(w3)) === 'From the window, and more';
+    if (w3 && q('.journal-rownote-edit-cancel', w3)) q('.journal-rownote-edit-cancel', w3).click(); await sleep(80); if (inputOf(w3)) keyOn(inputOf(w3), 'Escape'); await sleep(80);
+    C().closeDetails(); await sleep(80);
+    // a note being written in a card's own box, and the table picked: the row's draft
+    await inCard('.journal-rownote-input', '.journal-rownote-addbtn'); var f4 = inputOf(panelOf(cardFor(rows[1]))); if (f4) typeIn(f4, 'Written in the card');
+    await pickView('table'); await pickView('cards'); await sleep(200);
+    R.info.toTable = await inCard('.journal-rownote-input', '.journal-rownote-addbtn'); R.chk.tableKeepsNote = !!f4 && R.info.toTable === 'Written in the card';
+    if (inputOf(panelOf(cardFor(rows[1])))) { typeIn(inputOf(panelOf(cardFor(rows[1]))), ''); keyOn(inputOf(panelOf(cardFor(rows[1]))), 'Escape'); } await sleep(100);
     C().closeDetails(); await sleep(80);
     // compact cards draw no notes: their menu's Add a note opens the details window's composer
     C().setSize('compact'); await sleep(150);

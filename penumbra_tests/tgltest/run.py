@@ -291,7 +291,7 @@ def js_checks(main):
     try: lifted = js_lift(main)
     except Exception as e:
         rec('JS0', 'main.js lifted', False, repr(e)); return
-    root = tempfile.mkdtemp(prefix='pnb_tglweb_')
+    root = cf.pnbserve.watch(tempfile.mkdtemp(prefix='pnb_tglweb_'))
     br = None
     try:
         shutil.copy(os.path.join(APP, 'js', 'jquery-3.7.1.min.js'), os.path.join(root, 'jquery.js'))
@@ -335,7 +335,7 @@ def js_checks(main):
         rec('JSX', 'JS harness', False, repr(e))
     finally:
         if br: br.close()
-        shutil.rmtree(root, ignore_errors=True)
+        cf.pnbserve.end(root)
 
 # ------------------------------------------------------------------ ST: static
 def st_checks(main, repo, cal):

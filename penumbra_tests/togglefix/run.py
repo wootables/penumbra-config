@@ -68,6 +68,7 @@
 # =============================================================================
 import glob, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 
@@ -529,7 +530,7 @@ def mutate(files, name):
         files[rel] = (p, t.replace(old, new))
     return files
 
-stage = tempfile.mkdtemp(prefix='pnb_tf_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_tf_'))
 # Round M: the Visual Search Builder's markup (search_builder_content.php past its PHP header), for renamesb.
 _sbc = read_b(os.path.join(app_dir, 'search_builder_content.php'))
 _sbcAt = _sbc.find('?>')
@@ -545,7 +546,7 @@ for m in ('<!--TF_VIEW_OPTIONS-->', '<!--TF_JOURNAL_PANEL-->'):
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 # This machine's headless Edge reports (hover: none) / (pointer: coarse) since 10-07: force a mouse.
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'), '--window-size=1500,900',
@@ -586,7 +587,7 @@ def run_page(scn):
         call('Network.setCacheDisabled', {'cacheDisabled': True})   # every build is written to the same main_tf.js
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
         q = URLQ.get(scn) or ('id=jrfix&scn=%s%s' % (scn, EXTRA.get(scn, '')))
-        call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness.html?%s' % (hp, q)})
+        pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?%s' % (hp, q))
         t0 = time.time()
         while time.time() - t0 < 180:
             time.sleep(0.2)
@@ -852,10 +853,4 @@ try:
         else:
             print('RESULT: GREEN' if f == 0 and p > 0 else 'RESULT: RED')
 finally:
-    try: edge.kill()
-    except Exception: pass
-    try: srv.kill()
-    except Exception: pass
-    time.sleep(1)
-    if keep: print('kept: ' + stage)
-    else: shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv, keep=keep)

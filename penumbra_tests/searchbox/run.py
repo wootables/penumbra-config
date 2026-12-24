@@ -56,6 +56,7 @@
 # =============================================================================
 import argparse, base64, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -134,12 +135,8 @@ def read(p):
     with open(p, 'rb') as f: return f.read().decode('utf-8')
 
 # --------------------------------------------------------------------- CDP
-def free(port):
-    s = socket.socket(); r = s.connect_ex(('127.0.0.1', port)); s.close(); return r != 0
-def pick_port(base):
-    for p in range(base, base + 200):
-        if free(p): return p
-    raise RuntimeError('no free port')
+def free_port():   # from the system: suites started together counted up from the same number, and two could take one port
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 
 class Page:
     def __init__(self, ws_url):
@@ -178,10 +175,9 @@ class Page:
 
 class Browser:
     def __init__(self, root):
-        self.hp, self.dp = pick_port(8820), pick_port(9360)
-        self.srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(self.hp), '--bind', '127.0.0.1', '--directory', root],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.prof = tempfile.mkdtemp(prefix='pnbedge_sbx_')
+        self.hp, self.dp = free_port(), free_port()
+        self.srv = pnbserve.start(self.hp, root)
+        self.prof = os.path.join(root, 'p')
         self.edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
                                       '--disable-sync', '--disable-extensions', '--hide-scrollbars', '--force-device-scale-factor=1',
                                       '--user-data-dir=' + self.prof, '--window-size=1400,900', '--remote-debugging-port=%d' % self.dp,
@@ -205,14 +201,11 @@ class Browser:
         err = self.pg.ev('window.__err || null')
         if err: raise RuntimeError('harness: ' + err)
     def close(self):
-        for p in (self.edge, self.srv):
-            try: p.kill()
-            except Exception: pass
-        time.sleep(0.5); shutil.rmtree(self.prof, ignore_errors=True)
+        pnbserve.end(self.prof, self.srv)
 
 # --------------------------------------------------------------------- staging
 def stage(files_src, mutant):
-    run = tempfile.mkdtemp(prefix='pnb_sbx_')
+    run = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_sbx_'))
     os.makedirs(os.path.join(run, 'v'))
     for f in ('jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js'): shutil.copy(os.path.join(APP, 'js', f), run)
     for f in ('jquery-ui.css', 'penumbra_tiles.css', 'penumbra_presets.css'): shutil.copy(os.path.join(APP, 'css', f), run)
@@ -556,7 +549,7 @@ def run_build(files_src, mutant=None, quiet=False):
     except Exception as e:
         rec('Z0', 'the suite ran', False, repr(e))
     finally:
-        shutil.rmtree(run, ignore_errors=True)
+        pnbserve.end(run)
     if not quiet:
         for x in R: print(('  PASS  ' if x['pass'] else '  FAIL  ') + x['id'] + ' ' + x['name'] + ('' if x['pass'] else '\n          ' + x['detail']))
     return [x['id'] for x in R if not x['pass']], len(R)

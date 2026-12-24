@@ -637,8 +637,8 @@
   "file": "journal",
   "edits": [
    [
-    "            status(esc(resp.message || 'Note deleted.'), 'success');",
-    "            status('Note deleted.', 'success');"
+    "            sayLate(esc(resp.message || 'Note deleted.'), 'success', rid);",
+    "            sayLate('Note deleted.', 'success', rid);"
    ]
   ],
   "must": [
@@ -652,8 +652,8 @@
   "file": "manage",
   "edits": [
    [
-    "        foreach ($replies as $rp) { $del_ids[] = (int)$rp['ID']; }",
-    "        foreach ($replies as $rp) { }"
+    "\n        foreach ($replies as $rp) { $del_ids[] = (int)$rp['ID']; }",
+    "\n        foreach ($replies as $rp) { }"
    ]
   ],
   "must": [
@@ -1641,8 +1641,8 @@
   "file": "main",
   "edits": [
    [
-    "                else if (!$_cp.data('postInFlight') && !$_cp.data('editId') && (",
-    "                else if (!$_cp.data('editId') && ("
+    "                if (d.html === sent.html || (mf ? mf.getText() : inEl.textContent).trim() === sent.text) d.html = '';\n",
+    ""
    ]
   ],
   "must": [

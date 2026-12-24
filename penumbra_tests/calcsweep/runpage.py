@@ -1,15 +1,16 @@
 # Serve DIR, open DIR/PAGE in headless Edge, wait for window.__DONE, print window.__OUT (JSON).
 #   py -3 runpage.py DIR PAGE [timeout_s]
-import json, os, socket, subprocess, sys, tempfile, time, urllib.request, shutil
+import json, os, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 d, page = sys.argv[1], sys.argv[2]
 tmo = float(sys.argv[3]) if len(sys.argv) > 3 else 60
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-prof = tempfile.mkdtemp(prefix='pnb_pr_')
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+prof = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_pr_'))
+srv = pnbserve.start(hp, d, prof)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + prof, '--window-size=1400,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
@@ -29,7 +30,7 @@ try:
             r = json.loads(ws.recv())
             if r.get('id') == mid: return r.get('result', {})
     call('Network.enable'); call('Network.setCacheDisabled', {'cacheDisabled': True})
-    call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s' % (hp, page)})
+    pnbserve.open_page(call, 'http://127.0.0.1:%d/%s' % (hp, page))
     t0 = time.time(); out = None
     while time.time() - t0 < tmo:
         time.sleep(0.2)
@@ -38,4 +39,4 @@ try:
     print(out if out else json.dumps({'fatal': 'timeout'}))
     ws.close()
 finally:
-    edge.kill(); srv.kill(); time.sleep(1); shutil.rmtree(prof, ignore_errors=True)
+    pnbserve.end(prof, srv)

@@ -125,6 +125,20 @@ function lift_edit_action($src) {
     return $out;
 }
 
+// (2026-12-23, fsweep) A function of manage_journal.php, whole, by its real tokens; '' when the build has none of that name.
+function lift_function($src, $name) {
+    $p = strpos($src, "function $name(");
+    if ($p === false) return '';
+    $depth = 0; $out = '';
+    foreach (token_get_all('<?php ' . substr($src, $p)) as $t) {
+        if (is_array($t) && $t[0] === T_OPEN_TAG) continue;
+        $s = is_array($t) ? $t[1] : $t; $out .= $s;
+        if ($s === '{' || (is_array($t) && ($t[0] === T_CURLY_OPEN || $t[0] === T_DOLLAR_OPEN_CURLY_BRACES))) $depth++;
+        if ($s === '}' && --$depth === 0) break;
+    }
+    return $out;
+}
+
 // --- stubs --------------------------------------------------------------------
 $GLOBALS['DB'] = array();
 function db_reset() {
@@ -137,6 +151,12 @@ function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, 'COUNT(*) AS CNT FROM PENUMBRA_JOURNAL o') !== false) return array(array('CNT' => $GLOBALS['DB']['later']));
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL WHERE ID = :nid') !== false) return $GLOBALS['DB']['note'] ? array($GLOBALS['DB']['note']) : array();
     if (strpos($sql, 'SELECT ROW_SNAPSHOT FROM PENUMBRA_JOURNAL') !== false) return array(array('ROW_SNAPSHOT' => '{"ID":"root"}'));
+    // (2026-12-23, fsweep) the table has the IS_PRIVATE column; the note's thread (journalNoteVisibleTo) is the note, a public one, so
+    // none of it is private (journalNoteThreadPrivate)
+    if (strpos($sql, "FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'PENUMBRA_JOURNAL' AND COLUMN_NAME = 'IS_PRIVATE'") !== false) return array(array('CNT' => '1'));
+    if (strpos($sql, 'MENTIONS, IS_PRIVATE FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND (ID = :root') !== false) return $GLOBALS['DB']['note'] ? array($GLOBALS['DB']['note']) : array();
+    if (strpos($sql, 'COUNT(*) AS N FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND NVL(IS_PRIVATE, 0) <> 0 AND (ID = :root') !== false) return array(array('N' => '0'));
+    if (strpos($sql, 'FROM NC_REPORTING.PENUMBRA_AUDIT') !== false && strpos($sql, "ACTION = 'JOURNAL_EDIT'") !== false) return array();   // no earlier edit: whom it named before
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL') !== false && strpos($sql, "SCOPE = 'row'") !== false) {
         if ($GLOBALS['DB']['fail_notes']) throw new Exception('ORA-00942: table or view does not exist');
         if ($GLOBALS['DB']['fail_parent'] && strpos($sql, 'PARENT_ID') !== false) throw new Exception('ORA-00904: "PARENT_ID": invalid identifier');
@@ -214,6 +234,7 @@ if ($mode) {
     // ===== CHILD: one build =====
     $dir = $mode;
     require $dir . '/journal_export.php';
+    require $dir . '/helpers.php';   // (2026-12-23, fsweep) manage_journal.php's own helpers of the edit action (run_build_child)
     $editBody = file_exists($dir . '/edit.txt') ? file_get_contents($dir . '/edit.txt') : '';
     $R = array();
     $A = function ($id, $ok, $detail = '') use (&$R) { $R[] = array($id, (bool)$ok, (string)$detail); };
@@ -712,16 +733,23 @@ function run_build_child($files, $flatOut = null) {
     file_put_contents($dir . '/journal_export.php', $files['journal_export.php']);
     $eb = lift_edit_action($files['manage_journal.php']);
     if ($eb !== null) file_put_contents($dir . '/edit.txt', $eb);
+    $hp = "<?php\n";
+    foreach (array('journalNoteVisibleTo', 'journalNoteThreadPrivate', 'journalMentionMailBudget', 'journalMentionMailTake', 'journalFmtBytes') as $fn) $hp .= lift_function($files['manage_journal.php'], $fn) . "\n";
+    file_put_contents($dir . '/helpers.php', $hp);
     // (round 8) a runner mutant: the child reads the mutated copy
     $runner = $GLOBALS['RUNNER_PATH'];
     if (isset($files['schedule_runner.php'])) { $runner = $dir . '/schedule_runner.php'; file_put_contents($runner, $files['schedule_runner.php']); }
     $php = PHP_BINARY;
-    $cmd = '"' . $php . '" -n -d extension_dir=//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/ext -d extension=mbstring "' . __FILE__ . '"';
+    // (2026-12-23, fsweep) the extension folder of the PHP that runs this, when it has mbstring (the call at the top names the share's: the
+    // same command as before); without one, the share's
+    $ext = rtrim(str_replace('\\', '/', (string)ini_get('extension_dir')), '/');
+    if ($ext === '' || !is_file($ext . '/php_mbstring.dll')) $ext = '//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/ext';
+    $cmd = '"' . $php . '" -n -d extension_dir=' . $ext . ' -d extension=mbstring "' . __FILE__ . '"';
     $env = array('PNB_SEARCH' => $GLOBALS['SEARCH_PATH'], 'PNB_RUNNER' => $runner, 'PNB_LAYOUT' => $GLOBALS['LAYOUT_PATH'], 'PNB_NOTESCOL_CHILD' => $dir, 'PNB_FLAT_OUT' => (string)$flatOut, 'SystemRoot' => getenv('SystemRoot'), 'TEMP' => getenv('TEMP'), 'TMP' => getenv('TMP'));
     $p = proc_open($cmd, array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, null, $env);
     $out = stream_get_contents($pipes[1]); $err = stream_get_contents($pipes[2]);
     fclose($pipes[1]); fclose($pipes[2]); proc_close($p);
-    foreach (array('journal_export.php', 'edit.txt', 'schedule_runner.php') as $f) if (file_exists($dir . '/' . $f)) unlink($dir . '/' . $f);
+    foreach (array('journal_export.php', 'helpers.php', 'edit.txt', 'schedule_runner.php') as $f) if (file_exists($dir . '/' . $f)) unlink($dir . '/' . $f);
     rmdir($dir);
     $res = json_decode($out, true);
     if (!is_array($res)) return array(array('FATAL', false, substr($out . ' ' . $err, 0, 1500)));

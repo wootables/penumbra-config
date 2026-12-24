@@ -5,7 +5,8 @@
 #   On the build before the fix (live 5b20af4) EXACTLY "name: a brace name the opener cut open" fails (the
 #   strip already split around a name's own pair at the top level). Mutant fsnamemask (fsParenNameMask
 #   never consulted) = exactly that case.
-import json, os, subprocess, sys, tempfile, html, shutil, time
+import json, os, subprocess, sys, tempfile, html, shutil
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if not os.path.exists(EDGE):
     EDGE = r'C:\Program Files\Microsoft\Edge\Application\msedge.exe'
@@ -62,7 +63,7 @@ eq('name: remove unwraps it again', S.remove('(HR (D) > 50 or A = 1) and B = 2',
 eq('name: a plain group still groups', sp('(A = 1 or B = 2) and HR (D) > 50'), { prefix: '', parts: ['(A = 1 or B = 2)', 'HR (D) > 50'], or: false });
 document.getElementById('out').textContent = 'RESULT\n' + out.join('\n');
 """
-work = tempfile.mkdtemp(prefix='pnb_stripu_')
+work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_stripu_'))
 shutil.copyfile(os.path.join(APP, 'js', 'jquery-3.7.1.min.js'), os.path.join(work, 'jquery-3.7.1.min.js'))
 src = open(tiles, 'rb').read().decode('utf-8')
 if mutant:
@@ -82,8 +83,4 @@ i = out.find('RESULT'); j = out.find('</pre>', i)
 txt = html.unescape(out[i:j]) if i >= 0 else 'no result'
 print(txt)
 print('%d PASS, %d FAIL' % (txt.count('\nPASS '), txt.count('\nFAIL ')))
-for _ in range(5):
-    try:
-        shutil.rmtree(work); break
-    except OSError:
-        time.sleep(2)
+pnbserve.end(work)

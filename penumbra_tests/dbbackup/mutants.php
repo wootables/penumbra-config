@@ -7,9 +7,9 @@
 $app = rtrim($argv[1], '/\\'); $test = $argv[2]; $php = $argv[3];
 $mutants = array(
     array('deadline never checked (a run would hold the runner past its cycle)', 'db_backup_job.php',
-          'if ($rows % 200 === 0 && call_user_func($clock) >= $deadline) {', 'if (false) {', 21),
+          'if ($look && call_user_func($clock) >= $deadline) {', 'if (false) {', 22),
     array('resume ignores the last key (rows duplicated across parts)', 'db_backup_lib.php',
-          "if (\$after !== null && \$after !== '') \$sql .=", "if (false) \$sql .=", 12),
+          "if (\$after !== null && \$after !== '') \$sql .=", "if (false) \$sql .=", 13),
     array('keyed read not ordered (resume would skip / repeat rows)', 'db_backup_lib.php',
           "\$sql .= ' ORDER BY ' . \$kq;", '', 8),
     array('retention may delete the newest complete set', 'db_backup_lib.php',

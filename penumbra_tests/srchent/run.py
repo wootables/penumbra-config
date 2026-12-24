@@ -42,6 +42,7 @@
 # another headless Edge runs.
 # =============================================================================
 import argparse, html, json, os, re, shutil, subprocess, sys, tempfile, time
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -119,7 +120,7 @@ def other_headless_edge():
 
 
 def browser_half(mainjs, tilesjs):
-    work = tempfile.mkdtemp(prefix='pnb_srchent_')
+    work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_srchent_'))
     try:
         for f in LIBS:
             shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(work, f))
@@ -157,9 +158,7 @@ def browser_half(mainjs, tilesjs):
         p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         try:
             out, _ = p.communicate(timeout=300)
-        except subprocess.TimeoutExpired:
-            subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
-            raise SystemExit('headless Edge timed out')
+        except subprocess.TimeoutExpired: raise SystemExit('headless Edge timed out')
         d = out.decode('utf-8', 'replace')
         i = d.find('<pre id="out">')
         j = d.find('</pre>', i)
@@ -170,12 +169,7 @@ def browser_half(mainjs, tilesjs):
             raise SystemExit('harness did not finish: ' + txt[:400])
         return json.loads(txt[13:])
     finally:
-        for _ in range(5):
-            try:
-                shutil.rmtree(work)
-                break
-            except OSError:
-                time.sleep(2)
+        pnbserve.end(work)
 
 
 def server_half(search_php):

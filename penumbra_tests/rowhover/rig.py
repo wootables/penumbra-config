@@ -2,6 +2,7 @@
 # nested pivot, the flat table, the grouped view), in headless Edge with a real pointer over CDP. run.py holds the checks.
 import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests'
@@ -55,7 +56,7 @@ def free_port():
 class Stage:
     """a folder the page is served from; main.css's text is swapped with put_css()"""
     def __init__(self, pick, keep=False):
-        self.keep = keep; self.dir = tempfile.mkdtemp(prefix='pnb_rh_')
+        self.keep = keep; self.dir = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_rh_'))
         try: self.fill(pick)
         except BaseException: self.close(); raise
     def fill(self, pick):
@@ -85,17 +86,13 @@ class Stage:
     def put_main(self, text=None): open(os.path.join(self.dir, 'main_hc.js'), 'wb').write(hook(text or self.main).encode('utf-8', 'surrogateescape'))
     def put_css(self, text): open(os.path.join(self.dir, 'main.css'), 'w', encoding='utf-8', newline='').write(text)
     def close(self):
-        if self.keep: print('kept ' + self.dir); return
-        for _ in range(20):
-            shutil.rmtree(self.dir, ignore_errors=True)
-            if not os.path.exists(self.dir): break
-            time.sleep(0.5)
+        pnbserve.end(self.dir, keep=self.keep)
 
 class Browser:
     def __init__(self, root, w=1500, h=1200):
         if not EDGE: raise SystemExit('Edge not found')
         self.dp, self.hp = free_port(), free_port(); self.prof = os.path.join(root, 'p')
-        self.srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(self.hp), '--bind', '127.0.0.1', '--directory', root], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.srv = pnbserve.start(self.hp, root)
         self.edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
                                       '--user-data-dir=' + self.prof, '--window-size=%d,%d' % (w, h), '--remote-debugging-port=%d' % self.dp, '--remote-allow-origins=*', 'about:blank'],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -104,14 +101,7 @@ class Browser:
             except Exception: time.sleep(0.2)
     def jget(self, p, m='GET'):
         return json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d%s' % (self.dp, p), method=m), timeout=15).read().decode())
-    def close(self):
-        try:
-            ws = websocket.create_connection(self.jget('/json/version')['webSocketDebuggerUrl'], timeout=10, suppress_origin=True)
-            ws.send(json.dumps({'id': 1, 'method': 'Browser.close'})); time.sleep(0.5); ws.close()
-        except Exception: pass
-        try: self.edge.wait(10)
-        except Exception: self.edge.kill()
-        self.srv.kill()
+    def close(self): pnbserve.end(self.prof, self.srv)
 
 class Page:
     def __init__(self, b, path):

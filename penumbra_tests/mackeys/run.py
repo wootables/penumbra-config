@@ -23,6 +23,7 @@
 # =============================================================================
 import html, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 except Exception: pass
 
@@ -168,7 +169,7 @@ def tools_json(chrome):
     if len(rows) < 7: raise SystemExit('tools registry: %d rows read from the chrome (want 7)' % len(rows))
     return json.dumps(rows)
 
-stage = tempfile.mkdtemp(prefix='pnb_mk_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_mk_'))
 if not re.search(r'pnb_mk_[^\\/]+$', stage): raise SystemExit('bad stage dir')
 for f in LIBS: shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 for f in CSS: shutil.copyfile(pick('css/' + f), os.path.join(stage, f))
@@ -213,7 +214,7 @@ def write_stage(t, with_help):
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1500,900',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -230,7 +231,7 @@ class Pg:
         s.n = 0
         s.call('Network.enable'); s.call('Network.setCacheDisabled', {'cacheDisabled': True})
         s.call('Emulation.setFocusEmulationEnabled', {'enabled': True})
-        s.call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s' % (hp, path)})
+        pnbserve.open_page(s.call, 'http://127.0.0.1:%d/%s' % (hp, path))
     def call(s, m, p=None):
         s.n += 1; mid = s.n
         s.ws.send(json.dumps({'id': mid, 'method': m, 'params': p or {}}))
@@ -503,9 +504,5 @@ try:
             print('TOTAL pass=%d fail=%d   failed: %s' % (len(res) - len(fails), len(fails), ' '.join(fails)))
             print('RESULT: GREEN' if not fails else 'RESULT: RED'); rc = 1 if fails else 0
 finally:
-    for pr in (edge, srv):
-        try: pr.kill()
-        except Exception: pass
-    time.sleep(0.5)
-    if not keep: shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv, keep=keep)
 sys.exit(rc)

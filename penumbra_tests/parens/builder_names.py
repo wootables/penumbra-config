@@ -13,6 +13,7 @@
 #   --all = target + control + mutants
 # =============================================================================
 import argparse, html, json, os, shutil, subprocess, sys, tempfile, time
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -56,7 +57,7 @@ def content_body(php_text):
 
 
 def run_edge(js_text, content_text):
-    work = tempfile.mkdtemp(prefix='pnb_parensbn_')
+    work = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_parensbn_'))
     try:
         for f in ('jquery-3.7.1.min.js', 'jquery-ui.min.js', 'purify.min.js'):
             shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(work, f))
@@ -77,9 +78,7 @@ def run_edge(js_text, content_text):
         p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         try:
             out, _ = p.communicate(timeout=300)
-        except subprocess.TimeoutExpired:
-            subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
-            raise SystemExit('headless Edge timed out')
+        except subprocess.TimeoutExpired: raise SystemExit('headless Edge timed out')
         d = out.decode('utf-8', 'replace')
         i = d.find('<pre id="out">')
         j = d.find('</pre>', i)
@@ -90,12 +89,7 @@ def run_edge(js_text, content_text):
             return {'fatal': 'harness did not finish: ' + txt[:400]}
         return json.loads(txt[13:])
     finally:
-        for _ in range(5):
-            try:
-                shutil.rmtree(work)
-                break
-            except OSError:
-                time.sleep(2)
+        pnbserve.end(work)
 
 
 def asserts(r):

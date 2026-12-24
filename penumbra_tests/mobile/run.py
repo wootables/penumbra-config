@@ -55,6 +55,7 @@
 # =============================================================================
 import glob, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -156,7 +157,7 @@ def mutate(texts, name):
     return texts
 
 # ---- stage: harness + candidate css, one http server, one Edge ----
-stage = tempfile.mkdtemp(prefix='pnb_mob_')
+stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_mob_'))
 os.makedirs(os.path.join(stage, 'css'))
 for f in PAGES: shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
 # main.css references fonts/images relative to css/; copy what exists beside it.
@@ -171,7 +172,7 @@ def install(texts):
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 hp, dp = free_port(), free_port()
-srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(hp), '--bind', '127.0.0.1', '--directory', stage], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'profile'),
                          '--window-size=1400,900', '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'],
@@ -206,7 +207,7 @@ class Tab(object):
         w, h = size
         self.call('Emulation.setDeviceMetricsOverride', {'width': w, 'height': h, 'deviceScaleFactor': 1, 'mobile': w < 768})
         self.call('Emulation.setEmulatedMedia', {'media': media or ''})
-        self.call('Page.navigate', {'url': 'http://127.0.0.1:%d/%s?b=%d' % (hp, page, int(time.time() * 1000))})
+        pnbserve.open_page(self.call, 'http://127.0.0.1:%d/%s?b=%d' % (hp, page, int(time.time() * 1000)))
         for _ in range(100):
             if self.ev('document.readyState') == 'complete' and self.ev('!!window.__state'): break
             time.sleep(0.05)
@@ -316,9 +317,5 @@ try:
         allok = run('candidate', BASE, [])
     print('RESULT', 'PASS' if allok else 'FAIL')
 finally:
-    for p in (edge, srv):
-        try: p.kill()
-        except Exception: pass
-    time.sleep(0.3)
-    shutil.rmtree(stage, ignore_errors=True)
+    pnbserve.end(stage, srv)
 sys.exit(0 if allok else 1)

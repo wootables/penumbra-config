@@ -18,7 +18,6 @@ import http.cookiejar
 import json
 import os
 import re
-import shutil
 import socket
 import subprocess
 import sys
@@ -31,6 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PHPDIR = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra'
 sys.path.insert(0, os.path.join(PHPDIR, 'penumbra_tests', '_lib'))
 import pnblift  # noqa: E402
+import pnbserve  # noqa: E402
 
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 PASS, FAIL = [], []
@@ -57,7 +57,7 @@ def port():
 class Lab:
     def __init__(self, app):
         self.app, self.procs = app, []
-        self.out = tempfile.mkdtemp(prefix='pnb_noticemail_page_')
+        self.out = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_noticemail_page_'))
         self.mail = os.path.join(self.out, 'mail')
         os.makedirs(self.mail)
         smtp, web = port(), port()
@@ -131,14 +131,7 @@ class Lab:
         return o
 
     def stop(self):
-        for p in self.procs:
-            p.kill()
-            p.wait()
-        for _ in range(20):   # Edge lets go of its profile a moment after it is ended
-            shutil.rmtree(self.out, ignore_errors=True)
-            if not os.path.exists(self.out):
-                break
-            time.sleep(.25)
+        pnbserve.end(self.out, *self.procs)
 
 
 def http_part(lab):
@@ -327,9 +320,7 @@ def edge_part(lab, first=False):
         while time.time() < end and not os.path.exists(out):
             time.sleep(.2)
     finally:
-        subprocess.run(['taskkill', '/F', '/T', '/PID', str(e.pid)], capture_output=True)
-        e.wait()
-        time.sleep(.5)
+        pnbserve.end(prof)
     if not os.path.exists(out):
         ok('the page tests ran to their end', False, 'no answer in 240 s')
         return

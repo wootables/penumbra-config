@@ -46,8 +46,9 @@
 # Needs py -3 + websocket-client and the PHP 8.2 CLI. Stages into %TEMP%;
 # writes nothing to the webroot.
 # =============================================================================
-import argparse, datetime, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+import argparse, datetime, json, os, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -158,12 +159,8 @@ def cut(src, start, end, label, start_alt=None):
     return src[i:j]
 
 # --------------------------------------------------------------------- CDP
-def free(port):
-    s = socket.socket(); r = s.connect_ex(('127.0.0.1', port)); s.close(); return r != 0
-def pick_port(base):
-    for p in range(base, base + 200):
-        if free(p): return p
-    raise RuntimeError('no free port')
+def free_port():   # from the system: suites started together counted up from the same number, and two could take one port
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 
 class Page:
     def __init__(self, ws_url):
@@ -209,10 +206,9 @@ class Page:
 class Browser:
     def __init__(self, root):
         self.root = root
-        self.hp, self.dp = pick_port(8840), pick_port(9380)
-        self.srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(self.hp), '--bind', '127.0.0.1', '--directory', root],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.prof = tempfile.mkdtemp(prefix='pnbedge_cf_', dir=r'C:\Temp' if os.path.isdir(r'C:\Temp') else None)
+        self.hp, self.dp = free_port(), free_port()
+        self.srv = pnbserve.start(self.hp, root)
+        self.prof = os.path.join(root, 'p')
         self.edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
                                       '--disable-sync', '--disable-extensions', '--hide-scrollbars', '--force-device-scale-factor=1',
                                       '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
@@ -236,10 +232,7 @@ class Browser:
         if not self.pg.wait("document.readyState === 'complete' && !!document.getElementById('calTitle')", 20000): raise RuntimeError('page did not load')
         time.sleep(0.2)
     def close(self):
-        for p in (self.edge, self.srv):
-            try: p.kill()
-            except Exception: pass
-        time.sleep(0.5); shutil.rmtree(self.prof, ignore_errors=True)
+        pnbserve.end(self.prof, self.srv)
 
 # --------------------------------------------------------------------- staging
 TODAY = datetime.date.today(); TOMORROW = TODAY + datetime.timedelta(days=1)
@@ -327,7 +320,7 @@ def stage(src_text, mutant):
            "document.querySelector('form.console-shell').addEventListener('submit', function (e) { e.preventDefault(); window.__submitted++; });\n"
            "document.addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-clear]') : null; if (b) { window.__cleared.push(b.dataset.clear); if (window.penumbraClearFilter) window.penumbraClearFilter(b.dataset.clear); } });\n"
            '</script>\n<script>\n' + js + '\n</body></html>\n')
-    run = tempfile.mkdtemp(prefix='pnb_cf_')
+    run = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_cf_'))
     tpl_path = os.path.join(run, 'page.php')
     with open(tpl_path, 'wb') as f: f.write(tpl.encode('utf-8'))
     for scope, name, empty in (('0', 'cal.html', '0'), ('1', 'scope.html', '0'), ('1', 'empty.html', '1')):
@@ -1139,7 +1132,7 @@ def run_build(label, src_text, mutant=None):
         rec('X0', 'harness', False, repr(e))
     finally:
         if br: br.close()
-        shutil.rmtree(run, ignore_errors=True)
+        pnbserve.end(run)
     npass = sum(1 for r in R if r['pass']); nfail = len(R) - npass
     print('== %s ==' % label)
     for r in R: print('%s %-3s %s%s' % ('ok  ' if r['pass'] else 'FAIL', r['id'], r['name'], '' if r['pass'] else '   -> ' + r['detail']))

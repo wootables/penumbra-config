@@ -206,11 +206,12 @@ class OraStandIn {
             $this->t[$m[1]]['fk'][$m[2]] = array('cols' => $list($m[3]), 'parent' => $m[4], 'pcols' => $list($m[5]), 'rule' => isset($m[6]) ? $m[6] : 'NO ACTION');
             return $this->rebuild($m[1]);
         }
-        if (preg_match("/^ALTER TABLE $q MODIFY \\(\"([^\"]+)\" GENERATED (ALWAYS|BY DEFAULT)( ON NULL)? AS IDENTITY( \\(START WITH LIMIT VALUE\\))?\\)$/", $sql, $m)) {
+        if (preg_match("/^ALTER TABLE $q MODIFY \\(\"([^\"]+)\" GENERATED (ALWAYS|BY DEFAULT)( ON NULL)? AS IDENTITY( \\(START WITH (LIMIT VALUE|\\d+)\\))?\\)$/", $sql, $m)) {
             $this->here($m[1]); $id =& $this->t[$m[1]]['id'];
             if (!$id || $id['col'] !== $m[2]) throw new Exception('ORA-30673: column to be modified is not an identity column');
             $id['type'] = $m[3]; $id['onnull'] = ($m[3] === 'ALWAYS' ? $id['onnull'] : !empty($m[4]));
-            if (isset($m[5]) && $m[5] !== '') $id['last'] = 1 + (int)$this->get('SELECT MAX("' . $m[2] . '") FROM "NC_REPORTING"."' . $m[1] . '"');
+            if (isset($m[6]) && ctype_digit($m[6])) $id['last'] = (int)$m[6];                 // (2026-12-23, fsweep)
+            elseif (isset($m[5]) && $m[5] !== '') $id['last'] = 1 + (int)$this->get('SELECT MAX("' . $m[2] . '") FROM "NC_REPORTING"."' . $m[1] . '"');
             return;
         }
         if (preg_match("/^COMMENT ON TABLE $q IS '(.*)'$/s", $sql, $m)) { $this->here($m[1]); $this->t[$m[1]]['comment'] = str_replace("''", "'", $m[2]); return; }
