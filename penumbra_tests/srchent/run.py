@@ -81,7 +81,7 @@ MUTANTS = {
                    r"'/\xED([\xA0-\xBF])([\x80-\xBF])\xED([\xA0-\xBF])([\x80-\xBF])/'", ['R-lone']),
     'lonedrop':   (r"        $out = preg_replace('/\xED[\xA0-\xBF][\x80-\xBF]/', " + '"' + r"\xEF\xBF\xBD" + '"' + ", $out);",
                    r"        $out = preg_replace('/\xED[\xA0-\xBF][\x80-\xBF]/', '', $out);", ['Q-lone', 'R-lone']),
-    'striptags':  (r"        $raw = preg_replace('/<[^>]*>/', '', $raw);", r"        $raw = strip_tags($raw);", ['Q-bigtag', 'Q-comment', 'Q-pct', 'Q-quotedgt', 'R-bigtag', 'R-comment', 'R-nested', 'R-pct', 'R-quotedgt']),
+    'striptags':  (r"        if (!isset($kinds[$key])) $raw = preg_replace('/<[^>]*>/', '', $raw);", r"        if (!isset($kinds[$key])) $raw = strip_tags($raw);", ['Q-bigtag', 'Q-comment', 'Q-pct', 'Q-quotedgt', 'R-bigtag', 'R-comment', 'R-nested', 'R-pct', 'R-quotedgt']),
     'phptrim':    (r"    return _search_js_trim($raw);", r"    return trim($raw);", ['Q-bom', 'Q-ff', 'Q-ideo', 'Q-nbsp160', 'Q-nbspraw', 'Q-nul', 'R-bom', 'R-ff', 'R-hugedec', 'R-ideo', 'R-nbsp160', 'R-nbspraw', 'R-nul']),
     'trimnul':    (r'    $s = trim($s, " \t\n\r\x0B\x0C");', r'    $s = trim($s, " \t\n\r\x0B\x0C\0");', ['Q-nul', 'R-hugedec', 'R-nul']),
     'prefilter':  (r"    if ($s === '' || (ord($s[0]) < 0xC2 && ord(substr($s, -1)) < 0x80)) {",

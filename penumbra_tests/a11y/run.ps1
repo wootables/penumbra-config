@@ -31,6 +31,8 @@ function Invoke-A11yHarness([string]$moduleText, [string]$tag) {
     if (Test-Path $out) { Remove-Item $out -Force }
     # Short profile path: Edge's cache subfolders overflow MAX_PATH under long dirs.
     $prof = Join-Path $env:TEMP ('pnbedge_' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+    New-Item -ItemType Directory -Force -Path $prof | Out-Null
+    & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $prof $PID      # what is left of its browsers goes with this script (_lib\README.md)
     $url = 'file:///' + ($here -replace '\\', '/') + '/harness.html'
     $edgeArgs = @('--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', "--user-data-dir=$prof", '--virtual-time-budget=15000', '--dump-dom', $url)
     $pr = Start-Process -FilePath $edge -PassThru -NoNewWindow -RedirectStandardOutput $out -ArgumentList $edgeArgs

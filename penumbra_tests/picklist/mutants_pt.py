@@ -77,22 +77,23 @@ M = {
     'timeesc': (PF, "            if (_box.kind === 'text' && (e.isComposing || e.keyCode === 229)) { e.stopPropagation(); return; }\n", "", 'textbox', ['TB-ime']),
     'tpaste': (PF, "    $(document).on('paste', '#pnbTextBoxIn', function (e) {", "    $(document).on('pasteX', '#pnbTextBoxIn', function (e) {", 'textbox', ['TB-paste', 'TB-trim']),
     'ttab': (PF, "    $(document).on('keydown', '#pnbDateBox, #pnbTextBox', function (e) {", "    $(document).on('keydown', '#pnbDateBox', function (e) {", 'textbox', ['TB-tab']),
-    'tquote': (PF, r"                    if (isTyped(def)) heldLbl = held ? '\u201C' + cut(shownOf(def, held.v), 80) + '\u201D' : 'not set';   // (2026-12-19) a text (part B: a lookup's label), quoted and cut" + "\n", "",
+    'tquote': (PF, "heldLbl = held ? quoted(def, sp[0], 80) : 'not set'", "heldLbl = held ? sp[0] : 'not set'",
                'textbox', ['TB-conflict']),
-    'tanyway': (PF, "(value ? (isTyped(def) ? 'Use mine anyway' : 'Set ' + esc(want) + ' anyway') : 'Clear it anyway')", "(value ? 'Set ' + esc(want) + ' anyway' : 'Clear it anyway')",
+    'tanyway': (PF, "value ? (isTyped(def) ? 'Use mine anyway' : 'Set ' + esc(want) + ' anyway') : 'Clear it anyway'", "value ? 'Set ' + esc(want) + ' anyway' : 'Clear it anyway'",
                 'textbox', ['TB-conflict']),
     # the heading's bulk set
     'tbulk': (PF, "        if (isTyped(def)) return [{ act: 'bulk-text',", "        if (false) return [{ act: 'bulk-text',", 'textbulk',
               ['TU-sub', 'E-textbulk', 'TU-already', 'TU-box', 'TU-clear', 'TU-confirm', 'TU-escape', 'TU-long', 'TU-post', 'TU-toast', 'TU-undo']),   # no Set...: nothing after it
-    'tbulkq': (PF, r"if (b.bulk) { bulkSet(b.fk, b.bulk, v ? { id: v, label: '\u201C' + cut(v, 60) + '\u201D' } : null); return; }",
-               "if (b.bulk) { bulkSet(b.fk, b.bulk, v ? { id: v, label: v } : null); return; }", 'textbulk', ['TU-confirm', 'TU-toast', 'TU-already', 'TU-escape']),
+    'tbulkq': (PF, r"if (b.bulk) { bulkSet(b.fk, b.bulk, v ? { id: v, label: '\u201C' + cut(v, 60) + '\u201D' } : null, b.back); return; }",
+               "if (b.bulk) { bulkSet(b.fk, b.bulk, v ? { id: v, label: v } : null, b.back); return; }", 'textbulk', ['TU-confirm', 'TU-toast', 'TU-already', 'TU-escape']),
     'tdt': (PF, "var dt = (isDate(def) || isTyped(def)) && !!opt;", "var dt = isDate(def) && !!opt;", 'textbulk', ['TU-already']),
     # the editor
-    'taddcap': (PF, "$('#journalAddTextBtn').prop('disabled', lock || defsOf('text').length >= MAX_FIELDS);", "$('#journalAddTextBtn').prop('disabled', lock);",
+    'taddcap': (PF, "['Text', 'text', 'text columns']", "['Text', 'txt', 'text columns']",   # (2026-12-24, jopts) one loop for the four buttons: this one counts nothing
+               
                 'textsetup', ['TS-cap-btn']),
     'tclone': (PF, "        if (isText(f)) return { key: f.key, type: 'text', label: f.label, oldLabels: (f.oldLabels || []).slice() };   // (2026-12-19) never a pick list\n", "",
                'textsetup', ['TS-rename', 'TS-save', 'TS-caps', 'TS-kept', 'TS-remove', 'TS-cap-btn', 'E-textsetup']),
-    'trender': (PF, "            if (isText(d[i])) { html += textDefHtml(d[i]); continue; }   // (2026-12-19) a text column\n", "",
+    'trender': (PF, "pick = !isDate(f) && !isText(f) && !isLookup(f), more", "pick = !isDate(f) && !isLookup(f), more",   # (2026-12-24, jopts) one function draws the four kinds: this one is taken for a pick list
                 'textsetup', ['TS-render', 'TS-add', 'TS-rename', 'TS-save', 'TS-caps', 'TS-kept', 'TS-remove', 'TS-cap-btn', 'E-textsetup']),
     # css
     'tempty': (PC, "    content: 'Add text'; padding: 0;", "    padding: 0;", 'text', ['TX-cells']),

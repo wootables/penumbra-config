@@ -47,8 +47,9 @@ $phpArgs = @('-n', '-d', 'extension_dir=//oitras.oit.ncsu.edu/d$/Utilities/PHP_p
 $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if (-not (Test-Path $edge)) { $edge = 'C:\Program Files\Microsoft\Edge\Application\msedge.exe' }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-$work = Join-Path $env:TEMP ('tplparity_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$work = Join-Path $env:TEMP ('pnb_tplparity_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
+if (-not $KeepArtifacts) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $work $PID }      # what is left of its browsers goes with this script (_lib\README.md)
 
 function Pick($rel) { $a = Join-Path $App $rel; if (Test-Path -LiteralPath $a) { return $a }; return (Join-Path $Live $rel) }
 function Fwd($p) { return $p.Replace([char]92, [char]47) }

@@ -16,8 +16,15 @@
 #            (_cf_compute_group_agg_raw reads the cell's text, compute_group_agg_summary escapes a winning value)
 #   X-link*  the workbook's footer reads every type as the email's does (generate_xlsx_string, the footer block)
 #   (its custom ORDER checks are nestsort's: R-amp*, J-customTyped, A-*)
+# (2026-12-23, grpbands) test_grpbands.php: a group BAND over a split level, a group of LINKS, and a link column of MONEY:
+#   B-*      an ancestor band counts and sums each row once, as the page's band counts it, when a split level below files
+#            a row under each of its pieces: the email's bands (penumbra_group_ancestor_index with the result's row ids,
+#            handed in by every generate_report_html call) and the count / summary group sort (penumbra_group_tree)
+#   L-link*  grouped by a link column, a group is the link's TEXT (penumbra_group_level_spec): the email's bands, the PDF's
+#            headings (three sites), the workbook's sheets and bands, the card email's sections, a custom order
+#   X-cur*   the workbook's footer finds a link column of money as the email's does (generate_xlsx_string, the footer block)
 #
-#   test_sumdec.php and test_sumdec2.php over a MIRROR of the candidate runner (pivotparity/extract_mirror.php: its
+#   test_sumdec.php, test_sumdec2.php and test_grpbands.php over a MIRROR of the candidate runner (pivotparity/extract_mirror.php: its
 #   functions only - the runner is NEVER required: Oracle, mail), the candidate PDF plugin with live's TCPDF behind it.
 #
 #   py -3 run.py [--stage DIR]       each file from DIR when it is there, else the live webroot's
@@ -49,7 +56,14 @@ NEW |= {'L-pdfMainPlain', 'L-pdfMainSplit', 'L-pdfRecipientPlain', 'L-pdfRecipie
 SPLIT = ['L-pdfMainSplit', 'L-pdfRecipientSplit', 'L-pdfFilteredSplit', 'L-pdfPrinted', 'L-mailSplit', 'L-mailSplitLeaf',
          'L-mailSplitAncestor', 'L-xlsxBand', 'L-xlsxSheet', 'L-cards']
 NEW = set()   # (sumdec2 is LIVE since 80781cb: the control expects every check green; the set above names what it brought)
+# (2026-12-23, grpbands) red on the build before it
+BANDS = ['B-mailCount', 'B-mailSum']
+SORTS = ['B-sortCount', 'B-sortSummary']
+LINKS = ['L-linkKeys', 'L-linkMail', 'L-linkPdf', 'L-linkSheets', 'L-linkBands', 'L-linkCards', 'L-linkOrder']
+NEW |= set(BANDS + SORTS + LINKS) | {'B-mailCalls', 'X-curDefault'}
+NEW = set()   # (grpbands is LIVE since ed7db79: the control expects every check green; the sets above name what it brought)
 XLINK = ['X-linkUnique', 'X-linkSum', 'X-linkMin', 'X-linkMax']
+XCUR = ['X-curDefault', 'X-curSum']   # (2026-12-23, grpbands) a money link column's footer reads the text too
 FOOT = ['F-mailMode', 'F-mailAntimode', 'F-mailLiteral', 'F-pdfMode', 'F-pdfAntimode', 'F-pdfLiteral', 'X-mode', 'X-antimode', 'X-literal']
 # name: ([(file key, old, new)], the checks it must turn red). 'run' is CRLF: its \n become \r\n.
 MUTANTS = {
@@ -62,20 +76,20 @@ MUTANTS = {
     # the workbook's Mode / Antimode over the raw cells again ((2026-12-21, sumdec2) every type reads the text: re-anchored,
     # and the link columns' Distinct / Sum / Min / Max go red with it)
     'm-xlsxtext': ([('run', "            $_sumVals = $_colText[$h];\n", "            $_sumVals = $_colValues[$h];\n")],
-                   ['X-mode', 'X-antimode', 'X-literal', 'X-link'] + XLINK),
+                   ['X-mode', 'X-antimode', 'X-literal', 'X-link'] + XLINK + XCUR),
     # (2026-12-21, sumdec2) ...the other types over the raw cells again, Mode / Antimode kept
     'm2-xlsxall': ([('run', "            $_sumVals = $_colText[$h];\n",
-                     "            $_sumVals = ($type === 'mode' || $type === 'antimode') ? $_colText[$h] : $_colValues[$h];\n")], XLINK),
-    # the PDF's group label decoded twice again, at each of its three sites
+                     "            $_sumVals = ($type === 'mode' || $type === 'antimode') ? $_colText[$h] : $_colValues[$h];\n")], XLINK + XCUR),
+    # the PDF's group label decoded twice again, at each of its three sites ((2026-12-23, grpbands) + a link's text: L-linkPdf)
     'm2-pdfmain': ([('run', "$_gLabel = $_gDisplay . \" \" . count($_gRows);",
                      "$_gLabel = html_entity_decode($_gDisplay, ENT_QUOTES, 'UTF-8') . \" \" . count($_gRows);")],
-                   ['L-pdfMainPlain', 'L-pdfMainSplit', 'L-pdfPrinted']),
+                   ['L-pdfMainPlain', 'L-pdfMainSplit', 'L-pdfPrinted', 'L-linkPdf']),
     'm2-pdfrcpt': ([('run', "$_prGLabel = $_prGDisplay . \" \" . count($_prGRows);",
                      "$_prGLabel = html_entity_decode($_prGDisplay, ENT_QUOTES, 'UTF-8') . \" \" . count($_prGRows);")],
-                   ['L-pdfRecipientPlain', 'L-pdfRecipientSplit']),
+                   ['L-pdfRecipientPlain', 'L-pdfRecipientSplit', 'L-linkPdf']),
     'm2-pdffilt': ([('run', "$_prfGLabel = $_prfGDisplay . \" \" . count($_prfGRows);",
                      "$_prfGLabel = html_entity_decode($_prfGDisplay, ENT_QUOTES, 'UTF-8') . \" \" . count($_prfGRows);")],
-                   ['L-pdfFilteredPlain', 'L-pdfFilteredSplit']),
+                   ['L-pdfFilteredPlain', 'L-pdfFilteredSplit', 'L-linkPdf']),
     # a split level's key left as its pieces read (decoded) again: every reader then decodes it a second time
     'm2-splitkey': ([('run', "        if (!empty($lv['enc'])) $label = htmlspecialchars((string)$label, ENT_QUOTES, 'UTF-8');\n", "")], SPLIT),
     'm2-specenc': ([('run', "'multi' => ($delim !== null || $end !== null), 'enc' => ($delim !== null));", "'multi' => ($delim !== null || $end !== null), 'enc' => false);")], SPLIT),
@@ -93,6 +107,24 @@ MUTANTS = {
                         "$aggText = html_entity_decode(html_entity_decode((string)$group['agg'], ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');")],
                       ['G-pdfAggLiteral', 'G-pdf']),
     'm-pdfaggelse': ([('pdf', "$pdf->Cell(0, 7, $aggText, 0, 1, 'R');", "$pdf->Cell(0, 7, $group['agg'], 0, 1, 'R');")], ['G-pdfAggPlain']),
+    # (2026-12-23, grpbands) an ancestor band holds each listing of a row again: its ids ignored / not asked for
+    'm3-ancids': ([('run', "        $rids = ($ids !== null && isset($ids[$path]) && count($ids[$path]) === count($rows)) ? array_values($ids[$path]) : null;\n",
+                    "        $rids = null;\n")], BANDS),
+    'm3-anccall': ([('run', "$_grpAnc = penumbra_group_ancestor_index($data, penumbra_grouped_row_ids(array('data' => $data, '_groupRowIds' => $groupRowIds)));",
+                     "$_grpAnc = penumbra_group_ancestor_index($data);")], BANDS),
+    # ...a call that renders the email's table hands it no ids / the ids of another result than its map's
+    'm3-callmain': ([('run', "null, $emailCompareNoteHtml, (isset($apiResult['_groupRowIds']) ? $apiResult['_groupRowIds'] : null));",
+                      "null, $emailCompareNoteHtml);")], ['B-mailCalls']),
+    'm3-callsrc': ([('run', "$prSubtitleHtml, $emailHeaderExtraLinks, null, $emailCompareNoteHtml, (isset($perRecipResult['_groupRowIds']) ? $perRecipResult['_groupRowIds'] : null));",
+                     "$prSubtitleHtml, $emailHeaderExtraLinks, null, $emailCompareNoteHtml, (isset($apiResult['_groupRowIds']) ? $apiResult['_groupRowIds'] : null));")], ['B-mailCalls']),
+    # ...the group sort ranks an ancestor by each listing again
+    'm3-tree': ([('run', "                if ($d < $last && is_array($r) && isset($r[PENUMBRA_GROUP_ROWID])) {\n", "                if (false) {\n")], SORTS),
+    # a link column's group is its markup again / its text decoded and not held encoded (each reader decodes it again)
+    'm3-linkkey': ([('run', "            return htmlspecialchars(pivot_clean_field_value($val), ENT_QUOTES, 'UTF-8');\n", "            return $val;\n")], LINKS),
+    'm3-linkenc': ([('run', "            return htmlspecialchars(pivot_clean_field_value($val), ENT_QUOTES, 'UTF-8');\n", "            return pivot_clean_field_value($val);\n")],
+                   ['L-linkKeys', 'L-linkMail', 'L-linkPdf', 'L-linkSheets', 'L-linkBands', 'L-linkCards', 'L-linkOrder']),
+    # the workbook's footer finds money in a link column's markup no more
+    'm3-xlcur': ([('run', "                    $colStats[$h]['isCurrency'] = true;\n", "                    $colStats[$h]['isCurrency'] = false;\n")], ['X-curDefault']),
 }
 
 args = sys.argv[1:]
@@ -147,6 +179,15 @@ def run_test(paths):
             m = re.match(r'\s+(PASS|FAIL)\s+(\S+)\s*(.*)', line)
             if m: res.append((m.group(2), m.group(1) == 'PASS', m.group(3)))
         if len(res) == n0: res.append(('F-run2', False, ((out2.stdout or '') + (out2.stderr or ''))[-600:]))
+        # (2026-12-23, grpbands) the third file: a band over a split level, a group of links, a link column of money
+        out3 = subprocess.run([PHP, '-n', '-d', 'memory_limit=1024M', '-d', 'extension_dir=' + EXT, '-d', 'extension=mbstring', '-d', 'extension=curl',
+                               os.path.join(HERE, 'test_grpbands.php'), fs(mir), fs(paths['run']), fs(paths['pdf']), fs(TCPDF), fs(THM), fs(SRCH), fs(CALC), fs(paths['cards'])],
+                              capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600, cwd=d)
+        n1 = len(res)
+        for line in (out3.stdout or '').splitlines():
+            m = re.match(r'\s+(PASS|FAIL)\s+(\S+)\s*(.*)', line)
+            if m: res.append((m.group(2), m.group(1) == 'PASS', m.group(3)))
+        if len(res) == n1: res.append(('F-run3', False, ((out3.stdout or '') + (out3.stderr or ''))[-600:]))
         return res
     finally:
         shutil.rmtree(d, ignore_errors=True)

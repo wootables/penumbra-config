@@ -55,6 +55,7 @@ CFG = {
     'cdpack': {'title': 'V_NAME', 'sub': ['V_ID'], 'big': 'H_AMT', 'pill': 'V_STATUS', 'fields': ['V_DATE', 'H_TEXT']},   # (cdpack) packed at every size x density
     'gboard': {}, 'cboard': {'pill': 'H_GROUP'}, 'cboardload': {},   # (round S) the board
     'gboardvl': {}, 'cboardrx': {},   # (bdlay) gboard's link; a viewer the report keeps from grouping
+    'gboardagg': {},   # (bandrest) lanes with a group summary
     'gboardfew': {}, 'gboardbig': {}, 'gbandbig': {},   # (bdlay2) three lanes that fit; 2,500 rows in six lanes
     'cfieldsB': {'title': 'V_NAME', 'fields': ['V_ID', 'V_DATE']},   # (round R) the viewer's kept labels-off setup seeded over it
     'cfields': {'title': 'V_NAME', 'fields': ['V_ID', 'V_AMOUNT', 'V_DATE', 'V_LINK', 'V_STATUS', 'H_CODE', 'H_NUM', 'H_DATE', 'H_MONEY', 'H_AMT']},   # (round R) ten fields
@@ -250,6 +251,7 @@ def build(index_src):
         '    if (S === "gboard") st.groupLayout = "board";   // (bdlay) a report saved grouped as a Board\n'
         '    if (S === "gboardbig") st.groupLayout = "board";   // (bdlay2) 2,500 rows in six lanes\n'
         '    if (S === "gboardfew") { st.groupBy = "V_STATUS"; st.groupLayout = "board"; }   // (bdlay2) three lanes: every one fits\n'
+        '    if (S === "gboardagg") { st.groupBy = "V_STATUS"; st.groupLayout = "board"; st.groupAgg = { column: "H_AMT", type: "sum" }; }   // (bandrest) three lanes with a sum\n'
         '    if (S === "gdens") st.groupLayout = "board";   // (cdens) the board at each density\n'
         '    if (S === "pvlA" || S === "pvlB") { st.pivot.rows = ["V_ID"]; st.pivot.cols = ["H_GROUP", "V_STATUS"]; }   // (linkpos) a pivot tall and wide enough to scroll\n'
         '    if (S === "pvcfg" || S === "pvcfgB" || S === "pvsave" || S === "ptpar") { st.pivot.agg = ["sum", "count", "avg"]; st.pivot.aggLabels = ["Amt", "N", "Mean"]; st.pivot.aggColOverrides = ["H_AMT", "H_AMT", "H_AMT"]; }   // (pvcfg) three measures\n'

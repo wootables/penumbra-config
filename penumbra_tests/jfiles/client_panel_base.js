@@ -96,7 +96,9 @@ $.ajax = function (o) {
         else if (r.status) { xhr = { status: r.status, statusText: 'error', responseJSON: r.json, responseText: r.text !== undefined ? r.text : JSON.stringify(r.json || {}), getResponseHeader: function (h) { return (r.hdr && r.hdr[h]) || null; } }; d.reject(xhr, 'error', ''); $(document).trigger('ajaxError', [xhr, { url: o.url }]); }
         else d.resolve(r.ok);
     };
-    if (lat < 0) fire(); else setTimeout(fire, lat);
+    var go = function () { try { fire(); } finally { WAY--; } };
+    WAY++;
+    if (lat < 0) go(); else setTimeout(go, lat);
     var p = d.promise(); p.abort = function () { };
     return p;
 };
@@ -151,3 +153,30 @@ function focusOn() { var a = document.activeElement; return a ? a.tagName + (a.i
 // main.js's own close handler
 $(document).on('click', '.help-lightbox', function (e) { if ($(e.target).hasClass('close-lightbox')) { $(this).fadeOut(); } });
 jQuery.fx.off = true;   // no frames tick under virtual time: a fadeOut never ends
+// ---- the checks of client_panel_tests.js and client_rows_tests.js: what they share
+var RES = [], NP = 0, NF = 0;
+function ok(id, cond, detail) { if (cond) NP++; else NF++; RES.push((cond ? 'PASS ' : 'FAIL ') + id + (detail !== undefined ? '  ' + String(typeof detail === 'string' ? detail : JSON.stringify(detail)).replace(/\s+/g, ' ').slice(0, 300) : '')); }
+var WAY = 0;   // requests on their way
+function idle() { return until(function () { return !WAY; }).then(function () { return wait(30); }).then(function () { return WAY ? idle() : 0; }); }   // every answer is there, and drawn
+function until(fn, ms) { var t = 0; return new Promise(function (res) { (function go() { if (fn()) res(true); else if ((t += 10) > (ms || 5000)) res(false); else setTimeout(go, 10); })(); }); }
+function sent(a) { return acts(a).length; }
+function del(note) { return { note: note, row: { file_id: +note.ATTACH_FILE_ID, name: note.ATTACH_NAME, size: +note.ATTACH_SIZE, sha256: note.ATTACH_SHA256, can_download: true, can_restore: true, deleted_by: 'me', deleted_at: '2026-12-22 08:00:00', kept_until: '2027-01-21', uploaded_by: 'me' } }; }
+function user(who) { S.admin = who === 'admin'; S.editor = who !== 'reader'; penumbra_vars.isGlobalAdmin = S.admin; penumbra_vars.canEditReport = S.editor; }
+// a new start: n files (ids 1.., file ids 101..), k deleted ones (file ids 9..), the panel closed and opened again on the Files tab
+async function fresh(n, k, real) {
+    S.fail = null; S.fetch = null; S.lat = 5; S.held = {}; S.hold = null; S.zip = null; S.zipLat = 0; S.types = []; S.notes = []; S.deleted = [];
+    for (var i = 1; i <= n; i++) S.notes.push(await mkFile('Doc ' + i + '.pdf', 1000, { ID: i, fid: 100 + i, CREATED_AT: '2026-12-1' + (i % 10) + ' 10:00:00', NOTE_TEXT: 'n' + i }, !!real));
+    for (i = 0; i < (k || 0); i++) S.deleted.push(del(await mkFile('Old ' + i + '.pdf', 900, { ID: 50 + i, fid: 9 + i, NOTE_TEXT: 'x' }, false)));
+    await closePanel(); await openPanel(); await files(); await wait(60);
+    $('#jfZipLine .jf-zip-drop').trigger('click'); $('#journalFilesBody .jf-sel-clear').trigger('click');   // the parts left of the zip before, and what was picked for it
+    T.toasts = []; T.saves = []; T.fetches = []; T.confirms = [];
+}
+function press(el) { if (!el) return; el.focus(); HTMLElement.prototype.click.call(el); }
+// (2026-12-24, frows) one of the tab's views; what a file's menu holds, picked in it (id: a note's, or 'f' and a file's)
+function view(v) { press($('#jfView-' + v)[0]); }
+function row(id) { return /^f/.test(id) ? $('#jfDelWrap .jf-item[data-file-id="' + String(id).slice(1) + '"]') : item(id); }
+function menu(id, sel) { press(row(id).find('.jf-more-btn')[0]); press(row(id).find('.jf-menu:visible ' + sel)[0]); }
+function zipBtn() { return btn('#jfZipBtn') + ' | ' + ($('#jfZipBtn').attr('title') || ''); }
+function at() { var a = document.activeElement; if (!a || a === document.body) return 'nowhere'; var it = $(a).closest('.jf-item'); return (a.id || a.className.replace(/journal-\S+ ?/g, '')) + (it.length ? ' of ' + (it.attr('data-note-id') || 'f' + it.attr('data-file-id')) : ''); }
+function noteIds() { return $('#journalNotesList .journal-note').map(function () { return $(this).attr('data-note-id'); }).get().sort().join(','); }
+function btn(sel) { var $b = $(sel).first(); return $b.length ? $b.text() + ($b.prop('disabled') ? ' (off)' : '') : 'none'; }

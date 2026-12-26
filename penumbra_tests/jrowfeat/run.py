@@ -9,8 +9,9 @@
 # a header sort replaced the tbody under the observer for good. The fix paints
 # the flat table whenever the features are on (hidden or not), paints every leaf
 # table of the grouped view too, re-watches a replaced tbody, keeps every copy of
-# a row's box in step, and the View Options setup panel now numbers its two
-# steps, says why step 2 is locked and confirms each add / name / remove.
+# a row's box in step, and the View Options setup panel names its parts (Row
+# key, Columns, Row notes), says what the columns wait for and confirms each
+# add / name / remove.
 #
 # Each scenario boots the REAL main.js through the real run path (stubbed
 # query.php + manage_journal.php) on a 36-row fixture shaped like eirbprotsum

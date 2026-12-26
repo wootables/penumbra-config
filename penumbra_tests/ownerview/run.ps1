@@ -92,7 +92,7 @@ $C = "`r`n"
 # && lines that follow it (the same terms; the peek mutants edit them as before).
 $mPeek = '                && !!penumbra_vars.isAdmin' + $C + '                && !!penumbra_vars.journalAccess' + $C + '                && !isNoAdmView' + $C + '                && !!window._penumbraJournalHidden'
 $mFb   = 'return !!pVars().isAdmin && !!pVars().journalAccess && !pVars().noadm && !!window._penumbraJournalHidden && !!reportId();'
-$mMail = ' Anyone else you @mention still gets the note by email, but cannot open the journal until it is switched on.'
+$mMail = ' Anyone else you @mention is not emailed, and cannot open the journal until it is switched on.'
 $mutantDefs = [ordered]@{
   'promoteroles' = @{ t = 'idx';  red = @('P1', 'P4', 'P5', 'P7'); edits = @(,@('if ($pnbEditorRolesOn && !$canEditLoadedReport && penumbraIsReportOwner($owner_id, $currentUserKey)) {', 'if (!$canEditLoadedReport && penumbraIsReportOwner($owner_id, $currentUserKey)) {')) }
   'grantroles'   = @{ t = 'idx';  red = @('P1', 'P4'); edits = @(,@('$canEditLoadedReport = $isAdmin || ($pnbEditorRolesOn && $loadedShortId', '$canEditLoadedReport = $isAdmin || ($loadedShortId')) }

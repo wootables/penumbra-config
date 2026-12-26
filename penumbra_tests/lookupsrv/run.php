@@ -8,7 +8,10 @@
 //   C-*  penumbraValueLookupTableAllowed() given a saved column's lookup (jfield): confirmed on the report for this caller
 //   D-*  db_connection.php penumbraSavedSqlLookupBlocked() / ...Message() / ...Log(): the save rule's decision
 //   E-*  get_autofill_values.php's jfield path: the SHIPPED endpoint, run with a fake database, a child process each
-//        (E-db-fail, 2026-12-20, sweepfix SL4: a database failure reading the report answers 500, not the 404)
+//        (E-db-fail, 2026-12-20, sweepfix SL4: a database failure reading the report answers 500, not the 404; 2026-12-23,
+//        ntsweep: E-db-fail-exec, a statement the database refuses, through db_connection.php's own readClobViaOci8() over
+//        faked oci_* calls, and E-db-fail-confirm, the confirmation's own read; E-cond-or, a source's condition is one
+//        condition beside the typed text; E-cond-chars, any character inside its quotes, as every literal is bound)
 //   N-*  get_autofill_values.php without jfield: a prompt's own type-ahead answers as before
 //   F-*  save_server_state.php and restore_server_report.php ask the rule where the SQL rule is asked (source pins;
 //        suite restore runs the restore paths)
@@ -80,14 +83,23 @@ $MUTANTS = array(
     // get_autofill_values.php: the jfield path
     'ep-early'         => array('get_autofill_values.php', "    if (is_array(\$pnbJf) && !penumbraValueLookupTableAllowed(\$pnbJf['table'], \$isAdmin, \$userGrants, \$currentUserKey, \$user_ouc,",
                                 "    if (false && !penumbraValueLookupTableAllowed(\$pnbJf['table'], \$isAdmin, \$userGrants, \$currentUserKey, \$user_ouc,",
-                                array('E-stranger', 'E-stranger-hostile', 'E-meta-stranger', 'E-meta-name-stranger', 'E-locked', 'E-reads')),   // and one read fewer
+                                array('E-stranger', 'E-stranger-hostile', 'E-meta-stranger', 'E-meta-name-stranger', 'E-locked', 'E-reads', 'E-db-fail-confirm')),   // and one read fewer
     'ep-table'         => array('get_autofill_values.php', "    \$_GET['table'] = \$pnbJf['table'];\n", "",   // the request's own table: none (a 400) or a hostile one (the 404)
                                 array('E-admin', 'E-cond-bound', 'E-fourth', 'E-granted', 'E-hostile-cond', 'E-meta', 'E-meta-name', 'E-ok', 'E-owner', 'E-params',
-                                      'E-strings', 'E-system', 'E-viewer-hostile')),
+                                      'E-strings', 'E-system', 'E-viewer-hostile', 'E-cond-or', 'E-cond-chars')),
     'ep-mode'          => array('get_autofill_values.php', "    unset(\$_GET['mode']);\n", "", array('E-params')),
     // (2026-12-20, sweepfix) SL4: a failed read answers 500; SL1: the parse trims as the page's String.trim
-    'ep-dbfail'        => array('get_autofill_values.php', "            error_log('Lookup column read failed: ' . \$e->getMessage());\n            http_response_code(500);\n            echo json_encode(['error' => 'A database error occurred.']);\n            exit;\n",
-                                "            error_log('Lookup column read failed: ' . \$e->getMessage());\n", array('E-db-fail')),
+    'ep-dbfail'        => array('get_autofill_values.php', "        error_log('Lookup column read failed: ' . \$e->getMessage());\n        http_response_code(500);\n        echo json_encode(['error' => 'A database error occurred.']);\n        exit;\n",
+                                "        error_log('Lookup column read failed: ' . \$e->getMessage());\n        \$pnbJf = null;\n", array('E-db-fail', 'E-db-fail-exec', 'E-db-fail-read', 'E-db-fail-confirm')),
+    // (2026-12-23, ntsweep)
+    'ep-loud'          => array('get_autofill_values.php', "'TRIM(SHORT_ID)', \$pnbJfSid, true);", "'TRIM(SHORT_ID)', \$pnbJfSid);", array('E-db-fail-exec', 'E-db-fail-read')),
+    'db-loud-exec'     => array('db_connection.php', "    if (!\$ran && \$failLoud) {\n", "    if (false) {\n", array('E-db-fail-exec')),
+    'db-loud-read'     => array('db_connection.php', "    if (\$failLoud && \$data === false) throw", "    if (false) throw", array('E-db-fail-read')),
+    'cond-parens'      => array('get_autofill_values.php', array("\$whereClauses[] = '(' . preg_replace_callback(", "            }, \$condition) . ')';"),
+                                array("\$whereClauses[] = preg_replace_callback(", "            }, \$condition);"), array('E-cond-bound', 'E-cond-or', 'E-cond-chars')),
+    'cond-bare'        => array('get_autofill_values.php', "\$pnbCondBare = preg_replace(\"/'((?:''|[^'])*)'/\", \"''\", \$condition);", "\$pnbCondBare = \$condition;", array('E-cond-chars')),
+    'cond-nbsp'        => array('get_autofill_values.php', "        \$condition = str_replace(\"\\u{00A0}\", ' ', \$condition);\n", "", array('E-cond-chars')),
+    'cond-nolist'      => array('get_autofill_values.php', "        if (is_string(\$pnbCondBare) && preg_match(", "        if (true || preg_match(", array('E-cond-outside')),
     'af-trim'          => array('report_auth.php', "            \$r = preg_replace('/^[\\s\\x{FEFF}]+|[\\s\\x{FEFF}]+\$/u', '', \$s);\n", "            \$r = \$s;\n",
                                 array('A-parse', 'G-reader', 'G-extract', 'D-hidden-sql', 'C-hidden')),   // (lookfix) the shared reader trims through the parse
     'ep-404'           => array('get_autofill_values.php', "    if (!is_array(\$pnbJf)) {\n        http_response_code(404);", "    if (!is_array(\$pnbJf)) {\n        http_response_code(403);",
@@ -97,7 +109,7 @@ $MUTANTS = array(
     'ep-gate'          => array('get_autofill_values.php', "if (\$pnbJfield === null && !penumbraValueLookupTableAllowed(", "if (!penumbraValueLookupTableAllowed(",
                                 // the plain check on a saved lookup: a source that is no prompt of the report is the caller's own grant's
                                 // to allow, so a viewer, the owner, a report grant are refused; an admin's and the refusals are as before
-                                array('E-cond-bound', 'E-fourth', 'E-granted', 'E-hostile-cond', 'E-ok', 'E-owner', 'E-params', 'E-reads', 'E-strings', 'E-system')),
+                                array('E-cond-bound', 'E-fourth', 'E-granted', 'E-hostile-cond', 'E-ok', 'E-owner', 'E-params', 'E-reads', 'E-strings', 'E-system', 'E-cond-or', 'E-cond-chars', 'E-cond-outside')),
     // db_connection.php: the save rule
     'ss-unchanged'     => array('db_connection.php', "if (\$src === '' || strlen(\$src) > 1000 || isset(\$had[\$src])) continue;", "if (\$src === '' || strlen(\$src) > 1000) continue;",
                                 array('D-unchanged', 'D-trim', 'D-moved-key')),
@@ -178,9 +190,23 @@ function penumbraReportTagsOf($sid) { return array(); }
 function penumbraApiAccessPair() { return null; }
 function penumbraApiStateNeedsUnlock($st) { return true; }   // a password-protected report: never unlocked in these runs
 function penumbraApiAccessGranted($sid, $st, $user) { return false; }
-function readClobViaOci8($table, $col, $whereCol, $val) {
+// (2026-12-23, ntsweep) the oci_* calls db_connection.php's own readClobViaOci8() makes, over $FX['oci']: 'refused' a statement the
+// database refuses (oci_execute says false), 'unread' a CLOB that cannot be read
+if (!defined('OCI_NO_AUTO_COMMIT')) define('OCI_NO_AUTO_COMMIT', 0);
+class FakeLob { function size() { return 9; } function read($n) { return false; } function free() { } }
+if (!function_exists('oci_parse')) {
+    function oci_parse($c, $sql) { return (object)array('sql' => $sql); }
+    function oci_bind_by_name($s, $n, &$v) { return true; }
+    function oci_execute($s, $m = 0) { global $FX; return $FX['oci'] !== 'refused'; }
+    function oci_error($s = null) { return array('message' => 'ORA-00942: table or view does not exist'); }
+    function oci_fetch_assoc($s) { global $FX; return $FX['oci'] === 'unread' ? array('STATE_DATA' => new FakeLob()) : false; }
+    function oci_free_statement($s) { return true; }
+}
+function getOci8Connection() { return new stdClass(); }
+function readClobViaOci8($table, $col, $whereCol, $val, $failLoud = false) {
     global $H, $FX;
     $H['clob'][] = $table . '.' . $col . ':' . $val;
+    if (!empty($FX['oci'])) return pnbReal_readClobViaOci8($table, $col, $whereCol, $val, $failLoud);
     if (!empty($FX['clobFail'])) throw new Exception('ORA-03113: end-of-file on communication channel');   // (sweepfix SL4)
     if ($table !== 'PENUMBRA_REPORTS' || $col !== 'STATE_DATA' || !isset($FX['states'][$val])) return null;
     return is_string($FX['states'][$val]) ? $FX['states'][$val] : json_encode($FX['states'][$val]);
@@ -208,12 +234,18 @@ class FakeStmt {
 }
 class FakePdo { function prepare($sql) { global $H; $H['sql'][] = $sql; return new FakeStmt($sql); } }
 $FX_PDO = new FakePdo();
-function getConnectionForTable($t) { global $FX, $FX_PDO; return empty($FX['noconn']) ? $FX_PDO : null; }
+function getConnectionForTable($t) {
+    global $FX, $FX_PDO;
+    if (!empty($FX['dualFail']) && $t === 'DUAL') throw new Exception('ORA-12541: TNS:no listener');   // (ntsweep) the confirmation's read
+    return empty($FX['noconn']) ? $FX_PDO : null;
+}
 
 function build_work($app, $work) {
     global $DBFN;
     $lift = pnb_lift($app . '/db_connection.php', $DBFN);
     $code = "<?php\n" . $lift['code'];
+    $real = pnb_lift($app . '/db_connection.php', array('readClobViaOci8'));   // (ntsweep) the page's own, beside the fake one
+    $code .= str_replace('function readClobViaOci8(', 'function pnbReal_readClobViaOci8(', $real['code']);
     if (preg_match('/define\(\s*\'PENUMBRA_SAVED_SQL_MODE\'\s*,\s*\'(\w+)\'\s*\)/', (string)file_get_contents($app . '/db_connection.php'), $m)) {
         $code .= "if (!defined('PENUMBRA_SAVED_SQL_MODE')) define('PENUMBRA_SAVED_SQL_MODE', '" . $m[1] . "');\n";
     }
@@ -329,10 +361,16 @@ function endpoint_scenarios() {
         'signedout'         => array_merge($base, array('user' => '')),
         'strings'           => $one('PEOPLE.NAME', array('rows' => array(array('Smith, Jane'), array('Doe, Pat')))),
         'cond-bound'        => $one("PEOPLE.NAME:UNITY_ID|STATUS = 'A'"),
+        'cond-or'           => $one("PEOPLE.NAME:UNITY_ID|STATUS = 'A' OR STATUS = 'B'"),   // (2026-12-23, ntsweep)
+        'cond-chars'        => $one("PEOPLE.NAME:UNITY_ID|GRP = 'Arts & Sciences / Caf\u{00E9}'\u{00A0}AND STATUS = 'A;B'"),
+        'cond-outside'      => $one("PEOPLE.NAME:UNITY_ID|GRP & 1 = 'x'"),
         'key-shape'         => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'Reviewer', 'term' => 'smi'))),
         'jfield-array'      => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => array('reviewer'), 'term' => 'smi'))),
         'jfield-empty'      => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => '', 'term' => 'smi'))),
         'db-fail'           => array_merge($base, array('clobFail' => true)),   // (2026-12-20, sweepfix SL4) the database failed
+        'db-fail-exec'      => array_merge($base, array('oci' => 'refused')),   // (2026-12-23, ntsweep) ...without an exception of its own
+        'db-fail-read'      => array_merge($base, array('oci' => 'unread')),
+        'db-fail-confirm'   => array_merge($base, array('dualFail' => true)),
         // without jfield: a prompt's own type-ahead, as before
         'n-prompt'          => array_merge($base, array('get' => array('short_id' => 'lkrep', 'table' => 'FACULTY', 'column' => "CONCAT(LNAME, ', ', FNAME)",
                                    'valueColumn' => 'UNITY_ID', 'isExpression' => '1', 'term' => 'smi'))),
@@ -348,7 +386,8 @@ if ($child !== null) {
     $SC = endpoint_scenarios();
     if (!isset($SC[$child])) { echo json_encode(array('error' => 'no scenario ' . $child)); exit(0); }
     $S = $SC[$child];
-    $FX = array('states' => $S['states'], 'reports' => $S['reports'], 'rows' => $S['rows'], 'clobFail' => !empty($S['clobFail']));   // (sweepfix SL4)
+    $FX = array('states' => $S['states'], 'reports' => $S['reports'], 'rows' => $S['rows'], 'clobFail' => !empty($S['clobFail']),   // (sweepfix SL4)
+        'oci' => isset($S['oci']) ? $S['oci'] : '', 'dualFail' => !empty($S['dualFail']));   // (ntsweep)
     $_GET = $S['get'];
     $currentUserKey = $S['user']; $isAdmin = $S['admin']; $userGrants = $S['grants']; $user_ouc = '';
     $pnbHRange = false;
@@ -658,6 +697,10 @@ foreach (array('unknown', 'notlookup', 'stranger', 'stranger-hostile', 'meta-str
 $r = $runs['db-fail'];
 A('E-db-fail', $r['code'] === 500 && json_decode($r['body'], true) === array('error' => 'A database error occurred.') && !$af($r),
     'the report could not be read: a database error, not "Reload the page" for a column that is still there: ' . $say($r));
+foreach (array('exec', 'read', 'confirm') as $sn) {   // (2026-12-23, ntsweep)
+    $r = $runs['db-fail-' . $sn];
+    A('E-db-fail-' . $sn, $r['code'] === 500 && json_decode($r['body'], true) === array('error' => 'A database error occurred.') && !$af($r), $say($r));
+}
 $r = $runs['viewer-hostile'];
 A('E-viewer-hostile', $r['code'] === 400 && json_decode($r['body'], true) === array('error' => 'Disallowed function in expression: DBMS_XMLGEN') && !$af($r), $say($r));
 $r = $runs['hostile-cond'];
@@ -680,8 +723,17 @@ A('E-signedout', $r['code'] === 403 && json_decode($r['body'], true) === array('
 $r = $runs['strings'];
 A('E-strings', $r['code'] === 200 && json_decode($r['body'], true) === array('Smith, Jane', 'Doe, Pat') && strpos($af($r)[0], 'SELECT DISTINCT NAME FROM PEOPLE WHERE ') === 0, $say($r));
 $r = $runs['cond-bound'];
-A('E-cond-bound', $r['code'] === 200 && count($af($r)) === 1 && preg_match('/ AND STATUS = :cnd_1_ ORDER BY 1/', $af($r)[0]) && in_array(array(':cnd_1_', 'A'), $r['binds'], true),
+A('E-cond-bound', $r['code'] === 200 && count($af($r)) === 1 && preg_match('/ AND \(STATUS = :cnd_1_\) ORDER BY 1/', $af($r)[0]) && in_array(array(':cnd_1_', 'A'), $r['binds'], true),
     $say($r) . ' binds ' . json_encode($r['binds']));
+// (2026-12-23, ntsweep) an OR belongs to the source's condition: without the parentheses every 'B' was listed, whatever was typed
+$r = $runs['cond-or'];
+A('E-cond-or', $r['code'] === 200 && count($af($r)) === 1 && preg_match('/ AND \(STATUS = :cnd_1_ OR STATUS = :cnd_2_\) ORDER BY 1/', $af($r)[0])
+    && in_array(array(':cnd_1_', 'A'), $r['binds'], true) && in_array(array(':cnd_2_', 'B'), $r['binds'], true), $say($r) . ' binds ' . json_encode($r['binds']));
+$r = $runs['cond-chars'];
+A('E-cond-chars', $r['code'] === 200 && count($af($r)) === 1 && preg_match('/ AND \(GRP = :cnd_1_ AND STATUS = :cnd_2_\) ORDER BY 1/', $af($r)[0])
+    && in_array(array(':cnd_1_', "Arts & Sciences / Caf\u{00E9}"), $r['binds'], true) && in_array(array(':cnd_2_', 'A;B'), $r['binds'], true), $say($r) . ' binds ' . json_encode($r['binds']));
+$r = $runs['cond-outside'];
+A('E-cond-outside', $r['code'] === 400 && !$af($r), 'the list still holds outside the quotes: ' . $say($r));
 $r = $runs['n-prompt'];
 A('N-prompt', $r['code'] === 200 && count($af($r)) === 1 && strpos($af($r)[0], "SELECT DISTINCT CONCAT(LNAME, ', ', FNAME) AS label, UNITY_ID AS value FROM FACULTY WHERE ") === 0, $say($r));
 $r = $runs['n-lookup-table'];

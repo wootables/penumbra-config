@@ -255,7 +255,7 @@ foreach (array('journalNoteVisibleTo', 'journalTagNotesVisible', 'journalTargetC
                // penumbraSessionStart here, so every mail is allowed (the helper's own no-session branch)
                'journalMentionMailBudget', 'journalMentionMailTake', 'journalNoteCap',   // (notecap 2026-12-18)
                // (2026-12-23, fsweep) the delete and the edit ask whether any note of the thread is private
-               'journalNoteThreadPrivate') as $fn) fx_lift($mj, $fn);
+               'journalNoteThreadPrivate', 'journalRowMapJson') as $fn) fx_lift($mj, $fn);
 if (!defined('JOURNAL_MENTION_MAILS_PER_HOUR')) define('JOURNAL_MENTION_MAILS_PER_HOUR', 60);
 
 $run = function ($action, $user, $admin, $body, $setup = array()) use ($mj) {
@@ -445,10 +445,12 @@ $sig = fx_call($sr, function () use ($res9) {
 A('I9-signature', $sig[0] !== $sig[1], 'a tick the layout hides changes the signature: ' . json_encode($sig));
 journalTaskChangeCols(null);
 $cc = fx_call($sr, function () use ($res9) { return penumbra_task_change_columns(array('DONE BY', 'T', '!DONE ON'), $res9); });
-A('I9-who', $cc === array('DONE', 'T', '!DONE'), 'an old task watching DONE BY watches DONE: ' . json_encode($cc));
+// (2026-12-23, ntsweep) "!DONE ON" is left out: a task that watches DONE and ignored its who column went quiet for every mark
+A('I9-who', $cc === array('DONE', 'T'), 'an old task watching DONE BY watches DONE: ' . json_encode($cc));
 $srn = $norm($sr);
 // (2026-11-29) jsonsweep2 e42ff7e (B18) added a third argument (canonNested = true) after $keys: anchor up to $keys only.
-A('I9-recipient', strpos($srn, 'generate_snapshot_signature($sigApi !== null ? penumbra_signature_rows($sigRows, $sigApi, $keys) : $sigRows, $keys') !== false,
+A('I9-recipient', strpos($srn, '$sigOver = $sigApi !== null ? penumbra_signature_rows($sigRows, $sigApi, $keys) : $sigRows;') !== false
+    && strpos($srn, 'generate_snapshot_signature($sigOver, $keys') !== false,
     'the per-recipient signature reads the same rows');
 
 // ===== item 10: a pivot's value filter on a journal column ================================================================

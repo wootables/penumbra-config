@@ -308,8 +308,9 @@ until(function () { return ['e1', 'e2', 'e3', 'e4', 'e5'].every(booted) && stat(
     var pa = lastCall('repA');
     // (2026-11-17, metricsweep5 296b5cc / metricsweep6) a tile's own filter stays, in parentheses beside the typed one;
     // a tile without one still gets the typed filter as ONE fragment with no column
+    // (2026-12-23, ntsweep) the tile's own is marked (1): the server never leaves it out
     ok('an "or" filter goes as ONE fragment with no column', CALLS.some(function (c) { return c.p.id === 'repA' && c.p.dsearch === DSOR; }), JSON.stringify(pa));
-    ok('an "or" filter goes beside a tile\'s own filter, each in parentheses', pa && pa.dsearch === '{"p":"","f":[["","(STATUS = Open or STATUS = Closed)"],["","(COLLEGE = Eng or COLLEGE = Sci)"]]}' && !pa.search, JSON.stringify(pa));
+    ok('an "or" filter goes beside a tile\'s own filter, each in parentheses', pa && pa.dsearch === '{"p":"","f":[["","(STATUS = Open or STATUS = Closed)",1],["","(COLLEGE = Eng or COLLEGE = Sci)"]]}' && !pa.search, JSON.stringify(pa));
     eq('an "or" filter keeps a tile\'s own filter (3 of the 4 Open / Closed rows are Eng or Sci)', [stat('d1'), stat('d4')], ['33', '3']);
     ok('the note warns about "or"', note().indexOf('A filter with "or" goes to every tile as typed') > -1, note());
     ok('a report without the column shows no rows under an "or" filter (as documented)', tile('d2').find('tbody tr').length === 0, tile('d2').find('tbody').text());

@@ -637,8 +637,8 @@
   "file": "journal",
   "edits": [
    [
-    "            sayLate(esc(resp.message || 'Note deleted.'), 'success', rid);",
-    "            sayLate('Note deleted.', 'success', rid);"
+    "            sayLate(esc((resp.message || 'Note deleted.') + delBack), 'success', rid);",
+    "            sayLate('Note deleted.' + delBack, 'success', rid);"
    ]
   ],
   "must": [
@@ -2047,8 +2047,8 @@
   "file": "main",
   "edits": [
    [
-    "        if (_drillTopFexpr && _drillParts.length) _drillParts.unshift('(' + _drillTopFexpr + ')');",
-    "        if (_drillTopFexpr) _drillParts.unshift('(' + _drillTopFexpr + ')');"
+    "        if (_drillTopFexpr && _drillParts.length) _drillParts.unshift('(' + _pnbLentText(_drillTopFexpr) + ')');",
+    "        if (_drillTopFexpr) _drillParts.unshift('(' + _pnbLentText(_drillTopFexpr) + ')');"
    ]
   ],
   "must": [

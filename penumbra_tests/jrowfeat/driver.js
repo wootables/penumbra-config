@@ -345,8 +345,9 @@
       // 1) nothing picked yet: step 2's toggle columns say why they are locked, and
       // are. The Row notes switch is NOT locked since 2026-10-06 (pivot rows need no
       // key - suite pvnotes K-off-panel holds that), so it is no longer asserted here.
-      rec('K-cfg-locked', lockShown() && /step 1/i.test($('#journalRowCfgLock').text()) && $('#journalAddToggleBtn').prop('disabled'),
-          'lock "' + $('#journalRowCfgLock').text() + '" add disabled=' + $('#journalAddToggleBtn').prop('disabled'));
+      // (2026-12-24, jopts) the columns' part says what it waits for, by the row key's name; + Add column waits too
+      rec('K-cfg-locked', lockShown() && /row key first/i.test($('#journalRowCfgLock').text()) && $('#journalAddToggleBtn').prop('disabled') && $('#journalAddColBtn').prop('disabled') === true,
+          'lock "' + $('#journalRowCfgLock').text() + '" add disabled=' + $('#journalAddToggleBtn').prop('disabled') + '/' + $('#journalAddColBtn').prop('disabled'));
       // 2) a key that is not unique: still locked, and says so.
       tick('PROTOCOL NO.', true);
       await sleep(150);
@@ -397,10 +398,10 @@
       await sleep(700);
       rec('T-cfg-notes', /notes/i.test(statusText()) && !!document.querySelector('#tableHeader th[data-column="__JOURNAL_NOTES"]'),
           'status "' + statusText() + '" notes header ' + !!document.querySelector('#tableHeader th[data-column="__JOURNAL_NOTES"]'));
-      // 9) the panel's copy: numbered steps, no em-dashes (the user's rule for UI text).
-      var txt = panelText();
-      rec('T-cfg-copy', txt.indexOf('—') === -1 && document.querySelectorAll('#journalRowConfig .journal-rowcfg-step').length === 2,
-          'em-dashes ' + (txt.split('—').length - 1) + ', step badges ' + document.querySelectorAll('#journalRowConfig .journal-rowcfg-step').length);
+      // 9) the panel's copy: its three parts by name (numbered steps until 2026-12-24, jopts), no em-dashes (the user's rule for UI text).
+      var txt = panelText(), parts = Array.prototype.map.call(document.querySelectorAll('#journalRowConfig .jrc-part > .jrc-name'), function (e) { return e.textContent.trim(); }).join('|');
+      rec('T-cfg-copy', txt.indexOf('—') === -1 && parts === 'Row key|Columns|Row notes' && !/\bstep \d/i.test(txt),
+          'em-dashes ' + (txt.split('—').length - 1) + ', parts ' + parts + ', a step named ' + /\bstep \d/i.test(txt));
     },
     // Changing the key of a report that already has marks / notes warns that
     // they detach (they stay saved and return if the key is switched back).

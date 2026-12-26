@@ -104,6 +104,7 @@ function Apply-Mutant([string]$text, [string]$name) {
 function New-Run([string]$usersegText, [string]$tag) {
   $run = Join-Path $env:TEMP ('pnb_ufl_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
   New-Item -ItemType Directory -Force $run | Out-Null
+  if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID }      # what is left of its browsers goes with this script (_lib\README.md)
   Copy-Item -LiteralPath $MainCss "$run\main.css" -Force
   Copy-Item -LiteralPath "$here\driver.js" "$run\driver.js" -Force
   [IO.File]::WriteAllText("$run\penumbra_userseg.js", $usersegText, $utf8)

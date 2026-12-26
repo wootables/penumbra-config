@@ -1974,6 +1974,14 @@
     var c1b = cardFor(rows[1]), p1b = panelOf(c1b), in1b = inputOf(p1b);
     R.chk.carried = !!c1b && c1b !== c1 && !!in1b && text(in1b) === 'Draft one' && document.activeElement === in1b && p1b.classList.contains('is-composing');
     R.info.carried = { newCard: !!c1b && c1b !== c1, input: !!in1b, txt: in1b ? text(in1b) : null, focus: document.activeElement ? document.activeElement.className : null };
+    // (2026-12-23, ntsweep) the table picked while it is being written: it is the row's draft, back with the next Add a note (an older one was)
+    if (in1b) typeIn(in1b, 'Draft one, and more'); await sleep(60);
+    C().set('table'); await sleep(200); C().set('cards');
+    await until(function () { return cards().length > 0 && !!panelOf(cardFor(rows[1])); }, 4000);
+    p1b = panelOf(cardFor(rows[1])); if (p1b && !inputOf(p1b)) { q('.journal-rownote-addbtn', p1b).click(); await sleep(150); }
+    p1b = panelOf(cardFor(rows[1])); in1b = inputOf(p1b);
+    R.chk.tableKeeps = !!in1b && text(in1b) === 'Draft one, and more'; R.info.tableKeeps = in1b ? text(in1b) : null;
+    if (in1b) typeIn(in1b, 'Draft one'); await sleep(60);
     // Post: the note lands in the card's list, the composer folds away
     var badShape = false, shapeMo = new MutationObserver(function () {
       qa('.journal-rownote-item', q(':scope > .journal-rownote-list', p1b)).forEach(function (it) { if (!q(':scope > .journal-rownote-meta', it)) badShape = true; });
@@ -3420,6 +3428,25 @@
     await until(function () { return on() && lanes().length > 0; }, 10000); await sleep(200);
     R.info.vl = { b: C().board(), layout: layoutNow(), active: window.PenumbraViewLink.active(), lanes: lanes().length, tops: topGroups().length };
     R.chk.bootsBoard = window.PenumbraViewLink.active() && C().board().on && layoutNow() === 'board' && lanes().length === topGroups().length && lanes().length >= 2;
+  };
+  // (bandrest, 2026-12-25) a Board of groups with a sum: each lane's heading says its band's summary, the share apart from the
+  // figure ("Sum of H_AMT: 7,964.31 \u00b7 34.2% of total"); the band's whole text ran the two together. laneSums writes it the same way
+  S.gboardagg = async function () {
+    await until(function () { return on() && lanes().length > 0; }, 10000); await sleep(400);
+    function bandWords(w) {
+      var g = q(':scope > .group-header > .group-agg-summary', w), l = g && q('.group-agg-label', g), v = g && q('.group-agg-value', g), s = g && q('.group-agg-share', g);
+      return v ? text(l) + ' ' + text(v) + (s ? ' \u00b7 ' + text(s) : '') : null;
+    }
+    function laneWords() { return lanes().map(function (l) { return text(q('.pnb-cards-lanehead .pnb-cards-grpagg', l)); }); }
+    var want = topGroups().map(bandWords), got = laneWords();
+    R.info.agg = { want: want, got: got };
+    var said = want.length === 3 && want.every(function (t) { return /^Sum of H_AMT: \$?[\d,]+\.[\d]{2} \u00b7 [\d.]+% of total$/.test(t || ''); });
+    R.chk.laneShare = said && lanes().length === 3 && JSON.stringify(got) === JSON.stringify(want);
+    // the summaries worked out again under the Board as drawn (a value set, a tick): the headings' copies, written over
+    qa('#pnbCardsHost .pnb-cards-lanehead .pnb-cards-grpagg').forEach(function (e) { e.textContent = 'old'; });
+    C().laneSums(); await sleep(60);
+    R.info.agg.sync = laneWords();
+    R.chk.laneShareSync = said && JSON.stringify(laneWords()) === JSON.stringify(want);
   };
   S.gboardfew = async function () {
     // (bdlay2, the user) a short board (V_STATUS: three lanes, every one fits): a folded lane keeps its width, its name across the top

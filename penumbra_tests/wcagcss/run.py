@@ -7,8 +7,8 @@
 
 CHECKS (one line each in the page's <pre id="out">, per theme where it says so):
   C11-*-<theme>  M11  the Ask button, your own vote and "Ask the help instead" >= 4.5:1 on every theme:
-                      white on the deep fill on the seven DEEPFILL (bright-brand) themes, the theme's
-                      --on-brand ink on the six light-brand themes
+                      white on the deep fill on the seven DEEPFILL themes, the theme's --on-brand ink on
+                      the seven others with a light brand colour (B7 and L7 below)
   C18-cursor     M18  Amber Terminal's title cursor: pnbHdrCursor, a finite count <= 5 (not infinite)
   C18-static     M18  ... and the cursor itself is still there (a static block once the blinks end)
   C19-open       M19  a log re-read keeps an opened "x N" run open (class on + aria-expanded)
@@ -19,10 +19,11 @@ CHECKS (one line each in the page's <pre id="out">, per theme where it says so):
   C21-<theme>    M21  the Outage history export icon at rest: opacity 1 and >= 3:1
 
 MUTANTS (single-point reverts of the stage; each must turn exactly its own checks red):
-  m11 (C11 on the 7 DEEPFILL themes), m11ink (C11 on the 6 light-brand themes), m18 (C18-cursor), m19open (C19-open, C19-newest), m19focus (C19-focus), m20 (C20), m21 (C21)
+  m11 (C11 on the 7 DEEPFILL themes), m11ink (C11 on the 7 light-brand themes), m18 (C18-cursor), m19open (C19-open, C19-newest), m19focus (C19-focus), m20 (C20), m21 (C21)
 """
 import argparse, os, re, subprocess, sys, tempfile, time, uuid
 sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
+import pnblift   # replace_once: a mutant's text is found with LF and with CRLF line ends (_lib\README.md)
 
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
@@ -31,19 +32,23 @@ EDGE = next((p for p in (r'C:\Program Files (x86)\Microsoft\Edge\Application\mse
                          r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(p)), None)
 
 # name: (file, new text in the stage, the original text it reverts to)
+# (2026-12-25: main.css was CRLF until 2026-11-11 and has been LF since, so m11 and m11ink found nothing: pnblift.replace_once now)
 MUTANTS = {
     'm11': ('css/main.css', '    .pnb-ask-from-search\r\n) {\r\n    --brand-primary: var(--pnb-fill);',
                             '    .pnb-ask-from-search\r\n) {\r\n    --brand-primary-x: var(--pnb-fill);'),
-    'm11ink': ('css/main.css', '    color: var(--on-brand) !important;\r\n}', '    --x-m11ink: 0;\r\n}'),
+    # (2026-12-25) the controls' own styles ask for var(--on-brand) too since the wcag mod, so either alone keeps the ink:
+    # the 4th entry takes it out of those as well (three places)
+    'm11ink': ('css/main.css', '    color: var(--on-brand) !important;\r\n}', '    --x-m11ink: 0;\r\n}', ('color: var(--on-brand, #fff)', 'color: #fff')),
     'm18': ('css/main.css', 'animation: pnbHdrCursor 1.1s steps(1) 5;', 'animation: pnbHdrCursor 1.1s steps(1) infinite;'),
     'm19open': ('health.php', 'if (keepOpen[gk]) {', 'if (false) {'),
     'm19focus': ('health.php', 'if (keepFocus !== null) { try', 'if (false) { try'),
     'm20': ('css/main.css', '.pnb-row.kw .c, .pnb-row.kw .d { color: var(--text-muted); }', '.pnb-row.kw { opacity: .72; }'),
     'm21': ('css/main.css', 'cursor: pointer;   /* full muted ink', 'cursor: pointer; opacity: .7;   /* full muted ink'),
 }
-B7 = '(tangerine|hello-kitty|neon-pulse|amethyst|midnight|solarized-dark|solarized-light)'
-L6 = '(charcoal-gold|light-sepia|gruvbox|terminal|matrix|blueprint)'
-EXPECT = {'m11': r'^C11-\w+-theme-' + B7 + '$', 'm11ink': r'^C11-\w+-theme-' + L6 + '$', 'm18': r'^C18-cursor$', 'm19open': r'^C19-(open|newest)$', 'm19focus': r'^C19-focus$',
+# the themes as main.css lists them (2026-12-25: Light Sepia has a deep fill since 2026-11-27, Solarized Dark its dark ink)
+B7 = '(tangerine|hello-kitty|neon-pulse|amethyst|midnight|solarized-light|light-sepia)'
+L7 = '(graphite-brass|gruvbox|terminal|matrix|blueprint|solarized-dark|bordeaux)'
+EXPECT = {'m11': r'^C11-\w+-theme-' + B7 + '$', 'm11ink': r'^C11-\w+-theme-' + L7 + '$', 'm18': r'^C18-cursor$', 'm19open': r'^C19-(open|newest)$', 'm19focus': r'^C19-focus$',
           'm20': r'^C20-', 'm21': r'^C21-'}
 
 
@@ -59,12 +64,10 @@ def run_once(stage, mutant=None, keep=False):
         css = open(os.path.join(stage, 'css', 'main.css'), 'rb').read()
         hp = open(os.path.join(stage, 'health.php'), 'rb').read()
         if mutant:
-            f, new, old = MUTANTS[mutant]
+            f, new, old = MUTANTS[mutant][:3]
             src = css if f == 'css/main.css' else hp
-            n = src.count(new.encode())
-            if n != 1:
-                raise SystemExit('mutant %s anchor matched %d times' % (mutant, n))
-            src = src.replace(new.encode(), old.encode())
+            try: src = pnblift.replace_once(src.decode('utf-8', 'surrogateescape'), new, old).encode('utf-8', 'surrogateescape')
+            except pnblift.LiftError as e: raise SystemExit('mutant %s: %s' % (mutant, e))
             if f == 'css/main.css': css = src
             else: hp = src
         open(os.path.join(tmp, 'main.css'), 'wb').write(css)
@@ -81,6 +84,12 @@ def run_once(stage, mutant=None, keep=False):
         lb = open(pick(stage, r'help\topics\askHelpLightbox.php'), encoding='utf-8').read()
         m = re.search(r'id="pnbAskGo" style="([^"]*)"', lb)
         if not m: raise SystemExit('FAIL lift: #pnbAskGo style not in askHelpLightbox.php')
+        go = m.group(1)
+        if mutant and len(MUTANTS[mutant]) > 3:
+            own, less = MUTANTS[mutant][3]
+            n = go.count(own) + sum(x.count(own) for x in ask)
+            if n != 3: raise SystemExit('mutant %s: the controls\' own ink matched %d times, not 3' % (mutant, n))
+            go, ask = go.replace(own, less), [x.replace(own, less) for x in ask]
         emit = os.path.join(tmp, 'emit.php')
         open(emit, 'w').write("<?php require %r; ob_start(); penumbra_emit_theme_css(); $c = ob_get_clean();\n"
                               "echo json_encode(penumbra_get_active_theme_ids()), \"\\n\", $c;\n" % pick(stage, 'themes_config.php'))
@@ -89,7 +98,7 @@ def run_once(stage, mutant=None, keep=False):
         if not ids.startswith('['): raise SystemExit('FAIL theme emit: ' + r.stdout[:300] + r.stderr[:300])
         page = open(os.path.join(HERE, 'harness.html'), encoding='utf-8').read()
         page = (page.replace('%%THEMECSS%%', themecss).replace('%%ASKCSS%%', ' '.join(ask))
-                    .replace('%%ASKGOSTYLE%%', m.group(1)).replace('%%THEMES%%', ids).replace('%%LOGJS%%', logjs))
+                    .replace('%%ASKGOSTYLE%%', go).replace('%%THEMES%%', ids).replace('%%LOGJS%%', logjs))
         open(os.path.join(tmp, 'h.html'), 'w', encoding='utf-8').write(page)
         dom = os.path.join(tmp, 'dom.txt')
         with open(dom, 'wb') as fo:

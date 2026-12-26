@@ -423,7 +423,7 @@ function oci_execute($st, $mode = 0) {
 function oci_num_rows($st) { return $GLOBALS['OCI']['last']; }
 function oci_error($x = null) { return array('message' => isset($GLOBALS['OCI']['err']) ? $GLOBALS['OCI']['err'] : 'fake'); }
 function oci_free_statement($st) { return true; }
-function oci_commit($c) { return true; }
+function oci_commit($c) { return empty($GLOBALS['COMMIT_FAIL']); }   // (2026-12-23, ntsweep) SF-commit
 function oci_rollback($c) { return true; }
 function journalIsMissingTableError($m) { return false; }
 function logPenumbraAudit($rid, $action, $before, $after, $msg) { $GLOBALS['AUDIT'][] = array('action' => $action, 'after' => json_decode($after, true), 'msg' => $msg); }
@@ -434,7 +434,7 @@ $writeActs = array();
 // (an older build has none, and its writes do not call them). Guarded: mode a lifts some.
 // Round G adds the audit rows' context (journalToggleAuditContext).
 foreach (array('journalReportStateFlags', 'journalCallerHoldsGrant', 'journalToggleWriteRefusal', 'journalToggleRowCount', 'journalToggleAuditContext',
-               'journalWriteKeyRefusal', 'journalParkedSummary') as $fn) {
+               'journalWriteKeyRefusal', 'journalParkedSummary', 'journalRowMapJson') as $fn) {   // (2026-12-23, ntsweep) the streamed answer's rows
     if (!function_exists($fn)) defineLifted($mj, $fn);
 }
 // Round N (2026-10-08): the key filing runs on the in-memory journal of mode n; on this scripted OCI
@@ -839,6 +839,10 @@ function runWriteAs($act, $body, $num, $user, $admin, $count = 0) {
     $GLOBALS['TCOUNT'] = $count;
     $GLOBALS['QFAKE'] = function ($sql, $binds) {
         if (strpos($sql, 'FROM PENUMBRA_JOURNAL_TOGGLE WHERE REPORT_ID = :rid') !== false && strpos($sql, 'COUNT(*)') !== false) return array(array('C' => $GLOBALS['TCOUNT']));
+        if (isset($GLOBALS['THELD'])) {   // (ntsweep) the rows the column holds: SF-cap-held
+            if (strpos($sql, 'SELECT 1 AS OK FROM PENUMBRA_JOURNAL_TOGGLE') !== false) return in_array($binds[':rk'], $GLOBALS['THELD'], true) ? array(array('OK' => 1)) : array();
+            if (strpos($sql, 'SELECT ROW_KEY FROM PENUMBRA_JOURNAL_TOGGLE WHERE REPORT_ID = :rid AND TOGGLE_KEY = :tk') !== false) return array_map(function ($k) { return array('ROW_KEY' => $k); }, $GLOBALS['THELD']);
+        }
         return null;
     };
     ob_start(); $err = null;
@@ -884,8 +888,26 @@ if ($okW) {
     $c4 = runWriteAs('set_toggles_bulk', $many('jron', 'done'), array(1, 1), 'viewer1', false, $cap - 2);
     rec('SF-cap', defined('JOURNAL_MAX_TOGGLE_ROWS') && !$c1['ok'] && $c1['exec'] === 0 && $c2['ok'] && !$c3['ok'] && $c3['exec'] === 0 && $c4['ok'] && $c4['exec'] === 2,
         'cap ' . (defined('JOURNAL_MAX_TOGGLE_ROWS') ? JOURNAL_MAX_TOGGLE_ROWS : 'none') . ': a mark at the cap ' . fb($c1) . ' | an unmark ' . fb($c2) . ' | a bulk past it ' . fb($c3) . ' | a bulk up to it ' . fb($c4));
+    // SF-cap-held (2026-12-23, ntsweep): the cap is on rows - one the column holds already (its mark was cleared) is marked again at
+    // the cap, so an Undo of an unmark works; a row it does not hold is refused
+    $GLOBALS['THELD'] = array('K1', 'A', 'B');
+    $h1 = runWriteAs('set_toggle', $one('jron', 'done', true), array(1), 'viewer1', false, $cap);
+    $h2 = runWriteAs('set_toggles_bulk', $many('jron', 'done'), array(1, 1), 'viewer1', false, $cap);
+    $h3 = runWriteAs('set_toggles_bulk', $many('jron', 'done', array('A', 'B', 'C')), array(1, 1, 1), 'viewer1', false, $cap);
+    $GLOBALS['THELD'] = array('OTHER');
+    $h4 = runWriteAs('set_toggle', $one('jron', 'done', true), array(1), 'viewer1', false, $cap);
+    unset($GLOBALS['THELD']);
+    rec('SF-cap-held', defined('JOURNAL_MAX_TOGGLE_ROWS') && $h1['ok'] && $h1['exec'] === 1 && $h2['ok'] && $h2['exec'] === 2 && !$h3['ok'] && $h3['exec'] === 0 && !$h4['ok'] && $h4['exec'] === 0,
+        'a held row ' . fb($h1) . ' | two held rows ' . fb($h2) . ' | with one it does not hold ' . fb($h3) . ' | another row held ' . fb($h4));
+    // SF-commit: the connection drops at the commit - an error and no audit row (it was answered as saved)
+    $GLOBALS['COMMIT_FAIL'] = true;
+    $m1 = runWriteAs('set_toggle', $one('jron', 'done', true), array(1), 'viewer1', false); $n1 = count($GLOBALS['AUDIT']);
+    $m2 = runWriteAs('set_toggles_bulk', $many('jron', 'done'), array(1, 1), 'viewer1', false); $n2 = count($GLOBALS['AUDIT']);
+    unset($GLOBALS['COMMIT_FAIL']);
+    rec('SF-commit', !$m1['ok'] && strpos((string)$m1['err'], 'Failed to update the row toggle.') !== false && !$m2['ok'] && strpos((string)$m2['err'], 'No rows were changed.') !== false && $n1 + $n2 === 0,
+        'a mark ' . fb($m1) . ' | a bulk ' . fb($m2) . ' | audit rows ' . ($n1 + $n2));
 } else {
-    foreach (array('SF-off-mark', 'SF-enc-open', 'SF-key-viewer', 'SF-key-bulk', 'SF-key-editor', 'SF-legacy', 'SF-cap') as $id) rec($id, false, 'the toggle writes not lifted');
+    foreach (array('SF-off-mark', 'SF-enc-open', 'SF-key-viewer', 'SF-key-bulk', 'SF-key-editor', 'SF-legacy', 'SF-cap', 'SF-cap-held', 'SF-commit') as $id) rec($id, false, 'the toggle writes not lifted');
 }
 if ($okN) {
     $n1 = runWriteAs('add_notes_bulk', array('action' => 'add_notes_bulk', 'report_id' => 'jroff', 'note_text' => 'Checked.', 'row_keys' => array('A', 'B')), array(1, 1), 'viewer1', false);
@@ -1052,7 +1074,7 @@ if ($iOk) {
     $gb = penumbra_sched_toggle_group_by('__JOURNAL_ON__done', $res);
     $mc = _snippet_merge_journal_cols(array('ID'), $res);
     rec('SI-sched', isset($ss['columnSummaries']['DONE BY']) && $ss['columnSummaries']['DONE BY'] === 'count_distinct' && isset($ss['columnSummaries']['DONE'])
-        && $gb === 'DONE ON' && $mc === array('ID', 'DONE', 'DONE BY', 'DONE ON'),
+        && $gb === 'DONE ON' && $mc === array('ID', 'DONE', 'DONE BY', 'DONE ON', '__JOURNAL_TOGGLE__DONE', '__JOURNAL_BY__DONE', '__JOURNAL_ON__DONE'),   // (2026-12-23, ntsweep) the internal names too
         'summaries ' . json_encode($ss['columnSummaries']) . ' | a grouping ' . json_encode($gb) . ' | snippet columns ' . json_encode($mc));
     $psPath = $dir . DIRECTORY_SEPARATOR . 'penumbra_search.php';
     if (!function_exists('php_apply_search_filter') && is_file($psPath)) require_once $psPath;
@@ -1227,8 +1249,9 @@ if ($mOk) {
     $tree = array(array('type' => 'condition', 'column' => 'Done', 'op' => '=', 'value' => '☑'), array('type' => 'logical', 'op' => 'and'),
                   array(array('type' => 'condition', 'column' => '{Done by}', 'op' => '=', 'value' => 'pat')));
     $nt = _snippet_normalize_toggle_tree($tree, $resA, $alias);
-    rec('SM-snippet', $mc === array('ID', 'COMPLETE', 'COMPLETE BY', 'COMPLETE ON', 'DONE', 'DONE BY', 'DONE ON')
-        && $mcReal === array('ID', 'DONE', 'COMPLETE', 'COMPLETE BY', 'COMPLETE ON', 'DONE BY', 'DONE ON')
+    $mIn = array('__JOURNAL_TOGGLE__DONE', '__JOURNAL_BY__DONE', '__JOURNAL_ON__DONE');   // (2026-12-23, ntsweep) the internal names too
+    rec('SM-snippet', $mc === array_merge(array('ID', 'COMPLETE', 'COMPLETE BY', 'COMPLETE ON', 'DONE', 'DONE BY', 'DONE ON'), $mIn)
+        && $mcReal === array_merge(array('ID', 'DONE', 'COMPLETE', 'COMPLETE BY', 'COMPLETE ON', 'DONE BY', 'DONE ON'), $mIn)
         && $nt[0]['column'] === 'COMPLETE' && $nt[0]['value'] === '1' && $nt[2][0]['column'] === 'COMPLETE BY' && $nt[2][0]['value'] === 'pat',
         'columns ' . json_encode($mc) . ' | beside a data column DONE ' . json_encode($mcReal) . ' | the tree ' . json_encode($nt));
     _snippet_journal_toggles($resA);
@@ -1769,7 +1792,7 @@ function nQuery($sql, $binds) {
 foreach (array('journalReportStateFlags', 'journalReportJournalEnabled', 'journalTargetCanOpenJournal', 'journalCallerCanReadJournal',
                'journalCallerHoldsGrant', 'journalToggleWriteRefusal', 'journalToggleRowCount', 'journalToggleAuditContext', 'journalToggleMergeSql',
                'journalToggleCurrent', 'journalEnsureFiledFor', 'journalWriteKeyRefusal', 'journalCallerCanEditReport', 'journalParkedSummary',
-               'journalHasAttachColumn', 'journalHasParentColumn',
+               'journalHasAttachColumn', 'journalHasParentColumn', 'journalRowMapJson',
                // Round P (2026-10-09): the hold, the filed form, and what the page's other actions call
                'journalFilingHold', 'journalRowKeyIsFiledForm', 'journalTargetCanView', 'journalSafeFilename', 'journalRowRefText',
                'journalRowRefLine', 'journalValidPivotKey', 'journalAuthorName',
@@ -2796,7 +2819,7 @@ if ($oOk) {
                                           'éTé RéVISé' => 'ÉTÉ RÉVISÉ', 'éTé RéVISé BY' => 'ÉTÉ RÉVISÉ BY', 'éTé RéVISé ON' => 'ÉTÉ RÉVISÉ ON')
         && $oAm($resC1) === array() && $oAm($resC2) === array('RéVISé' => 'RÉVISÉ')
         && $oAm($resO) === array('RÉVISÉ' => 'CHECKED', 'RéVISé' => 'CHECKED') && $oAm($resO2) === array()
-        && $k1 === 'RÉVISÉ' && $k2 === 'RÉVISÉ BY' && $k3 === null && $k4 === 'CHECKED' && $am5 === array(),
+        && $k1 === 'RÉVISÉ' && $k2 === 'RÉVISÉ BY' && $k3 === null && $k4 === 'CHECKED' && $am5 === array('__JOURNAL_TOGGLE__REV' => 'CHECKED'),   // (2026-12-24, ntsweep) its internal name, never the old one
         'who on ' . $oJ($oAm($resF)) . ' | gave way to "Révisé" ' . $oJ($oAm($resC1)) . ', to "RÉVISÉ" ' . $oJ($oAm($resC2))
         . ' | an old name ' . $oJ($oAm($resO)) . ', beside a data column of it ' . $oJ($oAm($resO2))
         . ' | canonical "révisé" ' . $oJ($k1) . ', "{Révisé by}" ' . $oJ($k2) . ', "RÉVISÉ" ' . $oJ($k3) . ', "rÉvisé" (old) ' . $oJ($k4)
@@ -3157,7 +3180,7 @@ if ($qOk) {
     $gf = function ($gb) use ($gRes) { return function_exists('journalExportToggleGroupBy') ? journalExportToggleGroupBy($gb, $gRes) : null; };
     $g1 = $gf('DEPT,__JOURNAL_TOGGLE__done'); $g2 = $gf('__JOURNAL_BY__done'); $g3 = $gf('OldName'); $g4 = $gf('DEPT,__JOURNAL_TOGGLE__rs');
     $srDel = strpos($sr, "if (function_exists('journalExportToggleGroupBy')) return journalExportToggleGroupBy(\$groupBy, \$resolver);") !== false;
-    rec('SQ-group', $g1 === 'DEPT,DONE' && $g2 === 'DONE BY' && $g3 === 'DONE' && $g4 === 'DEPT,__JOURNAL_TOGGLE__rs' && $srDel,
+    rec('SQ-group', $g1 === 'DEPT,DONE' && $g2 === 'DONE BY' && $g3 === 'DONE' && $g4 === 'DEPT,REVIEWED&#44; SIGNED' && $srDel,   // (2026-12-23, ntsweep defs-4) a comma in the name, written &#44;
         $qJ(array($g1, $g2, $g3, $g4)) . ' | the runner\'s map is the shared one ' . $qJ($srDel));
 } else {
     foreach (array('SQ-keys', 'SQ-keymiss', 'SQ-bare', 'SQ-dual', 'SQ-groupsum', 'SQ-who-sig', 'SQ-sort', 'SQ-group') as $id) rec($id, false, 'journalExportToggleResolver not lifted');

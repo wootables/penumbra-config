@@ -88,5 +88,35 @@
     "dsearch": { "p": "", "f": [["DONE", "Done = ☑"], ["COLLEGE", "COLLEGE = Eng"]] },
     "rows": [ { "PROJ": "P1", "AMOUNT": "10" }, { "PROJ": "P2", "AMOUNT": "20" } ],
     "journal": { "toggles": [ { "key": "done", "label": "Done" } ], "keys": ["PROJ"], "checked": { "done": ["P1"] } },
-    "ok": true, "text": "Done = ☑", "applied": ["DONE"], "skipped": ["COLLEGE"] }
+    "ok": true, "text": "Done = ☑", "applied": ["DONE"], "skipped": ["COLLEGE"] },
+
+  { "name": "a column by a period (in braces) is that column",
+    "dsearch": { "p": "", "f": [["DUE DATE:YM", "{Due date:ym} = 'Dec 2026'"], ["AWARD_DATE:FY", "AWARD_DATE:fy = FY26"]] },
+    "cols": ["Due date", "AWARD_DATE"],
+    "ok": true, "text": "{Due date:ym} = 'Dec 2026' and AWARD_DATE:fy = FY26", "applied": ["DUE DATE", "AWARD_DATE"], "skipped": [] },
+
+  { "name": "a report without the column names it without its period",
+    "dsearch": { "p": "", "f": [["AWARD_DATE:FY", "AWARD_DATE:fy = FY26"], ["AMOUNT:BINS10_20", "{AMOUNT:bins10_20} != empty"], ["DEPT", "DEPT = 5"]] },
+    "cols": ["DEPT"],
+    "ok": true, "text": "DEPT = 5", "applied": ["DEPT"], "skipped": ["AWARD_DATE", "AMOUNT"] },
+
+  { "name": "a column whose own name ends like a period stays that column",
+    "dsearch": { "p": "", "f": [["TIME:HOUR", "{TIME:HOUR} = 9"]] },
+    "cols": ["TIME", "TIME:HOUR"],
+    "ok": true, "text": "{TIME:HOUR} = 9", "applied": ["TIME:HOUR"], "skipped": [] },
+
+  { "name": "a colon that starts no period is part of the name",
+    "dsearch": { "p": "", "f": [["STATUS:NEW", "{STATUS:NEW} = 9"]] },
+    "cols": ["STATUS"],
+    "ok": true, "text": "", "applied": [], "skipped": ["STATUS:NEW"] },
+
+  { "name": "the tile's own filter (a third element) applies like any fragment with no column",
+    "dsearch": { "p": "", "f": [["", "(A = 1 or A = 2)", 1], ["B", "B = 2"]] },
+    "cols": ["A"],
+    "ok": true, "text": "(A = 1 or A = 2)", "applied": [], "skipped": ["B"] },
+
+  { "name": "rows: a column by a period, read off the rows",
+    "dsearch": { "p": "", "f": [["DUE DATE:YM", "{DUE DATE:ym} = 'Dec 2026'"], ["PAID:FY", "PAID:fy = FY26"]] },
+    "rows": [ { "PROJ": "P1", "DUE DATE": "2026-12-05" }, { "PROJ": "P2", "DUE DATE": "2026-11-05" } ],
+    "ok": true, "text": "{DUE DATE:ym} = 'Dec 2026'", "applied": ["DUE DATE"], "skipped": ["PAID"] }
 ]

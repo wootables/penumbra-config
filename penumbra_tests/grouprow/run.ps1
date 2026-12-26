@@ -71,6 +71,8 @@ $i = $src.IndexOf($anchor)
 
 Write-Host "[2/4] browser harness (headless Edge) ..."
 $udd = Join-Path $env:TEMP ('pnbgr_' + [guid]::NewGuid().ToString('N').Substring(0,6))
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $dom = Join-Path $here ('dom_' + [guid]::NewGuid().ToString('N').Substring(0,6) + '.txt')
 $url = 'file:///' + $here.Replace([char]92, [char]47) + '/harness.html'
 $bArgs = @('--headless=new','--disable-gpu','--no-sandbox','--allow-file-access-from-files','--no-first-run','--disable-extensions',"--user-data-dir=$udd",'--virtual-time-budget=40000','--window-size=1400,900','--dump-dom',$url)

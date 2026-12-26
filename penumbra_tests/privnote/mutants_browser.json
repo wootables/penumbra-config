@@ -225,7 +225,7 @@
  "b-panelpref": {
   "edits": [
    [
-    "        if (!editTarget && !replyTo) $('#journalPrivateBox').prop('checked', !!(JP.pref && JP.pref()));\n",
+    "        if (_pbNew || (!editTarget && !replyTo && !_pbHolds)) $('#journalPrivateBox').prop('checked', holdPrivate || !!(JP.pref && JP.pref()));   // (privhold)\n",
     "",
     "journal"
    ]
@@ -255,5 +255,4400 @@
    "sticky",
    "panel"
   ]
+ },
+ "pa-due": {
+  "edits": [
+   [
+    "        _asideDue = aside.length > 0;",
+    "        _asideDue = false;",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PK-under",
+   "PK-same",
+   "PK-other",
+   "PK-reply",
+   "PK-now",
+   "PK-saved",
+   "PK-deleted",
+   "E-panelkept"
+  ],
+  "scn": [
+   "panelkept",
+   "backlater"
+  ],
+  "what": ""
+ },
+ "ek-same": {
+  "edits": [
+   [
+    "            if (was && was.editId === String(note.ID)) { inEl.focus(); return; }\n",
+    ""
+   ]
+  ],
+  "must": [
+   "EK-same"
+  ],
+  "scn": [
+   "editkept"
+  ],
+  "what": ""
+ },
+ "ef-told": {
+  "edits": [
+   [
+    "                        $panel.data('editPriv', 'said');\n",
+    ""
+   ]
+  ],
+  "must": [
+   "EF-then"
+  ],
+  "scn": [
+   "editflip"
+  ]
+ },
+ "ef-toldaway": {
+  "edits": [
+   [
+    "                    editPriv = 'said';\n",
+    ""
+   ]
+  ],
+  "must": [
+   "EF-away-then"
+  ],
+  "scn": [
+   "editflip"
+  ]
+ },
+ "ef-first": {
+  "edits": [
+   [
+    "                if (_seJ && _seJ.code === 'privacy_changed') {",
+    "                if (false) {"
+   ]
+  ],
+  "must": [
+   "EF-said",
+   "EF-then",
+   "EF-away"
+  ],
+  "scn": [
+   "editflip"
+  ]
+ },
+ "pk-start": {
+  "edits": [
+   [
+    "        editTarget.start = composerText().trim();   // see editUnsaved\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PK-untouched",
+   "PK-now",
+   "PK-saved"
+  ],
+  "scn": [
+   "panelkept"
+  ],
+  "what": ""
+ },
+ "pk-other": {
+  "edits": [
+   [
+    "        if (was) aside.unshift(was);\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PK-under",
+   "PK-same",
+   "PK-other",
+   "PK-reply",
+   "PK-now",
+   "PK-saved",
+   "PK-deleted",
+   "E-panelkept"
+  ],
+  "scn": [
+   "panelkept"
+  ],
+  "what": ""
+ },
+ "pk-del": {
+  "edits": [
+   [
+    "delIds.indexOf(editTarget.id) >= 0) { endEdit(false);",
+    "false) { endEdit(false);",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PK-deleted"
+  ],
+  "scn": [
+   "panelkept"
+  ]
+ },
+ "pl-ask": {
+  "edits": [
+   [
+    "expect_private: t.priv === true ? 1 : undefined",
+    "expect_private: undefined",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PL-still",
+   "PL-said"
+  ],
+  "scn": [
+   "panelflip"
+  ]
+ },
+ "pl-told": {
+  "edits": [
+   [
+    "                t.priv = 'said';\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PL-then"
+  ],
+  "scn": [
+   "panelflip"
+  ]
+ },
+ "nt-m000": {
+  "edits": [
+   [
+    "\n                if (root) {\n                    // (2026-12-23, ntsweep) written for a private thread that everyone sees by now: said here, and Post asks once (postRowNote)\n                    if (reply.priv === true && !_tPriv) reply.wasPriv = true;\n                    reply.priv = _tPriv;   // (2026-11-18, replydrop) kept: a reply mode dropped later knows its audience\n                }\n",
+    "\n                if (root) reply.priv = _tPriv;   // (2026-11-18, replydrop) kept: a reply mode dropped later knows its audience\n"
+   ]
+  ],
+  "must": [
+   "DV-ask",
+   "DV-cancel",
+   "DV-inline",
+   "DV-kept",
+   "DV-said"
+  ],
+  "scn": [
+   "draftflip"
+  ],
+  "what": "without: written for a private thread that everyone sees by now: said here, and Post asks once (postRowNote)"
+ },
+ "nt-m001": {
+  "edits": [
+   [
+    "                else if (reply.wasPriv === 'text') text = 'What you wrote was going to be private. Everyone who can open the report will see it as a reply here: cancel the reply to keep it private.';\n                else if (reply.wasPriv) text = 'This thread is visible to everyone now: everyone who can open the report will see your reply.';\n            } else if (editing) {   // (2026-12-23, ntsweep) an edit begun when the thread was private (or going on in one made private since)\n                var _edT = panelThread($panel, $panel.data('editId'));\n                if (_edT && _edT.priv) $panel.data('editPriv', true);\n                else if (_edT && $panel.data('editPriv')) text = 'This thread is visible to everyone now: everyone who can open the report will see your edit.';\n            } else if ($box.find('input').prop('checked')) {",
+    "            } else if (!editing && $box.find('input').prop('checked')) {"
+   ]
+  ],
+  "must": [
+   "DV-ask",
+   "DV-drawn",
+   "DV-inline",
+   "DV-said",
+   "EF-away",
+   "EF-line",
+   "EF-said"
+  ],
+  "scn": [
+   "draftflip",
+   "editflip"
+  ],
+  "what": "without: an edit begun when the thread was private (or going on in one made private since)"
+ },
+ "nt-m002": {
+  "edits": [
+   [
+    "            if (!r) { if ($panel.data('editId')) updatePrivLine($panel); return; }\n            var notes = noteStore(kind)[rowKey] || [];\n            // (2026-12-23, ntsweep) still there: the line says who sees the thread as the list has it now\n            if (!gone) { for (var i = 0; i < notes.length; i++) { if (String(notes[i].ID) === String(r.id)) { updatePrivLine($panel); return; } } if (_jNotesFailed) return; }",
+    "            if (!r) return;\n            var notes = noteStore(kind)[rowKey] || [];\n            if (!gone) { for (var i = 0; i < notes.length; i++) { if (String(notes[i].ID) === String(r.id)) return; } if (_jNotesFailed) return; }"
+   ]
+  ],
+  "must": [
+   "FK-line"
+  ],
+  "scn": [
+   "flipkeeps"
+  ],
+  "what": "without: still there: the line says who sees the thread as the list has it now"
+ },
+ "nt-m003": {
+  "edits": [
+   [
+    "            return r.priv === true || !!r.wasPriv || !!s.priv || ",
+    "            return r.priv === true || !!s.priv || "
+   ]
+  ],
+  "must": [
+   "FK-gone"
+  ],
+  "scn": [
+   "flipkeeps"
+  ],
+  "what": "the thread answered is gone, everyone could read it by then: nothing says the words were private"
+ },
+ "nt-m004": {
+  "edits": [
+   [
+    "_pgExpect = parentId ? ((_pgRt.priv === true || _pgRt.wasPriv === true) ? 1 : 0) : null;",
+    "_pgExpect = parentId ? (_pgRt.priv === true ? 1 : 0) : null;"
+   ]
+  ],
+  "must": [
+   "DV-ask",
+   "DV-inline",
+   "DV-kept"
+  ],
+  "scn": [
+   "draftflip"
+  ],
+  "what": "a reply written while its thread was private, that everyone sees by now: it is posted without a question"
+ },
+ "nt-m005": {
+  "edits": [
+   [
+    "var _pgKey = pvDraftKey(kind, rowKey), _pgMoves = _draftMoves.length, _pgHtml = $input.html(),",
+    "var _pgKey = pvDraftKey(kind, rowKey), _pgHtml = $input.html(),"
+   ]
+  ],
+  "must": [
+   "DS-edit",
+   "DS-open",
+   "DS-private",
+   "DS-shut",
+   "E-draftswitch"
+  ],
+  "scn": [
+   "draftswitch"
+  ]
+ },
+ "nt-m006": {
+  "edits": [
+   [
+    "                var dk = draftKeyNow(_pgKey, _pgMoves), moved = dk !== _pgKey;\n                if (moved && _pgReply && ",
+    "                var dk = _pgKey, moved = dk !== _pgKey;\n                if (moved && _pgReply && "
+   ]
+  ],
+  "must": [
+   "DS-open",
+   "DS-private",
+   "DS-shut"
+  ],
+  "scn": [
+   "draftswitch"
+  ],
+  "what": "the page became another report while a note was sent: what failed is put away for the first one"
+ },
+ "nt-m007": {
+  "edits": [
+   [
+    "                    + escapeHtml(cardLeftOut(where) + _plX) + (moved ? DRAFT_MOVED : '') + '</p>', 12000);",
+    "                    + escapeHtml(cardLeftOut(where) + _plX) + '</p>', 12000);"
+   ]
+  ],
+  "must": [
+   "DS-open",
+   "DS-shut"
+  ],
+  "scn": [
+   "draftswitch"
+  ],
+  "what": "...and nothing says that it went with the page"
+ },
+ "nt-m008": {
+  "edits": [
+   [
+    "\n                if (un) said.push(un + ' of the mentioned people ' + (un === 1 ? 'is' : 'are') + ' not on the access list, so ' + (un === 1 ? 'was' : 'were') + ' not emailed and cannot open the report.');   // (2026-12-23, ntsweep) as the server does\n",
+    "\n                if (un) said.push(un + ' of the mentioned ' + (un === 1 ? 'person is' : 'people are') + ' not on the access list and cannot open the report.');\n"
+   ]
+  ],
+  "must": [
+   "MW-card"
+  ],
+  "scn": [
+   "mailwords"
+  ],
+  "what": "without: as the server does"
+ },
+ "nt-m009": {
+  "edits": [
+   [
+    "\n                    // (2026-12-23, fsweep) ...the one a closed card's draft goes back with, too\n                    [_pjSame ? $panel.data('replyTo') : null, _pgReply].forEach(function (r) {\n                        if (!r) return;\n                        if (_pgSentPriv && !_pjPriv) r.wasPriv = 'said';   // (2026-12-23, ntsweep) told now: the next Post goes through\n                        r.priv = _pjPriv;\n                    });\n",
+    "\n                    if (_pjSame) $panel.data('replyTo').priv = _pjPriv;\n                    if (_pgReply) _pgReply.priv = _pjPriv;   // (2026-12-23, fsweep) ...the one a closed card's draft goes back with, too\n"
+   ]
+  ],
+  "must": [
+   "DV-away",
+   "DV-drawn",
+   "DV-once",
+   "DV-then"
+  ],
+  "scn": [
+   "draftflip"
+  ],
+  "what": "without: told now: the next Post goes through"
+ },
+ "nt-m010": {
+  "edits": [
+   [
+    "        // wasPriv (2026-12-23, ntsweep): it was private when the reply was written; 'said' once a Post was refused for it; 'text' when only the text was.\n        function setCardReply($panel, id, name, priv, wasPriv) {\n            name = name || '';\n            var _rt = { id: id, name: name };\n            if (priv === true || priv === false) _rt.priv = priv;\n            if (wasPriv) _rt.wasPriv = wasPriv;",
+    "        function setCardReply($panel, id, name, priv) {\n            name = name || '';\n            var _rt = { id: id, name: name };\n            if (priv === true || priv === false) _rt.priv = priv;"
+   ]
+  ],
+  "must": [
+   "DV-drawn",
+   "DV-kept"
+  ],
+  "scn": [
+   "draftflip"
+  ],
+  "what": "without: : it was private when the reply was written; 'said' once a Post was refused for it."
+ },
+ "nt-m011": {
+  "edits": [
+   [
+    "            // (2026-12-23, ntsweep) ...and its words that are not saved are kept: they were gone without a word. One on its way goes on: it says\n            // itself when it fails (editLeft: saveCardEdit).\n            var _reOn = $panel.data('editId'), _reUn = _reOn ? editUnsaved($panel) : null, _reGo = !!_reOn && !!$panel.data('postInFlight');\n            if (_reGo) $panel.data('editLeft', String(_reOn));\n            if (_reUn) cardPutBeside(panelDraftKey($panel), _reUn);\n            if (_reOn) endCardEdit($panel, false);\n            // (2026-12-24, ntsweep) What the box holds was private (its Private ticked, or a reply in a private thread) and everyone reads this thread: the Private box\n            // goes for a reply, and Post sent it to everyone without a word. The line under the box says it (updatePrivLine), and Cancel ticks Private again.\n            var _reHas = cardDraftOf($panel), _reWas = _reHas && _reHas.replyTo, _reTo = panelThread($panel, $(this).attr('data-reply-id'));\n            var _rePriv = !!_reHas && !!_reTo && !_reTo.priv && (_reWas ? (_reWas.priv === true || !!_reWas.wasPriv || (panelThread($panel, _reWas.id) || {}).priv === true) : _reHas.priv === true);\n            setCardReply($panel, $(this).attr('data-reply-id'), $(this).attr('data-reply-name'), undefined, _rePriv ? 'text' : undefined);\n            if (_reUn) $panel.find('.journal-rownote-status').first().attr('data-kind', 'warn').text((_reGo ? 'What you typed into the edit since is' : 'Your edit is not saved. It is')\n                + ' kept: Edit on that note brings it back.');",
+    "            if ($panel.data('editId')) endCardEdit($panel, false);\n            setCardReply($panel, $(this).attr('data-reply-id'), $(this).attr('data-reply-name'));"
+   ]
+  ],
+  "must": [
+   "E-editreply",
+   "EK-now",
+   "EK-reply",
+   "ES-reply-fail",
+   "ES-reply-fail-next",
+   "ES-reply-gone",
+   "ES-reply-gone-next",
+   "ES-reply-since",
+   "ES-reply-since-next"
+  ],
+  "scn": [
+   "editkept",
+   "editreply"
+  ],
+  "what": "without: ...and its words that are not saved are kept: they were gone without a word. One on its way goes on: it says"
+ },
+ "nt-m012": {
+  "edits": [
+   [
+    "            if (_rc && cardWasPriv($panel) && (cardBoxFull($panel.find('.journal-rownote-input')[0]) || (_rcF && _rcF.files && _rcF.files.length))) ",
+    "            if (_rc && _rc.priv === true && cardBoxFull($panel.find('.journal-rownote-input')[0])) "
+   ]
+  ],
+  "must": [
+   "DV-cancel"
+  ],
+  "scn": [
+   "draftflip"
+  ],
+  "what": "a reply cancelled: Private is not ticked for a thread everyone sees by now, nor for a file alone"
+ },
+ "nt-m013": {
+  "edits": [
+   [
+    "\n            inEl.innerHTML = escapeHtml(String(note.NOTE_TEXT || '')).replace(/\\r?\\n/g, '<br>');\n            $(inEl).toggleClass('is-empty', !$.trim(inEl.textContent || ''));\n            $panel.data('editText', cardTextOf(inEl));   // (2026-12-23, ntsweep) editUnsaved: only what is not this is\n            $panel.find('.journal-rownote-reply-banner')\n",
+    "\n            inEl.innerHTML = escapeHtml(String(note.NOTE_TEXT || '')).replace(/\\r?\\n/g, '<br>');\n            $(inEl).toggleClass('is-empty', !$.trim(inEl.textContent || ''));\n            $panel.find('.journal-rownote-reply-banner')\n"
+   ]
+  ],
+  "must": [
+   "EK-inline-cancel",
+   "EK-now",
+   "EK-untouched"
+  ],
+  "scn": [
+   "editkept"
+  ],
+  "what": "without: editUnsaved: only what is not this is"
+ },
+ "nt-m014": {
+  "edits": [
+   [
+    "html = d.editHtml || '', priv = d.editPriv || false, from = d.editFrom, note = null;",
+    "html = d.editHtml || '', priv = d.editPriv === true, from = d.editFrom, note = null;"
+   ]
+  ],
+  "must": [
+   "EF-away"
+  ],
+  "scn": [
+   "editflip"
+  ]
+ },
+ "nt-m015": {
+  "edits": [
+   [
+    "{ html: html, replyTo: null, file: null, priv: !!priv, holdPriv: !!priv }, $panel);",
+    "{ html: html, replyTo: null, file: null, priv: priv, holdPriv: priv }, $panel);"
+   ]
+  ],
+  "must": [
+   "FK-deleted"
+  ],
+  "scn": [
+   "flipkeeps"
+  ]
+ },
+ "nt-m016": {
+  "edits": [
+   [
+    "            cardEditFill($panel, { editHtml: html, editPriv: priv, editFrom: from });\n            $st.attr('data-kind', 'warn').text('Your edit was not saved when the card closed. It is here again: Save it, or cancel the edit.');",
+    "            inEl.innerHTML = html;\n            $(inEl).toggleClass('is-empty', !$.trim(inEl.textContent || '') && !inEl.querySelector('.journal-mention-pill'));\n            $st.attr('data-kind', 'warn').text('Your edit was not saved when the card closed. It is here again: Save to try again, or cancel the edit.');"
+   ]
+  ],
+  "must": [
+   "EF-away",
+   "EK-back"
+  ],
+  "scn": [
+   "editflip",
+   "editkept"
+  ]
+ },
+ "nt-m018": {
+  "edits": [
+   [
+    "if (st.replyTo && !keepText) setCardReply($panel, st.replyTo.id, st.replyTo.name, st.replyTo.priv, st.replyTo.wasPriv);   // (replydrop) its privacy too",
+    "if (st.replyTo && !keepText) setCardReply($panel, st.replyTo.id, st.replyTo.name, st.replyTo.priv);   // (replydrop) its privacy too"
+   ]
+  ],
+  "must": [
+   "FK-back",
+   "FK-edit"
+  ],
+  "scn": [
+   "flipkeeps"
+  ]
+ },
+ "nt-m019": {
+  "edits": [
+   [
+    "if (said && st.replyTo && (st.replyTo.priv === true || st.replyTo.wasPriv)) said += cardHoldPrivate($panel);",
+    "if (said && st.replyTo && st.replyTo.priv === true) said += cardHoldPrivate($panel);"
+   ]
+  ],
+  "must": [
+   "FK-refused"
+  ],
+  "scn": [
+   "flipkeeps"
+  ]
+ },
+ "nt-m020": {
+  "edits": [
+   [
+    "\n            var editPriv = $panel.data('editPriv') || false;   // (privhold) (2026-12-23, ntsweep) true, or 'said': refused once, as everyone sees the thread by now\n",
+    "\n            var editPriv = $panel.data('editPriv') === true;   // (privhold)\n"
+   ]
+  ],
+  "must": [
+   "FK-said"
+  ],
+  "scn": [
+   "flipkeeps"
+  ],
+  "what": "without: true, or 'said': refused once, as everyone sees the thread by now"
+ },
+ "nt-m021": {
+  "edits": [
+   [
+    "            var _seLeft = function () { return String($panel.data('editLeft') || '') === String(noteId); };",
+    "            var _seLeft = function () { return false; };"
+   ]
+  ],
+  "must": [
+   "ES-reply-fail",
+   "ES-reply-fail-next",
+   "ES-reply-gone",
+   "ES-reply-gone-next",
+   "ES-reply-since",
+   "ES-reply-since-next",
+   "E-editreply"
+  ],
+  "scn": [
+   "editsince",
+   "editreply",
+   "draftswitch"
+  ],
+  "what": "Reply, or the edit's Cancel, while it is saved: taken for the box the edit is still in"
+ },
+ "nt-m022": {
+  "edits": [
+   [
+    "                var dk = draftKeyNow(_seKey, _seMoves), since = ",
+    "                var dk = _seKey, since = "
+   ]
+  ],
+  "must": [
+   "DS-edit"
+  ],
+  "scn": [
+   "draftswitch"
+  ]
+ },
+ "nt-m023": {
+  "edits": [
+   [
+    "\n                        : asNew ? ' Your edited text is kept: ' + cardHowBack(where) + ' to post it as a new note.'\n                        : here ? ' Your edit is kept: Edit on that note brings it back.'\n                        : where.behind ?",
+    "\n                        : asNew ? ' Your edited text is kept: ' + cardHowBack(where) + ' to post it as a new note.'\n                        : where.behind ?"
+   ]
+  ],
+  "must": [
+   "ES-reply-fail"
+  ],
+  "scn": [
+   "editreply"
+  ]
+ },
+ "nt-m024": {
+  "edits": [
+   [
+    "\n                    + escapeHtml(cardLeftOut(where)) + (moved && asNew ? DRAFT_MOVED : '')\n                    + (_seEx ? ",
+    "\n                    + escapeHtml(cardLeftOut(where))\n                    + (_seEx ? "
+   ]
+  ],
+  "must": [
+   "DS-edit"
+  ],
+  "scn": [
+   "draftswitch"
+  ]
+ },
+ "nt-m025": {
+  "edits": [
+   [
+    "\n            $panel.data('postInFlight', true).data('editSent', notePlain(text)).removeData('editLeft');\n            $post.prop('disabled', true).text('Saving…');\n",
+    "\n            $panel.data('postInFlight', true);\n            $post.prop('disabled', true).text('Saving…');\n"
+   ]
+  ],
+  "must": [
+   "ES-reply",
+   "ES-reply-fail"
+  ],
+  "scn": [
+   "editreply"
+  ]
+ },
+ "nt-m026": {
+  "edits": [
+   [
+    "\n            var _seHad = _seIt(noteStore(kind)[rowKey] || []), _seGone = false, _seRoot = _seHad ? noteRootId(_seHad) : String(noteId);\n            _seHad = _seHad && notePlain(_seHad.NOTE_TEXT);\n            var _seRead = function () {\n                window.Penumbra.loadJournalRowNotes(function () {\n                    cardRepaint($panel, rowKey, kind);\n                    updatePrivLine($panel);   // (2026-12-23, ntsweep) who sees the thread, as it is now\n                    scheduleApply();\n                });\n            };\n",
+    "\n            var _seHad = _seIt(noteStore(kind)[rowKey] || []), _seGone = false;\n            _seHad = _seHad && notePlain(_seHad.NOTE_TEXT);\n"
+   ]
+  ],
+  "must": [
+   "E-gonekept",
+   "GK-inline",
+   "GK-list"
+  ],
+  "scn": [
+   "gonekept"
+  ],
+  "what": "without: who sees the thread, as it is now"
+ },
+ "nt-m027": {
+  "edits": [
+   [
+    "data: JSON.stringify({ action: 'edit', note_id: noteId, note_text: text, mentions: mentions, journal_on: journalOnForEnc(),   // (encjon)\n                    expect_private: editPriv === true ? 1 : undefined })   // (2026-12-23, ntsweep) as a reply's: a thread made visible to everyone since is refused once (409 privacy_changed)",
+    "data: JSON.stringify({ action: 'edit', note_id: noteId, note_text: text, mentions: mentions, journal_on: journalOnForEnc() })   // (encjon)"
+   ]
+  ],
+  "must": [
+   "EF-away",
+   "EF-said",
+   "EF-still"
+  ],
+  "scn": [
+   "editflip"
+  ],
+  "what": "without: as a reply's: a thread made visible to everyone since is refused once (409 privacy_changed)"
+ },
+ "nt-m028": {
+  "edits": [
+   [
+    "                if (_seMore) $panel.data('editText', notePlain(text));",
+    "                if (_seMore) $panel.data('editText');"
+   ]
+  ],
+  "must": [
+   "ES-put-back",
+   "ES-as-saved"
+  ],
+  "scn": [
+   "editsince",
+   "twoedits"
+  ],
+  "what": "more was typed while an edit was saved: what the note reads now is not remembered"
+ },
+ "nt-m029": {
+  "edits": [
+   [
+    "\n                if (un) said.push(un + ' newly mentioned ' + (un === 1 ? 'person is' : 'people are') + ' not on the access list, so ' + (un === 1 ? 'was' : 'were') + ' not emailed and cannot open the report.');   // (2026-12-23, ntsweep)\n",
+    "\n                if (un) said.push(un + ' of them ' + (un === 1 ? 'is' : 'are') + ' not on the access list and cannot open the report.');\n"
+   ]
+  ],
+  "must": [
+   "MW-card-edit"
+  ],
+  "scn": [
+   "mailwords"
+  ]
+ },
+ "nt-m030": {
+  "edits": [
+   [
+    "\n                if (_seMore) said.push('What you typed since is still in the box: Save again.');\n                var _seKept = _seOff && (_pvBeside[draftKeyNow(_seKey, _seMoves)] || []).some(function (x) { return String(x.editId || '') === String(noteId); });\n                if (_seKept) said.push('What you typed into it since is kept: Edit on that note brings it back.');   // (2026-12-23, ntsweep)\n                $status.attr('data-kind', (un || off || resp.mail_notice || _seMore || _seKept) ? 'warn' : 'success').text(said.join(' '));\n",
+    "\n                if (_seMore) said.push('What you typed since is still in the box: Save again.');\n                $status.attr('data-kind', (un || off || resp.mail_notice || _seMore) ? 'warn' : 'success').text(said.join(' '));\n"
+   ]
+  ],
+  "must": [
+   "ES-reply-since"
+  ],
+  "scn": [
+   "editreply"
+  ],
+  "what": "without: $status.attr('data-kind', (un || off || resp.mail_notice || _seMore || _seKept) ? 'warn' : 'success').text(said.join(' '));"
+ },
+ "nt-m031": {
+  "edits": [
+   [
+    "if (!_seMore && !_seOff && $panel.hasClass('journal-rownote-inline')) inlineClose($panel[0], 'add', true);   // (cardnotes) saved: as a post",
+    "if (!_seMore && $panel.hasClass('journal-rownote-inline')) inlineClose($panel[0], 'add', true);   // (cardnotes) saved: as a post"
+   ]
+  ],
+  "must": [
+   "E-editinline",
+   "ES-inline-gone",
+   "ES-inline-reply"
+  ],
+  "scn": [
+   "editinline"
+  ]
+ },
+ "nt-m032": {
+  "edits": [
+   [
+    "\n                // (2026-12-23, ntsweep) The thread was private when the edit began and everyone sees it now: nothing was saved. The text stays in the box, and\n                // the next Save goes through.\n                var _seJ = (xhr && xhr.status === 409) ? journalFailJson(xhr) : null;\n                if (_seJ && _seJ.code === 'privacy_changed') {\n                    var _seFlip = 'This thread was made visible to everyone since you began your edit, so it was not saved. Everyone who can open the report would see it: check before you save again.';\n                    (noteStore(kind)[rowKey] || []).forEach(function (x) { if (x && noteRootId(x) === _seRoot) x.IS_PRIVATE = 0; });   // until the read below lands\n                    editPriv = 'said';\n                    if (!_seLost(_seFlip)) {\n                        $panel.data('editPriv', 'said');\n                        $status.attr('data-kind', 'warn').text(_seFlip);\n                        updatePrivLine($panel);\n                    }\n                    _seRead();\n                    return;\n                }\n                // Someone wrote on the row first (HTTP 409): as above.\n                var r409 = xhr && xhr.status === 409;\n",
+    "\n                // Someone wrote on the row first (HTTP 409): as above.\n                var r409 = xhr && xhr.status === 409;\n"
+   ]
+  ],
+  "must": [
+   "EF-away",
+   "EF-said",
+   "EF-then"
+  ],
+  "scn": [
+   "editflip"
+  ],
+  "what": "without: The thread was private when the edit began and everyone sees it now: nothing was saved. The text stays in the box, and"
+ },
+ "nt-m033": {
+  "edits": [
+   [
+    "if (_seLost(gone ? 'This note has been deleted.' : journalFailText(xhr, 'Could not save the note.'), r409 || gone)) { if (r409 || gone) _seRead(); return; }   // (editlost)",
+    "if (_seLost(gone ? 'This note has been deleted.' : journalFailText(xhr, 'Could not save the note.'), r409 || gone)) return;   // (editlost)"
+   ]
+  ],
+  "must": [
+   "GK-list"
+  ],
+  "scn": [
+   "gonekept"
+  ]
+ },
+ "nt-m034": {
+  "edits": [
+   [
+    "\n                if (r409 || gone) _seRead();\n            }).always(function () {\n                $panel.removeData('postInFlight').removeData('editSent').removeData('editLeft');\n                $post.prop('disabled', false).text($panel.data('editId') ? 'Save' : 'Post');\n                cardPaintOwed($panel, rowKey, kind);\n                if (_draftMoves.length !== _seMoves && !_jNotesMoved) editStaysBehind($panel[0]);   // (2026-12-23, ntsweep) passed over there, as it was saving\n            });\n",
+    "\n                if (r409 || gone) window.Penumbra.loadJournalRowNotes(function () {\n                    cardRepaint($panel, rowKey, kind);\n                    scheduleApply();\n                });\n            }).always(function () {\n                $panel.removeData('postInFlight');\n                $post.prop('disabled', false).text($panel.data('editId') ? 'Save' : 'Post');\n                cardPaintOwed($panel, rowKey, kind);\n            });\n"
+   ]
+  ],
+  "must": [
+   "NY-inline"
+  ],
+  "scn": [
+   "copyedit"
+  ],
+  "what": "without: passed over there, as it was saving"
+ },
+ "nt-m035": {
+  "edits": [
+   [
+    "\n            for (var i = 0; i < notes.length; i++) { if (String(notes[i].ID) === id) { cardEditOpen($panel, notes[i]); return; } }\n        });\n        $(document).on('click', '.journal-rownote-edit-cancel', function (e) {\n            e.preventDefault();\n            var $ecp = $(this).closest('.journal-rownote-panel'), $ecs = $ecp.find('.journal-rownote-status').first();\n            // (2026-12-23, ntsweep) A save on its way goes on, and says itself how it ended. Else the line under the box still spoke of the edit.\n            if ($ecp.data('postInFlight')) $ecp.data('editLeft', String($ecp.data('editId')));\n            else if ((_pvBeside[panelDraftKey($ecp)] || []).length) $ecs.attr('data-kind', 'warn').text('Something else you wrote here is not saved yet: it comes back when you open these notes again.');\n            else $ecs.removeAttr('data-kind').text('');\n            endCardEdit($ecp, false);\n        });\n",
+    "\n            for (var i = 0; i < notes.length; i++) { if (String(notes[i].ID) === id) { setCardEdit($panel, notes[i]); return; } }\n        });\n        $(document).on('click', '.journal-rownote-edit-cancel', function (e) {\n            e.preventDefault();\n            endCardEdit($(this).closest('.journal-rownote-panel'), false);\n        });\n"
+   ]
+  ],
+  "must": [
+   "EK-cancel",
+   "EK-inline-cancel",
+   "EK-now",
+   "EK-other",
+   "EK-reply",
+   "EK-same"
+  ],
+  "scn": [
+   "editkept"
+  ],
+  "what": "without: A save on its way goes on, and says itself how it ended. Else the line under the box still spoke of the edit."
+ },
+ "nt-m036": {
+  "edits": [
+   [
+    "\n            // (2026-11-17, delnew) ...with the replies this card has shown: a reply posted since is refused, not deleted unseen\n            var delReps = (noteStore(kind)[rowKey] || []).filter(function (n) {\n                return n && n.PARENT_ID != null && n.PARENT_ID !== '' && String(n.PARENT_ID) === String(noteId); }).map(function (n) { return n.ID; });\n            $.ajax({\n                url: 'manage_journal.php', method: 'POST', contentType: 'application/json',\n                data: JSON.stringify({ action: 'delete', note_id: noteId, reply_ids: delReps }), dataType: 'json'\n            }).done(function (resp) {\n                if (resp && resp.status === 'success') {\n                    cardEditsGone($child.find('.journal-rownote-panel').addBack('.journal-rownote-panel').first(), [noteId].concat(delReps));   // (2026-12-23, ntsweep)\n                    // (2026-12-25, notebtns) said, as the Journal panel says it: the line kept \"Note updated.\" of the note now gone, or what an earlier\n                    // delete had failed with. Any other warning or error is about text still in the box, and stays.\n                    if (!$st.text() || $st.attr('data-kind') === 'success' || $st.text() === $st.data('delSaid')) delSay('success', resp.message || 'Note deleted.');\n                    if (window.Penumbra.loadJournalRowNotes) reload();\n",
+    "\n            $.ajax({\n                url: 'manage_journal.php', method: 'POST', contentType: 'application/json',\n                // (2026-11-17, delnew) ...with the replies this card has shown: a reply posted since is refused, not deleted unseen\n                data: JSON.stringify({ action: 'delete', note_id: noteId, reply_ids: (noteStore(kind)[rowKey] || []).filter(function (n) {\n                    return n && n.PARENT_ID != null && n.PARENT_ID !== '' && String(n.PARENT_ID) === String(noteId); }).map(function (n) { return n.ID; }) }), dataType: 'json'\n            }).done(function (resp) {\n                if (resp && resp.status === 'success') {\n                    // (2026-12-25, notebtns) said, as the Journal panel says it: the line kept \"Note updated.\" of the note now gone, or what an earlier\n                    // delete had failed with. Any other warning or error is about text still in the box, and stays.\n                    if (!$st.text() || $st.attr('data-kind') === 'success' || $st.text() === $st.data('delSaid')) delSay('success', resp.message || 'Note deleted.');\n                    if (window.Penumbra.loadJournalRowNotes) reload();\n"
+   ]
+  ],
+  "must": [
+   "EK-deleted"
+  ],
+  "scn": [
+   "editkept"
+  ],
+  "what": "without: if (window.Penumbra.loadJournalRowNotes) reload();"
+ },
+ "nt-m037": {
+  "edits": [
+   [
+    "\n                        $card.find('.journal-rownote-status').first().attr('data-kind', 'success').text(said);\n                        panelFlipped($card.find('.journal-rownote-panel').addBack('.journal-rownote-panel').first(), noteId, want);   // (2026-12-23, ntsweep) the line under a reply, or an edit, in it\n                        var nb = $card.find(",
+    "\n                        $card.find('.journal-rownote-status').first().attr('data-kind', 'success').text(said);\n                        var nb = $card.find("
+   ]
+  ],
+  "must": [
+   "FL-close",
+   "FL-open"
+  ],
+  "scn": [
+   "flipline"
+  ],
+  "what": "without: the line under a reply, or an edit, in it"
+ },
+ "nt-m038": {
+  "edits": [
+   [
+    "\n            if (inlineBlocked(key)) return null;\n            draftsCollect(key);   // (2026-12-23, ntsweep)\n            var tmp = document.createElement('div');\n            tmp.innerHTML = rowNotePanelBodyHtml(key, 'row');\n",
+    "\n            if (inlineBlocked(key)) return null;\n            var tmp = document.createElement('div');\n            tmp.innerHTML = rowNotePanelBodyHtml(key, 'row');\n"
+   ]
+  ],
+  "must": [
+   "FI-card",
+   "FI-hidden",
+   "FI-word",
+   "E-flipinline"
+  ],
+  "scn": [
+   "flipinline"
+  ],
+  "what": "without: var tmp = document.createElement('div');"
+ },
+ "nt-m039": {
+  "edits": [
+   [
+    "if (kept && kept.replyTo) setCardReply($p, kept.replyTo.id, kept.replyTo.name, kept.replyTo.priv, kept.replyTo.wasPriv);   // (replydrop) its privacy too",
+    "if (kept && kept.replyTo) setCardReply($p, kept.replyTo.id, kept.replyTo.name, kept.replyTo.priv);   // (replydrop) its privacy too"
+   ]
+  ],
+  "must": [
+   "FI-kept"
+  ],
+  "scn": [
+   "flipinline"
+  ]
+ },
+ "nt-m040": {
+  "edits": [
+   [
+    "\n            if (kept) cardRestoreLost($p, 'row', key, kept);   // (2026-11-18, editlost)\n            if (kept && !_jNotesMoved) cardDropStaleReply($p, key, 'row');   // (2026-12-23, ntsweep) its thread deleted while it was kept, or not in the copy the page is now\n",
+    "\n            if (kept) cardRestoreLost($p, 'row', key, kept);   // (2026-11-18, editlost)\n"
+   ]
+  ],
+  "must": [
+   "GK-inline"
+  ],
+  "scn": [
+   "gonekept"
+  ],
+  "what": "without: its thread deleted while it was kept, or not in the copy the page is now"
+ },
+ "nt-m041": {
+  "edits": [
+   [
+    "            cardEditKeep(dk, $p);   // (2026-12-23, ntsweep)\n            if (inEl && inEl._mentionMf && inEl._mentionMf.destroy) inEl._mentionMf.destroy();\n            comp.parentNode.removeChild(comp);\n            $p.removeData('replyTo').removeData('draftOf').removeData('editId').removeData('editStash').removeData('editHasFile').removeData('editText').removeData('editFrom').removeClass('is-composing is-editing');",
+    "            if (inEl && inEl._mentionMf && inEl._mentionMf.destroy) inEl._mentionMf.destroy();\n            comp.parentNode.removeChild(comp);\n            $p.removeData('replyTo').removeData('draftOf').removeData('editId').removeData('editStash').removeData('editHasFile').removeClass('is-composing is-editing');"
+   ]
+  ],
+  "must": [
+   "E-editkept",
+   "EK-deleted",
+   "EK-inline",
+   "EK-inline-cancel",
+   "EK-inline-gone",
+   "ES-inline-gone"
+  ],
+  "scn": [
+   "editinline",
+   "editkept"
+  ],
+  "what": "without: if (inEl && inEl._mentionMf && inEl._mentionMf.destroy) inEl._mentionMf.destroy();"
+ },
+ "nt-m042": {
+  "edits": [
+   [
+    "                $p.find('.journal-rownote-status').first().attr('data-kind', 'warn').text(un ? 'Your edit is not saved. It is kept: Edit on that note brings it back.' : '');\n            }\n            boxAddText(mf, text);\n",
+    "                $p.find('.journal-rownote-status').first().attr('data-kind', 'warn').text(un ? 'Your edit is not saved. It is kept: Edit on that note brings it back.' : '');\n            }\n            mf.setText(text);\n"
+   ]
+  ],
+  "must": [
+   "FI-prefill",
+   "FI-card"
+  ],
+  "scn": [
+   "flipinline"
+  ],
+  "what": "without: after a kept note, not in its place"
+ },
+ "nt-m056": {
+  "edits": [
+   [
+    "file: b.file || a.file || null, doc: b.file ? b.doc : a.doc, after: b.after || null, sent: a.sent || null,\n                priv: !reply && (priv || full.some(function (d) { return !!d.replyTo && !!d.replyTo.wasPriv; })),   // (2026-12-23, ntsweep) written for a private thread, whoever sees that one by now",
+    "file: b.file || a.file || null, doc: b.file ? b.doc : a.doc, priv: !reply && priv, after: b.after || null, sent: a.sent || null,"
+   ]
+  ],
+  "must": [
+   "FK-join"
+  ],
+  "scn": [
+   "flipkeeps"
+  ],
+  "what": "without: written for a private thread, whoever sees that one by now"
+ },
+ "nt-m057": {
+  "edits": [
+   [
+    "                if (inEl && (inEl.getClientRects().length || held.indexOf(els[i]) >= 0) && (busy || (!$p.data('postInFlight') && !$p.data('editId')))) return $p;   // (2026-12-23, ntsweep) one that shows: put back in a details window that was closed, nobody saw it",
+    "                if (inEl && inEl.isConnected && (busy || (!$p.data('postInFlight') && !$p.data('editId')))) return $p;"
+   ]
+  ],
+  "must": [
+   "FI-word"
+  ],
+  "scn": [
+   "flipinline"
+  ],
+  "what": "without: one that shows: put back in a details window that was closed, nobody saw it"
+ },
+ "nt-m058": {
+  "edits": [
+   [
+    "\n            if (d.replyTo) setCardReply($p, d.replyTo.id, d.replyTo.name, d.replyTo.priv, d.replyTo.wasPriv);\n            else if ($p.data('replyTo')) {",
+    "\n            if (d.replyTo) setCardReply($p, d.replyTo.id, d.replyTo.name, d.replyTo.priv);\n            else if ($p.data('replyTo')) {"
+   ]
+  ],
+  "must": [
+   "FK-back"
+  ],
+  "scn": [
+   "flipkeeps"
+  ]
+ },
+ "nt-m060": {
+  "edits": [
+   [
+    "\n                cardDraftKeep(pvDraftKey(c.kind, c.key), $(c.el).find('.journal-rownote-panel').first());\n                cardEditKeep(pvDraftKey(c.kind, c.key), $(c.el).find('.journal-rownote-panel').first());   // (2026-12-23, ntsweep)\n",
+    "\n                cardDraftKeep(pvDraftKey(c.kind, c.key), $(c.el).find('.journal-rownote-panel').first());\n"
+   ]
+  ],
+  "must": [
+   "E-editkept",
+   "EK-back",
+   "EK-cancel",
+   "EK-deleted",
+   "EK-inline",
+   "EK-inline-cancel",
+   "EK-inline-gone",
+   "EK-now",
+   "EK-other",
+   "EK-reply",
+   "EK-same",
+   "EK-saved"
+  ],
+  "scn": [
+   "editkept"
+  ]
+ },
+ "nt-m061": {
+  "edits": [
+   [
+    "\n            if (kind === 'row') draftsCollect(key);   // (2026-12-23, ntsweep)\n            var _draft = cardDraftTake(pvDraftKey(kind, key));\n",
+    "\n            var _draft = cardDraftTake(pvDraftKey(kind, key));\n"
+   ]
+  ],
+  "must": [
+   "DW-back",
+   "DW-edit"
+  ],
+  "scn": [
+   "drafthidden"
+  ],
+  "what": "without: var _draft = cardDraftTake(pvDraftKey(kind, key));"
+ },
+ "nt-m062": {
+  "edits": [
+   [
+    "if (_draft.replyTo) setCardReply($el.find('.journal-rownote-panel'), _draft.replyTo.id, _draft.replyTo.name, _draft.replyTo.priv, _draft.replyTo.wasPriv);   // (replydrop) its privacy too",
+    "if (_draft.replyTo) setCardReply($el.find('.journal-rownote-panel'), _draft.replyTo.id, _draft.replyTo.name, _draft.replyTo.priv);   // (replydrop) its privacy too"
+   ]
+  ],
+  "must": [
+   "DV-drawn",
+   "DV-kept"
+  ],
+  "scn": [
+   "draftflip"
+  ]
+ },
+ "nt-m063": {
+  "edits": [
+   [
+    "\n                cardRestoreLost($el.find('.journal-rownote-panel'), kind, key, _draft);   // (2026-11-18, editlost)\n                if (!_jNotesMoved) cardDropStaleReply($el.find('.journal-rownote-panel'), key, kind);   // (2026-12-23, ntsweep) its thread deleted while it was kept, or not in the copy the page is now\n",
+    "\n                cardRestoreLost($el.find('.journal-rownote-panel'), kind, key, _draft);   // (2026-11-18, editlost)\n"
+   ]
+  ],
+  "must": [
+   "GK-card"
+  ],
+  "scn": [
+   "gonekept"
+  ],
+  "what": "without: its thread deleted while it was kept, or not in the copy the page is now"
+ },
+ "nt-m065": {
+  "edits": [
+   [
+    "            Array.prototype.slice.call(document.querySelectorAll('.journal-rownote-inline.is-composing')).concat(noteBoxesHeld()).forEach(editStaysBehind);\n            // a card opened again while they were read, on a reply it kept\n            if (_pvCard && _pvCard.el) cardDropStaleReply($(_pvCard.el).find('.journal-rownote-panel').first(), _pvCard.key, _pvCard.kind);\n        }\n        function editStaysBehind(p) {\n            var $p = $(p), id = String($p.data('editId') || ''), pv = !!$p.data('editPriv');\n            if (!id || p.classList.contains('pnb-sharednote') || $p.data('postInFlight') || !p.classList.contains('journal-rownote-inline') || panelThread($p, id)) return;\n            var more = endCardEdit($p, true) + (pv ? cardHoldPrivate($p) : '');\n            $p.find('.journal-rownote-status').first().attr('data-kind', 'warn').text('This page is the copy now, and the note stays with the first report. Post adds your text here as a new note.' + more);",
+    "            document.querySelectorAll('.journal-rownote-inline.is-composing').forEach(function (p) {\n                var $p = $(p), id = String($p.data('editId') || ''), pv = $p.data('editPriv') === true;\n                if (!id || p.classList.contains('pnb-sharednote') || $p.data('postInFlight')) return;\n                if ((noteStore('row')[p.getAttribute('data-pvn-key')] || []).some(function (n) { return n && String(n.ID) === id; })) return;\n                endCardEdit($p, true);\n                var more = pv ? cardHoldPrivate($p) : '';\n                $p.find('.journal-rownote-status').first().attr('data-kind', 'warn').text('This page is the copy now, and the note stays with the first report. Post adds your text here as a new note.' + more);\n            });"
+   ]
+  ],
+  "must": [
+   "E-copyedit",
+   "NY-early",
+   "NY-inline"
+  ],
+  "scn": [
+   "copyedit",
+   "copyreply"
+  ]
+ },
+ "nt-m066": {
+  "edits": [
+   [
+    "\n            window._penumbraJournalExploring = false;   // the page IS a saved report again (jexplore)\n            var _jFrom = jReportId();\n            if (window.Penumbra.setJournalReportId) window.Penumbra.setJournalReportId(id);\n            else window.Penumbra.journalReportId = id;\n            draftsFollow(_jFrom, id);   // (2026-12-23, ntsweep) what is not sent goes along with the page: kept for the report just left, it was never seen again\n            closePivotNoteCard();\n",
+    "\n            window._penumbraJournalExploring = false;   // the page IS a saved report again (jexplore)\n            if (window.Penumbra.setJournalReportId) window.Penumbra.setJournalReportId(id);\n            else window.Penumbra.journalReportId = id;\n            closePivotNoteCard();\n"
+   ]
+  ],
+  "must": [
+   "DS-edit",
+   "DS-open",
+   "DS-private",
+   "DS-shut",
+   "NY-edit",
+   "NY-kept"
+  ],
+  "scn": [
+   "draftswitch",
+   "notecopy"
+  ],
+  "what": "without: what is not sent goes along with the page: kept for the report just left, it was never seen again"
+ },
+ "nt-p076": {
+  "edits": [
+   [
+    "\n        if (root && JP && JP.isPrivate) return threadIsPrivate(noteRootOf(root)) || replyTo.wasPriv === true;   // (2026-11-18, mixedpriv) any note of it; (2026-12-23, ntsweep) made visible to everyone since, and no Post refused for it yet\n",
+    "\n        if (root && JP && JP.isPrivate) return threadIsPrivate(noteRootOf(root));   // (2026-11-18, mixedpriv) any note of it\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PR-line"
+  ],
+  "scn": [
+   "panelreply"
+  ],
+  "what": "without: made visible to everyone since, and no Post refused for it yet"
+ },
+ "nt-p077": {
+  "edits": [
+   [
+    "        var priv = !!wasPriv && composerHolds(), own = ",
+    "        var priv = !!wasPriv && !!$.trim(composerText()), own = ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PR-file"
+  ],
+  "scn": [
+   "panelreply"
+  ]
+ },
+ "nt-p078": {
+  "edits": [
+   [
+    "\n            if ((r.priv || r.wasPriv) && !nowPriv) r.wasPriv = 'said';   // written for a private thread: a Cancel reply keeps it private; (2026-12-23, ntsweep) told now, so the next Post goes through\n",
+    "\n            if (r.priv && !nowPriv) r.wasPriv = true;   // written for a private thread: a Cancel reply keeps it private\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PR-once"
+  ],
+  "scn": [
+   "panelreply"
+  ],
+  "what": "without: told now, so the next Post goes through"
+ },
+ "nt-p080": {
+  "edits": [
+   [
+    "\n        // (2026-12-23, ntsweep) the words of another note's edit, or of this one, that are not saved: kept (aside), or back in the box\n        var was = editUnsaved(), kept, said = [];\n        if (was && was.editId === String(n.ID)) { if (mentionMf) mentionMf.focus(); return; }\n        if (was) aside.unshift(was);\n        kept = asideTake(n.ID);\n        editTarget = { stash: editTarget ? editTarget.stash : { html: el.innerHTML, replyTo: replyTo }, rid: _listRid };\n        replyTo = null;\n        editTarget.id = String(n.ID);\n",
+    "\n        if (!editTarget) {\n            editTarget = { stash: { html: el.innerHTML, replyTo: replyTo } };\n        }\n        replyTo = null;\n        editTarget.id = String(n.ID);\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelaside",
+   "E-panelcopy",
+   "PA-back",
+   "PA-closed-fail",
+   "PA-closed-land",
+   "PA-edit-cancel",
+   "PA-open-fail",
+   "PA-refused",
+   "PA-refused-post",
+   "PC-list",
+   "PC-same"
+  ],
+  "scn": [
+   "panelaside",
+   "panelcopy"
+  ],
+  "what": "without: the words of another note's edit, or of this one, that are not saved: kept (aside), or back in the box"
+ },
+ "nt-p081": {
+  "edits": [
+   [
+    "\n        el.innerHTML = esc(String(n.NOTE_TEXT || '')).replace(/\\r?\\n/g, '<br>');\n        editTarget.start = composerText().trim();   // see editUnsaved\n        if (kept) {\n            el.innerHTML = kept.html;\n            editTarget.priv = editTarget.priv || kept.priv;   // begun while its thread was private\n            if (kept.base !== undefined) editTarget.base = kept.base;   // ...and from the text the note had then\n            said.push('Your edit that was not saved is back in the box: Save it, or cancel the edit.');\n        }\n        if (was) said.push('Your edit of the other note is not saved. It is kept: Edit on that note brings it back.');\n        el.classList.toggle('is-empty', !$.trim(el.textContent || ''));\n        $('#journalReplyBanner')\n            .html('<span class=\"journal-reply-to\">Editing your note</span>'\n",
+    "\n        el.innerHTML = esc(String(n.NOTE_TEXT || '')).replace(/\\r?\\n/g, '<br>');\n        el.classList.toggle('is-empty', !$.trim(el.textContent || ''));\n        $('#journalReplyBanner')\n            .html('<span class=\"journal-reply-to\">Editing your note</span>'\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PA-reply-fail-next",
+   "PA-reply-gone",
+   "PA-reply-since-next",
+   "PK-deleted",
+   "PK-now",
+   "PK-other",
+   "PK-reply",
+   "PK-saved",
+   "PK-under",
+   "PK-untouched"
+  ],
+  "scn": [
+   "panelkept",
+   "panelsince"
+  ]
+ },
+ "nt-p082": {
+  "edits": [
+   [
+    "\n        $('#journalComposer').addClass('is-editing');\n        status(said.join(' '), 'info');\n        syncMentions();\n",
+    "\n        $('#journalComposer').addClass('is-editing');\n        status('');\n        syncMentions();\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PK-now",
+   "PK-other"
+  ],
+  "scn": [
+   "panelkept"
+  ]
+ },
+ "nt-p083": {
+  "edits": [
+   [
+    "\n    // keepText: the edited text stays in the box (to post as a new note). Returns what is to be said about it then, or ''.\n    function endEdit(keepText) {\n        if (!editTarget) return '';\n        var st = editTarget.stash || {}, el = document.getElementById('journalNoteText'), said = '';\n",
+    "\n    // keepText: the edited text stays in the box (to post as a new note).\n    function endEdit(keepText) {\n        if (!editTarget) return;\n        var st = editTarget.stash || {}, el = document.getElementById('journalNoteText');\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelaside",
+   "E-panelflip",
+   "PA-back",
+   "PA-closed-fail",
+   "PA-closed-land",
+   "PA-edit-cancel",
+   "PA-open-fail",
+   "PA-refused",
+   "PA-refused-post",
+   "PL-line",
+   "PL-only",
+   "PL-said",
+   "PL-still",
+   "PL-then"
+  ],
+  "scn": [
+   "panelaside",
+   "panelflip"
+  ]
+ },
+ "nt-p084": {
+  "edits": [
+   [
+    "\n        if (el && !keepText) { el.innerHTML = st.html || ''; el.classList.toggle('is-empty', !$.trim(el.textContent || '')); }\n        // (2026-12-23, ntsweep) What the box held before the edit goes above the text that stays, as on a note card: it was dropped without a word, and\n        // its file went out with the edited text.\n        if (el && keepText && (String(st.html || '').indexOf('journal-mention-pill') >= 0 || $.trim(String(st.html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ')))) {\n            el.innerHTML = st.html + (composerText().trim() ? '<br>' + el.innerHTML : '');\n            el.classList.remove('is-empty');\n            said = ' What you had written before the edit is above it.';\n        }\n        // (2026-12-24, ntsweep) The file it held alone for a private reply is as private as a text: both went out to everyone\n        var fl = keepText ? $('#journalComposer .journal-attach-input')[0] : null;\n        if (fl && fl.files && fl.files.length) said += ' The file you had picked before the edit is with it.';\n        if (said && st.replyTo && (st.replyTo.priv || st.replyTo.wasPriv)) {\n            holdPrivateFor(true);\n            said += ' It was private, so Private is ticked for your text: check who will see it before you post.';\n        }\n        if (st.replyTo && !keepText) {\n",
+    "\n        if (el && !keepText) { el.innerHTML = st.html || ''; el.classList.toggle('is-empty', !$.trim(el.textContent || '')); }\n        if (st.replyTo && !keepText) {\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PA-refused",
+   "PA-refused-post"
+  ],
+  "scn": [
+   "panelaside"
+  ],
+  "what": "without: What the box held before the edit goes above the text that stays, as on a note card: it was dropped without a word, and"
+ },
+ "nt-p085": {
+  "edits": [
+   [
+    "        var text = composerText().trim(), t = editTarget;\n        if (String(t.rid) !== String(reportId())) { status('The page is still reading the copy\\u2019s notes. Try again in a moment.', 'warn'); return; }   // (2026-12-23, ntsweep) see loadNotes\n",
+    "        var text = composerText().trim(), t = editTarget;\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PC-early",
+   "PC-edit",
+   "PC-post",
+   "PC-same",
+   "PC-list",
+   "E-panelcopy"
+  ],
+  "scn": [
+   "panelaside",
+   "panelcopy"
+  ],
+  "what": "Save on an edit while the copy's notes are read: it goes to the first report"
+ },
+ "nt-p086": {
+  "edits": [
+   [
+    "\n        _postInFlight = true;\n        t.sent = text; t.sentHtml = document.getElementById('journalNoteText').innerHTML;   // (2026-12-23, ntsweep) on their way: see editUnsaved\n        $btn.prop('disabled', true).text('Saving…');\n        status('');\n        var settle = function () {\n            _postInFlight = false; t.sent = null;\n            $btn.prop('disabled', false).text(editTarget ? 'Save' : 'Post Note');\n            if (editTarget && String(editTarget.rid) !== String(reportId())) loadNotes(false);   // (ntsweep) the page became a copy meanwhile\n        };\n",
+    "\n        _postInFlight = true;\n        $btn.prop('disabled', true).text('Saving…');\n        status('');\n        var settle = function () { _postInFlight = false; $btn.prop('disabled', false).text(editTarget ? 'Save' : 'Post Note'); };\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PR-copy",
+   "PR-sent"
+  ],
+  "scn": [
+   "panelreply"
+  ],
+  "what": "without: on their way: see editUnsaved"
+ },
+ "nt-p087": {
+  "edits": [
+   [
+    "\n        // (2026-12-23, ntsweep) The panel closed keeps it now. Reply, or the edit's Cancel, can still have taken the box while it saved: the edit is kept then.\n        var refused = function (line, alone, kind, out) {\n            var open = editTarget === t, box = function (where) { return (out && open) ? ' Your text is still in ' + where + ': Post Note adds it as a new note.' + (t.priv ? ' Private is ticked, as the note was.' : '') : ''; };\n            var more = '', html = open ? '' : (asideTake(t.id) || { html: t.sentHtml }).html;   // with what was typed into it since\n            if (!open) {\n                aside.unshift(out ? { html: html, priv: t.priv } : { editId: t.id, html: html, priv: t.priv, base: t.base, rid: t.rid });\n                more = out ? ' Your edited text is kept: it comes back when the box is free, after the next post or when you open the journal again.' : ' Your edit is kept: Edit on that note brings it back.';\n            } else if (out) { more = endEdit(true); holdPrivateFor(t.priv); }\n            alone = 'The edit of your note ' + alone + box('the journal box') + (open && !out ? ' It is still in the journal box.' : more);\n            sayLate(open ? line + box('the box') + more : alone, kind, rid, alone);\n            if (out) loadNotes(false);\n        };\n",
+    "\n        var refused = function (line, alone, kind, out) {\n            var open = editTarget === t, box = function (where) { return (out && open) ? ' Your text is still in ' + where + ': Post Note adds it as a new note.' + (t.priv ? ' Private is ticked, as the note was.' : '') : ''; };\n            alone = 'The edit of your note ' + alone + box('the journal box');\n            sayLate(open ? line + box('the box') : alone, kind, rid, alone);\n            if (out && open) { endEdit(true); holdPrivateFor(t.priv); }\n            if (out) loadNotes(false);\n        };\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelsince",
+   "PA-closed-fail",
+   "PA-refused",
+   "PA-reply-fail",
+   "PA-reply-fail-next",
+   "PA-reply-gone",
+   "PA-reply-since",
+   "PA-reply-since-next"
+  ],
+  "scn": [
+   "panelaside",
+   "panelsince"
+  ],
+  "what": "without: The panel closed keeps it now. Reply, or the edit's Cancel, can still have taken the box while it saved: the edit is kept then."
+ },
+ "nt-p088": {
+  "edits": [
+   [
+    "\n            var more = editTarget === t && !!composerText().trim() && composerText().trim() !== text;   // typed on meanwhile: the edit goes on, from what is stored now\n            if (more) t.base = t.start = text; else if (editTarget === t) endEdit(false);\n            // (2026-12-23, ntsweep) Reply took the box while it saved: what was typed since is kept, and goes on from what is stored now\n            // (2026-12-24, ntsweep) ...before it comes back: it opened on the note's old text, and a Shared note's Save was refused as somebody else's change\n            var since = aside.filter(function (d) { return d.editId === t.id; }), back;\n            since.forEach(function (d) { d.base = text; });\n            notesCache.forEach(function (n) { if (n && String(n.ID) === t.id) n.NOTE_TEXT = text; });   // until the list is read again\n            back = more ? '' : asideBack();\n",
+    "\n            var more = editTarget === t && composerText().trim() !== text;   // typed on meanwhile: the edit goes on, from what is stored now\n            if (more) t.base = text; else endEdit(false);\n            var since = [], back = '';\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "LF-base",
+   "LF-said",
+   "LF-wait",
+   "E-landfirst"
+  ],
+  "scn": [
+   "landfirst",
+   "panelkept",
+   "panelflip"
+  ],
+  "what": "without: Reply took the box while it saved: what was typed since is kept, and goes on from what is stored now"
+ },
+ "nt-p089": {
+  "edits": [
+   [
+    "\n            if (unauth) msg += ' <strong>' + unauth + '</strong> newly mentioned ' + (unauth === 1 ? 'person is' : 'people are') + ' not on the access list, so ' + (unauth === 1 ? 'was' : 'were') + ' not emailed and cannot open the report.';   // (2026-12-23, ntsweep) as the server does\n",
+    "\n            if (unauth) msg += ' <strong>' + unauth + '</strong> of them ' + (unauth === 1 ? 'is' : 'are') + ' not on the access list and cannot open the report.';\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "MW-panel-edit"
+  ],
+  "scn": [
+   "mailwords"
+  ],
+  "what": "without: as the server does"
+ },
+ "nt-p090": {
+  "edits": [
+   [
+    "\n            if (since.length && aside.indexOf(since[0]) >= 0) msg += ' What you typed into it since is kept: Edit on that note brings it back.';   // (2026-12-23, ntsweep)\n            msg += back;\n",
+    "\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PA-reply-since"
+  ],
+  "scn": [
+   "panelsince"
+  ],
+  "what": "without: msg += back;"
+ },
+ "nt-p091": {
+  "edits": [
+   [
+    "text: text, mentions: mentions, base_text: t.base,   // (encjournal)\n                     expect_private: t.priv === true ? 1 : undefined })) })   // (2026-12-23, ntsweep) as a reply's: a thread made visible to everyone since is refused once (409 privacy_changed)",
+    "text: text, mentions: mentions, base_text: t.base })) })   // (encjournal)",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PL-said",
+   "PL-still"
+  ],
+  "scn": [
+   "panelflip"
+  ],
+  "what": "without: as a reply's: a thread made visible to everyone since is refused once (409 privacy_changed)"
+ },
+ "nt-p092": {
+  "edits": [
+   [
+    "\n            // (2026-12-23, ntsweep) The thread was private when the edit began and everyone sees it now: nothing was saved, the edit stays, the next Save goes through\n            if (xhr && xhr.status === 409 && (failJson(xhr) || {}).code === 'privacy_changed') {\n                var er = null;\n                notesCache.forEach(function (n) { if (String(n.ID) === t.id) er = noteRootOf(n); });\n                notesCache.forEach(function (n) { if (er !== null && noteRootOf(n) === er) n.IS_PRIVATE = 0; });   // until the list is read again\n                t.priv = 'said';\n                refused('This thread was made visible to everyone since you began your edit, so it was not saved. Everyone who can open the report would see it: check before you save again.',\n                    'was not saved: its thread was made visible to everyone since you began it. Everyone who can open the report would see it: check before you save it again.', 'warn');\n                syncPrivateUi();\n                loadNotes(false);\n                return;\n            }\n            // (2026-12-23, fsweep) refused for a change that is this very text: an earlier Save of it, whose answer never came\n",
+    "\n            // (2026-12-23, fsweep) refused for a change that is this very text: an earlier Save of it, whose answer never came\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PL-only",
+   "PL-said"
+  ],
+  "scn": [
+   "panelflip"
+  ],
+  "what": "without: The thread was private when the edit began and everyone sees it now: nothing was saved, the edit stays, the next Save goes through"
+ },
+ "nt-p093": {
+  "edits": [
+   [
+    "_rpriv = (!!replyTo.priv || !!replyTo.wasPriv || _postPriv) && composerHolds();   // (privhold) the reply's text",
+    "_rpriv = !!replyTo.priv && !!$.trim(composerText());   // (privhold) the reply's text",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PR-gone"
+  ],
+  "scn": [
+   "panelreply"
+  ]
+ },
+ "nt-p095": {
+  "edits": [
+   [
+    "Anyone else you @mention is not emailed, and cannot open the journal until it is switched on.",
+    "Anyone else you @mention still gets the note by email, but cannot open the journal until it is switched on.",
+    "journal"
+   ]
+  ],
+  "must": [
+   "MW-peek"
+  ],
+  "scn": [
+   "mailwords"
+  ]
+ },
+ "nt-p096": {
+  "edits": [
+   [
+    "\n            installedState = resp.installed !== false;\n            notesCache = resp.data || []; _listRid = String(rid);\n",
+    "\n            installedState = resp.installed !== false;\n            notesCache = resp.data || [];\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelaside",
+   "E-panelcopy",
+   "PA-back",
+   "PA-closed-fail",
+   "PA-closed-land",
+   "PA-edit-cancel",
+   "PA-open-fail",
+   "PA-refused",
+   "PA-refused-post",
+   "PC-edit",
+   "PC-list",
+   "PC-post",
+   "PC-same"
+  ],
+  "scn": [
+   "panelaside",
+   "panelcopy"
+  ]
+ },
+ "nt-p097": {
+  "edits": [
+   [
+    "            // (2026-12-23, ntsweep) Save as Copy with an edit open here: the note is the first report's, and Save would write into that one\n            if (editTarget && !_postInFlight && String(editTarget.rid) !== _listRid) {\n                var em = editTarget, ew;\n                if (notesCache.some(function (n) { return String(n.ID) === em.id; })) em.rid = _listRid;   // the same report under its new ID\n                else {\n                    ew = endEdit(true);\n                    holdPrivateFor(em.priv);\n                    status('This page is the copy now, and the note stays with the first report. Post Note adds your text here as a new note.'\n                        + (em.priv ? ' It was private, so Private is ticked: check who will see it before you post.' : '') + ew, 'warn');\n                }\n            }\n            if (_asideDue && !_postInFlight) {   // the panel opened, and its box is free (2026-12-24, ntsweep: not while something is on its way, which says itself how it ended. An edit came back from the text before its own save)\n                _asideDue = false;\n                var $asl = $('#journalStatusLine'), asw = $asl.is(':visible') ? $asl.html() : '', asb = asideBack();\n                if (asb) status(asw ? asw + asb : $.trim(asb), asw ? $asl.attr('data-kind') : 'info');\n            }",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelcopy",
+   "E-panelkept",
+   "PC-edit",
+   "PC-list",
+   "PC-post",
+   "PC-same",
+   "PK-deleted",
+   "PK-now",
+   "PK-other",
+   "PK-reply",
+   "PK-same",
+   "PK-saved",
+   "PK-under"
+  ],
+  "scn": [
+   "panelcopy",
+   "panelkept"
+  ],
+  "what": "without: Save as Copy with an edit open here: the note is the first report's, and Save would write into that one"
+ },
+ "nt-p099": {
+  "edits": [
+   [
+    "\n        if (_pbNew || (!editTarget && !replyTo && !_pbHolds)) $('#journalPrivateBox').prop('checked', holdPrivate || !!(JP.pref && JP.pref()));   // (privhold)\n",
+    "\n        if (!editTarget && !replyTo) $('#journalPrivateBox').prop('checked', holdPrivate || !!(JP.pref && JP.pref()));   // (privhold)\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "DL-file",
+   "DL-keep",
+   "DL-post",
+   "DL-public",
+   "PA-refused",
+   "PA-refused-post"
+  ],
+  "scn": [
+   "draftpanel",
+   "panelaside"
+  ]
+ },
+ "nt-p100": {
+  "edits": [
+   [
+    "            var _rtp = !!root && threadIsPrivate(noteRootOf(root));\n            if (root) {   // (2026-12-23, ntsweep) written for a private thread that everyone sees now: said here, and private again when the reply is dropped\n                if (replyTo.priv && !_rtp) replyTo.wasPriv = true;\n                replyTo.priv = _rtp;\n                if (!_rtp && replyTo.wasPriv) text = replyTo.wasPriv === 'text' ? 'What you wrote was going to be private. Everyone who can open the report will see it as a reply here: cancel the reply to keep it private.'\n                    : 'This thread is visible to everyone now: everyone who can open the report will see your reply.';\n            }\n            if (_rtp) {   // (2026-11-18, mixedpriv)",
+    "            if (root && threadIsPrivate(noteRootOf(root))) {   // (2026-11-18, mixedpriv)",
+    "journal"
+   ]
+  ],
+  "must": [
+   "DL-open"
+  ],
+  "scn": [
+   "draftpanel"
+  ],
+  "what": "without: written for a private thread that everyone sees now: said here, and private again when the reply is dropped"
+ },
+ "nt-p101": {
+  "edits": [
+   [
+    "\n        } else if (editTarget) {   // (2026-12-23, ntsweep) an edit begun while its thread was private: said when everyone reads it now\n            var _en = null;\n            notesCache.forEach(function (n) { if (String(n.ID) === editTarget.id) _en = n; });\n            if (_en && threadIsPrivate(noteRootOf(_en))) editTarget.priv = true;\n            else if (_en && editTarget.priv) text = 'This thread is visible to everyone now: everyone who can open the report will see your edit.';\n        } else if ($('#journalPrivateBox').prop('checked')) {\n            var me = (currentUser() || '').toLowerCase();\n",
+    "\n        } else if (!editTarget && $('#journalPrivateBox').prop('checked')) {\n            var me = (currentUser() || '').toLowerCase();\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PL-line",
+   "PL-said"
+  ],
+  "scn": [
+   "panelflip"
+  ],
+  "what": "without: an edit begun while its thread was private: said when everyone reads it now"
+ },
+ "nt-p102": {
+  "edits": [
+   [
+    "\n        // (2026-12-23, ntsweep) the journal off: \"Will notify\" is true of administrators and the report's editors only\n        if (adminPeek()) html += '<span class=\"journal-strip-label journal-strip-cap\" role=\"note\">The journal is off: only administrators and this report\\'s editors are emailed.</span>';\n        // Explicit flex (never .show(): the strip is a flex row, and jQuery's\n",
+    "\n        // Explicit flex (never .show(): the strip is a flex row, and jQuery's\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "MW-peek-strip"
+  ],
+  "scn": [
+   "mailwords"
+  ],
+  "what": "without: the journal off: \"Will notify\" is true of administrators and the report's editors only"
+ },
+ "nt-p103": {
+  "edits": [
+   [
+    "\n            holdPrivate = (keptText || keptFile) && (sentPrivate || gotPrivate);   // (privhold) what was typed (or picked) while a private note or reply was posting\n            if (holdPrivate || !(keptText || keptFile)) $('#journalPrivateBox').prop(",
+    "\n            holdPrivate = keptText && (sentPrivate || gotPrivate);   // (privhold) what was typed while a private note or reply was posting\n            $('#journalPrivateBox').prop(",
+    "journal"
+   ]
+  ],
+  "must": [
+   "DL-sent"
+  ],
+  "scn": [
+   "draftpanel"
+  ]
+ },
+ "nt-p104": {
+  "edits": [
+   [
+    "\n            if (unauth) msg += ' <strong>' + unauth + '</strong> of the mentioned people ' + (unauth === 1 ? 'is' : 'are') + ' not on the access list, so ' + (unauth === 1 ? 'was' : 'were') + ' not emailed and cannot open the report.';   // (2026-12-23, ntsweep) as the server does\n",
+    "\n            if (unauth) msg += ' <strong>' + unauth + '</strong> of the mentioned ' + (unauth === 1 ? 'person is' : 'people are') + ' not on the access list and cannot open the report.';\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "MW-panel"
+  ],
+  "scn": [
+   "mailwords"
+  ],
+  "what": "without: as the server does"
+ },
+ "nt-p105": {
+  "edits": [
+   [
+    "\n            if (resp.mail_notice) msg += ' ' + esc(String(resp.mail_notice));   // (2026-12-18, attsweep #9) the mail budget, or e-mails that failed\n            msg += asideBack();   // (2026-12-23, ntsweep) the box is free\n",
+    "\n            if (resp.mail_notice) msg += ' ' + esc(String(resp.mail_notice));   // (2026-12-18, attsweep #9) the mail budget, or e-mails that failed\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelsince",
+   "PA-reply-fail-next",
+   "PA-reply-gone",
+   "PA-reply-since",
+   "PA-reply-since-next"
+  ],
+  "scn": [
+   "panelsince"
+  ],
+  "what": "without: the box is free"
+ },
+ "nt-p106": {
+  "edits": [
+   [
+    "_postInFlight = false; _postText = null; $btn.prop('disabled', false).text(editTarget ? 'Save' : 'Post Note');",
+    "_postInFlight = false; _postText = null; $btn.prop('disabled', false).text('Post Note');",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PA-reply-fail-next"
+  ],
+  "scn": [
+   "panelsince"
+  ],
+  "what": "without: an edit came back into it"
+ },
+ "nt-p107": {
+  "edits": [
+   [
+    "\n            // (2026-12-23, ntsweep) an unsaved edit of a note that goes, goes with it: kept, its words came back as a new note's\n            var delIds = [String(noteId)].concat(replyIds.map(String)), delBack = '';\n            aside = aside.filter(function (d) { return !d.editId || delIds.indexOf(String(d.editId)) < 0; });\n            if (editTarget && !_postInFlight && delIds.indexOf(editTarget.id) >= 0) { endEdit(false); delBack = asideBack(); }\n            sayLate(esc((resp.message || 'Note deleted.') + delBack), 'success', rid);\n",
+    "\n            sayLate(esc(resp.message || 'Note deleted.'), 'success', rid);\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PK-deleted"
+  ],
+  "scn": [
+   "panelkept"
+  ],
+  "what": "without: an unsaved edit of a note that goes, goes with it: kept, its words came back as a new note's"
+ },
+ "nt-p108": {
+  "edits": [
+   [
+    "\n        var lost = lostSaid(_lostPost) ? _lostPost : null;\n        if (lost) { status(lost.msg, lost.kind); _lostPost = null; } else status('');   // (attsweep #17)\n",
+    "\n        if (lostSaid(_lostPost)) { status(_lostPost.msg, _lostPost.kind); _lostPost = null; } else status('');   // (attsweep #17)\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelaside",
+   "E-panelkept",
+   "PA-closed-fail",
+   "PA-closed-land",
+   "PA-open-fail",
+   "PK-back",
+   "PK-deleted",
+   "PK-now",
+   "PK-other",
+   "PK-reply",
+   "PK-same",
+   "PK-saved",
+   "PK-under"
+  ],
+  "scn": [
+   "panelaside",
+   "panelkept"
+  ]
+ },
+ "nt-p109": {
+  "edits": [
+   [
+    "\n        // What the box held before the edit comes back.\n        // (2026-12-23, ntsweep) Not one with words that are not saved, or whose save is still on its way: they were nowhere any more, and nothing\n        // said so. On Save as Copy loadNotes tells whether the copy has that note.\n        if (editTarget && !_postInFlight) {\n            if (!editUnsaved()) endEdit(false);\n            else if (String(editTarget.rid) === String(reportId())) status(lost ? lost.msg.replace(/ It is still in the journal box\\.$/, '') + '<br>Your edit is still in the box: Save it, or cancel the edit.'\n                : 'Your edit was not saved when the journal closed. It is still here: Save it, or cancel the edit.', lost ? lost.kind : 'info');\n        }\n        _asideDue = aside.length > 0;\n",
+    "\n        // What the box held before the edit comes back.\n        if (editTarget) endEdit(false);\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelcopy",
+   "PA-closed-fail",
+   "PA-closed-land",
+   "PA-open-fail",
+   "PC-early",
+   "PC-edit",
+   "PC-list",
+   "PC-post",
+   "PC-same"
+  ],
+  "scn": [
+   "panelaside",
+   "panelcopy"
+  ],
+  "what": "without: Not one with words that are not saved, or whose save is still on its way: they were nowhere any more, and nothing"
+ },
+ "nt-p110": {
+  "edits": [
+   [
+    "\n        if (!editTarget && (!replyTo || !composerHolds())) clearReply(); // never carry a stale reply banner across opens\n        ensurePrivateBox();   // nothing held: the box follows the remembered setting (2026-12-23, ntsweep: at once, not when the list has loaded)\n",
+    "\n        if (!replyTo || !$.trim(composerText())) clearReply(); // never carry a stale reply banner across opens\n        if (!$.trim(composerText())) holdPrivate = false;   // nothing held: the box follows the remembered setting\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelcopy",
+   "E-panelsince",
+   "PA-reply-fail",
+   "PA-reply-fail-next",
+   "PA-reply-gone",
+   "PA-reply-since",
+   "PA-reply-since-next",
+   "PA-since-closed",
+   "PC-list",
+   "PC-same"
+  ],
+  "scn": [
+   "panelcopy",
+   "panelsince"
+  ]
+ },
+ "nt-p111": {
+  "edits": [
+   [
+    "\n                sayLate(said, 'success', rid);\n                // (2026-12-23, ntsweep) a reply or an edit open in this thread is not refused for what its writer did themself\n                if (!want) notesCache.forEach(function (n) {\n                    if (noteRootOf(n) !== String(noteId)) return;\n                    [replyTo, editTarget && editTarget.stash && editTarget.stash.replyTo].forEach(function (r) {   // (2026-12-24, ntsweep) one an edit put aside, too\n                        if (r && (r.priv || r.wasPriv) && String(r.id) === String(n.ID)) { r.priv = false; r.wasPriv = 'said'; }\n                    });\n                    if (editTarget && editTarget.priv && editTarget.id === String(n.ID)) editTarget.priv = 'said';\n                    aside.forEach(function (d) { if (d.priv && String(d.editId || '') === String(n.ID)) d.priv = 'said'; });   // (2026-12-24, ntsweep)\n                    n.IS_PRIVATE = 0;   // ...until the list is read again: a letter typed before that put the mark back (syncPrivateUi)\n                });\n                loadNotes(false, function () { $b.prop('disabled', false); sayLate(said + LIST_UNREAD, 'warn', rid); });\n",
+    "\n                sayLate(said, 'success', rid);\n                loadNotes(false, function () { $b.prop('disabled', false); sayLate(said + LIST_UNREAD, 'warn', rid); });\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PM-edit",
+   "PM-reply"
+  ],
+  "scn": [
+   "panelmine"
+  ],
+  "what": "without: a reply or an edit open in this thread is not refused for what its writer did themself"
+ },
+ "nt-p112": {
+  "edits": [
+   [
+    "\n        $(document).on('click', '.journal-edit-cancel', function () {\n            endEdit(false);\n            // (2026-12-23, ntsweep) the line spoke of the edit; and something else that is not saved may come back now. One on its way says itself how it ends\n            if (!_postInFlight) status($.trim(asideBack() || (aside.length ? 'Something else you wrote here is not saved yet: it comes back when the box is free, after the next post or when you open the journal again.' : '')), 'info');\n            if (mentionMf) mentionMf.focus();\n        });\n",
+    "\n        $(document).on('click', '.journal-edit-cancel', function () { endEdit(false); if (mentionMf) mentionMf.focus(); });\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PK-other",
+   "PK-reply",
+   "PK-under"
+  ],
+  "scn": [
+   "panelkept"
+  ],
+  "what": "without: the line spoke of the edit; and something else that is not saved may come back now. One on its way says itself how it ends"
+ },
+ "nt-p113": {
+  "edits": [
+   [
+    "\n            var _reUn = editUnsaved();   // (2026-12-23, ntsweep) kept: they were gone without a word\n            if (_reUn) aside.unshift(_reUn);\n            if (editTarget) endEdit(false);   // a reply ends an edit (what the box held comes back first)\n",
+    "\n            if (editTarget) endEdit(false);   // a reply ends an edit (what the box held comes back first)\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelflip",
+   "E-panelkept",
+   "PK-now",
+   "PK-reply",
+   "PK-saved",
+   "PL-line",
+   "PL-only",
+   "PL-then"
+  ],
+  "scn": [
+   "panelflip",
+   "panelkept"
+  ],
+  "what": "without: kept: they were gone without a word"
+ },
+ "nt-p114": {
+  "edits": [
+   [
+    "\n            syncPrivateUi();   // (privnote) a private thread says who reads the reply\n            if (_reUn) status((_postInFlight ? 'What you typed into the edit since is' : 'Your edit is not saved. It is') + ' kept: Edit on that note brings it back.', 'info');\n            if (mentionMf) mentionMf.focus();\n",
+    "\n            syncPrivateUi();   // (privnote) a private thread says who reads the reply\n            if (mentionMf) mentionMf.focus();\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PK-reply"
+  ],
+  "scn": [
+   "panelkept"
+  ]
+ },
+ "nt-p115": {
+  "edits": [
+   [
+    "hp = (rp || _postPriv) && composerHolds(), ht",
+    "hp = (rp || _postPriv) && !!$.trim(composerText()), ht",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-cross"
+  ],
+  "scn": [
+   "backpanel",
+   "panelreply",
+   "filealone"
+  ],
+  "what": "a private file alone under a reply: nothing says it was private"
+ },
+ "nt-p116": {
+  "edits": [
+   [
+    "            } else if (!_postInFlight && (ab = asideBack())) status($.trim(ab), 'info');   // (2026-12-23, ntsweep) the box is free\n",
+    "            }\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "E-panelflip",
+   "PA-reply-gone",
+   "PA-reply-since-next",
+   "PL-line",
+   "PL-only",
+   "PL-then"
+  ],
+  "scn": [
+   "panelflip",
+   "panelsince"
+  ],
+  "what": "without: the box is free"
+ },
+ "nt-p117": {
+  "edits": [
+   [
+    "mentionMf.setText((cur && text && !(P.noteTextHolds ? P.noteTextHolds(cur, text) : cur.indexOf(text) >= 0)) ? cur + ' ' + text : (cur || text)); } },   // (2026-12-23, ntsweep) a draft that holds the words already keeps its others",
+    "mentionMf.setText((cur && text && cur.indexOf(text) < 0) ? cur + ' ' + text : (text || cur)); } },",
+    "journal"
+   ]
+  ],
+  "must": [
+   "DL-add",
+   "DL-add-part"
+  ],
+  "scn": [
+   "draftpanel"
+  ],
+  "what": "without: a draft that holds the words already keeps its others"
+ },
+ "nt-x120": {
+  "edits": [
+   [
+    "        // (2026-12-24, ntsweep) A card changed the notes while the Journal panel is open (a file was still on its way when it opened): its list lacked that.\n        function journalPanelAgain() {\n            if (window.PenumbraJournal && window.PenumbraJournal.reload && $('#journalLightbox').is(':visible')) window.PenumbraJournal.reload();\n        }\n",
+    "        function journalPanelAgain() {}\n"
+   ]
+  ],
+  "must": [
+   "PG-post",
+   "PG-edit",
+   "PG-flip",
+   "PG-delete"
+  ],
+  "scn": [
+   "panelagain"
+  ],
+  "what": "without: A card changed the notes while the Journal panel is open (a file was still on its way when it opened): its list lacked that."
+ },
+ "nt-x121": {
+  "edits": [
+   [
+    "\n                        if (isPivot) schedulePivotPaint(); // the row's icon takes its new count\n                        refreshJournalDerivedViews(); // note counts feed count(Notes > 0)\n                    });\n                }\n                if (window.Penumbra.refreshJournalBadge) window.Penumbra.refreshJournalBadge();\n                journalPanelAgain();\n",
+    "\n                        if (isPivot) schedulePivotPaint(); // the row's icon takes its new count\n                        refreshJournalDerivedViews(); // note counts feed count(Notes > 0)\n                    });\n                }\n                if (window.Penumbra.refreshJournalBadge) window.Penumbra.refreshJournalBadge();\n"
+   ]
+  ],
+  "must": [
+   "DK-panel",
+   "PG-post"
+  ],
+  "scn": [
+   "draftpost",
+   "panelagain"
+  ]
+ },
+ "nt-x122": {
+  "edits": [
+   [
+    "\n                if (!_seMore && !_seOff && $panel.hasClass('journal-rownote-inline')) inlineClose($panel[0], 'add', true);   // (cardnotes) saved: as a post\n                journalPanelAgain();\n",
+    "\n                if (!_seMore && !_seOff && $panel.hasClass('journal-rownote-inline')) inlineClose($panel[0], 'add', true);   // (cardnotes) saved: as a post\n"
+   ]
+  ],
+  "must": [
+   "PG-edit"
+  ],
+  "scn": [
+   "panelagain"
+  ]
+ },
+ "nt-x123": {
+  "edits": [
+   [
+    "\n                    if (window.Penumbra.loadJournalRowNotes) reload();\n                    if (window.Penumbra.refreshJournalBadge) window.Penumbra.refreshJournalBadge();\n                    journalPanelAgain();\n",
+    "\n                    if (window.Penumbra.loadJournalRowNotes) reload();\n                    if (window.Penumbra.refreshJournalBadge) window.Penumbra.refreshJournalBadge();\n"
+   ]
+  ],
+  "must": [
+   "PG-delete"
+  ],
+  "scn": [
+   "panelagain"
+  ]
+ },
+ "nt-x124": {
+  "edits": [
+   [
+    "\n                    $st.attr('data-kind', 'success').text(said);\n                }\n                if (window.Penumbra.refreshJournalBadge) window.Penumbra.refreshJournalBadge();\n                journalPanelAgain();\n",
+    "\n                    $st.attr('data-kind', 'success').text(said);\n                }\n                if (window.Penumbra.refreshJournalBadge) window.Penumbra.refreshJournalBadge();\n"
+   ]
+  ],
+  "must": [
+   "PG-flip"
+  ],
+  "scn": [
+   "panelagain"
+  ]
+ },
+ "nt-x126": {
+  "edits": [
+   [
+    "|| !!_pgWas || $input.closest('.journal-rownote-compose').find('.journal-rownote-private').prop('checked') === true), sent: _pgSent });",
+    "|| !!_pgWas), sent: _pgSent });"
+   ]
+  ],
+  "must": [
+   "DX-ticked"
+  ],
+  "scn": [
+   "draftfail"
+  ],
+  "what": "Private ticked since the note was sent, before the card closed: not looked at"
+ },
+ "nt-x127": {
+  "edits": [
+   [
+    "\n            var dk = panelDraftKey($p), went = false;\n            ids.forEach(function (id) {\n                if (cardEditTaken(dk, id)) went = true;\n                if (String($p.data('editId') || '') === String(id) && !$p.data('postInFlight')) { endCardEdit($p, false); went = true; }\n            });\n            if (went) $p.find('.journal-rownote-status').first().removeAttr('data-kind').text('');   // what it said was of that edit\n",
+    "\n            var dk = panelDraftKey($p);\n            ids.forEach(function (id) {\n                cardEditTaken(dk, id);\n                if (String($p.data('editId') || '') === String(id) && !$p.data('postInFlight')) endCardEdit($p, false);\n            });\n"
+   ]
+  ],
+  "must": [
+   "EK-deleted"
+  ],
+  "scn": [
+   "editkept"
+  ]
+ },
+ "nr-words-edit": {
+  "edits": [
+   [
+    "            if (id && text) {\n                un = editUnsaved($p);\n",
+    "            if (0) {\n                un = editUnsaved($p);\n"
+   ]
+  ],
+  "must": [
+   "NW-inline",
+   "NW-said",
+   "NW-back",
+   "NW-idle",
+   "NW-card",
+   "NW-card-back"
+  ],
+  "scn": [
+   "newwords"
+  ],
+  "what": "words for a new note go into the edit of an old one"
+ },
+ "nr-words-kept": {
+  "edits": [
+   [
+    "                if (un) cardPutBeside(panelDraftKey($p), un);\n                endCardEdit($p, false);\n",
+    "                endCardEdit($p, false);\n"
+   ]
+  ],
+  "must": [
+   "NW-back",
+   "NW-card-back"
+  ],
+  "scn": [
+   "newwords"
+  ],
+  "what": "the edit that made room is not kept"
+ },
+ "nr-words-idle": {
+  "edits": [
+   [
+    ".text(un ? 'Your edit is not saved. It is kept: Edit on that note brings it back.' : '');\n            }\n            boxAddText",
+    ".text(id ? 'Your edit is not saved. It is kept: Edit on that note brings it back.' : '');\n            }\n            boxAddText"
+   ]
+  ],
+  "must": [
+   "NW-idle"
+  ],
+  "scn": [
+   "newwords"
+  ],
+  "what": "an edit with nothing typed into it is said to be kept"
+ },
+ "nr-words-twice": {
+  "edits": [
+   [
+    "            if (nc && text.indexOf(nc + ' ') === 0) text = text.slice(nc.length + 1);\n",
+    ""
+   ]
+  ],
+  "must": [
+   "NW-card"
+  ],
+  "scn": [
+   "newwords"
+  ],
+  "what": "Quick actions' words come with the edit's own"
+ },
+ "nr-words-panel": {
+  "edits": [
+   [
+    "{ if (text && editTarget) { editAside(); if (replyTo && !composerHolds()) clearReply(); ensurePrivateBox(); } var cur",
+    "{ var cur",
+    "journal"
+   ]
+  ],
+  "must": [
+   "NW-panel",
+   "NW-panel-back"
+  ],
+  "scn": [
+   "newwords"
+  ],
+  "what": "the panel writes them into the edit of an old note"
+ },
+ "nr-join": {
+  "edits": [
+   [
+    "            return { editHtml: !x || htmlGoesOn(y, x) ? y : (!y || htmlGoesOn(x, y) ? x : x + '<br>' + y),\n                     editPriv: a.editPriv === true || b.editPriv === true || a.editPriv || b.editPriv || false,",
+    "            return { editHtml: y || x,\n                     editPriv: b.editPriv || a.editPriv || false,"
+   ]
+  ],
+  "must": [
+   "TE-open",
+   "TE-shut",
+   "TE-boxes"
+  ],
+  "scn": [
+   "twoedits"
+  ],
+  "what": "the older of two unsaved texts of one edit is dropped"
+ },
+ "nr-join-more": {
+  "edits": [
+   [
+    "            return { editHtml: !x || htmlGoesOn(y, x) ? y : (!y || htmlGoesOn(x, y) ? x : x + '<br>' + y),\n",
+    "            return { editHtml: !x ? y : (!y ? x : x + '<br>' + y),\n"
+   ]
+  ],
+  "must": [
+   "TE-more"
+  ],
+  "scn": [
+   "twoedits"
+  ],
+  "what": "one that is the beginning of the other comes twice"
+ },
+ "nr-flip-behind": {
+  "edits": [
+   [
+    "            if (!priv && bt && !bt.priv && bt.root === String(rootId) && (back.priv === true || back.wasPriv)) { back.priv = false; back.wasPriv = 'said'; }\n",
+    ""
+   ]
+  ],
+  "must": [
+   "FA-card"
+  ],
+  "scn": [
+   "flipaside"
+  ],
+  "what": "a reply that waits behind an edit is refused for what its writer did"
+ },
+ "nr-flip-stash": {
+  "edits": [
+   [
+    "[replyTo, editTarget && editTarget.stash && editTarget.stash.replyTo].forEach(",
+    "[replyTo].forEach(",
+    "journal"
+   ]
+  ],
+  "must": [
+   "FA-panel"
+  ],
+  "scn": [
+   "flipaside"
+  ],
+  "what": "...in the panel"
+ },
+ "nr-file-card": {
+  "edits": [
+   [
+    "            var fEl = keepText ? $panel.find('.journal-rownote-compose .journal-attach-input')[0] : null;\n            if (fEl && fEl.files && fEl.files.length) said += ' The file you had picked before the edit is with it.';\n",
+    ""
+   ]
+  ],
+  "must": [
+   "FH-card",
+   "FH-open"
+  ],
+  "scn": [
+   "filealone"
+  ],
+  "what": "a file picked alone for a private reply goes out to everyone"
+ },
+ "nr-file-panel": {
+  "edits": [
+   [
+    "        var fl = keepText ? $('#journalComposer .journal-attach-input')[0] : null;\n        if (fl && fl.files && fl.files.length) said += ' The file you had picked before the edit is with it.';\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "FH-panel"
+  ],
+  "scn": [
+   "filealone"
+  ],
+  "what": "...in the panel"
+ },
+ "nr-land-late": {
+  "edits": [
+   [
+    "            var since = aside.filter(function (d) { return d.editId === t.id; }), back;\n            since.forEach(function (d) { d.base = text; });\n            notesCache.forEach(function (n) { if (n && String(n.ID) === t.id) n.NOTE_TEXT = text; });   // until the list is read again\n            back = more ? '' : asideBack();\n",
+    "            var since = aside.filter(function (d) { return d.editId === t.id; }), back = more ? '' : asideBack();\n            since.forEach(function (d) { d.base = text; });\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "LF-base"
+  ],
+  "scn": [
+   "landfirst"
+  ],
+  "what": "the edit opens on the text the note had before"
+ },
+ "nr-land-said": {
+  "edits": [
+   [
+    "if (since.length && aside.indexOf(since[0]) >= 0) msg +=",
+    "if (since.length) msg +=",
+    "journal"
+   ]
+  ],
+  "must": [
+   "LF-said"
+  ],
+  "scn": [
+   "landfirst"
+  ],
+  "what": "said to be kept, and it is in the box"
+ },
+ "nr-flip-kept": {
+  "edits": [
+   [
+    "                    aside.forEach(function (d) { if (d.priv && String(d.editId || '') === String(n.ID)) d.priv = 'said'; });   // (2026-12-24, ntsweep)\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "FP-panel"
+  ],
+  "scn": [
+   "flipkept"
+  ],
+  "what": "a kept edit is refused for what its writer did"
+ },
+ "nr-flip-typed": {
+  "edits": [
+   [
+    "                    n.IS_PRIVATE = 0;   // ...until the list is read again: a letter typed before that put the mark back (syncPrivateUi)\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "FP-typed"
+  ],
+  "scn": [
+   "flipkept"
+  ],
+  "what": "...or a letter typed before the list was read"
+ },
+ "nr-flip-drafts": {
+  "edits": [
+   [
+    "            if (!priv) (_pvBeside[panelDraftKey($p)] || []).concat(_pvDrafts[panelDraftKey($p)] || []).forEach(function (d) {   // ...and what is kept of the row's\n                var et = (d.editId && d.editPriv === true) ? panelThread($p, d.editId) : null, dr = d.replyTo, rt = (dr && (dr.priv === true || dr.wasPriv)) ? panelThread($p, dr.id) : null;\n                if (et && !et.priv && et.root === String(rootId)) d.editPriv = 'said';\n                if (rt && !rt.priv && rt.root === String(rootId)) { dr.priv = false; dr.wasPriv = 'said'; }\n            });\n",
+    ""
+   ]
+  ],
+  "must": [
+   "FP-card",
+   "FP-draft"
+  ],
+  "scn": [
+   "flipkept"
+  ],
+  "what": "...in a card: the row's kept drafts and edits"
+ },
+ "nr-copy-said": {
+  "edits": [
+   [
+    "(d.rid !== undefined && String(d.rid) !== _listRid ? 'stays with the first report' : 'is gone')",
+    "'is gone'",
+    "journal"
+   ]
+  ],
+  "must": [
+   "CA-panel"
+  ],
+  "scn": [
+   "copyaside"
+  ],
+  "what": "a note that stays with the first report is said to be gone"
+ },
+ "nt-m021-since": {
+  "edits": [
+   [
+    "since = cardEditTaken(dk, noteId), kept = !since",
+    "since = null, kept = !since"
+   ]
+  ],
+  "must": [
+   "ES-closed-fail"
+  ],
+  "scn": [
+   "editsince",
+   "editreply",
+   "draftswitch"
+  ],
+  "what": "...what the box held since is not looked at"
+ },
+ "nt-m028-off": {
+  "edits": [
+   [
+    "                else if (!_seOff) endCardEdit($panel, false);",
+    "                else endCardEdit($panel, false);"
+   ]
+  ],
+  "must": [
+   "TE-folded"
+  ],
+  "scn": [
+   "editsince",
+   "twoedits"
+  ],
+  "what": "the box holds the edit of another note by then: that one is ended, with its words"
+ },
+ "nu-words-cut": {
+  "edits": [
+   [
+    "                un = editUnsaved($p);\n                if ($p.data('postInFlight')) $p.data('editLeft', String(id));",
+    "                un = editUnsaved($p); var cur = $.trim(mf.getText());\n                if (cur && text.indexOf(cur + ' ') === 0) text = text.slice(cur.length + 1);\n                if ($p.data('postInFlight')) $p.data('editLeft', String(id));"
+   ]
+  ],
+  "must": [
+   "WH-idle",
+   "WH-typed"
+  ],
+  "scn": [
+   "wordswhole"
+  ],
+  "what": "words that begin as the edited note does lose their beginning"
+ },
+ "nu-words-reply": {
+  "edits": [
+   [
+    "editAside(); if (replyTo && !composerHolds()) clearReply(); ensurePrivateBox(); }",
+    "editAside(); ensurePrivateBox(); }",
+    "journal"
+   ]
+  ],
+  "must": [
+   "WR-empty"
+  ],
+  "scn": [
+   "wordsreply"
+  ],
+  "what": "words for a new note go out as a reply begun before the edit"
+ },
+ "nu-words-box": {
+  "edits": [
+   [
+    "editAside(); if (replyTo && !composerHolds()) clearReply(); ensurePrivateBox(); }",
+    "editAside(); if (replyTo && !composerHolds()) clearReply(); }",
+    "journal"
+   ]
+  ],
+  "must": [
+   "WR-private"
+  ],
+  "scn": [
+   "wordsreply"
+  ],
+  "what": "the Private box stays as it was before the edit"
+ },
+ "nu-told-card": {
+  "edits": [
+   [
+    "undefined, _rePriv ? 'text' : undefined);",
+    "undefined, undefined);"
+   ]
+  ],
+  "must": [
+   "RT-card",
+   "RT-card-post",
+   "RT-card-empty",
+   "RT-card-thread"
+  ],
+  "scn": [
+   "replytold"
+  ],
+  "what": "the card says nothing of it"
+ },
+ "nu-told-emptied": {
+  "edits": [
+   [
+    "                if (rp && rp.wasPriv === 'text' && !$.trim(text) && !(fe && fe.files && fe.files.length)) delete rp.wasPriv;",
+    "               "
+   ]
+  ],
+  "must": [
+   "RT-card-empty"
+  ],
+  "scn": [
+   "replytold"
+  ],
+  "what": "...and says it of the next text too"
+ },
+ "nu-told-panel": {
+  "edits": [
+   [
+    "            if (_rePriv && !replyTo.priv) replyTo.wasPriv = 'text';\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "RT-panel",
+   "RT-panel-empty",
+   "RL-panel-edit",
+   "RL-panel-since",
+   "RL-panel-refused",
+   "RL-panel-gone"
+  ],
+  "scn": [
+   "replytold",
+   "replylate"
+  ],
+  "what": "the panel says nothing of it"
+ },
+ "nu-told-panel-emptied": {
+  "edits": [
+   [
+    "        if (replyTo && replyTo.wasPriv === 'text' && !composerHolds()) delete replyTo.wasPriv;",
+    "       ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "RT-panel-empty"
+  ],
+  "scn": [
+   "replytold"
+  ],
+  "what": "...and says it of the next text too"
+ },
+ "nu-late-card": {
+  "edits": [
+   [
+    "                if ((_pgSentPriv || _pgWas) && _pgHas() && r && r !== _pgReply && ",
+    "                if (false && r !== _pgReply && "
+   ]
+  ],
+  "must": [
+   "RL-card",
+   "RL-card-thread",
+   "PR-card-cancel",
+   "PR-card-blind"
+  ],
+  "scn": [
+   "replylate",
+   "putright"
+  ],
+  "what": "its post failed after Reply: nothing said"
+ },
+ "nu-late-join": {
+  "edits": [
+   [
+    "            if (reply && reply.priv !== true && !reply.wasPriv && full.some(function (d) { return !!d.replyTo && (d.replyTo.wasPriv === 'text' || (!!d.replyTo.wasPriv && String(d.replyTo.id) !== String(reply.id))); })) reply = $.extend({}, reply, { wasPriv: 'text' });\n",
+    ""
+   ]
+  ],
+  "must": [
+   "RL-join"
+  ],
+  "scn": [
+   "replylate"
+  ],
+  "what": "two boxes of the row made one"
+ },
+ "nu-late-panel": {
+  "edits": [
+   [
+    "            if ((sentPrivate || sentWas) && (text || fileIn()) && replyTo && replyTo !== replyAt && ",
+    "            if (false && replyTo && replyTo !== replyAt && ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "RL-panel",
+   "PR-panel-cancel",
+   "SP-third",
+   "SP-third-words"
+  ],
+  "scn": [
+   "replylate",
+   "putright",
+   "sentpanel"
+  ],
+  "what": "its post failed after Reply, in the panel"
+ },
+ "nu-late-way": {
+  "edits": [
+   [
+    "composerHolds() && !_reGoes && (replyTo",
+    "composerHolds() && !_postInFlight && (replyTo",
+    "journal"
+   ]
+  ],
+  "must": [
+   "RL-panel-edit",
+   "RL-panel-since",
+   "RL-panel-refused"
+  ],
+  "scn": [
+   "replylate"
+  ],
+  "what": "nothing said while anything is on its way"
+ },
+ "nu-late-gone": {
+  "edits": [
+   [
+    "var _rown = !replyTo.priv && (!replyTo.wasPriv || replyTo.wasPriv === 'text'),",
+    "var _rown = false,",
+    "journal"
+   ]
+  ],
+  "must": [
+   "RL-panel-gone"
+  ],
+  "scn": [
+   "replylate"
+  ],
+  "what": "its thread is said to have been a private one"
+ },
+ "nu-late-refused": {
+  "edits": [
+   [
+    ", own = !!r && r.wasPriv === 'text' && !r.priv;",
+    ", own = false;",
+    "journal"
+   ]
+  ],
+  "must": [
+   "RL-panel-refused"
+  ],
+  "scn": [
+   "replylate"
+  ],
+  "what": "...when the post is refused"
+ },
+ "nu-swap-card": {
+  "edits": [
+   [
+    "                    if (text && !_pgStays()) {\n",
+    "                    if (false) {\n"
+   ]
+  ],
+  "must": [
+   "SW-card",
+   "PR-card-other",
+   "PR-card-out",
+   "PR-card-reply",
+   "PR-card-words",
+   "PR-card-file"
+  ],
+  "scn": [
+   "swapped",
+   "putright"
+  ],
+  "what": "what was sent is gone"
+ },
+ "nu-swap-more": {
+  "edits": [
+   [
+    "            now = String(now || '').trim(); sent = String(sent || '').trim();\n",
+    "            now = String(now || '').trim(); sent = String(sent || '').trim(); if (now !== sent) return false;\n"
+   ]
+  ],
+  "must": [
+   "SW-card-more",
+   "PR-card",
+   "PR-panel",
+   "PR-panel-marks"
+  ],
+  "scn": [
+   "swapped",
+   "putright"
+  ],
+  "what": "words typed on or put right: the text comes back twice"
+ },
+ "nu-right-loose": {
+  "edits": [
+   [
+    "            return n < 4 ? opens && !between : n < 6 ? !between || (opens && between < 3) : n > 11 || between <= n / 2;\n",
+    "            return true;\n"
+   ]
+  ],
+  "must": [
+   "WW-few"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "the next note with the same words in it counts as the same text: the first is gone"
+ },
+ "nu-right-order": {
+  "edits": [
+   [
+    "            var a = words(sent).filter(function (w) { return !w.art || w.f === 'a'; }), b = words(now), n",
+    "            var az = function (x, y) { return x.f < y.f ? -1 : x.f > y.f ? 1 : 0; }, a = words(sent).filter(function (w) { return !w.art; }).sort(az), b = words(now).sort(az), n"
+   ]
+  ],
+  "must": [
+   "WW-same",
+   "WW-typo",
+   "WW-other",
+   "WW-few",
+   "WW-between",
+   "WW-marks"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "...and one with the same words in another order"
+ },
+ "nu-right-number": {
+  "edits": [
+   [
+    " || !/^[a-z\\u00df-\\u1fff]+$/.test(x + y)) return false;",
+    ") return false;"
+   ]
+  ],
+  "must": [
+   "WW-other"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "...and one with another number"
+ },
+ "nu-right-short": {
+  "edits": [
+   [
+    "if (n < (a.small ? 3 : 5) || ",
+    "if (n < (a.small ? 2 : 5) || "
+   ]
+  ],
+  "must": [
+   "WW-other"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "\"on\" and \"no\" are taken for one word"
+ },
+ "nu-right-word": {
+  "edits": [
+   [
+    "            return html.indexOf(from) === 0 && !(/[\\w\\u00c0-\\u1fff]$/.test(from) && wordGoesOn(html, from.length));\n",
+    "            return html.indexOf(from) === 0;\n"
+   ]
+  ],
+  "must": [
+   "SB-begins",
+   "BC-goes"
+  ],
+  "scn": [
+   "sentback",
+   "backcard"
+  ],
+  "what": "a text begins the next one though it ends inside a word: \"No\" is gone, \"Not yet\" is left"
+ },
+ "nu-right-marks": {
+  "edits": [
+   [
+    "            if (!n) return textHolds(now, sent);\n",
+    "            if (!n) return false;\n"
+   ]
+  ],
+  "must": [
+   "PR-panel-marks",
+   "WW-same"
+  ],
+  "scn": [
+   "putright",
+   "samewords"
+  ],
+  "what": "a text of signs alone comes back twice"
+ },
+ "nu-right-unnamed": {
+  "edits": [
+   [
+    "' What was not saved is back in this box.' + (_plF && !_plO ? _plX : '') + ",
+    "' What was not saved is back in this box.' + "
+   ]
+  ],
+  "must": [
+   "PR-card-out"
+  ],
+  "scn": [
+   "putright"
+  ],
+  "what": "words replaced and the file taken out: the file is not named"
+ },
+ "nu-right-unnamed-panel": {
+  "edits": [
+   [
+    "                else if (!f || f.name !== file.name) say += ",
+    "                else if (f && f.name !== file.name) say += ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PR-panel-out",
+   "LW-panel-taken",
+   "LW-panel-toast",
+   "SP-only-out",
+   "SP-toast-out",
+   "BP-line-file",
+   "BP-flip"
+  ],
+  "scn": [
+   "putright",
+   "lastwords",
+   "sentpanel",
+   "backpanel"
+  ],
+  "what": "...nor in the panel"
+ },
+ "nu-again": {
+  "edits": [
+   [
+    "                        if (_plF && !(_plO && _plO.name === _plF.name)) $status.text(",
+    "                        if (_plF) $status.text("
+   ]
+  ],
+  "must": [
+   "BC-name"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "a newer copy of the file in its place: the old one is asked for"
+ },
+ "nu-again-panel": {
+  "edits": [
+   [
+    "                else if (!f || f.name !== file.name) say += ",
+    "                else say += ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-name"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel, too"
+ },
+ "nu-shut-private": {
+  "edits": [
+   [
+    "                else if (sent.priv && sent.text && d.html && textStays(cardTextOf(inEl), sent.text, true) && d.replyTo && d.replyTo.priv !== true",
+    "                else if (false && d.replyTo && d.replyTo.priv !== true"
+   ]
+  ],
+  "must": [
+   "LW-card-shut",
+   "BC-line"
+  ],
+  "scn": [
+   "lastwords",
+   "backcard"
+  ],
+  "what": "a card closed while a private note is on its way, a reply everyone reads by then: nothing says so"
+ },
+ "nu-gone-toast": {
+  "edits": [
+   [
+    "_pgLost(_pgGoneMsg.split(/ Your (?:text|file) /)[0], true);",
+    "_pgLost(_pgGoneMsg, true);"
+   ]
+  ],
+  "must": [
+   "LW-card-toast"
+  ],
+  "scn": [
+   "lastwords"
+  ],
+  "what": "the toast of a closed card says its text goes out as a new note, and that it is a draft"
+ },
+ "nu-gone-next": {
+  "edits": [
+   [
+    "        var next = !!replyTo && replyTo !== r;",
+    "        var next = false;",
+    "journal"
+   ]
+  ],
+  "must": [
+   "LW-panel-gone"
+  ],
+  "scn": [
+   "lastwords"
+  ],
+  "what": "a box that answers another note by now is said to add a new one"
+ },
+ "nu-toast-empty": {
+  "edits": [
+   [
+    "holds = back ? !!back.left : (!here || composerHolds())",
+    "holds = true",
+    "journal"
+   ]
+  ],
+  "must": [
+   "LW-panel-toast"
+  ],
+  "scn": [
+   "lastwords",
+   "sentpanel"
+  ],
+  "what": "a toast speaks of a note in a box that is empty"
+ },
+ "nu-cancel-said": {
+  "edits": [
+   [
+    "_pgCan + (_pgStays() && sameFile(fileEl.files[0], _pgFile) ? (text ? ' Your note",
+    "_pgCan + (true ? (text ? ' Your note"
+   ]
+  ],
+  "must": [
+   "PR-card-file",
+   "SB-stop",
+   "SB-stop-only"
+  ],
+  "scn": [
+   "putright",
+   "sentback"
+  ],
+  "what": "the upload cancelled: \"Your note and its file are still here\" with other words in the box"
+ },
+ "nu-cancel-said-panel": {
+  "edits": [
+   [
+    "nothing was posted.' + ((_sentBack && _sentBack.say) || (text",
+    "nothing was posted.' + (false || (text",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PR-panel-file",
+   "SP-stop"
+  ],
+  "scn": [
+   "putright",
+   "sentpanel"
+  ],
+  "what": "...in the panel, too"
+ },
+ "nu-right-gone": {
+  "edits": [
+   [
+    "$panel.data('replyTo') ? _pgGoneMsg.replace(/: Post adds it as a new note\\.$/, '.') : _pgGoneMsg",
+    "_pgGoneMsg"
+   ]
+  ],
+  "must": [
+   "PR-card-gone"
+  ],
+  "scn": [
+   "putright"
+  ],
+  "what": "the text is said to go out as a new note, in a box that answers another"
+ },
+ "nu-right-blind": {
+  "edits": [
+   [
+    "                } else if (!root && !(typeof _jNotesFailed !== 'undefined' && _jNotesFailed && reply.priv !== true)) text = '';",
+    "                } else if (!root) text = '';"
+   ]
+  ],
+  "must": [
+   "PR-card-blind"
+  ],
+  "scn": [
+   "putright"
+  ],
+  "what": "nothing said while the notes cannot be read"
+ },
+ "nu-right-file": {
+  "edits": [
+   [
+    "file: _plO && _plF, doc: _plO && _plF ? _pgDoc : null, priv",
+    "file: _plF, doc: _plF ? _pgDoc : null, priv"
+   ]
+  ],
+  "must": [
+   "PR-card-out",
+   "PR-card-reply"
+  ],
+  "scn": [
+   "putright"
+  ],
+  "what": "a file taken out comes back"
+ },
+ "nu-right-reply": {
+  "edits": [
+   [
+    "            d.priv = !d.replyTo && ((!(sent && d.behind) && $p.find('.journal-rownote-private').prop('checked') === true) || !!(sent && sent.priv));",
+    "            d.priv = !d.replyTo && ($p.find('.journal-rownote-private').prop('checked') === true || !!(sent && sent.priv));"
+   ]
+  ],
+  "must": [
+   "PR-card-reply"
+  ],
+  "scn": [
+   "putright"
+  ],
+  "what": "an answer everyone reads comes back as a private new note"
+ },
+ "nu-right-cancel": {
+  "edits": [
+   [
+    "                    _pgLost(_pgCan);",
+    "                   "
+   ]
+  ],
+  "must": [
+   "PR-card-cancel",
+   "PR-card-file",
+   "SB-stop",
+   "SB-stop-only"
+  ],
+  "scn": [
+   "putright",
+   "sentback"
+  ],
+  "what": "the upload stopped by its Cancel: what was sent is gone, and nothing said under the box"
+ },
+ "nu-right-unread": {
+  "edits": [
+   [
+    " if (_jNotesFailed) return; }   // (2026-12-24, ntsweep) not read: nothing says it is gone",
+    " }"
+   ]
+  ],
+  "must": [
+   "PR-card-unread"
+  ],
+  "scn": [
+   "putright"
+  ],
+  "what": "notes that could not be read end the reply"
+ },
+ "nu-right-panel-cancel": {
+  "edits": [
+   [
+    "                notSaved();   // (2026-12-24, ntsweep) what was sent is not in the box any more: back, as after a post that failed\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "PR-panel-cancel",
+   "PR-panel-file",
+   "SP-stop"
+  ],
+  "scn": [
+   "putright",
+   "sentpanel"
+  ],
+  "what": "...and in the panel"
+ },
+ "nu-swap-file": {
+  "edits": [
+   [
+    "                        if (_plF && !(_plO && _plO.name === _plF.name)) $status.text(",
+    "                        if (false) $status.text("
+   ]
+  ],
+  "must": [
+   "SW-card-file",
+   "SW-card-only",
+   "SW-card-nofile",
+   "LW-card-taken",
+   "BC-out",
+   "BC-out-reply",
+   "BC-out-gone"
+  ],
+  "scn": [
+   "swapped",
+   "lastwords",
+   "backcard"
+  ],
+  "what": "the file that is not in the box any more is not named"
+ },
+ "nu-swap-panel": {
+  "edits": [
+   [
+    "gone = !!text && !stays(), f, say",
+    "gone = false, f, say",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SW-panel",
+   "SW-panel-private",
+   "PR-panel-other",
+   "PR-panel-words",
+   "PR-panel-out",
+   "PR-panel-file"
+  ],
+  "scn": [
+   "swapped",
+   "putright"
+  ],
+  "what": "what was sent is gone, in the panel"
+ },
+ "nu-swap-public": {
+  "edits": [
+   [
+    "off = !!to && ((sentPrivate && to !== replyAt) || ",
+    "off = !!to && (false || ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SW-panel-private",
+   "PR-panel-cancel",
+   "PR-panel-file",
+   "BP-two"
+  ],
+  "scn": [
+   "swapped",
+   "putright",
+   "backpanel"
+  ],
+  "what": "...and private words go into the open thread"
+ },
+ "nu-swap-panel-file": {
+  "edits": [
+   [
+    "            if (file && !fileIn()) {\n",
+    "            if (false) {\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SW-panel-file",
+   "SW-panel-only",
+   "PR-panel-out",
+   "LW-panel-taken",
+   "LW-panel-toast",
+   "SP-only-out",
+   "SP-toast-out"
+  ],
+  "scn": [
+   "swapped",
+   "putright",
+   "lastwords",
+   "sentpanel"
+  ],
+  "what": "the panel does not name the file"
+ },
+ "nu-swap-unsaid": {
+  "edits": [
+   [
+    "            _sentBack = { say: say, left: ",
+    "            _sentBack = { say: '', left: ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SW-panel",
+   "SW-panel-private",
+   "SW-panel-file",
+   "SW-panel-only",
+   "PR-panel-other",
+   "PR-panel-words",
+   "PR-panel-out",
+   "PR-panel-file",
+   "SP-emptied",
+   "SP-only-out",
+   "SP-stop",
+   "SP-toast",
+   "SP-toast-out"
+  ],
+  "scn": [
+   "swapped",
+   "putright",
+   "sentpanel"
+  ],
+  "what": "nothing said of it, in the panel"
+ },
+ "nu-open-early": {
+  "edits": [
+   [
+    "            if (_asideDue && !_postInFlight) {",
+    "            if (_asideDue) {",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BL-open",
+   "BL-open-base"
+  ],
+  "scn": [
+   "backlater"
+  ],
+  "what": "the panel opened again: the edit comes back before its own save is in"
+ },
+ "nu-open-cancel": {
+  "edits": [
+   [
+    "            } else if (!_postInFlight && (ab = asideBack())) status(",
+    "            } else if ((ab = asideBack())) status(",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BL-wait",
+   "BL-back",
+   "BL-base"
+  ],
+  "scn": [
+   "backlater"
+  ],
+  "what": "Cancel reply brings it back before its own save is in"
+ },
+ "nu-typo-twice": {
+  "edits": [
+   [
+    "kept = !since ? _seSent : ((since.editFrom || []).indexOf(_seIn) >= 0 ? since : editJoin(_seSent, since)),",
+    "kept = !since ? _seSent : editJoin(_seSent, since),"
+   ]
+  ],
+  "must": [
+   "SY-one"
+  ],
+  "scn": [
+   "savetypo"
+  ],
+  "what": "a word put right while it saved: both texts come back"
+ },
+ "nu-typo-later": {
+  "edits": [
+   [
+    "                var later = on && !since && ($any.data('editFrom') || []).indexOf(_seIn) >= 0;",
+    "                var later = false;"
+   ]
+  ],
+  "must": [
+   "SY-later"
+  ],
+  "scn": [
+   "savetypo"
+  ],
+  "what": "the card opened again on what was typed since: the text comes back twice"
+ },
+ "nu-tick": {
+  "edits": [
+   [
+    "                if (_pgHeld) $panel.find('.journal-rownote-private').prop('checked', true);\n                else if (_pgSame && !_pgNext) $panel",
+    "                if (_pgHeld) $panel.find('.journal-rownote-private').prop('checked', true);\n                else $panel"
+   ]
+  ],
+  "must": [
+   "SY-tick-cancel"
+  ],
+  "scn": [
+   "savetypo"
+  ],
+  "what": "a Private box ticked while a note is on its way goes back"
+ },
+ "nu-ww-script": {
+  "edits": [
+   [
+    " || (now.indexOf(sent) === 0 && /[\\u3040-\\u9fff\\uac00-\\ud7af]$/.test(sent))",
+    ""
+   ]
+  ],
+  "must": [
+   "WW-same"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "a text in a script without spaces, typed on: comes back twice"
+ },
+ "nu-ww-article": {
+  "edits": [
+   [
+    "art: w === 'a' || /^(?:an|the|teh|hte)$/.test(f) };",
+    "art: false };"
+   ]
+  ],
+  "must": [
+   "WW-same",
+   "WW-none"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "an article put in: comes back twice"
+ },
+ "nu-ww-quote": {
+  "edits": [
+   [
+    ".replace(/['\\u2018\\u2019]/g, '')",
+    ""
+   ]
+  ],
+  "must": [
+   "WW-same"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "an apostrophe put in"
+ },
+ "nu-ww-commas": {
+  "edits": [
+   [
+    ".replace(/(\\d),(?=\\d{3}(?!\\d))/g, '$1')",
+    ""
+   ]
+  ],
+  "must": [
+   "WW-same"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "the comma of a number"
+ },
+ "nu-ww-sign": {
+  "edits": [
+   [
+    "w = w.replace(/^(?:[-.(<~](?!\\d)|",
+    "w = w.replace(/^(?:[-.(<~]|"
+   ]
+  ],
+  "must": [
+   "WW-other",
+   "WW-marks"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "minus 5 is taken for 5"
+ },
+ "nu-ww-caps": {
+  "edits": [
+   [
+    "var f = w.toLowerCase(), small = f === w;",
+    "var f = w, small = f === w.toLowerCase();"
+   ]
+  ],
+  "must": [
+   "WW-same",
+   "WW-typo",
+   "WW-some"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "a capital"
+ },
+ "nu-ww-accents": {
+  "edits": [
+   [
+    "                    if (f.normalize) f = f.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n",
+    ""
+   ]
+  ],
+  "must": [
+   "WW-same"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "an accent"
+ },
+ "nu-ww-swap": {
+  "edits": [
+   [
+    "return (x.length === 2 && y.length === 2 && x.charAt(0) === y.charAt(1) && x.charAt(1) === y.charAt(0)) || ",
+    "return "
+   ]
+  ],
+  "must": [
+   "WW-typo"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "two letters put in their order"
+ },
+ "nu-ww-letter": {
+  "edits": [
+   [
+    " || (n > 4 && a.small && x.length < 2 && y.length < 2);",
+    ";"
+   ]
+  ],
+  "must": [
+   "WW-typo",
+   "WW-some"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "one letter put in, left out or changed"
+ },
+ "nu-ww-small": {
+  "edits": [
+   [
+    " || (n > 4 && a.small && x.length < 2",
+    " || (n > 3 && a.small && x.length < 2"
+   ]
+  ],
+  "must": [
+   "WW-other"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "\"done\" and \"gone\" are taken for one word"
+ },
+ "nu-ww-name": {
+  "edits": [
+   [
+    " || (n > 4 && a.small && x.length < 2",
+    " || (n > 4 && x.length < 2"
+   ]
+  ],
+  "must": [
+   "WW-other"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "Marie and Marin are taken for one"
+ },
+ "nu-ww-names": {
+  "edits": [
+   [
+    "if (n < (a.small ? 3 : 5) || ",
+    "if (n < 3 || "
+   ]
+  ],
+  "must": [
+   "WW-other"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "Bert and Bret are taken for one"
+ },
+ "nu-ww-open": {
+  "edits": [
+   [
+    "return n < 4 ? opens && !between : ",
+    "return n < 4 ? !between : "
+   ]
+  ],
+  "must": [
+   "WW-few"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "a note of a few words need not open the box"
+ },
+ "nu-ww-few": {
+  "edits": [
+   [
+    "return n < 4 ? opens && !between : ",
+    "return n < 4 ? opens : "
+   ]
+  ],
+  "must": [
+   "WW-few"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "...nor stand together"
+ },
+ "nu-ww-five": {
+  "edits": [
+   [
+    "n < 6 ? !between || (opens && between < 3) : ",
+    "n < 6 ? between < 3 : "
+   ]
+  ],
+  "must": [
+   "WW-few"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "one of five words may have others between and before"
+ },
+ "nu-ww-five-many": {
+  "edits": [
+   [
+    "n < 6 ? !between || (opens && between < 3) : ",
+    "n < 6 ? !between || opens : "
+   ]
+  ],
+  "must": [
+   "WW-few"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "...any number of them"
+ },
+ "nu-ww-half": {
+  "edits": [
+   [
+    " : n > 11 || between <= n / 2;",
+    " : true;"
+   ]
+  ],
+  "must": [
+   "WW-few"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "one of seven words may have any number between"
+ },
+ "nu-ww-long": {
+  "edits": [
+   [
+    " : n > 11 || between <= n / 2;",
+    " : between <= n / 2;"
+   ]
+  ],
+  "must": [
+   "WW-between"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "a long note with a sentence put in comes back twice"
+ },
+ "nu-sb-emptied": {
+  "edits": [
+   [
+    "_pgSame = !_pgNow || _pgNow === text || ",
+    "_pgSame = _pgNow === text || "
+   ]
+  ],
+  "must": [
+   "SB-emptied-saved"
+  ],
+  "scn": [
+   "sentback"
+  ],
+  "what": "a box emptied while its note was saved: \"What you typed since is still in the box\""
+ },
+ "nu-sb-emptied-panel": {
+  "edits": [
+   [
+    "            var keptText = !!composerText().trim() && ",
+    "            var keptText = ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SP-emptied-saved"
+  ],
+  "scn": [
+   "sentpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nu-sb-mark": {
+  "edits": [
+   [
+    "            var _pgMark = function () { if (_pgWas && ",
+    "            var _pgMark = function () { if (false && "
+   ]
+  ],
+  "must": [
+   "SB-mark",
+   "SB-third"
+  ],
+  "scn": [
+   "sentback"
+  ],
+  "what": "private words, a reply everyone reads, the box emptied for a moment: nothing says so when the post fails"
+ },
+ "nu-sb-mark-panel": {
+  "edits": [
+   [
+    "            if (sentWas && (text || fileIn()) && !replyAt.wasPriv && !replyAt.priv) { replyAt.wasPriv = sentWas; syncPrivateUi(); }",
+    "           ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SP-mark",
+   "SP-third",
+   "SP-third-words"
+  ],
+  "scn": [
+   "sentpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nu-sb-third": {
+  "edits": [
+   [
+    "                if ((_pgSentPriv || _pgWas) && _pgHas() && r && r !== _pgReply && ",
+    "                if (_pgSentPriv && r && r !== _pgReply && "
+   ]
+  ],
+  "must": [
+   "SB-third"
+  ],
+  "scn": [
+   "sentback"
+  ],
+  "what": "...nor when Reply was pressed on a third note"
+ },
+ "nu-sb-third-panel": {
+  "edits": [
+   [
+    "            if ((sentPrivate || sentWas) && (text || fileIn()) && replyTo && replyTo !== replyAt && ",
+    "            if (sentPrivate && replyTo && replyTo !== replyAt && ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SP-third",
+   "SP-third-words"
+  ],
+  "scn": [
+   "sentpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nu-sb-third-words": {
+  "edits": [
+   [
+    "                    if (to !== replyAt && sentWas && !to.priv && !to.wasPriv) to.wasPriv = 'text';\n",
+    "",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SP-third-words"
+  ],
+  "scn": [
+   "sentpanel"
+  ],
+  "what": "...with other words in the box"
+ },
+ "nu-sb-flip": {
+  "edits": [
+   [
+    "                        return (same ? 'This thread' : 'The thread you were replying to') + ",
+    "                        return 'This thread' + "
+   ]
+  ],
+  "must": [
+   "SB-flip"
+  ],
+  "scn": [
+   "sentback"
+  ],
+  "what": "\"This thread was made visible\" under a box that answers another one"
+ },
+ "nu-sb-flip-panel": {
+  "edits": [
+   [
+    "        postStatus((replyTo !== r || !left ? 'The thread you were replying to was made ' ",
+    "        postStatus((false ? 'The thread you were replying to was made ' ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SP-flip"
+  ],
+  "scn": [
+   "sentpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nu-sb-only": {
+  "edits": [
+   [
+    "(_pgHas() ? ' Your ' + (text ? 'text' : 'file') + ' is still here: Post adds it as a new note.' : '');",
+    "(_pgHas() ? ' Your ' + 'text' + ' is still here: Post adds it as a new note.' : '');"
+   ]
+  ],
+  "must": [
+   "SB-only"
+  ],
+  "scn": [
+   "sentback"
+  ],
+  "what": "\"Your text is still here\", and it was a file"
+ },
+ "nu-sb-only-panel": {
+  "edits": [
+   [
+    "left: text ? 'text' : (say ? '' : 'file') };",
+    "left: 'text' };",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SP-only",
+   "SP-only-out",
+   "SP-toast-out"
+  ],
+  "scn": [
+   "sentpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nu-sb-out": {
+  "edits": [
+   [
+    "            if (sent && sent.file) sent.fileOut = !(fEl && fEl.files && fEl.files[0]);",
+    "           "
+   ]
+  ],
+  "must": [
+   "SB-out",
+   "SB-out-open",
+   "BC-out-shut",
+   "BC-out-words"
+  ],
+  "scn": [
+   "sentback",
+   "backcard"
+  ],
+  "what": "a file taken out before the card closed comes back"
+ },
+ "nu-sb-same": {
+  "edits": [
+   [
+    "        function sameFile(a, b) { return a === b || (!!a && !!b && a.name === b.name && a.size === b.size && a.lastModified === b.lastModified); }",
+    "        function sameFile(a, b) { return a === b; }"
+   ]
+  ],
+  "must": [
+   "SB-same",
+   "BC-name",
+   "BC-out-again"
+  ],
+  "scn": [
+   "sentback",
+   "backcard"
+  ],
+  "what": "the same file picked again counts as another"
+ },
+ "nu-sb-where": {
+  "edits": [
+   [
+    "return put ? s.replace(' is back in the box', ' is back in the journal box') : s;",
+    "return s;",
+    "journal"
+   ]
+  ],
+  "must": [
+   "SP-toast"
+  ],
+  "scn": [
+   "sentpanel"
+  ],
+  "what": "a toast says \"the box\", and stands beside none"
+ },
+ "nv-cross": {
+  "edits": [
+   [
+    "            return r.priv === true || !!r.wasPriv || !!s.priv || !!(s.replyTo && s.replyTo.wasPriv);\n",
+    "            return r.priv === true || !!r.wasPriv;\n"
+   ]
+  ],
+  "must": [
+   "BC-cross",
+   "BC-gone"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "private words on their way, Reply on a note everyone reads pressed and cancelled: they stand there for everyone"
+ },
+ "nv-cross-words": {
+  "edits": [
+   [
+    " || !!s.priv || !!(s.replyTo && s.replyTo.wasPriv);\n",
+    " || !!s.priv;\n"
+   ]
+  ],
+  "must": [
+   "BC-cross"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...words that were private under a thread everyone reads"
+ },
+ "nv-cross-x": {
+  "edits": [
+   [
+    "            if (_rc && cardWasPriv($panel) && (cardBoxFull(",
+    "            if (_rc && (_rc.priv === true || _rc.wasPriv) && (cardBoxFull("
+   ]
+  ],
+  "must": [
+   "BC-cross"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...its x asks of the reply alone"
+ },
+ "nv-cross-panel": {
+  "edits": [
+   [
+    "hp = (rp || _postPriv) && composerHolds()",
+    "hp = rp && composerHolds()",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-cross"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nv-cross-say": {
+  "edits": [
+   [
+    ", ht = !rp || replyTo.wasPriv === 'text', ab;",
+    ", ht = rp && replyTo.wasPriv === 'text', ab;",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-cross"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...the panel says it was written for a private thread"
+ },
+ "nv-cross-settled": {
+  "edits": [
+   [
+    "        _postFile = file; _postPriv = sentPrivate || !!sentWas;\n",
+    "        _postFile = file; _postPriv = sentPrivate;\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-cross"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...nothing is remembered of what is on its way"
+ },
+ "nv-gone": {
+  "edits": [
+   [
+    "            var wasPriv = cardWasPriv($panel);\n            $panel.removeData('replyTo');\n",
+    "            var wasPriv = r.priv === true || !!r.wasPriv;\n            $panel.removeData('replyTo');\n"
+   ]
+  ],
+  "must": [
+   "BC-gone"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "the note answered since is deleted: private words on their way are for everyone"
+ },
+ "nv-gone-say": {
+  "edits": [
+   [
+    "(r.priv === true || (r.wasPriv && r.wasPriv !== 'text') ? 'that thread' : 'your text')",
+    "(r.wasPriv === 'text' && r.priv !== true ? 'your text' : 'that thread')"
+   ]
+  ],
+  "must": [
+   "BC-gone"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...its thread is said to have been private"
+ },
+ "nv-gone-panel": {
+  "edits": [
+   [
+    "(!!replyTo.priv || !!replyTo.wasPriv || _postPriv) && composerHolds();   // (privhold)",
+    "(!!replyTo.priv || !!replyTo.wasPriv) && composerHolds();   // (privhold)",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-gone"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nv-gone-panel-say": {
+  "edits": [
+   [
+    "var _rown = !replyTo.priv && (!replyTo.wasPriv || replyTo.wasPriv === 'text'),",
+    "var _rown = replyTo.wasPriv === 'text' && !replyTo.priv,",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-gone"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...its thread is said to have been private, in the panel"
+ },
+ "nv-out": {
+  "edits": [
+   [
+    "                    if (text && !_pgStays()) {\n",
+    "                    if (!_pgStays()) {\n"
+   ]
+  ],
+  "must": [
+   "SW-card-nofile",
+   "SB-stop-only",
+   "BC-out",
+   "BC-out-reply",
+   "BC-out-gone"
+  ],
+  "scn": [
+   "swapped",
+   "sentback",
+   "backcard"
+  ],
+  "what": "a file sent alone and taken out by hand: \"What was not saved is back in this box\", and nothing is"
+ },
+ "nv-out-gone": {
+  "edits": [
+   [
+    "(_pgHas() ? ' Your ' + (text ? 'text' : 'file')",
+    "(true ? ' Your ' + (text ? 'text' : 'file')"
+   ]
+  ],
+  "must": [
+   "BC-out-gone"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...its thread deleted: \"Your file is still here\""
+ },
+ "nv-out-shut": {
+  "edits": [
+   [
+    "                var none = !text && out && (bx || !_pvDrafts[dk]), where",
+    "                var none = false, where"
+   ]
+  ],
+  "must": [
+   "BC-out-shut"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...the card closed: something is said to be back"
+ },
+ "nv-out-toast": {
+  "edits": [
+   [
+    "                    + escapeHtml(cardLeftOut(where) + _plX) + ",
+    "                    + escapeHtml(cardLeftOut(where)) + "
+   ]
+  ],
+  "must": [
+   "SB-out",
+   "BC-out-shut",
+   "BC-out-words"
+  ],
+  "scn": [
+   "sentback",
+   "backcard"
+  ],
+  "what": "...the toast does not name the file"
+ },
+ "nv-out-again": {
+  "edits": [
+   [
+    "                if (!out || sameFile(bf && bf.files && bf.files[0], _pgFile)) _plX = '';",
+    "                if (!out) _plX = '';"
+   ]
+  ],
+  "must": [
+   "BC-out-again"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "attached again in the card opened since, and said to be taken out"
+ },
+ "nv-name": {
+  "edits": [
+   [
+    "a.name === b.name && a.size === b.size && a.lastModified === b.lastModified); }",
+    "a.name === b.name); }"
+   ]
+  ],
+  "must": [
+   "BC-name"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "another file of the same name is taken for it"
+ },
+ "nv-name-left": {
+  "edits": [
+   [
+    "!sameFile(a.file, b.file) && (b.html || a.file.name !== b.file.name)) ? a.file : null",
+    "!sameFile(a.file, b.file) && a.file.name !== b.file.name) ? a.file : null"
+   ]
+  ],
+  "must": [
+   "BC-name"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...and not named beside it"
+ },
+ "nv-name-panel": {
+  "edits": [
+   [
+    "(f.name === file.name && f.size === file.size && f.lastModified === file.lastModified)",
+    "(f.name === file.name)",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-name"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nv-name-same": {
+  "edits": [
+   [
+    "(f === file || (f.name === file.name && f.size === file.size && f.lastModified === file.lastModified))",
+    "f === file",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-name"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "the same file attached again counts as another, in the panel"
+ },
+ "nv-left": {
+  "edits": [
+   [
+    "                if (_pgSent.noReply) fresh = true;",
+    "               "
+   ]
+  ],
+  "must": [
+   "BC-left",
+   "BC-left-file"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "its reply cancelled and the card closed: it comes back as a reply everyone reads"
+ },
+ "nv-left-file": {
+  "edits": [
+   [
+    ", sent.text) : !sent.fileOut);   // ...its reply cancelled",
+    ", sent.text) : false);   // ...its reply cancelled"
+   ]
+  ],
+  "must": [
+   "BC-left-file"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...a file alone"
+ },
+ "nv-next": {
+  "edits": [
+   [
+    "(off && _plB.unreply ? off : _plW)",
+    "_plW"
+   ]
+  ],
+  "must": [
+   "BC-next"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "a new private note by now, and \"Everyone who can open the report would see your reply\""
+ },
+ "nv-next-toast": {
+  "edits": [
+   [
+    "String((off && (none || where.unreply) ? off : why) || ",
+    "String(why || "
+   ]
+  ],
+  "must": [
+   "BC-next",
+   "BC-out-shut"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...in the toast of a closed card"
+ },
+ "nv-line": {
+  "edits": [
+   [
+    "                if (_pgReplyKept && _pgHeld && text && textStays(_pgNow, text, true) && ",
+    "                if (false && "
+   ]
+  ],
+  "must": [
+   "BC-line"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "a private note is saved, some of it stands in a reply everyone reads: nothing says so"
+ },
+ "nv-line-any": {
+  "edits": [
+   [
+    "                if (_pgReplyKept && _pgHeld && text && textStays(_pgNow, text, true) && ",
+    "                if (_pgReplyKept && _pgHeld && "
+   ]
+  ],
+  "must": [
+   "BC-line"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...said of what was typed for that thread, too"
+ },
+ "nv-line-part": {
+  "edits": [
+   [
+    "text && textStays(_pgNow, text, true) && _pgReplyNow.priv",
+    "text && textStays(_pgNow, text) && _pgReplyNow.priv"
+   ]
+  ],
+  "must": [
+   "BC-line"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...only when all of it stands there"
+ },
+ "nv-line-shut": {
+  "edits": [
+   [
+    "                else if (sent.priv && sent.text && d.html && textStays(cardTextOf(inEl), sent.text, true) && ",
+    "                else if (sent.priv && d.html && "
+   ]
+  ],
+  "must": [
+   "SB-behind",
+   "BC-line"
+  ],
+  "scn": [
+   "sentback",
+   "backcard"
+  ],
+  "what": "...said of what was typed for that thread, the card closed"
+ },
+ "nv-line-panel": {
+  "edits": [
+   [
+    "            else if (holdPrivate && keptText && text && stays(true) && ",
+    "            else if (false && ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-line"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel: nothing says so"
+ },
+ "nv-line-panel-any": {
+  "edits": [
+   [
+    "            else if (holdPrivate && keptText && text && stays(true) && ",
+    "            else if (holdPrivate && ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-line"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...said of what was typed for that thread, too"
+ },
+ "nv-line-panel-part": {
+  "edits": [
+   [
+    "holdPrivate && keptText && text && stays(true) && ",
+    "holdPrivate && keptText && text && stays() && ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-line"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...only when all of it stands there"
+ },
+ "nv-line-file": {
+  "edits": [
+   [
+    "            if (mf) cardMentionWarn($p, mf);   // (2026-12-24, ntsweep) the line under the box follows\n",
+    ""
+   ]
+  ],
+  "must": [
+   "BC-line-file"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "a private file taken out by hand: the line stands on over what is typed next"
+ },
+ "nv-line-file-own": {
+  "edits": [
+   [
+    "_pgHas() && r && r !== _pgReply",
+    "r && r !== _pgReply"
+   ]
+  ],
+  "must": [
+   "BC-line-file"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...it was on its way as a new note"
+ },
+ "nv-line-file-mark": {
+  "edits": [
+   [
+    "if (_pgWas && _pgHas() && !_pgReply.wasPriv",
+    "if (_pgWas && !_pgReply.wasPriv"
+   ]
+  ],
+  "must": [
+   "BC-line-file"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "...it was on its way as a reply"
+ },
+ "nv-line-file-panel": {
+  "edits": [
+   [
+    "        $(document).on('click', '#journalComposer .journal-attach-clear', function () { syncMentions(); });",
+    "       ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-line-file"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nv-line-file-own-panel": {
+  "edits": [
+   [
+    "            if ((sentPrivate || sentWas) && (text || fileIn()) && replyTo && replyTo !== replyAt",
+    "            if ((sentPrivate || sentWas) && replyTo && replyTo !== replyAt",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-line-file"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel, on its way as a new note"
+ },
+ "nv-line-file-mark-panel": {
+  "edits": [
+   [
+    "            if (sentWas && (text || fileIn()) && !replyAt.wasPriv",
+    "            if (sentWas && !replyAt.wasPriv",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-line-file"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel, on its way as a reply"
+ },
+ "nv-stop": {
+  "edits": [
+   [
+    "(text ? ' Your note and its file are' : ' Your file is') + ' still here.'",
+    "' Your note and its file are' + ' still here.'"
+   ]
+  ],
+  "must": [
+   "BC-stop"
+  ],
+  "scn": [
+   "backcard"
+  ],
+  "what": "a file alone, its upload cancelled: \"Your note and its file\""
+ },
+ "nv-stop-panel": {
+  "edits": [
+   [
+    "(text ? ' Your note and its file are' : ' Your file is') + ' still in the box.'), 'warn');",
+    "' Your note and its file are' + ' still in the box.'), 'warn');",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-stop"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...in the panel"
+ },
+ "nv-stop-toast": {
+  "edits": [
+   [
+    "(back && back.left === 'file' ? ' Your file is' : ' Your note is')",
+    "' Your note is'",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-toast"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...a toast speaks of a note"
+ },
+ "nv-own": {
+  "edits": [
+   [
+    "                to = (since && replyTo) || (String(rid) === String(reportId()) ? replyAt : null);\n",
+    "                to = replyTo;\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-own",
+   "BP-open",
+   "BP-new",
+   "BP-next",
+   "BP-copy"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "a reply that was not saved comes back under another note, or as a note of its own"
+ },
+ "nv-own-since": {
+  "edits": [
+   [
+    "                since = !!now || (composerHolds() && !fileIn()); was",
+    "                since = true; was",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-own",
+   "BP-open",
+   "BP-new",
+   "BP-copy"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "...under a note picked since, with nothing for it in the box"
+ },
+ "nv-own-again": {
+  "edits": [
+   [
+    "            if (replyTo && replyAt && replyTo !== replyAt && String(replyTo.id) === String(replyAt.id)) { if (!replyAt.wasPriv) replyAt.wasPriv = replyTo.wasPriv; replyTo = replyAt; syncPrivateUi(); }",
+    "           ",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-again"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "Reply on the same private note once more: two audiences, a new note"
+ },
+ "nv-own-copy": {
+  "edits": [
+   [
+    "(String(rid) === String(reportId()) ? replyAt : null);\n",
+    "replyAt;\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-copy"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "the page shows a copy of the report by now: a reply to a note it has not"
+ },
+ "nv-own-next": {
+  "edits": [
+   [
+    " || (since && !replyTo && (sentPrivate || $('#journalPrivateBox').prop('checked') === true)));\n",
+    ");\n",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-next"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "a private note typed since goes into the reply"
+ },
+ "nv-own-unsaid": {
+  "edits": [
+   [
+    "(!replyTo && (was || replyAt) ? ' The text is not a reply any more",
+    "(off ? ' The text is not a reply any more",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-new"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "not a reply any more, and nothing says so"
+ },
+ "nv-file": {
+  "edits": [
+   [
+    "composerText().trim() === _postText && ((_reF && _reF.files && _reF.files[0]) || null) === _postFile;",
+    "composerText().trim() === _postText;",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-file"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "another file picked while a file alone was on its way: nothing said of it"
+ },
+ "nv-flip": {
+  "edits": [
+   [
+    "(replyTo !== r || !left ? 'The thread you were",
+    "(replyTo !== r ? 'The thread you were",
+    "journal"
+   ]
+  ],
+  "must": [
+   "BP-flip"
+  ],
+  "scn": [
+   "backpanel"
+  ],
+  "what": "\"This thread was made visible\", and nothing of the reply is left"
+ },
+ "nv-ww-goes": {
+  "edits": [
+   [
+    "return /^['\\u2019.,:\\/&-]?[\\w\\u00c0-\\u1fff]/.test(",
+    "return /^[\\w\\u00c0-\\u1fff]/.test("
+   ]
+  ],
+  "must": [
+   "WW-holds",
+   "BC-goes"
+  ],
+  "scn": [
+   "samewords",
+   "backcard"
+  ],
+  "what": "\"We can\" is found in \"We can't\""
+ },
+ "nv-ww-a": {
+  "edits": [
+   [
+    "return !w.art || w.f === 'a'; })",
+    "return !w.art; })"
+   ]
+  ],
+  "must": [
+   "WW-marks"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "\"attachment a\" is \"attachment b\""
+ },
+ "nv-ww-lead": {
+  "edits": [
+   [
+    "w = w.replace(/^(?:[-.(<~](?!\\d)|",
+    "w = w.replace(/^(?:-(?!\\d)|[.(<~]|"
+   ]
+  ],
+  "must": [
+   "WW-marks"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "\".5\", \"(500)\" and \"<500\" are 5 and 500"
+ },
+ "nv-ww-little": {
+  "edits": [
+   [
+    "if (i && !(little.test(w.f) && little.test(all[i - 1].f))) pair[",
+    "if (i) pair["
+   ]
+  ],
+  "must": [
+   "WW-none"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "\"in the\" is a part of it"
+ },
+ "nv-ww-own": {
+  "edits": [
+   [
+    "if (is.length && (is.every(function (w) { return own[' ' + w.f]; }) || is.some(",
+    "if (is.length && (is.some("
+   ]
+  ],
+  "must": [
+   "WW-some"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "one word of it is no part of it"
+ },
+ "nv-ww-pair": {
+  "edits": [
+   [
+    " || is.some(function (w, i) { return i > 0 && pair[is[i - 1].f + ' ' + w.f]; }))) return true;",
+    ")) return true;"
+   ]
+  ],
+  "must": [
+   "WW-some"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "typed into: no part of it"
+ },
+ "nv-ww-script": {
+  "edits": [
+   [
+    "return words(s.replace(/[\\u3040-\\u9fff\\uac00-\\ud7af]/g, '$& ')).filter(",
+    "return words(s).filter("
+   ]
+  ],
+  "must": [
+   "WW-some"
+  ],
+  "scn": [
+   "samewords"
+  ],
+  "what": "a script without spaces"
  }
 }

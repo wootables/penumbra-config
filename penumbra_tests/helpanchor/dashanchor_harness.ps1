@@ -17,8 +17,10 @@ if (-not $DashJs) { throw 'usage: -DashJs <penumbra_dashboard.js> [-Out <dir>] [
 if (-not (Test-Path -LiteralPath $DashJs)) { throw "no such file: $DashJs" }
 # Empty when run as a scriptblock (the execution policy refuses .ps1 files on the share): never the caller's cwd.
 if (-not $Here) { $Here = if ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\helpanchor' } }
-if (-not $Out)  { $Out = Join-Path $env:TEMP ('dashanchor_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff')) }
+$ownOut = -not $Out      # without -Out: a folder of its own, gone with this script (_lib\README.md)
+if ($ownOut) { $Out = Join-Path $env:TEMP ('pnb_dashanchor_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff')) }
 New-Item -ItemType Directory -Force $Out | Out-Null
+if ($ownOut) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $Out $PID }
 Copy-Item (Join-Path $Here 'dashanchor_harness.html') (Join-Path $Out 'dashanchor_harness.html') -Force
 Copy-Item (Join-Path $Here 'jquery-3.7.1.min.js') (Join-Path $Out 'jquery-3.7.1.min.js') -Force
 Copy-Item -LiteralPath $DashJs -Destination (Join-Path $Out 'dash_full.js') -Force
@@ -27,7 +29,9 @@ $lift = & $php -n (Join-Path $Here 'lift_dashanchor.php') "--dashjs=$DashJs" "--
 Write-Output ('  ' + $lift.Trim())
 if ($LASTEXITCODE -ne 0) { Write-Output 'RESULT: RED (lift failed)'; return }
 $dom = Join-Path $Out 'dom.html'
-$prof = Join-Path $env:TEMP ('dap_' + (Get-Date -Format 'HHmmssfff') + '_' + $PID)
+$prof = Join-Path $env:TEMP ('pnb_dap_' + (Get-Date -Format 'HHmmssfff') + '_' + $PID)
+New-Item -ItemType Directory -Force -Path $prof | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $prof $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $url = 'file:///' + ((Resolve-Path (Join-Path $Out 'dashanchor_harness.html')).Path -replace '\\', '/')
 $p = Start-Process -FilePath $edge -ArgumentList @('--headless=new', '--disable-gpu', '--no-first-run', '--allow-file-access-from-files', "--user-data-dir=`"$prof`"", '--virtual-time-budget=5000', '--dump-dom', "`"$url`"") -RedirectStandardOutput $dom -RedirectStandardError (Join-Path $Out 'edge_stderr.txt') -PassThru -WindowStyle Hidden
 # Headless Edge sometimes dumps the DOM and then never exits (seen 2026-10-16 in penumbra_tests\dashhelplinks):

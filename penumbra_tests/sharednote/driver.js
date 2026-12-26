@@ -4,10 +4,15 @@
 //   L-*  the cell          K-*  the note card: Edit, Save, Cancel / Escape     N-*  a row with no note: write one
 //   F-*  someone saved first (409)   R-*  clearing it   X-*  copies / downloads / search read its text
 //   T-*  the View Options type: saved, restored, needs row notes   I-*  the cards' panel (journalInlineNotes)
+//   V-*  what is typed, picked or saved again while a save is on its way (2026-12-23, ntsweep: notes-2)
+//   Q-*  the note a box saves to: after a refused file, a cleared note, a deleted one (notes-4)
+//   P-*  a save refused after its card closed (notes-5)   Z-*  the x on an older file whose note has replies (notes-6)
+//   Y-*  the report saved as a copy with a box open, or with its save on its way
 //   C-*  a Discussion report exactly as before (green on the control too)
 // GROUND TRUTH: the fake server (harness.html window.__J) and the strings below, written by hand.
 (function () {
   var JR = window.__JR || {};
+  window.__JRDRV = true;   // (2026-12-23, ntsweep) this file is there (run.py: a page whose scripts did not all load is loaded again)
   var SCN = window.__SCN;
   var R = { scn: SCN, asserts: [] };
   function rec(id, ok, detail) { R.asserts.push({ id: id, ok: !!ok, detail: String(detail == null ? '' : detail) }); }
@@ -169,7 +174,7 @@
     clickEl(box().querySelector('.pnb-sharednote-file .pnb-sharednote-filedel')); await sleep(400);
     await until(function () { return setNames().length === 1; }, 2000);
     var dp = J.posts[J.posts.length - 1];
-    rec('G-remove', dp.action === 'delete' && JSON.stringify(setNames()) === '["photo.jpg x"]' && /budget\.pdf/.test(window.__confirms[window.__confirms.length - 1] || ''), 'x asks, then deletes that file\'s note: ' + JSON.stringify(dp) + ' ' + JSON.stringify(setNames()));
+    rec('G-remove', dp.action === 'delete' && JSON.stringify(dp.reply_ids) === '[]' && JSON.stringify(setNames()) === '["photo.jpg x"]' && /budget\.pdf/.test(window.__confirms[window.__confirms.length - 1] || ''), 'x asks, then deletes that file\'s note: ' + JSON.stringify(dp) + ' ' + JSON.stringify(setNames()));
   };
   S.filesonly = async function () {
     var ek = emptyRowKey();
@@ -180,6 +185,9 @@
     var ps = J.posts.slice(n0);
     rec('H-first', ps.length === 2 && ps[0].action === 'add' && !ps[0].parent_id && ps[0].attachment.name === 'scan1.pdf' && ps[1].parent_id && ps[1].parent_id === String(5000 + n0 + 1) && ps[1].attachment.name === 'scan2.pdf',
         'no note yet: the first file IS the note, the second answers it: ' + JSON.stringify(ps.map(function (x) { return [x.action, x.parent_id || '', x.attachment ? x.attachment.name : '']; })));
+    // (ntsweep) the first file, the row's note, carries the row it is on, as a note of text does; one that answers it needs none
+    var hs = null; try { hs = JSON.parse(ps[0].row_snapshot); } catch (e) { }
+    rec('H-snap', !!hs && ek.split(window.__SEP).every(function (v) { return Object.keys(hs).some(function (k) { return hs[k] === v; }); }) && !('row_snapshot' in ps[1]), JSON.stringify(ps[0].row_snapshot) + ' / ' + JSON.stringify(ps[1].row_snapshot));
     await until(function () { return setNames().length === 2; }, 2000);
     rec('H-set', JSON.stringify(setNames()) === '["scan1.pdf","scan2.pdf x"]' && !box().querySelector('.pnb-sharednote-text'), 'no text; the note\'s own file stays with the note: ' + JSON.stringify(setNames()));
     rec('H-cell', preview(ek) === '[2 files]', JSON.stringify(preview(ek)));   // (2026-12-18, attsweep #5) the note's own file counts with the rest
@@ -294,6 +302,578 @@
     var p = lastPost();
     rec('F-again', !!p && p.base_text === 'pat changed it' && p.note_text === 'mine' && !ta(), 'Save again replaces theirs, from their text: ' + JSON.stringify(p));
   };
+  // ---- a save on its way (2026-12-23, ntsweep) -------------------------------------------------------------------
+  // J.hold keeps the named actions' answers back until J.release(): the save is on its way as long as a scenario needs it.
+  function status() { var b = box(), s = b && b.querySelector('.pnb-sharednote-status'); return s ? s.textContent : ''; }
+  function kind() { var b = box(), s = b && b.querySelector('.pnb-sharednote-status'); return s ? s.getAttribute('data-kind') : null; }
+  function wordKind() { var b = box(), s = b && b.querySelector(':scope > .journal-rownote-status'); return s ? s.getAttribute('data-kind') : null; }
+  function word() { var b = box(), s = b && b.querySelector(':scope > .journal-rownote-status'); return s ? s.textContent : ''; }   // what a closed box says
+  function toasts() { return document.getElementById('action_overlay').textContent.replace(/\s+/g, ' '); }
+  function above() { var t = box() && box().querySelector('.pnb-sharednote-text'); return t ? t.textContent : null; }
+  function boxText() { return ta() ? val(ta()) : null; }   // null: no box open
+  function said() { return JSON.stringify(boxText()) + ' over ' + JSON.stringify(above()) + ' ' + JSON.stringify(ta() ? staged() : null) + ' ' + status(); }
+  function pickFiles() { pick(box().querySelector('.pnb-sharednote-files'), [].slice.call(arguments).map(function (n) { return /\.exe$/.test(n) ? mkFile(n, 'application/octet-stream') : mkFile(n); })); return sleep(50); }
+  function unpick(i) { clickEl(box().querySelector('.pnb-sharednote-unpick[data-i="' + i + '"]')); return sleep(30); }
+  function again() { if (ta()) key(ta(), 'Enter', { ctrlKey: true }); return sleep(30); }   // Ctrl+Enter
+  function sent(n0) { return JSON.stringify(J.posts.slice(n0).map(function (x) { return [x.action, x.action === 'edit' ? x.note_id : (x.parent_id || ''), x.attachment ? x.attachment.name : x.note_text].concat(x.action === 'edit' ? [x.base_text] : []); })); }
+  function rootOf(rk) { var r = (J.notes[rk] || []).filter(function (n) { return n.PARENT_ID == null; }); return r.length ? r[r.length - 1] : null; }
+  function rootText(rk) { var r = rootOf(rk); return r ? r.NOTE_TEXT : null; }
+  function gone(rk) { delete J.notes[rk]; delete J.counts[rk]; }   // a colleague deletes the row's note
+  async function edit(rk) {   // the row's box, open
+    var c = card();
+    if (!c || c.getAttribute('data-pvn-key') !== rk) await openCard(rk);
+    if (!ta()) { clickEl(box().querySelector('.pnb-sharednote-editbtn')); await sleep(100); }
+  }
+  async function shut() { if (card()) clickEl(card().querySelector('.journal-rownote-close')); await sleep(80); }
+  async function press(what) { J.hold = what; clickEl(box().querySelector('.pnb-sharednote-save')); await until(function () { return J.held.length > 0; }, 3000); await sleep(40); }   // Save, its answer held back
+  async function land(hold) {   // the answers come; hold: what to keep back next
+    J.release(hold);
+    if (hold) { await until(function () { return J.held.length > 0; }, 3000); await sleep(40); return; }
+    await sleep(120); await until(function () { return !box() || !box()._snSaving; }, 4000); await sleep(300);
+  }
+  async function saveIf() { if (ta()) { await save(); await sleep(200); } }
+
+  S.held = async function () {
+    await edit(K3);
+    setVal(ta(), 'New text'); await pickFiles('big.pdf');
+    await press(['add']);   // the text is in, the file on its way
+    setVal(ta(), 'New text\nphone: 555-0100'); await pickFiles('second.pdf');
+    await land();
+    rec('V-typed', boxText() === 'New text\nphone: 555-0100' && JSON.stringify(staged()) === '["second.pdf"]', 'typed and picked while the file was sent: still in the box: ' + said());
+    rec('V-word', status() === 'The note and its files are saved. What you added since is not: Save again.' && kind() === 'warn', kind() + ' ' + status());
+    rec('V-above', !!ta() && above() === 'New text' && setNames().join() === 'big.pdf x' && !box().querySelector('.pnb-sharednote-save').disabled, 'above it, what was saved: ' + JSON.stringify(above()) + ' ' + setNames());
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('V-next', sent(n0) === JSON.stringify([['edit', '902', 'New text\nphone: 555-0100', 'New text'], ['add', '902', 'second.pdf']]) && !ta() && setNames().length === 2,
+        'the next Save starts from the text that is in: ' + sent(n0) + ' ' + setNames());
+  };
+  S.heldtext = async function () {
+    await edit(K3);
+    setVal(ta(), 'One'); J.mr = [{ user: 'pat', authorized: true, emailed: true }];
+    await press(['edit']);
+    setVal(ta(), 'One\nTwo');
+    await land();
+    rec('V-text', boxText() === 'One\nTwo' && above() === 'One' && status() === 'The note is saved. What you added since is not: Save again. 1 person was notified by email.', said());
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('V-text-next', sent(n0) === JSON.stringify([['edit', '902', 'One\nTwo', 'One']]) && !ta() && word() === '', sent(n0) + ' ' + word());
+    // nothing new: the box closes as it did
+    await edit(K3); setVal(ta(), 'Three'); J.mr = [{ user: 'pat', authorized: false, emailed: false }];
+    await press(['edit']); await land();
+    rec('V-same', !ta() && above() === 'Three' && word().indexOf('1 of the mentioned people is not on the access list') === 0, said() + ' ' + word());
+  };
+  // e-mails that were not sent are said, as the note card says them
+  S.unsent = async function () {
+    var LIM = 'Mention e-mails are limited to 60 an hour per person: 2 of the people mentioned here were not e-mailed. The note is saved.';
+    await edit(K3); setVal(ta(), 'One'); J.mr = [{ user: 'pat', authorized: false, emailed: false, skipped: 'no_access' }]; J.mn = LIM;
+    await save(); await sleep(200);
+    var st = box().querySelector(':scope > .journal-rownote-status');
+    rec('M-unsent', !ta() && word() === '1 of the mentioned people is not on the access list, so was not emailed and cannot open the report. ' + LIM && st.getAttribute('data-kind') === 'warn', word());
+    await edit(K3); setVal(ta(), 'Two'); J.mn = LIM; await save(); await sleep(200);
+    st = box().querySelector(':scope > .journal-rownote-status');
+    rec('M-limit', !ta() && word() === LIM && st.getAttribute('data-kind') === 'warn', word());
+  };
+  S.heldfail = async function () {
+    await edit(K3);
+    await pickFiles('big.pdf'); J.failFile = 'big.pdf';
+    await press(['add']);
+    await pickFiles('second.pdf');
+    await land();
+    rec('V-fail', JSON.stringify(staged()) === '["big.pdf","second.pdf"]' && kind() === 'error'
+        && status() === '"big.pdf": The file is too large (max 5 MB). Save again to retry, or take it out.', JSON.stringify(staged()) + ' ' + status());
+    J.failFile = null;
+    await saveIf();
+    rec('V-fail-next', !ta() && setNames().join() === 'big.pdf x,second.pdf x', setNames().join());
+  };
+  // Save pressed again (Ctrl+Enter) while one is on its way
+  S.again = async function () {
+    await edit(K3);
+    setVal(ta(), 'One');
+    await press(['edit']);
+    var n0 = J.posts.length;
+    await again();
+    rec('V-again-none', status() === '' && J.posts.length === n0, 'nothing new: nothing more is said or sent: ' + status());
+    setVal(ta(), 'One\nTwo'); await pickFiles('new.pdf');
+    var w = status(); await again();
+    rec('V-again-word', w === 'A file added now is not in the save on its way: it goes with the next Save.' && status() === w && J.posts.length === n0, status());
+    setVal(ta(), 'One\nTwo\nThr');   // and goes on typing
+    await land(); await sleep(300);
+    rec('V-again', J.posts.length === n0, 'nothing more goes by itself: ' + sent(n0));
+    rec('V-again-rest', boxText() === 'One\nTwo\nThr' && JSON.stringify(staged()) === '["new.pdf"]' && above() === 'One' && status() === 'The note is saved. What you added since is not: Save again.', said());
+    n0 = J.posts.length;
+    await saveIf();
+    rec('V-again-done', !ta() && sent(n0) === JSON.stringify([['edit', '902', 'One\nTwo\nThr', 'One'], ['add', '902', 'new.pdf']]), sent(n0));
+  };
+  S.againclose = async function () {   // Save pressed again over a newer text: the box stays open on it
+    await edit(K3); setVal(ta(), 'Four'); await press(['edit']);
+    setVal(ta(), 'Four\nFive'); await again();
+    await land(); await sleep(300);
+    rec('V-again-close', boxText() === 'Four\nFive' && above() === 'Four' && rootText(K3) === 'Four' && status() === 'The note is saved. What you added since is not: Save again.', JSON.stringify(rootText(K3)) + ' ' + said());
+  };
+  // three saves, one after the other: the first one's file is refused, the third sends it again
+  S.rounds = async function () {
+    await edit(K3);
+    await pickFiles('big.pdf'); J.failFile = 'big.pdf';
+    var n0 = J.posts.length;
+    await press(['add']);
+    setVal(ta(), 'One'); await again();
+    await land(['edit']);   // the file is refused, the text on its way
+    J.failFile = null;
+    await again();
+    await land(); await sleep(400);
+    rec('V-rounds', sent(n0) === JSON.stringify([['add', '902', 'big.pdf'], ['edit', '902', 'One', BASE3], ['add', '902', 'big.pdf']]) && !ta() && setNames().join() === 'big.pdf x', sent(n0) + ' ' + setNames() + ' ' + said());
+  };
+  // a file refused, a text typed meanwhile, the card closed and the row opened again: both come back, once
+  S.badshut = async function () {
+    await edit(K3);
+    await pickFiles('big.pdf'); J.failFile = 'big.pdf'; await press(['add']);
+    setVal(ta(), 'One'); await again();
+    await land();
+    J.failFile = null; await shut(); await edit(K3); await shut(); await openCard(K3);
+    rec('V-rounds-shut', JSON.stringify(staged()) === '["big.pdf"]' && boxText() === 'One' && rootText(K3) === BASE3, said() + ' ' + toasts());
+    await saveIf();
+    rec('V-rounds-once', !ta() && rootText(K3) === 'One' && setNames().join() === 'big.pdf x', setNames() + ' ' + said());
+  };
+  // a file no note can carry, picked while a save is on its way: its word outlives the box
+  S.refpick = async function () {
+    await edit(K3);
+    setVal(ta(), 'One'); await press(['edit']);
+    await pickFiles('tool.exe');
+    var w = status();
+    await land();
+    rec('V-refused', w.indexOf('"tool.exe" is not a type a note can carry. Accepted: ') === 0 && !ta() && word() === w && wordKind() === 'error', JSON.stringify(w) + ' then ' + JSON.stringify(word()) + ' as ' + wordKind());
+  };
+  // only a file picked, then the card closed: it comes back beside the note as it is then
+  S.filesdraft = async function () {
+    await edit(K3);
+    await pickFiles('a.pdf'); await shut();
+    J.notes[K3].forEach(function (n) { if (n.ID === '902') { n.NOTE_TEXT = 'pat changed it'; n.AUTHOR_NAME = 'Pat Doe'; } });
+    await openCard(K3); await until(function () { return above() === 'pat changed it'; }, 2000);
+    await shut(); await edit(K3);
+    rec('V-files-draft', boxText() === 'pat changed it' && JSON.stringify(staged()) === '["a.pdf"]', said());
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('V-files-draft-save', !ta() && sent(n0) === '[["add","902","a.pdf"]]' && rootText(K3) === 'pat changed it', sent(n0) + ' ' + status());
+  };
+  // a file taken out (x) while it waits for its turn
+  S.waitout = async function () {
+    await edit(K3);
+    await pickFiles('a.pdf', 'b.pdf');
+    var n0 = J.posts.length;
+    await press(['add']); await unpick(1);
+    await land();
+    rec('V-out', sent(n0) === '[["add","902","a.pdf"]]' && !ta() && setNames().join() === 'a.pdf x', 'it is not sent: ' + sent(n0) + ' ' + setNames());
+    await edit(K3);
+    await pickFiles('c.pdf', 'd.pdf'); n0 = J.posts.length;
+    await press(['add']); await unpick(1); await shut();
+    J.release(); await sleep(500);
+    rec('V-out-closed', sent(n0) === '[["add","902","c.pdf"]]', '...nor with the card closed since: ' + sent(n0));
+  };
+  S.heldclose = async function () {
+    await edit(K3);
+    setVal(ta(), 'One'); await press(['edit']);
+    setVal(ta(), 'One\nTwo'); await shut();
+    J.release(); await sleep(500);
+    await openCard(K3);
+    rec('V-closed-draft', boxText() === 'One\nTwo' && above() === 'One', 'typed on, then closed: a draft over the text that is in: ' + said());
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('V-closed-next', !ta() && sent(n0) === JSON.stringify([['edit', '902', 'One\nTwo', 'One']]) && rootText(K3) === 'One\nTwo', sent(n0) + ' ' + status());
+  };
+  S.againshut = async function () {   // Save pressed again, then the card closed: the newer text is the row's draft
+    await edit(K3);
+    setVal(ta(), 'Three'); await press(['edit']);
+    setVal(ta(), 'Three\nFour'); await again();
+    await shut();
+    J.release(); await sleep(700);
+    await openCard(K3);
+    rec('V-again-closed', boxText() === 'Three\nFour' && above() === 'Three' && rootText(K3) === 'Three' && toasts().indexOf('NOT SAVED') < 0, JSON.stringify(rootText(K3)) + ' ' + said() + ' ' + toasts());
+  };
+  // ---- the note a box saves to (notes-4) ---------------------------------------------------------------------------
+  S.stuck = async function () {
+    var ek = emptyRowKey();
+    await openCard(ek);
+    setVal(ta(), 'Address: 12 Elm St'); await pickFiles('a.pdf', 'b.pdf'); J.failFile = 'b.pdf';
+    await save(); await sleep(300);
+    rec('Q-refused', JSON.stringify(staged()) === '["b.pdf"]' && setNames().join() === 'a.pdf x' && above() === 'Address: 12 Elm St', 'the text and a.pdf are in, b.pdf is not: ' + said() + ' ' + setNames());
+    await unpick(0);
+    setVal(ta(), 'Address: 12 Elm St\nphone: 555-0100');
+    var id = rootOf(ek).ID, n0 = J.posts.length;
+    await save();
+    rec('Q-id', sent(n0) === JSON.stringify([['edit', id, 'Address: 12 Elm St\nphone: 555-0100', 'Address: 12 Elm St']]) && !ta() && rootText(ek) === 'Address: 12 Elm St\nphone: 555-0100', 'the changed text goes to the row\'s note: ' + sent(n0) + ' ' + status());
+  };
+  // one refused file is enough, and a draft kept from there; a blank line typed above the text
+  S.stuckdraft = async function () {
+    var ek = emptyRowKey();
+    await openCard(ek);
+    ta().innerHTML = '<br><br>Address: 12 Elm St'; await pickFiles('b.pdf'); J.failFile = 'b.pdf';
+    await save(); await sleep(300);
+    var id = rootOf(ek).ID;
+    rec('Q-above', above() === 'Address: 12 Elm St' && JSON.stringify(staged()) === '["b.pdf"]', 'above the box, the text that is in: ' + JSON.stringify(above() || (box().querySelector('.pnb-sharednote-empty') || {}).textContent));
+    setVal(ta(), 'Address: 12 Elm St\nphone: 555-0100');
+    await shut(); await openCard(ek);
+    rec('Q-draft', boxText() === 'Address: 12 Elm St\nphone: 555-0100' && JSON.stringify(staged()) === '["b.pdf"]', 'the draft: ' + said());
+    J.failFile = null; var n0 = J.posts.length;
+    await saveIf();
+    rec('Q-draft-id', sent(n0) === JSON.stringify([['edit', id, 'Address: 12 Elm St\nphone: 555-0100', 'Address: 12 Elm St'], ['add', id, 'b.pdf']]) && !ta(),
+        'saved to the row\'s note, from the text as the server keeps it: ' + sent(n0) + ' ' + status());
+  };
+  // a note first saved here, typed on meanwhile: the add answers no id
+  S.firstid = async function () {
+    var ek = emptyRowKey();
+    await openCard(ek);
+    setVal(ta(), 'One'); await press(['add']);
+    setVal(ta(), 'One\nTwo'); await land();
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('Q-first', sent(n0) === JSON.stringify([['edit', rootOf(ek).ID, 'One\nTwo', 'One']]) && !ta() && rootText(ek) === 'One\nTwo', sent(n0) + ' ' + status());
+  };
+  S.cleared = async function () {
+    var ek = emptyRowKey();
+    await openCard(ek); setVal(ta(), 'Old text'); await save(); await sleep(200);
+    var old = rootOf(ek).ID;
+    await edit(ek); setVal(ta(), ''); await pickFiles('form.pdf');
+    var n0 = J.posts.length;
+    await save(); await sleep(300);
+    var ps = J.posts.slice(n0), now = rootOf(ek);
+    rec('Q-cleared', sent(n0) === JSON.stringify([['edit', old, '', 'Old text'], ['add', '', 'form.pdf']]) && !!ps[1].row_snapshot && !ta() && !!now && now.ATTACH_NAME === 'form.pdf' && word() === '',
+        'the text cleared and a file: the file is the row\'s note: ' + sent(n0) + ' ' + status() + word());
+    if (ta()) return;
+    await edit(ek); setVal(ta(), 'New text'); n0 = J.posts.length; await save();
+    rec('Q-cleared-next', sent(n0) === JSON.stringify([['edit', now.ID, 'New text', '']]) && rootText(ek) === 'New text', sent(n0) + ' ' + status());
+  };
+  S.deleted = async function () {
+    var ek = emptyRowKey();
+    await openCard(ek); setVal(ta(), 'Old text'); await save(); await sleep(200);
+    var old = rootOf(ek).ID;
+    await edit(ek); await pickFiles('c.pdf');
+    gone(ek);
+    var n0 = J.posts.length;
+    await save(); await sleep(300);
+    var ps = J.posts.slice(n0);
+    rec('Q-gone', sent(n0) === JSON.stringify([['add', old, 'c.pdf']]) && JSON.stringify(staged()) === '["c.pdf"]' && status() === '"c.pdf": not saved, as the row\'s note was deleted meanwhile. Save again to retry, or take it out.', 'the note deleted meanwhile: ' + sent(n0) + ' ' + said());
+    n0 = J.posts.length; await saveIf(); await sleep(300); ps = J.posts.slice(n0);
+    rec('Q-gone-next', ps.length === 2 && ps[0].action === 'add' && !ps[0].parent_id && ps[0].note_text === 'Old text' && !!ps[0].row_snapshot && !ta() && rootText(ek) === 'Old text' && setNames().join() === 'c.pdf x', 'the next Save writes the row\'s note: ' + sent(n0) + ' ' + status());
+  };
+  // ...deleted between two of its files (the first one, and the text, went with the note): the text and the second one are still in the box
+  S.gonebetween = async function () {
+    await edit(K3); setVal(ta(), 'My text'); await pickFiles('d.pdf', 'e.pdf');
+    await press(['edit']); await land(['add']);   // the text and the first file are in
+    gone(K3);
+    await land(); await sleep(300);
+    rec('Q-gone-text', boxText() === 'My text' && JSON.stringify(staged()) === '["e.pdf"]' && kind() === 'error' && !(J.notes[K3] || []).length
+        && status() === 'Your text was saved, but the note was deleted since. "e.pdf": not saved, as the row\'s note was deleted meanwhile. Save again to retry, or take it out.', said() + ' ' + (J.notes[K3] || []).map(function (n) { return n.ATTACH_NAME; }));
+    await saveIf(); await sleep(300);
+    rec('Q-gone-again', !ta() && rootText(K3) === 'My text' && setNames().join() === 'e.pdf x', JSON.stringify(rootText(K3)) + ' ' + setNames() + ' ' + status());
+  };
+  // ...and a note first saved here, its id asked for in vain
+  S.gonelookup = async function () {
+    var ek = emptyRowKey();
+    await openCard(ek);
+    setVal(ta(), 'Mine'); await pickFiles('f.pdf');
+    await press(['add']); gone(ek); J.downOne = true;
+    await land(); J.downOne = false; await sleep(300);
+    rec('Q-gone-lookup', boxText() === 'Mine' && !staged().length && !!rootOf(ek) && rootOf(ek).ATTACH_NAME === 'f.pdf' && kind() === 'warn', 'the file is the row\'s note, the text is kept: ' + said());
+  };
+  // the look-up of the note's id answered with an error (a 200, as the server's are): that does not say the note was deleted
+  S.lookuperr = async function () {
+    var ek = emptyRowKey();
+    await openCard(ek);
+    setVal(ta(), 'One'); await press(['add']);
+    setVal(ta(), 'One\nTwo'); await land();
+    J.badOne = true; await saveIf(); J.badOne = false;
+    rec('Q-lookerr', boxText() === 'One\nTwo' && kind() === 'error' && status() === 'The row\'s note could not be read, so nothing was saved. Save again in a moment.', said());
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('Q-lookerr-next', sent(n0) === JSON.stringify([['edit', rootOf(ek).ID, 'One\nTwo', 'One']]) && !ta() && rootText(ek) === 'One\nTwo', sent(n0) + ' ' + status());
+  };
+  // ---- a save refused after its card closed (notes-5) -----------------------------------------------------------------
+  S.lost = async function () {
+    await edit(K3);
+    setVal(ta(), 'mine');
+    J.sneak = function () { J.notes[K3].forEach(function (n) { if (n.ID === '902') { n.NOTE_TEXT = 'pat changed it'; n.AUTHOR_NAME = 'Pat Doe'; n.CREATED_BY = 'pat'; n.CREATED_AT = '2026-11-01 11:58:00'; } }); };
+    await press(['edit']); await shut();
+    J.release(); await sleep(400);
+    rec('P-409', toasts().indexOf('NOT SAVED: Someone changed this row\'s note since you opened it. Your text is kept: open the row\'s note to save again.') >= 0, toasts());
+    await openCard(K3); await until(function () { return above() === 'pat changed it'; }, 2000);
+    rec('P-409-draft', boxText() === 'mine' && above() === 'pat changed it', 'theirs above, mine in the box: ' + said());
+    await saveIf();
+    rec('P-409-asks', rootText(K3) === 'pat changed it' && boxText() === 'mine' && /^Changed by Pat Doe /.test(status()), 'theirs is not replaced unasked: ' + JSON.stringify(rootText(K3)) + ' ' + status());
+    await saveIf();
+    rec('P-409-again', rootText(K3) === 'mine' && !ta(), JSON.stringify(rootText(K3)));
+  };
+  S.lostgone = async function () {
+    var ek = emptyRowKey();
+    await openCard(ek); setVal(ta(), 'Old text'); await save(); await sleep(200);
+    await edit(ek); setVal(ta(), 'My long new text'); await pickFiles('p.pdf');
+    J.sneak = function () { gone(ek); };
+    await press(['edit']); await shut();
+    J.release(); await sleep(400);
+    rec('P-404', toasts().indexOf('NOT SAVED: This note was deleted meanwhile. Your text and the file are kept: open the row\'s note to save again.') >= 0, toasts());
+    await openCard(ek); await sleep(300);
+    rec('P-404-draft', boxText() === 'My long new text' && JSON.stringify(staged()) === '["p.pdf"]', said());
+    await saveIf();
+    rec('P-404-again', !ta() && rootText(ek) === 'My long new text' && setNames().join() === 'p.pdf x', 'the next Save writes the row\'s note: ' + JSON.stringify(rootText(ek)) + ' ' + setNames() + ' ' + status());
+  };
+  // a save that fails, typed on before the card closed: the newer text is the draft
+  S.newer = async function () {
+    await edit(K3);
+    setVal(ta(), 'A'); J.down = true; await press(['edit']); setVal(ta(), 'A\nB'); await shut();
+    J.down = false; J.release(); await sleep(400);
+    await openCard(K3);
+    rec('P-newer', boxText() === 'A\nB' && toasts().indexOf('NOT SAVED: Could not save the note. Please try again. Your text is kept: open the row\'s note to save again.') >= 0, said() + ' ' + toasts());
+  };
+  // the row opened again while a save that fails is on its way, and other text left there: both come back
+  S.twodrafts = async function () {
+    await edit(K3); setVal(ta(), 'first'); J.down = true; await press(['edit']); await shut();
+    await edit(K3); setVal(ta(), 'second'); await shut();
+    J.down = false; J.release(); await sleep(400);
+    await openCard(K3);
+    rec('P-both', boxText() === 'first\nsecond', said());
+  };
+  // both saves lost, the second one's card closed over a file picked since: all of it is kept
+  S.twolost = async function () {
+    await edit(K3); setVal(ta(), 'first'); J.down = true; await press(['edit']); await shut();
+    await edit(K3); setVal(ta(), 'second'); J.release(); await sleep(400);
+    await press(['edit']); await pickFiles('n.pdf'); await shut();
+    J.down = false; J.release(); await sleep(400);
+    var w = toasts();
+    await openCard(K3);
+    rec('P-twice', boxText() === 'first\nsecond' && JSON.stringify(staged()) === '["n.pdf"]' && w.indexOf('Your text is back in the row\'s note, which is open: Save again.') >= 0 && w.indexOf('Your text is kept: open the row\'s note to save again.') >= 0, said() + ' ' + w);
+    await saveIf();
+    rec('P-twice-next', rootText(K3) === 'first\nsecond' && !ta() && setNames().join() === 'n.pdf x', JSON.stringify(rootText(K3)) + ' ' + setNames() + ' ' + said());
+  };
+  // the first save lost (its text back in the open box), the second one in with it, its card closed over a file picked since: the file is what is left
+  S.laterin = async function () {
+    await edit(K3); setVal(ta(), 'first'); J.down = true; await press(['edit']); await shut();
+    await edit(K3); setVal(ta(), 'second'); J.release(); await sleep(400); J.down = false;
+    await press(['edit']); await pickFiles('n.pdf'); await shut();
+    J.release(); await sleep(400);
+    await openCard(K3);
+    rec('P-older', boxText() === 'first\nsecond' && above() === 'firstsecond' && JSON.stringify(staged()) === '["n.pdf"]', said());
+    await saveIf();
+    rec('P-older-next', rootText(K3) === 'first\nsecond' && !ta() && setNames().join() === 'n.pdf x', JSON.stringify(rootText(K3)) + ' ' + setNames() + ' ' + said());
+  };
+  // ...and with a file of the second save refused
+  S.laterbad = async function () {
+    await edit(K3); setVal(ta(), 'first'); J.down = true; await press(['edit']); await shut();
+    await edit(K3); setVal(ta(), 'second'); J.release(); await sleep(400); J.down = false;
+    await pickFiles('big.pdf'); J.failFile = 'big.pdf'; await press(['add']); await pickFiles('n.pdf'); await shut();
+    J.release(); await sleep(400); J.failFile = null;
+    await openCard(K3);
+    rec('P-older-file', boxText() === 'first\nsecond' && above() === 'firstsecond' && JSON.stringify(staged()) === '["big.pdf","n.pdf"]', said());
+    await saveIf();
+    rec('P-older-file-next', rootText(K3) === 'first\nsecond' && !ta() && setNames().join() === 'big.pdf x,n.pdf x', JSON.stringify(rootText(K3)) + ' ' + setNames() + ' ' + said());
+  };
+  // a file taken out before the card closed does not come back with the text of a save that fails
+  S.outback = async function () {
+    await edit(K3); setVal(ta(), 'third'); await pickFiles('a.pdf', 'b.pdf'); J.down = true;
+    await press(['edit']); await unpick(0); await shut();
+    J.down = false; J.release(); await sleep(400);
+    await openCard(K3);
+    rec('P-out', boxText() === 'third' && JSON.stringify(staged()) === '["b.pdf"]', said());
+  };
+  // Save pressed twice, the card closed: the newer text is the draft, and theirs, written meanwhile, is not replaced unasked
+  S.nextlost = async function () {
+    await edit(K3);
+    setVal(ta(), 'One'); await press(['edit']);
+    setVal(ta(), 'One\nTwo'); await pickFiles('n.pdf'); await again(); await shut();
+    J.sneak = function () { J.notes[K3].forEach(function (n) { if (n.ID === '902') { n.NOTE_TEXT = 'pat changed it'; n.AUTHOR_NAME = 'Pat Doe'; n.CREATED_BY = 'pat'; } }); };
+    J.release(); await sleep(700);
+    rec('P-next', toasts().indexOf('NOT SAVED') < 0 && rootText(K3) === 'One', JSON.stringify(rootText(K3)) + ' ' + toasts());
+    await openCard(K3); await sleep(200);
+    rec('P-next-draft', boxText() === 'One\nTwo' && above() === 'One' && JSON.stringify(staged()) === '["n.pdf"]', said());
+    await saveIf();
+    rec('P-next-asks', rootText(K3) === 'pat changed it' && boxText() === 'One\nTwo' && /^Changed by Pat Doe /.test(status()), JSON.stringify(rootText(K3)) + ' ' + said());
+  };
+  // the row opened again with a save on its way, and another text put in the box there: it is kept, over the note as saved
+  S.reopened = async function () {
+    await edit(K3);
+    setVal(ta(), 'One'); await press(['edit']);
+    var n0 = J.posts.length;
+    setVal(ta(), 'One\nTwo'); await again(); await shut();
+    await edit(K3); setVal(ta(), 'Other'); await pickFiles('o.pdf');
+    J.release(); await sleep(800);
+    rec('V-reopened', J.posts.length === n0 && rootText(K3) === 'One' && boxText() === 'Other' && above() === 'One' && JSON.stringify(staged()) === '["o.pdf"]', sent(n0) + ' ' + said());
+    await saveIf();
+    rec('V-reopened-next', rootText(K3) === 'Other' && !ta() && setNames().join() === 'o.pdf x', JSON.stringify(rootText(K3)) + ' ' + setNames() + ' ' + status());
+  };
+  // ---- the report saved as a copy (journalSwitchReport), its notes its own ------------------------------------------------
+  async function toCopy() { J.copy = { id: 'jrcopy', notes: {}, counts: {} }; window.Penumbra.journalSwitchReport('jrcopy'); await sleep(300); }
+  function inCopy() { return ((J.copy && J.copy.notes[K3]) || []).map(function (n) { return n.ATTACH_NAME || n.NOTE_TEXT; }).join(); }
+  function to(n0) { return J.posts.slice(n0).map(function (x) { return x.report_id === 'jrcopy' ? 'copy' : (x.report_id ? 'report' : 'by id'); }).join(); }   // where each went
+  function where(n0) { return to(n0) + ' ' + sent(n0) + ' | the copy: ' + JSON.stringify(inCopy()) + ' the report: ' + JSON.stringify(rootText(K3)) + ' | ' + said(); }
+  S.copied = async function () {   // a save on its way, then refused
+    await edit(K3);
+    setVal(ta(), 'Mine'); await pickFiles('a.pdf');
+    J.sneak = function () { J.notes[K3].forEach(function (n) { if (n.ID === '902') { n.NOTE_TEXT = 'pat changed it'; n.AUTHOR_NAME = 'Pat Doe'; n.CREATED_BY = 'pat'; } }); };
+    await press(['edit']); await toCopy();
+    J.release(); await sleep(400);
+    var w = toasts(), n0 = J.posts.length;
+    await openCard(K3);
+    rec('Y-refused', w.indexOf('NOT SAVED: Someone changed this row\'s note since you opened it. Your text and the file are kept: open the row\'s note to save again.') >= 0
+        && boxText() === 'Mine' && above() === null && JSON.stringify(staged()) === '["a.pdf"]', said() + ' ' + w);
+    await saveIf(); await saveIf();
+    rec('Y-refused-next', to(n0) === 'copy,copy' && inCopy() === 'Mine,a.pdf' && rootText(K3) === 'pat changed it' && !ta(), where(n0));
+  };
+  S.copytyped = async function () {   // typed, not saved
+    await edit(K3);
+    setVal(ta(), BASE3 + '\ncall Tuesday'); await pickFiles('b.pdf');
+    await toCopy(); await openCard(K3);
+    rec('Y-typed', boxText() === BASE3 + '\ncall Tuesday' && above() === null && JSON.stringify(staged()) === '["b.pdf"]', said());
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('Y-typed-next', to(n0) === 'copy,copy' && inCopy() === BASE3 + '\ncall Tuesday,b.pdf' && rootText(K3) === BASE3 && !ta(), where(n0));
+  };
+  S.copykept = async function () {   // (2026-12-23, ntsweep) typed, and its card closed before the report was copied: the text comes along
+    await edit(K3);
+    setVal(ta(), BASE3 + '\ncall Friday'); await pickFiles('k.pdf'); await shut();
+    await toCopy(); await openCard(K3); if (!ta()) await edit(K3);
+    rec('Y-kept', boxText() === BASE3 + '\ncall Friday' && above() === null && JSON.stringify(staged()) === '["k.pdf"]', said());
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('Y-kept-next', to(n0) === 'copy,copy' && inCopy() === BASE3 + '\ncall Friday,k.pdf' && rootText(K3) === BASE3 && !ta(), where(n0));
+  };
+  S.copylands = async function () {   // a save on its way lands in the report it was pressed in, all of it; what was typed since is the copy's
+    await edit(K3);
+    setVal(ta(), 'One'); await pickFiles('c.pdf');
+    var n0 = J.posts.length;
+    await press(['edit']); setVal(ta(), 'One\nTwo'); await toCopy();
+    J.release(); await sleep(500);
+    rec('Y-lands', to(n0) === 'by id,report' && rootText(K3) === 'One' && J.notes[K3].some(function (n) { return n.ATTACH_NAME === 'c.pdf' && n.PARENT_ID === '902'; }) && inCopy() === '', where(n0));
+    n0 = J.posts.length;
+    await openCard(K3);
+    rec('Y-since', boxText() === 'One\nTwo' && above() === null && !staged().length, said());
+    await saveIf();
+    rec('Y-since-next', to(n0) === 'copy' && inCopy() === 'One\nTwo' && rootText(K3) === 'One' && !ta(), where(n0));
+  };
+  S.copycard = async function () {   // a box in a card of the card view stays open over it
+    var host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:400px;top:10px;width:500px;background:#fff;z-index:99999'; document.body.appendChild(host);
+    host.innerHTML = window.Penumbra.journalInlineNotes.html(K3, 'Notes');
+    function hta() { return host.querySelector('.pnb-sharednote-input'); }
+    function hsave() { clickEl(host.querySelector('.pnb-sharednote-save')); }
+    clickEl(host.querySelector('.pnb-sharednote-editbtn')); await sleep(80);
+    setVal(hta(), 'One'); J.hold = ['edit']; hsave(); await until(function () { return J.held.length > 0; }, 3000);
+    await toCopy();
+    setVal(hta(), 'One\nTwo'); key(hta(), 'Enter', { ctrlKey: true }); await sleep(30);
+    var n0 = J.posts.length, hst = host.querySelector('.pnb-sharednote-status').textContent;
+    rec('Y-card-word', hst === '' && host.querySelector('.pnb-sharednote-save').disabled, 'Save is greyed meanwhile: ' + JSON.stringify(hst));
+    J.release(); await sleep(600);
+    rec('Y-card-rest', J.posts.length === n0 && rootText(K3) === 'One' && val(hta()) === 'One\nTwo', JSON.stringify(val(hta())) + ' ' + where(n0));
+    if (hta()) { hsave(); await sleep(600); }
+    rec('Y-card', to(n0) === 'copy' && inCopy() === 'One\nTwo' && rootText(K3) === 'One' && !hta(), where(n0));
+  };
+  S.sameid = async function () {   // the same report under its other id (opened by its number, then saved): its note is still its note
+    await edit(K3); setVal(ta(), 'Mine');
+    window.Penumbra.journalSwitchReport('7'); await sleep(300);
+    await openCard(K3);
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('Y-sameid', sent(n0) === JSON.stringify([['edit', '902', 'Mine', BASE3]]) && rootText(K3) === 'Mine' && !ta(), sent(n0) + ' ' + said());
+  };
+  // ---- (2026-12-24, ntsweep) what comes back of a save that failed belongs to the report it was written in ------------------------------------
+  S.copyjoin = async function () {   // two texts of the first report's note, one of them on its way while the page became the copy
+    await edit(K3); setVal(ta(), 'first'); J.down = true; await press(['edit']); await shut();
+    await edit(K3); setVal(ta(), 'second'); await shut();
+    await toCopy(); J.down = false; J.release(); await sleep(400);
+    var n0 = J.posts.length;
+    await openCard(K3);
+    rec('Y-join', boxText() === 'first\nsecond', said());
+    await saveIf();
+    rec('Y-join-next', to(n0) === 'copy' && inCopy() === 'first\nsecond' && rootText(K3) === BASE3 && !ta(), where(n0));
+  };
+  S.copyopen = async function () {   // the row's box is open in the copy when it fails
+    await edit(K3); setVal(ta(), 'mine'); J.down = true; await press(['edit']);
+    await toCopy(); await openCard(K3); var b = boxText();
+    J.down = false; J.release(); await sleep(400);
+    rec('Y-open', b === '' && boxText() === 'mine' && status() === 'What was not saved is back in this box: Save again.', JSON.stringify(b) + ' then ' + said());
+    var n0 = J.posts.length;
+    await saveIf();
+    rec('Y-open-next', to(n0) === 'copy' && inCopy() === 'mine' && rootText(K3) === BASE3 && !ta(), where(n0));
+  };
+  S.idlands = async function () {   // the same report under its other id, a save on its way: what was typed since starts from the text that landed
+    await edit(K3); setVal(ta(), 'One'); await press(['edit']); setVal(ta(), 'One\nTwo');
+    window.Penumbra.journalSwitchReport('7'); await sleep(300);
+    J.release(); await sleep(500);
+    var n0 = J.posts.length;
+    await openCard(K3); if (!ta()) await edit(K3);
+    rec('Y-idlands', boxText() === 'One\nTwo' && above() === 'One', said());
+    await saveIf();
+    rec('Y-idlands-next', sent(n0) === JSON.stringify([['edit', '902', 'One\nTwo', 'One']]) && rootText(K3) === 'One\nTwo' && !ta(), sent(n0) + ' ' + said());
+  };
+  S.blankabove = async function () {   // the server keeps a text without the blank line above it: the next Save starts from what it kept
+    await edit(K3); setVal(ta(), '\nOne'); var n0 = J.posts.length;
+    await press(['edit']); setVal(ta(), '\nOne\nTwo'); await land(); await sleep(300);
+    rec('V-blank', rootText(K3) === 'One' && ta() && status() === 'The note is saved. What you added since is not: Save again.', JSON.stringify(rootText(K3)) + ' ' + said());
+    await saveIf();
+    rec('V-blank-next', sent(n0 + 1) === JSON.stringify([['edit', '902', 'One\nTwo', 'One']]) && rootText(K3) === 'One\nTwo' && !ta(), sent(n0) + ' ' + said());
+  };
+  S.mailword = async function () {   // a mention of somebody who cannot open the report
+    await edit(K3); setVal(ta(), 'ask @sam'); J.mr = [{ user: 'sam', name: 'Sam', authorized: false, emailed: false }];
+    await saveIf(); await sleep(200);
+    rec('M-noaccess', !ta() && word() === '1 of the mentioned people is not on the access list, so was not emailed and cannot open the report.', JSON.stringify(word()));
+    await edit(K3); setVal(ta(), 'ask @sam and @kit'); J.mr = [{ user: 'sam', name: 'Sam', authorized: false, emailed: false }, { user: 'kit', name: 'Kit', authorized: false, emailed: false }];
+    await saveIf(); await sleep(200);
+    rec('M-noaccess-two', !ta() && word() === '2 of the mentioned people are not on the access list, so were not emailed and cannot open the report.', JSON.stringify(word()));
+    J.mr = null;
+  };
+  S.panelreads = async function () {   // the Journal panel open beside it reads the notes again after a save
+    var lb = document.getElementById('journalLightbox'), P = window.PenumbraJournal, n = 0, made = !lb, was = lb ? lb.style.display : '';
+    if (made) { lb = document.createElement('div'); lb.id = 'journalLightbox'; lb.textContent = 'Journal'; document.body.appendChild(lb); }
+    window.PenumbraJournal = $.extend({}, P, { reload: function () { n++; } });
+    lb.style.display = 'none'; await edit(K3); setVal(ta(), 'One'); await saveIf(); await sleep(300); var shut0 = n;
+    lb.style.display = 'block'; await edit(K3); setVal(ta(), 'One\nTwo'); await saveIf(); await sleep(300);
+    rec('S-panel', shut0 === 0 && n === 1 && rootText(K3) === 'One\nTwo', 'closed: read ' + shut0 + ' times; open: ' + (n - shut0));
+    window.PenumbraJournal = P; if (made) lb.remove(); else lb.style.display = was;
+  };
+  // the card details window closed over the box (penumbra_cards.js closeDetails: the box folds, then the window hides)
+  S.hidden = async function () {
+    var I = window.Penumbra.journalInlineNotes, dl = document.createElement('div');
+    dl.style.cssText = 'position:fixed;left:400px;top:10px;width:500px;background:#fff;z-index:99999'; document.body.appendChild(dl);
+    function dta() { return dl.querySelector('.pnb-sharednote-input'); }
+    function det(t) {   // the window open on the row's card, its note being edited
+      dl.innerHTML = '<div class="pnb-cdet-notes">' + I.html(K3, 'Notes') + '</div>'; dl.style.display = '';
+      clickEl(dl.querySelector('.pnb-sharednote-editbtn')); setVal(dta(), t);
+    }
+    function hide() { [].slice.call(dl.querySelectorAll('.journal-rownote-inline.is-composing')).forEach(function (p) { I.close(p, false); }); dl.style.display = 'none'; }
+    async function send() { J.hold = ['edit']; clickEl(dl.querySelector('.pnb-sharednote-save')); await until(function () { return J.held.length > 0; }, 3000); await sleep(40); }
+    async function cancel() { if (ta()) clickEl(box().querySelector('.pnb-sharednote-cancel')); await shut(); }
+    det('mine');
+    J.sneak = function () { J.notes[K3].forEach(function (n) { if (n.ID === '902') { n.NOTE_TEXT = 'pat changed it'; n.AUTHOR_NAME = 'Pat Doe'; n.CREATED_BY = 'pat'; n.CREATED_AT = '2026-11-01 11:58:00'; } }); };
+    await send(); hide();
+    J.release(); await sleep(400);
+    rec('W-409', toasts().indexOf('NOT SAVED: Someone changed this row\'s note since you opened it. Your text is kept: open the row\'s note to save again.') >= 0, 'refused with the window closed: ' + toasts());
+    await openCard(K3); await until(function () { return above() === 'pat changed it'; }, 2000);
+    await saveIf();
+    rec('W-409-asks', rootText(K3) === 'pat changed it' && boxText() === 'mine' && /^Changed by Pat Doe /.test(status()), 'mine is back in the table\'s card, and theirs is not replaced unasked: ' + JSON.stringify(rootText(K3)) + ' ' + said());
+    await cancel();
+    det('One'); await send(); setVal(dta(), 'One\nTwo'); hide();
+    J.release(); await sleep(400);
+    await openCard(K3);
+    rec('W-rest', boxText() === 'One\nTwo' && above() === 'One', 'typed on, then the window closed: ' + said());
+    await cancel();
+    det('half a sentence'); hide();   // nothing sent
+    await openCard(K3);
+    rec('W-along', boxText() === 'half a sentence', 'the window closed with a text in it: it comes along to the table\'s card: ' + said());
+  };
+  // ---- the x on an older file whose note has replies (notes-6) ----------------------------------------------------------
+  S.thread = async function () {
+    window.__alerts = [];
+    await openCard(K7);
+    function delOf(name) { var fs = box().querySelectorAll('.pnb-sharednote-file'); for (var i = 0; i < fs.length; i++) if (fs[i].querySelector('.journal-attach-name').textContent.trim() === name) return fs[i].querySelector('.pnb-sharednote-filedel'); return null; }
+    async function x(name) { var b = delOf(name), c0 = window.__confirms.length; if (!b) return '(no ' + name + ')'; clickEl(b); await sleep(400); return window.__confirms[c0] || ''; }
+    rec('Z-shown', setNames().join() === 'scan.pdf x,later.pdf x' && above() === 'Shared text', setNames().join());
+    J.notes[K7].splice(3, 0, { ID: '953', REPORT_ID: 7, SCOPE: 'row', ROW_KEY: K7, NOTE_TEXT: 'Wait.', CREATED_BY: 'pat', AUTHOR_NAME: 'Pat Doe', CREATED_AT: '2026-10-02 11:00:00', PARENT_ID: '950' });   // since the page read it
+    var q = await x('scan.pdf');
+    rec('Z-ask', q.indexOf('The note with "scan.pdf" has 2 replies, whose text this card does not show (the Journal panel does).\n\nDelete this note and its 2 replies (all written by other people)? The whole thread is deleted. A copy of each note\'s text is kept in the audit log.') === 0, q);
+    rec('Z-ids', lastPost().action === 'delete' && lastPost().note_id === '950' && JSON.stringify(lastPost().reply_ids) === '["951","952"]', JSON.stringify(lastPost()));
+    rec('Z-new', J.notes[K7].length === 6 && window.__alerts.length === 1 && /^Someone replied to this note since you opened it, so nothing was deleted\./.test(window.__alerts[0]) && !delOf('scan.pdf').disabled, J.notes[K7].length + ' notes left; ' + window.__alerts.join(' | '));
+    q = await x('scan.pdf');
+    rec('Z-again', q.indexOf(' its 3 replies ') > 0 && J.notes[K7].map(function (n) { return n.ID; }).join() === '960,961' && setNames().join() === 'later.pdf x', q + ' ' + setNames());
+    q = await x('later.pdf');
+    rec('Z-plain', q.indexOf('Remove "later.pdf" from this row?') === 0 && !J.notes[K7].some(function (n) { return n.ID === '961'; }), 'a file with no replies: asked as before: ' + q);
+  };
   // ---- clearing ------------------------------------------------------------------------------------
   S.clear = async function () {
     await openCard(K3);
@@ -369,6 +949,9 @@
   // ===== (2026-12-23, fsweep) files in a row's note card and in the Shared note ==================================
   // Their own server: notes in V.notes by row key; V.rule(action, body) may hold an answer (gate: V.gate()), refuse it
   // ({ status, body }) or drop it ({ drop: true }: no answer, with saved: true the note is in all the same). V.log: what was sent.
+  function dayIn(sel) { var x = card().querySelector(sel), D = window.Penumbra.dayBox; return !x ? null : D ? D.get(x) : x.value; }   // (2026-12-24, daybox) the day a file's date box holds
+  // real keys, pressed by run.py (over CDP) where the focus is: a string is typed, ['Tab'] is one key
+  async function realKeys() { for (var i = 0; i < arguments.length; i++) { window.__KEYASK = arguments[i]; await until(function () { return !window.__KEYASK; }, 8000); } await sleep(60); }
   function fsServer() {
     var V = { notes: {}, nid: 8000, log: [], rule: null, types: [], also: null, blind: false, hidden: 0, notice: null };
     function each(f) { Object.keys(V.notes).forEach(function (k) { V.notes[k].forEach(function (n) { f(n, k); }); }); }
@@ -510,10 +1093,10 @@
     var sel = card().querySelector('.journal-doc-type'); sel.selectedIndex = 1; sel.dispatchEvent(new Event('change', { bubbles: true }));
     var dd = card().querySelector('.journal-doc-date'); dd.value = '2026-10-01'; dd.dispatchEvent(new Event('input', { bubbles: true }));
     await fsAgain(k); sel = card().querySelector('.journal-doc-type'); dd = card().querySelector('.journal-doc-date');
-    rec('FS-draft-doc', fsPill() === 'cert.pdf' && !!sel && sel.selectedIndex === 1 && dd.value === '2026-10-01' && card().querySelector('.journal-doc-exp').value === '2027-10-01', 'closed and opened again, not sent: ' + JSON.stringify([fsPill(), sel && sel.selectedIndex, dd && dd.value]));
+    rec('FS-draft-doc', fsPill() === 'cert.pdf' && !!sel && sel.selectedIndex === 1 && dayIn('.journal-doc-date') === '2026-10-01' && dayIn('.journal-doc-exp') === '2027-10-01', 'closed and opened again, not sent: ' + JSON.stringify([fsPill(), sel && sel.selectedIndex, dd && dd.value]));
     fsPost(); await sleep(60); await fsClose(); g.open(); await sleep(400); await openCard(k);
     sel = card().querySelector('.journal-doc-type'); dd = card().querySelector('.journal-doc-date'); var ex = card().querySelector('.journal-doc-exp');
-    rec('FS-fail-doc', fsPill() === 'cert.pdf' && !!sel && sel.options[sel.selectedIndex].getAttribute('data-name') === 'Certificate' && dd.value === '2026-10-01' && ex.value === '2027-10-01', 'the file with its type and dates: ' + JSON.stringify([fsPill(), sel && sel.selectedIndex, dd && dd.value, ex && ex.value]));
+    rec('FS-fail-doc', fsPill() === 'cert.pdf' && !!sel && sel.options[sel.selectedIndex].getAttribute('data-name') === 'Certificate' && dayIn('.journal-doc-date') === '2026-10-01' && dayIn('.journal-doc-exp') === '2027-10-01', 'the file with its type and dates: ' + JSON.stringify([fsPill(), sel && sel.selectedIndex, dd && dd.value, ex && ex.value]));
     await fsClose();
 
     // a reply comes back a reply
@@ -568,7 +1151,7 @@
     ex.value = ''; var sel = card().querySelector('.journal-doc-type'); sel.selectedIndex = 1; setVal(fsIn(), 'its text');
     V.rule = function () { return { status: 400, body: { code: 'doc_type', field: 'doc_type', message: 'The type is not on the list any more.', types: [{ name: 'Letter', group: '', months: null }] } }; };
     fsPost(); await sleep(250); sel = card().querySelector('.journal-doc-type');
-    rec('FS-type', fsStat() === 'The type is not on the list any more.' && /Letter/.test(sel.textContent) && document.activeElement === sel && fsText() === 'its text' && fsPill() === 'cert.pdf' && card().querySelector('.journal-doc-date').value === '2026-10-01',
+    rec('FS-type', fsStat() === 'The type is not on the list any more.' && /Letter/.test(sel.textContent) && document.activeElement === sel && fsText() === 'its text' && fsPill() === 'cert.pdf' && dayIn('.journal-doc-date') === '2026-10-01',
         'the types as they are now, the reader at the picker, all else kept: ' + JSON.stringify([fsStat(), sel.textContent, fsText(), fsPill()]));
     clickEl(card().querySelector('.journal-attach-clear')); V.rule = null; setVal(fsIn(), '');
 
@@ -665,12 +1248,32 @@
     s = [fsText(), behind('B by hand')]; V.rule = null; fsPost(); await sleep(400); await fsClose(); s.push(await next(true), V.on(k));
     rec('FS-edit-two-hand', s.join('/') === 'A by hand/true/B by hand/["A by hand|","B by hand|"]', JSON.stringify(s));
   };
+  // ---- (2026-12-24, daybox) a file's dates typed with real keys in the card: as on paper, and none of the page's own keys (/ finds, . opens) in the way ----
+  S.dbkeys = async function () {
+    var V = fsServer(), k = fsKey(3), s, box = function (c) { return card().querySelector('.journal-doc-' + c); }, on = function () { var a = document.activeElement; return a ? (a.getAttribute('aria-label') || a.className) : ''; };
+    V.types = [{ name: 'Certificate', group: '', months: 12 }]; await fsReload(); await openCard(k);
+    pick(fsFile(), [mkFile('cert.pdf')]); await sleep(60); box('type').selectedIndex = 1; box('type').dispatchEvent(new Event('change', { bubbles: true })); setVal(fsIn(), 'its text');
+    box('date').focus(); await realKeys('1/15/2027'); s = [box('date').value, on()]; await realKeys(['Tab']); s.push(box('date').value, dayIn('.journal-doc-date'), dayIn('.journal-doc-exp'), on());
+    rec('DB-keys', s.join('|') === '1/15/2027|pnb-day-in journal-doc-date|01/15/2027|2027-01-15|2028-01-15|Calendar for Dated', 'typed, then left with Tab: ' + JSON.stringify(s));
+    await realKeys(['Tab']); s = [on()]; await realKeys('1/15/29'); fsPost(); await sleep(150); var x = box('exp') || document.createElement('i'); s.push(V.sent('add').length, fsStat(), document.activeElement === x, x.getAttribute('aria-invalid'), fsText());
+    rec('DB-keys-short-year', s.join('|') === 'pnb-day-in journal-doc-exp|0|\u201cExpires\u201d: type the year in full, with four digits.|true|true|its text', 'typed over the day filled in; nothing sent: ' + JSON.stringify(s));
+    if (!box('exp')) return;
+    await realKeys('1/1/30'); rec('DB-keys-over', box('exp').value === '1/1/30', 'what is typed after the refusal takes the place of what stood there: ' + box('exp').value);
+    await fsAgain(k); s = [box('date').value, box('exp').value, box('exp').getAttribute('aria-invalid'), fsText()];
+    rec('DB-keys-draft', s.join('|') === '01/15/2027|1/1/30|true|its text', 'the card closed and opened again, not sent: as it was left: ' + JSON.stringify(s));
+    box('exp').select(); await realKeys('2/3/2029', ['Enter']); s = [V.sent('add').length, box('exp').value];
+    V.rule = function (a) { return a === 'add' ? { status: 400, body: { code: 'doc_type', field: 'expires_on', message: 'No such day.' } } : null; };
+    fsPost(); await sleep(400); s.push(fsStat()); V.rule = null; await realKeys('4/5/2029'); s.push(box('exp').value); var n = V.sent('add').length;
+    rec('DB-keys-field', s.join('|') === '0|2/3/2029|No such day.|4/5/2029', 'refused by the server, typed over: ' + JSON.stringify(s));
+    fsPost(); await sleep(400); var a = V.sent('add'), p = a[a.length - 1] || {};
+    rec('DB-keys-sent', a.length === n + 1 && p.doc_date === '2027-01-15' && p.expires_on === '2029-04-05' && p.doc_type === 'Certificate' && !fsPill(), 'as they were typed: ' + JSON.stringify([s, p.doc_date, p.expires_on, p.doc_type]));
+  };
   // ---- a file's type and dates while it is on its way; mention e-mails held back, after an edit ----
   S.fslock = async function () {
     var V = fsServer(), k = fsKey(3), g, s, off = function () { return Array.prototype.map.call(card().querySelectorAll('.journal-attach-selected .journal-docrow select, .journal-attach-selected .journal-docrow input'), function (x) { return x.disabled ? 1 : 0; }).join(''); };
     V.types = [{ name: 'Certificate', group: '', months: 12 }]; V.put(k, 'mine to edit'); await fsReload(); await openCard(k);
     pick(fsFile(), [mkFile('cert.pdf')]); await sleep(60); card().querySelector('.journal-doc-date').value = '2026-10-01';
-    g = V.gate(); V.rule = fsFail(g); fsPost(); await sleep(60); s = [off()]; g.open(); await sleep(400); s.push(off(), card().querySelector('.journal-doc-date').value);
+    g = V.gate(); V.rule = fsFail(g); fsPost(); await sleep(60); s = [off()]; g.open(); await sleep(400); s.push(off(), dayIn('.journal-doc-date'));
     rec('FS-lock', s.join() === '111,000,2026-10-01', 'as sent until the answer, given back when it was refused: ' + JSON.stringify(s));
     g = V.gate(); V.rule = fsHold(g); fsPost(); await sleep(60); pick(fsFile(), [mkFile('next.pdf')]); await sleep(60); s = [off()]; g.open(); await sleep(400); s.push(off(), fsPill());
     rec('FS-lock-next', s.join() === '000,000,next.pdf', 'those of a file picked meanwhile are free: ' + JSON.stringify(s));

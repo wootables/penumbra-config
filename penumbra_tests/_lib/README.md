@@ -67,6 +67,8 @@ open `parse\TAG.html` from a local server (`php -S`); `window.RESULT.bad` must b
 | Suite | Date | What moved | Proof |
 |-------|------|------------|-------|
 | recipalerts | 2026-11-29 | escapeHtml, penumbraSchedulerRecipientOk + penumbraLooksLikeEmail by name (alerts block, label still anchored) | live 19/0, control 1, 4be7f14 19/0, mutants 4/4 |
+| mobile | 2026-12-25 | the mutants' replace, and --control's question whether live has the pass (the anchors are CRLF, main.css is LF since e65935d) | live green, control 23, mutants 24/24, the same on a build with CRLF files |
+| wcagcss | 2026-12-25 | the mutants' replace (m11, m11ink) | live 161/0, mutants 7/7, the same on a build with CRLF files |
 
 ## pnbserve: the web server of a test page (2026-12-23)
 
@@ -161,6 +163,11 @@ finally: pnbserve.end(stage, srv, keep=keep)                         # browser, 
 if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID }
 ```
 
+  The folder must be there before this line runs, and the browser's profile must lie in it (`"--user-data-dir=$run\profile"`; a browser without a
+  profile of its own cannot be found). The script still deletes the folder at its own end: the guard is for every other end. It takes 0.5 to
+  1.4 seconds to start, so a script with many pages puts all their profiles below one folder (charts, dashsearch, presets).
+  It waits for the PowerShell process. In an open window that is the window: after Ctrl+C there, browser and folder go when the window closes.
+
 - The guard also helps a browser that nobody drives, one that writes its page with `--dump-dom` and closes by itself. Edge gives its page
   processes the lowest priority class. With the CPU full they never got their turn, and such a call comes back only when the last of them is
   gone. Five at a time took 59 to 135 seconds, with normal priority 12 to 19. Now and then the main process alone stays
@@ -180,16 +187,34 @@ if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\pe
 Every current file that starts Edge from Python (186 files), and the run.ps1 of auditortab, chgfoot, colwidths, flatfreeze, ownerview, sbkeys,
 searchbar, singlekeytips, switchmotion, tiphost and voptions. The old file is beside each new one as `*.bak-20261223-edgeend`.
 
+Since 2026-12-25 the other PowerShell suites too: all 65 scripts that start Edge, nearly all for a page with `--dump-dom` (in renderworker and
+vischarts a copy of the app's worker starts it), and the run.ps1 of dashhelplinks and helpanchor, which start such scripts. The old file is
+beside each new one as `*.bak-20261225-psguard`.
+
 - calcsweep\runpage.py, calcfix\cons\runp.py, cellsel\real_input.py and jrowfeat\shot.py serve a folder that is not theirs: they name their own as
   `mine`. buildlist gets the helper through noticemail\page.py, tgltest and caltestrun through calfilter, repopanel and reposplit through
   dzdialogs\cdp.py.
 - `cellsel\run.py` has a `--keep` now: real_input.py and firefox.py beside it use the stage that it leaves.
+- **No browser has its profile on the share any more.** 16 suites kept it in their own folder there (auditfixes, celltoggle, chartagg, chartdistinct,
+  chartinv, charts, combostack, filterstrip, fyreports, gblimit, groupmode, parity, pivot_trigger, pivotparity, pivotzero, promptchip). It is in
+  Temp now. The old `profile*` folders beside these suites were deleted on 2026-12-25 (141 folders, 5.5 GB). Two of them held 559
+  bookmarks each, it seems those of the person who ran the suites: Edge signs in with the Windows account by itself and can fetch them into a
+  profile that is used again and again. So: a new profile for each run.
+- **Other folder names in Temp,** because the helper takes only `pnb...`: cfagg, dashhelplinks, helpanchor, helpv2, hubtips, idcard, mapzoom,
+  renderworker, sqlfmt, tplparity, vischarts. renderworker and vischarts have a queue of their own in each run, so two runs no longer end each
+  other's browser. vischarts keeps only its module copies with TCPDF in `%TEMP%\penumbra_vischarts` (the `queue` in there is old). Its worker and its
+  PHP half end with the script, through a Windows job in run.ps1: left alone, the PHP half made the deleted folder again and gave the worker
+  its next page.
+- **helpv2's three harness scripts gave Edge no profile at all.** Edge then makes one in Temp (`HeadlessEdge` and a number) and leaves it there, at
+  every run, and nobody can tell whose browser it is. They have one of their own now.
+- **Harness scripts without `-Out`** (dashhelplinks, helpanchor, helpv2) write to a folder that goes when their PowerShell ends. `-Out <dir>` keeps it.
+  With `-Keep` (`-KeepArtifacts` in pivotparity and tplparity) there is no guard and the folder stays, as before.
 - **Left as they are:** cellsel\firefox.py (Firefox); groupcap\test_groupcap.py and railfade\test_railfade.py (they start Edge through PowerShell, in
-  C:\Temp); the other PowerShell suites, which ask Edge for one page with `--dump-dom` and clean up themselves (in a whole run `run_suites.py`
-  does it for them, see `wholebuild\README.md`); the backups and the kit folders of October 2026.
+  C:\Temp); renderworker\worker_under_test.ps1 (a copy of the app's worker); the backups and the kit folders of October 2026.
 - **What a hard stop still leaves:** a second folder without a browser, where a suite makes one for its PHP half (pasteimp, saveconf and some
   twenty others). And if only the outer program is ended while its helper goes on (chgfoot, csched, noticemail, voptions), the browser goes
-  when that helper is done, some minutes later.
+  when that helper is done, some minutes later. A PowerShell suite that is stopped in the second before its guard has started leaves the new
+  folder, still without a browser.
 
 ### Measured 2026-12-23
 
@@ -206,4 +231,7 @@ and no `pnb` folder of the suite.
 
 - The old suites on the same PC: 11 to 20 processes and the folder were still there after 30 seconds, 7 of 7 looked at. cmpfoot had 12 of its
   16 processes left after 43 seconds.
+- The PowerShell suites (2026-12-25, CPU 96 % busy with other work): ended by force while their browser was drawing a page, 93 times, every one of
+  the 67 scripts at least once. Browser and folder were gone after 1.2 seconds (median), 5.3 at most. Six of the old versions for
+  comparison: the folder stayed every time, the browser for 2 to 29 seconds.
 - palette leaves its pictures (`pnb_palette_shot*.png`) in Temp and hiddencols\bench.py its figures (`pnb_hc_bench_x.json`), both on purpose.

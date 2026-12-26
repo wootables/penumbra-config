@@ -16,10 +16,10 @@ if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
 EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'manage_journal.php', 'index.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php', 'index.php')
 M = [
     # Edit details: dates typed in part, what it opened on, a second Save
-    ('det-half', PJ, "        if (wrong) { status(esc(wrong.message), 'warn'); wrong.el.focus(); return; }\n        flDetDraft($f[0]);", "        flDetDraft($f[0]);", 'doc'),
+    ('det-half', PJ, "        if (wrong) { status(esc(wrong.message), 'warn'); flDay().enter(wrong.el); return; }\n        flDetDraft($f[0]);", "        flDetDraft($f[0]);", 'doc'),
     ('det-no-was', PJ, "st.fid ? { file_id: st.fid, was: st.was } : {}", "{}", 'doc'),
     ('det-was-now', PJ, "st.fid ? { file_id: st.fid, was: st.was } : {}", "st.fid ? { file_id: st.fid, was: flDetStart(r, flMeta(r.n)).was } : {}", 'doc'),
     ('det-409-dropped', PJ, "            if (open() && now && c === 'changed' && +j.file_id) {", "            if (false) {", 'doc'),
@@ -50,7 +50,7 @@ M = [
     ('keep-was-for-anyone', PJ, "        if (flCanKeep()) st.was.retain_until =", "        st.was.retain_until =", 'keep'),
     ('keep-was-9999', PJ, "st.was.retain_until = k === FL_FOREVER ? 'forever' : k;", "st.was.retain_until = k;", 'keep'),
     # New version
-    ('nv-half', PJ, "        if (wrong) { flNvErr($f[0], st, wrong.message); wrong.el.focus(); return; }\n", "", 'doc'),
+    ('nv-half', PJ, "        if (wrong) { flNvErr($f[0], st, wrong.message); flDay().enter(wrong.el); return; }\n", "", 'doc'),
     ('nv-half-pick', PJ, "            if (r && flHalf(form)) {", "            if (false) {", 'doc'),
     ('nv-refusal', PJ, "            var no = P.journalAttachRefusal ? P.journalAttachRefusal(f) : null;", "            var no = null;", 'doc'),
     ('nv-name', PJ, "        fd.append('file_name', file.name);   // (2026-12-23, fsweep) beside it: in the file's own header a double quote arrives as %22\n        st.busy", "        st.busy", 'doc'),
@@ -65,7 +65,7 @@ M = [
     ('draw-focus-moved', PJ, "            if (li === pin) before = false; else ul.insertBefore(li, before ? pin : null);", "            ul.insertBefore(li, null);", 'doc'),
     ('draw-round-not', PJ, "            if (k) flDrawRound(li, nw, k.forms);\n", "", 'doc'),
     ('draw-other-file-kept', PJ, " || (+r.n.ATTACH_FILE_ID || 0) !== (+li.getAttribute('data-file-id') || 0)) return out;", ") return out;", 'doc'),
-    ('draw-place-lost', PJ, "        if (!_flNext) flFocusBack(at);", "        ", 'doc'),
+    ('draw-place-lost', PJ, "        if (!flNextDue()) flFocusBack(at);", "        ", 'doc'),
     ('draw-half-unseen', PJ, "(f.contains(document.activeElement) || flHalf(f))) out.push(f);", "false) out.push(f);", 'doc'),
     # the document types' box
     ('set-no-was', PJ, "            if (wn && (wn !== nm || wg !== g)) types[types.length - 1].was = { name: wn, group: wg };\n", "", 'doc'),
@@ -110,7 +110,8 @@ M = [
     ('drop-first-form', PJ, "        var mine = nv.filter(function (x) { return !!at && x.closest('.jf-nvform').contains(at); })[0] || nv[0];", "        var mine = nv[0];", 'doc'),
     ('drop-busy', PJ, "filter(function () { return !this.disabled && ", "filter(function () { return ", 'doc'),
     # the note box
-    ('post-half', PJ, "        if (wrong) { status(esc(wrong.message), 'warn'); wrong.el.focus(); return; }\n        if (tooManyMentions(text))", "        if (tooManyMentions(text))", 'forms'),
+    ('post-half', PJ, "        if (wrong) { status(esc(wrong.message), 'warn'); flDay().enter(wrong.el); return; }\n        if (tooManyMentions(text))", "        if (tooManyMentions(text))", 'forms'),
+    ('composer-file-box', PJ, "        if (P.journalAttachAccept) $('#journalComposer .journal-attach-input').attr('accept', P.journalAttachAccept);", "        if (false) $('#x').attr('y', 1);", 'forms'),   # (2026-12-25, jfkinds)
     ('post-refusal', PJ, "        var no = (file && P.journalAttachRefusal) ? P.journalAttachRefusal(file) : '';", "        var no = '';", 'forms'),
     ('post-name', PJ, "            fd.append('file_name', file.name);   // (2026-12-23, fsweep) beside it: in the file's own header a double quote arrives as %22\n            if (P.journalDocAppend)", "            if (P.journalDocAppend)", 'forms'),
     ('post-types', PJ, "                if (here) flTypesNow(fj.types);\n", "", 'forms'),
@@ -130,17 +131,17 @@ M = [
     ('look-redirect', PJ, "then(r.type === 'opaqueredirect' || (r.headers", "then((r.headers", 'forms'),
     ('look-saved-kept', PJ, "                    if (how === 'saved') { landed(", "                    if (false) { landed(", 'forms'),
     ('signin-as-error', PJ, "            if (signedOut(xhr)) { outSaid(); return; }\n", "", 'forms'),
-    ('lost-other-report', PJ, "        if (lostSaid(_lostPost)) {", "        if (_lostPost) {", 'forms'),
-    ('lost-twice', PJ, "status(_lostPost.msg, _lostPost.kind); _lostPost = null; } else", "status(_lostPost.msg, _lostPost.kind); } else", 'forms'),
+    ('lost-other-report', PJ, "        var lost = lostSaid(_lostPost) ? _lostPost : null;", "        var lost = _lostPost;", 'forms'),
+    ('lost-twice', PJ, "status(lost.msg, lost.kind); _lostPost = null; } else", "status(lost.msg, lost.kind); } else", 'forms'),
     ('lost-cleared', PJ, "        if (here && $('#journalLightbox').is(':visible')) ifPanelGoes(tell); else tell();\n    }\n    // (2026-12-23, fsweep) What became", "        if (!here || !$('#journalLightbox').is(':visible')) tell();\n    }\n    // (2026-12-23, fsweep) What became", 'forms'),
     # a refused reply, an edit: told with the panel closed, looked for when no answer came
     ('reply-gone-unsaid', PJ, "        postStatus('The note you were replying to has been deleted,", "        status('The note you were replying to has been deleted,", 'forms'),
-    ('reply-privacy-unsaid', PJ, "        postStatus((nowPriv\n", "        status((nowPriv\n", 'forms'),
+    ('reply-privacy-unsaid', PJ, "        postStatus((replyTo !== r || !left ? ", "        status((replyTo !== r || !left ? ", 'forms'),
     ('edit-saved-unsaid', PJ, "            sayLate(msg, (unauth || offj || resp.mail_notice) ? 'warn' : 'success', rid);", "            status(msg, (unauth || offj || resp.mail_notice) ? 'warn' : 'success');", 'forms'),
-    ('edit-refused-unsaid', PJ, "            sayLate(open ? line + box('the box') : alone, kind, rid, alone);", "            status(open ? line + box('the box') : alone, kind);", 'forms'),
-    ('edit-refused-nameless', PJ, "            sayLate(open ? line + box('the box') : alone, kind, rid, alone);", "            sayLate(line + box('the box'), kind, rid, alone);", 'forms'),
-    ('edit-text-lost', PJ, "            if (out && open) { endEdit(true); holdPrivateFor(t.priv); }", "            if (out && open) { endEdit(false); }", 'forms'),
-    ('edit-private-lost', PJ, "            if (out && open) { endEdit(true); holdPrivateFor(t.priv); }", "            if (out && open) { endEdit(true); }", 'forms'),
+    ('edit-refused-unsaid', PJ, "            sayLate(open ? line + box('the box') + more : alone, kind, rid, alone);", "            status(open ? line + box('the box') + more : alone, kind);", 'forms'),
+    ('edit-refused-nameless', PJ, "            sayLate(open ? line + box('the box') + more : alone, kind, rid, alone);", "            sayLate(line + box('the box') + more, kind, rid, alone);", 'forms'),
+    ('edit-text-lost', PJ, "            } else if (out) { more = endEdit(true); holdPrivateFor(t.priv); }", "            } else if (out) { endEdit(false); }", 'forms'),
+    ('edit-private-lost', PJ, "            } else if (out) { more = endEdit(true); holdPrivateFor(t.priv); }", "            } else if (out) { more = endEdit(true); }", 'forms'),
     ('edit-text-claimed', PJ, "return (out && open) ? ' Your text is still in ' + where", "return out ? ' Your text is still in ' + where", 'forms'),
     ('edit-own-quarrel', PJ, "            if (xhr && xhr.status === 409 && holds((failJson(xhr) || {}).current, text)) {", "            if (false) {", 'forms'),
     ('edit-noanswer', PJ, "            if (!noAnswer(xhr, st)) { failed(", "            if (true) { failed(", 'forms'),
@@ -148,8 +149,8 @@ M = [
     ('edit-never-free', PJ, "            readAgain(rid, function (how, resp) {\n                settle();\n", "            readAgain(rid, function (how, resp) {\n", 'forms'),
     ('edit-look-saved', PJ, "                if (holds(n, text)) { landed({ status: 'success' }, true); return; }\n", "", 'forms'),
     ('edit-look-any', PJ, "                if (holds(n, text)) { landed(", "                if (n) { landed(", 'forms'),
-    ('edit-look-typed-lost', PJ, "            if (more) t.base = text; else endEdit(false);", "            endEdit(false);", 'forms'),
-    ('edit-look-old-base', PJ, "            if (more) t.base = text; else endEdit(false);", "            if (!more) endEdit(false);", 'forms'),
+    ('edit-look-typed-lost', PJ, "            if (more) t.base = t.start = text; else if (editTarget === t) endEdit(false);", "            if (editTarget === t) endEdit(false);", 'forms'),
+    ('edit-look-old-base', PJ, "            if (more) t.base = t.start = text; else if (editTarget === t) endEdit(false);", "            if (!more && editTarget === t) endEdit(false);", 'forms'),
     ('edit-look-theirs', PJ, "                else if (holds(n, t.base)) refused(", "                else if (n) refused(", 'forms'),
     ('edit-look-no-list', PJ, "                if (how === 'read') loadNotes(false);\n            });\n", "            });\n", 'forms'),
     ('edit-look-signin', PJ, "                if (how === 'out') { signIn(); return; }\n", "", 'forms'),
@@ -159,15 +160,15 @@ M = [
     ('bar-asked', PJ, "            if (bar) { status(esc(bar), 'warn'); return; }", "", 'forms'),
     # (the panel's own word for a public reply of a private thread: main.js's journalDeleteQuestion says it itself by now; it is for an open page of before)
     ('del-public-as-private', PJ, "!P.journalPrivate.isPrivate(self) && threadIsPrivate(noteRootOf(self))) {", "true) {", 'forms'),
-    ('del-late', PJ, "            sayLate(esc(resp.message || 'Note deleted.'), 'success', rid);", "            status(esc(resp.message || 'Note deleted.'), 'success');", 'forms'),
-    ('priv-late', PJ, "sayLate(said, 'success', rid);\n                loadNotes(false, function () { $b.prop", "sayLate(said, 'success', 'other');\n                loadNotes(false, function () { $b.prop", 'forms'),
+    ('del-late', PJ, "            sayLate(esc((resp.message || 'Note deleted.') + delBack), 'success', rid);", "            status(esc((resp.message || 'Note deleted.') + delBack), 'success');", 'forms'),
+    ('priv-late', PJ, "sayLate(said, 'success', rid);\n                // (2026-12-23, ntsweep) a reply or an edit open", "sayLate(said, 'success', 'other');\n                // (2026-12-23, ntsweep) a reply or an edit open", 'forms'),
     ('priv-late-failed', PJ, "sayLate('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not change who sees this note. Please try again.')), 'error', rid);", "status('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not change who sees this note. Please try again.')), 'error');", 'forms'),
     ('del-noanswer-no-list', PJ, "so the note may have been deleted: the list is read again.', 'warn', rid);\n                setTimeout(function () { loadNotes(false); if (rowish) rowNotesChanged(); }, 2000);\n", "so the note may have been deleted: the list is read again.', 'warn', rid);\n", 'forms'),
     ('priv-noanswer', PJ, "                if (noAnswer(xhr, st)) {   // (2026-12-23, fsweep) it may be changed all the same", "                if (false) {", 'forms'),
     ('priv-noanswer-no-list', PJ, "                    setTimeout(function () { loadNotes(false); if (rowish) rowNotesChanged(); }, 2000);\n", "", 'forms'),
     # the note box: its file's type and dates while it is sent; an answered note emptied; mention e-mails held back; "clear its text instead"
     ('box-doc-not-locked', PJ, "        var $docF = file ? $('#journalComposer .journal-docrow').find('select, input').prop('disabled', true) : $();", "        var $docF = $();", 'forms'),
-    ('box-doc-stays-locked', PJ, "$btn.prop('disabled', false).text('Post Note'); $docF.prop('disabled', false); };", "$btn.prop('disabled', false).text('Post Note'); };", 'forms'),
+    ('box-doc-stays-locked', PJ, ".text(editTarget ? 'Save' : 'Post Note'); $docF.prop('disabled', false); _postFile = null;", ".text(editTarget ? 'Save' : 'Post Note'); _postFile = null;", 'forms'),
     ('box-doc-no-focus', PJ, "                $docF.prop('disabled', false);   // before settle(): a box that is off takes no focus\n", "", 'forms'),
     ('clear-answered-refused', PJ, "        if (!text && !t.hasFile && !answered) {", "        if (!text && !t.hasFile) {", 'forms'),
     ('clear-any-row-note', PJ, "        var answered = t.scope === 'row' && notesCache.some(function (x) { return !!x && String(x.PARENT_ID || '') === t.id; });", "        var answered = t.scope === 'row';", 'forms'),

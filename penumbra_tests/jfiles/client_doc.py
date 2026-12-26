@@ -5,7 +5,7 @@
 #   py -3 client_doc.py [--app <app dir>] [--tests client_text_tests.js [--fsweep: only its FS- checks]] [--keep]      (no --app: live; reads js/penumbra_journal.js, js/main.js,
 #   js/jquery-3.7.1.min.js and manage_journal.php)
 import html, json, os, re, shutil, subprocess, sys, tempfile
-sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve; sys.path.append(os.path.dirname(os.path.abspath(__file__))); import days_lift   # ends the browser and deletes its folder (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # (fsweep) whatever it writes to
 except Exception: pass
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,7 +100,7 @@ function syncJournalTabsVisibility() { T.syncs++; }
             '<script>' + jq.replace('</script', '<\\/script') + '</script>'
             # journalSend reads one byte of a file before its request leaves: here at once, so that a check may look right after the click (the waiting: client_send_tests.js)
             '<script>(function () { var ab = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = function () { return this.size > 1 ? ab.call(this) : { then: function (f) { f(new ArrayBuffer(1)); } }; }; })();</script>'
-            '<script>\n' + ('window.FS_ONLY = true;\n' if '--fsweep' in sys.argv else '') + 'var VEC = ' + json.dumps(vec) + ';\n' + stubs + '\n' + helpers + '\n' + files_block + '\n'
+            '<script>\n' + ('window.FS_ONLY = true;\n' if '--fsweep' in sys.argv else '') + 'var VEC = ' + json.dumps(vec) + ';\n' + stubs + '\n' + helpers + '\n' + files_block + '\n' + days_lift.script(ST) + '\n'
             'window.Penumbra = window.Penumbra || {};\n(function () {\n'
             'var escapeHtml = esc, JOURNAL_ATTACH_ACCEPT = ".pdf,.txt,application/pdf", JOURNAL_ATTACH_MAX_BYTES = 25 * 1024 * 1024;\n'
             'function journalAttachAllowed(f) { return /\\.(pdf|txt)$/i.test(String(f && f.name || "")); }\n'

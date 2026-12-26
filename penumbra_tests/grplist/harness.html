@@ -198,6 +198,9 @@
     st.groupBy = /^n/.test(S) ? 'H_GROUP,H_GROUP2' : (S === 'many' ? 'V_NAME' : 'H_GROUP');
     // crumbclick: three levels, so the crumb has two names
     if (S === 'n3crumb' || S === 'n3hidden' || S === 'n3pdf' || S === 'n3mail') st.groupBy = 'H_GROUP,H_GROUP2,V_STATUS';
+    // bandrest (2026-12-25): the second level split at the new line inside H_NL (two words a row: a row under each)
+    // ... with a Distinct on that column: a copied row keeps the whole cell, so counting a row once loses no value of it
+    if (S === 'nmergesplit') { st.groupBy = 'H_GROUP,H_NL:dnl'; st.columnSummaries = { H_NL: 'count_unique' }; }
     st.groupAgg = { column: 'H_AMT', type: 'sum' };
     if (!/^(layoutonly|widestacked|fitstacked|wideresize|widecmp|nstick|nstack|trigger|npdf|n3pdf|pdf1|cmpsort|ncmpsort|cmpsortprep|cmpsortpivot|rgapply|nrgapply|rgprep|rgpivot|rgremove|rgremoff|rgremsearch|rgremguard|rpsearch|rplayout|rpcso|rpjournal|rppivot|rpcmpflat|rpmarksoff)$/.test(S)) st.groupLayout = 'list';   // nstack: probes only
     // rgsort (2026-10-23): rgpivot leaves a pivot through its exit button (the grouping Apply's pivot branch clicks

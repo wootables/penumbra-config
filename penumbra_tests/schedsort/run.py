@@ -202,7 +202,9 @@ def runner(files, twin='live', tag='x'):
                         capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
     if r1.returncode != 0 or not os.path.exists(mirror):
         return None, 'extract_mirror failed: ' + (r1.stdout + r1.stderr)[-300:]
-    if twin == 'live': shutil.copyfile(os.path.join(APP, 'penumbra_layout.php'), os.path.join(work, 'penumbra_layout.php'))
+    if twin == 'live':
+        shutil.copyfile(os.path.join(APP, 'penumbra_layout.php'), os.path.join(work, 'penumbra_layout.php'))
+        shutil.copyfile(os.path.join(APP, 'penumbra_api.php'), os.path.join(work, 'penumbra_api.php'))   # (2026-12-23, ntsweep)
     elif twin == 'empty': open(os.path.join(work, 'penumbra_layout.php'), 'w').close()
     out = os.path.join(work, 'sched.json')
     r2 = subprocess.run([PHP, '-n', '-d', 'memory_limit=1024M', '-d', 'extension_dir=' + EXT82, '-d', 'extension=mbstring',

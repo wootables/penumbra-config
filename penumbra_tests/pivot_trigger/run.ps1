@@ -230,7 +230,9 @@ if ($PerfMode) {
 [IO.File]::WriteAllText("$here\main_patched.js", $patched, (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host "[2/3] running harness in headless Edge ..."
-$udd = Join-Path $here 'edgeprofile'
+$udd = Join-Path $env:TEMP ('pnb_pivottrigger_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $dom = Join-Path $here 'dom.txt'
 if (Test-Path $dom) { Remove-Item $dom -Force }
 $url = 'file:///' + $here.Replace([char]92, [char]47) + '/harness.html'
@@ -242,6 +244,7 @@ if ($PerfMode) { $url += '?perf=1' } else { $edgeArgs += '--virtual-time-budget=
 $edgeArgs += @('--dump-dom', $url)
 Start-Process -FilePath $edge -Wait -NoNewWindow -RedirectStandardOutput $dom -ArgumentList $edgeArgs
 $d = [IO.File]::ReadAllText($dom)
+try { Remove-Item -LiteralPath $udd -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 $i = $d.IndexOf('<pre id="out">'); $j = $d.IndexOf('</pre>', $i)
 if ($i -lt 0) { throw "no <pre id=out> in dump (Edge produced $($d.Length) bytes)" }
 $txt = [System.Net.WebUtility]::HtmlDecode($d.Substring($i + 14, $j - $i - 14))

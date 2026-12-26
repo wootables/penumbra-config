@@ -95,6 +95,8 @@ function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, 'FROM PENUMBRA_REPORTS') !== false) return array(array('ID' => 7));
     throw new Exception('unexpected SQL: ' . substr(preg_replace('/\s+/', ' ', $sql), 0, 160));
 }
+// (2026-12-23, ntsweep) the toggles read streams its marks and values: the same rows, one at a time
+function queryViaOci8Each($sql, $binds, $cb) { foreach (queryViaOci8($sql, $binds) as $r) $cb($r); }
 $GLOBALS['PRIVCOL'] = true;
 function journalHasPrivateColumn() { return $GLOBALS['PRIVCOL']; }
 function journalHasParentColumn() { return true; }
@@ -138,7 +140,7 @@ function oci_error($x = null) { return array('message' => 'stub'); }
 function logPenumbraAudit($rid, $a, $b, $c, $m = null, $x = null) { $GLOBALS['AUDIT'][] = $a; }
 
 if (!defined('JOURNAL_OFF_SINCE_SCAN')) define('JOURNAL_OFF_SINCE_SCAN', 200);   // (the build defines it beside the function)
-foreach (array('journalSanitizeToggleKey', 'journalRowKeyIsFiledForm', 'journalFieldValueOf', 'journalFieldUndoKey', 'journalFieldUndoSig', 'journalFieldMergeSql', 'journalIsMissingColumnError', 'journalParkedSummary', 'journalOffSince') as $fn) fx_lift($mj, $fn);
+foreach (array('journalSanitizeToggleKey', 'journalRowKeyIsFiledForm', 'journalFieldValueOf', 'journalFieldUndoKey', 'journalFieldUndoSig', 'journalFieldMergeSql', 'journalIsMissingColumnError', 'journalParkedSummary', 'journalOffSince', 'journalRowMapJson') as $fn) fx_lift($mj, $fn);
 
 $run = function ($action, $user, $admin, $get, $body) use ($mj) {
     $code = fx_block(str_replace("\r\n", "\n", $mj), "if (\$action === '$action') {", false);

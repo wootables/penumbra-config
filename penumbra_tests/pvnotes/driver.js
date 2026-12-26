@@ -464,8 +464,8 @@
     await sleep(150);
     var rn = document.getElementById('journalRowNotesEnable');
     var lock = $('#journalRowCfgLock').text();
-    var notesBlk = document.querySelector('#journalRowCfgStep2 .journal-rowcfg-notes');
-    rec('K-off-panel', !!rn && !rn.disabled && /Toggle columns/.test(lock) && /step 1/i.test(lock) && $('#journalAddToggleBtn').prop('disabled')
+    var notesBlk = document.querySelector('#journalRowConfig .journal-rowcfg-notes');   // (2026-12-24, jopts) a part of its own
+    rec('K-off-panel', !!rn && !rn.disabled && /row key first/i.test(lock) && $('#journalAddToggleBtn').prop('disabled')
         && !!notesBlk && getComputedStyle(notesBlk).opacity === '1',
         'switch disabled ' + (rn && rn.disabled) + ', lock "' + lock + '", notes block opacity ' + (notesBlk && getComputedStyle(notesBlk).opacity));
     if (!rn) { fail(['K-off-on', 'K-off-counts', 'K-off-status', 'K-off-noflat', 'K-off-saved', 'K-off-off'], 'no switch'); return; }
@@ -475,7 +475,7 @@
     rec('K-off-on', rn.checked && btns().filter(drawn).length === 12, 'checked ' + rn.checked + ', icons drawn ' + btns().filter(drawn).length);
     rec('K-off-counts', cnt(findBtn(K.leaf)) === '2' && cnt(findBtn(K.grp)) === '1', 'leaf ' + brief(findBtn(K.leaf)) + ' | group ' + brief(findBtn(K.grp)));
     var st = ($('#journalToggleStatus').text() || '').replace(/\s+/g, ' ');
-    rec('K-off-status', /pivot/i.test(st) && /step 1/i.test(st), 'status "' + st + '"');
+    rec('K-off-status', /pivot/i.test(st) && /row key/i.test(st), 'status "' + st + '"');
     rec('K-off-noflat', !document.querySelector('#tableHeader th[data-column="__JOURNAL_NOTES"]'), 'flat Notes header ' + !!document.querySelector('#tableHeader th[data-column="__JOURNAL_NOTES"]'));
     var vo = {};
     try { vo = (JR.buildStateObject() || {}).viewOptions || {}; } catch (e) { vo = { err: String(e) }; }

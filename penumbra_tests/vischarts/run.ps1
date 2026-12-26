@@ -52,16 +52,25 @@ $php = "$phpDir\php.exe"
 # Everything under test runs LOCALLY: PHP's is_writable() refuses a UNC queue,
 # a UNC .ps1 is refused as unsigned, and Edge renders here.
 $work = Join-Path $env:LOCALAPPDATA 'Temp\penumbra_vischarts'
-$q = Join-Path $work 'queue'
+$vc = 'pnb_vischarts_' + [guid]::NewGuid().ToString('N').Substring(0, 8)      # the queue, with the browser's profile, and the worker: a folder of their own in each run
+$run = Join-Path $env:TEMP $vc
+$q = Join-Path $run 'queue'
 $mod = Join-Path $work 'mod'
 $results = New-Object System.Collections.Generic.List[object]
 function Assert([string]$name, [bool]$cond, [string]$detail = '') { $results.Add(@{ name = $name; pass = $cond; detail = $detail }) | Out-Null; if ($cond) { Write-Host "  PASS  $name" -ForegroundColor Green } else { Write-Host "  FAIL  $name" -ForegroundColor Red; if ($detail) { Write-Host "        $detail" -ForegroundColor DarkYellow } } }
 function Del([string]$p) { try { if (Test-Path -LiteralPath $p) { [IO.File]::Delete($p) } } catch {} }
-function KillQueueEdge { Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*penumbra_vischarts\queue*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
+function KillQueueEdge { Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$vc\queue*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
 function Wait-Until([scriptblock]$cond, [int]$ms) { $sw = [Diagnostics.Stopwatch]::StartNew(); while ($sw.ElapsedMilliseconds -lt $ms) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 150 }; return $false }
 
 Write-Host "[1/4] fixtures"
 foreach ($d in @($work, $q, $mod, (Join-Path $mod 'plugins'), (Join-Path $here 'out'))) { if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID      # what is left of its browsers goes with this script (_lib\README.md)
+# Stopped on the way, this script takes the worker and the PHP half with it (a Windows job that ends with this PowerShell): left alone, the PHP half makes
+# the run folder again and gives the worker its next page.
+if (-not ('PnbJob' -as [type])) { Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class PnbJob { [DllImport("kernel32.dll")] public static extern IntPtr CreateJobObject(IntPtr sec, string name); [DllImport("kernel32.dll")] public static extern bool SetInformationJobObject(IntPtr job, int cls, byte[] info, int len); [DllImport("kernel32.dll")] public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr proc); }' }
+$job = [PnbJob]::CreateJobObject([IntPtr]::Zero, $null); $lim = New-Object byte[] $(if ([IntPtr]::Size -eq 8) { 144 } else { 112 }); $lim[17] = 0x20      # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+$tied = [PnbJob]::SetInformationJobObject($job, 9, $lim, $lim.Length)
+function Tie($p) { if (-not ($tied -and [PnbJob]::AssignProcessToJobObject($job, $p.Handle))) { Write-Host "      (process $($p.Id) goes on if this script is stopped)" } }
 Get-ChildItem $q -File -ErrorAction SilentlyContinue | ForEach-Object { Del $_.FullName }
 if (Test-Path (Join-Path $q 'js')) { Remove-Item (Join-Path $q 'js') -Recurse -Force -ErrorAction SilentlyContinue }
 Get-ChildItem (Join-Path $here 'out') -File -ErrorAction SilentlyContinue | ForEach-Object { Del $_.FullName }
@@ -102,7 +111,7 @@ if (-not (Test-Path (Join-Path $mod 'plugins\lib\tcpdf\tcpdf.php'))) {
   Write-Host "      caching TCPDF beside the plugin copy (one time) ..."
   Copy-Item (Join-Path $app 'plugins\lib') (Join-Path $mod 'plugins\lib') -Recurse -Force
 }
-$wut = Join-Path $work 'worker_under_test.ps1'
+$wut = Join-Path $run 'worker_under_test.ps1'
 Copy-Item $Worker $wut -Force
 # The runner's email header builder, lifted by the parity extractor (top-level
 # function declarations, each guarded by function_exists so the test stubs win -
@@ -128,6 +137,7 @@ Write-Host "[2/4] worker up"
 $wOut = Join-Path $here 'worker.out'
 $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $wut, '-Queue', $q, '-MaxHours', '1', '-PollMs', '200', '-RenderTimeoutSec', '120', '-StaleMinutes', '5', '-StaleEveryMinutes', '0')
 $w1 = Start-Process -FilePath 'powershell.exe' -ArgumentList $a -PassThru -WindowStyle Hidden -RedirectStandardOutput $wOut -RedirectStandardError ($wOut + '.err')
+Tie $w1
 $hb = Join-Path $q 'worker.heartbeat'
 Assert 'worker: heartbeat appears within 10s' (Wait-Until { Test-Path $hb } 10000) ''
 
@@ -135,6 +145,7 @@ Write-Host "[3/4] php: units + a real render + the pdf"
 $phpOut = Join-Path $here 'php.out'
 $pa = @('-n', '-d', 'display_errors=stderr', '-d', 'memory_limit=1024M', '-d', 'error_reporting=32767', "$here\test_vischarts.php", $mod, $q, $app, (Join-Path $here 'out'))
 $pp = Start-Process -FilePath $php -ArgumentList $pa -PassThru -NoNewWindow -RedirectStandardOutput $phpOut -RedirectStandardError ($phpOut + '.err')
+Tie $pp
 $pp.WaitForExit(600000) | Out-Null; if (-not $pp.HasExited) { $pp.Kill() }
 $raw = Get-Content $phpOut -Raw -ErrorAction SilentlyContinue
 $line = ($raw -split "`n" | Where-Object { $_.StartsWith('RESULTS_JSON:') } | Select-Object -Last 1)
@@ -152,6 +163,7 @@ Start-Sleep -Milliseconds 500
 KillQueueEdge
 Del (Join-Path $q 'worker.lock')
 
+try { Remove-Item -LiteralPath $run -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 $fail = ($results | Where-Object { -not $_.pass } | Measure-Object).Count
 $lines = $results | ForEach-Object { if ($_.pass) { "  PASS  $($_.name)" } else { "  FAIL  $($_.name)`r`n        $($_.detail)" } }
 $lines += ("{0} assertions, {1} failed" -f $results.Count, $fail)

@@ -1228,6 +1228,31 @@
       window.Penumbra.naCols.set(null); await sleep(150); await frames(5);
       R.chk.back = heads().length === h0 && lined() && said().V_AMOUNT === s0.V_AMOUNT;
     },
+    // bandrest (2026-12-25): a branch above a split level (H_GROUP, then H_NL split at its new line: a row under each of its
+    // two words). Its tables hold a row once per word; its total row counts each row once, as its pill and its own summary do
+    // (bandonce), on the screen and in the card it gives the email. The build before it added every copy
+    nmergesplit: async function () {
+      var t0 = top()[1], p0 = t0.getAttribute('data-group-path'), name = bandOf(t0).name;   // (the first is the blank one)
+      itemOf(p0).querySelector('.pnb-gl-name').click(); await sleep(150); await frames(4);
+      var num = function (s) { var v = String(s == null ? '' : s).replace(/[^0-9.\-]/g, ''); return v === '' ? NaN : parseFloat(v); };
+      var near = function (a, b) { return Math.abs(a - b) < 0.011; };
+      var fx = window.__rowsFixture.filter(function (r) { return r.H_GROUP === name; });
+      var sum = function (c) { return Math.round(fx.reduce(function (a, r) { return a + num(r[c]); }, 0) * 100) / 100; };
+      var wantA = sum('H_AMT'), wantM = sum('V_AMOUNT');
+      var lv = leavesOf(t0), shown = lv.reduce(function (a, w) { return a + rowsOf(w).length; }, 0), b = bandOf(t0);
+      var heads = function () { return Array.prototype.filter.call(lv[0].querySelectorAll(':scope > .group-content > table > thead > tr:first-child > th'), function (th) { return getComputedStyle(th).display !== 'none'; }); };
+      var byHead = function (cells) { var h = heads(), o = {}; cells.forEach(function (s, i) { if (s && h[i]) { o[h[i].getAttribute('data-colname') || '#'] = s; } }); return o; };
+      var s0 = byHead(ptotalTexts(t0));
+      // the premise: the branch's tables list more rows than it holds, and its own band counts and sums it once
+      R.chk.splitRows = selected() === t0 && lv.length >= 2 && fx.length > 20 && shown > fx.length && num(b.count) === fx.length && near(num(b.agg), wantA);
+      R.chk.splitTotal = near(num(s0.H_AMT), wantA) && near(num(s0.V_AMOUNT), wantM);
+      // a Distinct on the split column itself: every value of it, as before (a copy holds the row's whole cell, not its piece)
+      var dist = Object.keys(fx.reduce(function (o, r) { o[String(r.H_NL).replace(/\s+/g, ' ').trim()] = 1; return o; }, {})).length;
+      R.chk.splitDistinct = dist > 5 && num(s0.H_NL) === dist;
+      var c0 = mailCards(HC.getExportData('html').content).filter(function (c) { return c.table; })[0], m0 = c0 && c0.feet.length === 1 ? byHead(c0.feet[0]) : {};
+      R.chk.splitMail = !!c0 && near(num(m0.H_AMT), wantA) && near(num(m0.V_AMOUNT), wantM);
+      R.info = { name: name, rows: fx.length, shown: shown, leaves: lv.length, band: b, want: { H_AMT: wantA, V_AMOUNT: wantM, H_NL: dist }, total: s0, mail: m0 };
+    },
     // glpath (2026-10-14): every card is titled with the groups it sits in, as the List crumb and the PDF
     // titles are - a nested group selected in List (its own card), the header-only cards, and all of Stacked
     npath: async function () {

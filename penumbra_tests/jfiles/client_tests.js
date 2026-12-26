@@ -113,24 +113,26 @@ function names() { return $('#jfLiveList .jf-file .journal-attach-chip').map(fun
 function setFilter(v) { $('#jfFilter').val(v).trigger('input'); return wait(200); }
 function item(id) { return $('#jfLiveList .jf-file[data-note-id="' + id + '"]'); }
 function zipText() { return $('#jfZipLine .jf-zip-text').text(); }
+function zipBtn() { return $('#jfZipBtn').text() + ' | ' + ($('#jfZipBtn').attr('title') || ''); }   // (2026-12-24, frows) its label, and in its tip how many files, how big, how many zips
+function view(v) { $('#jfView-' + v).trigger('click'); }
 
 function runFiles() {
     notesCache = baseNotes();
     installedState = true;
     _filesInfo = info();
     return shaAll(notesCache).then(function () {
-        wireFilesTab(); wireFilesLive();
+        wireFilesMenu(); wireFilesTab(); wireFilesLive();
         paint();
         // ---- A: the list
         ok('A-rows', flRows().length === 6, flRows().length);
         var r3 = flRows().filter(function (r) { return r.id === '3'; })[0];
         ok('A-reply-where', r3 && r3.reply && /Row: k1/.test($('<div>').html(r3.where).text()), r3 && r3.where);
-        ok('A-reply-meta', /In a reply by Lee Park/.test(item(3).find('.jf-meta').text()), item(3).find('.jf-meta').text());
-        ok('A-you', /Added by you/.test(item(1).find('.jf-meta').text()), item(1).find('.jf-meta').text());
-        ok('A-priv', item(5).find('.jf-meta .lock').length === 1 && /In a private thread/.test(item(5).find('.jf-meta').text()), item(5).find('.jf-meta').html());
-        ok('A-count', $('#jfLiveCount').text() === '6 files · 12 KB', $('#jfLiveCount').text());
+        ok('A-reply-meta', item(3).find('.jf-facts').text() === 'Lee Park · 2026-12-19 · reply on Row: k1' && item(3).find('.jf-by').attr('title') === 'Added in a reply by Lee Park, 2026-12-19 10:00:03', item(3).find('.jf-meta').text() + ' / ' + item(3).find('.jf-by').attr('title'));
+        ok('A-you', item(1).find('.jf-facts').text() === 'You · 2026-12-19' && item(1).find('.jf-by').attr('title') === 'Added by you, 2026-12-19 10:00:01', item(1).find('.jf-meta').text() + ' / ' + item(1).find('.jf-by').attr('title'));
+        ok('A-priv', item(5).find('.jf-chipline .jf-priv .lock').length === 1 && item(5).find('.jf-priv').text() === 'Private' && /^In a private thread/.test(item(5).find('.jf-priv').attr('title')) && $('#jfLiveList .jf-priv').length === 1, item(5).find('.jf-chipline').html());
+        ok('A-count', $('#jfLiveCount').text() === '12 KB in all' && $('#jfView-live .jf-view-n').text() === '6', $('#jfView-live').text() + ' / ' + $('#jfLiveCount').text());
         ok('A-tab', filesTabWanted() === true);
-        ok('A-snip', item(6).find('.jf-snip').text() === 'quarterly numbers', item(6).find('.jf-snip').text());
+        ok('A-snip', item(6).find('.jf-snip').text() === '“quarterly numbers”' && item(6).find('.jf-snip').attr('title') === 'quarterly numbers', item(6).find('.jf-snip').text());
         ok('A-where-chip', item(2).find('.jf-where .journal-rowref').length === 1 && item(1).find('.jf-where').length === 0);
         // ---- B: sorting
         ok('B-new', names().join('|') === 'gamma.png|Beta.csv|secret.txt|file2.txt|file10.txt|alpha report.pdf', names().join('|'));
@@ -143,14 +145,14 @@ function runFiles() {
         $('#jfSort').val('type').trigger('change');
         ok('B-type', names().join('|') === 'alpha report.pdf|gamma.png|Beta.csv|file2.txt|file10.txt|secret.txt', names().join('|'));
         $('#jfSort').val('new').trigger('change');
-        ok('U-all', $('#jfZipBtn').text() === 'Download all 6 (.zip)' && !$('#jfZipBtn').prop('disabled'), $('#jfZipBtn').text());
+        ok('U-all', zipBtn() === 'Download all | All 6 files, 12 KB, as one .zip' && !$('#jfZipBtn').prop('disabled'), zipBtn());
         ok('U-sum-none', $('#jfSelSum').text() === '' && $('.jf-sel-clear').prop('hidden') === true && $('#jfPartsNote').prop('hidden') === true, $('#jfSelSum').text());
-        ok('U-sel-on-head-row', $('#jfSelSum').closest('.jf-livehead').length === 1 && $('#jfLiveList').prevAll('.jf-selline').length === 0);
+        ok('U-sel-on-head-row', $('#jfSelSum').closest('.jf-top').length === 1 && $('#jfLiveList').prevAll('.jf-selline').length === 0 && $('#jfFound').text() === '');   // (frows) in the total's place, beside the tabs
         // ---- C: the filter
         return setFilter('file');
     }).then(function () {
         ok('C-name', names().join('|') === 'file2.txt|file10.txt', names().join('|'));
-        ok('C-label', $('#jfZipBtn').text() === 'Download the 2 shown (.zip)', $('#jfZipBtn').text());
+        ok('C-label', zipBtn() === 'Download these 2 | 2 files, 2.1 KB, as one .zip' && $('#jfFound').text() === '2 of 6', zipBtn() + ' / ' + $('#jfFound').text());
         ok('C-say', $('#jfAnnounce').text() === '2 files match.', $('#jfAnnounce').text());
         return setFilter('k1');
     }).then(function () {
@@ -161,21 +163,21 @@ function runFiles() {
         return setFilter('QUARTERLY');
     }).then(function () {
         ok('C-text-case', names().join('|') === 'Beta.csv', names().join('|'));
-        ok('C-one-shown', $('#jfZipBtn').text() === 'Download the one shown (.zip)', $('#jfZipBtn').text());
+        ok('C-one-shown', zipBtn() === 'Download | One file, 4.9 KB, as one .zip' && $('#jfFound').text() === '1 of 6', zipBtn() + ' / ' + $('#jfFound').text());
         return setFilter('zzz');
     }).then(function () {
-        ok('C-none', $('#jfLiveList .jf-empty').text() === 'No files match “zzz”.' && $('#jfZipBtn').prop('disabled'), $('#jfLiveList').text() + ' / ' + $('#jfZipBtn').text());
+        ok('C-none', $('#jfLiveList .jf-empty').text() === 'No files match “zzz”.' && $('#jfZipBtn').prop('disabled') && zipBtn() === 'Download | ' && $('#jfFound').text() === '0 of 6', $('#jfLiveList').text() + ' / ' + zipBtn());
         return setFilter('');
     }).then(function () {
-        ok('C-cleared', names().length === 6 && $('#jfAnnounce').text() === '', $('#jfAnnounce').text());
+        ok('C-cleared', names().length === 6 && $('#jfAnnounce').text() === '' && $('#jfFound').text() === '', $('#jfAnnounce').text());
         // ---- D: picking
         item(1).find('.jf-pick').prop('checked', true).trigger('change');
         ok('D-pick', _fl.sel['1'] === true && item(1).hasClass('is-picked'), JSON.stringify(_fl.sel));
-        ok('D-label', $('#jfZipBtn').text() === 'Download 1 selected (.zip)', $('#jfZipBtn').text());
-        ok('D-sum', $('#jfSelSum').text() === '1 selected · 2.9 KB' && $('.jf-sel-clear').prop('hidden') === false, $('#jfSelSum').text());
+        ok('D-label', zipBtn() === 'Download 1 selected | One file, 2.9 KB, as one .zip', zipBtn());
+        ok('D-sum', $('#jfSelSum').text() === '1 selected · 2.9 KB' && $('.jf-sel-clear').prop('hidden') === false && $('#jfLiveCount').prop('hidden') === true, $('#jfSelSum').text());
         return setFilter('file');
     }).then(function () {
-        ok('D-sel-beats-filter', $('#jfZipBtn').text() === 'Download 1 selected (.zip)', $('#jfZipBtn').text());
+        ok('D-sel-beats-filter', $('#jfZipBtn').text() === 'Download 1 selected', $('#jfZipBtn').text());
         $('#jfPickAll').prop('checked', true).trigger('change');
         ok('D-pickall-shown', Object.keys(_fl.sel).sort().join(',') === '1,2,3' && $('#jfPickAll').prop('checked'), Object.keys(_fl.sel).join(','));
         item(3).find('.jf-pick').prop('checked', false).trigger('change');
@@ -184,21 +186,22 @@ function runFiles() {
     }).then(function () {
         ok('D-kept-across-filter', item(1).hasClass('is-picked') && item(2).find('.jf-pick').prop('checked') && !item(3).find('.jf-pick').prop('checked'));
         $('.jf-sel-clear').trigger('click');
-        ok('D-clear', Object.keys(_fl.sel).length === 0 && $('#jfLiveList .is-picked').length === 0 && document.activeElement === $('#jfZipBtn')[0]);
+        ok('D-clear', Object.keys(_fl.sel).length === 0 && $('#jfLiveList .is-picked').length === 0 && document.activeElement === $('#jfZipBtn')[0] && $('#jfLiveCount').prop('hidden') === false);
         item(2).find('.jf-pick').prop('checked', true).trigger('change');
         notesCache = notesCache.filter(function (n) { return n.ID !== '2' && n.ID !== '3'; });   // its note deleted elsewhere
         paint();
-        ok('D-prune', !_fl.sel['2'] && $('#jfZipBtn').text() === 'Download all 4 (.zip)', JSON.stringify(_fl.sel) + ' ' + $('#jfZipBtn').text());
+        ok('D-prune', !_fl.sel['2'] && zipBtn() === 'Download all | All 4 files, 10 KB, as one .zip', JSON.stringify(_fl.sel) + ' ' + zipBtn());
         notesCache = baseNotes();
         return shaAll(notesCache);
     }).then(function () {
         paint();
         // ---- E: holds on the list (administrators)
-        ok('E-held', /On hold since 2026-12-19 11:00:00, by you: audit/.test(item(7).find('.jf-hold-line').text()) && item(7).find('.jf-file-release').length === 1 && item(7).find('.jf-file-hold').length === 0, item(7).find('.jf-hold-line').text());
+        ok('E-held', item(7).find('.jf-hold-line').text() === 'held by you since 2026-12-19: audit' && item(7).find('.jf-held-tag').text() === 'On hold' && item(7).find('.jf-held-tag').attr('title') === 'On hold since 2026-12-19 11:00:00, by you: audit'
+            && item(7).find('.jf-file-release').length === 1 && item(7).find('.jf-file-hold').length === 0, item(7).find('.jf-hold-line').text() + ' / ' + item(7).find('.jf-held-tag').attr('title'));
         ok('E-hold-btn', item(1).find('.jf-file-hold').length === 1 && item(1).hasClass('is-held') === false);
         _filesInfo.held['106'] = 'r';
         paint();
-        ok('E-report-hold', /by the report's hold/.test(item(6).find('.jf-hold-line').text()) && item(6).find('.jf-file-release, .jf-file-hold').length === 0, item(6).find('.jf-hold-line').text());
+        ok('E-report-hold', item(6).find('.jf-held-tag').attr('title') === 'By the report\'s hold' && !item(6).find('.jf-hold-line').length && item(6).find('.jf-file-release, .jf-file-hold').length === 0, item(6).find('.jf-chipline').html());
         var keep = _filesInfo.hold;
         _filesInfo.hold = null;   // not an administrator
         paint();
@@ -220,13 +223,13 @@ function runFiles() {
         ok('F-saved', done && T.saves[0].name === 'rpt1 files.zip' && T.saves[0].size === zipFor([6, 1]).length, JSON.stringify(T.saves));
         ok('F-body', b.action === 'files_zip' && b.report_id === 'rpt1' && JSON.stringify(b.note_ids) === '[6,1]' && !('part' in b), JSON.stringify(b));
         ok('F-said', $('#jfZipLine').attr('data-kind') === 'success' && /Saved “rpt1 files.zip”: 2 files, 7.8 KB, every one matching its SHA-256 checksum\./.test(zipText()), zipText());
-        ok('F-again', $('#jfZipBtn').text() === 'Download 2 selected (.zip)' && !$('#jfZipBtn').prop('disabled') && _fl.plan === null, $('#jfZipBtn').text());
+        ok('F-again', $('#jfZipBtn').text() === 'Download 2 selected' && !$('#jfZipBtn').prop('disabled') && _fl.plan === null, $('#jfZipBtn').text());
         ok('F-say', /Saved/.test($('#jfAnnounce').text()));
         // ---- G: parts
         $('.jf-sel-clear').trigger('click');
         _filesInfo.zip.max_files = 2;
         paint();
-        ok('G-label', $('#jfZipBtn').text() === 'Download all 6 in 3 zips', $('#jfZipBtn').text());
+        ok('G-label', zipBtn() === 'Download all | All 6 files, 12 KB, as 3 zips, one after the other', zipBtn());
         ok('G-sum', $('#jfPartsNote').text() === 'A zip takes at most 100.0 MB or 2 files: more come as several zips, each downloaded with its own click.' && !$('#jfPartsNote').prop('hidden') && $('#jfSelSum').text() === '', $('#jfPartsNote').text());
         T.fetches = []; T.saves = [];
         $('#jfZipBtn').trigger('click');
@@ -244,17 +247,17 @@ function runFiles() {
     }).then(function () {
         ok('G-part3', T.fetches[2].part === '3/3' && JSON.stringify(T.fetches[2].note_ids) === '[2,1]', JSON.stringify(T.fetches[2]));
         ok('G-all-said', /All 3 parts are saved\./.test(zipText()) && $('#jfZipLine .jf-zip-drop').length === 0, zipText());
-        ok('G-done', _fl.plan === null && $('#jfZipBtn').text() === 'Download all 6 in 3 zips', $('#jfZipBtn').text());
+        ok('G-done', _fl.plan === null && $('#jfZipBtn').text() === 'Download all', $('#jfZipBtn').text());
         $('#jfZipBtn').trigger('click');
         return until(function () { return T.saves.length === 4 && !_fl.busy; });
     }).then(function () {
         $('#jfZipLine .jf-zip-drop').trigger('click');
-        ok('G-start-over', _fl.plan === null && $('#jfZipLine').prop('hidden') && $('#jfZipBtn').text() === 'Download all 6 in 3 zips' && document.activeElement === $('#jfZipBtn')[0], $('#jfZipBtn').text());
+        ok('G-start-over', _fl.plan === null && $('#jfZipLine').prop('hidden') && $('#jfZipBtn').text() === 'Download all' && document.activeElement === $('#jfZipBtn')[0], $('#jfZipBtn').text());
         $('#jfZipBtn').trigger('click');
         return until(function () { return T.saves.length === 5 && !_fl.busy; });
     }).then(function () {
         item(1).find('.jf-pick').prop('checked', true).trigger('change');
-        ok('G-pick-drops-plan', _fl.plan === null && $('#jfZipBtn').text() === 'Download 1 selected (.zip)' && $('#jfPartsNote').prop('hidden') === false, $('#jfZipBtn').text());   // stays put
+        ok('G-pick-drops-plan', _fl.plan === null && $('#jfZipBtn').text() === 'Download 1 selected' && $('#jfPartsNote').prop('hidden') === false, $('#jfZipBtn').text());   // stays put
         $('.jf-sel-clear').trigger('click');
         _filesInfo.zip.max_files = 500;
         paint();
@@ -281,7 +284,7 @@ function runFiles() {
         return until(function () { return !_fl.busy; });
     }).then(function () {
         ok('H-cancelled', $('#jfZipLine').attr('data-kind') === 'warn' && zipText() === 'Download cancelled: nothing was saved.' && T.saves.length === 0, zipText());
-        ok('H-again', !$('#jfZipBtn').prop('disabled') && $('#jfZipBtn').text() === 'Download all 6 (.zip)', $('#jfZipBtn').text());
+        ok('H-again', !$('#jfZipBtn').prop('disabled') && $('#jfZipBtn').text() === 'Download all', $('#jfZipBtn').text());
         ok('O-focus-back', document.activeElement === $('#jfZipBtn')[0], document.activeElement && (document.activeElement.id || document.activeElement.tagName));
         // ---- I: refusals
         T.reply = function () { return Promise.resolve(new Response(JSON.stringify({ status: 'error', code: 'changed', message: 'One of the files is no longer on a note you can see.' }), { status: 409, headers: { 'Content-Type': 'application/json' } })); };
@@ -357,7 +360,7 @@ function runReset() {
         go();
         return until(function () { return T.saves.length === 1 && !was.busy; }).then(function (saved) {
             ok('N-saved', saved, JSON.stringify(T.saves));
-            ok('N-quiet', $('#jfZipLine').prop('hidden') === true && !_fl.busy && $('#jfZipBtn').text() === 'Download all 6 (.zip)', $('#jfZipLine').text() + ' / ' + $('#jfZipBtn').text());
+            ok('N-quiet', $('#jfZipLine').prop('hidden') === true && !_fl.busy && $('#jfZipBtn').text() === 'Download all', $('#jfZipLine').text() + ' / ' + $('#jfZipBtn').text());
             ok('N-old-state', was.plan === null && was.busy === null);
         });
     }).then(runHistory);
@@ -399,13 +402,13 @@ function runHistory() {
         // ---- Q: Show note
         $('#journalNotesList').html('<div class="journal-note journal-note-hidden" data-note-id="3"><a class="journal-attach-chip" href="#">file2.txt</a></div><div class="journal-note" data-note-id="1"></div>');
         T.tabs = []; T.filters = [];
-        item(3).find('.jf-show-note').trigger('click');
+        item(3).find('.jf-actions > .jf-show-note').trigger('click');
         var c = $('#journalNotesList .journal-note[data-note-id="3"]');
         ok('Q-show', T.tabs[0] === 'notes' && T.filters[0] === '' && c.hasClass('jf-flash') && !c.hasClass('journal-note-hidden') && document.activeElement === c.find('.journal-attach-chip')[0], JSON.stringify(T));
         return wait(2100).then(function () {
             ok('Q-flash-ends', !c.hasClass('jf-flash'));
             T.statuses = [];
-            item(6).find('.jf-show-note').trigger('click');
+            item(6).find('.jf-menu .jf-show-note').trigger('click');   // (frows) the menu's own, for a phone
             ok('Q-gone', T.statuses.length === 1 && T.statuses[0][0] === 'warn' && /not in the list/.test(T.statuses[0][1]), JSON.stringify(T.statuses));
         });
     }).then(runPagesAndTab);
@@ -418,22 +421,22 @@ function runPagesAndTab() {
     _fl = flFresh();
     paint();
     ok('R-first', $('#jfLiveList .jf-file').length === 100 && /Show 50 more/.test($('#jfLiveMore').text()) && /100 of 150 shown/.test($('#jfLiveMore').text()), $('#jfLiveMore').text());
-    ok('R-all-label', $('#jfZipBtn').text() === 'Download all 150 (.zip)', $('#jfZipBtn').text());
+    ok('R-all-label', zipBtn() === 'Download all | All 150 files, 1.5 KB, as one .zip', zipBtn());
     $('#jfLiveMore .jf-show-more').trigger('click');
     ok('R-more', $('#jfLiveList .jf-file').length === 150 && $('#jfLiveMore').html() === '', $('#jfLiveMore').text());
     $('#jfPickAll').prop('checked', true).trigger('change');
-    ok('R-pickall-all', Object.keys(_fl.sel).length === 150 && $('#jfZipBtn').text() === 'Download 150 selected (.zip)', $('#jfZipBtn').text());
+    ok('R-pickall-all', Object.keys(_fl.sel).length === 150 && $('#jfZipBtn').text() === 'Download 150 selected', $('#jfZipBtn').text());
     // ---- S: none, one
     notesCache = [note(1), note(2)];
     _fl = flFresh();
     _filesInfo = info({ hold: null, held: {} });
     _filesInfo.hold = null;
     paint();
-    ok('S-none', $('#jfLiveList .jf-empty').text() === 'No files on the notes you can see.' && $('#jfFilter').closest('.jf-toolbar').css('display') === 'none' && $('#jfLiveCount').text() === '', $('#jfLiveList').text());
+    ok('S-none', $('#jfLiveList .jf-empty').text() === 'No files on the notes you can see.' && $('#jfFilter').closest('.jf-toolbar').css('display') === 'none' && $('#jfLiveCount').text() === '' && $('#jfView-live .jf-view-n').text() === '', $('#jfLiveList').text());
     ok('S-tab-not-wanted', filesTabWanted() === false);
     notesCache = [withFile(note(9), 'only.txt', 10, 'text/plain', 9)];
     paint();
-    ok('S-one', $('#jfZipBtn').text() === 'Download (.zip)' && !$('#jfZipBtn').prop('disabled') && $('#jfLiveCount').text() === '1 file · 10 B', $('#jfZipBtn').text() + ' / ' + $('#jfLiveCount').text());
+    ok('S-one', zipBtn() === 'Download | One file, 10 B, as one .zip' && !$('#jfZipBtn').prop('disabled') && $('#jfLiveCount').text() === '10 B in all' && $('#jfView-live .jf-view-n').text() === '1', zipBtn() + ' / ' + $('#jfLiveCount').text());
     ok('S-tab-wanted', filesTabWanted() === true);
     installedState = false;
     ok('S-no-tables', filesTabWanted() === false);
@@ -445,7 +448,7 @@ function runPagesAndTab() {
     _filesData = null;
     paint();
     ok('T-once', $('#jfFilter')[0] === node && $('#jfFilter').val() === 'keep me');
-    ok('T-del-loading', /Loading the deleted files/.test($('#jfDelWrap').text()) && $('#jfDelHead .jf-head-count').text() === '2', $('#jfDelWrap').text().slice(0, 120));
+    ok('T-del-loading', /Loading the deleted files/.test($('#jfDelWrap').text()) && $('#jfView-del .jf-view-n').text() === '2', $('#jfDelWrap').text().slice(0, 120));
     ok('T-holdbox-info', $('#jfHoldWrap .jf-holdbox').length === 1);
     _filesData = { ready: true, kept_days: 30, can_hold: true, hold: { report: { at: '2026-12-19 08:00:00', by: 'me', reason: 'records request' }, files: 6, held: 6, deleted: 2 },
         data: [{ file_id: 201, name: 'old.txt', size: 10, can_download: true, can_restore: true, deleted_by: 'kim', deleted_at: '2026-12-18 10:00:00', kept_until: '2027-01-17', note: { text: 'gone', author: 'kim', reply: false } },
@@ -453,7 +456,8 @@ function runPagesAndTab() {
     paint();
     ok('T-del-list', $('#jfDelWrap .jf-item').length === 2 && $('#jfDelWrap .jf-item[data-file-id="201"] .jf-hist-btn').length === 1, $('#jfDelWrap').text().slice(0, 160));
     ok('T-del-private', $('#jfDelWrap .jf-item[data-file-id="202"] .jf-hist-btn').length === 0);
-    ok('T-holdbox-data', /records request/.test($('#jfHoldTop').text()) && $('#jfHoldTop .jf-report-release').length === 1 && $('#jfHoldWrap').html() === '' && $('#jfHoldTop').next('.jf-live').length === 1, $('#jfHoldTop').text().slice(0, 100));
+    ok('T-holdbox-data', $('#jfHoldTop .jf-holdline-t').text() === 'This report\'s files, since 2026-12-19, by you: records request' && $('#jfHoldTop .jf-hold-go').length === 1 && !$('#jfHoldTop').prop('hidden')
+        && $('#jfHoldWrap .jf-report-release').length === 1 && /records request/.test($('#jfHoldWrap').text()) && $('#jfHoldTop').next('.jf-top').length === 1, $('#jfHoldTop').text().slice(0, 100));   // (frows) one line over the tabs, the whole in its own
     T.ajax = [];
     $('#jfDelWrap .jf-item[data-file-id="201"] .jf-hist-btn').trigger('click');
     return until(function () { return /Added by/.test($('#jfDelWrap .jf-item[data-file-id="201"] .jf-hist').text()); }).then(function (seen) {
@@ -466,10 +470,10 @@ function runPagesAndTab() {
         ok('T-del-hist-redrawn', seen && $('#jfDelWrap .jf-item[data-file-id="201"] .jf-hist-btn').attr('aria-expanded') === 'true', T.ajax.join(' '));
         _filesInfo = info({ deleted: 0 }); _filesData = null;
         paint();
-        ok('T-del-none', /No deleted files\./.test($('#jfDelWrap').text()) && $('#jfDelHead .jf-head-count').length === 0, $('#jfDelWrap').text().slice(0, 80));
+        ok('T-del-none', /No deleted files\./.test($('#jfDelWrap').text()) && $('#jfView-del .jf-view-n').text() === '' && !$('#jfView-del').prop('hidden'), $('#jfDelWrap').text().slice(0, 80));
         _filesInfo = null;
         paint();
-        ok('T-no-store', $('#jfDelWrap').html() === '' && $('#jfHoldWrap').html() === '' && $('#jfHoldTop').html() === '');
+        ok('T-no-store', $('#jfDelWrap').html() === '' && $('#jfHoldWrap').html() === '' && $('#jfHoldTop').html() === '' && $('.jf-view').map(function () { return this.hidden ? 0 : 1; }).get().join('') === '1000', $('.jf-view:not([hidden])').text());
     });
 }
 // ---- FS (2026-12-23, fsweep): what the journal file storage sweep found on this tab
@@ -538,7 +542,7 @@ function runFsweep() {
     }).then(function (t) {
         ok('FS-zip-words-by-the-kind-of-error', t === '“Network fetch plan.docx” could not be read.', t);
         _fl.q = 'two.pdf'; paint();
-        ok('FS-zip-one-shown', $('#jfZipBtn').text() === 'Download the one shown (.zip)', $('#jfZipBtn').text());
+        ok('FS-zip-one-shown', $('#jfZipBtn').text() === 'Download', $('#jfZipBtn').text());
         // a zip of that one file which stops short: no words of other files
         var f = fsZip([[N[1], DATA['2']]]);
         return fsZipSays(function () { return Promise.resolve(zipResponse(f.z.slice(0, f.ends[0]), f.z.length)); }).then(function (t1) {
@@ -591,13 +595,13 @@ function runFsweep() {
         ok('FS-hold-form-gone-after', $('#jfLiveList .jf-file-holdform').length === 0);
         // ---- the hold box: a file in a private thread nobody here can see; none yet; releasing one file under the report's hold
         _filesInfo.hold = { report: { at: '2026-12-19 08:00:00', by: 'me', reason: 'r' }, files: 4, held: 4, deleted: 0, unseen: 1 }; paint();
-        ok('FS-holdbox-unseen', /All 4 files are on hold, 1 of them in a private thread you cannot see/.test($('#jfHoldTop .jf-counts').text()), $('#jfHoldTop .jf-counts').text());
+        ok('FS-holdbox-unseen', /All 4 files are on hold, 1 of them in a private thread you cannot see/.test($('#jfHoldWrap .jf-counts').text()), $('#jfHoldWrap .jf-counts').text());
         _filesInfo.hold.unseen = 2; paint();
-        ok('FS-holdbox-unseen-more', /, 2 of them in private threads you cannot see/.test($('#jfHoldTop .jf-counts').text()), $('#jfHoldTop .jf-counts').text());
+        ok('FS-holdbox-unseen-more', /, 2 of them in private threads you cannot see/.test($('#jfHoldWrap .jf-counts').text()), $('#jfHoldWrap .jf-counts').text());
         _filesInfo.hold.unseen = 0; paint();
-        ok('FS-holdbox-none-unseen', /All 4 files are on hold/.test($('#jfHoldTop .jf-counts').text()) && !/private/.test($('#jfHoldTop .jf-counts').text()), $('#jfHoldTop .jf-counts').text());
+        ok('FS-holdbox-none-unseen', /All 4 files are on hold/.test($('#jfHoldWrap .jf-counts').text()) && !/private/.test($('#jfHoldWrap .jf-counts').text()), $('#jfHoldWrap .jf-counts').text());
         _filesInfo.hold = { report: { at: '2026-12-19 08:00:00', by: 'me', reason: 'r' }, files: 0, held: 0, deleted: 0, unseen: 0 }; paint();
-        ok('FS-holdbox-no-files', /^No files yet: files added are held/.test($('#jfHoldTop .jf-counts').text()), $('#jfHoldTop .jf-counts').text());
+        ok('FS-holdbox-no-files', /^No files yet: files added are held/.test($('#jfHoldWrap .jf-counts').text()), $('#jfHoldWrap .jf-counts').text());
         _filesInfo.hold = { report: null, files: 3, held: 1, deleted: 0 }; _filesInfo.held = { '101': { at: '2026-12-19 11:00:00', by: 'me', reason: 'audit' } }; paint();
         var q = [], wc = window.confirm; window.confirm = function (x) { q.push(x); return false; };
         item(1).find('.jf-file-release').trigger('click');
@@ -616,7 +620,7 @@ function runFsweep() {
         _filesData = $.extend({}, _filesData, { more: 0 }); paint();
         ok('FS-deleted-no-more', !/are listed/.test($('#jfDelWrap').text()));
         var d1 = function () { return $('#jfDelWrap .jf-item[data-file-id="201"]'); };
-        ok('FS-deleted-versions-button', d1().find('.jf-kvers-btn').text() === '2 earlier versions' && d1().find('.jf-vers').length === 0 && /version 3, 2 earlier versions kept with it/.test(d1().find('.jf-meta').first().text()), d1().find('.jf-meta').text());
+        ok('FS-deleted-versions-button', d1().find('.jf-kvers-btn').text() === '2 earlier' && d1().find('.jf-kvers-btn').attr('aria-label') === '2 earlier versions of old201.txt' && d1().find('.jf-vers').length === 0 && /version 3, 2 earlier kept with it/.test(d1().find('.jf-meta').first().text()), d1().find('.jf-meta').text());
         d1().find('.jf-kvers-btn').trigger('click');
         var hrefs = function () { return d1().find('.jf-vers a').map(function () { return $(this).attr('href'); }).get().join(' '); };
         ok('FS-deleted-versions-list', d1().find('.jf-kvers-btn').attr('aria-expanded') === 'true' && /action=attachment&file_id=201&vid=72/.test(hrefs()) && /file_id=201&vid=71/.test(hrefs()) && !/note_id/.test(hrefs()) && texts('#jfDelWrap .jf-item[data-file-id="201"] .jf-ver-no').join() === 'Version 2,Version 1' && /v2 <a>\.txt/.test(d1().find('.jf-vers').text()), hrefs() + ' ' + d1().find('.jf-vers').text());
@@ -738,4 +742,4 @@ function finish() {
 }
 window.addEventListener('error', function (e) { ok('E-page-error', false, e.message + ' @' + e.lineno); });
 window.addEventListener('unhandledrejection', function (e) { ok('E-unhandled', false, String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
-(window.FS_ONLY ? Promise.resolve().then(function () { wireFilesTab(); wireFilesLive(); }).then(runFsweep) : runFiles().then(runFsweep).then(runUpbar)).catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);
+(window.FS_ONLY ? Promise.resolve().then(function () { wireFilesMenu(); wireFilesTab(); wireFilesLive(); }).then(runFsweep) : runFiles().then(runFsweep).then(runUpbar)).catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);

@@ -9,8 +9,8 @@
 # the drop, and main.css.
 #   py -3 client_big.py [--app <app dir>] [--keep] [--tests <file>] [--page big|send] [--part name]      (no --app: live; reads js/main.js,
 #   js/jquery-3.7.1.min.js, css/main.css; --part: one part of the second page - sending, chips, preview, picking, signIn, helpers)
-import os, re, subprocess, sys, tempfile, html
-sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
+import html, json, os, re, subprocess, sys, tempfile
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve; sys.path.append(os.path.dirname(os.path.abspath(__file__))); import days_lift   # ends the browser and deletes its folder (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # (fsweep) whatever it writes to
 except Exception: pass
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,10 +107,10 @@ function sharedOn() { return !!T.sharedOn; }
 page2 = ('<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="file:///' + os.path.abspath(os.path.join(ST, 'css/main.css')).replace('\\', '/') + '"></head><body class="theme-default">'
         '<div id="upHost"><span>status</span></div><div id="chips"></div><div id="room"></div><pre id="out">running</pre>'
         '<script>' + jq.replace('</script', '<\\/script') + '</script>'
-        '<script>\n' + stubs2 + '\nwindow.Penumbra = window.Penumbra || {};\n' + sso + '\n(function () {\n'
+        '<script>\n' + stubs2 + '\nwindow.Penumbra = window.Penumbra || {};\n' + sso + '\n' + days_lift.script(ST) + '\n(function () {\n'
         + answers + '\n' + stretch + '\n' + bar + '\n' + leave
         + '\nwindow._PART = ' + repr(sys.argv[sys.argv.index('--part') + 1] if '--part' in sys.argv else '') + ';'
-        + '\nwindow._T = { paste: journalAttachPasted, leaving: function () { return _jPageLeaving; }, kinds: JOURNAL_ATTACH_KINDS };\n})();\n'
+        + '\nwindow._T = { paste: journalAttachPasted, leaving: function () { return _jPageLeaving; }, kinds: JOURNAL_ATTACH_KINDS, accept: ' + json.dumps(block('        var JOURNAL_ATTACH_ACCEPT = ', '        var JOURNAL_ATTACH_MAX_BYTES', 'the accept list')) + ' };\n})();\n'   # (jfkinds) accept: the lines themselves, to read as another browser would
         + open(os.path.join(HERE, 'client_send_tests.js'), encoding='utf-8').read() + '\n</script></body></html>')
 def run(name, page):   # one page in a browser of its own: (passed, failed), or None when it gave no total
     d = pnbserve.watch(tempfile.mkdtemp(prefix='pnbbig_'))   # %TEMP%, removed below (with the Edge profile) unless --keep

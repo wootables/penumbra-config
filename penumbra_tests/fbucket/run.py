@@ -220,8 +220,8 @@ MUTANTS = {
         ") sel = _bS;", None),
     'sw-termbrace': ('sb', "up = term.replace(/^[{'\"]+|[}'\"]+$/g, '').toUpperCase();",
         "up = term.toUpperCase();", None),
-    'sw-apostrophe': ('sb', "            return (val.indexOf(\"'\") !== -1 && val.indexOf('\"') === -1) ? '\"' + val + '\"' : \"'\" + val + \"'\";",
-        "            return \"'\" + val + \"'\";", None),
+    'sw-apostrophe': ('sb', "        return val.indexOf(\"'\") !== -1 ? '\"' + val + '\"' : \"'\" + val + \"'\";",
+        "        return \"'\" + val + \"'\";", None),
     'css2-indent': ('css', '.sb-autocomplete-bucket .ui-menu-item-wrapper {\r\n    padding-left: 38px;',
         '.sb-autocomplete-bucket .ui-menu-item-wrapper {\r\n    padding-left: 24px;', None),
 }
@@ -860,12 +860,13 @@ def box_checks(pg):
     n8 = pg.ev('T.rows()'); j8 = pg.ev("$('#sbConditionsContainer .sb-condition-row:last .sb-row-joiner').val()")
     rec('O8', "the bucket row joins with and (it narrows the filter), even after an or filter", ok8 and n8 == 3 and j8 == 'and', {'rows': n8, 'joiner': j8})
     pg.ev("T.hideAc(); $('#searchBuilderLightbox').hide()"); settle(0.2)
-    # U22 (sweep F7, phase 1): a quoted bucket token reverse-parses, and writes back braced
+    # U22 (sweep F7, phase 1): a quoted bucket token reverse-parses, and writes back braced once it is changed (2026-12-24, ntsweep: untouched, as typed)
     pg.ev("T.open(%s)" % J("'AWARD DATE:fy' = FY26")); pg.wait('T.isOpen()', 5000); settle(0.5)
     s22 = st(0); pv22 = pg.ev('T.preview()') or ''
-    rec('U22', "a quoted bucket token ('AWARD DATE:fy' = FY26) reopens as AWARD DATE by Fiscal Year = FY26 and writes back {AWARD DATE:fy} = FY26",
-        s22.get('col') == 'AWARD DATE' and s22.get('bucket') == ':fy' and s22.get('op') == 'equals' and s22.get('val') == 'FY26' and '{AWARD DATE:fy} = FY26' in pv22,
-        {'r0': [s22.get('col'), s22.get('bucket'), s22.get('op'), s22.get('val')], 'preview': pv22})
+    pg.ev("T.setVal(0, 'FY25')"); settle(); pg.ev('T.hideAc()'); pc22 = pg.ev('T.preview()') or ''
+    rec('U22', "a quoted bucket token ('AWARD DATE:fy' = FY26) reopens as AWARD DATE by Fiscal Year = FY26, writes back as typed, and with its value changed {AWARD DATE:fy} = FY25",
+        s22.get('col') == 'AWARD DATE' and s22.get('bucket') == ':fy' and s22.get('op') == 'equals' and s22.get('val') == 'FY26' and pv22 == "'AWARD DATE:fy' = FY26" and pc22 == '{AWARD DATE:fy} = FY25',
+        {'r0': [s22.get('col'), s22.get('bucket'), s22.get('op'), s22.get('val')], 'preview': pv22, 'changed': pc22})
     pg.ev("T.hideAc(); $('#searchBuilderLightbox').hide()"); settle(0.2)
 
 def checks(E, S):

@@ -39,7 +39,7 @@ M = {
     'daycmp': (MJ, "            if (_csDc) { _csComparatorCache[cacheKey] = _csDc; return _csDc; }", "            if (false) { }", 'dategroup', ['Q-bands']),
     # penumbra_fields.js
     'optof': (PF, "if (!def || !id || !def.options) return null;", "if (!def || !id) return null;", 'date',
-              ['T-cells', 'T-save', 'T-shows', 'T-checked', 'T-clear', 'T-rowmenu', 'E-date']),   # a save repaints the cell: it throws first
+              ['T-cells', 'T-save', 'T-shows', 'T-clear', 'T-rowmenu', 'E-date']),   # a save repaints the cell: it throws first. (2026-12-25) No T-checked since ntsweep: the row holds its new day by then
     'labelof': (PF, "        if (isDate(def)) return isoOk(v) ? v : '(not a date)';   // (2026-11-12) a date column's text is its day\n", "",
                 'datefilter', ['Y-overdue', 'Y-soon', 'Y-oldname', 'Y-later', 'Y-month', 'Y-bucket', 'Y-bucketlist']),
     'cell': (PF, "        if (isDate(def)) {   // (2026-11-12) a date column: its day as text", "        if (false) {   // (2026-11-12) a date column: its day as text",
@@ -50,14 +50,15 @@ M = {
     'nopreview': (PF, "_box.$el.find('.pnb-datebox-save').prop('disabled', !!v && !iso);", "_box.$el.find('.pnb-datebox-save').prop('disabled', false);",
                   'datebox', ['X-bad']),
     'constrain': (PF, "showOn: 'button', buttonText: 'Calendar',\n                                 constrainInput: false,", "showOn: 'button', buttonText: 'Calendar',\n                                 ", 'datebox', ['X-keys']),
-    'escape': (PF, "            else closeDateBox(true);\n            return;\n        }\n        if (!cal || e.target !== _box.$in[0]) return;", "            return;\n        }\n        if (!cal || e.target !== _box.$in[0]) return;",
+    'escape': (PF, "            else closeDateBox(true, 'cancel');\n            return;\n        }\n        if (!cal || e.target !== _box.$in[0]) return;", "            return;\n        }\n        if (!cal || e.target !== _box.$in[0]) return;",
                'datebox', ['X-escape']),
-    'focusback': (PF, "        if (t) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }\n    }\n    // (sweepfix FU12) The heading a bulk box",
-                  "    }\n    // (sweepfix FU12) The heading a bulk box", 'datebox', ['X-save', 'X-escape']),
-    'outside': (PF, "        closeDateBox(false);\n    });\n\n    P.fields = {", "    });\n\n    P.fields = {", 'datebox', ['X-outside']),
-    'addcap': (PF, "$('#journalAddDateBtn').prop('disabled', lock || defsOf('date').length >= MAX_FIELDS);", "$('#journalAddDateBtn').prop('disabled', lock);",
+    'focusback': (PF, "        if (t) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }\n    }\n    // (2026-12-23, ntsweep) The sign-in dialog came up",
+                  "    }\n    // (2026-12-23, ntsweep) The sign-in dialog came up", 'datebox', ['X-save', 'X-escape']),
+    'outside': (PF, "        closeDateBox(false);\n    }\n    window.addEventListener('mousedown',", "    }\n    window.addEventListener('mousedown',", 'datebox', ['X-outside']),
+    'addcap': (PF, "['Date', 'date', 'date columns']", "['Date', 'dat', 'date columns']",   # (2026-12-24, jopts) one loop for the four buttons: this one counts nothing
+              
                'datesetup', ['V-cap-btn']),
-    'renderdate': (PF, "            if (isDate(d[i])) { html += dateDefHtml(d[i]); continue; }   // (2026-11-12) a date column\n", "",
+    'renderdate': (PF, "pick = !isDate(f) && !isText(f) && !isLookup(f), more", "pick = !isText(f) && !isLookup(f), more",   # (2026-12-24, jopts) one function draws the four kinds: this one is taken for a pick list
                    'datesetup', ['V-render', 'V-add', 'V-rename', 'V-save', 'V-caps', 'V-kept', 'V-remove', 'V-cap-btn', 'E-datesetup']),   # V-add fails: the rest unrecorded
 }
 

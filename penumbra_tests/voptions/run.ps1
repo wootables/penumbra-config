@@ -191,7 +191,7 @@ function Test-Static([string]$idx) {
   $hasOld = [regex]::IsMatch($idx, '<h4[^>]*>\s*Header Layout\s*</h4>')
   $out += [pscustomobject]@{ id = 'S1'; name = 'the layout column is headed "Layout" (no "Header Layout" heading left)'; pass = $hasLayout -and -not $hasOld; detail = "Layout=$hasLayout HeaderLayout=$hasOld" }
   $eu = $idx.IndexOf('<div class="view-options-eu">')
-  $next = if ($eu -ge 0) { $idx.IndexOf('<!-- Phase 2: Report Journal row features', $eu) } else { -1 }
+  $next = if ($eu -ge 0) { $idx.IndexOf('<div id="journalRowConfig"', $eu) } else { -1 }
   $ids = @(); $gridFirst = $false
   if ($eu -ge 0 -and $next -gt $eu) {
     $blk = $idx.Substring($eu, $next - $eu)

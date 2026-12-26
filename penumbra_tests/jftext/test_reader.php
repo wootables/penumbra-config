@@ -10,6 +10,8 @@
 //     fxp/  PDFs that need a program or a key to make: Edge-printed, encrypted, saved again, signed, damaged; expect.json
 //           says the state and the words of each
 //     fxt/  a text in five encodings, CSV, JSON, XML, and a zip bomb (a .docx of 900 KB that unpacks to gigabytes)
+//     fxe/  Outlook messages (.msg) as Windows writes a compound file; expect.json says what each must and must not give; gen_msg.py makes them
+// test_reader.php <app dir> mail: the emails alone (test_mail.php), in seconds.
 // Each check prints PASS or FAIL; the last lines are the totals and RESULT: GREEN or RED.
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -38,6 +40,7 @@ function said($r) { return $r['state'] . ' ' . $r['kind'] . ' ' . round($r['ms']
 function missing($r, array $want) { $m = array(); foreach ($want as $w) if (mb_strpos($r['flat'], $w) === false) $m[] = $w; return $m; }
 function present($r, array $not) { $m = array(); foreach ($not as $w) if (mb_strpos($r['flat'], $w) !== false) $m[] = $w; return $m; }
 $BODIES = array();   // every text read, for the fold check at the end
+if (isset($argv[2]) && $argv[2] === 'mail') goto mail;
 
 // ---------------------------------------------------------------- F: Office, OpenDocument and their PDFs (fx/)
 $want = array(
@@ -456,6 +459,11 @@ foreach (array('fxh/h_hostile.pdf' => 'cut', 'fxt/zipbomb.docx' => 'cut', 'fxh/h
 $GLOBALS['LOWMEM'] = '';
 ini_set('memory_limit', $was);
 
+// ---------------------------------------------------------------- E: emails (2026-12-25, jfkinds). Loaded here, not before: section M counts what is in memory
+mail:
+require __DIR__ . '/test_mail.php';
+if (isset($argv[2]) && $argv[2] === 'mail') goto done;
+
 // ---------------------------------------------------------------- FS: found in the sweep of 2026-12-23 (the text, Office and search part)
 $FSR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 function fs_rels(array $r) {   // array(type, target), ...
@@ -735,6 +743,7 @@ A('FS-snippet-marks-whole-words', $sn('Abbey budget, exhibit B (b) tab', array('
 A('FS-snippet-marks-other-words-inside-too', $sn('Two budgets here', array('budget')) === 'Two [budget]s here', $sn('Two budgets here', array('budget')));
 
 // ---------------------------------------------------------------- Z: the fold, warnings
+done:
 $bad = array();
 foreach ($BODIES as $name => $b) {
     $f = pnbft_fold($b);

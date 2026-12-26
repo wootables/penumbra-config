@@ -48,6 +48,7 @@ $libs = @('jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.
 # folder, and a lingering Edge child from the first still held its dump file open.
 $work = Join-Path $env:TEMP ('pnb_bracespace_' + $PID + '_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $work $PID      # what is left of its browsers goes with this script (_lib\README.md)
 foreach ($l in $libs) { Copy-Item -LiteralPath (Join-Path $parity $l) -Destination (Join-Path $work $l) -Force }
 Copy-Item -LiteralPath (Join-Path $here 'harness.html') -Destination (Join-Path $work 'harness.html') -Force
 Copy-Item -LiteralPath (Join-Path $here 'tests.js') -Destination (Join-Path $work 'tests.js') -Force

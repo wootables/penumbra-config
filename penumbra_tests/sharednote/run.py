@@ -6,6 +6,8 @@
 # jrowfeat 36-row fixture (stubbed query.php + manage_journal.php keeping a Shared note's rules: an edit only
 # from its base_text, else 409 with what it holds; an add on a row that has one, 409). driver.js asserts:
 #   L-* the cell   K-* the note card (view, Edit, Save, Escape / Cancel, a draft)   N-* a row's first note
+#   V-* typed / picked / saved again while a save is on its way   Q-* the note a box saves to   P-* refused after its card closed
+#   Z-* the x on an older file with replies   Y-* the report saved as a copy meanwhile (V, Q, P, Z, Y: 2026-12-23, ntsweep)
 #   F-* someone saved first   R-* clearing   X-* copies / CSV / search + parity with journal_export.php
 #   T-* the View Options type   I-* the cards' panel API   C-* Discussion as before   E-* no page errors
 #
@@ -30,13 +32,17 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
 SCN = ['cell', 'card', 'cancel', 'blank', 'mention', 'files', 'filesonly', 'paste', 'layout', 'smallcard', 'conflict', 'clear', 'export', 'setup', 'restore', 'inline', 'discussion',
+       'held', 'heldtext', 'unsent', 'heldfail', 'again', 'againclose', 'rounds', 'badshut', 'refpick', 'filesdraft', 'waitout', 'heldclose', 'againshut', 'stuck', 'stuckdraft', 'firstid', 'cleared', 'deleted', 'gonebetween', 'gonelookup', 'lookuperr', 'lost', 'lostgone', 'newer', 'twodrafts', 'twolost', 'laterin', 'laterbad', 'outback', 'nextlost', 'reopened', 'copied', 'copytyped', 'copykept', 'copylands', 'copycard', 'sameid', 'hidden', 'thread',   # (2026-12-23, ntsweep)
        'fsdraft', 'fspost', 'fsedit', 'fsx', 'fswipe', 'fssend', 'fslost', 'fsdel', 'fsdelx',   # (2026-12-23, fsweep) files in the card and in the Shared note
-       'fsagain', 'fsagaintwo', 'fsagainpriv', 'fscaret', 'fsagainsh', 'fswords', 'fswordsed', 'fslock', 'fsnotice', 'fsedtyped', 'fsedtwo']   # ...what failed comes back to a card opened again
+       'fsagain', 'fsagaintwo', 'fsagainpriv', 'fscaret', 'fsagainsh', 'fswords', 'fswordsed', 'fslock', 'fsnotice', 'fsedtyped', 'fsedtwo', 'dbkeys',   # ...what failed comes back to a card opened again
+       'copyjoin', 'copyopen', 'idlands', 'blankabove', 'mailword', 'panelreads']   # (2026-12-24, ntsweep)
 SH = '&mode=shared'
 QS = {'cell': SH, 'card': SH + '&me=kim', 'cancel': SH + '&me=kim', 'blank': SH + '&me=kim', 'mention': SH + '&me=kim', 'files': SH + '&me=kim', 'filesonly': SH + '&me=kim', 'paste': SH + '&me=kim', 'layout': '&me=kim', 'smallcard': SH + '&me=kim', 'conflict': SH + '&me=kim', 'clear': SH + '&me=kim',
+      'held': SH + '&me=kim', 'heldtext': SH + '&me=kim', 'unsent': SH + '&me=kim', 'heldfail': SH + '&me=kim', 'again': SH + '&me=kim', 'againclose': SH + '&me=kim', 'rounds': SH + '&me=kim', 'badshut': SH + '&me=kim', 'refpick': SH + '&me=kim', 'filesdraft': SH + '&me=kim', 'waitout': SH + '&me=kim', 'heldclose': SH + '&me=kim', 'againshut': SH + '&me=kim', 'stuck': SH + '&me=kim', 'stuckdraft': SH + '&me=kim', 'firstid': SH + '&me=kim', 'cleared': SH + '&me=kim', 'deleted': SH + '&me=kim', 'gonebetween': SH + '&me=kim', 'gonelookup': SH + '&me=kim', 'lookuperr': SH + '&me=kim', 'lost': SH + '&me=kim', 'lostgone': SH + '&me=kim', 'newer': SH + '&me=kim', 'twodrafts': SH + '&me=kim', 'twolost': SH + '&me=kim', 'laterin': SH + '&me=kim', 'laterbad': SH + '&me=kim', 'outback': SH + '&me=kim', 'nextlost': SH + '&me=kim', 'reopened': SH + '&me=kim', 'copied': SH + '&me=kim', 'copytyped': SH + '&me=kim', 'copykept': SH + '&me=kim', 'copylands': SH + '&me=kim', 'copycard': SH + '&me=kim', 'sameid': SH + '&me=kim', 'hidden': SH + '&me=kim', 'thread': SH + '&me=kim',
       'export': SH + '&nx=1', 'setup': '', 'restore': SH, 'inline': SH + '&me=kim', 'discussion': '',
       'fsdraft': '&me=kim', 'fspost': '&me=kim', 'fsedit': '&me=kim', 'fsx': '&me=kim&ed=0', 'fswipe': '&me=kim', 'fssend': SH + '&me=kim', 'fslost': SH + '&me=kim', 'fsdel': SH + '&me=kim', 'fsdelx': SH + '&me=kim&ed=0',
-      'fsagain': '&me=kim', 'fsagaintwo': '&me=kim', 'fsagainpriv': '&me=kim', 'fscaret': '&me=kim', 'fsagainsh': SH + '&me=kim', 'fswords': SH + '&me=kim', 'fswordsed': '&me=kim', 'fslock': '&me=kim', 'fsnotice': SH + '&me=kim', 'fsedtyped': '&me=kim', 'fsedtwo': '&me=kim'}
+      'fsagain': '&me=kim', 'fsagaintwo': '&me=kim', 'fsagainpriv': '&me=kim', 'fscaret': '&me=kim', 'fsagainsh': SH + '&me=kim', 'fswords': SH + '&me=kim', 'fswordsed': '&me=kim', 'fslock': '&me=kim', 'dbkeys': '&me=kim', 'fsnotice': SH + '&me=kim', 'fsedtyped': '&me=kim', 'fsedtwo': '&me=kim'}
+QS.update({s: SH + '&me=kim' for s in ('copyjoin', 'copyopen', 'idlands', 'blankabove', 'mailword', 'panelreads')})
 EXPECT = {
     'cell': ['L-preview', 'L-nocount', 'L-tip', 'L-empty'],
     'card': ['K-view', 'K-meta', 'K-editbtn', 'K-box', 'K-post', 'K-after', 'K-cell'],
@@ -44,7 +50,48 @@ EXPECT = {
     'blank': ['N-open', 'N-post', 'N-cell'],
     'mention': ['M-field', 'M-post', 'M-view', 'M-clock'],   # (sharedmention, 2026-11-01)
     'files': ['G-row', 'G-staged', 'G-unpick', 'G-post', 'G-set', 'G-cell', 'G-remove'],   # (sharedfiles, 2026-11-01)
-    'filesonly': ['H-first', 'H-set', 'H-cell'],
+    'filesonly': ['H-first', 'H-snap', 'H-set', 'H-cell'],
+    'held': ['V-typed', 'V-word', 'V-above', 'V-next'],   # (2026-12-23, ntsweep) held .. thread
+    'heldtext': ['V-text', 'V-text-next', 'V-same'],
+    'unsent': ['M-unsent', 'M-limit'],
+    'heldfail': ['V-fail', 'V-fail-next'],
+    'again': ['V-again-none', 'V-again-word', 'V-again', 'V-again-rest', 'V-again-done'],
+    'againclose': ['V-again-close'],
+    'rounds': ['V-rounds'],
+    'badshut': ['V-rounds-shut', 'V-rounds-once'],
+    'refpick': ['V-refused'],
+    'filesdraft': ['V-files-draft', 'V-files-draft-save'],
+    'waitout': ['V-out', 'V-out-closed'],
+    'heldclose': ['V-closed-draft', 'V-closed-next'],
+    'againshut': ['V-again-closed'],
+    'stuck': ['Q-refused', 'Q-id'],
+    'stuckdraft': ['Q-above', 'Q-draft', 'Q-draft-id'],
+    'firstid': ['Q-first'],
+    'cleared': ['Q-cleared', 'Q-cleared-next'],
+    'deleted': ['Q-gone', 'Q-gone-next'],
+    'gonebetween': ['Q-gone-text', 'Q-gone-again'],
+    'gonelookup': ['Q-gone-lookup'],
+    'lookuperr': ['Q-lookerr', 'Q-lookerr-next'],
+    'lost': ['P-409', 'P-409-draft', 'P-409-asks', 'P-409-again'],
+    'lostgone': ['P-404', 'P-404-draft', 'P-404-again'],
+    'newer': ['P-newer'],
+    'twodrafts': ['P-both'],
+    'twolost': ['P-twice', 'P-twice-next'],
+    'laterin': ['P-older', 'P-older-next'],
+    'laterbad': ['P-older-file', 'P-older-file-next'],
+    'outback': ['P-out'],
+    'nextlost': ['P-next', 'P-next-draft', 'P-next-asks'],
+    'reopened': ['V-reopened', 'V-reopened-next'],
+    'copied': ['Y-refused', 'Y-refused-next'],
+    'copytyped': ['Y-typed', 'Y-typed-next'],
+    'copykept': ['Y-kept', 'Y-kept-next'],
+    'copylands': ['Y-lands', 'Y-since', 'Y-since-next'],
+    'copycard': ['Y-card-word', 'Y-card-rest', 'Y-card'],
+    'sameid': ['Y-sameid'],
+    'hidden': ['W-409', 'W-409-asks', 'W-rest', 'W-along'],
+    'copyjoin': ['Y-join', 'Y-join-next'], 'copyopen': ['Y-open', 'Y-open-next'], 'idlands': ['Y-idlands', 'Y-idlands-next'], 'blankabove': ['V-blank', 'V-blank-next'],
+    'mailword': ['M-noaccess', 'M-noaccess-two'], 'panelreads': ['S-panel'],
+    'thread': ['Z-shown', 'Z-ask', 'Z-ids', 'Z-new', 'Z-again', 'Z-plain'],
     'paste': ['G-paste', 'G-drop', 'G-fail'],
     'layout': ['C-layout', 'C-layout-card', 'G-layout-card', 'C-layout-medium', 'G-layout-medium'],   # (cfb8: -medium)
     'smallcard': ['S-standard', 'S-compact', 'S-large', 'S-compose', 'S-dblclick'],   # (sharedcard, 2026-11-01)
@@ -65,6 +112,7 @@ EXPECT = {
     'fslost': ['FS-sh-lost', 'FS-sh-lost-open', 'FS-sh-lost-saves', 'FS-sh-lost-more', 'FS-sh-lost-conflict', 'FS-sh-draft-base', 'FS-sh-draft-file', 'FS-sh-noans', 'FS-sh-noans-not'],
     'fsdel': ['FS-sh-del-replies', 'FS-sh-del-plain', 'FS-sh-del-also', 'FS-sh-long'],
     'fsdelx': ['FS-sh-x-grey'],
+    'dbkeys': ['DB-keys', 'DB-keys-short-year', 'DB-keys-over', 'DB-keys-draft', 'DB-keys-field', 'DB-keys-sent'],   # (2026-12-24, daybox) with real keys
     'fsagain': ['FS-again-edit', 'FS-again-edit-posted', 'FS-again-edit-gone', 'FS-again-post-editing', 'FS-again-post-posted'],
     'fsagaintwo': ['FS-two-boxes', 'FS-two-boxes-first', 'FS-two-boxes-posted', 'FS-two-boxes-failed'],
     'fsagainpriv': ['FS-priv-reply', 'FS-priv-reply-same', 'FS-priv-reply-behind', 'FS-priv-reply-added'],
@@ -235,9 +283,20 @@ def run_page_once(scn):
         call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
         pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=%s%s' % (hp, scn, QS.get(scn, '')))
-        t0 = time.time()
+        t0 = time.time(); tries = 0
         while time.time() - t0 < 180:
             time.sleep(0.25)
+            if time.time() - t0 > 30 and tries < 2 and call('Runtime.evaluate', {'expression': '!(window.__ajaxLog || []).length || !window.__JRDRV', 'returnByValue': True}).get('result', {}).get('value'):
+                tries += 1; print('  (%s: its scripts did not load, loaded again)' % scn); call('Page.reload'); t0 = time.time(); continue   # (2026-12-23, ntsweep)
+            ask = call('Runtime.evaluate', {'expression': 'window.__KEYASK ? JSON.stringify(window.__KEYASK) : null', 'returnByValue': True}).get('result', {}).get('value')
+            if ask:   # (2026-12-24, daybox) realKeys() of driver.js: a string typed, or [one key]
+                ask = json.loads(ask)
+                for c in ask:
+                    vk = {'Tab': 9, 'Enter': 13, 'Escape': 27, 'ArrowDown': 40, '/': 191, '-': 189, ' ': 32}.get(c) or ord(c.upper())
+                    ev = {'key': c, 'code': c if len(c) > 1 else {'/': 'Slash', '-': 'Minus', ' ': 'Space'}.get(c, ('Digit' if c.isdigit() else 'Key') + c.upper()), 'windowsVirtualKeyCode': vk, 'nativeVirtualKeyCode': vk}
+                    call('Input.dispatchKeyEvent', dict(ev, type='keyDown', **({'text': '\r' if c == 'Enter' else c} if len(c) == 1 or c == 'Enter' else {})))
+                    call('Input.dispatchKeyEvent', dict(ev, type='keyUp'))
+                call('Runtime.evaluate', {'expression': 'window.__KEYASK = null'}); continue
             v = call('Runtime.evaluate', {'expression': 'window.__JRDONE ? JSON.stringify(window.__JRRESULT) : null', 'returnByValue': True}).get('result', {}).get('value')
             if v: return json.loads(v)
         return {'fatal': 'timeout (180 s)'}

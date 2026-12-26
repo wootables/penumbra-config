@@ -52,6 +52,9 @@ $ui = [IO.File]::ReadAllText("$dir\harness_ui.html")
 $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if (-not (Test-Path $edge)) { $edge = 'C:\Program Files\Microsoft\Edge\Application\msedge.exe' }
 
+$profs = Join-Path $env:TEMP ('pnb_presets_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $profs | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $profs $PID      # what is left of its browsers goes with this script (_lib\README.md)
 foreach ($p in @(@('harness.html','real.txt','u0'),
                  @('harness1.html','ctrl1.txt','u1'),
                  @('harness2.html','ctrl2.txt','u2'),
@@ -62,13 +65,14 @@ foreach ($p in @(@('harness.html','real.txt','u0'),
   # A FRESH profile dir per launch, in local TEMP: a reused dir on the share can
   # still be locked by a previous headless Edge, and Start-Process -Wait then
   # never returns (2026-09-05, the whole run hung on the first page).
-  $profile = Join-Path $env:TEMP ('pnbp_' + $p[2] + '_' + [IO.Path]::GetRandomFileName())
+  $profile = Join-Path $profs ($p[2] + '_' + [IO.Path]::GetRandomFileName())
   Start-Process -FilePath $edge -Wait -NoNewWindow -RedirectStandardOutput (Join-Path $dir $p[1]) -ArgumentList `
     '--headless=new','--disable-gpu','--no-sandbox','--allow-file-access-from-files',
     ("--user-data-dir=" + $profile),'--dump-dom',
     ("file:///" + (Join-Path $dir $p[0]).Replace('\','/'))
   Remove-Item -Recurse -Force $profile -ErrorAction SilentlyContinue
 }
+try { Remove-Item -LiteralPath $profs -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 
 function Show($file, $label) {
   $dom = [IO.File]::ReadAllText((Join-Path $dir $file))

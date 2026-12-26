@@ -381,6 +381,19 @@ async function picking() {
     room(true);
     _T.paste(ROOM.querySelector('.journal-composer'), { files: [mkfile(0, 'shot.png', 'image/png')] });
     ok('FS-paste-refused', sel().textContent === '\u201cshot.png\u201d is empty.' && !inp().files.length, sel().textContent);
+    // (2026-12-25, jfkinds) a photo, a scan and two emails, picked and dropped; a picture pasted without a name of its own is named for what it is
+    out = [];
+    ['IMG_1.HEIC', 'Scan.tiff', 'Fit test.msg', 'RE fit.eml'].forEach(function (n) {
+        var x = mkfile(9, n);
+        room(true); inp().files = dtOf([x]).files; $(inp()).trigger('change'); out.push(inp().files.length);
+        room(true); drag('drop', 100, 100, [x]); out.push(inp().files.length && inp().files[0].name === n ? 1 : 0);
+    });
+    ok('JK-pick-and-drop', out.join('') === '11111111', out.join(''));
+    out = [['image.tiff', 'image/tiff'], ['image.tif', 'image/tiff'], ['image.heic', 'image/heic'], ['image.heif', 'image/heif'], ['image.png', 'image/png'], ['image.jpeg', 'image/jpeg'], ['IMG_1.heic', 'image/heic']].map(function (x) {
+        room(true); _T.paste(ROOM.querySelector('.journal-composer'), { files: [mkfile(9, x[0], x[1])] });
+        return inp().files.length ? inp().files[0].name.replace(/^pasted-\d{4}-\d\d-\d\d-\d{4}\./, 'P.') : sel().textContent;
+    });
+    ok('JK-paste-names', out.join() === 'P.tif,P.tif,P.heic,P.heif,P.png,P.jpg,IMG_1.heic', out.join());
     // dropped outside the panel, or with the panel shut: the import's, as before
     room(true);
     drag('drop', 900, 500, [PDF]);
@@ -476,20 +489,29 @@ function helpers() {
         R('a.svg') === 'is not a type a note can carry. Accepted: ' + _T.kinds + '.', R('noext') === 'is not a type a note can carry. Accepted: ' + _T.kinds + '.', R('a.constructor').indexOf('is not a type') === 0, R('a.docm', 0, 'application/pdf').indexOf('is a Word document') === 0,
         R('letter.docx.') === '', R('Notes.LOG . ') === '', R('a.docm.').indexOf('is a Word document with macros (.docm)') === 0, R('a.docx.x').indexOf('is not a type') === 0, R('...').indexOf('is not a type') === 0];
     ok('FS-refusal', f.indexOf(false) < 0, f.join());
+    // (2026-12-25, jfkinds) emails, iPhone photos and TIFF scans, by their names; what only sounds like one is not taken
+    f = ['Fit test.msg', 'RE fit.EML', 'Scan.tif', 'SCAN.TIFF', 'IMG_1.HEIC', 'img.heif', 'mail.msg. '].filter(function (n) { return R(n) !== ''; })
+        .concat(['page.mht', 'mail.pst', 'mail.mbox', 'pic.avif', 'pic.bmp', 'raw.nef', 'clip.mov', 'a.msgx', 'a.tiffs', 'msg', 'heic'].filter(function (n) { return R(n).indexOf('is not a type a note can carry.') !== 0; }));
+    ok('JK-kinds', !f.length, f.join());
+    // the file box's list: HEIC is on it, but not in Apple's own browsers (there a photo picked comes as a JPEG), and never by its type: with image/heic on it Safari makes HEIC of a JPEG
+    var box = function (v) { return new Function('navigator', _T.accept + '\nreturn JOURNAL_ATTACH_ACCEPT;')({ vendor: v }).split(','); };
+    var google = box('Google Inc.'), apple = box('Apple Computer, Inc.'), firefox = box(''), none = box(undefined);
+    ok('JK-file-box', google.slice(-2).join() === '.heic,.heif' && firefox.join() === google.join() && none.join() === google.join() && google.slice(0, -2).join() === apple.join()
+        && ['.tif', '.tiff', '.msg', '.eml'].every(function (x) { return apple.indexOf(x) > 0; }) && !/hei[cf]|image\/\*/.test(apple.join()) && !/image\/hei|image\/\*/.test(google.join()) && P.journalAttachAccept === google.join(), google.join() + ' | ' + apple.join());
     // journalDatesWrong: half typed, a year not in full, an end before its beginning - and nothing else
-    ROOM.innerHTML = '<div id="form" class="journal-docform journal-docrow"><label><span>Dated</span><input type="date" class="journal-doc-date" min="1900-01-01" max="2100-12-31"></label>'
-        + '<label><span>Expires</span><input type="date" class="journal-doc-exp" min="1900-01-01" max="2100-12-31"></label></div><label><span>Months</span><input type="number" id="mo" aria-label="Valid for, in months"></label>';
+    ROOM.innerHTML = '<div id="form" class="journal-docform journal-docrow">' + P.dayBox.html('Dated', 'journal-doc-date', '', { tip: '' })
+        + P.dayBox.html('Expires', 'journal-doc-exp', '', { tip: '' }) + '</div><label><span>Months</span><input type="number" id="mo" aria-label="Valid for, in months"></label>';
     var form = document.getElementById('form'), dd = form.querySelector('.journal-doc-date'), ex = form.querySelector('.journal-doc-exp'), mo = document.getElementById('mo');
-    var half = function (el, on) { if (on) Object.defineProperty(el, 'validity', { value: { badInput: true }, configurable: true }); else delete el.validity; };
+    var half = function (el, on) { if (on) typedInPart(el); else typedNoMore(el); };   // (daybox) days_lift.py
     var say = function (s) { var w = P.journalDatesWrong(s); return w ? (w.el === dd ? 'dated' : (w.el === ex ? 'expires' : (w.el === mo ? 'months' : '?'))) + ': ' + w.message : ''; };
     var g = [say(form)];
     half(dd, true); g.push(say($(form))); half(dd, false);
-    dd.value = '0026-12-31'; g.push(say(form));
+    dd.value = '12/31/26'; g.push(say(form));
     dd.value = '2026-06-01'; ex.value = '2026-05-31'; g.push(say(form)); g.push(say(ROOM));
     ex.value = '2026-06-01'; g.push(say(form));
     half(mo, true); g.push(say(ROOM)); mo.disabled = true; g.push(say(ROOM)); half(mo, false);
     g.push(P.journalDatesWrong(null));
-    ok('FS-dates', g[0] === '' && g[1] === 'dated: \u201cDated\u201d is not finished: type the whole date, or clear it.' && g[2] === 'dated: \u201cDated\u201d is not a date the journal takes: type the year in full, 1900 to 2100.'
+    ok('FS-dates', g[0] === '' && g[1] === 'dated: \u201cDated\u201d: \u201c2/3\u201d is not a date from 1900 to 2100. Type month/day/year, such as 1/15/2027, or clear the box.' && g[2] === 'dated: \u201cDated\u201d: type the year in full, with four digits.'
         && g[3] === 'expires: A file cannot expire before its own date: change one of the two dates.' && g[4] === g[3] && g[5] === '' && g[6] === 'months: \u201cValid for, in months\u201d is not finished: type a number, or clear it.' && g[7] === '' && g[8] === null, g.join(' | '));
     // journalDocTypesSet: the list changes under a file already picked: its picker offers the new one, and what was picked, typed and written stays
     room(true);
@@ -497,30 +519,30 @@ function helpers() {
     ROOM.querySelector('.journal-composer').insertAdjacentHTML('beforeend', '<textarea class="t">words</textarea>');
     inp().files = dtOf([mkfile(9, 'scan.pdf')]).files; $(inp()).trigger('change');
     var ty = ROOM.querySelector('.journal-doc-type'), rowEl = ROOM.querySelector('.journal-docrow'), date = rowEl.querySelector('.journal-doc-date'), exp = rowEl.querySelector('.journal-doc-exp'), pick = function () { var o = ty.options[ty.selectedIndex]; return o.textContent; };
-    date.value = '2026-01-31';
+    date.value = '1/31/2026';
     ty.selectedIndex = Array.prototype.findIndex.call(ty.options, function (o) { return o.getAttribute('data-name') === 'Award'; }); $(ty).trigger('change');
-    var s = [pick() + ' ' + exp.value];
+    var s = [pick() + ' ' + $(exp).day()];
     P.journalDocTypesSet([{ name: 'award', group: 'legal', months: 1 }, { name: 'New', group: '', months: null }]);
-    s.push(pick() + ' ' + exp.value + ' ' + ty.options.length);
+    s.push(pick() + ' ' + $(exp).day() + ' ' + ty.options.length);
     P.journalDocTypesSet([{ name: 'New', group: '', months: null }]);
-    s.push(pick() + ' ' + exp.value + ' ' + ty.options.length);
+    s.push(pick() + ' ' + $(exp).day() + ' ' + ty.options.length);
     var sent = new FormData(); P.journalDocAppend(sent, ROOM);
-    s.push(sent.get('doc_type') + '/' + sent.get('doc_group') + ' ' + date.value + ' ' + inp().files.length + ' ' + ROOM.querySelector('.t').value);
-    ok('FS-types-set', s[0] === 'Award (1 year) 2027-01-31' && s[1] === 'award (1 month) 2026-02-28 3' && s[2] === 'award (no longer on the list) 2026-02-28 3' && s[3] === 'award/legal 2026-01-31 1 words', s.join(' | '));
+    s.push(sent.get('doc_type') + '/' + sent.get('doc_group') + ' ' + sent.get('doc_date') + '/' + sent.get('expires_on') + ' ' + inp().files.length + ' ' + ROOM.querySelector('.t').value);
+    ok('FS-types-set', s[0] === 'Award (1 year) 2027-01-31' && s[1] === 'award (1 month) 2026-02-28 3' && s[2] === 'award (no longer on the list) 2026-02-28 3' && s[3] === 'award/legal 2026-01-31/2026-02-28 1 words', s.join(' | '));
     // ...an expiry typed over stays
     P.journalDocTypesSet([{ name: 'Award', group: 'Legal', months: 12 }]);
     exp.value = '2030-01-01'; $(exp).trigger('input');
     P.journalDocTypesSet([{ name: 'Award', group: 'Legal', months: 24 }]);
-    ok('FS-types-typed-date', exp.value === '2030-01-01' && pick() === 'Award (2 years)', exp.value + ' ' + pick());
+    ok('FS-types-typed-date', $(exp).day() === '2030-01-01' && pick() === 'Award (2 years)', exp.value + ' ' + pick());
     P.journalDocTypesSet([]);
     // journalDocSync: a stored file's months count from the day it was added, until it has a date of its own
-    ROOM.innerHTML = '<div class="journal-docrow" data-months="12" data-added="2026-03-15"><input type="date" class="journal-doc-date"><input type="date" class="journal-doc-exp"><span class="journal-doc-hint"></span></div>';
+    ROOM.innerHTML = '<div class="journal-docrow" data-months="12" data-added="2026-03-15">' + P.dayBox.html('Dated', 'journal-doc-date', '', { tip: '' }) + P.dayBox.html('Expires', 'journal-doc-exp', '', { tip: '' }) + '<span class="journal-doc-hint"></span></div>';
     var row = ROOM.firstChild; dd = row.querySelector('.journal-doc-date'); ex = row.querySelector('.journal-doc-exp'); var h = row.querySelector('.journal-doc-hint');
-    P.journalDocSync(row, 'type'); s = [ex.value + ' ' + h.textContent];
-    dd.value = '2025-01-01'; P.journalDocSync(row, 'date'); s.push(ex.value + ' ' + h.textContent);
+    P.journalDocSync(row, 'type'); s = [$(ex).day() + ' ' + h.textContent];
+    dd.value = '2025-01-01'; P.journalDocSync(row, 'date'); s.push($(ex).day() + ' ' + h.textContent);
     row.removeAttribute('data-added'); dd.value = ''; P.journalDocSync(row, 'date');
     var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-    s.push(ex.value === P.journalAddMonths(today, 12) ? h.textContent : ex.value);
+    s.push($(ex).day() === P.journalAddMonths(today, 12) ? h.textContent : ex.value);
     ok('FS-doc-added', s[0] === '2027-03-15 Expires 1 year after the day it was added.' && s[1] === '2026-01-01 Expires 1 year after its date.' && s[2] === 'Expires 1 year after today.', s.join(' | '));
     ROOM.innerHTML = '';
     // journalDeleteBar: what the server would refuse the note's author, and why

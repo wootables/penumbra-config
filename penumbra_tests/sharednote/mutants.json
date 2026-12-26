@@ -180,6 +180,7 @@
    "G-remove",
    "E-files",
    "H-first",
+   "H-snap",
    "H-set",
    "H-cell",
    "E-filesonly",
@@ -211,7 +212,25 @@
    "I-escape",
    "E-inline"
   ],
-  "scn": ["cell", "card", "cancel", "blank", "mention", "files", "filesonly", "paste", "layout", "smallcard", "conflict", "clear", "export", "setup", "restore", "inline", "discussion"]
+  "scn": [
+   "cell",
+   "card",
+   "cancel",
+   "blank",
+   "mention",
+   "files",
+   "filesonly",
+   "paste",
+   "layout",
+   "smallcard",
+   "conflict",
+   "clear",
+   "export",
+   "setup",
+   "restore",
+   "inline",
+   "discussion"
+  ]
  },
  "draft": {
   "edits": [
@@ -418,7 +437,8 @@
    ]
   ],
   "must": [
-   "C-layout-card", "C-layout-medium"
+   "C-layout-card",
+   "C-layout-medium"
   ],
   "scn": [
    "layout"
@@ -444,7 +464,7 @@
  "cfb8-medium": {
   "edits": [
    [
-    "#pnbCardsHost:not(.is-large):not(.is-xl) .journal-rownote-inline .journal-rownote-input { grid-row: 2; grid-column: 1 / -1; }",
+    "#pnbCardsHost:not(.is-large):not(.is-xl) .journal-rownote-inline .journal-rownote-compose { display: flex; flex-flow: row wrap; align-items: center; justify-content: flex-end; gap: 5px 4px; }",
     "",
     "cardscss"
    ]
@@ -469,6 +489,320 @@
   ],
   "scn": [
    "layout"
+  ]
+ },
+ "nt-unwritten": {
+  "edits": [
+   [
+    " ' not on the access list, so ' + (said.un === 1 ? 'was' : 'were') + ' not emailed and cannot open the report.' : '')",
+    " ' not on the access list and cannot open the report.' : '')"
+   ]
+  ],
+  "must": [
+   "M-unsent"
+  ],
+  "scn": [
+   "unsent"
+  ]
+ },
+ "nt-noreplyids": {
+  "edits": [
+   [
+    ", reply_ids: reps.map(function (n) { return n.ID; }) }) })",
+    " }) })"
+   ]
+  ],
+  "must": [
+   "G-remove",
+   "Z-ids",
+   "Z-new",
+   "Z-again"
+  ],
+  "scn": [
+   "files",
+   "thread"
+  ]
+ },
+ "nt-m043": {
+  "edits": [
+   [
+    "                box._snRid = (own && d.rid !== undefined) ? d.rid : String(jReportId());   // (2026-12-23, ntsweep) the report that note is in: the page can become a copy of it under the box (sharedSave)\n",
+    ""
+   ]
+  ],
+  "must": [
+   "Y-kept-next",
+   "Y-refused-next"
+  ],
+  "scn": [
+   "copied",
+   "copykept"
+  ],
+  "what": "without: the report that note is in: the page can become a copy of it under the box (sharedSave)"
+ },
+ "nt-m044": {
+  "edits": [
+   [
+    "var d = { html: typed ? ta.innerHTML : null, base: ask.base, id: ask.id, rid: box._snRid,",
+    "var d = { html: typed ? ta.innerHTML : null, base: ask.base, id: ask.id,"
+   ]
+  ],
+  "must": [
+   "Y-kept-next",
+   "Y-typed-next"
+  ],
+  "scn": [
+   "copykept",
+   "copytyped"
+  ]
+ },
+ "nt-m045": {
+  "edits": [
+   [
+    "return { html: both ? a.html + '<br>' + b.html : first.html, base: first.base, id: first.id, rid: first.rid,",
+    "return { html: both ? a.html + '<br>' + b.html : first.html, base: first.base, id: first.id,"
+   ]
+  ],
+  "must": [
+   "Y-join-next"
+  ],
+  "scn": [
+   "copyjoin"
+  ]
+ },
+ "nt-m046": {
+  "edits": [
+   [
+    "\n            run.dk = draftKeyNow(run.dk0, run.moves);   // (2026-12-23, ntsweep) the page may have become a copy while it was saved\n            var d = _snDrafts[run.dk], rid = String(run.rid);\n            if (run.ed.parentNode === box) { box._snBase = base; box._snId = id; box._snRid = rid; }\n            else if (d && d.from === run.ed) { d.base = base; d.id = id; d.rid = rid; }\n            else sharedBoxesOf(run.dk).forEach(function (b) { if (b._snFrom === run.ed) { b._snBase = base; b._snId = id; b._snRid = rid; } });\n",
+    "\n            var d = _snDrafts[run.dk];\n            if (run.ed.parentNode === box) { box._snBase = base; box._snId = id; }\n            else if (d && d.from === run.ed) { d.base = base; d.id = id; }\n            else sharedBoxesOf(run.dk).forEach(function (b) { if (b._snFrom === run.ed) { b._snBase = base; b._snId = id; } });\n"
+   ]
+  ],
+  "must": [
+   "Y-idlands-next"
+  ],
+  "scn": [
+   "idlands"
+  ],
+  "what": "without: the page may have become a copy while it was saved"
+ },
+ "nt-m047": {
+  "edits": [
+   [
+    "\n            run.dk = draftKeyNow(run.dk0, run.moves);   // (2026-12-23, ntsweep)\n            var d = _snDrafts[run.dk], back = { html: text === null ? null : sharedTextHtml(text), base: run.base, id: run.id, rid: String(run.rid), files: files, from: run.ed }, open = null;\n",
+    "\n            var d = _snDrafts[run.dk], back = { html: text === null ? null : sharedTextHtml(text), base: run.base, id: run.id, files: files, from: run.ed }, open = null;\n"
+   ]
+  ],
+  "must": [
+   "Y-join",
+   "Y-join-next",
+   "Y-open",
+   "Y-open-next"
+  ],
+  "scn": [
+   "copyjoin",
+   "copyopen"
+  ],
+  "what": "without: var d = _snDrafts[run.dk], back = { html: text === null ? null : sharedTextHtml(text), base: run.base, id: run.id, rid: String(run.rid), files: files,"
+ },
+ "nt-m049": {
+  "edits": [
+   [
+    "\n                    open._snBase = back.base; open._snId = back.id; open._snRid = back.rid;\n",
+    "\n                    open._snBase = back.base; open._snId = back.id;\n"
+   ]
+  ],
+  "must": [
+   "Y-open-next"
+  ],
+  "scn": [
+   "copyopen"
+  ]
+ },
+ "nt-m051": {
+  "edits": [
+   [
+    "\n            if (textSame && !files.length) { sharedClose(box, false); return; }\n            // (2026-12-23, ntsweep) The page became another report under this box, or under the draft it opened with (Save as Copy, a new ID): the note it\n            // began from is the first one's, and Save changed that one while the copy's row stayed empty. The copy lacks that note, so\n            // the text is a first note there (one written there since is asked about as ever: 409). Under a new ID it is the same note.\n            if (box._snRid !== undefined && box._snRid !== String(jReportId())) {\n                if (_jNotesMoved) { sharedStatus(box, 'warn', 'The page is still reading the copy\\u2019s notes. Save again in a moment.'); return; }\n                if (base !== null && !noteIdsOf('row', key)[String(box._snId)]) { base = box._snBase = null; box._snId = null; textSame = !text.trim(); }\n                box._snRid = String(jReportId());\n            }\n",
+    "\n            if (textSame && !files.length) { sharedClose(box, false); return; }\n"
+   ]
+  ],
+  "must": [
+   "Y-card",
+   "Y-refused-next"
+  ],
+  "scn": [
+   "copied",
+   "copycard"
+  ],
+  "what": "without: The page became another report under this box, or under the draft it opened with (Save as Copy, a new ID): the note it"
+ },
+ "nt-m052": {
+  "edits": [
+   [
+    "var run = box._snSaving = { rid: jReportId(), ed: ta.closest('.pnb-sharednote-edit'), dk: snDraftKey(key), dk0: snDraftKey(key), moves: _draftMoves.length, files: files,",
+    "var run = box._snSaving = { rid: jReportId(), ed: ta.closest('.pnb-sharednote-edit'), dk: snDraftKey(key), files: files,"
+   ]
+  ],
+  "must": [
+   "P-409-again",
+   "P-409-asks",
+   "P-409-draft",
+   "Y-refused",
+   "Y-refused-next"
+  ],
+  "scn": [
+   "copied",
+   "lost"
+  ]
+ },
+ "nt-m054": {
+  "edits": [
+   [
+    "\n                + (said.un ? said.un + ' of the mentioned people ' + (said.un === 1 ? 'is' : 'are') + ' not on the access list, so ' + (said.un === 1 ? 'was' : 'were') + ' not emailed and cannot open the report.' : '')\n",
+    "\n                + (said.un ? said.un + ' of the mentioned ' + (said.un === 1 ? 'person is' : 'people are') + ' not on the access list and cannot open the report.' : '')\n"
+   ]
+  ],
+  "must": [
+   "M-noaccess",
+   "M-noaccess-two"
+  ],
+  "scn": [
+   "mailword"
+  ]
+ },
+ "nt-x125": {
+  "edits": [
+   [
+    "\n            cardPaintOwed($panel, key, 'row');\n            refreshCardNotes(key, 'row');\n            if (window.Penumbra.refreshJournalBadge) window.Penumbra.refreshJournalBadge();\n            journalPanelAgain();\n",
+    "\n            cardPaintOwed($panel, key, 'row');\n            refreshCardNotes(key, 'row');\n            if (window.Penumbra.refreshJournalBadge) window.Penumbra.refreshJournalBadge();\n"
+   ]
+  ],
+  "must": [
+   "S-panel"
+  ],
+  "scn": [
+   "panelreads"
+  ]
+ },
+ "nt-x128": {
+  "edits": [
+   [
+    "\n        // (2026-12-24, ntsweep) ...as the server keeps it (PHP's trim): a note saved with a blank line above its text was, at the next Save in the same\n        // box, \"Changed by\" its own author.\n        function snTrim(t) { return String(t || '').replace(/\\s+$/, '').replace(/^[ \\t\\r\\n\\0\\x0B]+/, ''); }\n        function sharedTyped(box) { return snTrim(snText(box.querySelector('.pnb-sharednote-input'))); }\n        function sharedChanged(box) { return sharedTyped(box) !== snTrim(box._snBase); }\n",
+    "\n        function sharedTyped(box) { return snText(box.querySelector('.pnb-sharednote-input')).replace(/\\s+$/, ''); }\n        function sharedChanged(box) { return sharedTyped(box) !== (box._snBase || '').replace(/\\s+$/, ''); }\n"
+   ]
+  ],
+  "must": [
+   "E-again",
+   "E-blank",
+   "N-cell",
+   "N-post",
+   "V-again-done",
+   "V-again-rest",
+   "V-again-word"
+  ],
+  "scn": [
+   "again",
+   "blank"
+  ],
+  "what": "without: ...as the server keeps it (PHP's trim): a note saved with a blank line above its text was, at the next Save in the same"
+ },
+ "nt-x129": {
+  "edits": [
+   [
+    "\n            var text = snTrim(snText(ta)), base = box._snBase;\n",
+    "\n            var text = snText(ta).replace(/\\s+$/, ''), base = box._snBase;\n"
+   ]
+  ],
+  "must": [
+   "V-blank-next"
+  ],
+  "scn": [
+   "blankabove"
+  ]
+ },
+ "nt-x131": {
+  "edits": [
+   [
+    "\n                    if (resp && resp.key_stale) { if (window.Penumbra.journalKeyStale) window.Penumbra.journalKeyStale(); return null; }\n                    if (!resp || resp.status !== 'success') return $.Deferred().reject().promise();   // (2026-12-24, ntsweep) an error is no word that the note is gone\n                    var n = sharedNoteIn(resp.notes || []); return n ? String(n.ID) : null;\n",
+    "\n                    if (resp && resp.key_stale) { if (window.Penumbra.journalKeyStale) window.Penumbra.journalKeyStale(); return null; }\n                    var n = sharedNoteIn((resp && resp.notes) || []); return n ? String(n.ID) : null;\n"
+   ]
+  ],
+  "must": [
+   "Q-lookerr"
+  ],
+  "scn": [
+   "lookuperr"
+  ],
+  "what": "without: an error is no word that the note is gone"
+ },
+ "nt-x132": {
+  "edits": [
+   [
+    "\n            sharedStagedPaint(box);\n            if (sharedRun(box)) sharedRun(box).no = refused.join(' ');   // (2026-12-24, ntsweep) said again once that save is over (sharedSaved)\n            sharedStatus(box, refused.length ? 'error' : null, refused.length ? refused.join(' ')\n",
+    "\n            sharedStagedPaint(box);\n            sharedStatus(box, refused.length ? 'error' : null, refused.length ? refused.join(' ')\n"
+   ]
+  ],
+  "must": [
+   "V-refused"
+  ],
+  "scn": [
+   "refpick"
+  ],
+  "what": "without: said again once that save is over (sharedSaved)"
+ },
+ "nt-x133": {
+  "edits": [
+   [
+    "mt = $.trim((run.no || '') + ' ' + sharedMentionsText(said));",
+    "mt = sharedMentionsText(said);"
+   ]
+  ],
+  "must": [
+   "V-text"
+  ],
+  "scn": [
+   "heldtext"
+  ]
+ },
+ "nt-x134": {
+  "edits": [
+   [
+    "\n            if (mt) sharedSay(box, run.no ? 'error' : (said.un || said.off || said.note) ? 'warn' : 'success', mt);\n",
+    "\n            if (mt) sharedSay(box, (said.un || said.off || said.note) ? 'warn' : 'success', mt);\n"
+   ]
+  ],
+  "must": [
+   "V-refused"
+  ],
+  "scn": [
+   "refpick"
+  ]
+ },
+ "nt-x135": {
+  "edits": [
+   [
+    "\n                sharedStatus(box, 'error', (run.textIn ? (run.noteGone ? 'Your text was saved, but the note was deleted since. ' : 'Your text is saved. ') : '') + why + (gone",
+    "\n                sharedStatus(box, 'error', (run.textIn ? 'Your text is saved. ' : '') + why + (gone"
+   ]
+  ],
+  "must": [
+   "Q-gone-text"
+  ],
+  "scn": [
+   "gonebetween"
+  ]
+ },
+ "nt-x136": {
+  "edits": [
+   [
+    "\n                        run.noteGone = true;\n                        failed.push({ f: f, why: 'not saved, as the row\\'s note was deleted meanwhile.' });\n",
+    "\n                        failed.push({ f: f, why: 'not saved, as the row\\'s note was deleted meanwhile.' });\n"
+   ]
+  ],
+  "must": [
+   "Q-gone-text"
+  ],
+  "scn": [
+   "gonebetween"
   ]
  }
 }

@@ -235,7 +235,7 @@ EXPECT = {
     'snipguard': ['P-snip-shown', 'E-snip-skip'],
     'snipjournal': ['P-snipj-shown', 'E-snip-once'],
     'srve': ['SE-bulk-strval', 'SE-hist-int', 'SE-used-keys', 'SE-sum-remap', 'SE-is-toggle', 'SE-sched-sum', 'SE-eval-keep'],
-    'srvf': ['SF-off-mark', 'SF-off-notes', 'SF-enc-open', 'SF-key-viewer', 'SF-key-bulk', 'SF-key-editor', 'SF-legacy', 'SF-cap'],
+    'srvf': ['SF-off-mark', 'SF-off-notes', 'SF-enc-open', 'SF-key-viewer', 'SF-key-bulk', 'SF-key-editor', 'SF-legacy', 'SF-cap', 'SF-cap-held', 'SF-commit'],
     'stateonly': ['P-state-noid', 'G-state-off', 'G-state-bulk'],
     'blankkey': ['G-blank-shown', 'G-blank-box', 'G-blank-notes', 'G-blank-bulk', 'G-blank-note'],
     'grpsort': ['P-grpsort-grouped', 'G-grpsort'],
@@ -351,7 +351,7 @@ CONTROL_RED_E = ['E-fail-prev', 'E-fail-prev-http', 'E-fail-burst', 'E-hist-flip
 # scenario: exactly Round F's asserts fail. Frozen 2026-10-08 from its first run (tgi/orig = live
 # at 11:33, the aee4c22 build). SF-enc-open and SF-key-editor pass there too - that build wrote
 # everything; mutants f-enc / f-editor make them bite.
-CONTROL_RED_F = ['SF-off-mark', 'SF-off-notes', 'SF-key-viewer', 'SF-key-bulk', 'SF-legacy', 'SF-cap']
+CONTROL_RED_F = ['SF-off-mark', 'SF-off-notes', 'SF-key-viewer', 'SF-key-bulk', 'SF-legacy', 'SF-cap', 'SF-cap-held', 'SF-commit']   # (2026-12-23, ntsweep) the last two
 # (--control-f runs Rounds A-F's scenarios; Round G's came later.)
 # --control-g: the build before Round G (2026-10-08; the newest *.bak-*-tgj files, or --dir) on
 # EVERY scenario: EXACTLY CONTROL_RED_G must fail. Frozen 2026-10-08 from the control run on the

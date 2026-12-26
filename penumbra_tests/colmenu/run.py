@@ -328,7 +328,7 @@ MUTANTS = {
     'ns-flatonly': ([('menu', "if (!mine) { window.Penumbra.groupByColumn(e.g); }", "if (!gcol) { window.Penumbra.groupByColumn(e.g); }")],
                     ['L-mnestgb-nsRegroup', 'L-ggnest-gnKbdPick'], ['mnestgb', 'ggnest']),
     'ns-again': ([('menu', "                run: function () { if (!mine) { window.Penumbra.groupByColumn(e.g); } } }", "                run: function () { window.Penumbra.groupByColumn(e.g); } }"),
-                  ('main', "            if ($(document.body).hasClass('group-mode-active') && actualCol === String(currentGroupingColumn)) return;", "")],   # (2026-11-17) $(document.body): 68221c5
+                  ('main', "            if ($(document.body).hasClass('group-mode-active') && (actualCol === String(currentGroupingColumn)\n                || (_gbJn !== null && _gbJn === window.Penumbra.journalShownName(currentGroupingColumn)))) return;", "")],   # (2026-11-17) $(document.body): 68221c5
                  ['L-ggnest-gnTickNoop'], ['ggnest']),
     'ns-copyplain': ([('main', "        var $opt = $('<option></option>').attr({ value: name, 'data-nested-parent': String(col), 'data-nested-sub': String(sub), 'data-nested-colid': th.getAttribute('data-column'), 'data-nested-mapkey': String(col).toUpperCase() }).text(name);",
                        "        var $opt = $('<option></option>').attr({ value: name }).text(name);")],
@@ -422,7 +422,7 @@ MUTANTS = {
     'm-chosenoff': ([('main', "                !(_groupLayoutChosen && $(document.body).hasClass('group-mode-active')), true);", "                false, true);")], ['L-mauto-autoMany', 'L-mauto-redecides'], ['mauto']),
     'm-ungroupkeep': ([('main', "        _groupLayoutChosen = false;   // (grpauto) the next grouping starts unchosen\n        currentGroupLimit = null;\n        $(document.body).removeClass('group-mode-active');\n        // applyPagination()",
                         "        currentGroupLimit = null;\n        $(document.body).removeClass('group-mode-active');\n        // applyPagination()")], ['L-mauto-ungroupResets'], ['mauto']),
-    'm-samecol': ([('main', "            if ($(document.body).hasClass('group-mode-active') && actualCol === String(currentGroupingColumn)) return;", "            if (actualCol === String(currentGroupingColumn)) return;")], ['L-mauto-sameAgain'], ['mauto']),
+    'm-samecol': ([('main', "            if ($(document.body).hasClass('group-mode-active') && (actualCol === String(currentGroupingColumn)", "            if ((actualCol === String(currentGroupingColumn)")], ['L-mauto-sameAgain'], ['mauto']),
     'm-staleform': ([('main', "                limit: currentGroupLimit || null,\n",
                       "                limit: _groupNormalizeLimit({ n: $('#groupLimitN').val(), dir: $('#groupLimitDir').val(), other: $('#groupLimitOther').is(':checked'), minRows: $('#groupLimitMinRows').val() }),\n")],
                     ['L-mauto-staleForm'], ['mauto']),
@@ -450,7 +450,7 @@ MUTANTS = {
     # (sweep) the round-1 line: a bare trigger left a cancelled dialog's radio pick standing
     'm-trigstale': ([('main', "                                _groupLayoutPicked = !!_gbOpts.layout;\n", "                                if (_gbOpts.layout) _groupLayoutPicked = true;\n")], ['L-mauto2-cancelledPick'], ['mauto2']),
     # --- (2026-10-20, grpmenu) main.js: what the group menu runs
-    'm-barlast': ([('main', "            sorted.forEach(function (el) { $c[0].insertBefore(el, after); });", "            sorted.forEach(function (el) { $c.append(el); });")], ['L-ggmenu-gmBarLast'], ['ggmenu']),
+    'm-barlast': ([('main', "            sorted.forEach(function (el) { parent.insertBefore(el, after); });", "            sorted.forEach(function (el) { parent.appendChild(el); });")], ['L-ggmenu-gmBarLast'], ['ggmenu']),
     'm-otherlast': ([('main', "                return (oa !== ob) ? (oa ? 1 : -1) : cmp(a, b);", "                return cmp(a, b);")], ['L-ggmenu-gmOtherLast'], ['ggmenu']),
     'm-onlyadds': ([('main', "            p.cols.forEach(function (c, k) { st.sel[c] = p.vals[k]; });", "            p.cols.forEach(function (c, k) { st.sel[c] = (st.sel[c] || []).concat(p.vals[k]); });")], ['L-ggmenu-gmOnlyReplaces'], ['ggmenu']),   # (re-anchored, sweep 2)
     'm-gmask': ([('main', "            if (outer !== String(before.levels[0]) && outer.indexOf(':') === -1 && _pnbGroupAllUnique(outer)", "            if (false && outer !== String(before.levels[0]) && outer.indexOf(':') === -1 && _pnbGroupAllUnique(outer)"),
@@ -608,7 +608,7 @@ MUTANTS = {
                   ['L-mcell-cellRaw'], ['mcell']),
     # (2026-11-17) re-anchored: penumbraHeaderFilterAddItem (splitviz, 2026-10-26) repeats the two lines; the end of
     # penumbraHeaderFilterAdd (the comment after it is selflt's) is its own. Same break: the value replaces the ones there
-    'm-celladd': ([('main', "        st.sel[C] = cur;\n        _pnbFsApplySearch(_pnbFsCompose(st, fields));\n        return true;\n    }\n    // (2026-10-30, selflt) A selection's values at once",
+    'm-celladd': ([('main', "        st.sel[C] = cur;\n        _pnbFsApplySearch(_pnbHdrCompose(st, fields, J));\n        return true;\n    }\n    // (2026-10-30, selflt) A selection's values at once",
                     "        st.sel[C] = [v];\n        _pnbFsApplySearch(_pnbFsCompose(st, fields));\n        return true;\n    }\n    // (2026-10-30, selflt) A selection's values at once")],
                   ['L-mcell-cellAdd'], ['mcell']),   # (re-anchored 2026-10-20: penumbraPivotMenuFilter has the same line; penumbraHeaderFilterAdd's is the one)
     'm-cellex': ([('main', "fields = [exclude ? { col: C, blank: true, mode: 'ex' } : { col: C, blank: true }];", "fields = [{ col: C, blank: true }];")],
@@ -651,7 +651,7 @@ MUTANTS = {
     'n-linkval': ([('main', "        nestedCellQuery: function (td, target) { return _nestedCellFilterQuery(td, target, true); },", "        nestedCellQuery: function (td, target) { return _nestedCellFilterQuery(td, target, false); },")], ['L-mnest-nestLinkOpens', 'L-mnest-nestLinkFilter'], ['mnest']),
     # --- (round 23) nested-table columns
     'n-filter': ([('menu', "if (!isJournal(col) && !isNum && !nested && typeof A.filterInfo === 'function'", "if (!isJournal(col) && !isNum && typeof A.filterInfo === 'function'")], ['L-mnest-nestNoFilter'], ['mnest']),
-    'n-top': ([('main', "            if (rawV != null && String(rawV).indexOf('@@JSON') === 0) {", "            if (false) {")], ['L-mnest-nestStats'], ['mnest']),
+    'n-top': ([('main', "            if (!jv && rawV != null && String(rawV).indexOf('@@JSON') === 0) {", "            if (false) {")], ['L-mnest-nestStats'], ['mnest']),
     'n-sub': ([('menu', "        if (cell && cell.nested && typeof A.nestedCellQuery === 'function') {", "        if (false) {")], ['L-mnest-nestSubOpens', 'L-mnest-nestSubFilter'], ['mnest']),
     # --- (round 21) Column stats, the notes button, Remove calculated column
     's-noflyout': ([('menu', "            look.push({ act: 'stats', label: 'Column stats', sub: true, items: function () { return statsItems(col); } });\n", "")], ['L-mflat-statsLine'], ['mflat']),
@@ -710,8 +710,8 @@ MUTANTS = {
                      "        var tables = [c.th.closest('table')];")], ['L-gmenu-fitGroup'], ['gmenu']),
     # (re-anchored 2026-10-20, mutfix: since round 21 statsFiltered reads the Column stats list, which
     # penumbraHeaderColProfile counts; the penumbraHeaderColStats line it hit feeds only a journal column's counts now)
-    'm-statshidden': ([('main', "            if (rows[i].classList.contains('search-hidden')) continue;\n            var idx = _pnbLazyRowIndex(rows[i]), m = (idx >= 0) ? masterRowData[idx] : null;\n            if (!m) continue;\n            n++;\n            var rawV = m.get(name);",
-                        "            var idx = _pnbLazyRowIndex(rows[i]), m = (idx >= 0) ? masterRowData[idx] : null;\n            if (!m) continue;\n            n++;\n            var rawV = m.get(name);")], ['L-mflat-statsFiltered'], ['mflat']),
+    'm-statshidden': ([('main', "            if (rows[i].classList.contains('search-hidden')) continue;\n            var idx = _pnbLazyRowIndex(rows[i]), m = (idx >= 0) ? masterRowData[idx] : null;\n            if (!m) continue;\n            n++;\n            var rawV = m.get(name),",
+                        "            var idx = _pnbLazyRowIndex(rows[i]), m = (idx >= 0) ? masterRowData[idx] : null;\n            if (!m) continue;\n            n++;\n            var rawV = m.get(name),")], ['L-mflat-statsFiltered'], ['mflat']),
     # (2026-10-20, jrnhidden) its twin in penumbraHeaderColStats, which since round 21 feeds only a journal column's
     # counts (a toggle's Checked / Unchecked, Notes' rows): statsJournalFiltered reads them with rows hidden
     'm-jrnhidden': ([('main', "            if (rows[i].classList.contains('search-hidden')) continue;\n            var idx = _pnbLazyRowIndex(rows[i]), m = (idx >= 0) ? masterRowData[idx] : null;\n            if (!m) continue;\n            var v = m.get(name);",

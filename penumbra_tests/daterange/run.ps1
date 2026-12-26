@@ -75,6 +75,7 @@ $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 $live = '\\oitras\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 $work = Join-Path $env:TEMP ('pnb_daterange_' + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $work $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 # The app files the three halves read. A stage usually holds only what was

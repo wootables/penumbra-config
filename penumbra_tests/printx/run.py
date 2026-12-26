@@ -29,7 +29,9 @@ CHK = {
 }
 MUTANTS = {
     # css (main.css mixes endings: anchors carry none)
-    'c-barwhite': ([('css', ':not([style*="background-color"]):not([style*="background-image"]) {', ':not([style*="background-color"]) {')], ['L-xflat-barPrints'], ['xflat']),
+    # (2026-12-25: the whole selector, as c-bump has it - its end alone is in the scratch and row-fill rules too since then)
+    'c-barwhite': ([('css', '    th:not(#pnb-print):not(#pnb-print-2), td:not(#pnb-print):not(#pnb-print-2):not([style*="background-color"]):not([style*="background-image"]) {',
+                     '    th:not(#pnb-print):not(#pnb-print-2), td:not(#pnb-print):not(#pnb-print-2):not([style*="background-color"]) {')], ['L-xflat-barPrints'], ['xflat']),
     'c-barexact': ([('css', '    td[style*="background-color"], td[style*="background-image"] {', '    td[style*="background-color"] {')], ['L-xflat-barExact'], ['xflat']),
     'c-bump': ([('css', '    th:not(#pnb-print):not(#pnb-print-2), td:not(#pnb-print):not(#pnb-print-2):not([style*="background-color"]):not([style*="background-image"]) {',
                  '    th:not(#pnb-print), td:not(#pnb-print):not([style*="background-color"]):not([style*="background-image"]) {')], ['L-pdark-gtLabel'], ['pdark']),

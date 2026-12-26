@@ -18,6 +18,11 @@
 #   py -3 run.py --scn a,b    --keep    --verbose
 #   py -3 run.py --lkcases F                       the autofill= readings LS-parse checks (default: the lookupsrv
 #                                                  suite's autofill_cases.json, beside this suite's folder)
+#   py -3 run.py --late                            (2026-12-25) a busy PC made certain: penumbra_fields.js comes half
+#                                                  a second after the page asked for the journal's state. All stays
+#                                                  green: the answers wait for the page's scripts (without that the
+#                                                  checks of the grouped scenes are red here: G-order, TG-bands,
+#                                                  LG-bands, Q-bands, M-bands and what follows from them)
 #
 # Headless Edge over CDP (jrowfeat's flags); stages into %TEMP%; writes nothing to the webroot.
 # Needs Python 3 + websocket-client.
@@ -128,6 +133,7 @@ scn_arg = opt('--scn')
 control = flag('--control')
 keep = flag('--keep')
 verbose = flag('--verbose')
+late = flag('--late')
 lk_cases = opt('--lkcases', os.path.join(os.path.dirname(HERE), 'lookupsrv', 'autofill_cases.json'))   # (2026-12-19, part B)
 if args: raise SystemExit('unknown arguments: ' + ' '.join(args))
 
@@ -302,12 +308,14 @@ LOOKUP_JS = r"""
               : mode === 'signin' ? no(0, null, '')
               : mode === 'html' ? no(200, null, '<!DOCTYPE html><html><body>Sign in</body></html>', 'parsererror') : null;
       var resp = mode === 'payload' ? { error: 'Access Denied.' } : rows;
-      var t = setTimeout(function () {
+      // (2026-12-25) in steps of 20 ms, as the driver waits: what acts before a slow answer does so on a slow PC too
+      var t, left = mode === 'slow' ? 35 : 1, step = function () { t = setTimeout(--left > 0 ? step : answer, 20); }, answer = function () {
         over = true;
         if (bad) { try { if (opts.error) opts.error(bad.xhr, bad.ts, 'error'); } catch (e) { } d.reject(bad.xhr, bad.ts, 'error'); return; }
         try { if (opts.success) opts.success(resp, 'success', { status: 200 }); } catch (e) { window.__errors.push('lookup success threw: ' + String(e)); }
         d.resolve(resp, 'success', { status: 200 });
-      }, mode === 'slow' ? 700 : 20);
+      };
+      step();
       var p = d.promise();
       p.abort = function () { if (over) return; over = true; clearTimeout(t); window.__J_LOOKUP_ABORTS++; d.reject({ status: 0, statusText: 'abort' }, 'abort', 'abort'); };
       return p;
@@ -328,6 +336,12 @@ def build_harness(panel, index_text=''):
         ("    if (action === 'toggles') return { status: 'success', installed: true, toggles: JSON.parse(JSON.stringify(J.toggles)) };",
          "    if (action === 'toggles') return { status: 'success', installed: true, toggles: JSON.parse(JSON.stringify(J.toggles)),"
          " fields: JSON.parse(JSON.stringify(J.fields || {})), field_ready: window.__FIELD_READY === false ? false : true };" + SERVER_JS),
+        # (2026-12-25) The app starts when the page is ready, with every script in. This page starts main.js at once: on a
+        # busy PC the journal's answer came before penumbra_fields.js, and nobody was there to take the columns' values.
+        # Here too an answer waits for the page's scripts.
+        ("    setTimeout(function () {\n      try { if (opts.success) opts.success(resp, 'success', { status: 200 }); }",
+         "    (document.readyState === 'loading' ? function (f, ms) { document.addEventListener('DOMContentLoaded', function () { setTimeout(f, ms); }); }"
+         " : setTimeout)(function () {\n      try { if (opts.success) opts.success(resp, 'success', { status: 200 }); }"),
         # (2026-12-19, part B) the lookup columns' searches, before jQuery.getJSON and the rest call jQuery.ajax
         ("  jQuery.getJSON = function (u, x, cb) {", LOOKUP_JS + "  jQuery.getJSON = function (u, x, cb) {"),
         # (phase 2) the card view for the cards scenario alone, before the menu engine, as index.php loads them
@@ -369,20 +383,30 @@ for _ in range(150):
     try: jget('/json/version'); break
     except Exception: time.sleep(0.2)
 
+# (--late) true half a second after the page asked for the journal's state
+ASKED = ('(function () { if (!(window.__ajaxLog || []).some(function (u) { return /action=toggles/.test(u); })) return false;'
+         ' window.__askedAt = window.__askedAt || performance.now(); return performance.now() - window.__askedAt > 500; })()')
 def run_page(scn):
     t = jget('/json/new?about:blank', 'PUT')
     ws = websocket.create_connection(t['webSocketDebuggerUrl'], timeout=300, suppress_origin=True)
-    n = [0]
-    def call(m, p=None):
+    n, held = [0], []
+    def ask(m, p=None):
         n[0] += 1; mid = n[0]
         ws.send(json.dumps({'id': mid, 'method': m, 'params': p or {}}))
         while True:
             r = json.loads(ws.recv())
+            if r.get('method') == 'Fetch.requestPaused': held.append((r['params']['requestId'], time.time()))
             if r.get('id') == mid: return r.get('result', {})
+    def call(m, p=None):
+        r = ask(m, p)
+        if held and (ask('Runtime.evaluate', {'expression': ASKED, 'returnByValue': True}).get('result', {}).get('value') or time.time() - held[0][1] > 20):
+            ask('Fetch.continueRequest', {'requestId': held.pop(0)[0]})
+        return r
     try:
         call('Network.enable')
         call('Network.setCacheDisabled', {'cacheDisabled': True})
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
+        if late: call('Fetch.enable', {'patterns': [{'urlPattern': '*/penumbra_fields.js*'}]})
         pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=%s' % (hp, scn))
         t0 = time.time()
         while time.time() - t0 < 180:

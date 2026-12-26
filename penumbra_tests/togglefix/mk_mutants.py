@@ -100,7 +100,7 @@ M = {
     'miss-note-msg': ([('js/main.js', "                + v.missing.map(function (c) { return '<strong>' + escapeHtml(c) + '</strong>'; }).join(' or ')\n",
                         "                + 'a key'\n")],
                       ['K-miss-note'], ['missing']),
-    'miss-lock-msg': ([('js/main.js', "                else if (v && v.reason === 'missing') msg = 'Toggle columns open once every key column in step 1 is in the data.';\n", "")],
+    'miss-lock-msg': ([('js/main.js', "                else if (v && v.reason === 'missing') msg = 'These columns wait until every column of the row key is in the data.';\n", "")],
                       ['K-miss-lock'], ['missing']),
     'miss-bulk-msg': ([('js/main.js', "                    ? 'The journal key column ' + _kv.missing.join(', ') + ' is not in this data, so rows cannot be identified.'\n",
                         "                    ? 'The journal key column is not unique for this data, so rows cannot be identified.'\n")],
@@ -459,8 +459,8 @@ M = {
                           "            var defs = Object.keys(st).map(function (k) { return { key: k }; });\n            for (var d = 0; d < defs.length; d++) {\n                var m = ownMeta(st, defs[d].key);\n")],
                         ['G-key-count'], ['keywarn']),
     # (2026-10-08 Round N: setParked repeats the line - the comment above keeps this one.)
-    'g-js-loadedkey': ([('js/main.js', "            // ...and the note under step 1 drops a stale \"saved with the key\" at once.\n            try { if (document.getElementById('journalKeyUniqueNote') && keyCols()) refreshKeyNote(computeValidity()); } catch (e) { }\n",
-                         "            // ...and the note under step 1 drops a stale \"saved with the key\" at once.\n")],
+    'g-js-loadedkey': ([('js/main.js', "            // ...and the row key's note drops a stale \"saved with the key\" at once.\n            try { if ($('#journalKeyUniqueNote').length && keyCols()) refreshKeyNote(computeValidity()); } catch (e) { }\n",
+                         "            // ...and the row key's note drops a stale \"saved with the key\" at once.\n")],
                        ['G-key-saved'], ['keywarn']),
     # (2026-10-08 Round M: the call hands over the saved toggles; a comment line sits above it.)
     # (2026-11-28) re-anchored on live: savedkey (2026-11-17): a comment and the saved-key line between the old comment anchor and the call
@@ -473,8 +473,8 @@ M = {
     'g-js-band-read': ([('js/main.js', "                    cellTexts.push(_rcaTd ? String(penumbraReadCellForSummary(_rcaTd)).trim() : '');\n",
                          "                    cellTexts.push(_rcaTd ? _rcaTd.textContent.trim() : '');\n")],
                        ['G-band-sum', 'G-band-rank', 'G-band-tick'], ['bandsum']),
-    'g-js-band-presort': ([('js/main.js', "            var _preAggCol = penumbraGroupAggHeaderName(currentGroupAgg.column);   // a toggle's label -> its column\n",
-                            "            var _preAggCol = currentGroupAgg.column;\n")],
+    'g-js-band-presort': ([('js/main.js', "        var col = penumbraGroupAggHeaderName(currentGroupAgg.column), id = null, vk = null, read = new Map();\n",
+                            "        var col = currentGroupAgg.column, id = null, vk = null, read = new Map();\n")],
                           ['G-band-rank'], ['bandsum']),
     'g-js-band-refresh': ([('js/main.js', "                try { refreshToggleBandSummary(); } catch (e) { /* no grouped view */ }\n", "")],
                           ['G-band-sum', 'G-band-rank', 'G-band-tick'], ['bandsum']),
@@ -745,7 +745,7 @@ M = {
     'n-js-dirty-notesig': ([('js/main.js', "                            sig = n + '|' + rowKey + (keyDirty() ? '|d' : '');\n", "                            sig = n + '|' + rowKey;\n")],
                            ['N-save-shown'], ['keydirty', 'rekeysave']),
     'n-js-bulk-dirty': ([('js/main.js', "            if (keyDirty()) { bulkFail(KEY_DIRTY_TIP); return; }   // (2026-10-08)\n", "")], ['N-dirty-bulk'], ['keydirty']),
-    'n-js-keywarn': ([('js/main.js', " so they do not show with this one until you save. When you save, the ones on rows in this data move to this key with their rows; the rest stay filed under the old key, and come back if you switch the key back.</div>';\n",
+    'n-js-keywarn': ([('js/main.js', " so they are hidden until you save. Then the ones on rows in this data move to this key; the rest stay filed under the old one, and come back if you switch back.</div>';\n",
                        " so they do not show with this one. They stay saved and come back if you switch the key back.</div>';\n")],
                      ['N-dirty-note'], ['keydirty']),
     # ---- the page: every row write names its key columns
@@ -780,7 +780,7 @@ M = {
     'n-js-parked-reset': ([('js/main.js', "                keep[field] = 0;\n", "")], ['N-parked-move'], ['parked']),
     'n-js-parked-indata': ([('js/main.js', "                var movable = canEdit && !keyDirty() && !!(v && v.ok) && inData;\n", "                var movable = canEdit && !keyDirty() && !!(v && v.ok);\n")],
                            ['N-parked-note'], ['parked']),
-    'n-js-left-it': ([('js/main.js', "': step 1 of the journal setup lists ' + (oneLeft ? 'it' : 'them') + '.';", "': step 1 of the journal setup lists them.';")], ['N-parked-move'], ['parked']),
+    'n-js-left-it': ([('js/main.js', "': Row key in View Options lists ' + (oneLeft ? 'it' : 'them') + '.';", "': Row key in View Options lists them.';")], ['N-parked-move'], ['parked']),
     'n-js-rekey-click': ([('js/main.js', "        $(document).on('click', '.journal-rekey-btn', function (e) {\n", "        $(document).on('click', '.journal-rekey-btn-x', function (e) {\n")],
                          ['N-parked-move'], ['parked']),
     # ---- the server: the page's reads file first, and read the plain ones alone
@@ -983,7 +983,7 @@ M = {
     'q-je-strip': ([('journal_export.php', "        if (!is_array($rows) || !is_array($res) || empty($res['whoNames']) || !is_array($res['whoNames'])) return $rows;\n", "        return $rows;\n")],
                    ['SQ-who-sig'], ['srvq']),
     'q-je-sort-toggle': ([('journal_export.php', "        foreach ($resolver['colMeta'] as $cm) $map[strtoupper('__JOURNAL_TOGGLE__' . $cm['key'])] = (string)$cm['name'];\n", "")], ['SQ-sort'], ['srvq']),
-    'q-je-group-comma': ([('journal_export.php', "            if ($to === null || strpos($to, ',') !== false) continue;\n", "            if ($to === null) continue;\n")], ['SQ-group'], ['srvq']),
+    'q-je-group-comma': ([('journal_export.php', "            $levels[$i] = str_replace(',', '&#44;', $to) . $sfx;\n", "            $levels[$i] = $to . $sfx;\n")], ['SQ-group'], ['srvq']),
     'q-je-group-who': ([('journal_export.php', "            if (isset($byWho[strtoupper($t)])) $to = (string)$byWho[strtoupper($t)];\n            elseif",
                          "            if (false) $to = null;\n            elseif")], ['SQ-group'], ['srvq']),
     'q-ps-dual-off': ([('penumbra_search.php', "            $parsedQuery[$i]['journalToggle'] = true;\n", "            if ($want !== null) $parsedQuery[$i]['value'] = $want ? '1' : '0';\n")], ['SQ-dual'], ['srvq']),
@@ -1058,7 +1058,7 @@ M = {
     's-pj-delfail': ([('js/penumbra_journal.js', "            status('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not delete the note. Please try again.')), 'error');\n", "            status('<strong>Error:</strong> Could not delete the note. Please try again.', 'error');\n")], ['S-del-gone'], ['sfail']),
     # (2026-11-28) re-anchored on live: postgone: a _pgLost line after the status line
     's-mj-card-postfail': ([("js/main.js", "                $status.attr('data-kind', 'error').text(journalFailText(xhr, 'Could not save the note. Please try again.'));\n                _pgLost(journalFailText(xhr, 'Could not save the note.'));   // (postgone)\n", "                $status.attr('data-kind', 'error').text('Could not save the note. Please try again.');\n                _pgLost(journalFailText(xhr, 'Could not save the note.'));   // (postgone)\n")], ['S-card-fail'], ['scardfail']),
-    's-mj-card-delfail': ([('js/main.js', "                $st.attr('data-kind', 'error').text(journalFailText(xhr, 'Could not delete the note. Please try again.'));\n", '')], ['S-card-del'], ['scardfail']),
+    's-mj-card-delfail': ([('js/main.js', "                delSay('error', journalFailText(xhr, 'Could not delete the note. Please try again.'));\n", '')], ['S-card-del'], ['scardfail']),
     # (2026-11-28) re-anchored on live: delnew: 409 catches up too; the mutant takes only the 404 out
     's-mj-card-del404': ([("js/main.js", "                if (xhr && (xhr.status === 404 || xhr.status === 409) && window.Penumbra.loadJournalRowNotes) reload();   // gone already, or replied to since (delnew): catch up\n", "                if (xhr && (xhr.status === 409) && window.Penumbra.loadJournalRowNotes) reload();   // gone already, or replied to since (delnew): catch up\n")], ['S-card-del'], ['scardfail']),
     's-pj-rowish-del': ([('js/penumbra_journal.js', '            if (rowish) rowNotesChanged();\n            if (P.refreshJournalBadge) P.refreshJournalBadge();\n', '            if (P.refreshJournalBadge) P.refreshJournalBadge();\n')], ['S-panel-count'], ['srownotes']),

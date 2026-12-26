@@ -286,6 +286,10 @@ var T = {
     ok('12 several values of one column read "A or B"', chips()[0] === 'COLLEGE|Arts or Engineering', chips().join(';'));
     $('#dashFilterBar .dash-fbar-clear').trigger('click'); await until(function () { return !shown(); }, 1500);
     ok('12 Clear all empties the filter', box() === '' && !shown(), box());
+    // (2026-12-23, ntsweep) a name of several words, as a click and the chips write it; one in braces
+    await filterTo("'NEXT STEP' = /^(?:Call the PI)$/ and {DUE DATE:ym} = /^(?:Dec 2026)$/"); await until(function () { return chips().length === 2; }, 1500);
+    ok('12 a name of several words reads as column and value too', chips().join(';') === 'NEXT STEP|Call the PI;DUE DATE:ym|Dec 2026', chips().join(';'));
+    $('#dashFilterBar .dash-fbar-clear').trigger('click'); await until(function () { return !shown(); }, 1500);
     await filterTo('COLLEGE = Arts or NAME = s1'); await until(shown, 1500);
     ok('13 a filter with "or" is one chip', chips().length === 1 && /COLLEGE = Arts or NAME = s1/.test(chips()[0]) && !$('#dashFilterBar .dash-fbar-clear').length, chips().join(';'));
     $('#dashFilterBar .dash-fbar-x').trigger('click'); await until(function () { return !shown(); }, 1500);

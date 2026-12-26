@@ -1,26 +1,7 @@
 // (2026-12-23, fsweep) The journal panel with everything in it, through its own buttons: the order the list's answers come in, what is said when
 // the list cannot be read again, a zip on its way while the panel is closed, where the keyboard is after a list was drawn again, what each kind
-// of user sees, and the boxes' sizes and frames in some themes. client_panel_base.js: S the fake server, T what was sent, said and saved.
-var RES = [], NP = 0, NF = 0;
-function ok(id, cond, detail) { if (cond) NP++; else NF++; RES.push((cond ? 'PASS ' : 'FAIL ') + id + (detail !== undefined ? '  ' + String(typeof detail === 'string' ? detail : JSON.stringify(detail)).replace(/\s+/g, ' ').slice(0, 300) : '')); }
-function until(fn, ms) { var t = 0; return new Promise(function (res) { (function go() { if (fn()) res(true); else if ((t += 10) > (ms || 5000)) res(false); else setTimeout(go, 10); })(); }); }
-function sent(a) { return acts(a).length; }
-function del(note) { return { note: note, row: { file_id: +note.ATTACH_FILE_ID, name: note.ATTACH_NAME, size: +note.ATTACH_SIZE, sha256: note.ATTACH_SHA256, can_download: true, can_restore: true, deleted_by: 'me', deleted_at: '2026-12-22 08:00:00', kept_until: '2027-01-21', uploaded_by: 'me' } }; }
-function user(who) { S.admin = who === 'admin'; S.editor = who !== 'reader'; penumbra_vars.isGlobalAdmin = S.admin; penumbra_vars.canEditReport = S.editor; }
-// a new start: n files (ids 1.., file ids 101..), k deleted ones (file ids 9..), the panel closed and opened again on the Files tab
-async function fresh(n, k, real) {
-    S.fail = null; S.fetch = null; S.lat = 5; S.held = {}; S.hold = null; S.zip = null; S.zipLat = 0; S.types = []; S.notes = []; S.deleted = [];
-    for (var i = 1; i <= n; i++) S.notes.push(await mkFile('Doc ' + i + '.pdf', 1000, { ID: i, fid: 100 + i, CREATED_AT: '2026-12-1' + (i % 10) + ' 10:00:00', NOTE_TEXT: 'n' + i }, !!real));
-    for (i = 0; i < (k || 0); i++) S.deleted.push(del(await mkFile('Old ' + i + '.pdf', 900, { ID: 50 + i, fid: 9 + i, NOTE_TEXT: 'x' }, false)));
-    await closePanel(); await openPanel(); await files(); await wait(60);
-    $('#jfZipLine .jf-zip-drop').trigger('click'); $('#journalFilesBody .jf-sel-clear').trigger('click');   // the parts left of the zip before, and what was picked for it
-    T.toasts = []; T.saves = []; T.fetches = []; T.confirms = [];
-}
-function press(el) { if (!el) return; el.focus(); HTMLElement.prototype.click.call(el); }
-function at() { var a = document.activeElement; if (!a || a === document.body) return 'nowhere'; var it = $(a).closest('.jf-item'); return (a.id || a.className.replace(/journal-\S+ ?/g, '')) + (it.length ? ' of ' + (it.attr('data-note-id') || 'f' + it.attr('data-file-id')) : ''); }
-function noteIds() { return $('#journalNotesList .journal-note').map(function () { return $(this).attr('data-note-id'); }).get().sort().join(','); }
-function btn(sel) { var $b = $(sel).first(); return $b.length ? $b.text() + ($b.prop('disabled') ? ' (off)' : '') : 'none'; }
-
+// of user sees, and the boxes' sizes and frames in some themes. client_panel_base.js: S the fake server, T what was sent, said and saved, and
+// what these checks share with client_rows_tests.js.
 async function runList() {   // the list's answers out of order
     user('editor');
     await fresh(3, 0);
@@ -74,11 +55,11 @@ async function runList() {   // the list's answers out of order
     ok('FS-list-stopped-on-purpose', line() === null && notes() === 'Loading\u2026', line() + ' / ' + notes());
     // a note saved, the list not read after it: both are said, and what was saved stays said once it was read
     await fresh(2, 0); $('#journalTabBtnNotes').trigger('click');
-    fails({ net: true }); $('#journalNoteText').text('hello'); $('#journalPostBtn').trigger('click'); await wait(60);
+    fails({ net: true }); $('#journalNoteText').text('hello'); $('#journalPostBtn').trigger('click'); await idle();
     var one = line() + ' / ' + kind(), left = noteIds();
-    $('#journalStatusLine .jf-again').trigger('click'); await wait(60);
+    $('#journalStatusLine .jf-again').trigger('click'); await idle();
     ok('FS-list-unread-after-a-note', one === 'Note saved. Could not load the journal: no answer came back. Load again / warn' && line() + ' / ' + kind() === one && left === '1,2' && noteIds() === left, one + ' then ' + line() + ' / ' + noteIds());
-    S.fail = null; $('#journalStatusLine .jf-again').trigger('click'); await wait(60);
+    S.fail = null; $('#journalStatusLine .jf-again').trigger('click'); await idle();
     ok('FS-list-read-after-a-note', line() === 'Note saved.' && kind() === 'success', line() + ' / ' + kind());
 }
 async function runUnread() {   // it worked, but the list could not be read again
@@ -143,7 +124,7 @@ async function runZip() {   // the panel closed while a zip is on its way
     $('#jfZipBtn').trigger('click'); await wait(20);
     ok('FS-zip-one-at-a-time', T.fetches.length === 1, T.fetches.length + ' fetched');
     await until(function () { return T.saves.length > 0; });
-    ok('FS-zip-ends-in-the-open-panel', T.saves.length === 1 && /^Saved /.test(vis('#jfZipLine .jf-zip-text') || '') && !T.toasts.length && btn('#jfZipBtn') === 'Download all 3 (.zip)', vis('#jfZipLine') + ' / ' + T.toasts.join());
+    ok('FS-zip-ends-in-the-open-panel', T.saves.length === 1 && /^Saved /.test(vis('#jfZipLine .jf-zip-text') || '') && !T.toasts.length && zipBtn() === 'Download all | All 3 files, 2.9 KB, as one .zip', vis('#jfZipLine') + ' / ' + zipBtn() + ' / ' + T.toasts.join());
     // done, then failed, while the panel is shut
     S.zipLat = 900; T.saves = [];
     $('#jfZipBtn').trigger('click'); await wait(50); await closePanel(); await wait(600);
@@ -172,11 +153,11 @@ async function runZip() {   // the panel closed while a zip is on its way
     ok('FS-zip-parts-kept-over-closing', /^Download part 2 of 3 \/ Saved .*Download part 2 of 3 next\.\s*Start over$/.test(was) && asked() === '1/3,2/3,2/3,3/3' && T.saves.length === 3, was + ' ' + asked());
     ok('FS-zip-parts-kept-over-a-failure', /^Download part 2 of 3 \/ Saved .*Start over \/ Journal files: .*connection failed/.test(failedShut), failedShut);
     await closePanel(); await openPanel(); await files();
-    ok('FS-zip-all-parts-saved-forgotten', btn('#jfZipBtn') === 'Download all 3 in 3 zips' && vis('#jfZipLine') === null, btn('#jfZipBtn') + ' / ' + vis('#jfZipLine'));
+    ok('FS-zip-all-parts-saved-forgotten', zipBtn() === 'Download all | All 3 files, 2.9 KB, as 3 zips, one after the other' && vis('#jfZipLine') === null, zipBtn() + ' / ' + vis('#jfZipLine'));
     // ...unless they were of every file and the list has another one by now; the parts of picked files do not care
     await parts(3); await next(); await closePanel();
     S.notes.push(await mkFile('Doc 4.pdf', 1000, { ID: 4, fid: 104 }, true)); await openPanel(); await files();
-    ok('FS-zip-parts-of-another-list', btn('#jfZipBtn') === 'Download all 4 in 4 zips' && vis('#jfZipLine') === 'Part 1 of 3 was saved. The files to download have changed, so the parts start again.', btn('#jfZipBtn') + ' / ' + vis('#jfZipLine'));
+    ok('FS-zip-parts-of-another-list', zipBtn() === 'Download all | All 4 files, 3.9 KB, as 4 zips, one after the other' && vis('#jfZipLine') === 'Part 1 of 3 was saved. The files to download have changed, so the parts start again.', btn('#jfZipBtn') + ' / ' + vis('#jfZipLine'));
     await parts(3); item(1).find('.jf-pick').prop('checked', true).trigger('change'); item(2).find('.jf-pick').prop('checked', true).trigger('change');
     await next(); await closePanel(); await openPanel(); await files();
     ok('FS-zip-parts-of-picked-files', btn('#jfZipBtn') === 'Download part 2 of 2', btn('#jfZipBtn') + ' / ' + vis('#jfZipLine'));
@@ -214,7 +195,7 @@ async function runZip() {   // the panel closed while a zip is on its way
     await fresh(2, 0, true); S.zipLat = 1500;
     $('#jfZipBtn').trigger('click'); await wait(50); await closePanel();
     Penumbra.journalReportId = 'rpt2'; window.PenumbraJournal.reset(); await openPanel(); await files();
-    ok('FS-zip-not-in-another-report', vis('#jfZipLine') === null && btn('#jfZipBtn') === 'Download all 2 (.zip)', vis('#jfZipLine') + ' / ' + btn('#jfZipBtn'));
+    ok('FS-zip-not-in-another-report', vis('#jfZipLine') === null && btn('#jfZipBtn') === 'Download all', vis('#jfZipLine') + ' / ' + btn('#jfZipBtn'));
     await wait(1500);
     ok('FS-zip-of-another-report-told', T.toasts.length === 1 && /^In the report you had open before: Journal files: Saved /.test(T.toasts[0]) && vis('#jfZipLine') === null, T.toasts.join(' | ') + ' / ' + vis('#jfZipLine'));
     Penumbra.journalReportId = 'rpt1'; window.PenumbraJournal.reset(); S.zipLat = 0;
@@ -266,7 +247,7 @@ async function runLate() {   // no answer to a hold or a restore; answers that c
 async function runMany() {   // Deleted files past the newest 300
     user('admin'); await fresh(1, 0);
     for (var i = 0; i < 620; i++) S.deleted.push(del(mkNote({ ID: 5000 + i, ATTACH_NAME: 'Old ' + i + '.pdf', ATTACH_SIZE: '900', ATTACH_FILE_ID: String(90000 + i) })));
-    await closePanel(); await openPanel(); await files(); await wait(100);
+    await closePanel(); await openPanel(); await files(); await wait(100); view('del');
     var rows = function () { return $('#jfDelWrap .jf-item').length; }, said = function () { return $('#jfDelWrap .jf-intro').last().text(); }, $b = $('#jfDelWrap .jf-del-more'), t = [rows(), said()];
     S.lat = 100; $b[0].focus(); $b[0].click(); await wait(30); t.push(btn('#jfDelWrap .jf-del-more')); await wait(400); t.push(rows(), said(), $(document.activeElement).attr('data-file-id'));
     ok('FS-deleted-show-more', t.join() === '300,The newest 300 are listed; 320 more are kept. Show 300 more,Loading\u2026 (off),600,The newest 600 are listed; 20 more are kept. Show 20 more,90300', t);
@@ -284,18 +265,18 @@ async function runLocks() {   // a form on its way stays as it was sent, and is 
     var SET = function () { return { ok: { status: 'success', ready: true, types: clone(S.types), notify: [], rev: 'r1', types_max: 100, notify_max: 50, warn_days: 30 } }; }, sentSet = function (q) { return q.action === 'files_settings' && !!q.types; };
     S.fail = function (q) { return q.action === 'file_details' || q.action === 'file_version' ? REFUSED : sentSet(q) ? (typeof ans === 'function' ? ans(q) : ans) : q.action === 'files_settings' ? SET() : null; };
     S.lat = function (q) { return q.action === 'file_details' || q.action === 'file_version' || sentSet(q) ? 900 : 5; };
-    off = function (f) { return item(1).find(f).find('select, input[type="date"], input[type="checkbox"]').map(function () { return this.disabled ? 1 : 0; }).get().join(''); };
+    off = function (f) { return item(1).find(f).find('select, .journal-doc-f input, input[type="checkbox"]').map(function () { return this.disabled ? 1 : 0; }).get().join(''); };
     item(1).find('.jf-det-btn').trigger('click'); await wait(20); typeIn(item(1).find('.jf-docform .journal-doc-date'), '2026-02-02'); t = [off('.jf-docform')];
-    item(1).find('.jf-det-save').trigger('click'); await wait(50); t.push(off('.jf-docform')); await wait(1100); t.push(off('.jf-docform'), item(1).find('.jf-docform .journal-doc-date').val());
+    item(1).find('.jf-det-save').trigger('click'); await wait(50); t.push(off('.jf-docform')); await wait(1100); t.push(off('.jf-docform'), item(1).find('.jf-docform .journal-doc-date').day());
     ok('FS-det-locked', t.join() === '00000,11111,00000,2026-02-02', t);
     item(1).find('.jf-nv-btn').trigger('click'); await wait(20);
     var dt = new DataTransfer(), el = item(1).find('.jf-nv-file')[0]; dt.items.add(new File(['%PDF-1.4 x'], 'c.pdf', { type: 'application/pdf' })); el.files = dt.files; el.dispatchEvent(new Event('change', { bubbles: true })); await wait(20);
     typeIn(item(1).find('.jf-nvform .journal-doc-exp'), '2027-02-02'); t = [off('.jf-nvform')];
-    item(1).find('.jf-nv-go').trigger('click'); await wait(50); t.push(off('.jf-nvform')); await wait(1100); t.push(off('.jf-nvform'), item(1).find('.jf-nvform .journal-doc-exp').val());
+    item(1).find('.jf-nv-go').trigger('click'); await wait(50); t.push(off('.jf-nvform')); await wait(1100); t.push(off('.jf-nvform'), item(1).find('.jf-nvform .journal-doc-exp').day());
     ok('FS-nv-locked', t.join() === '00,11,00,2027-02-02', t);
     // the settings: nothing in the box can be reached; given back when refused, and when the server asks first
     var reach = function (sel) { var e = $(sel)[0]; if (!e) return 'none'; e.scrollIntoView({ block: 'center' }); var r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e; };
-    $('.jf-set-open').trigger('click'); await wait(50); t = [reach('#jfSetWrap .jf-t-keep'), reach('#jfSetWrap .jf-t-add')]; $('#jfSetWrap .jf-t-keep').val('5').trigger('change');
+    view('set'); $('.jf-set-open').trigger('click'); await wait(50); t = [reach('#jfSetWrap .jf-t-keep'), reach('#jfSetWrap .jf-t-add')]; $('#jfSetWrap .jf-t-keep').val('5').trigger('change');
     $('#jfSetWrap .jf-set-save').trigger('click'); await wait(50); t.push(reach('#jfSetWrap .jf-t-keep'), reach('#jfSetWrap .jf-t-add')); await wait(1100); t.push(reach('#jfSetWrap .jf-t-keep'), $('#jfSetWrap .jf-t-keep').val());
     ok('FS-set-still', t.join() === 'true,true,false,false,true,5' && /Refused\./.test($('#jfSetWrap .jf-set-err').text()), t);
     var asked = []; ans = function (q) { asked.push((q.types[0].keep || 'none') + (q.keep_confirm ? ' anyway' : '')); return q.keep_confirm ? { ok: $.extend(SET().ok, { rev: 'r2', message: 'Saved.' }) } : { status: 409, json: { status: 'error', code: 'keep_earlier', earlier: 2, message: 'Two files would be kept for less time.' } }; };
@@ -305,7 +286,7 @@ async function runLocks() {   // a form on its way stays as it was sent, and is 
     // "Checking..." is said in the form it is about, not in one opened anew
     ans = { net: true }; S.lat = function (q) { return sentSet(q) ? 1700 : 5; };
     await wait(20); $('.jf-set-open').trigger('click'); await wait(50); typeIn('#jfSetWrap .jf-t-name', 'Card'); $('#jfSetWrap .jf-set-save').trigger('click'); await wait(1750); t = [vis('#jfSetWrap .jf-set-save')]; await wait(2300);
-    $('#jfSetWrap .jf-set-save').trigger('click'); await closePanel(); await openPanel(); await files(); $('.jf-set-open').trigger('click'); await wait(50); typeIn('#jfSetWrap .jf-t-name', 'Certificate'); await wait(500); t.push(vis('#jfSetWrap .jf-set-save'), vis('#jfSetWrap .jf-set-err'));
+    $('#jfSetWrap .jf-set-save').trigger('click'); await closePanel(); await openPanel(); await files(); view('set'); $('.jf-set-open').trigger('click'); await wait(50); typeIn('#jfSetWrap .jf-t-name', 'Certificate'); await wait(500); t.push(vis('#jfSetWrap .jf-set-save'), vis('#jfSetWrap .jf-set-err'));
     ok('FS-set-checking-its-own', t[0] === 'Checking\u2026' && t[1] === 'Save' && !t[2] && $('#jfSetWrap .jf-t-name').val() === 'Certificate', t);
     await wait(2300); S.fail = null; S.lat = 5; S.types = []; S.meta = {}; window.Penumbra.journalDocOptionsHtml = had; $('#jfSetWrap .jf-set-cancel').trigger('click');
 }
@@ -315,34 +296,34 @@ async function runFocus() {   // where the keyboard is after a list was drawn ag
     var ids = names();
     press($('.jf-show-more')[0]); await wait(20);
     ok('FS-focus-show-more', /^jf-pick of /.test(at()) && $(document.activeElement).closest('.jf-file').index() === 100 && $('#jfAnnounce').text() === '104 of 104 files shown.', at() + ' / ' + $('#jfAnnounce').text());
-    press(item(4).find('.jf-file-hold')[0]); await wait(20);
+    menu(4, '.jf-file-hold'); await wait(20); var inForm = at();
     press(item(4).find('.jf-file-hold-cancel')[0]); await wait(20);
-    ok('FS-focus-hold-cancelled', at() === 'jf-btn jf-btn-quiet jf-file-hold of 4', at());
-    press(item(4).find('.jf-file-hold')[0]); typeIn('.jf-file-reason', 'audit'); press(item(4).find('.jf-file-hold-go')[0]); await wait(150);
-    ok('FS-focus-held', at() === 'jf-btn jf-btn-quiet jf-file-release of 4', at());
-    press(item(4).find('.jf-file-release')[0]); await wait(150);
-    ok('FS-focus-released', at() === 'jf-btn jf-btn-quiet jf-file-hold of 4', at());
-    press($('.jf-restore')[1]); await wait(150);
+    ok('FS-focus-hold-cancelled', inForm === 'jf-reason jf-file-reason of 4' && at() === 'jf-btn jf-btn-quiet jf-more-btn of 4', inForm + ' then ' + at());   // (frows) the menu it is in
+    menu(4, '.jf-file-hold'); typeIn('.jf-file-reason', 'audit'); press(item(4).find('.jf-file-hold-go')[0]); await idle();
+    ok('FS-focus-held', at() === 'jf-btn jf-btn-quiet jf-more-btn of 4' && item(4).find('.jf-menu .jf-file-release').length === 1, at());
+    menu(4, '.jf-file-release'); await idle();
+    ok('FS-focus-released', at() === 'jf-btn jf-btn-quiet jf-more-btn of 4' && item(4).find('.jf-menu .jf-file-hold').length === 1, at());
+    view('del'); press($('.jf-restore')[1]); await idle();
     ok('FS-focus-restored', at() === 'jf-btn jf-restore of f' + $('#jfDelWrap .jf-item').eq(1).attr('data-file-id'), at());
-    press($('.jf-restore')[0]); await wait(150); press($('.jf-restore')[0]); await wait(150);
-    ok('FS-focus-last-restored', at() === 'jfDelHead', at());
-    item(6).find('.jf-pick')[0].focus(); window.PenumbraJournal.reload(); await wait(100);
+    press($('.jf-restore')[0]); await idle(); press($('.jf-restore')[0]); await idle();
+    ok('FS-focus-last-restored', at() === 'jfView-del', at());
+    view('live'); item(6).find('.jf-pick')[0].focus(); window.PenumbraJournal.reload(); await wait(100);
     ok('FS-focus-over-a-reload', /^jf-pick\S* of 6$/.test(at()), at());
-    press($('#jfHoldReason')[0]); typeIn('#jfHoldReason', 'records'); window.PenumbraJournal.reload(); await wait(100);
+    view('hold'); press($('#jfHoldReason')[0]); typeIn('#jfHoldReason', 'records'); window.PenumbraJournal.reload(); await wait(100);
     ok('FS-report-reason-kept', $('#jfHoldReason').val() === 'records' && document.activeElement === $('#jfHoldReason')[0], $('#jfHoldReason').val() + ' / ' + at());
-    press($('.jf-report-hold')[0]); await wait(150);
+    press($('.jf-report-hold')[0]); await idle();
     ok('FS-focus-report-held', /jf-report-release/.test(at()), at());
-    press($('.jf-report-release')[0]); await wait(150);
+    press($('.jf-report-release')[0]); await idle();
     ok('FS-focus-report-released', /jf-report-hold|jfHoldReason/.test(at()), at());
     // Deleted files could not be read again after a restore, or a second time: the button that asks again
     await fresh(4, 2); S.fail = function (q) { return q.action === 'files_deleted' ? { status: 500, text: 'x' } : null; };
-    press($('.jf-restore')[0]); await wait(150); var first = at();
-    press($('#jfDelWrap .jf-again')[0]); await wait(150);
+    view('del'); press($('.jf-restore')[0]); await idle(); var first = at();
+    press($('#jfDelWrap .jf-again')[0]); await idle();
     ok('FS-focus-deleted-unread', first === 'jf-linkbtn jf-again' && at() === first, first + ' then ' + at());
-    S.fail = null; press($('#jfDelWrap .jf-again')[0]); await wait(150);
-    ok('FS-focus-deleted-read-again', at() === 'jfDelHead', at());
+    S.fail = null; press($('#jfDelWrap .jf-again')[0]); await idle();
+    ok('FS-focus-deleted-read-again', at() === 'jfView-del', at());
     // a reader who has gone on is left alone
-    S.lat = 200; press(item(4).find('.jf-file-hold')[0]); typeIn('.jf-file-reason', 'audit'); press(item(4).find('.jf-file-hold-go')[0]); await wait(20);
+    view('live'); S.lat = 200; menu(4, '.jf-file-hold'); typeIn('.jf-file-reason', 'audit'); press(item(4).find('.jf-file-hold-go')[0]); await wait(20);
     $('#jfFilter')[0].focus(); await wait(700);
     ok('FS-focus-gone-on-left-alone', at() === 'jfFilter' && item(4).find('.jf-file-release').length === 1, at());
     S.lat = 5;
@@ -350,14 +331,14 @@ async function runFocus() {   // where the keyboard is after a list was drawn ag
 async function runUsers() {   // no file store, a reader, an editor, an administrator
     user('reader');
     await fresh(2, 1);
-    ok('FS-user-reader', names().length === 2 && !$('#jfLiveList .jf-file-hold, #jfLiveList .jf-hist-btn').length && !$('#jfHoldWrap').children().length && btn('#jfZipBtn') === 'Download all 2 (.zip)' && $('.jf-restore').length === 1, names().length + ' ' + btn('#jfZipBtn'));
+    ok('FS-user-reader', names().length === 2 && !$('#jfLiveList .jf-file-hold, #jfLiveList .jf-hist-btn').length && !$('#jfHoldWrap').children().length && btn('#jfZipBtn') === 'Download all' && $('.jf-restore').length === 1 && $('.jf-view:visible').text() === 'On notes 2Deleted files 1', names().length + ' ' + btn('#jfZipBtn') + ' ' + $('.jf-view:visible').text());
     user('admin'); await fresh(2, 1);
-    ok('FS-user-admin', $('#jfLiveList .jf-file-hold').length === 2 && $('#jfLiveList .jf-hist-btn').length === 2 && $('.jf-report-hold').length === 1 && $('#jfDelWrap .jf-file-hold').length === 1, $('#jfLiveList .jf-file-hold').length);
+    ok('FS-user-admin', $('#jfLiveList .jf-file-hold').length === 2 && $('#jfLiveList .jf-hist-btn').length === 2 && $('.jf-report-hold').length === 1 && $('#jfDelWrap .jf-file-hold').length === 1 && $('.jf-view:visible').text() === 'On notes 2Deleted files 1Document types Hold ', $('#jfLiveList .jf-file-hold').length + ' ' + $('.jf-view:visible').text());
     // a site without the file store: the list's answer has no files; the tab stands for the files on the notes
     user('editor'); await fresh(2, 0);
     S.fail = function (q) { return q.action === 'list' ? { ok: { status: 'success', installed: true, private_ready: true, data: clone(S.notes.map(function (n) { return $.extend({}, n, { ATTACH_FILE_ID: null }); })), report: { id: 1, short_id: 'rpt1', title: 'R' } } } : null; };
     await closePanel(); await openPanel(); await files();
-    ok('FS-user-no-store', names().length === 2 && $('#jfDelWrap').html() === '' && $('#jfHoldWrap').html() === '', [names().length, $('#jfDelWrap').html(), $('#jfHoldWrap').html(), $('#jfLiveList .jf-hist-btn').length]);
+    ok('FS-user-no-store', names().length === 2 && $('#jfDelWrap').html() === '' && $('#jfHoldWrap').html() === '' && $('.jf-view:visible').length === 1, [names().length, $('#jfDelWrap').html(), $('#jfHoldWrap').html(), $('#jfLiveList .jf-hist-btn').length]);
     var fs0 = sent('files_search'); typeIn('#jfFilter', 'doc 1'); await wait(700);
     ok('FS-user-no-store-filter', names().join() === 'Doc 1.pdf' && sent('files_search') === fs0 && vis('#jfTextLine') === null, names().join());
     S.fail = null;
@@ -376,7 +357,7 @@ async function runLook() {   // sizes and frames, by measuring
         return !inside(c, m) ? 'wider than its column' : !inside(g, c) || !R(g).width ? 'the end is out of sight' : t.scrollWidth > t.clientWidth && getComputedStyle(t).textOverflow !== 'ellipsis' ? 'no dots' : 'ok';
     };
     $('#jfLiveList').css('width', '460px');
-    ok('FS-chip-in-its-column', chip(2, '.journal-note-rowref-go') === 'ok', chip(2, '.journal-note-rowref-go'));
+    ok('FS-chip-in-its-column', chip(2, '.journal-note-rowref-t') === 'ok' && !item(2).find('.journal-note-rowref-go').is(':visible'), chip(2, '.journal-note-rowref-t'));   // (frows) a link in the line: without its arrow
     ok('FS-chip-filed-in-sight', chip(3, '.journal-note-filed-tag') === 'ok' && R(item(3).find('.journal-note-rowref-t')[0]).width > 0, chip(3, '.journal-note-filed-tag'));
     ok('FS-chip-words', item(2).find('.journal-note-rowref').text() === '\u2637 Investigator: Firstname Lastname-Hyphenated \u00b7 Sponsor: National Institute of Food and Agriculture \u00b7 Project: 123456 \u2197', item(2).find('.journal-note-rowref').text());
     $('#jfLiveList').css('width', '');
@@ -386,13 +367,19 @@ async function runLook() {   // sizes and frames, by measuring
     S.meta = { 102: { v: 2, vs: vs, at: '2026-12-10 10:00:00', up: 'me' } }; $.extend(S.deleted[0].row, { version_no: 2, vs: vs });
     window.PenumbraJournal.reload(); await wait(100);
     item(2).find('.jf-vers-btn').trigger('click'); $('#jfDelWrap .jf-kvers-btn').trigger('click');
-    var vc = $('#journalFilesBody .jf-vchip').get();
-    ok('FS-long-version-name', vc.length === 2 && vc.every(function (c) { var t = $(c).find('.journal-attach-name')[0], z = $(c).find('.journal-attach-size')[0]; return inside(c, $(c).closest('.jf-main')[0]) && inside(z, c) && t.scrollWidth > t.clientWidth; }),
-        vc.map(function (c) { return Math.round(R(c).right) + ' in ' + Math.round(R($(c).closest('.jf-main')[0]).right); }).join());
-    $('#jfSetWrap .jf-set-open').trigger('click'); await wait(50);   // the settings form far down has some
-    var d = $('#journalLightbox .lightbox-content')[0], b = $('#journalFilesBody')[0];
-    ok('FS-one-scroll-bar', b.scrollHeight > b.clientHeight && d.scrollHeight <= d.clientHeight + 1, 'dialog ' + d.scrollHeight + ' in ' + d.clientHeight + ', list ' + b.scrollHeight + ' in ' + b.clientHeight);
-    ok('FS-one-scroll-bar-tried', $('#jfSetWrap').find('*').filter(function () { return getComputedStyle(this).position === 'absolute'; }).length > 0);
+    var vc = $('#journalFilesBody .jf-vchip').get(), wide = [], long = vc.every(function (c, i) {   // one in each view
+        view(i ? 'del' : 'live');
+        var t = $(c).find('.journal-attach-name')[0], z = $(c).find('.journal-attach-size')[0], m = $(c).closest('.jf-main')[0];
+        wide.push(Math.round(R(c).right) + ' in ' + Math.round(R(m).right) + ', name ' + t.scrollWidth + ' in ' + t.clientWidth);
+        return R(m).width > 200 && inside(c, m) && inside(z, c) && R(z).width > 0 && t.scrollWidth > t.clientWidth;
+    });
+    ok('FS-long-version-name', vc.length === 2 && long, wide.join(' / '));
+    $('#jfSetWrap .jf-set-open').trigger('click'); $('<span class="sr-only fs-far">for a screen reader</span>').appendTo($('#jfLiveList .jf-file').last()); await wait(50);   // one far down a long list
+    var d = $('#journalLightbox .lightbox-content')[0], b = $('#journalFilesBody')[0], bars = ['hold', 'del', 'live', 'set'].map(function (v) { view(v); b.scrollTop = 0; return [v, d.scrollHeight <= d.clientHeight + 1, d.scrollHeight + ' in ' + d.clientHeight, b.scrollHeight > b.clientHeight]; });
+    ok('FS-one-scroll-bar', bars.every(function (x) { return x[1]; }) && bars[2][3], bars);
+    view('live'); b.scrollTop = 0;
+    ok('FS-one-scroll-bar-tried', $('#jfSetWrap').find('*').filter(function () { return getComputedStyle(this).position === 'absolute'; }).length > 0 && R($('.fs-far')[0]).top > R(d).bottom + 200, $('.fs-far').length);
+    $('.fs-far').remove();
     // the boxes and tabs in some themes
     var themes = ['', 'theme-light-sepia', 'theme-wolfpack', 'theme-dark-blue'], was = document.body.className, bad = [];
     $('#journalFilesBody').append('<div class="fs-try"><input type="text" class="jf-n-input" placeholder="p"><input type="text" class="jf-in" placeholder="p"><button type="button" class="jf-linkbtn">Load again</button><div class="jf-docform"><span class="journal-doc-f"><select class="journal-doc-type"><option>' + new Array(20).join('A long type ') + '</option></select></span></div></div>');
@@ -404,7 +391,7 @@ async function runLook() {   // sizes and frames, by measuring
         ['#jfFilter', '#journalSearch', '.jf-n-input'].forEach(function (s) { var c = getComputedStyle($(s)[0]); if (parseFloat(c.borderTopWidth) || !/rgba\(0, 0, 0, 0\)|transparent/.test(c.backgroundColor) || c.boxShadow !== 'none') bad.push(th + ' box ' + s + ' ' + c.borderTopWidth + ' ' + c.backgroundColor + ' ' + c.boxShadow); });
         ['#journalTabBtnNotes', '#journalTabBtnFiles'].forEach(function (s) { var c = getComputedStyle($(s)[0]); if (parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || (s === '#journalTabBtnNotes' && !/rgba\(0, 0, 0, 0\)|transparent/.test(c.backgroundColor))) bad.push(th + ' tab ' + s + ' ' + c.borderTopWidth + ' ' + c.borderLeftWidth + ' ' + c.backgroundColor); });
         ['.fs-try .jf-linkbtn', '#journalStatusLine .jf-linkbtn'].forEach(function (s) { var c = getComputedStyle($(s)[0]); if (parseFloat(c.borderTopWidth) || !/rgba\(0, 0, 0, 0\)|transparent/.test(c.backgroundColor)) bad.push(th + ' link ' + s + ' ' + c.borderTopWidth + ' ' + c.backgroundColor); });
-        $('.jf-n-input')[0].focus(); if (getComputedStyle($('.jf-n-input')[0]).outlineStyle !== 'none') bad.push(th + ' ring in the pill');
+        $('.fs-try .jf-n-input')[0].focus(); if (document.activeElement !== $('.fs-try .jf-n-input')[0] || getComputedStyle($('.fs-try .jf-n-input')[0]).outlineStyle !== 'none') bad.push(th + ' ring in the pill');
         $(probe).remove();
     });
     document.body.className = was;
@@ -424,10 +411,15 @@ async function runLook() {   // sizes and frames, by measuring
     await wait(100);
     var fb = doc.getElementById('journalFilesBody');
     doc.getElementById('jfSetWrap').innerHTML = '';   // the settings table has its own say about narrow windows
-    ok('FS-phone-no-sideways-scroll', fb.clientWidth > 200 && $(fb).find('.jf-vchip').length === 2 && fb.scrollWidth <= fb.clientWidth + 1, fb.scrollWidth + ' in ' + fb.clientWidth + ' ' + $(fb).find('*').filter(function () { return this.getBoundingClientRect().right > fb.getBoundingClientRect().right + 1; }).map(function () { return this.tagName + '.' + this.className + (this.id ? '#' + this.id : '') + ' ' + Math.round(this.getBoundingClientRect().width); }).get().slice(0, 12).join(' > '));
+    ['jfLivePane', 'jfDelWrap', 'jfHoldWrap'].forEach(function (id) {   // (frows) one view after the other
+        ['jfLivePane', 'jfDelWrap', 'jfHoldWrap', 'jfSetWrap'].forEach(function (x) { doc.getElementById(x).hidden = x !== id; });
+        ok('FS-phone-no-sideways-scroll (' + id + ')', fb.clientWidth > 200 && $(fb).find('.jf-vchip').length === 2 && R(doc.getElementById(id)).height > 60 && fb.scrollWidth <= fb.clientWidth + 1, fb.scrollWidth + ' in ' + fb.clientWidth + ' ' + $(fb).find('*').filter(function () { return this.getBoundingClientRect().right > fb.getBoundingClientRect().right + 1; }).map(function () { return this.tagName + '.' + this.className + (this.id ? '#' + this.id : '') + ' ' + Math.round(this.getBoundingClientRect().width); }).get().slice(0, 12).join(' > '));
+    });
     $(doc.getElementById('journalTabFiles')).hide(); $(doc.getElementById('journalTabNotes')).show();
     var nh = $(doc).find('.journal-note[data-note-id="2"] .journal-note-head')[0], nc = nh && $(nh).find('.journal-note-rowref')[0];
     ok('FS-phone-chip-in-a-note', !!nc && R(nc).width > 120 && R(nc).right <= R(nh).right + 1 && nh.scrollWidth <= nh.clientWidth + 1, nc ? Math.round(R(nc).width) + ' in ' + Math.round(R(nh).width) + ' needs ' + nh.scrollWidth : 'no chip');
+    var nf = $(doc).find('.journal-note[data-note-id="2"] .journal-attach-chip')[0]; $(nf).find('.journal-attach-name').text('Subaward agreement amendment 3 - fully executed 2026-11-30 and a long tail.pdf');   // (frows) the note's own chip, whose box is main.css's
+    ok('FS-phone-file-in-a-note', !!nf && R(nf).width > 200 && R(nf).right <= R(nf.parentNode).right + 1 && R($(nf).find('.journal-attach-size')[0]).right <= R(nf).right, nf ? Math.round(R(nf).right) + ' in ' + Math.round(R(nf.parentNode).right) : 'no chip');
     $(f).remove(); S.meta = {};
 }
 (async function () {

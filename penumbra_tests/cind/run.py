@@ -55,7 +55,8 @@ MUTANTS = {
     'm-listpane': ([('menu', "if (listOn() && !target.closest('table, .group-header, #pnbGroupList, .group-grand-total')) {", "if (false) {")],
                    ['L-gglcind-paneMenu', 'L-gglcind-paneMarks', 'L-gglcind-contentMenu']),
     # (glmenu) the list's header keeps the browser's menu
-    'm-listhead': ([('menu', "|| ((target === list || target.closest('.pnb-gl-head')) ? list", "|| ((target === list) ? list")], ['L-gglcind-headMenu']),
+    # (2026-12-25: with the line's start - a comparison's list has the same words since menufix2, after `row = ...` on one line)
+    'm-listhead': ([('menu', "\n                || ((target === list || target.closest('.pnb-gl-head')) ? list", "\n                || ((target === list) ? list")], ['L-gglcind-headMenu']),
     # (glmenu) the frame's space under the list keeps the browser's menu
     'm-listfill': ([('menu', "var gcf = listOn() && target.id === 'groupedResultsContainer' ?", "var gcf = false ?")], ['L-gglcind-fillMenu']),
     'm-foldfit': ([('menu', "if (ths[i].getClientRects().length && tb && tb.querySelector('tbody tr')) { return ths[i]; }", "if (tb) { return ths[i]; }")], ['L-ggcind-bandFolded']),

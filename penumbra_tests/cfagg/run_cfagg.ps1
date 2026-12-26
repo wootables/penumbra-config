@@ -13,7 +13,7 @@
 # (a local copy of the folder also runs with powershell -File run_cfagg.ps1).
 #
 # Defaults read the LIVE files; nothing is written to the webroot. The work happens
-# in %TEMP%\penumbra_cfagg (headless Edge cannot load a page off the UNC share):
+# in a folder of its own in %TEMP% (headless Edge cannot load a page off the UNC share):
 # corpus.json, cfagg_c.php and cfagg_a.html are copied there each run, with the
 # vendor libs from live js\. Engine C is extracted from the runner by the parity
 # harness's extract_engine_c.php; both engines are instrumented IN THE COPIES ONLY to
@@ -34,8 +34,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $src = $PSScriptRoot   # empty when run as a scriptblock
 if (-not $src) { $src = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\cfagg' }
-$kit = Join-Path $env:TEMP 'penumbra_cfagg'
-if (-not (Test-Path -LiteralPath $kit)) { New-Item -ItemType Directory -Path $kit | Out-Null }
+$kit = Join-Path $env:TEMP ('pnb_cfagg_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $kit | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $kit $PID      # what is left of its browsers goes with this script (_lib\README.md)
 foreach ($f in @('corpus.json', 'cfagg_c.php', 'cfagg_a.html')) {
     Copy-Item -LiteralPath (Join-Path $src $f) -Destination (Join-Path $kit $f) -Force
 }
@@ -159,6 +160,7 @@ foreach ($c in $corpus.cases) {
 Write-Host ''
 Write-Host ("cases {0}: DIVERGENT {1}, expect misses {2}, errors {3}, page errors {4}, consumer mismatches {5}; changed since before 2026-10-20: {6}" -f @($corpus.cases).Count, $nDiv, $nExp, $nErr, $pageErrors.Count, $nKept, $nPred)
 if ($pageErrors.Count) { Write-Host ("PAGE ERRORS: " + ($pageErrors -join ' | ')) }
+try { Remove-Item -LiteralPath $kit -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 # A throw, not `exit`: run as a scriptblock, `exit` would close the caller's shell.
 if ($nDiv -eq 0 -and $nExp -eq 0 -and $nErr -eq 0 -and $pageErrors.Count -eq 0 -and $nKept -eq 0) { Write-Host 'GREEN' }
 else { throw "RED: $nDiv DIVERGENT, $nExp expect misses, $nErr errors, $($pageErrors.Count) page errors, $nKept consumer mismatches" }

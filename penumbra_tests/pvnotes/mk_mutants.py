@@ -88,7 +88,7 @@ M = {
     # round 4: the journal panel keeps its old question
     'panelplain': ('journal', [('                ? P.journalDeleteQuestion(notesCache, noteId)\n', "                ? 'Delete this journal note? This cannot be undone (a copy is kept in the audit log).'\n")], None),
     # round 4: the panel's status ignores the server's count
-    'panelstatus': ('journal', [("            sayLate(esc(resp.message || 'Note deleted.'), 'success', rid);", "            sayLate('Note deleted.', 'success', rid);")], None),
+    'panelstatus': ('journal', [("            sayLate(esc((resp.message || 'Note deleted.') + delBack), 'success', rid);", "            sayLate('Note deleted.' + delBack, 'success', rid);")], None),
     # round 4: the server deletes the root alone again
     # (round 6) the replies read do not go with their root
     # (2026-12-23, fsweep) from the line's start: the delete lists them again, further in, when it read them again under the note's row
@@ -268,7 +268,7 @@ M = {
     # (2026-12-01) re-anchored: bdbucket's two-digit-year rule changed the fy branch's body (y = +m[1]; y += y <= 68 ? 2000 : 1900)
     'dd1bucket': ('main', [("        else if (split === 'fy' && (m = /^FY(\\d{2})$/i.exec(s))) { y = +m[1]; y += y <= 68 ? 2000 : 1900; r = span(y - 1, 7, y, 6); }", '        else if (false) { }')], ['V-dt-search', 'C-dt-split', 'C-dt-menurows', 'V-pd-search']),
     'dd1nohand': ('main', [('            if (ctx.searchParts && ctx.searchParts.some(function (p) { return !p; })) ctx.searchParts = [];', '            void 0;')], ['V-dt-cycle']),
-    'dd1fexpr': ('main', [("        if (_drillTopFexpr && _drillParts.length) _drillParts.unshift('(' + _drillTopFexpr + ')');", "        if (_drillTopFexpr) _drillParts.unshift('(' + _drillTopFexpr + ')');")], ['V-dt-cycle']),
+    'dd1fexpr': ('main', [("        if (_drillTopFexpr && _drillParts.length) _drillParts.unshift('(' + _pnbLentText(_drillTopFexpr) + ')');", "        if (_drillTopFexpr) _drillParts.unshift('(' + _pnbLentText(_drillTopFexpr) + ')');")], ['V-dt-cycle']),
     'dd1pivot': ('main', [('            } else if (c.split) {', '            } else if (false) {')], ['V-pd-search', 'V-pd-cycle']),
     'dd1pivotagg': ('main', [("        if (noTableSearch) drillSearchString = '';   // (a bucket with no search: no hand-off, not the filter alone)", '        void noTableSearch;')], ['V-pd-cycle']),
     # ---- round 12 part 3 (2026-10-09, the bug sweep): each chart-side / card-side fix reverted alone ----

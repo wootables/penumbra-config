@@ -25,12 +25,13 @@ if (-not $Client) { $Client = "$app\penumbra_render_client.php" }
 $php = "$phpDir\php.exe"
 # The queue lives on the WORKSTATION (local disk): the worker and Edge run here,
 # and PHP's is_writable() says no to a UNC path (on the box the queue is D:\...).
-$q = Join-Path $env:LOCALAPPDATA 'Temp\penumbra_renderworker\queue'
+$rw = 'pnb_renderworker_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$q = Join-Path $env:TEMP "$rw\queue"
 $results = New-Object System.Collections.Generic.List[object]
 function Assert([string]$name, [bool]$cond, [string]$detail = '') { $results.Add(@{ name = $name; pass = $cond; detail = $detail }) | Out-Null; if ($cond) { Write-Host "  PASS  $name" -ForegroundColor Green } else { Write-Host "  FAIL  $name" -ForegroundColor Red; if ($detail) { Write-Host "        $detail" -ForegroundColor DarkYellow } } }
 function Del([string]$p) { try { if (Test-Path -LiteralPath $p) { [IO.File]::Delete($p) } } catch {} }
-function KillQueueEdge { Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*penumbra_renderworker\queue*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
-function LeftoverEdge { (Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*penumbra_renderworker\queue*" } | Measure-Object).Count }
+function KillQueueEdge { Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$rw\queue*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
+function LeftoverEdge { (Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$rw\queue*" } | Measure-Object).Count }
 function PngSize([string]$p) { Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Image]::FromFile($p); $s = "$($i.Width)x$($i.Height)"; $i.Dispose(); $s }
 function Wait-Until([scriptblock]$cond, [int]$ms) { $sw = [Diagnostics.Stopwatch]::StartNew(); while ($sw.ElapsedMilliseconds -lt $ms) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 150 }; return (& $cond) }
 function StartWorker([string]$script, [string]$outFile, [string[]]$extra) {
@@ -45,6 +46,7 @@ function ClientRender([string]$page, [string]$out, [int]$dpr = 1, [int]$timeout 
 
 Write-Host "[1/4] fixtures"
 if (Test-Path $q) { Get-ChildItem $q -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Del $_.FullName } } else { New-Item -ItemType Directory -Path $q -Force | Out-Null }
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for (Split-Path $q -Parent) $PID      # what is left of its browsers goes with this script (_lib\README.md); the worker ends itself when its file is gone
 Write-Host "      queue: $q"
 KillQueueEdge
 $chartJs = [IO.File]::ReadAllText("$app\js\chart-4.5.1.min.js")
@@ -128,6 +130,7 @@ Assert 'client: with no worker it fails fast and names the stale heartbeat' ($r5
 Assert 'client: a failed request leaves nothing in the queue' (((Get-ChildItem $q -File | Where-Object { $_.Name -like 'r2*' }) | Measure-Object).Count -eq 0) ((Get-ChildItem $q -File | Select-Object -ExpandProperty Name) -join ',')
 KillQueueEdge
 
+try { Remove-Item -LiteralPath (Split-Path $q -Parent) -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 $fail = ($results | Where-Object { -not $_.pass } | Measure-Object).Count
 $lines = $results | ForEach-Object { if ($_.pass) { "  PASS  $($_.name)" } else { "  FAIL  $($_.name)`r`n        $($_.detail)" } }
 $lines += ("{0} assertions, {1} failed" -f $results.Count, $fail)

@@ -56,6 +56,7 @@
 import glob, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 import websocket
 sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # the test page's web server (_lib\README.md)
+import pnblift   # replace_once, count_eol: a mutant's text is found with LF and with CRLF line ends (_lib\README.md)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -76,7 +77,9 @@ A = {
  'nopop':     ('main', '        width: calc(100vw - 24px);' + CR + '        max-width: calc(100vw - 24px);' + CR, ''),
  'nosettings':('main', '    #settingsPanel { box-sizing: border-box; width: 100vw; min-width: 0; max-width: 100vw; }' + CR, ''),
  'nosnapstack':('main', '    #manageSnapshotsLightbox .snap-unified-container { flex-direction: column; height: auto; }' + CR, ''),
- 'nosnapscroll':('main', '    #manageSnapshotsLightbox .snap-unified-container .snap-table-wrap { overflow-x: auto; max-height: 50vh; }' + CR, ''),
+ # (2026-12-25: taken out, it changed nothing any more - the wide layout's own rule scrolls too since snaplist, 2026-12-15)
+ 'nosnapscroll':('main', '    #manageSnapshotsLightbox .snap-unified-container .snap-table-wrap { overflow-x: auto; max-height: 50vh; }' + CR,
+                 '    #manageSnapshotsLightbox .snap-unified-container .snap-table-wrap { overflow: visible; max-height: 50vh; }' + CR),
  'nosnapfoot':('main', '    #manageSnapshotsLightbox .snap-bottom-bar-v2 { flex-wrap: wrap; row-gap: 8px; }' + CR, ''),
  'norepo':    ('main', '    #serverReportLayout { flex-direction: column; }' + CR, ''),
  'nonav':     ('main', '    .pnb-adm-nav { flex: 1 1 100%; min-width: 0; }' + CR, ''),
@@ -137,7 +140,7 @@ SRC = {'main': os.path.join(app_dir, 'css', 'main.css'),
        'grants': os.path.join(app_dir, 'grants_admin.php')}
 if control:
     SRC = {'main': os.path.join(APP, 'css', 'main.css'), 'dash': os.path.join(APP, 'css', 'penumbra_dashboard.css'), 'grants': os.path.join(APP, 'grants_admin.php')}
-    if read_b(SRC['main']).count(A['nonav'][1]):
+    if pnblift.count_eol(read_b(SRC['main']), A['nonav'][1])['count']:   # (2026-12-25) it missed live's own LF text and took live for the build before
         for k, pat in (('main', os.path.join(APP, 'css', 'main.css.bak-*-mobile')), ('dash', os.path.join(APP, 'css', 'penumbra_dashboard.css.bak-*-mobile')), ('grants', os.path.join(APP, 'grants_admin.php.bak-*-mobile'))):
             b = bak_glob(pat)
             if not b: raise SystemExit('--control: live has the fix and there is no %s to stand for the build before it' % pat)
@@ -152,8 +155,10 @@ def grants_css(php):
 def mutate(texts, name):
     which, old, new = A[name]
     t = texts[which]
-    if t.count(old) != 1: raise SystemExit("mutant '%s': anchor found %d times (needs the FIXED build)" % (name, t.count(old)))
-    texts = dict(texts); texts[which] = t.replace(old, new)
+    # (2026-12-25) main.css has had LF line ends since 2026-11-11, the anchors are CRLF: 22 mutants found nothing
+    try: t = pnblift.replace_once(t, old, new)
+    except pnblift.LiftError as e: raise SystemExit("mutant '%s': %s (needs the FIXED build)" % (name, e))
+    texts = dict(texts); texts[which] = t
     return texts
 
 # ---- stage: harness + candidate css, one http server, one Edge ----

@@ -368,7 +368,7 @@ $mutants = @{
   'xfcells'      = @('tiles', 'var plainCol = (special === null && !isHtmlCol(cols[c]) && !/@@JSON/i.test(cols[c]) && cols[c] !== ''#'')', 'var plainCol = (false)')
   'xfchart'      = @('dash', 'chartHooks: (tile.type === ''chart'') ? chartCrossFilterHooks(tile) : null', 'chartHooks: null')
   'xfmsg'        = @('dash', 'if (mine) { if (d.text) { crossFilterText(d.text); } else if (d.pairs && d.pairs.length) { crossFilterPairs(d.pairs); } else { crossFilter(d.col, d.value); } }', 'if (mine) { /* mutant: frame clicks ignored */ }')
-  'xfhost'       = @('main', 'if (_pnbDashHosted() && _pnbDashPostFilter(col, value)) return;', '/* mutant: never posts to the dashboard */')
+  'xfhost'       = @('main', 'if (_pnbDashHosted() && !/^__JOURNAL/.test(String(jn)) && _pnbDashPostFilter(jn || col, value)) return;', '/* mutant: never posts to the dashboard */')
   'xfhostchart'  = @('main', '&& _pnbDashPostFilter(hostedPairs[0].col, hostedPairs[0].value, hostedPairs)) {', '&& false) {')
   'ctlrangekind'   = @('dash', '        controlsKinds(spec);', '        /* mutant: no kinds */')
   'ctlrangecommit' = @('dash', 'if (!document.body.contains(grp) || $.contains(grp, document.activeElement)) { return; }', 'if (!document.body.contains(grp)) { return; }')
@@ -476,9 +476,12 @@ $summary.Add("route.php: $phpLine")
 $phpOut | Where-Object { $_ -match '^\s+FAIL|^\s{8}|^FATAL' } | ForEach-Object { $summary.Add("  $_") }
 $failTotal += $phpFail
 
+$profs = Join-Path $env:TEMP ('pnbds_' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+New-Item -ItemType Directory -Force -Path $profs | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $profs $PID      # what is left of its browsers goes with this script (_lib\README.md)
 function RunPage($page, $label) {
   $out = Join-Path $here ('dom_' + ($page -replace '\.html$', '') + '.txt')
-  $prof = Join-Path $env:TEMP ('pnbds_' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+  $prof = Join-Path $profs ([guid]::NewGuid().ToString('N').Substring(0, 6))
   $url = 'file:///' + ($here -replace '\\', '/') + '/' + $page
   $pr = Start-Process -FilePath $edge -PassThru -NoNewWindow -RedirectStandardOutput $out -ArgumentList '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', "--user-data-dir=$prof", '--virtual-time-budget=60000', '--window-size=1366,900', '--dump-dom', $url
   $pr.WaitForExit(240000) | Out-Null
@@ -532,6 +535,7 @@ $failTotal += (RunPage 'xflink.html' 'xflink.html')
 Write-Host "[17/17] the list option on the Controls tile (controls6.html) ..."
 $failTotal += (RunPage 'controls6.html' 'controls6.html')
 
+try { Remove-Item -LiteralPath $profs -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 $summary.Add("TOTAL FAILED: $failTotal")
 [IO.File]::WriteAllLines("$here\summary.txt", $summary)
 $summary | ForEach-Object { Write-Host $_ }

@@ -141,6 +141,29 @@ if ($s === false || $e === false) {
     $r5 = $run(array('data' => $rowsA), array('dsearch' => $ds5));
     ok('index.php: a fragment with no column still filters while another is skipped', count($r5['data']) === 1 && $r5['data'][0]['STATUS'] === 'Closed' && $r5['search_skipped'] === array('DEPT'), json_encode($r5));
 
+    // (2026-12-23, ntsweep) A tile's own filter and the groups in parentheses: the search's own parser reads their names. One word
+    // before an operator was taken for the column: STEP of (Next step = ...), FY of (AWARD_DATE:fy = ...), and the group left out.
+    $rowsS = array(
+        array('PROJ' => 'S1', 'DEPT' => '5', 'NEXT STEP' => 'waiting', 'AWARD_DATE' => '2025-08-01'),
+        array('PROJ' => 'S2', 'DEPT' => '5', 'NEXT STEP' => 'filed', 'AWARD_DATE' => '2024-08-01'),
+        array('PROJ' => 'S3', 'DEPT' => '6', 'NEXT STEP' => 'waiting', 'AWARD_DATE' => '2025-09-01'),
+        array('PROJ' => 'S4', 'DEPT' => '7', 'NEXT STEP' => 'review', 'AWARD_DATE' => '2023-09-01'));
+    $grp = function ($rows, $f) use ($run) {
+        $r = $run(array('data' => $rows), array('dsearch' => json_encode(array('p' => '', 'f' => $f))));
+        return implode(',', array_map(function ($x) { return $x['PROJ']; }, $r['data'])) . ' | ' . implode(',', $r['search_skipped']);
+    };
+    $typed = array('', '(DEPT = 5 or DEPT = 6)');
+    foreach (array(
+        array("a tile's own filter on a name of several words stays under a typed \"or\"", array(array('', '(Next step = waiting)', 1), $typed), 'S1,S3 | '),
+        array("a tile's own filter by a fiscal year stays", array(array('', '(AWARD_DATE:fy = FY26)', 1), $typed), 'S1,S3 | '),
+        array("a tile's own filter on a column the report lost shows no rows, never all of them", array(array('', '(GONE = x)', 1), $typed), ' | '),
+        array('a typed group of names of several words filters', array(array('', '(Next step = review or DEPT = 6)')), 'S3,S4 | '),
+        array('a typed group by a period filters', array(array('', '(AWARD_DATE:fy = FY25 or DEPT = 7)')), 'S2,S4 | '),
+        array('a typed group on a missing column is left out and named', array(array('', "('SENT TO' = /^(?:x)\$/ or DEPT = 5)"), array('DEPT', 'DEPT = 5')), 'S1,S2 | SENT TO'),
+        array('...and by a period: named without it', array(array('', '(PAID_ON:fy = FY26 or {SENT ON:ym} = x)')), 'S1,S2,S3,S4 | PAID_ON,SENT ON'),
+        array('a value with = in quotes or in a pattern is no column', array(array('', '(PROJ = "x?id=5" or PROJ = /a=b/ or DEPT = 7)')), 'S4 | '),
+    ) as $gc) { $gg = $grp($rowsS, $gc[1]); ok('index.php: ' . $gc[0], $gg === $gc[2], $gg); }
+
     $r6 = $run(array('data' => $rowsA), array('dsearch' => '{broken'));
     ok('index.php: a malformed list filters nothing', count($r6['data']) === 3, json_encode($r6['data']));
 

@@ -332,7 +332,7 @@ MUTANTS.update({
     'g-leave-exit': ([("        _pnbSnapLeaveGroupMode();\n        masterRowData = originalDataBeforeSnapshot.masterRowData;\n",
                        "        masterRowData = originalDataBeforeSnapshot.masterRowData;\n")], ['GL1', 'GL2', 'CV3'], ['ovgl', 'cmpv']),
     # ...the snapshot's groups left on screen at a live action
-    'g-hide-exit': ([("        } else if ($('#groupedResultsContainer').is(':visible')) {\n            $('#groupedResultsContainer').hide().empty();\n            $('#groupActionsContainer').hide();\n        }\n",
+    'g-hide-exit': ([("            $('#groupedResultsContainer').hide().empty();\n            $('#groupActionsContainer').hide();\n        }\n",
                       "        }\n")], ['GL1'], ['ovgl']),
     # (review) a comparison's Clear on a view regroups by the grouping recorded as it began (the view's)
     'g-cmp-clear': ([("            _preCompareGrouping = _snapCmpGrp ? $.extend(true, {}, _snapCmpGrp) : null;\n",

@@ -91,6 +91,7 @@ if (-not $aboutJson.StartsWith('{')) { throw "gen_about.php failed: $aboutJson" 
 function Invoke-Harness($L, [string]$markupText, [string]$query) {
     $tmp = Join-Path $env:TEMP ('pnbsubtip_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     New-Item -ItemType Directory -Force $tmp | Out-Null
+    & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $tmp $PID      # what is left of its browsers goes with this script (_lib\README.md)
     $enc = New-Object System.Text.UTF8Encoding($false)
     Copy-Item -LiteralPath (Join-Path $here 'harness.html') -Destination (Join-Path $tmp 'harness.html')
     Copy-Item -LiteralPath (Join-Path $here 'tests.js') -Destination (Join-Path $tmp 'tests.js')
@@ -114,13 +115,12 @@ function Invoke-Harness($L, [string]$markupText, [string]$query) {
         $L.ser + "`r`n" + $L.link + "`r`n" + $L.subs + "`r`n" +
         "    return { serialize: serializeSchedulerForm };`r`n})(jQuery);`r`n"
     [IO.File]::WriteAllText((Join-Path $tmp 'lifted.js'), $lifted, $enc)
-    $ud  = Join-Path $env:TEMP ('pnbud_' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+    $ud  = Join-Path $tmp 'ud'
     $dom = Join-Path $tmp 'dom.txt'
     $url = 'file:///' + ($tmp -replace '\\', '/') + '/harness.html' + $query
     Start-Process -FilePath $edge -Wait -NoNewWindow -RedirectStandardOutput $dom -RedirectStandardError (Join-Path $tmp 'err.txt') -ArgumentList '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions', '--allow-file-access-from-files', "--user-data-dir=$ud", '--window-size=1280,900', '--virtual-time-budget=60000', '--dump-dom', $url
     $text = [IO.File]::ReadAllText($dom)
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
-    Remove-Item -Recurse -Force $ud -ErrorAction SilentlyContinue
     if ($text -match '<pre id="out">([\s\S]*?)</pre>') { return [System.Net.WebUtility]::HtmlDecode($Matches[1]) }
     return 'FAIL harness produced no report (dump length ' + $text.Length + ')' + "`nPASS: 0   FAIL: 1"
 }

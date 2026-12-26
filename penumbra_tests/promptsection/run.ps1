@@ -63,6 +63,7 @@ $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 $live = '\\oitras\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 $work = Join-Path $env:TEMP ('pnb_promptsection_' + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $work $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 $appFiles = 'index.php', 'js\main.js', 'css\main.css', 'help\tips\builder-tips-storage.php', 'help\topics\promptsHelpLightbox.php', 'ai_system_prompt.php'   # (2026-10-19) the v1 help is gone

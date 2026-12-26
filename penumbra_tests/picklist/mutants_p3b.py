@@ -27,8 +27,8 @@ M = {
     'bulkdate': (PF, "        if (isDate(def)) return dateBulkItems(fk, keys, th);\n", "", 'datebulk', LALL[1:] + ['E-datebulk']),   # (2026-12-20, sweepfix FU12) with the heading
     'bulkwords': (PF, "(isDate(def) ? 'dates' : 'values')", "'values'", 'datebulk', ['L-confirm']),
     'already': (PF, "toast(dt ? 'All '", "toast(false ? 'All '", 'datebulk', ['L-already']),
-    'boxbulk': (PF, "        if (b.bulk) { bulkSet(b.fk, b.bulk, v ? dayOpt(b.iso) : null); return; }", "        if (false) { }", 'datebulk', ['L-box', 'L-already', 'L-clear']),   # L-clear then clears the 4 dated rows, not N
-    'cardanchor': (PF, "        if (!bulk && anchor && !shownCell(anchor)) {", "        if (false) {", 'datecards', ['DC-menu']),
+    'boxbulk': (PF, "        if (b.bulk) { bulkSet(b.fk, b.bulk, v ? dayOpt(b.iso) : null, b.back); return; }", "        if (false) { }", 'datebulk', ['L-box', 'L-already', 'L-clear']),   # L-clear then clears the 4 dated rows, not N
+    'cardanchor': (PF, "        if (!bulk) anchor = seenCell(fk, rk, anchor);   // (2026-11-12) a card's menu", "        // (2026-11-12) a card's menu", 'datecards', ['DC-menu']),
     # main.js: period bands, the search's period conditions, the builder
     'jvariants': (MJ, "        if (_pnbJournalDateColumn(col)) {", "        if (false) {", 'datebands,datefilter', ['M-variants', 'Y-bucketvars']),
     'jgroupload': (MJ, "|| (window.Penumbra.journalFieldBucketLabel && window.Penumbra.journalFieldBucketLabel(t))));", "|| false));",

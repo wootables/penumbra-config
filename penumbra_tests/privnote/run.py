@@ -16,6 +16,15 @@
 #   PV-panel-*   the Journal panel: the box, the lock, the audience line, the flips, the post
 #   PV-noready   no flag in the table yet: no box, no flip;  PV-del-*  the delete question (D7)
 #   PV-sticky-*  (privbox) the box remembers its last setting per report, in this browser; card and panel share it
+#   DP-* DI-* DL-* DF-* DE-* DK-* DX-*  (2026-12-23, ntsweep) a kept note comes back as it was left, whatever closed its box, and a row
+#                keeps every unsent note it has: written by hand from what the reader did, on requests the driver holds back
+#   MW-*         (2026-12-23, ntsweep) who is emailed, in the card's words and the panel's
+#
+#   ES-* PA-*    (2026-12-23, ntsweep) an edit on its way, in the card and in the panel: what is typed after Save, Reply clicked over it, the
+#                box closed; what the panel's edit had put aside.  FL-* the line under a reply whose thread changes audience.
+#   EK-* PK-*    (2026-12-23, ntsweep) an edit half typed when its box closes, or another note or a reply takes the box: kept, and said
+#   EF-* PL-*    (2026-12-23, ntsweep) an edit of a private note whose thread was made visible to everyone meanwhile: refused once
+#   NY-* PC-*    (2026-12-23, ntsweep) Save as Copy: kept notes come along, an edit open in the panel becomes the copy's own note
 #
 #   py -3 run.py [--app DIR] [--scn a,b] [--mutant NAME | --mutants] [--keep]
 # Headless Edge over CDP; stages into %TEMP%; writes nothing to the webroot.
@@ -33,7 +42,15 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
-SCN = ['card', 'flip', 'output', 'cellcopy', 'search', 'shared', 'panel', 'noready', 'delete', 'sticky']
+SCN = ['card', 'flip', 'output', 'cellcopy', 'search', 'shared', 'panel', 'noready', 'delete', 'sticky',
+       'draftpriv', 'draftinline', 'draftpanel', 'draftfile', 'draftpost', 'draftfail', 'draftedit', 'mailwords',
+       'draftflip', 'draftswitch', 'drafthidden']
+SCN += ['editsince', 'editreply', 'editinline', 'flipline', 'notecopy', 'panelaside', 'panelsince', 'panelcopy',
+        'editkept', 'editflip', 'panelkept', 'panelflip',   # (2026-12-23, ntsweep)
+        'flipkeeps', 'flipinline', 'gonekept', 'copyedit', 'copyreply', 'panelreply', 'panelmine', 'panelagain',
+        'newwords', 'twoedits', 'flipaside', 'filealone', 'landfirst', 'flipkept', 'copyaside',
+        'wordswhole', 'wordsreply', 'replytold', 'backlater', 'savetypo', 'replylate', 'swapped', 'putright', 'lastwords',
+        'samewords', 'sentback', 'sentpanel', 'backcard', 'backpanel']
 QS = {s: '&me=lee&pv=1' for s in SCN}
 QS['output'] += '&nx=1'
 QS['shared'] += '&shared=1'
@@ -51,7 +68,64 @@ EXPECT = {
     'delete': ['PV-del-private', 'PV-del-public'],
     'sticky': ['PV-sticky-off', 'PV-sticky-store', 'PV-sticky-open', 'PV-sticky-panel', 'PV-sticky-clear', 'PV-sticky-off-again',
                'PV-sticky-other', 'PV-sticky-nostorage'],   # (privbox) the box remembered per report
+    # (2026-12-23, ntsweep) kept notes
+    'draftpriv': ['DP-keep', 'DP-keep-post', 'DP-keep-next', 'DP-public', 'DP-public-post', 'DP-app', 'DP-app-post', 'DP-gone', 'DP-gone-shut',
+                  'DP-open', 'DP-open-cancel', 'DP-add', 'DP-add-quick', 'DP-add-part'],
+    'draftinline': ['DI-keep', 'DI-post', 'DI-public', 'DI-add', 'DI-cross', 'DI-hidden', 'DI-detached', 'DI-hidden-fail', 'DI-hidden-edit'],
+    'draftpanel': ['DL-keep', 'DL-post', 'DL-public', 'DL-empty', 'DL-file', 'DL-open', 'DL-sent', 'DL-add', 'DL-add-part'],
+    'draftfile': ['DF-doc', 'DF-doc-typed', 'DF-doc-post', 'DF-doc-gone'],
+    'draftpost': ['DK-under', 'DK-second', 'DK-list', 'DK-panel', 'DK-priv', 'DK-filesince', 'DK-inline'],
+    'draftfail': ['DX-priv', 'DX-both', 'DX-both-next', 'DX-back', 'DX-open', 'DX-open-next', 'DX-merge', 'DX-part', 'DX-reply', 'DX-ticked'],
+    'draftedit': ['DE-back', 'DE-under', 'DE-refused', 'DE-refused-next', 'DE-gone', 'DE-open', 'DE-in-box'],
+    'mailwords': ['MW-same', 'MW-card', 'MW-card-edit', 'MW-panel', 'MW-panel-edit', 'MW-peek', 'MW-peek-strip'],
+    'draftflip': ['DV-ask', 'DV-said', 'DV-then', 'DV-kept', 'DV-once', 'DV-away', 'DV-cancel', 'DV-back', 'DV-plain', 'DV-inline', 'DV-drawn', 'DV-panel', 'DV-panel-said', 'DV-panel-then'],
+    'draftswitch': ['DS-open', 'DS-private', 'DS-shut', 'DS-edit'],
+    'drafthidden': ['DW-edit', 'DW-back', 'DW-under'],
 }
+EXPECT.update({
+    'editsince': ['ES-land', 'ES-land-next', 'ES-same', 'ES-closed', 'ES-closed-next', 'ES-closed-fail', 'ES-put-back', 'ES-as-saved'],
+    'editreply': ['ES-reply', 'ES-reply-fail', 'ES-reply-fail-next', 'ES-reply-gone', 'ES-reply-gone-next', 'ES-reply-since', 'ES-reply-since-next'],
+    'editinline': ['ES-inline', 'ES-inline-next', 'ES-inline-reply', 'ES-inline-gone'],
+    'flipline': ['FL-open', 'FL-typed', 'FL-close'],
+    'notecopy': ['NY-kept', 'NY-edit'],
+    'panelaside': ['PA-refused', 'PA-refused-post', 'PA-back', 'PA-edit-cancel', 'PA-closed-fail', 'PA-open-fail', 'PA-closed-land'],
+    'panelsince': ['PA-since', 'PA-since-next', 'PA-since-closed', 'PA-reply-fail', 'PA-reply-fail-next', 'PA-reply-gone', 'PA-reply-since', 'PA-reply-since-next'],
+    'panelcopy': ['PC-early', 'PC-edit', 'PC-post', 'PC-same', 'PC-list'],
+    'editkept': ['EK-untouched', 'EK-back', 'EK-cancel', 'EK-saved', 'EK-same', 'EK-other', 'EK-reply', 'EK-now', 'EK-deleted', 'EK-inline', 'EK-inline-cancel', 'EK-inline-gone'],
+    'editflip': ['EF-still', 'EF-public', 'EF-line', 'EF-said', 'EF-then', 'EF-away', 'EF-away-then'],
+    'panelkept': ['PK-untouched', 'PK-back', 'PK-under', 'PK-same', 'PK-other', 'PK-reply', 'PK-now', 'PK-saved', 'PK-deleted'],
+    'panelflip': ['PL-still', 'PL-said', 'PL-only', 'PL-then', 'PL-line'],
+    'flipkeeps': ['FK-line', 'FK-edit', 'FK-back', 'FK-join', 'FK-refused', 'FK-said', 'FK-deleted', 'FK-gone'],
+    'flipinline': ['FI-kept', 'FI-prefill', 'FI-card', 'FI-hidden', 'FI-word'],
+    'gonekept': ['GK-card', 'GK-list', 'GK-inline'],
+    'copyedit': ['NY-inline'],
+    'copyreply': ['NY-early'],
+    'panelreply': ['PR-line', 'PR-once', 'PR-file', 'PR-gone', 'PR-sent', 'PR-copy'],
+    'panelmine': ['PM-reply', 'PM-edit'],
+    'panelagain': ['PG-shut', 'PG-post', 'PG-edit', 'PG-flip', 'PG-delete'],
+    'newwords': ['NW-inline', 'NW-said', 'NW-back', 'NW-idle', 'NW-card', 'NW-card-back', 'NW-panel', 'NW-panel-back'],
+    'twoedits': ['TE-open', 'TE-shut', 'TE-boxes', 'TE-more', 'TE-reply', 'TE-folded'],
+    'flipaside': ['FA-card', 'FA-panel'],
+    'filealone': ['FH-card', 'FH-open', 'FH-panel'],
+    'landfirst': ['LF-base', 'LF-said', 'LF-wait'],
+    'flipkept': ['FP-panel', 'FP-typed', 'FP-card', 'FP-draft'],
+    'copyaside': ['CA-panel'],
+    'samewords': ['WW-same', 'WW-typo', 'WW-other', 'WW-few', 'WW-between', 'WW-marks', 'WW-some', 'WW-none', 'WW-holds'],
+    'backcard': ['BC-cross', 'BC-gone', 'BC-out', 'BC-out-reply', 'BC-out-gone', 'BC-out-shut', 'BC-out-words', 'BC-out-again', 'BC-name', 'BC-left', 'BC-left-file', 'BC-next', 'BC-line', 'BC-line-file', 'BC-goes', 'BC-stop'],
+    'backpanel': ['BP-cross', 'BP-gone', 'BP-own', 'BP-open', 'BP-again', 'BP-new', 'BP-next', 'BP-two', 'BP-copy', 'BP-file', 'BP-line-file', 'BP-line', 'BP-name', 'BP-flip', 'BP-stop', 'BP-toast'],
+    'sentback': ['SB-emptied', 'SB-emptied-saved', 'SB-mark', 'SB-third', 'SB-behind', 'SB-flip', 'SB-only', 'SB-out', 'SB-out-open', 'SB-same', 'SB-stop', 'SB-stop-only', 'SB-begins'],
+    'sentpanel': ['SP-emptied', 'SP-emptied-saved', 'SP-mark', 'SP-third', 'SP-third-words', 'SP-flip', 'SP-only', 'SP-only-out', 'SP-stop', 'SP-toast', 'SP-toast-box', 'SP-toast-out'],
+    'wordswhole': ['WH-idle', 'WH-typed', 'WH-panel'],   # (2026-12-24) the last note reader's findings
+    'wordsreply': ['WR-empty', 'WR-typed', 'WR-private'],
+    'replytold': ['RT-card', 'RT-card-cancel', 'RT-card-post', 'RT-card-empty', 'RT-card-thread', 'RT-panel', 'RT-panel-post', 'RT-panel-empty'],
+    'backlater': ['BL-wait', 'BL-back', 'BL-base', 'BL-open', 'BL-open-base'],
+    'savetypo': ['SY-one', 'SY-idle', 'SY-later', 'SY-tick', 'SY-tick-cancel'],
+    'replylate': ['RL-card', 'RL-card-thread', 'RL-card-saved', 'RL-join', 'RL-panel', 'RL-panel-edit', 'RL-panel-since', 'RL-panel-refused', 'RL-panel-gone'],
+    'swapped': ['SW-card', 'SW-card-more', 'SW-card-saved', 'SW-card-file', 'SW-card-only', 'SW-card-nofile', 'SW-panel', 'SW-panel-private', 'SW-panel-file', 'SW-panel-only'],
+    'putright': ['PR-card', 'PR-card-other', 'PR-card-out', 'PR-card-reply', 'PR-card-cancel', 'PR-card-unread', 'PR-panel', 'PR-panel-other', 'PR-panel-cancel',
+                 'PR-card-words', 'PR-card-file', 'PR-card-gone', 'PR-card-blind', 'PR-panel-words', 'PR-panel-marks', 'PR-panel-out', 'PR-panel-file'],
+    'lastwords': ['LW-card-two', 'LW-card-one', 'LW-card-taken', 'LW-card-again', 'LW-card-shut', 'LW-card-late', 'LW-card-toast', 'LW-panel-taken', 'LW-panel-again', 'LW-panel-two', 'LW-panel-gone', 'LW-panel-toast', 'LW-panel-toast-text'],
+})
 CONTROL_RED = None
 
 args = sys.argv[1:]

@@ -13,7 +13,7 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'manage_journal.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php')
 M = [
     # on or off; when the words are looked for inside
     ('t-on-ignores-off', PJ, "function flTextOn() { return !!(_filesInfo && _filesInfo.text && _filesInfo.text.on); }", "function flTextOn() { return !!(_filesInfo && _filesInfo.text); }"),
@@ -21,7 +21,7 @@ M = [
     ('t-will-one-letter', PJ, "flTextOn() && flTerms(q).terms.length > 0 &&", "flTextOn() && flTerms(q).terms.join('').length > 1 &&"),
     ('t-will-quotes-count', PJ, "flTextOn() && flTerms(q).terms.length > 0 &&", "flTextOn() && String(q || '').trim() !== '' &&"),
     ('t-will-no-stored-file', PJ, " && flRows().some(function (r) { return +r.n.ATTACH_FILE_ID > 0; });", ";"),
-    ('t-placeholder-same', PJ, "var ph = flTextOn() ? 'Filter by name, type, note, person, row or words inside\\u2026' :", "var ph = false ? 'Filter by name, type, note, person, row or words inside\\u2026' :"),
+    ('t-placeholder-same', PJ, "$('#jfFilter').attr('placeholder', inside ? 'Search names, notes and words inside' :", "$('#jfFilter').attr('placeholder', false ? 'Search names, notes and words inside' :"),
     # the filter
     ('t-for-any-words', PJ, "return (t && !t.err && t.q === String(_fl.q || '').trim()) ? t : null; }", "return (t && !t.err) ? t : null; }"),
     ('t-hit-any-term', PJ, "            return !!h && txHas.every(function (f, i) { return h.t.indexOf(i) >= 0 || f(hay); });", "            return !!h;"),
@@ -47,7 +47,7 @@ M = [
     ('t-no-need-not-drawn', PJ, "            if (was) flPaintList(); else flTextLine();   // a list that said it was looking shows what it has", "            flTextLine();"),
     ('t-start-not-drawn', PJ, "        if (was !== q) flPaintList(); else flTextLine();   // an empty list says it is looking, not that nothing matches", "        flTextLine();"),
     # the line under the filter; the line inside a file
-    ('t-line-unescaped', PJ, "            else if (_fl.tx && _fl.tx.q === q && _fl.tx.err) out.push(esc(_fl.tx.err) + flAgain('search', 'Search again'));", "            else if (_fl.tx && _fl.tx.q === q && _fl.tx.err) out.push(_fl.tx.err + flAgain('search', 'Search again'));"),
+    ('t-line-unescaped', PJ, "            if (!_fl.tq && _fl.tx && _fl.tx.q === q && _fl.tx.err) out.push(esc(_fl.tx.err) + flAgain(", "            if (!_fl.tq && _fl.tx && _fl.tx.q === q && _fl.tx.err) out.push(_fl.tx.err + flAgain("),
     ('t-line-no-locked', PJ, "                if (c.l) no.push(c.l + ' locked with a password');\n", ""),
     ('t-line-no-more', PJ, "                if (tx && tx.more) {   // (2026-12-23, fsweep)", "                if (false) {   // (2026-12-23, fsweep)"),
     ('t-line-no-long', PJ, "                if (c.c) out.push(", "                if (false) out.push("),

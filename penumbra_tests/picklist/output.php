@@ -41,7 +41,7 @@ if ($args) { fwrite(STDERR, 'unknown arguments: ' . implode(' ', $args) . "\n");
 // --- mutants: [file, old (the change's text), new (as before / broken), must-red] ---------------------------------
 $MUTANTS = array(
     // (2026-11-12, DATE_SPEC.md) date columns
-    'd-gbsfx'     => array('journal_export.php', "            \$levels[\$i] = \$to . \$sfx;\n", "            \$levels[\$i] = \$to;\n", array('D-group')),
+    'd-gbsfx'     => array('journal_export.php', "            \$levels[\$i] = str_replace(',', '&#44;', \$to) . \$sfx;\n", "            \$levels[\$i] = str_replace(',', '&#44;', \$to);\n", array('D-group')),
     'd-gbparse'   => array('journal_export.php', "            if (!isset(\$byWho[strtoupper(\$t)]) && preg_match(", "            if (false && preg_match(", array('D-group')),
     'd-type'      => array('journal_export.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                if (\$fPer", "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                if (\$fPer",
                            array('D-names', 'D-values', 'D-alias', 'D-alone', 'D-filter', 'D-caps', 'D-group', 'D-bucket')),
@@ -357,11 +357,12 @@ function plo_child($dir) {
                    'penumbra_sched_journal_places', '_snippet_journal_toggles', '_snippet_merge_journal_cols', '_snippet_normalize_toggle_tree',
                    'penumbra_custom_sort_entry', 'get_custom_sort_comparator',
                    // (2026-12-19) what get_custom_sort_comparator() calls since pvsweep2 (#38): main.js compareValues()'s twin
-                   'pvsw2_sort_key', 'pvsw2_val_info', 'pvsw2_compare_values', '_penumbra_summary_clean_number') as $fn) {
+                   'pvsw2_sort_key', 'pvsw2_val_info', 'pvsw2_compare_values', '_penumbra_summary_clean_number',
+                   'penumbra_custom_order_map') as $fn) {   // (2026-12-23, ntsweep) its order map, since sumdec2
         $src = plo_lift($runner, $fn);
         if ($src !== null && !function_exists($fn)) { eval($src); $lifted[] = $fn; }
     }
-    $A('P-lifted', count($lifted) === 14, $lifted);
+    $A('P-lifted', count($lifted) === 15, $lifted);
     $col = function ($rows, $name) { return implode(',', array_map(function ($r) use ($name) { return isset($r[$name]) ? (string)$r[$name] : '-'; }, $rows)); };
     $vals = function ($res, $name) {
         $o = array();
@@ -655,7 +656,8 @@ function plo_child($dir) {
         'a text column that could not be read: its names, a filter on them is false: ' . json_encode(is_array($un) ? array_keys($un) : $un));
     // (2026-12-20, sweepfix SJ1) Typed markup comes out HTML-encoded, as query.php hands on a database cell: a scheduled
     // email's rewrite(), {COLUMN} tokens, lookup() and group Mode read text, never a live link. A search reads it as it reads
-    // the same text in a database column (NOTE, encoded as query.php encodes it).
+    // the same text in a database column (NOTE, encoded as query.php encodes it) - but for <...>: (2026-12-23, ntsweep) typed, it is
+    // text, found as it was typed, as on the page; in a database cell it is markup.
     $typed = 'Send <draft v2> to "PI" & R&D'; $link = '<a href="https://evil.example/login">Sign in again</a>';
     plo_db_reset();
     $GLOBALS['DB']['fields'][] = array('TOGGLE_KEY' => 'nx', 'ROW_KEY' => 'P-1', 'FIELD_VALUE' => $typed, 'UPDATED_BY' => 'kim', 'UPDATED_ON' => '2026-12-18');
@@ -670,9 +672,9 @@ function plo_child($dir) {
         $out = is_array($eres) ? php_apply_search_filter($eData, 'standard', $q, null, $eres) : array();
         return implode(',', array_map(function ($x) { return $x['PROPOSAL ID']; }, is_array($out) ? $out : array()));
     };
-    $ePar = array(); foreach (array('contains "R&D"', '= "Sign in again"', 'contains evil.example', 'contains PI') as $q) $ePar[$q] = array($eIds('Next step ' . $q), $eIds('Note ' . $q));
-    $eOk = true; foreach ($ePar as $pp) if ($pp[0] !== $pp[1]) $eOk = false;
-    $A('TX-enc', is_array($eres) && implode('|', $eGot) === $eWant && $eOk && $ePar['contains "R&D"'][0] === 'P-1' && $ePar['= "Sign in again"'][0] === 'P-3',
+    $ePar = array(); foreach (array('contains "R&D"', 'contains PI', '= "Sign in again"', 'contains evil.example', 'contains "<draft v2>"') as $q) $ePar[$q] = array($eIds('Next step ' . $q), $eIds('Note ' . $q));
+    $eOk = array_values($ePar) === array(array('P-1', 'P-1'), array('P-1', 'P-1'), array('', 'P-3'), array('P-3', ''), array('P-1', ''));
+    $A('TX-enc', is_array($eres) && implode('|', $eGot) === $eWant && $eOk,
         array(implode('|', $eGot), $ePar));
 
     // ---- LK: lookup columns (2026-12-19, TEXT_LOOKUP_SPEC.md part B, 8.2) ---------------------------------------
@@ -763,7 +765,8 @@ function plo_child($dir) {
     $pres = plo_res(array('journalFields' => array_merge(plo_fields(), array($pkDef))));
     $pGot = array(); foreach (plo_rows() as $r) { $v = is_array($pres) ? journalExportToggleRowValues($pres, $r) : array(); $pGot[] = array_key_exists('SIGN OFF', $v) ? $v['SIGN OFF'] : '-'; }
     $pWant = array($pkEnc[0], $pkEnc[1], $pkEnc[2], '', $pkEnc[3]);
-    // the same labels in a database column (LABEL), as query.php encodes a cell: a filter reads both alike
+    // the same labels in a database column (LABEL), as query.php encodes a cell: a filter reads both alike, but for <...>
+    // (2026-12-23, ntsweep): a label's is typed text, found as typed; a cell's is markup
     $pData = plo_rows();
     foreach (array('R&D review', "PI's <b>OK</b>", '', '', '"Final" <a href="https://evil.example/">sign</a>') as $pi => $pl) $pData[$pi]['LABEL'] = htmlspecialchars($pl, ENT_QUOTES);
     $pIds = function ($q) use ($pData, $pres) {
@@ -771,9 +774,9 @@ function plo_child($dir) {
         return implode(',', array_map(function ($x) { return $x['PROPOSAL ID']; }, is_array($out) ? $out : array()));
     };
     $pPar = array(); foreach (array('contains "R&D"', 'contains OK', 'contains Final', 'contains evil.example', 'contains onerror') as $q) $pPar[$q] = array($pIds('Sign off ' . $q), $pIds('Label ' . $q));
-    $pOk = true; foreach ($pPar as $pp) if ($pp[0] !== $pp[1]) $pOk = false;
+    $pOk = array_values($pPar) === array(array('P-1', 'P-1'), array('P-2', 'P-2'), array('P-5', 'P-5'), array('P-5', ''), array('P-3', ''));
     $pOld = array($pIds('Sign off = "R&D review"'), $pIds('Sign off = "R&D"'), $pIds('Sign off != "R&D"'));   // the label now; an old label; not it
-    $A('PK-enc', is_array($pres) && $pGot === $pWant && $pOk && $pPar['contains "R&D"'][0] === 'P-1' && $pPar['contains Final'][0] === 'P-5'
+    $A('PK-enc', is_array($pres) && $pGot === $pWant && $pOk
         && $pOld === array('P-1', 'P-1', 'P-2,P-3,P-4,P-5'),
         array(implode('|', $pGot), $pPar, $pOld));
     // the order: the rows' own values, sorted by the scheduler's comparator (get_custom_sort_comparator) and the API's

@@ -248,7 +248,7 @@
     // Grouped by type, a band summary on the toggle, the bands ranked by it; two more marks
     // (Amendment/Renewal), all of them landing after the bands are built.
     if (S === 'bandsum') { st.groupBy = 'PROTOCOL TYPE'; st.visibleColumns = ['#', 1, 0, 2, 3, 4]; st.groupStartDepth = 3;
-      st.groupAgg = { column: 'Reviewed', type: 'sum' }; st.groupSort = { key: 'summary', dir: 'desc' };
+      st.groupAgg = { column: 'Reviewed', type: 'sum' }; st.groupSort = { key: 'summary', dir: 'asc' };
       window.__J.toggles.toggle1[window.__keyOf(rows[30])] = { by: 'kim', at: '2026-10-02 09:00:00' };
       window.__J.toggles.toggle1[window.__keyOf(rows[31])] = { by: 'kim', at: '2026-10-02 09:05:00' };
       window.__toggleDelay = 500; }

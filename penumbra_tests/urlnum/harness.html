@@ -143,8 +143,9 @@
     // (a leading zero): it keeps its place, last. 2021 holds three values (many ties: the
     // second sort level decides between them), V_STATUS three, 0042 four.
     var COLS = ['2021', '2022', 'V_ID', 'V_NAME', 'V_STATUS', '0042'];
-    // uJ: a column named [1] too, last - jQuery's data() parses that name as JSON (an array)
-    if (window.__SCN === 'uJ') COLS.push('[1]');
+    // uJ, uE: a column named [1] too, last - jQuery's data() parses that name as JSON (an array)
+    var J1 = window.__SCN === 'uJ' || window.__SCN === 'uE';
+    if (J1) COLS.push('[1]');
     window.__COLS = COLS;
     var seed = 20261025;
     function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
@@ -159,7 +160,7 @@
       r.V_NAME = pick(W) + ' ' + pick(W);
       r.V_STATUS = pick(['Open', 'Closed', 'Pending']);
       r['0042'] = pick(['3', '5', '7', '9']);
-      if (window.__SCN === 'uJ') r['[1]'] = pick(['10', '20', '30']);
+      if (J1) r['[1]'] = pick(['10', '20', '30']);
       rows.push(r);
     }
     window.__rowsFixture = rows;
@@ -185,7 +186,7 @@
       tables: { oracle: [], pins: [], infoed: [], hr: [], fin: [] },
       imports: [], reports: [], themes: {}, prompts: {}, grants: [],
       totalExemptions: [],
-      preloadedState: st
+      preloadedState: window.__SCN === 'uE' ? null : st   // uE: a page without a report, its query typed
     };
     window.__queryResponse = { data: rows };
   })();

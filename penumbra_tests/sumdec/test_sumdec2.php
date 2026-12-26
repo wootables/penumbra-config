@@ -146,7 +146,7 @@ $bands = function ($res) use ($seen) {
 $bSplit = $bands($rList);
 ok('L-mailSplit', in_array('AT&amp;T (2)', $bSplit, true) && in_array("O'Brien (1)", $bSplit, true) && in_array('R&D (1)', $bSplit, true) && !in_array('AT&T (2)', $bSplit, true), J($bSplit));
 $bLeaf = $bands($grouped('STATUS,LIST:dpipe'));
-// (the ancestor's own count is not this check's: a split level below it counts a row once per piece - a follow-up)
+// (the ancestor's own count is not this check's: handed the result's row ids it counts a row once - test_grpbands.php B-mailCount)
 ok('L-mailSplitLeaf', in_array('AT&amp;T (2)', $bLeaf, true) && (bool)preg_grep('/^Open \(\d+\)$/', $bLeaf) && !in_array('AT&T (2)', $bLeaf, true), J($bLeaf));
 $bAnc = $bands($grouped('LIST:dpipe,STATUS'));
 ok('L-mailSplitAncestor', in_array('AT&amp;T (2)', $bAnc, true) && !in_array('AT&T (2)', $bAnc, true), J($bAnc));

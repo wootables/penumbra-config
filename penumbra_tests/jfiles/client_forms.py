@@ -4,7 +4,7 @@
 # in headless Edge, driven by client_forms_tests.js against a fake $.ajax.
 #   py -3 client_forms.py [--app <app dir>] [--keep]      (reads js/penumbra_journal.js, js/main.js, index.php, js/jquery-3.7.1.min.js)
 import html, json, os, re, shutil, subprocess, sys, tempfile
-sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve; sys.path.append(os.path.dirname(os.path.abspath(__file__))); import days_lift   # ends the browser and deletes its folder (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # (fsweep) whatever it writes to
 except Exception: pass
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,7 +62,7 @@ window.addEventListener('error', function (e) { ok('E-page-error', false, e.mess
 tests = open(os.path.join(HERE, 'client_forms_tests.js'), encoding='utf-8').read()
 safe = lambda s: s.replace('</script', '<\\/script')
 page = ('<!DOCTYPE html><html><head><meta charset="utf-8"><style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden}.help-lightbox{display:none}</style></head><body>' + panel + '<pre id="out">running</pre>'
-        '<script>' + safe(jq) + '</script><script>\n' + stubs + '</script><script>\n' + safe(mainpart) + '</script><script>\n' + safe(js) + '</script><script>\n' + safe(tests) + '\n</script></body></html>')
+        '<script>' + safe(jq) + '</script><script>\n' + stubs + '</script><script>\n' + safe(days_lift.script(ST)) + '</script><script>\n' + safe(mainpart) + '</script><script>\n' + safe(js) + '</script><script>\n' + safe(tests) + '\n</script></body></html>')
 d = pnbserve.watch(tempfile.mkdtemp(prefix='pnbfo_'))   # %TEMP%, removed below (with the Edge profile) unless --keep
 try:
     p = os.path.join(d, 'fo.html')

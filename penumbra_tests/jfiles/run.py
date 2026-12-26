@@ -13,7 +13,13 @@
 # downloaded in parts; then client_big.py: main.js's journalSend and the chip's download in parts, in headless Edge.
 # (fhealth) Section FH of test_jfiles.php: the Health page's File storage card - the store's figures, the uploads waiting,
 # the backup's file store, Oracle's own count, the nightly totals, the growth that warns; then client_fh.py: its charts.
+# (frows, 2026-12-24) client_rows_tests.js (client.py ends with it): the Files tab's rows, menus and views; then client_walk_tests.js: a reader who does
+# anything in any order there.
+# (daybox, 2026-12-24) client_days_tests.js (the last of client_panel.py): the date boxes of a file, typed in as on paper (Penumbra.dayBox in main.js);
+# mutants_days.py: its planted breaks. days_lift.py gives the pages here the journal's own reader of dates.
 # (fsweep, 2026-12-23) Sections SA to SE of test_jfiles.php: what the bug sweep of the whole file store found on the server.
+# (jfkinds, 2026-12-25) Emails, HEIC photos and TIFF scans: the JK- checks - what the server takes and refuses (section SD), the file box by browser,
+# dropping, pasting and the kinds' words (client_send_tests.js), the note box (client_forms_tests.js), the Files tab's search words (client_text_tests.js).
 #   py -3 run.py [--app <app dir>] [--mutants]      (no --app: live)
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,4 +40,5 @@ k = subprocess.call([sys.executable, os.path.join(HERE, 'client_doc.py'), '--app
 q = subprocess.call([sys.executable, os.path.join(HERE, 'client_delq.py'), '--app', APP])   # (delwords) the delete question's words
 b = subprocess.call([sys.executable, os.path.join(HERE, 'client_big.py'), '--app', APP])   # (jfbig) sent in pieces, downloaded in parts
 h = subprocess.call([sys.executable, os.path.join(HERE, 'client_fh.py'), '--app', APP])   # (fhealth) the File storage card's charts
-sys.exit(s or c or d or t or k or q or b or h)
+w = subprocess.call([sys.executable, os.path.join(HERE, 'client_panel.py'), '--app', APP, '--tests', 'client_walk_tests.js'])   # (frows) the random reader
+sys.exit(s or c or d or t or k or q or b or h or w)

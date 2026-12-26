@@ -15,7 +15,7 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 MJ, CSS = 'js/main.js', 'css/main.css'
-COPY = (MJ, CSS, 'js/penumbra_journal.js', 'js/penumbra_cellsel.js', 'js/jquery-3.7.1.min.js', 'css/penumbra_journal.css', 'manage_journal.php', 'index.php')
+COPY = (MJ, CSS, 'js/penumbra_journal.js', 'js/penumbra_cellsel.js', 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'css/penumbra_journal.css', 'manage_journal.php', 'index.php')
 M = [
     # a file the browser cannot read any more
     ('gone-not-looked-at', MJ, "if (typeof file.slice !== 'function') begin();", "if (true) begin();", 'sending'),
@@ -44,6 +44,14 @@ M = [
     ('stay-reads-as-left', MJ, "if (e.type === 'beforeunload') _jLeaveT = setTimeout(", "if (false) _jLeaveT = setTimeout(", 'sending'),
     ('left-reads-as-stay', MJ, "if (e.type === 'beforeunload') _jLeaveT = setTimeout(", "_jLeaveT = setTimeout(", 'sending'),
     ('back-reads-as-left', MJ, "_jPageLeaving = e.type !== 'pageshow';", "_jPageLeaving = true;", 'sending'),
+    # (2026-12-25, jfkinds) the file box's list by the browser, what a drop takes, a pasted picture's name
+    ('kinds-heic-asked-of-apple', MJ, "if (!/^Apple/.test(navigator.vendor || '')) JOURNAL_ATTACH_ACCEPT += ',' + JOURNAL_ATTACH_HEIC;", "JOURNAL_ATTACH_ACCEPT += ',' + JOURNAL_ATTACH_HEIC;", 'helpers'),
+    ('kinds-heic-asked-of-none', MJ, "if (!/^Apple/.test(navigator.vendor || '')) JOURNAL_ATTACH_ACCEPT += ',' + JOURNAL_ATTACH_HEIC;", "", 'helpers'),
+    ('kinds-heic-by-its-type', MJ, "var JOURNAL_ATTACH_HEIC = '.heic,.heif';", "var JOURNAL_ATTACH_HEIC = 'image/heic,.heic,.heif';", 'helpers'),
+    ('kinds-no-emails', MJ, ".xml,.log,.tif,.tiff,.msg,.eml,image/png", ".xml,.log,.tif,.tiff,image/png", 'picking'),
+    ('kinds-no-tiff', MJ, ".xml,.log,.tif,.tiff,.msg,.eml,image/png", ".xml,.log,.tif,.msg,.eml,image/png", 'picking'),
+    ('paste-tiff-as-it-came', MJ, "if (/^image\\.(png|jpe?g|gif|webp|tiff?|hei[cf])$/i.test(f.name || '') || !f.name) {", "if (/^image\\.(png|jpe?g|gif|webp)$/i.test(f.name || '') || !f.name) {", 'picking'),
+    ('paste-tiff-as-png', MJ, "(/^image\\/(png|jpe?g|gif|webp|tiff|hei[cf])$/i.exec(f.type || '')", "(/^image\\/(png|jpe?g|gif|webp)$/i.exec(f.type || '')", 'picking'),
     # what cannot be attached: one function, asked by the four
     ('refusal-not-sending', MJ, "            var no = journalAttachRefusal(file);\n", "            var no = '';\n", 'sending'),
     ('refusal-not-picking', MJ, "            var no = journalAttachRefusal(f);   // (attsweep #15)", "            var no = '';   // (attsweep #15)", 'picking'),
@@ -93,13 +101,14 @@ M = [
     ('found-known', MJ, "(before && Object.prototype.hasOwnProperty.call(before, String(n.ID)))", "(before && before[String(n.ID)])", 'helpers'),
     ('found-other-file', MJ, "+n.ATTACH_SIZE === +sent.file.size", "true", 'helpers'),
     ('found-other-thread', MJ, "if (String(n.PARENT_ID == null ? '' : n.PARENT_ID) !== String(sent.parent == null ? '' : sent.parent)) return;", "", 'helpers'),
-    ('dates-year', MJ, "(x.validity.rangeUnderflow || x.validity.rangeOverflow);", "false;", 'helpers'),
-    ('dates-half', MJ, "!(x.validity.badInput || y)", "!y", 'helpers'),
-    ('dates-order', MJ, "|| ex.value >= dd.value) return false;", "|| true) return false;", 'helpers'),
+    ('dates-year', MJ, "return guessed(s, day) ? '' : day; }", "return day; }", 'helpers'),
+    ('dates-half', MJ, "!(s || (x.validity && x.validity.badInput))", "!(x.validity && x.validity.badInput)", 'helpers'),
+    ('dates-number-half', MJ, "!(s || (x.validity && x.validity.badInput))", "!s", 'helpers'),
+    ('dates-order', MJ, "|| to >= from) return false;", "|| true) return false;", 'helpers'),
     ('types-pick-dropped', MJ, "if (off) list = list.concat([{ name: pick.name", "if (false) list = list.concat([{ name: pick.name", 'helpers'),
     ('types-not-redrawn', MJ, "if (JSON.stringify(_jDocTypes) !== was) journalDocRowsRedraw();", "", 'helpers'),
     ('types-months-old', MJ, "if (pick && !off) journalDocSync(", "if (false) journalDocSync(", 'helpers'),
-    ('added-day-ignored', MJ, "journalAddMonths((dd && dd.value) || added || journalDocToday(), mo)", "journalAddMonths((dd && dd.value) || journalDocToday(), mo)", 'helpers'),
+    ('added-day-ignored', MJ, "journalAddMonths(day || added || journalDocToday(), mo)", "journalAddMonths(day || journalDocToday(), mo)", 'helpers'),
     ('delete-bar-own-files', MJ, "noteRootId(x) !== id || String(x.CREATED_BY || '').toLowerCase() === me) return;", "noteRootId(x) !== id) return;", 'helpers'),
     ('delete-bar-empty', MJ, "return (txt || !n.ATTACH_NAME)", "return (txt)", 'helpers'),
     ('delete-bar-editor', MJ, "if (!n || v.isGlobalAdmin || v.canEditReport || noteRootId(n)", "if (!n || v.isGlobalAdmin || noteRootId(n)", 'helpers'),

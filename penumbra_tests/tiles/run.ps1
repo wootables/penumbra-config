@@ -73,6 +73,8 @@ foreach ($page in @('dashchk.html', 'tilechk.html', 'infochk.html')) {
     $out = "$here\dom_" + ($page -replace '\.html$','') + ".txt"
     # Short profile path: Edge's cache subfolders overflow MAX_PATH under long dirs.
     $prof = Join-Path $env:TEMP ('pnbedge_' + [guid]::NewGuid().ToString('N').Substring(0,6))
+    New-Item -ItemType Directory -Force -Path $prof | Out-Null
+    & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $prof $PID      # what is left of its browsers goes with this script (_lib\README.md)
     $url = 'file:///' + ($here -replace '\\','/') + '/' + $page
     # -Wait hung (2026-08-24) and a plain ReadAllText hit "file in use" (2026-09-08): a lingering
     # Edge child on the same profile keeps the redirected stdout open. Bound the wait, stop only

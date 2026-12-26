@@ -73,6 +73,13 @@
       return !root || w.parentElement.closest('.group-wrapper') === root;
     });
   }
+  // (bandrest) a band as the browser's XLSX outline writes it: name, (count), its summary, then the share apart from it
+  function bandLine(w) {
+    var h = w.querySelector(':scope > .group-header'), q = function (s) { var e = h && h.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    var v = q('.group-agg-value'), sh = q('.group-agg-share');
+    return q('.group-name') + '   (' + q('.group-count') + ')' + (v ? '   ' + q('.group-agg-label') + ' ' + v : '') + (sh ? '   ' + sh : '');
+  }
+  function pillOf(w) { return parseInt(((w.querySelector(':scope > .group-header > .group-count') || {}).textContent || '').replace(/[^0-9]/g, ''), 10); }
   function readBands(depth, root) {
     var out = Object.create(null);
     bandsAt(depth, root).forEach(function (w) { out[w.getAttribute('data-group-key')] = idsIn(w); });
@@ -681,6 +688,31 @@
     rec('N-total', barN === '60' && near(bar.getAttribute('data-agg-value'), sumAmt(FX.map(function (r) { return r.V_ID; }))), 'bar ' + barN);
     var rc = $('#resultCount').text();
     rec('N-status', rc.indexOf('60 total rows, in 3 groups') >= 0, rc);
+    // (2026-12-24, bandonce) a BRANCH band over the split level sums each of its rows ONCE, as its pill counts them
+    // (and the All groups bar, and the scheduled email since grpbands); each leaf below keeps a row under each of its
+    // pieces. The build before it summed every listing: Closed 66,509.70 over 27 listings, its 16 rows 37,907.32, so
+    // the depth-0 "% of total" shares added up to about 161%.
+    var bsBad = [], shSum = 0, shN = 0, bsWant = {};
+    bandsAt(0).forEach(function (b) {
+      var st = b.getAttribute('data-group-key');
+      var ids = FX.filter(function (r) { return r.STATUS === st; }).map(function (r) { return r.V_ID; });
+      bsWant[st] = sumAmt(ids);
+      var pill = ((b.querySelector(':scope > .group-header > .group-count') || {}).textContent || '').trim();
+      if (pill !== String(ids.length)) bsBad.push(st + ' pill "' + pill + '" want ' + ids.length);
+      var got = b.getAttribute('data-agg-value');
+      if (!near(got, bsWant[st])) bsBad.push(st + ' sum ' + got + ' want ' + bsWant[st] + ' (' + ids.length + ' rows)');
+      var vt = ((b.querySelector(':scope > .group-header > .group-agg-summary .group-agg-value') || {}).textContent || '').replace(/[^0-9.\-]/g, '');
+      if (!near(vt, bsWant[st])) bsBad.push(st + ' text "' + vt + '"');
+      bandsAt(1, b).forEach(function (w) {
+        var k = w.getAttribute('data-group-key'), lw = sumAmt(exp[st][k] || []);
+        if (!near(w.getAttribute('data-agg-value'), lw)) bsBad.push(st + ' > ' + k + ' sum ' + w.getAttribute('data-agg-value') + ' want ' + lw);
+      });
+      var sh = ((b.querySelector(':scope > .group-header .group-agg-share') || {}).textContent || '').match(/([0-9.]+)% of total/);
+      if (sh) { shSum += parseFloat(sh[1]); shN++; }
+    });
+    rec('N-bandsum', applied && bandsAt(0).length === 3 && !bsBad.length, bsBad.slice(0, 6).join(' | ') || 'ok');
+    // three shares of one decimal each: within 0.15 of 100%
+    rec('N-sharesum', applied && shN === 3 && Math.abs(shSum - 100) <= 0.15, 'depth-0 shares add to ' + Math.round(shSum * 10) / 10 + '% over ' + shN + ' bands');
     // (xlsxfoot) the browser's XLSX outline sheet: rows listed under each group, the last row the All groups bar
     var xb = { err: null };
     try {
@@ -693,12 +725,48 @@
         xb.listed = 0;
         // data rows (a V_ID cell), not a group's own footer row at the same level
         ws.eachRow(function (r) { if (r.outlineLevel === 2 && (r.values || []).some(function (v) { return /^ID-1[0-9]{3}$/.test(String(v)); })) xb.listed++; });
+        // (bandonce) each depth-0 band row: its name, its pill, its summary as the band shows it (two decimals, AMT's;
+        // the share after it: B-xlsxshare)
+        xb.bands = {}; xb.lines = [];
+        ws.eachRow(function (r) {
+          var t = String(r.getCell(1).value == null ? '' : r.getCell(1).value), m = /^(\S+) {3}\((\d+)\) {3}Sum of AMT: \$?(-?[0-9,]+\.[0-9]{2})/.exec(t);
+          if (!r.outlineLevel && m && bsWant[m[1]] !== undefined) xb.bands[m[1]] = [m[2], m[3].replace(/,/g, '')];
+          if (/ {3}\([0-9,]+\) {3}/.test(t)) xb.lines.push(t);
+        });
       }
     } catch (e) { xb.err = String(e && e.message || e); }
+    var xbBad = Object.keys(bsWant).filter(function (st) {
+      var ids = FX.filter(function (r) { return r.STATUS === st; });
+      return !xb.bands || !xb.bands[st] || xb.bands[st][0] !== String(ids.length) || !near(xb.bands[st][1], bsWant[st]);
+    });
+    rec('B-xlsxband', !xb.err && Object.keys(bsWant).length === 3 && !xbBad.length, 'bands ' + S(xb.bands) + ' want ' + S(bsWant));
+    // (2026-12-25, bandrest) every band's line, in order, word for word: the share stands apart from the figure, as a margin
+    // parts them on screen. The build before it ran the two together ("37,907.3227.3% of total")
+    var xsWant = [];
+    bandsAt(0).forEach(function (b) { xsWant.push(bandLine(b)); bandsAt(1, b).forEach(function (w) { xsWant.push(bandLine(w)); }); });
+    var xsGot = xb.lines || [], xsBad = xsWant.map(function (t, i) { return t === xsGot[i] ? '' : S(xsGot[i]) + ' want ' + S(t); }).filter(Boolean);
+    var xsShares = xsWant.filter(function (t) { return / {3}[0-9.]+% of total$/.test(t); }).length;
+    rec('B-xlsxshare', !xb.err && xsWant.length > 6 && xsShares >= 3 && xsGot.length === xsWant.length && !xsBad.length,
+      xsBad.slice(0, 3).join(' | ') || (xsGot.length + ' lines, ' + xsShares + ' with a share; ' + S(xsGot[0])));
     var barTxt = bar ? bar.textContent.replace(/\s+/g, ' ').trim() : null, memb = 0;
     Object.keys(exp).forEach(function (st) { Object.keys(exp[st]).forEach(function (k) { memb += exp[st][k].length; }); });
     rec('B-xlsx', !xb.err && xb.sheet && xb.last === barTxt && /^All groups ?60/.test(xb.last) && xb.listed === memb,
       S(xb) + ' bar ' + S(barTxt) + ' memberships ' + memb);
+    // (2026-12-25, bandrest) Sort groups by count ranks a band by the rows its pill counts, at every level: the STATUS bands hold
+    // 25, 19 and 16 rows and list 43, 27 and 27 under the split below them, so by listings Closed (16) stood before Open (19).
+    // The fix came with ntsweep (774b7ea); these keep it
+    var gmS = window.Penumbra.groupMenu, csBad = [], csTop = {};
+    ['desc', 'asc'].forEach(function (dir) {
+      if (!gmS || !gmS.sort('count', dir)) { csBad.push('sort ' + dir + ' refused'); return; }
+      csTop[dir] = bandsAt(0).map(function (w) { return w.getAttribute('data-group-key') + ' ' + pillOf(w); });
+      [bandsAt(0)].concat(bandsAt(0).map(function (b) { return bandsAt(1, b); })).forEach(function (ws) {
+        var n = ws.map(pillOf);
+        if (n.some(function (v, i) { return i > 0 && (dir === 'desc' ? n[i - 1] < v : n[i - 1] > v); })) csBad.push(dir + ' pills ' + S(n.slice(0, 8)));
+      });
+    });
+    rec('N-countsort', applied && !csBad.length && S(csTop.desc) === S(['Pending 25', 'Open 19', 'Closed 16']) && S(csTop.asc) === S(['Closed 16', 'Open 19', 'Pending 25']),
+      (csBad.slice(0, 3).join(' | ') || 'ok') + '; ' + S(csTop));
+    if (gmS) gmS.sort('label', 'asc');
     // path totals: the inner pills read "x of y" under a search, y = the path's unfiltered rows
     await search('AMT > 2500');
     var pBad = [];
@@ -713,7 +781,57 @@
       });
     });
     rec('N-path', applied && !pBad.length, pBad.slice(0, 5).join(' | ') || 'ok');
+    // (bandonce) ...and under the search: a branch sums its matching rows once each, its pill "x of y" counts them once
+    var ssBad = [], spBad = [];
+    bandsAt(0).forEach(function (b) {
+      var st = b.getAttribute('data-group-key');
+      var all = FX.filter(function (r) { return r.STATUS === st; });
+      var ids = all.filter(function (r) { return parseFloat(r.AMT) > 2500; }).map(function (r) { return r.V_ID; });
+      if (!ids.length) return;
+      if (!near(b.getAttribute('data-agg-value'), sumAmt(ids))) ssBad.push(st + ' sum ' + b.getAttribute('data-agg-value') + ' want ' + sumAmt(ids) + ' (' + ids.length + ' rows)');
+      var pill = ((b.querySelector(':scope > .group-header > .group-count') || {}).textContent || '').trim();
+      if (pill !== ids.length + ' of ' + all.length) spBad.push(st + ' "' + pill + '" want "' + ids.length + ' of ' + all.length + '"');
+    });
+    rec('N-searchsum', applied && !ssBad.length, ssBad.slice(0, 5).join(' | ') || 'ok');
+    rec('N-searchpill', applied && !spBad.length, spBad.slice(0, 5).join(' | ') || 'ok');
     await search('');
+    // (bandonce) three levels, STATUS then PI_LIST split then TEAM split: a PI band is a BRANCH over the TEAM split and
+    // split itself - it sums the rows listing its PI once each (a row naming two TEAM members sits in two TEAM bands
+    // below it), its pill counts them; a STATUS band sums its rows once; a TEAM leaf every row listing both names
+    var dOk = true, dBad = [], dN = [0, 0, 0];
+    try {
+      await openDialog();
+      pickCustom('groupingColumnSelector', 'STATUS');
+      await until(function () { return $('#groupLevel2Row').is(':visible'); }, 3000);
+      pickCustom('groupingColumnSelector2', 'PI_LIST');
+      pickBucket(2, ':dsemi');
+      await until(function () { return $('#groupLevel3Row').is(':visible'); }, 3000);
+      pickCustom('groupingColumnSelector3', 'TEAM');
+      pickBucket(3, ':dsemi');
+      await withSummary();
+    } catch (e) { dOk = false; dBad.push('dialog: ' + e.message); }
+    var dApplied = dOk && await apply('STATUS');
+    function teamOf(r) { var k = pieces(r.TEAM, ';'); return k.length ? k : ['[Blank]']; }
+    function vids(rows) { return rows.map(function (r) { return r.V_ID; }); }
+    if (dApplied) bandsAt(0).forEach(function (b) {
+      var st = b.getAttribute('data-group-key'), sr = FX.filter(function (r) { return r.STATUS === st; });
+      dN[0]++;
+      if (!near(b.getAttribute('data-agg-value'), sumAmt(vids(sr)))) dBad.push(st + ' sum ' + b.getAttribute('data-agg-value') + ' want ' + sumAmt(vids(sr)));
+      bandsAt(1, b).forEach(function (p) {
+        var pk = p.getAttribute('data-group-key'), pr = sr.filter(function (r) { return keysOf(r).indexOf(pk) >= 0; });
+        dN[1]++;
+        var pill = ((p.querySelector(':scope > .group-header > .group-count') || {}).textContent || '').trim();
+        if (!p.classList.contains('group-branch')) dBad.push(st + ' > ' + pk + ' is no branch');
+        if (pill !== String(pr.length)) dBad.push(st + ' > ' + pk + ' pill "' + pill + '" want ' + pr.length);
+        if (!near(p.getAttribute('data-agg-value'), sumAmt(vids(pr)))) dBad.push(st + ' > ' + pk + ' sum ' + p.getAttribute('data-agg-value') + ' want ' + sumAmt(vids(pr)) + ' (' + pr.length + ' rows)');
+        bandsAt(2, p).forEach(function (t) {
+          var tk = t.getAttribute('data-group-key'), tr = pr.filter(function (r) { return teamOf(r).indexOf(tk) >= 0; });
+          dN[2]++;
+          if (!near(t.getAttribute('data-agg-value'), sumAmt(vids(tr)))) dBad.push(st + ' > ' + pk + ' > ' + tk + ' sum ' + t.getAttribute('data-agg-value') + ' want ' + sumAmt(vids(tr)));
+        });
+      });
+    });
+    rec('N-deepsum', dApplied && dN[0] === 3 && dN[1] > 3 && dN[2] > dN[1] && !dBad.length, (dBad.slice(0, 6).join(' | ') || 'ok') + '; bands per depth ' + S(dN));
   }
 
   // ---- the header menu -------------------------------------------------------------------

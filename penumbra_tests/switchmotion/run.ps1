@@ -71,7 +71,8 @@ $NL = "`r`n"
 # Every anchor must be found exactly once (the FIXED build is required).
 $mutantDefs = [ordered]@{
   # the grouping starts inside the click again, mid-slide (freezing the main-thread label colours)
-  'noafterslide' = @{ edits = @(,@("        move();$NL        _pnbAfterSlide(function () { executeChainStep(trig); });", "        move();$NL        executeChainStep(trig);")); red = @('A1') }
+  # (2026-12-25: the command runs under its own hold since swhold, 2026-11-16 - the mutant keeps the hold and drops the wait)
+  'noafterslide' = @{ edits = @(,@("        move();$NL        _pnbAfterSlide(_pnbHeld(function () { executeChainStep(trig); }));", "        move();$NL        _pnbHeld(function () { executeChainStep(trig); })();")); red = @('A1') }
   # the sync passes ignore the pending position: the click paints the OLD view
   'nopending'  = @{ edits = @(,@('            if (m) { _pnbMotionPaint(sw, m, paint); return; }', '            if (false) { _pnbMotionPaint(sw, m, paint); return; }')); red = @('M1','B1','P1') }
   # a replacement node lands at the end instead of resuming the slide
@@ -96,7 +97,8 @@ $mutantDefs = [ordered]@{
   # the settle forgets to read the live view again: a refused step stays put
   'noslideback' = @{ edits = @(,@("            this.style.removeProperty('--pnb-motion-delay');$NL        });$NL        penumbraSyncActiveLayout();", "            this.style.removeProperty('--pnb-motion-delay');$NL        });")); red = @('B2') }
   # the catch-all post-trigger render runs for pivot / group_by again
-  'catchall'   = @{ edits = @(,@('_skipPostRender = _isAsyncStep && /^(pivot|create_pivot|group_by|group)$/.test(cmd);', '_skipPostRender = false;')); red = @('M3','P1','N1') }
+  'catchall'   = @{ edits = @(,@('_skipPostRender = _isAsyncStep && /^(', '_skipPostRender = false && /^('));   # (2026-12-25: without the list of commands, which grows)
+                     red = @('M3','P1','N1') }
   # a clearing search step searches twice again
   'doublesearch' = @{ edits = @(,@("            previousSearchValue = '';$NL            `$('#tableSearch').val(searchTerm).trigger('input');", "            `$('#tableSearch').val(searchTerm).trigger('input');")); red = @('T5') }
   # a theme change is scoped too

@@ -18,9 +18,10 @@ function input() { return $('#journalComposer .journal-attach-input')[0]; }
 function pick(f) {
     var dt = new DataTransfer(); dt.items.add(f); input().files = dt.files;
     $('#journalComposer .journal-attach-selected').html('<span class="pill">' + f.name + '</span>' + '<span class="journal-docrow"><label><span>Type</span><select class="journal-doc-type">' + P.journalDocOptionsHtml(P.journalDocTypesGet(), null)
-        + '</select></label><label><span>Dated</span><input type="date" class="journal-doc-date"></label><label><span>Expires</span><input type="date" class="journal-doc-exp"></label><span class="journal-doc-hint"></span></span>');
+        + '</select></label>' + P.dayBox.html('Dated', 'journal-doc-date', '', { tip: '' }) + P.dayBox.html('Expires', 'journal-doc-exp', '', { tip: '' }) + '<span class="journal-doc-hint"></span></span>');
 }
-function half(el) { Object.defineProperty(el, 'validity', { configurable: true, value: { badInput: true } }); return el; }
+function half(el) { return typedInPart(el); }   // (daybox) days_lift.py
+function picked(el) { return document.activeElement === el && !!el.value && el.selectionStart === 0 && el.selectionEnd === el.value.length; }   // the reader in it, its text selected: typing takes its place
 var P = window.Penumbra, $btn = function () { return $('#journalPostBtn'); };
 async function start(notes, more) {
     NOTES = notes || []; LIST = null; T.ajax = []; T.toasts = []; T.asked = []; T.rows = 0; T.delay = 5; T.shared = false; P.journalReportId = 'rpt1';
@@ -44,11 +45,12 @@ async function reopen() { window.PenumbraJournal.open(); $('#journalLightbox').s
 async function runPost() {
     var f = new File(['abc'], 'scan "a".pdf', { type: 'application/pdf' }), el;
     // the dates before a byte is sent
+    await start(); ok('JK-composer-file-box', !!P.journalAttachAccept && /\.heic,\.heif$/.test(P.journalAttachAccept) && input().getAttribute('accept') === P.journalAttachAccept, input().getAttribute('accept'));   // (2026-12-25, jfkinds) index.php's own list has no HEIC: this browser's is put in
     await start(); write('hello'); pick(f); el = half($('#journalComposer .journal-doc-date')[0]);
     await post();
-    ok('FS-post-half', !sent('add').length && /^warn: .Dated. is not finished/.test(line()) && document.activeElement === el && box() === 'hello', line());
-    delete el.validity; el.value = '2026-05-05'; $('#journalComposer .journal-doc-exp')[0].value = '2026-01-01';
-    await post(); ok('FS-post-order', !sent('add').length && /cannot expire before its own date/.test(line()) && document.activeElement === $('#journalComposer .journal-doc-exp')[0], line());
+    ok('FS-post-half', !sent('add').length && /^warn: .Dated.: .2\/3. is not a date from 1900 to 2100\./.test(line()) && picked(el) && box() === 'hello', line());
+    el.value = '2026-05-05'; $('#journalComposer .journal-doc-exp')[0].value = '2026-01-01';
+    await post(); ok('FS-post-order', !sent('add').length && /cannot expire before its own date/.test(line()) && picked($('#journalComposer .journal-doc-exp')[0]), line());
     pick(new File(['abc'], 'macro.docm'));
     await post(); ok('FS-post-refusal', !sent('add').length && line() === 'error: “macro.docm” ' + P.journalAttachRefusal(new File(['abc'], 'macro.docm')), line());
     answers({ add: { ok: { status: 'success', 'private': 0, attachment: { note_id: 9 } } } });
@@ -66,7 +68,7 @@ async function runPost() {
     // its type and dates while it is on its way: off, as they were sent; those of a file picked meanwhile are free; given back when it was refused
     var offs = function () { return $('#journalComposer .journal-docrow').find('select, input').map(function () { return this.disabled ? 1 : 0; }).get().join(''); }, t;
     await start([], { add: { fail: 500, json: { status: 'error', message: 'Disk.' } } }); write('w'); pick(f); $('#journalComposer .journal-doc-exp')[0].value = '2027-01-01'; T.delay = 900;
-    $btn().trigger('click'); await wait(20); t = [offs()]; await post(1000); t.push(offs(), $('#journalComposer .journal-doc-exp').val());
+    $btn().trigger('click'); await wait(20); t = [offs()]; await post(1000); t.push(offs(), $('#journalComposer .journal-doc-exp').day());
     ok('FS-post-locked', t.join() === '111,000,2027-01-01', t.join());
     answers({ add: { ok: { status: 'success', 'private': 0, attachment: { note_id: 9 } } } }); T.delay = 900; $btn().trigger('click'); await wait(20); pick(new File(['abcd'], 'next.pdf', { type: 'application/pdf' })); t = [offs()]; await post(1000); T.delay = 5;
     ok('FS-post-locked-next', t[0] === '000' && offs() === '000' && input().files.length === 1 && input().files[0].name === 'next.pdf', t.join() + ' ' + offs());
@@ -152,14 +154,23 @@ async function runEdits() {
     await edit(GONE, shut); ok('FS-edit-gone-closed', T.toasts.join() === NOT + 'the note has been deleted. Your text is still in the journal box: Post Note adds it as a new note.', T.toasts.join());
     await reopen(); ok('FS-edit-gone-again', line() === 'warn: ' + T.toasts[0] && box() === 'other words', line());
     await edit(NO); ok('FS-edit-refused', line() === 'error: Error: Only the author.' && editing() && box() === 'other words' && $btn().text() === 'Save', line());
-    await edit(NO, shut); ok('FS-edit-refused-closed', T.toasts.join() === NOT + 'Only the author.', T.toasts.join());
-    await reopen(); ok('FS-edit-refused-again', line() === 'error: ' + NOT + 'Only the author.', line());
-    // opened again before the answer: the edit, and its text, are gone
+    await edit(NO, shut); ok('FS-edit-refused-closed', T.toasts.join() === NOT + 'Only the author. It is still in the journal box.', T.toasts.join());
+    await reopen(); ok('FS-edit-refused-again', line() === 'error: ' + NOT + 'Only the author.Your edit is still in the box: Save it, or cancel the edit.' && editing() && box() === 'other words' && $btn().text() === 'Save', line());
+    // opened again before the answer: as with the panel open all along (2026-12-24, ntsweep: the edit, and its text, were gone)
     var slow = async function (ans) {
         await start([note(3)], { edit: ans }); $('#journalNotesList .journal-note[data-note-id="3"] .journal-note-edit-btn').first().trigger('click'); await wait(10);
         write('other words'); T.delay = 400; $btn().trigger('click'); T.delay = 5; shut(); await reopen(); await wait(300);
     };
-    await slow(GONE); ok('FS-edit-gone-reopened', line() === 'warn: ' + NOT + 'the note has been deleted.' && box() === '', line());
+    await slow(GONE); ok('FS-edit-gone-reopened', line() === 'warn: That note has been deleted, so the edit was not saved. Your text is still in the box: Post Note adds it as a new note.' && box() === 'other words' && !editing() && $btn().text() === 'Post Note', line());
+    // its Cancel pressed while it saves (2026-12-24, ntsweep): the words name the edit, and say where it is
+    var cancelled = async function (ans) {
+        await start([note(3)], { edit: ans }); $('#journalNotesList .journal-note[data-note-id="3"] .journal-note-edit-btn').first().trigger('click'); await wait(10);
+        write('other words'); T.delay = 120; $btn().trigger('click'); T.delay = 5; $('#journalComposer .journal-edit-cancel').trigger('click'); await wait(220);
+    };
+    await cancelled(NO); ok('FS-edit-refused-cancelled', line() === 'error: ' + NOT + 'Only the author. Your edit is kept: Edit on that note brings it back.' && !editing() && box() === '', line());
+    $('#journalNotesList .journal-note[data-note-id="3"] .journal-note-edit-btn').first().trigger('click'); await wait(10); ok('FS-edit-cancelled-back', editing() && box() === 'other words', box()); $('#journalComposer .journal-edit-cancel').trigger('click');
+    await cancelled(GONE); ok('FS-edit-gone-cancelled', line() === 'warn: ' + NOT + 'the note has been deleted. Your edited text is kept: it comes back when the box is free, after the next post or when you open the journal again.' && !editing() && box() === '', line());
+    shut(); await reopen(); ok('FS-edit-gone-cancelled-back', !editing() && box() === 'other words' && $btn().text() === 'Post Note', box()); write('');
     // a row's Shared note, changed by someone since: the text stays as a new note; changed to these very words: an earlier Save of them
     var CONF = function (t) { return { fail: 409, json: { status: 'error', conflict: true, message: 'Someone changed it.', current: { ID: 3, NOTE_TEXT: t } } }; };
     await edit(CONF('theirs')); ok('FS-edit-conflict', line() === 'error: Error: Someone changed it. Your text is still in the box: Post Note adds it as a new note.' && box() === 'other words' && !editing(), line());
@@ -177,9 +188,9 @@ async function runEdits() {
     await edit(NOANS); LIST = function () { return { fail: 500 }; }; await wait(2100); ok('FS-edit-look-unread', /^warn: No answer came back, so the edit of your note may have been saved\. Save it again in a moment/.test(line()) && editing(), line());
     await edit(NOANS); LIST = function () { return { fail: 401, hdr: { 'X-Penumbra-Auth': 'expired' } }; }; await wait(2100); ok('FS-edit-look-signin', /^error: Nothing was saved: your sign-in has run out\./.test(line()) && editing() && box() === 'other words', line());
     await edit({ fail: 401, hdr: { 'X-Penumbra-Auth': 'expired' } }); ok('FS-edit-signin', /^error: Nothing was saved: your sign-in has run out\./.test(line()) && sent('list').length === 1, line());
-    // ...closed meanwhile; opened again meanwhile: the words name the edit, which is gone
-    await edit(NOANS, shut, 2200); ok('FS-edit-look-closed', T.toasts.join() === 'The edit of your note got no answer, and the note is as it was: the edit was not saved.', T.toasts.join());
-    await edit(NOANS, shut); await reopen(); await wait(2100); ok('FS-edit-look-reopened', line() === 'warn: The edit of your note got no answer, and the note is as it was: the edit was not saved.' && !editing() && !T.toasts.length, line() + ' ' + T.toasts.join());
+    // ...closed meanwhile; opened again meanwhile (2026-12-24, ntsweep: the edit was gone)
+    await edit(NOANS, shut, 2200); ok('FS-edit-look-closed', T.toasts.join() === 'The edit of your note got no answer, and the note is as it was: the edit was not saved. It is still in the journal box.', T.toasts.join());
+    await edit(NOANS, shut); await reopen(); await wait(2100); ok('FS-edit-look-reopened', line() === 'warn: No answer came back, and the note is as it was: save it again.' && editing() && box() === 'other words' && !$btn().prop('disabled') && $btn().text() === 'Save' && !T.toasts.length, line() + ' ' + T.toasts.join());
 }
 async function runClear() {   // a note's text taken away: a row's note that others answered (its files stay), no other; mention e-mails held back
     var OK = { edit: { ok: { status: 'success', message: 'Note updated.' } } }, row = function (k, o) { return $.extend({ SCOPE: 'row', ROW_KEY: k }, o); }, r = {};

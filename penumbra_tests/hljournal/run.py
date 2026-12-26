@@ -76,12 +76,12 @@ MUTANTS = {
     # the email: the internal names kept
     's-map': ([('sr', "            $r['targetColumn'] = strtoupper($map[$t]);", "            $r['targetColumn'] = $t;")], ['P-E-map', 'P-E-who'], []),
     # the email: a rule reading the Notes drawn
-    's-notes': ([('sr', "        if ($notes !== '' && !empty($r['condition']) && penumbra_hl_reads_column($r['condition'], $notes)) continue;\n", "")], ['P-E-map', 'P-E-notesOff'], []),
+    's-notes': ([('sr', "        if ($notes !== '' && !empty($r['condition']) && penumbra_hl_reads_column($r['condition'], $notes, $rows)) continue;\n", "")], ['P-E-map', 'P-E-notesOff'], []),
     # the editor: a wait still dropped when the view closes; or when another box takes over
     'e-flush': ([('mod', "        function hlClose() {\n            edFlush();", "        function hlClose() {\n            clearTimeout(edTimer); edPend = '';")], ['L-hjtog-quickDone'], ['hjtog']),
     'e-switch': ([('mod', "            if (edPend && edPend !== w) edFlush();\n", "")], ['L-hjtog-dataCond'], ['hjtog']),
     # the email's table never asks
-    's-wire': ([('sr', "penumbra_hl_theme_fills(penumbra_hl_journal_rules($GLOBALS['penumbra_highlight_rules']), $themeName)", "penumbra_hl_theme_fills($GLOBALS['penumbra_highlight_rules'], $themeName)")],
+    's-wire': ([('sr', "penumbra_hl_theme_fills(penumbra_hl_journal_rules($GLOBALS['penumbra_highlight_rules'], $hlRows), $themeName)", "penumbra_hl_theme_fills($GLOBALS['penumbra_highlight_rules'], $themeName)")],
                ['P-E-who', 'P-E-notesOff'], []),
 }
 

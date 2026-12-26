@@ -12,8 +12,9 @@ param([string]$App = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration
 $live = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 $here = if ($Here) { $Here } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\idcard' }
 function Src([string]$rel) { $p = Join-Path $App $rel; if (Test-Path -LiteralPath $p) { return $p } return (Join-Path $live $rel) }
-$work = Join-Path $env:TEMP ('idcard_' + [guid]::NewGuid().ToString('N'))
+$work = Join-Path $env:TEMP ('pnb_idcard_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $work | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $work $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 "app: $App"
 $js = [IO.File]::ReadAllText((Src 'js\penumbra_idcard.js'))
@@ -109,4 +110,5 @@ foreach ($m in $muts.Keys) {
 }
 "SUMMARY mutants ok=$mOk bad=$mBad"
 $okAll = $okAll -and ($mBad -eq 0)
+try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 if ($okAll) { 'IDCARD SUITE: OK' } else { 'IDCARD SUITE: FAILED' }

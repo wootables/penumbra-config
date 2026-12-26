@@ -10,7 +10,10 @@
 param([string]$Patched = '', [string]$Unpatched = '', [string]$Out = '')
 $ErrorActionPreference = 'Stop'
 if (-not $Patched -or -not $Unpatched) { throw 'usage: -Patched <file> -Unpatched <file> [-Out <dir>]' }
-if (-not $Out) { $Out = Join-Path $env:TEMP ('dashhelplinks_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }
+$ownOut = -not $Out      # without -Out: a folder of its own, gone with this script (_lib\README.md)
+if ($ownOut) { $Out = Join-Path $env:TEMP ('pnb_dashhelplinks_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '_' + $PID) }
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+if ($ownOut) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $Out $PID }
 $here = if ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\dashhelplinks' }
 $engine = [scriptblock]::Create([IO.File]::ReadAllText((Join-Path $here 'dashhelp_harness.ps1')))
 Write-Host "control: $Patched"
@@ -20,4 +23,4 @@ Write-Host "mutant: $Unpatched"
 $m = & $engine -DashJs $Unpatched -Here $here -Out (Join-Path $Out 'mutant') -ExpectMutant | Out-String
 Write-Host $m.TrimEnd()
 $ok = ($c -match 'RESULT: GREEN') -and ($m -match 'RESULT: GREEN')
-Write-Host ('SUITE: ' + $(if ($ok) { 'GREEN' } else { 'RED' }) + " (output in $Out)")
+Write-Host ('SUITE: ' + $(if ($ok) { 'GREEN' } else { 'RED' }) + " (output in $Out" + $(if ($ownOut) { ' until this PowerShell ends; -Out <dir> keeps it' }) + ')')

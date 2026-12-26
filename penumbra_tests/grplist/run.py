@@ -83,6 +83,7 @@ SCN = [('boot', ''), ('many', ''), ('click', ''), ('keys', ''), ('search', ''), 
        ('longtext', ''), ('pinnarrow', ''), ('pinhash', ''), ('density', ''), ('listwidth', ''), ('trigger', ''), ('switch', ''),
        ('copysnip', ''), ('trigboard', ''), ('pinflat', '&colwidths=flat'), ('radio', ''), ('tip', ''), ('colcount', ''), ('compare', ''), ('fitstacked', ''), ('wideresize', ''), ('widecmp', ''), ('n3crumb', ''), ('nmerge', ''), ('nmergejs', ''), ('nmergeexp', ''), ('nsweep', ''), ('n3hidden', ''), ('npdf', ''), ('n3pdf', ''), ('pdf1', ''), ('nmail', ''), ('n3mail', ''), ('npath', ''),
        ('nempty', ''),   # emailnine
+       ('nmergesplit', ''),   # bandrest
        ('cmpsort', ''), ('cmpsortlist', ''), ('ncmpsort', ''), ('cmpsortprep', ''), ('cmpsortpivot', ''),
        ('rgapply', ''), ('rglist', ''), ('nrgapply', ''), ('rgprep', ''), ('rgpivot', ''),
        ('rgremove', ''), ('rgremoff', ''), ('rgremlist', ''), ('rgremsearch', ''), ('rgremguard', ''),
@@ -91,6 +92,8 @@ SCN = [('boot', ''), ('many', ''), ('click', ''), ('keys', ''), ('search', ''), 
 # every check a scenario must publish (a missing one fails)
 CHK = {
     'nempty': ['before', 'hides', 'total', 'mail', 'back'],   # emailnine: the total of an outer group with a column Hide Empty Columns hides
+    # bandrest: the total of a branch over a split level (splitRows: the premise; splitDistinct: a guard, the split column's own Distinct)
+    'nmergesplit': ['splitRows', 'splitTotal', 'splitMail', 'splitDistinct'],
     'boot': ['on', 'items', 'oneGroup', 'open', 'fit', 'listFit', 'row', 'linksHidden', 'grid', 'count', 'selectedAria',
              'fieldSynced', 'listAuto', 'stableRows', 'barUnderList', 'barListWidth',
              'frame', 'barFlush', 'bandClean',    # round 4: one frame
@@ -249,7 +252,8 @@ NEW_GLREFOLD = ['L-nmerge-rowFolds']   # (glrefold, 2026-11-03) rowReopens holds
 NEW_SETS = [('cmpgsort', 'function _pnbResortGroupedView()', NEW_CMPGSORT), ('rgsort', 'function _pnbResortFlatView(', NEW_RGSORT),
             ('rgpaths', 'function _pnbPreCompareGroupingBack(', NEW_RGPATHS),
             ('bdlay', 'function _groupLayoutNorm(v)', NEW_BDLAY), ('grpcnt', 'function _groupValueCount(col)', NEW_GRPCNT),
-            ('glrefold', '(glrefold, 2026-11-03)', NEW_GLREFOLD)]   # its marker is in the MODULE (texts['mod'])
+            ('glrefold', '(glrefold, 2026-11-03)', NEW_GLREFOLD),   # its marker is in the MODULE (texts['mod'])
+            ('bandrest', '(2026-12-25, bandrest) Each row once', ['L-nmergesplit-splitTotal', 'L-nmergesplit-splitMail'])]   # splitRows holds before it too
 # rgsort re-sorts on every Apply, so cmpgsort's "next" flag went with it: these mutants edit the flag and are
 # reported as superseded on a build without it (the marker), not run
 FLAG_MUTANTS = ('cg-noresort', 'cg-noask', 'cg-reentry', 'cg-noconsume')
@@ -365,8 +369,12 @@ MUTANTS = {
     'hsclip': ([('css', "body.pnb-gl-on #groupedResultsContainer .pnb-gl-merge .group-wrapper {\n    overflow: visible;\n}\n", "")],
                ['L-nmerge-hScroll', 'L-nmerge-farCols'], ['nmerge']),
     # gltot: main.js offers no branch total
-    'ptmain': ([('main', "        totalFor: function (tables) { return penumbraGroupTotalFor(tables); }\r\n", "        totalFor: null\r\n")],
+    # (bandrest: a comma has followed it for some builds, so its anchor had gone stale)
+    'ptmain': ([('main', "        totalFor: function (tables) { return penumbraGroupTotalFor(tables); }", "        totalFor: null")],
                ['L-nmerge-ptotal'], ['nmerge']),
+    # bandrest: the total of a branch over a split level adds every copy of a row again
+    'brtotal': ([('main', "        if (_groupHasMultiLevel()) rows = _groupDistinctRows(rows);\r\n", "")],
+                ['L-nmergesplit-splitTotal', 'L-nmergesplit-splitMail'], ['nmergesplit']),
     # gltot: the module never draws it
     'ptnone': ([('mod', "        parentTotal(merge ? sel : null, c, tbl);\n", "        parentTotal(null, c, tbl);\n")],
                ['L-nmerge-ptotal'], ['nmerge']),

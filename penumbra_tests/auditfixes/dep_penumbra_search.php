@@ -229,20 +229,30 @@ function php_parse_search_query($query, $columns) {
     $columnKeys = array_keys($columnMap);
     usort($columnKeys, '_search_sort_by_length_desc');
 
+    // (2026-12-23, ntsweep) `("Grant award" or X)`: the parenthesis took the quote's text up to its first space with it. A space
+    // parts them; a value in parentheses stays as it is. Twin: main.js parseAdvancedQuery.
+    if (preg_match('#\((?:["\']|!?/)#', $query)) {
+        $spaced = preg_replace_callback('#(//.*?//(?=[\s)]|$)|!?/(?:\\\\/|[^/])+/[iI]?|"[^"]*"|\'[^\']*\'|\{[^}]*\}|[A-Za-z0-9\x80-\xff]\'|(?:[=<>]|\b(?:eq|ne|gt|lt|contains))\s*\(+)|(^|\s)(\(+)(?=["\']|!?/)#i',
+            function ($m) { return isset($m[3]) ? $m[2] . $m[3] . ' ' : $m[0]; }, $query);
+        if ($spaced !== null) $query = $spaced;
+    }
+
     // --- Space operators only OUTSIDE protected delimiters ---
     // Regex matches: //exact//, !/regex/flags, /regex/flags, "quoted", 'quoted', or bare operators
     // (apibatch5 #12) //...// ends at the // with a space, a ")" or the end after it, as on the page (main.js,
     // slashval): a value holding // itself (URL = //http://a.b/x//) was cut at its own slashes and matched no row.
     // The same in the tokenizer below.
+    // (2026-12-23) An apostrophe right after a letter or digit (Don't, Trustees') opens no quote: it paired with the next one, and the text in between and
+    // after it changed places - "X = Don't and Y = 'a=b'" compared Y with "a = b". Twin: main.js parseAdvancedQuery.
     $processedQuery = preg_replace_callback(
-        '#(//.*?//(?=[\\s)]|$)|!?/(?:\\\\/|[^/])+/[iI]?|"[^"]*"|\'[^\']*\')|(>=|<=|<>|!=|==|>|<|=)#',
+        '#(//.*?//(?=[\\s)]|$)|!?/(?:\\\\/|[^/])+/[iI]?|"[^"]*"|\'[^\']*\'|[A-Za-z0-9\x80-\xff]\')|(>=|<=|<>|!=|==|>|<|=)#',
         '_search_space_operators_callback',
         $query
     );
 
     // --- Tokenize ---
     // Match: {COLUMN}, //exact//, !/regex/, /regex/, "quoted", 'quoted', or non-whitespace
-    preg_match_all('#\\{[^}]+\\}|//.*?//(?=[\\s)]|$)|!?/.*?/[iI]?|"[^"]+"|\'[^\']+\'|\\S+#', $processedQuery, $matches);
+    preg_match_all('#\\{[^}]+\\}|//.*?//(?=[\\s)]|$)|!?/.*?/[iI]?|"[^"]+"|\'[^\']+\'|(?:""|\'\')(?=\\))|\\S+#', $processedQuery, $matches);
     $tokens = isset($matches[0]) ? $matches[0] : array();
 
     // The word operator in any case (`TITLE Contains grant`), like the browser.
@@ -553,7 +563,7 @@ function php_parse_search_query($query, $columns) {
         // test means NOT empty: the filter kept exactly the rows it was typed to leave out. A column followed by the
         // bare word is the column's blank cells, as STATUS = empty - the page's rule (main.js, emptyword).
         if ($condition !== null && $condition['type'] === 'condition' && $condition['op'] === 'contains'
-                && preg_match('/^empty$/iD', (string)$condition['value'])) {
+                && preg_match('/^([\'"]?)empty\\1$/iD', (string)$condition['value'])) {   // (2026-12-23) quoted too, as = 'empty' reads it
             $condition['op'] = '=';
         }
         // Only add conditions with non-empty values
@@ -1195,6 +1205,10 @@ function _search_nested_qualify($names, $byCol, $rows) {
         foreach ($first as $k => $unused) $top[strtoupper((string)$k)] = true;
     }
     unset($top['#']);
+    // (2026-12-23, ntsweep) ...and the journal's toggles, tracking columns and their who / when columns, whether these rows carry them
+    // or not: decided row by row, "Status = Done" was the nested STATUS where there are sub-rows and the journal's Status elsewhere
+    foreach (_search_journal_names() as $k) $top[$k] = true;
+    foreach (_search_journal_past() as $k) { if (!isset($top[$k])) $top[$k] = 2; }   // (2026-12-24, ntsweep)
     $holders = array();
     foreach ($byCol as $c => $ks) {
         foreach ($ks as $k => $unused) $holders[(string)$k][] = (string)$c;
@@ -1203,7 +1217,7 @@ function _search_nested_qualify($names, $byCol, $rows) {
     foreach ($holders as $k => $cs) {
         $k = (string)$k;
         foreach ($cs as $c) {
-            $f = (isset($top[$k]) && $k !== $c) ? 1 : (count($cs) > 1 ? 2 : 0);
+            $f = (isset($top[$k]) && $k !== $c) ? ($top[$k] === 2 ? 2 : 1) : (count($cs) > 1 ? 2 : 0);
             if ($f) $mine[$c][$k] = $f;
         }
     }
@@ -1417,7 +1431,7 @@ function _search_get_structured_virtual_data($row) {
 }
 
 if (!function_exists('_search_get_cell_value')) {
-function _search_get_cell_value($colName, $rowUpper) {
+function _search_get_cell_value($colName, $rowUpper, $kinds = null) {
     // (apibatch6 #34c) ...or, for a name past ASCII, as JavaScript upper-cases it (_search_ukey: the search's own rows);
     // a map keyed by strtoupper (the runner's _cf_get_cell_value) still finds it by that key
     $key = strtoupper($colName);
@@ -1431,7 +1445,11 @@ function _search_get_cell_value($colName, $rowUpper) {
 
     // Strip HTML tags (the browser's /<[^>]*>/g: a "<" with no ">" after it stays) and trim
     if (strpos($raw, '<') !== false) {
-        $raw = preg_replace('/<[^>]*>/', '', $raw);
+        if ($kinds === null) $kinds = _search_journal_cols();
+        if (!isset($kinds[$key])) $raw = preg_replace('/<[^>]*>/', '', $raw);
+    } elseif ($raw === '' && isset($rowUpper[$key])) {
+        if ($kinds === null) $kinds = _search_journal_cols();
+        if (isset($kinds[$key]) && $kinds[$key] === 'toggle') return '0';
     }
     return _search_js_trim($raw);
 }
@@ -1710,6 +1728,24 @@ function penumbra_fold_like_sql($expr, $ph, $isMssql = false) {
 }
 }
 
+if (!function_exists('_search_letters')) {
+function _search_letters($s) {
+    if (preg_match('/[\x80-\xff]/', $s)) {
+        $t = preg_replace('/(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}])+/u', '', $s);
+        if ($t !== null) return $t;
+    }
+    return preg_replace('/[^a-z0-9]+/', '', $s);
+}
+}
+
+if (!function_exists('_search_same_letters')) {
+function _search_same_letters($cell, $search) {
+    static $last = null, $want = '';
+    if ($last !== $search) { $last = $search; $want = _search_letters($search); }   // one search value over many cells
+    return $want !== '' && $cell !== '' && _search_letters($cell) === $want;
+}
+}
+
 if (!function_exists('php_test_search_condition')) {
 function php_test_search_condition($op, $searchValue, $cellText, $row = null, $columns = null, $globalTerm = false) {
     // 1. Strip quotes from searchValue
@@ -1924,9 +1960,7 @@ function php_test_search_condition($op, $searchValue, $cellText, $row = null, $c
     if ($op === '=') {
         if ($cleanCell === $cleanSearch) return true;
         // Slugify fallback: strip non-alphanumeric, compare
-        $slugCell = preg_replace('/[^a-z0-9]/', '', $cleanCell);
-        $slugSearch = preg_replace('/[^a-z0-9]/', '', $cleanSearch);
-        return $slugCell === $slugSearch;
+        return _search_same_letters($cleanCell, $cleanSearch);
     }
     if ($op === '!=') {
         return $cleanCell !== $cleanSearch;
@@ -2133,9 +2167,12 @@ function _journal_field_option_conditions($parsedQuery, $toggleResolver) {
             if (isset($toggleResolver['fieldOpts'][$u])) { $fo = $toggleResolver['fieldOpts'][$u]; break; }
         }
         if (!$fo) continue;
-        $want = $up(trim(preg_replace('/^[\'"]|[\'"]$/', '', trim((string)$part['value']))));
-        if ($want === '' || isset($fo['cur'][$want]) || !isset($fo['old'][$want])) continue;
-        $parsedQuery[$i]['value'] = (string)$fo['old'][$want];
+        $want = trim(preg_replace('/^[\'"]|[\'"]$/', '', trim((string)$part['value'])));
+        $exact = preg_match('#^//(.+)//$#sD', $want, $xm) === 1;   // (2026-12-23) //Old name//, as a click on a cell or a chart writes it
+        $want = $up($exact ? trim($xm[1]) : $want);
+        if ($want === '' || (!$exact && $want === 'EMPTY')) continue;   // (2026-12-23, ntsweep) the blank rows, though an option was called so once
+        if (isset($fo['cur'][$want]) || !isset($fo['old'][$want])) continue;
+        $parsedQuery[$i]['value'] = $exact ? '//' . $fo['old'][$want] . '//' : (string)$fo['old'][$want];
     }
     return $parsedQuery;
 }
@@ -2160,6 +2197,63 @@ function _search_journal_skip($set = null) {
     static $skip = array();
     if (is_array($set)) $skip = $set;
     return $skip;
+}
+}
+
+if (!function_exists('_search_journal_text_names')) {
+function _search_journal_text_names($resolver) {
+    $out = array();
+    if (!is_array($resolver) || empty($resolver['whoMeta']) || !is_array($resolver['whoMeta'])) return $out;
+    foreach ($resolver['whoMeta'] as $wm) {
+        if (is_array($wm) && isset($wm['kind'], $wm['name'], $wm['type']) && $wm['kind'] === 'field' && ($wm['type'] === 'text' || $wm['type'] === 'lookup')) $out[strtoupper((string)$wm['name'])] = true;
+    }
+    return $out;
+}
+}
+
+if (!function_exists('_search_journal_kinds')) {
+function _search_journal_kinds($resolver) {
+    static $of = null, $kinds = array();
+    if (!is_array($resolver)) return array();
+    $k = array();
+    foreach (array('colNames', 'whoNames', 'notesSearch') as $p) $k[$p] = empty($resolver[$p]) ? array() : (array)$resolver[$p];
+    if ($k === $of) return $kinds;   // asked per cell: the last resolver's are kept
+    $kinds = array();
+    foreach (array('colNames' => 'toggle', 'whoNames' => 'typed', 'notesSearch' => 'notes') as $p => $kind) {
+        foreach ($k[$p] as $n) { $kinds[strtoupper((string)$n)] = $kind; $kinds[_search_ukey((string)$n)] = $kind; }
+    }
+    $of = $k;
+    return $kinds;
+}
+}
+
+if (!function_exists('_search_journal_cols')) {
+function _search_journal_cols($set = null) {
+    static $cols = array();
+    if (is_array($set)) $cols = $set;
+    if ($set === array()) _search_journal_past(false);   // the filter is done: its old names with it
+    return $cols;
+}
+}
+
+if (!function_exists('_search_journal_names')) {
+function _search_journal_names() {
+    $kinds = _search_journal_cols();
+    if (function_exists('_snippet_journal_toggles')) $kinds += _search_journal_kinds(_snippet_journal_toggles());
+    return array_map('strval', array_keys($kinds));
+}
+}
+
+if (!function_exists('_search_journal_past')) {
+function _search_journal_past($set = null) {
+    static $own = null;
+    if ($set !== null) $own = is_array($set) ? $set : null;
+    $out = array();
+    foreach (array($own, function_exists('_snippet_journal_toggles') ? _snippet_journal_toggles() : null) as $r) {
+        if (is_array($r) && !empty($r['aliasMap']) && is_array($r['aliasMap'])) $out += array_fill_keys(array_keys($r['aliasMap']), true);
+    }
+    if (function_exists('journalGoneCols') && function_exists('journalUnreadCols')) $out += array_diff_key(journalGoneCols(), journalUnreadCols());
+    return array_map('strval', array_keys($out));
 }
 }
 
@@ -2209,9 +2303,20 @@ function _journal_alias_toggle_conditions($parsedQuery, $aliasCols) {
             $parsedQuery[$i]['parts'] = _journal_alias_toggle_conditions($part['parts'], $aliasCols);
             continue;
         }
+        // (2026-12-23, ntsweep) ...and on the right of a comparison: {PI_NAME} = {Owner} read nothing there
+        if (isset($part['value']) && is_string($part['value']) && preg_match('/^\s*([\'"]?)\{\s*[\'"]?([^{}]+?)[\'"]?\s*\}\1\s*$/', $part['value'], $rm)) {
+            $right = strtoupper($rm[2]);
+            if (isset($aliasCols[$right])) $parsedQuery[$i]['value'] = '{' . $aliasCols[$right] . '}';
+        }
         if (!isset($part['type']) || $part['type'] !== 'condition' || !isset($part['column'])) continue;
         $bare = strtoupper(trim((string)preg_replace('/^\{\s*[\'"]?|[\'"]?\s*\}$/', '', (string)$part['column'])));
         if (isset($aliasCols[$bare])) $parsedQuery[$i]['column'] = $aliasCols[$bare];
+        // (2026-12-23, ntsweep) ...and by a period, a range or :copies ("Deadline:ym"): the column is in its bucket
+        $bb = isset($part['bucket']['base']) ? strtoupper((string)$part['bucket']['base']) : '';
+        if ($bb !== '' && isset($aliasCols[$bb])) {
+            $parsedQuery[$i]['bucket']['base'] = $aliasCols[$bb];
+            $parsedQuery[$i]['column'] = $parsedQuery[$i]['bucket']['token'] = $aliasCols[$bb] . ':' . $part['bucket']['sx'];
+        }
     }
     return $parsedQuery;
 }
@@ -2359,6 +2464,8 @@ function php_apply_search_filter($data, $viewMode, $searchFilter, $recipientVars
     } elseif (!empty($data) && is_array($data)) {
         $sampleRows = $data;
     }
+    _search_journal_cols(_search_journal_kinds($toggleResolver));   // (2026-12-23, ntsweep)
+    _search_journal_past($toggleResolver ? $toggleResolver : false);
     $upperColumns = array_map('strtoupper', $columns);
     foreach (_search_virtual_column_names($sampleRows) as $vColName) {
         if (!in_array($vColName, $upperColumns, true)) {
@@ -2395,6 +2502,7 @@ function php_apply_search_filter($data, $viewMode, $searchFilter, $recipientVars
             $aliasCols = journalExportAliasMapFor($toggleResolver, $columns);
             foreach (array_keys($aliasCols) as $aName) { $columns[] = (string)$aName; $journalNames[strtoupper((string)$aName)] = true; }
         }
+        $journalNames = array_diff_key($journalNames, _search_journal_text_names($toggleResolver));   // (2026-12-23, ntsweep)
     }
 
     // ...and the Notes column (2026-10-14): searched as on the page, whether or not the
@@ -2413,6 +2521,7 @@ function php_apply_search_filter($data, $viewMode, $searchFilter, $recipientVars
 
     $parsedQuery = php_parse_search_query($resolvedFilter, $columns);
     if (empty($parsedQuery)) {
+        _search_journal_cols(array());
         return $data;
     }
     // A condition on a renamed toggle's old name reads the column it stands for (2026-10-08).
@@ -2496,6 +2605,7 @@ function php_apply_search_filter($data, $viewMode, $searchFilter, $recipientVars
             }
         }
         _search_journal_skip(array());
+        _search_journal_cols(array());
         _search_notes_col(false);
         return $filtered;
     } else {
@@ -2524,9 +2634,63 @@ function php_apply_search_filter($data, $viewMode, $searchFilter, $recipientVars
             }
         }
         _search_journal_skip(array());
+        _search_journal_cols(array());
         _search_notes_col(false);
         return array_values($filtered);
     }
+}
+}
+
+if (!function_exists('_penumbra_dash_base_name')) {
+function _penumbra_dash_base_name($name, $have) {
+    $at = isset($have[$name]) ? false : strrpos($name, ':');
+    if (!$at || _search_bucket_suffix(strtolower(trim((string)substr($name, $at + 1)))) === null) {
+        return $name;
+    }
+    $base = trim(substr($name, 0, $at));
+    return $base === '' ? $name : $base;
+}
+}
+
+if (!function_exists('_penumbra_dash_group_missing')) {
+function _penumbra_dash_group_missing($group, $columns, $have) {
+    static $cmp = array('=' => 1, '!=' => 1, '>' => 1, '<' => 1, '>=' => 1, '<=' => 1);
+    $cols = array();
+    foreach ((array)$columns as $c) {
+        if (is_scalar($c) && trim((string)$c) !== '') {
+            $cols[] = (string)$c;
+        }
+    }
+    $out = array();
+    $group = penumbraCanonicalBraceTokens($group);
+    foreach (_search_query_leaves(php_parse_search_query($group, $cols)) as $p) {
+        if (isset($p['bucket'])) {
+            continue;   // a period of a column the report has
+        }
+        $name = '';
+        if (!empty($p['journalUnread'])) {   // a toggle this run could not read: left out and named, as a condition by itself is
+            $name = (string)$p['journalUnread'];
+        } elseif ($p['type'] === 'condition') {   // the parser matched it, or it is a {NAME}, whatever that names
+            $name = preg_replace('/^\{\s*[\'"]?|[\'"]?\s*\}$/', '', (string)$p['column']);
+        } elseif ($p['type'] === 'literal' && isset($cmp[$p['op']])) {
+            $left = trim((string)$p['leftValue']);
+            $right = trim((string)$p['value']);
+            if (preg_match('/^\'([^\'"]+)\'$/D', $left, $m)) {
+                // 'NEXT STEP', as the chips and a clicked value write a name - but 'Chemistry' = {DEPT} is a value
+                $rc = preg_match('/^\{\s*[\'"]?([^}\'"]+?)[\'"]?\s*\}$/D', $right, $rm) ? _search_ukey($rm[1]) : '';
+                $name = ($rc !== '' && isset($have[$rc])) ? '' : $m[1];
+            } elseif (preg_match('/^(?![\'"\/!{(]).*[A-Za-z_\x80-\xFF]/', $left)
+                    && strcasecmp($left, preg_replace('/^[\'"]|[\'"]$/', '', $right)) !== 0
+                    && _sr_resolve_keyword_date($left) === null && _search_parse_date($left) === false) {
+                $name = $left;   // not a number, a date, TODAY, a quoted text, or the text on both sides
+            }
+        }
+        $name = _penumbra_dash_base_name(_search_ukey(trim($name)), $have);
+        if ($name !== '' && $name !== '#' && !isset($have[$name]) && !in_array($name, $out, true)) {
+            $out[] = $name;
+        }
+    }
+    return $out;
 }
 }
 
@@ -2557,17 +2721,15 @@ function penumbra_route_dash_search($dsearch, $columns) {
         // columns it compared literal text, matched nothing, and the tile read 0
         // with no "not filtered" mark. The names compared inside it are checked;
         // if this report lacks one, the group is skipped and reported as skipped.
-        // (metricsweep6) names are read from the group with its quoted values and /patterns/ taken out first:
-        // (URL = "x?id=5" ...) and (NOTE = /a=b/ ...) used to yield ID and A as columns the report lacks.
-        $grpBare = preg_replace('/"[^"]*"|\'[^\']*\'|\/(?:\\\\.|[^\/\\\\])*\/[A-Za-z]*/', ' ', $txt);
-        if ($col === '' && isset($txt[0]) && $txt[0] === '(' && is_string($grpBare) && preg_match_all('/([A-Za-z_][A-Za-z0-9_]*)\s*(?:!=|<>|>=|<=|=|>|<)/', $grpBare, $grpNames)) {
-            $grpMissing = array();
-            foreach ($grpNames[1] as $gn) { $gu = _search_ukey($gn); if (!isset($have[$gu])) $grpMissing[$gu] = true; }
+        // (2026-12-23, ntsweep) not the tile's own filter ($fr[2]): dropped, the tile showed every row
+        if ($col === '' && $txt[0] === '(' && empty($fr[2])) {
+            $grpMissing = _penumbra_dash_group_missing($txt, $columns, $have);
             if ($grpMissing) {
-                foreach (array_keys($grpMissing) as $gm) { if (!in_array($gm, $out['skipped'], true)) $out['skipped'][] = $gm; }
+                foreach ($grpMissing as $gm) { if (!in_array($gm, $out['skipped'], true)) $out['skipped'][] = $gm; }
                 continue;
             }
         }
+        $col = _penumbra_dash_base_name($col, $have);
         if ($col === '' || isset($have[$col])) {
             $keep[] = $txt;
             if ($col !== '' && !in_array($col, $out['applied'], true)) {

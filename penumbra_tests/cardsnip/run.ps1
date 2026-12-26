@@ -71,6 +71,7 @@ function Apply-Edits([string]$text, $edits, [string]$name) {
 function Invoke-Browser([string]$mainText, [string]$cardsText, [string]$tag, [string]$q = '') {
   $run = Join-Path $env:TEMP ('pnb_cs_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
   New-Item -ItemType Directory -Force $run | Out-Null
+  if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID }      # what is left of its browsers goes with this script (_lib\README.md)
   $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js','codemirror.min.js','sql.min.js','show-hint.js',
             'foldcode.js','foldgutter.js','brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
             'purify.min.js','penumbra_template.js','penumbra_userseg.js','penumbra_people.js')
@@ -124,6 +125,7 @@ function Invoke-Browser([string]$mainText, [string]$cardsText, [string]$tag, [st
 function Invoke-EngineC([string]$runText, [string]$tag) {
   $run = Join-Path $env:TEMP ('pnb_csc_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
   New-Item -ItemType Directory -Force $run | Out-Null
+  if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID }      # should this script stop on the way, the folder goes all the same (_lib\README.md)
   [IO.File]::WriteAllText("$run\schedule_runner.php", $runText, $utf8)
   & $php -n -d display_errors=stderr $extract "$run\schedule_runner.php" "$run\fns.php" 2>&1 | Out-Null
   $o = & $php -n -d display_errors=stderr "$here\enginec.php" "$run\fns.php" 2>&1

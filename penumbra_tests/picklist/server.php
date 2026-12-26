@@ -107,22 +107,22 @@ $MUTANTS = array(
                             array('D-values', 'D-write-reader', 'D-set', 'D-conflict', 'D-bulk')),
     'noconflict'   => array('manage_journal.php', "if (\$now !== \$prev) return array_merge(array('status' => 'success', 'conflict' => true), \$held);",
                             "if (false) return array_merge(array('status' => 'success', 'conflict' => true), \$held);",
-                            array('S-conflict', 'S-dup-conflict', 'D-conflict', 'TX-conflict', 'LK-conflict')),
+                            array('S-conflict', 'S-dup-conflict', 'D-conflict', 'TX-conflict', 'LK-conflict', 'S-first-race')),
     'nounchanged'  => array('manage_journal.php', "if (\$now === \$value) return array_merge(array('status' => 'success', 'unchanged' => true), \$held);",
                             "if (false) return array_merge(array('status' => 'success', 'unchanged' => true), \$held);",
                             array('S-unchanged', 'TX-unchanged', 'LK-unchanged')),
     'nolock'       => array('manage_journal.php', "(\$lock ? \" FOR UPDATE WAIT 10\" : '')", "''",
                             array('S-lock')),
     'state1'       => array('manage_journal.php', "define('JOURNAL_FIELD_STATE', 2);", "define('JOURNAL_FIELD_STATE', 1);",
-                            array('S-ok', 'S-clear', 'S-conflict', 'S-unchanged', 'S-cap', 'S-dup-conflict', 'S-dup-retry', 'B-ok', 'B-undo', 'B-undo-retired', 'T-fields', 'X-state2', 'D-set', 'D-conflict', 'D-bulk', 'TX-set', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'LK-set', 'LK-twin', 'LK-conflict', 'LK-unchanged', 'LK-bulk', 'SW-set', 'SW-undo')),
+                            array('S-ok', 'S-clear', 'S-conflict', 'S-unchanged', 'S-cap', 'S-dup-conflict', 'S-dup-retry', 'B-ok', 'B-undo', 'B-undo-retired', 'T-fields', 'X-state2', 'D-set', 'D-conflict', 'D-bulk', 'TX-set', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'LK-set', 'LK-twin', 'LK-conflict', 'LK-unchanged', 'LK-bulk', 'SW-set', 'SW-undo', 'B-first-race', 'B-first-same', 'B-first-undo', 'S-cap-held', 'S-first-again', 'S-first-race', 'S-held-upd')),
     'toggleguard'  => array('manage_journal.php', "if (\$cur !== null && \$cur['state'] === 1) return array('status' => 'error'",
                             "if (false) return array('status' => 'error'",
                             array('S-toggle-row')),
     'bulktoggle'   => array('manage_journal.php', "            if ((int)\$c['STATE'] === 1) {\n                oci_rollback(\$oci);",
                             "            if (false) {\n                oci_rollback(\$oci);",
                             array('B-toggle')),
-    'bulkskip'     => array('manage_journal.php', "            if (\$now === \$vv) continue;   // already so: no write, no event\n", "",
-                            array('B-ok', 'D-bulk', 'TX-bulk', 'LK-bulk')),
+    'bulkskip'     => array('manage_journal.php', "                if (\$now === \$vv) break;   // already so: no write, no event\n", "",
+                            array('B-ok', 'D-bulk', 'TX-bulk', 'LK-bulk', 'B-first-race', 'B-first-same', 'B-cap-held')),
     'retired'      => array('manage_journal.php', "        if (\$def['options'][\$v]['retired']) return", "        if (false) return",
                             array('W-reader-retired', 'B-refused', 'B-undo-forged')),
     'decodetoggle' => array('manage_journal.php', " || in_array(\$fkey, \$keys, true)", "",
@@ -130,7 +130,7 @@ $MUTANTS = array(
     'bulkundo'     => array('manage_journal.php', "\$refusal = journalFieldWriteRefusal(\$report, \$field_key, \$undoTo !== null ? array() : \$wanted, \$currentUserKey, \$isAdmin);",
                             "\$refusal = journalFieldWriteRefusal(\$report, \$field_key, \$wanted, \$currentUserKey, \$isAdmin);",
                             array('B-undo-retired')),
-    'undokept'     => array('manage_journal.php', "            if (\$undoTo !== null && \$now !== \$undoTo[\$rk]) { \$kept++; continue; }", "",
+    'undokept'     => array('manage_journal.php', "                if (\$undoTo !== null && \$now !== \$undoTo[\$rk]) { \$kept++; break; }", "",
                             array('B-undo-retired')),
     'samemove'     => array('manage_journal.php', "                            if (\$oldK === \$row_key) { \$movedSame = true; continue; }", "                            if (\$oldK === \$row_key) { continue; }",
                             array('H-samemove')),
@@ -145,17 +145,31 @@ $MUTANTS = array(
     'histchanges'  => array('manage_journal.php', "                } elseif (\$histField && isset(\$aft['changes']) && is_array(\$aft['changes'])) {\n                    foreach (\$aft['changes'] as \$c) {\n                        if (is_array(\$c) && isset(\$c['row_key']) && (string)\$c['row_key'] === \$row_key) { \$hit = true; \$chg = \$c; break; }\n                    }\n                }",
                             "                }",
                             array('H-field-bulk', 'H-field-single')),
-    'fieldsread'   => array('manage_journal.php', "        if (true) {\n            try {\n                \$fRows = queryViaOci8(", "        if (false) {\n            try {\n                \$fRows = queryViaOci8(",
-                            array('T-fields', 'T-nofields', 'T-nocolumn', 'D-read', 'TX-read', 'LK-read')),
+    'fieldsread'   => array('manage_journal.php', "        if (true) {\n            try {\n                \$fieldsOut = journalRowMapJson(", "        if (false) {\n            try {\n                \$fieldsOut = journalRowMapJson(",
+                            array('T-fields', 'T-nofields', 'T-nocolumn', 'D-read', 'TX-read', 'LK-read', 'T-stream', 'T-stream-shape')),
     'nocolready'   => array('manage_journal.php', "                if (journalIsMissingColumnError(\$e->getMessage())) \$fieldReady = false;\n                else error_log",
                             "                error_log",
                             array('T-nocolumn')),
-    'cap'          => array('manage_journal.php', "if (\$value !== null && journalToggleRowCount(\$report_id) >= JOURNAL_MAX_TOGGLE_ROWS) {",
+    'cap'          => array('manage_journal.php', "if (!\$there && \$value !== null && journalToggleRowCount(\$report_id) >= JOURNAL_MAX_TOGGLE_ROWS) {",
                             "if (false && journalToggleRowCount(\$report_id) >= JOURNAL_MAX_TOGGLE_ROWS) {",
                             array('S-cap')),
-    'dupdecide'    => array('manage_journal.php', "                try { \$early = \$decide(); } catch (Exception \$e2) { \$refuseWith(\$e2->getMessage(), \$stmt); }\n",
-                            "                \$early = null;\n",
-                            array('S-dup-conflict', 'S-dup-retry')),
+    'dupdecide'    => array('manage_journal.php', "            try { \$early = \$decide(); } catch (Exception \$e2) { \$refuseWith(\$e2->getMessage(), \$stmt); }\n",
+                            "            \$early = null;\n",
+                            array('S-dup-conflict', 'S-dup-retry', 'S-first-race', 'S-first-again')),
+    // (2026-12-23, ntsweep) the second sweep's server fixes
+    'nt-cap'       => array('manage_journal.php', "if (!\$there && \$value !== null && journalToggleRowCount(", "if (\$value !== null && journalToggleRowCount(", array('S-cap-held')),
+    'nt-bulkcap'   => array('manage_journal.php', "if (\$c[1] !== null && !array_key_exists(\$c[0], \$nowOf)) \$adding", "if (\$c[1] !== null) \$adding", array('B-cap-held')),
+    'nt-upd'       => array('manage_journal.php', "WHERE DECODE(t.FIELD_VALUE, :v2, 0, 1) = 1 AND :upd = 1", "WHERE DECODE(t.FIELD_VALUE, :v2, 0, 1) = 1", array('S-merge-sql')),
+    'nt-updbind'   => array('manage_journal.php', "        \$upd = \$there ? 1 : 0;\n        \$stmt = oci_parse(", "        \$upd = 1;\n        \$stmt = oci_parse(", array('S-first-race')),
+    'nt-camein'    => array('manage_journal.php', "if (\$ok) \$cameIn = !\$changed && !\$there;", "if (\$ok) \$cameIn = false;", array('S-first-race', 'S-first-again')),
+    'nt-bulkupd'   => array('manage_journal.php', "                \$upd = \$there ? 1 : 0;\n                \$ok = oci_execute(", "                \$upd = 1;\n                \$ok = oci_execute(", array('B-first-race')),
+    'nt-bulkagain' => array('manage_journal.php', "                if (\$ok && \$there) break;   // the row holds it already", "                if (\$ok) break;", array('B-first-race', 'B-first-undo')),
+    'nt-bulkfrom'  => array('manage_journal.php', "                \$now = \$there ? \$cur['v'] : null;\n            }", "            }", array('B-first-race', 'B-first-same', 'B-first-undo')),
+    'nt-stream'    => array('manage_journal.php', "fopen('php://temp/maxmemory:16777216', 'w+b')", "fopen('php://memory', 'w+b')", array('T-stream')),
+    'nt-order'     => array('manage_journal.php', "JOURNAL_PARK_OPEN_SQL . \"\n                      ORDER BY TOGGLE_KEY\",", "JOURNAL_PARK_OPEN_SQL,", array('T-stream')),
+    'nt-histkey'   => array('manage_journal.php', "                . \$keyNeedle . (\$byRow", "                . (\$byRow", array('H-key-sql')),
+    'nt-histold'   => array('manage_journal.php', "\$keyNeedle = ' AND (INSTR(\"AFTER\", :tkn) > 0' . (\$toggle_key === 'done' ?", "\$keyNeedle = ' AND (INSTR(\"AFTER\", :tkn) > 0' . (false ?", array('H-key-sql')),
+    'nt-histfail'  => array('manage_journal.php', "'message' => 'The history could not be read. Try again in a moment.', 'events' => array()));\n                exit;", "'message' => 'x')); ob_clean();", array('H-read-fail')),
     'nocolmsg'     => array('manage_journal.php', "    if (journalIsMissingColumnError(\$msg)) return 'Pick lists need an update", "    if (false) return 'Pick lists need an update",
                             array('S-nocolumn')),
     'installalter' => array('manage_journal.php', "        \$runStmt('toggle_field_alter', \$stmts['toggle_field_alter']);\n", "",
@@ -164,6 +178,8 @@ $MUTANTS = array(
                             array('I-early')),
     'purge'        => array('purge_report_data.php', "ACTION IN ('JOURNAL_TOGGLE', 'JOURNAL_FIELD')", "ACTION = 'JOURNAL_TOGGLE'",
                             array('P-purge')),
+    'commitset'    => array('manage_journal.php', "        if (!oci_commit(\$oci)) { @oci_rollback(\$oci); throw new Exception('Failed to update the row value.'); }", "        oci_commit(\$oci);", array('S-commit')),   // (ntsweep)
+    'commitbulk'   => array('manage_journal.php', "        if (!oci_commit(\$oci)) { @oci_rollback(\$oci); throw new Exception('Failed to update the row values. No rows were changed.'); }", "        oci_commit(\$oci);", array('B-commit')),
     'rekeyleft'    => array('manage_journal.php', "            'left_fields' => \$left['fields']));", "));",
                             array('K-left')),
     // (2026-12-20, sweepfix) the D on the value regexes; a new value's rules; a held value read as stored; a signed Undo's
@@ -243,6 +259,7 @@ if ($child === null) {
 
 // ===== CHILD: one build =====
 ini_set('display_errors', 'stderr');
+ini_set('memory_limit', '1024M');   // (2026-12-23, ntsweep) T-stream decodes 150,000 values here; what the code holds is measured there
 class PlExit extends Exception {}
 $R = array();
 function A($id, $ok, $detail = '') { $GLOBALS['R'][] = array($id, (bool)$ok, (string)$detail); }
@@ -300,7 +317,7 @@ $histIsNew = strpos($mj, "\$fieldHistory = (\$action === 'field_history');") !==
 $fns = array();
 foreach (array('journalReportStateFlags', 'journalFieldValueOf', 'journalFieldWriteRefusal', 'journalFieldAuditContext',
                'journalFieldMergeSql', 'journalFieldCurrent', 'journalIsMissingColumnError', 'journalFieldWriteFailure', 'journalCallerCanEditReport',
-               'journalToggleRowCount', 'journalSanitizeToggleKey', 'journalIsMissingTableError', 'journalInstallStatements',
+               'journalToggleRowCount', 'journalRowMapJson', 'journalSanitizeToggleKey', 'journalIsMissingTableError', 'journalInstallStatements',
                'journalFieldUndoKey', 'journalFieldUndoSig') as $fn) {   // (2026-11-17, bulkundo) the Undo's signature
     $fns[$fn] = lift_tokens($mj, "function $fn(", true);
 }
@@ -319,7 +336,7 @@ function oci_execute($st, $mode = 0) {
     return $ok;
 }
 function oci_num_rows($st) { return !empty($GLOBALS['OCI_ROWS']) ? array_shift($GLOBALS['OCI_ROWS']) : 1; }
-function oci_commit($c) { $GLOBALS['TX'][] = 'commit'; return true; }
+function oci_commit($c) { if (!empty($GLOBALS['COMMIT_FAIL'])) { $GLOBALS['TX'][] = 'commit failed'; return false; } $GLOBALS['TX'][] = 'commit'; return true; }   // (ntsweep)
 function oci_rollback($c) { $GLOBALS['TX'][] = 'rollback'; return true; }
 function oci_free_statement($st) { return true; }
 function oci_error($x = null) { return array('message' => isset($GLOBALS['ERRMSG']) ? $GLOBALS['ERRMSG'] : 'stub'); }
@@ -365,7 +382,26 @@ function queryViaOci8($sql, $binds = array()) {
     throw new Exception('unexpected SQL: ' . substr($sql, 0, 200));
 }
 function queryViaOci8Each($sql, $binds, $cb) {
+    // (2026-12-23, ntsweep) the toggles read streams its marks and values: the same rows queryViaOci8 answers, one at a time
+    if (strpos($sql, 'FROM PENUMBRA_JOURNAL_TOGGLE') !== false) {
+        $GLOBALS['EACH'][] = $sql;
+        if (strpos($sql, 'FIELD_VALUE') !== false && !empty($GLOBALS['FIELD_GEN'])) {   // many rows, made as they are read
+            $m0 = memory_get_usage();
+            for ($i = 0; $i < $GLOBALS['FIELD_GEN']; $i++) {
+                $cb(array('TOGGLE_KEY' => 'status', 'ROW_KEY' => 'K' . $i, 'FIELD_VALUE' => str_repeat('x', 100) . $i, 'UPDATED_BY' => 'kim', 'UPDATED_AT' => '2026-12-23 09:00:00'));
+            }
+            $GLOBALS['GEN_MEM'] = memory_get_usage() - $m0;
+            return;
+        }
+        $n = 0;
+        foreach (queryViaOci8($sql, $binds) as $row) {
+            if (!empty($GLOBALS['EACH_FAIL']) && strpos($sql, 'FIELD_VALUE') !== false && $n++ === 1) throw new Exception('ORA-03113: end-of-file on communication channel');
+            $cb($row);
+        }
+        return;
+    }
     $GLOBALS['Q'][] = array($sql, $binds);
+    if (!empty($GLOBALS['AUDIT_FAIL'])) throw new Exception('ORA-03113: end-of-file on communication channel');
     $act = preg_match("/ACTION = '([A-Z_]+)'/", $sql, $m) ? $m[1] : '?';
     foreach ($GLOBALS['AUDIT_ROWS'] as $row) { if ($row['ACTION'] === $act) $cb($row); }
 }
@@ -478,6 +514,9 @@ $run = function ($body, $data, $setup) {
     $GLOBALS['COLERR'] = !empty($setup['colerr']);
     $GLOBALS['AUDIT_ROWS'] = isset($setup['auditRows']) ? $setup['auditRows'] : array();
     $GLOBALS['REKEY_ROWS'] = isset($setup['rekeyRows']) ? $setup['rekeyRows'] : array();   // (samemove)
+    $GLOBALS['COMMIT_FAIL'] = !empty($setup['commitFail']);   // (2026-12-23, ntsweep)
+    $GLOBALS['EACH'] = array(); $GLOBALS['EACH_FAIL'] = !empty($setup['eachFail']); $GLOBALS['AUDIT_FAIL'] = !empty($setup['auditFail']);   // (ntsweep)
+    $GLOBALS['FIELD_GEN'] = isset($setup['fieldGen']) ? $setup['fieldGen'] : 0; $GLOBALS['GEN_MEM'] = null;
     $GLOBALS['EDITOR'] = !empty($setup['editor']);
     $GLOBALS['STATE_RAW'] = state_raw(isset($setup['vo']) ? $setup['vo'] : vo_with(), !empty($setup['enc']));
     $_GET = isset($setup['get']) ? $setup['get'] : array();
@@ -512,7 +551,7 @@ A('S-ok', count($m) === 1 && $b[':st'] === 2 && $b[':st2'] === 2 && $b[':v'] ===
     && $au['after']['label'] === 'Status' && $au['after']['option_labels'] === array('o2' => 'Waiting on PI') && $au['after']['key_cols'] === array('ID'),
     json_encode($b) . ' ' . $brief($r));
 $sql = $mergeSql($r);
-A('S-merge-sql', strpos($sql, 'WHERE DECODE(t.FIELD_VALUE, :v2, 0, 1) = 1') !== false && strpos($sql, 'WHERE :v4 IS NOT NULL') !== false
+A('S-merge-sql', strpos($sql, 'WHERE DECODE(t.FIELD_VALUE, :v2, 0, 1) = 1 AND :upd = 1') !== false && strpos($sql, 'WHERE :v4 IS NOT NULL') !== false
     && strpos($sql, 't.FIELD_VALUE = :v') !== false && strpos($sql, 'STATE = :st,') !== false, $sql);
 $lockSql = '';
 foreach ($r['q'] as $q) if (strpos($q[0], 'ROW_KEY = :rk') !== false && strpos($q[0], 'FIELD_VALUE') !== false) { $lockSql = $q[0]; break; }
@@ -574,6 +613,26 @@ $r = $run($SF, $one, array('cur' => array(null, $cur(0, null, 'pat')), 'exec' =>
 $m = $merges($r);
 A('S-dup-retry', count($m) === 2 && $m[1]['ok'] === true && $r['tx'] === array('commit') && $r['j']['v'] === 'o2' && count($r['audit']) === 1, $brief($r) . ' merges=' . count($m));
 
+// (2026-12-23, ntsweep) S-first-*: a first value on a report whose filing cannot be held (a password-protected one). The read found
+// no row, so nothing is locked; someone else's first value was saved just before this write: the statement finds the row and must
+// leave it (:upd 0, no row changed, no error) - and the save is decided again against what the row holds now.
+$r = $run($SF, $one, array('cur' => array(null, $cur(2, 'o3', 'pat')), 'rows' => array(0)));
+$m = $merges($r);
+A('S-first-race', count($m) === 1 && $m[0]['binds'][':upd'] === 0 && !empty($r['j']['conflict']) && ($r['j']['v'] ?? null) === 'o3' && ($r['j']['by'] ?? null) === 'pat'
+    && end($r['tx']) === 'rollback' && !$r['audit'], 'binds ' . json_encode($m ? $m[0]['binds'] : null) . ' ' . $brief($r));
+$r = $run($SF, $one, array('cur' => array(null, $cur(0, null, 'pat')), 'rows' => array(0, 1), 'after' => $cur(2, 'o2', 'kim')));   // set and cleared meanwhile: as the page showed it
+$m = $merges($r);
+A('S-first-again', count($m) === 2 && $m[1]['binds'][':upd'] === 1 && $r['tx'] === array('commit') && ($r['j']['v'] ?? null) === 'o2' && count($r['audit']) === 1, $brief($r) . ' merges=' . count($m));
+$r = $run($SF, array_merge($one, array('prev' => 'o1')), array('cur' => array($cur(2, 'o1')), 'after' => $cur(2, 'o2', 'kim')));   // a row that was read is locked: changed as ever
+$m = $merges($r);
+A('S-held-upd', count($m) === 1 && $m[0]['binds'][':upd'] === 1 && $r['tx'] === array('commit') && count($r['audit']) === 1, $brief($r));
+// S-cap-held: at the ceiling a row the report holds already takes another value (the cap is on rows)
+$r = $run($SF, array_merge($one, array('prev' => 'o1')), array('count' => JOURNAL_MAX_TOGGLE_ROWS, 'cur' => array($cur(2, 'o1')), 'after' => $cur(2, 'o2', 'kim')));
+A('S-cap-held', count($merges($r)) === 1 && $r['j']['status'] === 'success' && $r['tx'] === array('commit'), $brief($r));
+// S-commit: the connection drops at the commit - an error, no audit row (it was answered as saved)
+$r = $run($SF, $one, array('cur' => array(null), 'after' => $cur(2, 'o2', 'kim'), 'commitFail' => true));
+A('S-commit', count($merges($r)) === 1 && $r['tx'] === array('commit failed', 'rollback') && $r['thrown'] === 'Failed to update the row value.' && !$r['audit'] && !isset($r['j']['v']), $brief($r));
+
 // --- B: bulk ---------------------------------------------------------------------------------------------------
 $SB = $bodies['set_fields_bulk'];
 $bulk = array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('A' => 'o3', 'B' => 'o3', 'C' => 'o3', '123' => 'o3'), 'key_cols' => array('ID'));
@@ -618,6 +677,35 @@ $r = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' =>
     'undo' => array('ts' => $uts, 'sig' => str_repeat('0', 64), 'to' => array('B' => 'o3'))), array('curRows' => $ucur));
 A('B-undo-forged', ($r['j']['status'] ?? '') === 'error' && strpos($r['j']['message'] ?? '', 'retired') !== false && !$merges($r),
     'a signature that does not match gets the usual rules: ' . $brief($r));
+
+// (2026-12-23, ntsweep) B-first-race: C got its first value (o1) after the bulk set read the column's rows: read, and replaced as what it
+// is - the answer, the Undo and the history say o1, not "not set"
+$bcur = array(array('ROW_KEY' => 'A', 'STATE' => 2, 'FIELD_VALUE' => 'o3'), array('ROW_KEY' => 'B', 'STATE' => 2, 'FIELD_VALUE' => 'o1'));
+$r = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('A' => 'o3', 'B' => 'o3', 'C' => 'o3'), 'key_cols' => array('ID')),
+    array('curRows' => $bcur, 'rows' => array(1, 0, 1), 'cur' => array($cur(2, 'o1', 'pat'))));
+$m = $merges($r);
+$au = $r['audit'] ? $r['audit'][0]['after'] : array();
+$upds = array(); foreach ($m as $x) $upds[] = $x['binds'][':rk'] . ':' . $x['binds'][':upd'];
+A('B-first-race', $upds === array('B:1', 'C:0', 'C:1') && ($r['j']['changed'] ?? null) === array(array('row_key' => 'B', 'prev' => 'o1'), array('row_key' => 'C', 'prev' => 'o1'))
+    && ($au['changes'][1] ?? null) === array('row_key' => 'C', 'from' => 'o1', 'to' => 'o3') && $r['tx'] === array('commit'), json_encode($upds) . ' ' . $brief($r));
+// ...and the first value was the very one this sets: nothing to change, no event for the row
+$r = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('B' => 'o3', 'C' => 'o3'), 'key_cols' => array('ID')),
+    array('curRows' => $bcur, 'rows' => array(1, 0), 'cur' => array($cur(2, 'o3', 'pat'))));
+A('B-first-same', count($merges($r)) === 2 && ($r['j']['changed'] ?? null) === array(array('row_key' => 'B', 'prev' => 'o1')) && ($r['j']['skipped'] ?? null) === 1, $brief($r));
+// ...and an Undo that puts a value back on a row it cleared: someone's new value on it stays, and is counted
+$r = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('C' => 'o2'), 'undo' => array('to' => array('C' => null))),
+    array('curRows' => array(), 'rows' => array(0), 'cur' => array($cur(2, 'o1', 'pat'))));
+A('B-first-undo', count($merges($r)) === 1 && ($r['j']['kept'] ?? null) === 1 && ($r['j']['changed'] ?? null) === array(), $brief($r));
+// B-commit: as S-commit, for the batch
+$r = $run($SB, $bulk, array('curRows' => array(), 'commitFail' => true));
+A('B-commit', count($merges($r)) === 4 && $r['tx'] === array('commit failed', 'rollback') && $r['thrown'] === 'Failed to update the row values. No rows were changed.' && !$r['audit'] && !isset($r['j']['count']), $brief($r));
+// B-cap-held: near the ceiling only the rows the report does not hold yet count (its own values change, and an Undo of a Clear works)
+$r1 = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('A' => 'o1', 'B' => 'o2', 'C' => null), 'key_cols' => array('ID')),
+    array('count' => JOURNAL_MAX_TOGGLE_ROWS, 'curRows' => $bcur));
+$r2 = $run($SB, array('report_id' => 'rpt', 'toggle_key' => 'status', 'values' => array('A' => 'o1', 'C' => 'o1'), 'key_cols' => array('ID')),
+    array('count' => JOURNAL_MAX_TOGGLE_ROWS, 'curRows' => $bcur));
+A('B-cap-held', ($r1['j']['count'] ?? null) === 2 && $r1['tx'] === array('commit') && ($r2['j']['status'] ?? '') === 'error' && !$merges($r2) && $r2['tx'] === array('rollback'),
+    $brief($r1) . ' / ' . $brief($r2));
 
 // B-toggle: the key holds toggle marks -> nothing written
 $r = $run($SB, $bulk, array('curRows' => array(array('ROW_KEY' => 'A', 'STATE' => 1, 'FIELD_VALUE' => null))));
@@ -673,6 +761,21 @@ A('T-nofields', $fsql !== '' && $r['j']['field_ready'] === true && isset($r['j']
 $r = $run($TG, null, array('get' => array('report_id' => 'rpt'), 'toggleRows' => $togRows, 'noColumn' => true));
 A('T-nocolumn', $r['j']['status'] === 'success' && $r['j']['field_ready'] === false && $r['j']['fields'] === array() && isset($r['j']['toggles']['done']['A']), json_encode($r['j']));
 
+// (2026-12-23, ntsweep) T-stream: marks and values are written out as they are read - 150,000 values held the request's whole memory
+// (HTTP 500, no mark or value for anyone) - by column, and the answer is the same JSON
+$r = $run($TG, null, array('get' => array('report_id' => 'rpt'), 'toggleRows' => $togRows, 'fieldGen' => 150000));
+$each = isset($GLOBALS['EACH']) ? $GLOBALS['EACH'] : array(); $gm = isset($GLOBALS['GEN_MEM']) ? $GLOBALS['GEN_MEM'] : null;
+A('T-stream', count($each) === 2 && strpos($each[0], 'ORDER BY TOGGLE_KEY') !== false && strpos($each[1], 'ORDER BY TOGGLE_KEY') !== false && $gm !== null && $gm < 24000000
+    && isset($r['j']['fields']['status']['K149999']) && $r['j']['fields']['status']['K149999']['v'] === str_repeat('x', 100) . '149999' && count($r['j']['fields']['status']) === 150000
+    && $r['j']['field_ready'] === true && isset($r['j']['toggles']['done']['A']), 'streamed reads ' . count($each) . ', memory while reading 150,000 values ' . json_encode($gm));
+$two = array($fRows[0], $fRows[1], array('TOGGLE_KEY' => 'zcol', 'ROW_KEY' => '123', 'FIELD_VALUE' => "x \"q\" \u{1F600} \u{e9}", 'UPDATED_BY' => 'lee', 'UPDATED_AT' => null));
+$r = $run($TG, null, array('get' => array('report_id' => 'rpt'), 'fieldRows' => $two));
+A('T-stream-shape', ($r['j']['toggles'] ?? null) === array() && array_keys($r['j']['fields'] ?? array()) === array('status', 'zcol') && count($r['j']['fields']['status']) === 2
+    && ($r['j']['fields']['zcol']['123'] ?? null) === array('v' => "x \"q\" \u{1F600} \u{e9}", 'by' => 'lee', 'at' => null) && ($r['j']['fields_failed'] ?? null) === false, json_encode($r['j']));
+$r = $run($TG, null, array('get' => array('report_id' => 'rpt'), 'toggleRows' => $togRows, 'fieldRows' => $fRows, 'eachFail' => true));
+A('T-stream-fail', ($r['j']['status'] ?? '') === 'success' && ($r['j']['fields'] ?? null) === array() && ($r['j']['fields_failed'] ?? null) === true && isset($r['j']['toggles']['done']['A']),
+    'a read that breaks off half way sends no value, and says it failed: ' . json_encode($r['j']));
+
 // --- H: history ----------------------------------------------------------------------------------------------
 $HB = $bodies['history'];
 $aud = function ($action, $after, $by, $ts) { return array('ACTION' => $action, 'AFT' => json_encode($after), 'USER_ID' => $by, 'TS' => $ts); };
@@ -689,6 +792,15 @@ $r = $run($HB, null, array('action' => 'toggle_history', 'fieldHistory' => true,
 $hsql = ''; foreach ($r['q'] as $q) if (strpos($q[0], 'PENUMBRA_AUDIT') !== false && strpos($q[0], 'JOURNAL_REKEY') === false) $hsql = $q[0];
 $ev = isset($r['j']['events']) ? $r['j']['events'] : array();
 A('H-field-sql', strpos($hsql, "ACTION = 'JOURNAL_FIELD'") !== false, $hsql);
+// (2026-12-23, ntsweep) H-key-sql: the database picks THIS column's changes (the newest 500 were taken over every column of the row, so
+// on a row whose other columns change often this one's history went missing); 'done' keeps the marks recorded before columns had keys
+$hb = array(); foreach ($r['q'] as $q) if ($q[0] === $hsql) $hb = $q[1];
+$r2 = $run($HB, null, array('action' => 'toggle_history', 'get' => array('report_id' => 'rpt', 'row_key' => 'P-1', 'toggle_key' => 'done'), 'auditRows' => $rows));
+$hsql2 = ''; $hb2 = array(); foreach ($r2['q'] as $q) if (strpos($q[0], 'PENUMBRA_AUDIT') !== false && strpos($q[0], 'JOURNAL_REKEY') === false) { $hsql2 = $q[0]; $hb2 = $q[1]; }
+A('H-key-sql', strpos($hsql, 'AND (INSTR("AFTER", :tkn) > 0)') !== false && ($hb[':tkn'] ?? null) === '"toggle_key":"status"'
+    && strpos($hsql2, 'AND (INSTR("AFTER", :tkn) > 0 OR INSTR("AFTER", \'"toggle_key"\') = 0)') !== false && ($hb2[':tkn'] ?? null) === '"toggle_key":"done"', $hsql . ' / ' . $hsql2);
+$r2 = $run($HB, null, array('action' => 'toggle_history', 'fieldHistory' => true, 'get' => array('report_id' => 'rpt', 'row_key' => 'P-1', 'toggle_key' => 'status'), 'auditFail' => true));
+A('H-read-fail', ($r2['j']['status'] ?? '') === 'error' && ($r2['j']['message'] ?? '') !== '', 'a history that could not be read is an error, not "no changes": ' . json_encode($r2['j']));
 A('H-field-single', count($ev) === 2 && $ev[1] === array('by' => 'lee', 'at' => '2026-11-11 09:00:00', 'from' => null, 'to' => 'o2', 'from_label' => null, 'to_label' => 'Waiting', 'bulk' => false),
     json_encode($ev));
 A('H-field-bulk', isset($ev[0]) && $ev[0] === array('by' => 'pat', 'at' => '2026-11-11 12:00:00', 'from' => 'o2', 'to' => 'o3', 'from_label' => 'Waiting', 'to_label' => 'Done', 'bulk' => true),

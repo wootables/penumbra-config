@@ -99,7 +99,7 @@ M = [
  ('x-deleted-told', EXP, " FROM PENUMBRA_FILES f WHERE f.OWNER_KIND = 'note' AND f.DELETED_AT IS NULL AND f.RETAIN_UNTIL IS NOT NULL\"", " FROM PENUMBRA_FILES f WHERE f.OWNER_KIND = 'note' AND f.RETAIN_UNTIL IS NOT NULL\""),
  ('x-told-not-kept', EXP, "if ($f['mark'] === 'k') { $told[$fid] = array('k' => $f['exp'], 't' => $today); continue; }", "if ($f['mark'] === 'k') { continue; }"),
  ('x-never-pruned', EXP, "files_expiry_days($t['k'], $today) > FILES_KEEP_LATE_DAYS + 60) unset($told[$k]);", "files_expiry_days($t['k'], $today) > 99999) unset($told[$k]);"),
- ('x-mail-no-section', EXP, "            . ($nk ? penumbra_email_section('Keep period over', penumbra_email_kv_table($krows)) : '')", "            . ''"),
+ ('x-mail-no-section', EXP, "            . ($nk ? penumbra_email_section('Keep period ended', penumbra_email_kv_table($krows)) : '')", "            . ''"),
  # (2026-12-20, delwords) each note's file with its keep-until date, for the page's delete question
  ('dw-list-no-keep', MJ, "        $rows = journalNotesKeep((int)$report['ID'], $rows);   // (2026-12-20, delwords) each file's keep-until date: the panel's delete question\n", ""),
  ('dw-rows-no-keep', MJ, "        $rows = journalNotesKeep((int)$report['ID'], $rows);   // (2026-12-20, delwords) each file's keep-until date: a row card's delete question\n", ""),

@@ -93,6 +93,8 @@ $patched = $src.Substring(0, $i) + $anchor + "`r`n    $hooks`r`n" + $src.Substri
 
 Write-Host "[2/3] running harness headless ..."
 $udd = Join-Path $env:TEMP ('pnbpsk_' + [guid]::NewGuid().ToString('N').Substring(0,6))
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $dom = Join-Path $here 'dom.txt'
 if (Test-Path $dom) { Remove-Item $dom -Force }
 $url = 'file:///' + $here.Replace([char]92, [char]47) + '/harness.html'

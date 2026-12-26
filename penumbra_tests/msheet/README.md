@@ -53,7 +53,7 @@ py -3 run.py --app <kit>\stage            # a staged kit (js\main.js + shared_lo
 py -3 run.py --control                    # both halves on the newest *.bak-*-msheet
 py -3 run.py --control-savefail           # browser half on the newest js\main.js.bak-*-savefail
 py -3 run.py --mutants                    # 16 JS mutants (mutants.json)
-py -3 run.py --php-mutants --scn parity   # the PHP half's 9 mutants, with parity rows
+py -3 run.py --php-mutants --scn parity   # the PHP half's 10 mutants, with parity rows
 ```
 
 Before a deploy there is no `.bak`: pass `--baseline-php <kit>\orig\shared_logic.php`
@@ -64,11 +64,11 @@ live `ea0ae814`, its `.bak-20261002-1648-savefail`):
 
 | run | expected |
 |---|---|
-| candidate | browser **75 pass, 0 fail**; PHP **28/28**; `RESULT: GREEN` |
-| `--control` | browser red = exactly `CONTROL_RED` (33: msheet's 29 + savefail's 4 - that build predates both); PHP red = exactly its `CONTROL_RED` (16); `RESULT: GREEN` |
+| candidate | browser **75 pass, 0 fail**; PHP **29/29**; `RESULT: GREEN` |
+| `--control` | browser red = exactly `CONTROL_RED` (33: msheet's 29 + savefail's 4 - that build predates both); PHP red = exactly its `CONTROL_RED` (17); `RESULT: GREEN` |
 | `--control-savefail` | browser red = exactly `CONTROL_RED_SAVEFAIL` (S-rows S-inline S-toast S-rerun), the other 71 green; PHP half not run; `RESULT: GREEN` |
 | `--mutants` | `SUMMARY JS mutants ok=16 bad=0` |
-| `--php-mutants --scn parity` | all 9 "as expected" |
+| `--php-mutants --scn parity` | all 10 "as expected" |
 
 savefail's mutants: `keepstaleid` (the fix's two deletions removed, over EVERY scenario)
 turns exactly S-rows S-inline S-rerun red; `keepid` / `keepmetaid` remove one deletion
@@ -95,7 +95,8 @@ TOKENIZER (it cannot be `require`d alone) with a per-run prefix, the baseline's
 beside the candidate's. Needs ZipArchive: `php -n -d extension_dir=\\\\oitras\d$\...\ext
 -d extension=zip` (FOUR backslashes - the `-d` parser folds `\\`; run.py does this).
 `O-same` / `O2-same`: a one-tab workbook comes back byte-for-byte as the old
-reader returned it. `X-twin`: the column name equals main.js's. `B-*`: the
+reader returned it, but for its header names' letter case (`O-upper`: upper case
+since impfix6, 2026-12-04, as the browser names an upload's). `X-twin`: the column name equals main.js's. `B-*`: the
 server's table equals the browser's for the same file (keys compared
 uppercased - the browser has always uppercased headers, the server kept their case).
 

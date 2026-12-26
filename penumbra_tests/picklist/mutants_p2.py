@@ -42,7 +42,7 @@ M = {
     'cardmenu': ('js/penumbra_cards.js', "            if (/^field-/.test(it.act)) { out.push(it); return; }   // (picklist phase 2) the row's pick lists: Status >\n", '', 'cards', ['D-menu']),
     'details': ('js/penumbra_cards.js', "            if (c.field && (!c.hidden || onCard[c.name])) { var tcf = cellOf(tr, c);", "            if (false) { var tcf = cellOf(tr, c);", 'cards', ['D-details', 'D-label']),
     'friendly': ('js/penumbra_cards.js', "t = H.friendly(th.getAttribute('data-colname') || name) || t;", "t = H.friendly(name) || t;", 'cards', ['D-label']),
-    'emptycss': ('css/penumbra_fields.css', "    content: '+ ' attr(data-field-label); opacity: .65; font-size: .92em; }", "    opacity: .65; font-size: .92em; }", 'cards', ['D-pill']),
+    'emptycss': ('css/penumbra_fields.css', "    content: '+ ' attr(data-field-label); opacity: .8; font-size: .92em; }", "    opacity: .8; font-size: .92em; }", 'cards', ['D-pill']),
     'labelattr': ('js/penumbra_fields.js', "            + ' data-field-label=\"' + esc(def.label) + '\"'   // (phase 2) a card's empty pill says what it sets (css)\n", '', 'cards', ['D-pill']),
 }
 

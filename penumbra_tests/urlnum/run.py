@@ -27,6 +27,8 @@
 #   uC  ?sort=0042|desc then a re-run: a leading zero keeps the name TEXT (what a click keeps)
 #   uJ  a column named [1] too (data() parses it as JSON: an array), ?sort=[1]|desc then a re-run:
 #       the level stays TEXT - a number only - at the load, in a link made then, after the re-run
+#   uE  ?sort=2021|desc,0042,[1] on a page without a report, its query typed (2026-12-25): the levels
+#       as the resolver alone names them - the number, and two texts
 #   pA  a pivot report: its own heading sort marks; a numeric level in its sort does not throw
 #   P-* premises (data() really hands back the number); E-* page errors
 #
@@ -58,9 +60,10 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js',
         'penumbra_presets.js', 'penumbra_calc.js', 'penumbra_colwidths.js', 'penumbra_grouplist.js', 'penumbra_colmenu.js']
 CSS = ['main.css', 'penumbra_colmenu.css']
-ALL_SCN = ['fA', 'fB', 'fC', 'uA', 'uB', 'uC', 'uJ', 'pA']
+ALL_SCN = ['fA', 'fB', 'fC', 'uA', 'uB', 'uC', 'uJ', 'uE', 'pA']
 QUERY = {'fA': '', 'fB': '', 'fC': '', 'uA': '&sort=2021', 'uB': '&sort=' + quote('2021|desc,V_NAME', safe=''),
-         'uC': '&sort=' + quote('0042|desc', safe=''), 'uJ': '&sort=' + quote('[1]|desc', safe=''), 'pA': ''}
+         'uC': '&sort=' + quote('0042|desc', safe=''), 'uJ': '&sort=' + quote('[1]|desc', safe=''),
+         'uE': '&sort=' + quote('2021|desc,0042,[1]', safe=''), 'pA': ''}
 # the fix, as the candidate must (and the control must not) have it: the resolver's level
 RESOLVED = "criteria.push({ colIdentifier: typeof asClick === 'number' ? asClick : upper, colIndex: hit.idx, direction: dir });"
 MARKER = RESOLVED
@@ -68,7 +71,7 @@ HEAD_NEW = "        var heading = function (n) { var u = String(n).toUpperCase()
 HEAD_ANY = "        var heading = function (n) { return $('<th>').attr('data-colname', String(n).toUpperCase()).data('colname'); };\r\n"
 
 # What the build without the fix gets wrong - and ONLY that (the rest are GUARDs: green on both).
-NEW = ['B-sort', 'B-nextClick', 'C-cleared', 'U-sort', 'U-nextClick', 'R-load', 'R-rerun', 'R-nextClick', 'H-noThrow']
+NEW = ['B-sort', 'B-nextClick', 'C-cleared', 'U-sort', 'U-nextClick', 'R-load', 'R-rerun', 'R-nextClick', 'N-number', 'N-nextClick', 'H-noThrow']
 CHECKS = {'fA': ['P-fA', 'A-click', 'A-built', 'E-fA'],
           'fB': ['P-fB', 'B-applied', 'B-sort', 'B-marked', 'B-colsort', 'B-nextClick', 'E-fB'],
           'fC': ['P-fC', 'C-offered', 'C-cleared', 'E-fC'],
@@ -76,6 +79,7 @@ CHECKS = {'fA': ['P-fA', 'A-click', 'A-built', 'E-fA'],
           'uB': ['P-uB', 'R-load', 'R-rerun', 'R-rows', 'R-nextClick', 'E-uB'],
           'uC': ['P-uC', 'Z-sort', 'Z-rerun', 'Z-nextClick', 'E-uC'],
           'uJ': ['P-uJ', 'J-sort', 'J-link', 'J-rerun', 'E-uJ'],
+          'uE': ['P-uE', 'N-number', 'N-zero', 'N-json', 'N-nextClick', 'E-uE'],
           'pA': ['H-pivot', 'H-ownSort', 'H-noThrow', 'E-pA']}
 
 # --- mutants: the fix undone one way at a time (on the FIXED build) -> EXACTLY these checks red ---
@@ -83,21 +87,23 @@ KEPT_NEW = ("            kept.push({ colIdentifier: heading(names[i]),\r\n")
 KEPT_OLD = ("            kept.push({ colIdentifier: String(c.colIdentifier) === names[i].toUpperCase() ? c.colIdentifier : heading(names[i]),\r\n")
 URL_OLD = "criteria.push({ colIdentifier: upper, colIndex: hit.idx, direction: dir });"
 MUTANTS = {
-    # the resolver's text again (the by-name pass still heals a state load): a re-run's level is text
-    'urlstr': ([(RESOLVED, URL_OLD)], ['R-rerun', 'R-nextClick'], ['fA', 'fB', 'fC', 'uA', 'uB', 'uC', 'uJ']),
+    # the resolver's text again: the by-name pass heals it on a state load, and since linkfix (2026-12-07) a re-run keeps
+    # the page's sort. A page without a report has no state load: nothing heals it there (uE).
+    'urlstr': ([(RESOLVED, URL_OLD)], ['N-number', 'N-nextClick'], ['fA', 'fB', 'fC', 'uA', 'uB', 'uC', 'uJ', 'uE']),
     # both halves as before (the build before the fix, but for the pivot hardening)
     'keeptext': ([(RESOLVED, URL_OLD), (KEPT_NEW, KEPT_OLD)],
-                 ['B-sort', 'B-nextClick', 'C-cleared', 'U-sort', 'U-nextClick', 'R-load', 'R-rerun', 'R-nextClick'],
-                 ['fA', 'fB', 'fC', 'uA', 'uB', 'uC', 'uJ']),
-    # "digits make a number": 0042 is no number to data() - its re-run level is no longer what a click keeps
+                 ['B-sort', 'B-nextClick', 'C-cleared', 'U-sort', 'U-nextClick', 'R-load', 'R-rerun', 'R-nextClick', 'N-number', 'N-nextClick'],
+                 ['fA', 'fB', 'fC', 'uA', 'uB', 'uC', 'uJ', 'uE']),
+    # "digits make a number": 0042 is no number to data() - its level is no longer what a click keeps
     'urlnumber': ([(RESOLVED, "criteria.push({ colIdentifier: /^\\d+$/.test(upper) ? Number(upper) : upper, colIndex: hit.idx, direction: dir });")],
-                  ['Z-rerun', 'Z-nextClick'], ['uB', 'uC', 'uJ']),
-    # the resolver keeps data()'s value whatever it is (the review's find in the first cut): [1] an array after a
-    # re-run (the by-name pass makes a state load's text again)
+                  ['N-zero'], ['uB', 'uC', 'uJ', 'uE']),
+    # the resolver keeps data()'s value whatever it is (the review's find in the first cut): [1] an array where
+    # the by-name pass does not make it text again
     'anyurl': ([(RESOLVED, "criteria.push({ colIdentifier: asClick, colIndex: hit.idx, direction: dir });")],
-               ['J-rerun'], ['uA', 'uB', 'uC', 'uJ']),
+               ['N-json'], ['uA', 'uB', 'uC', 'uJ', 'uE']),
     # ...and the by-name pass's heading() likewise: a state load's [1] an array, and a link names it "1"
-    'anyheal': ([(HEAD_NEW, HEAD_ANY)], ['J-sort', 'J-link'], ['uA', 'uB', 'uC', 'uJ']),
+    # (and since linkfix, 2026-12-07, a re-run keeps the page's levels: with this one it sorts by nothing)
+    'anyheal': ([(HEAD_NEW, HEAD_ANY)], ['J-sort', 'J-link', 'J-rerun'], ['uA', 'uB', 'uC', 'uJ']),
     # the pivot branch's .includes on the identifier as it is: a number throws
     'pivstr': ([("                if (String(crit.colIdentifier).includes('::')) {\r\n", "                if (crit.colIdentifier.includes('::')) {\r\n")],
                ['H-noThrow'], ['pA']),
@@ -232,7 +238,7 @@ def run_suite(main_text, scns):
     write_build(hook(main_text))
     res, obs = [], {}
     for s in scns:
-        q = 'scn=%s&id=unfix' % s + QUERY[s]
+        q = 'scn=%s' % s + ('' if s == 'uE' else '&id=unfix') + QUERY[s]   # uE: no report
         if s in ('fB', 'fC'):
             tok = (obs.get('fA') or {}).get('token')
             if not tok:

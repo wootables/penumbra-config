@@ -76,8 +76,9 @@ $patched = $src.Substring(0, $i) + $anchor + "`r`n    $hooks`r`n" + $src.Substri
 [IO.File]::WriteAllText("$here\main_patched.js", $patched, $u8)
 
 Write-Host "[2/3] running the harness headless ..."
-$udd = Join-Path $here 'profile'
-if (Test-Path $udd) { Remove-Item $udd -Recurse -Force }
+$udd = Join-Path $env:TEMP ('pnb_chartdistinct_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $dom = Join-Path $here 'dom.txt'
 if (Test-Path $dom) { Remove-Item $dom -Force }
 $url = 'file:///' + $here.Replace([char]92, [char]47) + '/harness.html'
@@ -87,6 +88,7 @@ $pr.WaitForExit(180000) | Out-Null; if (-not $pr.HasExited) { $pr.Kill(); Start-
 Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe' or Name = 'chrome.exe'" | Where-Object { $_.CommandLine -like "*$udd*" } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {} }
 Start-Sleep -Milliseconds 500
 $fs = New-Object IO.FileStream($dom, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite); $sr = New-Object IO.StreamReader($fs); $d = $sr.ReadToEnd(); $sr.Close(); $fs.Close()
+try { Remove-Item -LiteralPath $udd -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 $a = $d.IndexOf('<pre id="out">'); $b = $d.IndexOf('</pre>', $a)
 if ($a -lt 0) { throw "no <pre id=out> in dump ($($d.Length) bytes)" }
 $txt = [System.Net.WebUtility]::HtmlDecode($d.Substring($a + 14, $b - $a - 14))

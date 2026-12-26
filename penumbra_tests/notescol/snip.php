@@ -31,6 +31,7 @@ $CONTROL_RED = array('N-count', 'N-word', 'N-not', 'N-sum', 'N-cond-skip', 'N-co
 $GLOBALS['NOTES'] = array();
 function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, 'FROM PENUMBRA_REPORTS') !== false) return array(array('ID' => 7));
+    if (strpos($sql, 'FROM ALL_TAB_COLUMNS') !== false) return array(array('CNT' => 0));   // (2026-12-23, ntsweep) no IS_PRIVATE here: every note is public
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL_TOGGLE') !== false) return array();
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL') !== false && strpos($sql, "SCOPE = 'row'") !== false) return $GLOBALS['NOTES'];
     throw new Exception('unexpected SQL: ' . substr($sql, 0, 80));
@@ -91,9 +92,13 @@ $A('N-cond-word', $cond('count(Notes = sponsor) = 1') === true, 'count(Notes = s
 $A('N-plain', $snip('count(TITLE = Bravo)') === '1' && $snip('count()') === '3', 'other conditions as before');
 $setup(false);
 $A('N-off-nan', $snip('count(Notes > 0)') === 'NaN' && $cond('count(Notes > 0) > 0') === null, 'row notes off: still NaN / not evaluable: ' . $snip('count(Notes > 0)'));
+// (2026-12-23, ntsweep) ...but not a column that is only called so
+$rows2 = $rows; $rows2[1]['AWARD NOTES'] = 'late'; $rows2[0]['AWARD NOTES'] = $rows2[2]['AWARD NOTES'] = '';
+$own = trim(strip_tags(execute_email_snippet('count(AWARD NOTES = late)', $rows2, array_merge($cols, array('AWARD NOTES')), 'standard', array(), array(), true)));
+$A('N-off-other', $own === '1', "a column of the report's own whose name ends in Notes: " . $own);
 _snippet_journal_toggles(false);
 
-$EXPECT = array('P-engines', 'N-count', 'N-count-zero', 'N-word', 'N-not', 'N-sum', 'N-cond-send', 'N-cond-skip', 'N-cond-word', 'N-plain', 'N-off-nan');
+$EXPECT = array('P-engines', 'N-count', 'N-count-zero', 'N-word', 'N-not', 'N-sum', 'N-cond-send', 'N-cond-skip', 'N-cond-word', 'N-plain', 'N-off-nan', 'N-off-other');
 $got = array(); foreach ($R as $r) $got[$r[0]] = $r;
 $p = 0; $f = 0; $failed = array();
 foreach ($EXPECT as $id) {

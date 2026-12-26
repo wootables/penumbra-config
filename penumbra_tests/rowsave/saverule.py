@@ -30,11 +30,14 @@ WHOLE = ['penumbra_report_tags.php', 'penumbra_people_tags.php', 'journal_export
 RULE = 'penumbra_save_scripts.php'
 MUTANTS = {
     'keepnothing': (RULE, "        if (!penumbraSaveScriptsChanged($beforeJson, $afterJson)) return $afterJson;\n", "        return $afterJson;\n", ['own.changed', 'own.removed', 'new.none', 'roll.older', 'roll.other', 'undel.edited']),
-    'dropall': (RULE, "            if ($list) $st->viewOptions->saveScripts = $list; else unset(", "            if (false) $st->viewOptions->saveScripts = $list; else unset(", ['own.changed', 'own.removed', 'roll.older']),
-    'arrays': (RULE, "        if (is_object($st)) {", "        if (false) {", ['own.objects', 'new.objects']),
-    'saveoff': (ENDS[0], "                if ($pnbRsKept !== $state_data_json) {\n                    $state_data_json = $pnbRsKept;\n                    $decoded", "                if (false) {\n                    $state_data_json = $pnbRsKept;\n                    $decoded", ['own.changed', 'own.removed']),
-    'newoff': (ENDS[0], "            if ($pnbRsKept !== $state_data_json) {\n                $state_data_json = $pnbRsKept;\n                $decoded", "            if (false) {\n                $state_data_json = $pnbRsKept;\n                $decoded", ['new.none']),
-    'auditold': (ENDS[0], "                    $after_json_obj['report'] = $decoded_input_state;\n                }\n                // (2026-11-30, savedsql)", "                }\n                // (2026-11-30, savedsql)", ['own.history']),
+    'dropall': (RULE, "            if ($list) $st->viewOptions->saveScripts = $list; else unset(", "            if (false) $st->viewOptions->saveScripts = $list; else unset(", ['own.changed', 'own.removed', 'roll.older', 'seal.off']),
+    'arrays': (RULE, "        } else if (is_object($st)) {", "        } else if (false) {", ['own.objects', 'new.objects']),
+    'seallost': (RULE, "            if ($list) $st->save_scripts = $list; else unset($st->save_scripts);", "            unset($st->save_scripts);", ['seal.on', 'seal.off']),
+    'quiet': (ENDS[0], "        'save_scripts' => isset($pnbRsList) ? $pnbRsList : null,\n", "", ['answer.kept', 'answer.new']),
+    'saveoff': (ENDS[0], "                if ($pnbRsKept !== $state_data_json) {\n                    $pnbRsList", "                if (false) {\n                    $pnbRsList", ['own.changed', 'own.removed']),
+    'newoff': (ENDS[0], "            if ($pnbRsKept !== $state_data_json) {\n                $pnbRsList", "            if (false) {\n                $pnbRsList", ['new.none']),
+    'auditold': (ENDS[0], "                    $after_json_obj['report'] = $decoded_input_state;\n                }\n            }\n\n            // Save-time SQL scope", "                }\n            }\n\n            // Save-time SQL scope", ['own.history', 'admin.keeps']),
+    'linktakes': (ENDS[0], "            if (!$isAdmin || !empty($data['keep_save_scripts'])) {", "            if (!$isAdmin) {", ['admin.keeps']),
     'rolloff': (ENDS[1], "                $state_data = penumbraSaveScriptsKeep(is_string($before_state_clob)", "                $nothing = penumbraSaveScriptsKeep(is_string($before_state_clob)", ['roll.older', 'roll.other']),
     'undelall': (ENDS[1], "                $state_data = penumbraSaveScriptsKeep('', (string)$state_data);", "", ['undel.edited']),
     'undelnone': (ENDS[1], "            if (!$pnbSameAsDeleted) {\n                require_once", "            if (true) {\n                require_once", ['undel.asWas']),
@@ -176,6 +179,17 @@ def suite(src):
             a = db(d, "SELECT \"AFTER\" FROM PENUMBRA_AUDIT WHERE ACTION = 'UPDATE' ORDER BY ID DESC LIMIT 1")
             ck('own.history', a and json.loads(a[0][0])['report']['viewOptions'].get('saveScripts') == [A1, A2], a)            # Version History has what was stored
             r = save('people', st(None, theme='t3')); ck('own.removed', good(r) and scripts('people') == [A1, A2], (r, scripts('people')))
+            ans = lambda r: json.loads(r[1]).get('save_scripts', 'not told') if good(r) else r
+            r = save('people', st([BAD], theme='t4')); ck('answer.kept', ans(r) == [A1, A2], r); r = save('people', st([A1, A2], theme='t5')); ck('answer.same', ans(r) is None, r)   # the page takes the list that was stored
+            # a password put on and taken off by its owner: the list is there again
+            env = lambda l=None: dict({'encrypted': True, 'content': 'c2VhbA=='}, **({} if l is None else {'save_scripts': l})); src = {'scope_source_query': 'SELECT * FROM PENUMBRA_FORM_TEST'}
+            r = save('people', env([A1, BAD]), **src); ck('seal.on', good(r) and json.loads(raw('people')).get('save_scripts') == [A1, A2] and scripts('people') == 'none', (r, raw('people'), log()))
+            r = save('people', env(), **src); ck('seal.kept', good(r) and json.loads(raw('people')).get('save_scripts') == [A1, A2], (r, raw('people')))
+            r = save('people', st(None, theme='t6')); ck('seal.off', good(r) and scripts('people') == [A1, A2] and 'save_scripts' not in json.loads(raw('people')) and ans(r) == [A1, A2], (r, raw('people')))
+            r = save('people', env([A1, A2]), 'admin1', **src); r = save('people', env([A2]), 'admin1', **src); ck('seal.admin', good(r) and json.loads(raw('people')).get('save_scripts') == [A2] and ans(r) is None, (r, raw('people'))); save('people', st([A1, A2]), 'admin1')
+            # an administrator, from a page opened on somebody's link: it took no scripts from there, and the report keeps its own
+            r = save('people', st(None, theme='t7'), 'admin1', keep_save_scripts=True); a = db(d, "SELECT \"AFTER\" FROM PENUMBRA_AUDIT WHERE ACTION = 'UPDATE' ORDER BY ID DESC LIMIT 1")
+            ck('admin.keeps', good(r) and scripts('people') == [A1, A2] and ans(r) == [A1, A2] and json.loads(raw('people'))['theme'] == 't7' and json.loads(a[0][0])['report']['viewOptions'].get('saveScripts') == [A1, A2], (r, scripts('people'), log()))
             r = save('people', st([BAD]), 'stranger'); ck('stranger', not good(r) and scripts('people') == [A1, A2], r)
             r = save('people', st([A2, BAD]), 'admin1'); ck('admin.changes', good(r) and scripts('people') == [A2, BAD], (r, scripts('people')))
             r = save('people', st(None), 'admin1'); ck('admin.removes', good(r) and scripts('people') == 'none', r)
@@ -185,7 +199,8 @@ def suite(src):
             r = save('bare', sealed, scope_source_query='SELECT * FROM PENUMBRA_FORM_TEST'); ck('own.sealed', good(r) and json.loads(raw('bare'))['content'] == 'c2VhbA==', (r, raw('bare')))
             r = save('bare', st([BAD])); ck('overSealed', good(r) and scripts('bare') == 'none', (r, raw('bare')))
             # ---- a new report
-            r = save('team_new', st([A1]), overwrite=False); ck('new.none', good(r) and scripts('team_new') == 'none', (r, raw('team_new'), log()))
+            r = save('team_seal', env([BAD]), overwrite=False, **src); ck('seal.new', good(r) and 'save_scripts' not in json.loads(raw('team_seal')), (r, raw('team_seal'), log()))
+            r = save('team_new', st([A1]), overwrite=False); ck('answer.new', ans(r) == [], r); ck('new.none', good(r) and scripts('team_new') == 'none', (r, raw('team_new'), log()))
             t = raw('team_new') or ''; ck('new.objects', '"customSortOrders":{}' in t and '"hideAddRows":true' in t, t[:300])
             r = save('team_adm', st([A1]), 'admin1', overwrite=False); ck('new.admin', good(r) and scripts('team_adm') == [A1], (r, log()))
             # ---- a version put back

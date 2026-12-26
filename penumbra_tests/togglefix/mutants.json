@@ -70,8 +70,8 @@
   "edits": [
    [
     "js/main.js",
-    "                $('#journalRowNotesEnable').prop('checked', !!window._penumbraJournalRowNotes);\n                $('#journalToggleWhoEnable').prop('checked', !!window._penumbraJournalToggleWho);\n                syncNotesExportUI();\n                populateKeyPicker(); renderToggleDefs();",
-    "                $('#journalToggleWhoEnable').prop('checked', !!window._penumbraJournalToggleWho);\n                syncNotesExportUI();\n                populateKeyPicker(); renderToggleDefs();"
+    "                $('#journalRowNotesEnable').prop('checked', !!window._penumbraJournalRowNotes);\n                $('#journalToggleWhoEnable').prop('checked', !!window._penumbraJournalToggleWho);\n                syncNotesExportUI();\n                _jKeyOpen = null;\n                populateKeyPicker(); renderToggleDefs();",
+    "                $('#journalToggleWhoEnable').prop('checked', !!window._penumbraJournalToggleWho);\n                syncNotesExportUI();\n                _jKeyOpen = null;\n                populateKeyPicker(); renderToggleDefs();"
    ]
   ],
   "must": [
@@ -226,7 +226,7 @@
   "edits": [
    [
     "js/main.js",
-    "                else if (v && v.reason === 'missing') msg = 'Toggle columns open once every key column in step 1 is in the data.';\n",
+    "                else if (v && v.reason === 'missing') msg = 'These columns wait until every column of the row key is in the data.';\n",
     ""
    ]
   ],
@@ -1284,8 +1284,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "            'used_keys' => utf8ize($used), 'parked' => utf8ize($parked)));\n",
-    "            'used_keys' => array(), 'parked' => utf8ize($parked)));\n"
+    "            'used_keys' => utf8ize($used), 'parked' => utf8ize($parked))), 1);\n",
+    "            'used_keys' => array(), 'parked' => utf8ize($parked))), 1);\n"
    ]
   ],
   "must": [
@@ -1736,7 +1736,7 @@
   "edits": [
    [
     "js/main.js",
-    "                $(document).on('penumbra:groupedSearched', _rgGo);\n                _rgTimer = setTimeout(_rgGo, 3000); // a search that never ends must not hold it\n                try { runTableSearch(); } catch (e) { _rgGo(); /* the groups stand unfiltered */ }\n",
+    "                $(document).on('penumbra:groupedSearched', _rgGo);\n                _rgTimer = setTimeout(_rgGo, 3000); // a search that never ends must not hold it\n                _jRegroupOpen = true;\n                if (wr) cv.drawNow();   // (2026-12-23, ntsweep) a note being written is back in its card at once: the keys typed until the search has run went to the page\n                try { runTableSearch(); } catch (e) { _rgGo(); /* the groups stand unfiltered */ }\n",
     "                try { runTableSearch(); } catch (e) { }\n                _rgGo();\n"
    ]
   ],
@@ -1880,6 +1880,66 @@
   ],
   "must": [
    "SF-cap"
+  ],
+  "scn": [
+   "srvf"
+  ]
+ },
+ "f-cap-held": {
+  "edits": [
+   [
+    "manage_journal.php",
+    "            if (empty($held)) {\n",
+    "            if (true) {\n"
+   ]
+  ],
+  "must": [
+   "SF-cap-held"
+  ],
+  "scn": [
+   "srvf"
+  ]
+ },
+ "f-cap-held-bulk": {
+  "edits": [
+   [
+    "manage_journal.php",
+    "unset($adding['k' . $h['ROW_KEY']]);\n",
+    ";\n"
+   ]
+  ],
+  "must": [
+   "SF-cap-held"
+  ],
+  "scn": [
+   "srvf"
+  ]
+ },
+ "f-commit": {
+  "edits": [
+   [
+    "manage_journal.php",
+    "        if (!oci_commit($oci)) { @oci_rollback($oci); throw new Exception('Failed to update the row toggle.'); }",
+    "        oci_commit($oci);"
+   ]
+  ],
+  "must": [
+   "SF-commit"
+  ],
+  "scn": [
+   "srvf"
+  ]
+ },
+ "f-commit-bulk": {
+  "edits": [
+   [
+    "manage_journal.php",
+    "        if (!oci_commit($oci)) { @oci_rollback($oci); throw new Exception('Failed to update the row toggles. No rows were changed.'); }",
+    "        oci_commit($oci);"
+   ]
+  ],
+  "must": [
+   "SF-commit"
   ],
   "scn": [
    "srvf"
@@ -2214,8 +2274,8 @@
   "edits": [
    [
     "js/main.js",
-    "            // ...and the note under step 1 drops a stale \"saved with the key\" at once.\n            try { if (document.getElementById('journalKeyUniqueNote') && keyCols()) refreshKeyNote(computeValidity()); } catch (e) { }\n",
-    "            // ...and the note under step 1 drops a stale \"saved with the key\" at once.\n"
+    "            // ...and the row key's note drops a stale \"saved with the key\" at once.\n            try { if ($('#journalKeyUniqueNote').length && keyCols()) refreshKeyNote(computeValidity()); } catch (e) { }\n",
+    "            // ...and the row key's note drops a stale \"saved with the key\" at once.\n"
    ]
   ],
   "must": [
@@ -2293,8 +2353,8 @@
   "edits": [
    [
     "js/main.js",
-    "            var _preAggCol = penumbraGroupAggHeaderName(currentGroupAgg.column);   // a toggle's label -> its column\n",
-    "            var _preAggCol = currentGroupAgg.column;\n"
+    "        var col = penumbraGroupAggHeaderName(currentGroupAgg.column), id = null, vk = null, read = new Map();\n",
+    "        var col = currentGroupAgg.column, id = null, vk = null, read = new Map();\n"
    ]
   ],
   "must": [
@@ -4147,7 +4207,7 @@
   "edits": [
    [
     "js/main.js",
-    " so they do not show with this one until you save. When you save, the ones on rows in this data move to this key with their rows; the rest stay filed under the old key, and come back if you switch the key back.</div>';\n",
+    " so they are hidden until you save. Then the ones on rows in this data move to this key; the rest stay filed under the old one, and come back if you switch back.</div>';\n",
     " so they do not show with this one. They stay saved and come back if you switch the key back.</div>';\n"
    ]
   ],
@@ -4437,8 +4497,8 @@
   "edits": [
    [
     "js/main.js",
-    "': step 1 of the journal setup lists ' + (oneLeft ? 'it' : 'them') + '.';",
-    "': step 1 of the journal setup lists them.';"
+    "': Row key in View Options lists ' + (oneLeft ? 'it' : 'them') + '.';",
+    "': Row key in View Options lists them.';"
    ]
   ],
   "must": [
@@ -4497,8 +4557,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "                  WHERE REPORT_ID = :rid AND STATE = 1 AND SUBSTR(ROW_KEY, 1, 1) <> \" . JOURNAL_PARK_OPEN_SQL,\n",
-    "                  WHERE REPORT_ID = :rid AND STATE = 1\",\n"
+    "                  WHERE REPORT_ID = :rid AND STATE = 1 AND SUBSTR(ROW_KEY, 1, 1) <> \" . JOURNAL_PARK_OPEN_SQL . \"\n",
+    "                  WHERE REPORT_ID = :rid AND STATE = 1\n"
    ]
   ],
   "must": [
@@ -4528,8 +4588,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "'used_keys' => utf8ize($used), 'parked' => utf8ize($parked)));",
-    "'used_keys' => utf8ize($used), 'parked' => array()));"
+    "'used_keys' => utf8ize($used), 'parked' => utf8ize($parked))), 1);",
+    "'used_keys' => utf8ize($used), 'parked' => array())), 1);"
    ]
   ],
   "must": [
@@ -6154,8 +6214,8 @@
   "edits": [
    [
     "journal_export.php",
-    "            if ($to === null || strpos($to, ',') !== false) continue;\n",
-    "            if ($to === null) continue;\n"
+    "            $levels[$i] = str_replace(',', '&#44;', $to) . $sfx;\n",
+    "            $levels[$i] = $to . $sfx;\n"
    ]
   ],
   "must": [
@@ -6847,8 +6907,8 @@
   "edits": [
    [
     "schedule_runner.php",
-    "            if (isset($node['value']) && is_string($node['value']) && preg_match_all('/\\x7B\\s*[\\'\"]?([^\\x7D\\'\"]+?)[\\'\"]?\\s*\\x7D/', $node['value'], $ph)) {\n",
-    "            if (false && isset($node['value']) && is_string($node['value']) && preg_match_all('/\\x7B\\s*[\\'\"]?([^\\x7D\\'\"]+?)[\\'\"]?\\s*\\x7D/', $node['value'], $ph)) {\n"
+    "            if (isset($node['value']) && is_string($node['value']) && preg_match_all('/\\x7B\\s*[\\'\"]?([^\\x7D]+?)[\\'\"]?\\s*\\x7D/', $node['value'], $ph)) {",
+    "            if (false && isset($node['value']) && is_string($node['value']) && preg_match_all('/\\x7B\\s*[\\'\"]?([^\\x7D]+?)[\\'\"]?\\s*\\x7D/', $node['value'], $ph)) {"
    ]
   ],
   "must": [
@@ -7073,7 +7133,7 @@
   "edits": [
    [
     "js/main.js",
-    "                $st.attr('data-kind', 'error').text(journalFailText(xhr, 'Could not delete the note. Please try again.'));\n",
+    "                delSay('error', journalFailText(xhr, 'Could not delete the note. Please try again.'));\n",
     ""
    ]
   ],

@@ -674,6 +674,13 @@ function journalUnreadCols($set = null) {
     }
 }
 
+if (!function_exists('journalGoneCols')) {
+function journalGoneCols($set = null) {
+        if (is_array($set)) $GLOBALS['penumbra_jt_gone'] = $set;
+        return ((isset($GLOBALS['penumbra_jt_gone']) && is_array($GLOBALS['penumbra_jt_gone'])) ? $GLOBALS['penumbra_jt_gone'] : array()) + journalUnreadCols();
+    }
+}
+
 if (!function_exists('journalUnreadNames')) {
 function journalUnreadNames($vo, $existingCols, $what) {
         $vo = is_array($vo) ? $vo : array();
@@ -722,7 +729,7 @@ function journalUnreadTree($tree, $unread) {
             if (!is_array($node) || !isset($node['type'])) continue;
             if ($node['type'] === 'group' && isset($node['parts']) && is_array($node['parts'])) { $tree[$k]['parts'] = journalUnreadTree($node['parts'], $unread); continue; }
             if ($node['type'] !== 'condition' || !isset($node['column'])) continue;
-            $u = strtoupper(trim((string)preg_replace('/^\{\s*[\'"]?|[\'"]?\s*\}$/', '', (string)$node['column'])));
+            $u = strtoupper(trim((string)preg_replace('/^\{\s*[\'"]?|[\'"]?\s*\}$/', '', (string)(isset($node['bucket']['base']) ? $node['bucket']['base'] : $node['column']))));   // (2026-12-23, ntsweep) Due:ym too
             if (!isset($unread[$u])) continue;
             journalUnreadWarn($u);
             // "0 = 1": false in both engines, whatever the condition's operator was
@@ -749,6 +756,7 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
         // Off unless the scheduler sets $GLOBALS['penumbra_jt_resolver_memo'] (an array) around that call.
         $memoOn = isset($GLOBALS['penumbra_jt_resolver_memo']) && is_array($GLOBALS['penumbra_jt_resolver_memo']);
         $memoKey = $memoOn ? (string)$shortId . '|' . md5(serialize(array(isset($state['viewOptions']) ? $state['viewOptions'] : null, array_values((array)$existingCols)))) : '';
+        if (function_exists('journalGoneCols')) journalGoneCols(array());   // (2026-12-23, ntsweep) none missing so far
         // (2026-11-18, failclosed) the columns THIS call cannot read (journalUnreadCols): none yet - a remembered resolver's own
         if (function_exists('journalUnreadCols')) {
             journalUnreadCols(($memoOn && isset($GLOBALS['penumbra_jt_unread_memo'][$memoKey]) && is_array($GLOBALS['penumbra_jt_unread_memo'][$memoKey]))
@@ -758,7 +766,10 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
         if (function_exists('journalUnreadCols')) journalUnreadCols(array());   // not remembered: this call's own
 
         $vo = (isset($state['viewOptions']) && is_array($state['viewOptions'])) ? $state['viewOptions'] : array();
-        if (empty($vo['journalEnabled'])) return null;
+        if (empty($vo['journalEnabled'])) {
+            if (function_exists('journalGoneCols')) journalGoneCols(journalUnreadNames($vo, $existingCols, array('toggles', 'fields', 'notes')));   // (ntsweep)
+            return null;
+        }
         $toggles = (isset($vo['journalToggles']) && is_array($vo['journalToggles'])) ? $vo['journalToggles'] : array();
         // The "who and when" columns (2026-10-08): beside each toggle, who marked the row
         // and the day - see whoMeta below.
@@ -839,6 +850,7 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
                                         'oldLabels' => $fOld(isset($fd['oldLabels']) ? $fd['oldLabels'] : null), 'options' => $fopts);
             }
         }
+        if (empty($keyCols) && function_exists('journalGoneCols')) journalGoneCols(journalUnreadNames($vo, $existingCols, array('toggles', 'fields', 'notes')));   // (ntsweep)
         if ((empty($toggles) && !$notesRead && !$fieldDefs) || empty($keyCols)) return null;
         // The toggles as the page reads them (2026-10-09; main.js, manage_journal.php's
         // journalSanitizeToggleKey): a key lower-cased with anything but a-z 0-9 _ - taken out, 'done'
@@ -1003,6 +1015,7 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
         // column is known by both forms (the ASCII one keeps the aliases below off its name).
         $existing = array();
         foreach ($existingCols as $k) { $existing[journalUpperKey((string)$k)] = true; $existing[strtoupper((string)$k)] = true; }
+        $dataNames = $existing;   // (2026-12-23, ntsweep defs-4) the data's own names, for journalExportGroupLevels
         $colMeta = array();
         $colNames = array();
         // The who and when columns, "<LABEL> BY" and "<LABEL> ON" (2026-10-08): plain
@@ -1048,7 +1061,7 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
             $base = $name; $n = 2;
             while (isset($existing[$name])) { $name = $base . '_' . $n; $n++; }
             $existing[$name] = true;
-            $whoMeta[] = array('name' => $name, 'key' => $fk, 'kind' => 'field');
+            $whoMeta[] = array('name' => $name, 'key' => $fk, 'kind' => 'field', 'type' => $fd['type']);   // (2026-12-23, ntsweep) type: a plain word in a filter reads a text or lookup column
             $whoNames[] = $name;
             $fieldNames[] = $name;
             // (2026-11-12, DATE_SPEC.md DD6) a date column's who / when columns are "<LABEL> SET BY" / "SET ON": "DUE ON"
@@ -1249,6 +1262,7 @@ function journalExportToggleResolver($shortId, $state, $existingCols = array()) 
         // (2026-11-18, daysort) ...and the date columns' names: the scheduled sort orders their days as the page does,
         // a value that is not a day after the days (schedule_runner.php penumbra_sched_sort_rows).
         $built['fieldDates'] = $fieldDates;
+        $built['dataNames'] = $dataNames;   // (2026-12-23, ntsweep defs-4)
         // (2026-11-18, failclosed) the pick lists' or notes' names this call could not read: a memo hit sets them again
         $built['unread'] = function_exists('journalUnreadCols') ? journalUnreadCols() : array();
         if ($memoOn) $GLOBALS['penumbra_jt_unread_memo'][$memoKey] = $built['unread'];
@@ -1271,11 +1285,16 @@ function journalExportCanonicalCol($name, $resolver) {
 
 if (!function_exists('journalExportAliasMapFor')) {
 function journalExportAliasMapFor($resolver, $present = null, $needTarget = false) {
-        if (!is_array($resolver) || empty($resolver['aliasMap']) || !is_array($resolver['aliasMap'])) return array();
+        if (!is_array($resolver)) return array();
+        // (2026-12-23, ntsweep) and the internal names: the page writes one into a filter where a data column has the column's own name
+        // ({__JOURNAL_FIELD__step} = aa), and a send or the API found no row by it. (Notes has no other name there.)
+        $all = (isset($resolver['aliasMap']) && is_array($resolver['aliasMap'])) ? $resolver['aliasMap'] : array();
+        if (function_exists('journalExportInternalNameMap')) $all += array_diff_key(journalExportInternalNameMap($resolver), array('__JOURNAL_NOTES' => 1));
+        if (!$all) return array();
         $have = array();
         if ($present !== null) { foreach ((array)$present as $c) { $have[strtoupper((string)$c)] = true; $have[journalUpperKey((string)$c)] = true; } }
         $out = array();
-        foreach ($resolver['aliasMap'] as $a => $to) {
+        foreach ($all as $a => $to) {
             $a = (string)$a;   // a numeric-looking name is an INT array key
             if (isset($have[$a])) continue;
             if ($needTarget && !isset($have[strtoupper((string)$to)])) continue;
@@ -1327,9 +1346,10 @@ if (!function_exists('journalExportNotesSearchValues')) {
 function journalExportNotesSearchValues($resolver, $row) {
         if (!is_array($resolver) || empty($resolver['notesSearch']) || !is_array($row)) return array();
         $rk = journalExportRowKey($resolver, $row);
+        $own = empty($resolver['dupKeys']) || !isset($resolver['dupKeys'][$rk]);
         return array(
-            (string)$resolver['notesSearch'] => isset($resolver['notesMap'][$rk]) ? (string)$resolver['notesMap'][$rk] : '',
-            JOURNAL_NOTES_COUNT_KEY => (string)(isset($resolver['notesCount'][$rk]) ? (int)$resolver['notesCount'][$rk] : 0),
+            (string)$resolver['notesSearch'] => ($own && isset($resolver['notesMap'][$rk])) ? (string)$resolver['notesMap'][$rk] : '',
+            JOURNAL_NOTES_COUNT_KEY => (string)(($own && isset($resolver['notesCount'][$rk])) ? (int)$resolver['notesCount'][$rk] : 0),
         );
     }
 }
@@ -1418,7 +1438,9 @@ function journalNamedToggleCols($resolver, $cols) {
             $s = trim((string)$c);
             $ign = ($s !== '' && $s[0] === '!');
             if ($ign) $s = ltrim(substr($s, 1));
-            $u = journalWatchedColOf($s, $resolver);
+            // (2026-12-23, ntsweep) an ignored "DONE BY" ignores that column alone: read as "ignore DONE", the DONE a task watches was not signed
+            $to = ($ign && function_exists('journalExportCanonicalCol')) ? journalExportCanonicalCol($s, $resolver) : null;
+            $u = $ign ? journalUpperKey($to !== null ? $to : $s) : journalWatchedColOf($s, $resolver);
             if ($u === null || !isset($tg[$u])) continue;
             if ($ign) $skip[$u] = true; else $want[$u] = true;
         }
@@ -1445,7 +1467,7 @@ function journalNamedFieldCols($resolver, $cols) {
             if ($s === '') continue;
             $to = function_exists('journalExportCanonicalCol') ? journalExportCanonicalCol($s, $resolver) : null;
             $u = journalUpperKey($to !== null ? $to : $s);
-            if (!isset($fields[$u]) && function_exists('journalWatchedColOf')) $u = (string)journalWatchedColOf($s, $resolver);   // (chgtoggle) "STATUS BY" = STATUS
+            if (!$ign && !isset($fields[$u]) && function_exists('journalWatchedColOf')) $u = (string)journalWatchedColOf($s, $resolver);   // (chgtoggle) "STATUS BY" = STATUS; not an ignored one (2026-12-23, ntsweep)
             if (!isset($fields[$u])) continue;
             if ($ign) $skip[$u] = true; else $want[$u] = true;
         }
@@ -1539,6 +1561,43 @@ function journalExportMapSortCriteria($criteria, $resolver) {
     }
 }
 
+if (!function_exists('journalExportGroupLevels')) {
+function journalExportGroupLevels($levels, $resolver) {
+        $parts = array_values(array_filter(array_map('trim', is_array($levels) ? $levels : explode(',', (string)$levels)), 'strlen'));
+        if (count($parts) < 2 || !is_array($resolver)) return $parts;
+        $key = function ($s) { return journalUpperKey(implode(',', array_map('trim', explode(',', (string)$s)))); };
+        $own = isset($resolver['dataNames']) ? $resolver['dataNames'] : array();   // every name a level can have
+        $commas = array();                                                          // the journal's that hold a comma => the output's name
+        foreach (array('colMeta', 'whoMeta') as $f) {
+            foreach (isset($resolver[$f]) ? $resolver[$f] : array() as $m) {
+                $own[journalUpperKey((string)$m['name'])] = true;
+                if (strpos((string)$m['name'], ',') !== false) $commas[$key($m['name'])] = (string)$m['name'];
+            }
+        }
+        foreach (isset($resolver['aliasMap']) ? $resolver['aliasMap'] : array() as $old => $to) {
+            $own[journalUpperKey((string)$old)] = true;
+            if (strpos((string)$old, ',') !== false && !isset($commas[$key($old)])) $commas[$key($old)] = (string)$to;
+        }
+        if (!$commas) return $parts;
+        $out = array();
+        for ($i = 0, $n = count($parts); $i < $n; $i++) {
+            $hit = null;
+            for ($e = $n; $e > $i + 1 && $hit === null; $e--) {
+                $run = array_slice($parts, $i, $e - $i);
+                $k = $key(implode(',', $run)); $sfx = '';
+                if (!isset($commas[$k]) && preg_match('/^(.+)(:[a-z]+)$/is', implode(',', $run), $pm)) { $k = $key($pm[1]); $sfx = $pm[2]; }
+                if (!isset($commas[$k])) continue;
+                $each = true;
+                foreach ($run as $r) { if (!isset($own[journalUpperKey(preg_replace('/:[^:]*$/', '', $r))])) { $each = false; break; } }
+                if (!$each) $hit = array($commas[$k] . $sfx, $e - 1);
+            }
+            if ($hit === null) { $out[] = $parts[$i]; continue; }
+            $out[] = $hit[0]; $i = $hit[1];
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('journalExportToggleGroupBy')) {
 function journalExportToggleGroupBy($groupBy, $resolver) {
         if (!is_array($resolver) || (empty($resolver['colMeta']) && empty($resolver['whoMeta'])) || !is_string($groupBy)) return $groupBy;
@@ -1549,8 +1608,9 @@ function journalExportToggleGroupBy($groupBy, $resolver) {
             // ...and a pick list's, __JOURNAL_FIELD__<key> (2026-11-11).
             foreach ($resolver['whoMeta'] as $wm) $byWho[strtoupper(($wm['kind'] === 'field' ? '__JOURNAL_FIELD__' : ($wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__')) . $wm['key'])] = $wm['name'];
         }
-        $levels = explode(',', $groupBy);
-        $changed = false;
+        $levels = journalExportGroupLevels($groupBy, $resolver);
+        // a level put together there is written also where its name now ("Place", once "City, State") holds no comma
+        $changed = count($levels) < count(array_filter(array_map('trim', explode(',', $groupBy)), 'strlen'));
         foreach ($levels as $i => $lv) {
             $t = trim($lv);
             $to = null;
@@ -1566,8 +1626,9 @@ function journalExportToggleGroupBy($groupBy, $resolver) {
                 $k = strtolower(substr($t, strlen('__JOURNAL_TOGGLE__')));
                 if (isset($byKey[$k])) $to = (string)$byKey[$k];
             }
-            if ($to === null || strpos($to, ',') !== false) continue;
-            $levels[$i] = $to . $sfx;
+            if ($to === null && strpos($t, ',') !== false) $to = $t;   // the name now, put together above
+            if ($to === null) continue;
+            $levels[$i] = str_replace(',', '&#44;', $to) . $sfx;
             $changed = true;
         }
         return $changed ? implode(',', array_map('trim', $levels)) : $groupBy;

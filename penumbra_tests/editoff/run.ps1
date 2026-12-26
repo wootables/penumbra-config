@@ -13,6 +13,7 @@
 # toasts.html LIFTS the four blocks from the staged files by anchors and runs them with canned mention_results in
 # headless Edge (P the panel's edit, K the card's edit, S the Shared note's save, U its files step; 6 ids each).
 # EXPECTED: "PASS: 24   FAIL: 0" / RESULT: GREEN.
+# (2026-12-24, ntsweep) The Shared note's two ends say it in one place now: a fault there turns S and U red alike.
 #
 # UNC .ps1 files are GPO-blocked here - run the body as a scriptblock:
 #   & ([scriptblock]::Create([IO.File]::ReadAllText('\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\editoff\run.ps1')))
@@ -39,6 +40,7 @@ $src0 = @{ main = [IO.File]::ReadAllText($mainPath, $utf8); jrn = [IO.File]::Rea
 function Invoke-Toasts($s) {
   $run = Join-Path $env:TEMP ('pnb_editoff_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
   New-Item -ItemType Directory -Force $run | Out-Null
+  & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID      # what is left of its browsers goes with this script (_lib\README.md)
   Copy-Item -LiteralPath (Join-Path $here 'toasts.html') -Destination (Join-Path $run 'toasts.html')
   [IO.File]::WriteAllText((Join-Path $run 'main.js'), $s.main, $utf8)
   [IO.File]::WriteAllText((Join-Path $run 'penumbra_journal.js'), $s.jrn, $utf8)
@@ -56,14 +58,14 @@ function Invoke-Toasts($s) {
 # Mutant anchors are written with LF: a CRLF target (main.js) gets CRLF, only when it has them.
 $mutantDefs = [ordered]@{
   'panelunsaid' = @{ f = 'jrn'; from = "if (offj) msg += ' <strong>' + offj + '</strong> newly mentioned '"; to = "if (false) msg += ' <strong>' + offj + '</strong> newly mentioned '"; red = @('P-off1', 'P-off2', 'P-mix') }
-  'panelkind'   = @{ f = 'jrn'; from = "status(msg, (unauth || offj) ? 'warn' : 'success');"; to = "status(msg, unauth ? 'warn' : 'success');"; red = @('P-off1', 'P-off2') }
+  'panelkind'   = @{ f = 'jrn'; from = "sayLate(msg, (unauth || offj || resp.mail_notice) ? 'warn' : 'success', rid);"; to = "sayLate(msg, (unauth || resp.mail_notice) ? 'warn' : 'success', rid);"; red = @('P-off1', 'P-off2') }
   'cardunsaid'  = @{ f = 'main'; from = "if (off) said.push(off + (off === 1 ? ' newly mentioned person was'"; to = "if (false) said.push(off + (off === 1 ? ' newly mentioned person was'"; red = @('K-off1', 'K-off2', 'K-mix') }
-  'cardkind'    = @{ f = 'main'; from = "journal is off for viewers.');`n                `$status.attr('data-kind', (un || off) ? 'warn' : 'success')"; to = "journal is off for viewers.');`n                `$status.attr('data-kind', un ? 'warn' : 'success')"; red = @('K-off1', 'K-off2') }
-  'sharedgate'  = @{ f = 'main'; from = 'if (em || un || off) {'; to = 'if (em || un) {'; red = @('S-off1', 'S-off2') }
-  'sharedtext'  = @{ f = 'main'; from = "+ (off ? (un ? ' ' : '') + off +"; to = "+ (false ? (un ? ' ' : '') + off +"; red = @('S-off1', 'S-off2', 'S-mix') }
-  'sharedspace' = @{ f = 'main'; from = "+ (off ? (un ? ' ' : '') + off +"; to = "+ (off ? off +"; red = @('S-mix') }
-  'filesnotoff' = @{ f = 'main'; from = '{ em: em, un: un, off: off }'; to = '{ em: em, un: un }'; red = @('U-off1', 'U-off2', 'U-mix') }
-  'filesgate'   = @{ f = 'main'; from = 'if (said && (said.em || said.un || said.off)) {'; to = 'if (said && (said.em || said.un)) {'; red = @('U-off1', 'U-off2') }
+  'cardkind'    = @{ f = 'main'; from = "(un || off || resp.mail_notice || _seMore || _seKept) ? 'warn' : 'success'"; to = "(un || resp.mail_notice || _seMore || _seKept) ? 'warn' : 'success'"; red = @('K-off1', 'K-off2') }
+  'sharedgate'  = @{ f = 'main'; from = "(said.un || said.off || said.note) ? 'warn' : 'success'"; to = "(said.un || said.note) ? 'warn' : 'success'"; red = @('S-off1', 'S-off2', 'U-off1', 'U-off2') }
+  'sharedtext'  = @{ f = 'main'; from = "+ (said.off ? (said.un ? ' ' : '') + said.off +"; to = "+ (false ? (said.un ? ' ' : '') + said.off +"; red = @('S-off1', 'S-off2', 'S-mix', 'U-off1', 'U-off2', 'U-mix') }
+  'sharedspace' = @{ f = 'main'; from = "+ (said.off ? (said.un ? ' ' : '') + said.off +"; to = "+ (said.off ? said.off +"; red = @('S-mix', 'U-mix') }
+  'filesnotoff' = @{ f = 'main'; from = "off: mr.filter(function (r) { return r.skipped === 'journal_off'; }).length, note:"; to = 'off: 0, note:'; red = @('S-off1', 'S-off2', 'S-mix', 'U-off1', 'U-off2', 'U-mix') }
+  'filesgate'   = @{ f = 'main'; from = "(run.textIn ? 'The note is' : ''), said); return; }"; to = "(run.textIn ? 'The note is' : ''), null); return; }"; red = @('U-off1', 'U-off2', 'U-mix', 'U-mailed', 'U-unauth') }
 }
 function Apply-Mutant($s, [string]$name) {
   $d = $mutantDefs[$name]; $t = $s[$d.f]; $from = $d.from; $to = $d.to

@@ -346,11 +346,17 @@
         && H('_pnbEmailFreshNext') === false, JSON.stringify(chips()) + ' ' + note());
     H('_pnbEmailFreshNext = false');
     t0 = __toasts.length;
-    cb.error(xhr(409, { duplicate: 'sending', at: new Date().toISOString() }));
-    ok('U2: 409 sending', /CHECK:.*This email is still being sent \(started \d{1,2}:\d\d [AP]M\)\. Wait a minute, then check with a recipient before sending again\./.test(lastToasts(t0)) && H('_pnbEmailFreshNext') === false, lastToasts(t0));
+    // (2026-12-25) a time of today is told alone, another day's with its day: noon today, and 26 hours ago. (Ten minutes ago is
+    // yesterday for the first ten minutes of a day: these were red then.)
+    const noon = function () { const d = new Date(); d.setHours(12, 0, 0, 0); return d.toISOString(); };
+    cb.error(xhr(409, { duplicate: 'sending', at: noon() }));
+    ok('U2: 409 sending', /CHECK:.*This email is still being sent \(started 12:00 PM\)\. Wait a minute, then check with a recipient before sending again\./.test(lastToasts(t0)) && H('_pnbEmailFreshNext') === false, lastToasts(t0));
     t0 = __toasts.length;
-    cb.error(xhr(409, { duplicate: 'unknown', at: new Date(Date.now() - 600000).toISOString() }));
-    ok('U2: 409 unknown', /CHECK:.*An earlier try at \d{1,2}:\d\d [AP]M may have gone out\. Nothing was sent again\. Check with a recipient, or send it again anyway\./.test(lastToasts(t0)), lastToasts(t0));
+    cb.error(xhr(409, { duplicate: 'unknown', at: new Date(Date.now() - 26 * 3600000).toISOString() }));
+    ok('U2: 409 unknown, a try of another day: its day too', /CHECK:.*An earlier try at \d{1,2}:\d\d [AP]M on [A-Z][a-z]{2} \d{1,2} may have gone out\. Nothing was sent again\./.test(lastToasts(t0)), lastToasts(t0));
+    t0 = __toasts.length;
+    cb.error(xhr(409, { duplicate: 'unknown', at: noon() }));
+    ok('U2: 409 unknown', /CHECK:.*An earlier try at 12:00 PM may have gone out\. Nothing was sent again\. Check with a recipient, or send it again anyway\./.test(lastToasts(t0)), lastToasts(t0));
     $('#emailLightbox').hide();
     $('#emailTableBtn').trigger('click');
     await sleep(20);

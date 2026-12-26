@@ -282,13 +282,16 @@
                 ['a new password', F.plain({ encrypted: true, state_data: encWrap }), { password: { mode: 'change', value: 'new-pw' } }, 'new-pw'],
                 ['a first password', F.plain(), { password: { mode: 'add', value: 'new-pw' } }, 'new-pw']
             ], sealBad = [];
+            // (2026-12-24, rowsave) save_scripts goes along only from a report that has some: the last one
+            var scripted = JSON.parse(F.plain().state_data); scripted.viewOptions = Object.assign({}, scripted.viewOptions, { saveScripts: [{ id: 's1', use: 'add', label: 'New', script: 'x.php', who: 'view', columns: [] }] });
+            seals.push(['with save scripts', F.plain({ state_data: JSON.stringify(scripted) }), { password: { mode: 'add', value: 'new-pw' } }, 'new-pw', true]);
             for (var si = 0; si < seals.length; si++) {
                 p = await C.planReport(seals[si][1], ctx0(seals[si][2], { currentPassword: 'old-pw' }));
                 w = JSON.parse((await C.buildPayload(p, 'bsTEST')).state_data);
                 var keys = Object.keys(w).filter(function (k) { return k !== 'scope_tables'; }).sort();   // scope_tables: the server's own, kept
-                if (JSON.stringify(keys) !== JSON.stringify(W.envelope.slice().sort()) || !(await proves(w, seals[si][3]))) { sealBad.push([seals[si][0], keys]); }
+                if (JSON.stringify(keys) !== JSON.stringify(W.envelope.filter(function (k) { return seals[si][4] || k !== 'save_scripts'; }).sort()) || !(await proves(w, seals[si][3]))) { sealBad.push([seals[si][0], keys]); }
             }
-            ok('P31 a sealed report carries what the Save dialog writes, with a check that answers to its password', W.envelope.length === 5 && !sealBad.length, [W.envelope, sealBad]);
+            ok('P31 a sealed report carries what the Save dialog writes, with a check that answers to its password', W.envelope.length === 6 && !sealBad.length, [W.envelope, sealBad]);
         }
 
         // ---------------- P4x: the access list (2026-12-07, bulksync)

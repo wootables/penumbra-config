@@ -338,7 +338,20 @@ _TN_CALL_NEW = ("                    // .text() rendered both dual views glued i
 # fix stopped reaching the baseline, and D-template compared glued 'DeltaLima' with 'Delta\nLima'. A fix may
 # name a MARKER (4th item): the candidate has the later change when the marker is in it.
 _TN_CALL_MARK = "                    plainSubs[upperName] = _readTemplateCellText("
-BASELINE_FIXES = [('sortpage', _SP_OLD, _SP_NEW), ('grplist-footer', _GL_OLD, _GL_NEW),
+# grpsort-levels (2026-12-24, ntsweep): the levels under the first follow "Sort groups by" too, as in the scheduled e-mail (they stayed A to Z). The baseline
+# learns it for what group2 asks, an average, and only when the candidate has it.
+_GS_OLD = ("            const _subCmp = getCustomSortComparator(_levelTokens[depth + 1]);\r\n"
+           "            order.sort(_subCmp ? function (a, b) { return _subCmp(a, b); }\r\n"
+           "                               : function (a, b) { return compareValues(a, b); });\r\n")
+_GS_NEW = _GS_OLD + ("            if (currentGroupSort.key === 'summary' && currentGroupAgg && currentGroupAgg.type === 'avg') {\r\n"
+           "                const _gsAt = $('#tableHeader th[data-colname=\"' + currentGroupAgg.column + '\"]').data('column'), _gsAvg = Object.create(null);\r\n"
+           "                order.forEach(function (k) {\r\n"
+           "                    var nums = buckets[k].map(function ($r) { return parseAccountingNumber($r.find('td[data-column=\"' + _gsAt + '\"]').text().trim()); }).filter(function (n) { return !isNaN(n); });\r\n"
+           "                    _gsAvg[k] = nums.length ? nums.reduce(function (a, b) { return a + b; }, 0) / nums.length : 0;\r\n"
+           "                });\r\n"
+           "                order.sort(function (a, b) { return currentGroupSort.dir === 'desc' ? _gsAvg[b] - _gsAvg[a] : _gsAvg[a] - _gsAvg[b]; });\r\n"
+           "            }\r\n")
+BASELINE_FIXES = [('sortpage', _SP_OLD, _SP_NEW), ('grplist-footer', _GL_OLD, _GL_NEW), ('grpsort-levels', _GS_OLD, _GS_NEW, 'function penumbraGroupRanker('),
                   ('tn1-template-newlines', _TN_FN_OLD, _TN_FN_NEW), ('tn1-template-newlines-call', _TN_CALL_OLD, _TN_CALL_NEW, _TN_CALL_MARK)]
 def fix_baseline(base_text, cand_text):
     for fx in BASELINE_FIXES:

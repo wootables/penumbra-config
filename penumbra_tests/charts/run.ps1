@@ -170,11 +170,13 @@ $suites = @('funnel_test','gauge_test','box_pareto_test','gantt_test','map_test'
             'dough_roundtrip_test','module_test','bridge_test','format_bands_test','outline_map_test','palette_test','autobuild_test',
             'drill_other_test','values_roundtrip_test','sankey_test','sunburst_test','gantt_a11y_test')
 $rows = @()
+$profs = Join-Path $env:TEMP ('pnb_charts_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $profs | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $profs $PID      # what is left of its browsers goes with this script (_lib\README.md)
 foreach ($s in $suites) {
     # Its own profile per run: a stale disk cache will happily serve the
     # PREVIOUS version of SRC.js and quietly "pass" against old code.
-    $udd = Join-Path $here ("profile_" + $s)
-    if (Test-Path $udd) { Remove-Item $udd -Recurse -Force }
+    $udd = Join-Path $profs $s
     $dom = Join-Path $here ($s + "_dom.txt")
     if (Test-Path $dom) { Remove-Item $dom -Force }
     $url = 'file:///' + $here.Replace([char]92, [char]47) + '/' + $s + '.html'
@@ -199,6 +201,7 @@ foreach ($s in $suites) {
     $rows += [pscustomobject]@{ suite = $s; pass = $pass; fail = $fail; line = $first; text = $txt }
 }
 
+try { Remove-Item -LiteralPath $profs -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 Write-Host "[3/3] results"
 $totalPass = 0; $totalFail = 0
 foreach ($r in $rows) {

@@ -139,8 +139,11 @@ list($r3, $sw) = af_cond('5 > 0');
 t('control: 5 > 0 -> true', $r3 === true && !$sw, af_shown($r3, $sw));
 list($r4, $sw) = af_cond('0 > 5');
 t('control: 0 > 5 -> false', $r4 === false && !$sw, af_shown($r4, $sw));
-$data = array(array('ID' => '1', 'NOTES' => 'x'), array('ID' => '2', 'NOTES' => ''));
-$cols = array('ID', 'NOTES');
+// (2026-12-24, ntsweep) A report with a column of its own called NOTES is answered from that one, as on the page
+list($r5o, $sw) = af_cond("count(NOTES != '') > 0", array(array('ID' => '1', 'NOTES' => 'x'), array('ID' => '2', 'NOTES' => '')), array('ID', 'NOTES'));
+t("count(NOTES != '') > 0 -> true where NOTES is the report's own column", $r5o === true && !$sw, af_shown($r5o, $sw));
+$data = array(array('ID' => '1'), array('ID' => '2'));
+$cols = array('ID');
 list($r5, $sw) = af_cond("count(NOTES != '') > 0", $data, $cols);
 t("count(NOTES != '') > 0 -> null (row notes are browser-only)", $r5 === null && !$sw, af_shown($r5, $sw));
 list($r6, $sw) = af_cond("count(ID != '') > 0", $data, $cols);

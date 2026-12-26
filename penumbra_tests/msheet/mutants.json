@@ -1,6 +1,6 @@
 {
  "firstonly": {
-  "why": "parseXLSXToObjects keeps only the first tab with data - the stacking undone",
+  "why": "parseXLSXToObjects keeps only the first tab with data - the stacking undone (2026-12-25: no V-reset, the app drops a grouping whose column is gone with its sort, depth and limit; noreset has it)",
   "edits": [
    [
     "        if (found.length === 1) {\r\n",
@@ -23,7 +23,6 @@
    "G-toast",
    "V-grouped",
    "V-bands",
-   "V-reset",
    "V-collapsed",
    "W-grouped",
    "W-toast",
@@ -84,7 +83,7 @@
   "scn": null
  },
  "nostash": {
-  "why": "the query start never consumes the import's grouping",
+  "why": "the query start never consumes the import's grouping (2026-12-25: no V-reset, as firstonly)",
   "edits": [
    [
     "        if (pendingImportSheetGroup) {\r\n",
@@ -99,7 +98,6 @@
    "G-pending",
    "V-grouped",
    "V-bands",
-   "V-reset",
    "V-collapsed",
    "W-grouped",
    "W-toast",
@@ -176,8 +174,8 @@
     "        if (false) {\r\n"
    ],
    [
-    "        if (mode === 'view') { _pnbScratchShowPlan(rows); return; }\r\n        if (rows.length > PENUMBRA_IMPORT_MAX_ROWS) {\r\n",
-    "        if (mode === 'view') { _pnbScratchShowPlan(rows); return; }\r\n        if (false) {\r\n"
+    "        if (rows.length > PENUMBRA_IMPORT_MAX_ROWS) {\r\n            _pnbPasteStatus(rows.length.toLocaleString() + ' rows is over the ' + PENUMBRA_IMPORT_MAX_ROWS.toLocaleString() + '-row import limit.'",
+    "        if (false) {\r\n            _pnbPasteStatus(rows.length.toLocaleString() + ' rows is over the ' + PENUMBRA_IMPORT_MAX_ROWS.toLocaleString() + '-row import limit.'"
    ]
   ],
   "must": [
@@ -269,8 +267,8 @@
   "why": "a refused save is silent again (the rows are right, nothing says they were not saved)",
   "edits": [
    [
-    "                show_text(\"<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>ERROR:</span> <strong>\" + escapeHtml(fileName)\r\n",
-    "                if (false) show_text(\"<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>ERROR:</span> <strong>\" + escapeHtml(fileName)\r\n"
+    "\" to server. Data available in session only.');\r\n                show_text(\"<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>ERROR:</span> <strong>\" + escapeHtml(fileName)\r\n",
+    "\" to server. Data available in session only.');\r\n                if (false) show_text(\"<p id='undo_text'><span style='color: var(--accent-danger, #cc0000)'>ERROR:</span> <strong>\" + escapeHtml(fileName)\r\n"
    ]
   ],
   "must": [

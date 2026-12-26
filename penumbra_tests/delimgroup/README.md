@@ -26,6 +26,13 @@ arguments, a colon starts a bucket, and white space is trimmed off every token.
   the (Other) rollup, `countMatchingRows` and the summary preview's rows. Group pills count a
   row in each of its groups. **Shares:** no % of parent on a split level's bands, no % of total
   at or below the outermost split level. The hide-group x is withheld (as for buckets).
+- **(bandonce, 2026-12-24) A band ABOVE a split level counts each of its rows once:** its pill always did, and now its
+  summary does too (`recalculateGroupAggregation` takes a branch's rows through `_groupDistinctRows`), and so does its
+  pill under a search. A leaf keeps a row under each of its pieces. The scheduled email does the same since grpbands (ed7db79).
+- **(bandrest, 2026-12-25) What bandonce left:** the List layout's total row of a picked band (`penumbraGroupTotalFor`, also the
+  card it gives the email) counts each row once (..\grplist `nmergesplit`), and the browser's XLSX outline writes a band's share
+  apart from its figure (`B-xlsxshare`: "Sum of AMT: 37,907.32   27.3% of total"), as the Board's lane headings do now (..\cards
+  `gboardagg`). Sort groups by count ranks a band by its rows since ntsweep (774b7ea); `N-countsort` keeps it.
 - **Runner:** `pivot_parse_field_token` returns `delim`; `penumbra_group_level_spec`'s label
   returns an ARRAY for a split level and `penumbra_group_rows_nested` files the row under each.
   A split level tags each row with `PENUMBRA_GROUP_ROWID` until the (Other) rollup and the row
@@ -82,7 +89,7 @@ the ground truth from the FIXTURE with its own copy of the split rule.
 |---|---|---|
 | unit | the split rule (PIECE_CASES), the token, the label, the spec, which delimiters each column offers, the dialog's entries | U-* |
 | render | the dialog -> PI_LIST:dsemi + Sum of AMT: bands, rows, totals, shares, status bar, chart, preview, a search, countMatchingRows, top 2 + (Other), a custom order | G-*, C-viz, K-count |
-| nested | STATUS then PI_LIST:dsemi: sub-bands, shares, totals, path totals under a search | N-* |
+| nested | STATUS then PI_LIST:dsemi: sub-bands, shares, totals, path totals under a search; (bandonce) each band's sum (a branch's rows once, a leaf's each listing), the depth-0 shares add to 100%, the XLSX outline's band rows, a branch's sum and pill under a search, and three levels (STATUS, PI_LIST split, TEAM split) | N-*, B-xlsxband |
 | menu | Copy distinct values' pipe; Group by's list on a list / plain / date column, the tick, As is | H-* |
 | snippet | `group_by|pi_list:dsemi` from a trigger link | K-snippet |
 | bucket | countMatchingRows' groups under AWARD_DATE:month (it read the token as a column before) | K-bucket |
@@ -96,11 +103,11 @@ the ground truth from the FIXTURE with its own copy of the split rule.
 ```
 py -3 run.py                        # live js\main.js + js\penumbra_colmenu.js + schedule_runner.php + js\penumbra_tiles.js
 py -3 run.py --stage DIR            # DIR\main.js + DIR\penumbra_colmenu.js + DIR\schedule_runner.php + DIR\penumbra_tiles.js
-py -3 run.py --control              # the build before the LATEST round (splitviz): EXACTLY CONTROL_RED_LATEST fail
-                                    # (28; explained beside it in run.py); after its deploy CONTROL_REV from git
-py -3 run.py --stage DIR --mutants  # 81 mutants, each one fix site put back -> exactly its asserts red
+py -3 run.py --control              # the build before the LATEST round (bandonce): EXACTLY CONTROL_RED_LATEST fail
+                                    # (6; explained beside it in run.py); after its deploy CONTROL_REV from git
+py -3 run.py --stage DIR --mutants  # 113 mutants, each one fix site put back -> exactly its asserts red
 ```
-A clean run is 114 asserts. Earlier rounds' controls were run at their deploys: the split round (e69cea1^, exact),
+A clean run is 181 asserts (2026-12-24, bandonce; 114 when the split round went live). Earlier rounds' controls were run at their deploys: the split round (e69cea1^, exact),
 jsontot (881c6b5^, exactly its 9 checks), grpbucket (815d7ac^, exactly its 35: CONTROL_RED_GRPBUCKET); --control now
 runs the latest round's only. The chart scenario loads the chart libraries main.js asks for from the app's js\. Run from a LOCAL cwd copy or `cd` into this folder first. One headless
 suite at a time on this workstation.
@@ -113,3 +120,22 @@ suite at a time on this workstation.
   in its deferred step, so `pm.on()` was already true (the active pivot before it) and Pivot active by opened over the OLD pivot
   (STATUS already in Columns: nothing moved, no notice). The scenario now waits for the plain pivot's own rows. Bisected with
   git files (47c7278 green, 955e98a red). New mutant `ya-movednote` (the moved-fields notice gone) turns exactly Y-open red.
+
+## 2026-12-24 bandonce: a band above a split level counts each of its rows once
+
+- **The bug (live before it):** a BRANCH band's summary read every `tbody tr` beneath it, and a split level below clones a
+  row into each piece's group, so the band summed a row once per listing while its pill counted it once. STATUS then
+  PI_LIST split, Sum of AMT: Closed 66,509.70 over the 27 listings of its 16 rows (37,907.32), Open 66,438.30 (46,079.03),
+  Pending 90,648.61 (54,729.84); the depth-0 "% of total" shares added up to 161.1%, and the browser's XLSX outline wrote
+  the same band figures. Under a search (AMT > 2500) the branch pill counted listings too: Closed "15 of 16" for 8 rows.
+  With a third level split as well (TEAM), Closed summed 149,013.31.
+- **The fix (main.js only):** `recalculateGroupAggregation` takes a branch's rows through `_groupDistinctRows` whenever a
+  level puts one row in several groups (`_groupHasMultiLevel`: a split, an active period, a nested @@JSON field), and the
+  grouped search counts a branch's matching rows once by `data-row-index`. Leaves are untouched.
+- **Checks (nested scenario):** N-bandsum (each depth-0 band's pill, sum and shown text; each leaf's sum over its
+  listings), N-sharesum (the depth-0 shares add to 100% within rounding), B-xlsxband (the outline's depth-0 band rows),
+  N-searchsum and N-searchpill (under the search), N-deepsum (three levels: a PI band is a branch AND split itself).
+  Control on live: exactly these six red, 175 others green. Stage: 181 of 181.
+- **Mutants** (5 new, each bites exactly): bo-rows, bo-once, bo-depth0 (only the outermost bands read once: N-deepsum
+  alone), bo-pill, bo-pillonce. labeler, sublvl, bucketwrite, gtotal and bucketsync now also turn some of the new checks red
+  (listed in run.py beside them). 113 mutants in all; the 13 that run the nested scenario were rerun for this round.

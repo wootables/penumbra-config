@@ -295,7 +295,9 @@
     // keeps only the fragments whose column that report has: index.php's ?json=1
     // path for stat/chart/table tiles, the framed report page (main.js
     // penumbraRouteDashSearch) for embeds. Both report the skipped columns, and
-    // the note under the box names every tile the filter does not reach. Sent as
+    // the note under the box names every tile the filter does not reach. A tile's
+    // own filter in parentheses goes with a third element, 1 (2026-12-23): it is
+    // never left out for a column the server cannot place. Sent as
     // plain text, a condition on a missing column is a literal comparison in both
     // search engines - COLLEGE = Eng on a report without COLLEGE matches NO row -
     // so one filter would blank every tile that cannot answer it.
@@ -339,10 +341,14 @@
     // (COLLEGE Eng: contains, splitSearch's lead) when some tile has that
     // column. A short form whose leading word no tile has stays a global term
     // on every tile (Chemistry grant), as both search engines read it.
+    // (2026-12-23, ntsweep) A name by a period (AWARD_DATE:FY) goes out whole - a column may really be called that - and
+    // is looked up, and named, without it (fragColName).
     function fragCol(f) {
-        if (f.col) { return f.col; }
+        if (f.col || f.bucket) { return f.col || f.bucket; }
+        if (f.lead && colsUnion()[T.bucketBase(f.lead)]) { return f.lead; }
         return (f.lead && colsUnion()[f.lead]) ? f.lead : '';
     }
+    function fragColName(c, upper) { return (c in upper) ? c : (T.bucketBase(c) || c); }
     // A short form goes out as a global term until a tile that has its column
     // has answered (at load, none has): then it routes by that column, and every
     // tile whose list would now differ is sent again. A tile that HAS the
@@ -368,7 +374,7 @@
             if (!$t.length) { continue; }
             var tc = tileBuilderCols(tl), same = !!tc;
             for (var j = 0; same && j < leads.length; j++) {
-                var c = fragCol(leads[j]);
+                var c = fragColName(fragCol(leads[j]), tc.upper);
                 if (c && !(c in tc.upper)) { same = false; }
             }
             if (same) {
@@ -412,7 +418,10 @@
             if (!own) { return { search: '', dsearch: JSON.stringify({ p: '', f: [['', text]] }), note: '' }; }
             var pfxOr = dash.prefix || '';
             var bodyOr = (pfxOr && text.indexOf(pfxOr) === 0) ? text.slice(pfxOr.length).replace(/^\s+/, '') : text;
-            return { search: '', dsearch: JSON.stringify({ p: (bodyOr !== text ? pfxOr : ''), f: [['', '(' + own + ')'], ['', '(' + bodyOr + ')']] }), note: '' };
+            // (2026-12-23, ntsweep) 1: the tile's own. A space before the ")" when the text ends in '' (STATUS != ''): the search takes
+            // '') for one word, reads no group at all, and the tile showed every row
+            var inParen = function (t) { return '(' + t + (/(?:''|"")\s*$/.test(t) ? ' )' : ')'); };
+            return { search: '', dsearch: JSON.stringify({ p: (bodyOr !== text ? pfxOr : ''), f: [['', inParen(own), 1], ['', inParen(bodyOr)]] }), note: '' };
         }
         var f = [];
         if (own) {
@@ -420,7 +429,7 @@
             if (mine.or || mine.prefix) {
                 return { search: own, dsearch: '', note: 'its own filter uses ' + (mine.or ? '"or"' : 'a modifier') + ', so the two cannot be combined' };
             }
-            f.push(['', own]);
+            f.push(own.charAt(0) === '(' ? ['', own, 1] : ['', own]);   // (2026-12-23, ntsweep) 1: the tile's own, never left out
         }
         for (var i = 0; i < dash.fragments.length; i++) { f.push([fragCol(dash.fragments[i]), dash.fragments[i].text]); }
         return { search: '', dsearch: JSON.stringify({ p: dash.prefix || '', f: f }), note: '' };
@@ -481,11 +490,13 @@
     // came from (the box, a chip, a switch, a click on a chart or a cell, the address), each with an x that takes
     // that one condition out, and Clear all. Drawn above the tiles, so it shows in kiosk mode too (the header's
     // box does not). A condition in the chips' own shape reads "COLUMN: value"; anything else reads as typed.
+    // (2026-12-23, ntsweep) The name quoted ('NEXT STEP', as a chip or a click writes one with a space) or in braces too:
+    // the bar showed its raw pattern.
     function filterBarLabel(part) {
-        var m = /^\s*(\[[^\]]+\]|[^\s=]+)\s*=\s*\/\^\(\?:(.*)\)\$\/\s*$/.exec(part);
+        var m = /^\s*(?:'([^']+)'|"([^"]+)"|\{\s*['"]?([^}]+?)['"]?\s*\}|\[([^\]]+)\]|([^\s=!<>]+))\s*=\s*\/\^\(\?:(.*)\)\$\/\s*$/.exec(part);
         if (!m) { return { text: part, col: '' }; }
-        var col = m[1].replace(/^\[|\]$/g, ''), vals;
-        try { vals = T.strip.splitAlt(m[2]).map(function (v) { v = T.strip.decode(v); return v === '' ? '(blank)' : v; }); } catch (e) { return { text: part, col: '' }; }
+        var col = m[1] || m[2] || m[3] || m[4] || m[5], vals;
+        try { vals = T.strip.splitAlt(m[6]).map(function (v) { v = T.strip.decode(v); return v === '' ? '(blank)' : v; }); } catch (e) { return { text: part, col: '' }; }
         return { text: vals.join(' or '), col: col };
     }
     function filterBarParts() {
@@ -813,7 +824,8 @@
     // (2026-12-18, dashclick) Why a column of chips has no values, once the tiles have answered: the column is
     // hidden in the report (its list names it, its rows carry no values - index.php ?json=1 sends shown columns
     // only), or no tile on the page has it. '' while a read is still out, when a framed report has the column (it
-    // lists hidden ones itself), or when the column is there and simply empty.
+    // lists hidden ones itself), or when the column is there and simply empty. (2026-12-23, ntsweep) A column whose
+    // every text is over 150 characters says that.
     function controlsEmptyWhy(col) {
         var cu = String(col).toUpperCase(), listed = false, anyData = false;
         for (var i = 0; i < DASH.tiles.length; i++) {
@@ -829,7 +841,7 @@
             var k = rowsSeenKey(tl), seen = _rowsSeen[k], env = _colsSeen[k];
             if (!seen) { return ''; }                   // no answer yet
             anyData = true;
-            if (seen.rows.some(function (r) { return T.getCell(r, col) !== undefined; })) { return ''; }
+            if (seen.rows.some(function (r) { return T.getCell(r, col) !== undefined; })) { return onlyLongValues(seen.rows, col) ? 'its texts are over 150 characters, too long to list (a typed filter on it still works)' : ''; }
             if (!seen.rows.length) { return ''; }       // a filter emptied it: nothing to tell from
             if (env && env.some(function (c) { return String(c).toUpperCase() === cu; })) { listed = true; }
         }
@@ -2007,23 +2019,35 @@
         return T.decodeEntities(v).replace(/<[^>]*>/g, '').trim();
     }
     // A data tile's distinct values, or null where the report page offers no
-    // list either (nested tables, a value over 150 characters, over 15000).
+    // list either (nested tables, over 15000). A value over 150 characters is
+    // left out, the others stay (2026-12-23, ntsweep): one long text in a column
+    // took them all, and its chips said "no values yet" for good.
     function rowValues(rows, name) {
         var seen = Object.create(null), out = [];
         for (var i = 0; i < rows.length; i++) {
             var v = builderCellValue(T.getCell(rows[i], name));
-            if (v === null || v.length > 150) { return null; }
-            if (!v || (v in seen)) { continue; }
+            if (v === null) { return null; }
+            if (!v || v.length > 150 || (v in seen)) { continue; }
             seen[v] = true;
             out.push(v);
             if (out.length > 15000) { return null; }
         }
         return out;
     }
+    // Has the column texts, every one over 150 characters? None is listed then.
+    function onlyLongValues(rows, name) {
+        for (var i = 0, n = 0; i < rows.length; i++) {
+            var v = builderCellValue(T.getCell(rows[i], name));
+            if (v && v.length <= 150) { return false; }
+            if (v) { n++; }
+        }
+        return n > 0;
+    }
     // The same for a nested sub-table column, as the report page lists one
     // (main.js _computeColumnAutocompleteValues, nested branch): the column's
     // values in every sub-table of every row, @@HTML unwrapped and tags
-    // stripped; null when there are none, or past 150 characters or 15000.
+    // stripped, without those over 150 characters; null when there are none, or
+    // past 15000.
     function rowNestedValues(rows, name) {
         var cu = String(name).toUpperCase(), seen = Object.create(null), out = [];
         for (var i = 0; i < rows.length; i++) {
@@ -2037,8 +2061,7 @@
                     var v = (t[j] && t[j][key] != null) ? String(t[j][key]) : '';
                     if (v.substring(0, 6) === '@@HTML') { v = v.substring(6).replace(/<[^>]*>/g, ''); }
                     v = v.trim();
-                    if (!v) { continue; }
-                    if (v.length > 150) { return null; }
+                    if (!v || v.length > 150) { continue; }
                     if (!(v in seen)) {
                         seen[v] = true;
                         out.push(v);
@@ -2089,7 +2112,7 @@
                 if (!tc) { waiting++; continue; }
                 var sk = [];
                 for (var j = 0; j < dash.fragments.length; j++) {
-                    var c = fragCol(dash.fragments[j]);
+                    var c = fragColName(fragCol(dash.fragments[j]), tc.upper);
                     if (c && !(c in tc.upper) && sk.indexOf(c) === -1) { sk.push(c); }
                 }
                 if (sk.length) { why = 'its report has no ' + sk.join(', ') + (sk.length > 1 ? ' columns' : ' column'); }
@@ -6438,6 +6461,26 @@
         }
         return parseInt(DASH.refreshSeconds, 10) || 0;
     }
+    // (2026-12-24, rowsave) Somebody is typing in the report a tile frames (a note, a row in Add rows): that focus is the
+    // frame's own, and a reload would take what they typed with it. Only what can be lost counts, not a tick box or a list used
+    // last, and only for ten minutes after the last change: a tile somebody left like that would never refresh again. Rows for a
+    // save script hold it as long as they are not submitted: the browser asks before it leaves them, and this page would stand still
+    // until somebody answers.
+    function typingInFrame($tile) {
+        try {
+            var fr = $tile.find('iframe.dash-embed')[0], doc = fr && fr.contentDocument, a = doc && doc.activeElement, text = '', was = $tile.data('typed');
+            var rows = doc && doc.getElementById('pnbPasteOverlay'), rs = fr && fr.contentWindow.PenumbraRowSave;
+            if (rs && rs.asks()) { $tile.removeData('typed'); return true; }
+            if (rows) { text = 'Add rows ' + $(rows).find('input, textarea, select').map(function () { return this.type === 'checkbox' ? this.checked : this.value; }).get().join('\n'); }
+            else if (a && document.activeElement === fr) {
+                if (a.isContentEditable) { text = a.textContent; }
+                else if (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(?:button|submit|reset|image|checkbox|radio|range|color|file)$/.test(a.type))) { text = a.value; }
+            }
+            if (!text || (was && was.text === text && Date.now() - was.at > 600000)) { $tile.removeData('typed'); return false; }
+            if (!was || was.text !== text) { $tile.data('typed', { text: text, at: Date.now() }); }
+            return true;
+        } catch (e) { return false; }   // another site's page
+    }
     function refreshTile($tile, tile) {
         _tileLastRefresh[tile.id] = Date.now();
         if (tile.type === 'note' || tile.type === 'controls') { return; }   // static text / chips over other tiles - nothing to refetch
@@ -6498,7 +6541,7 @@
                 if (readable && $tile.is(':hover')) { continue; }
                 // Keyboard reader: a focused control inside the tile (or the tile
                 // itself) would be destroyed by the re-render. Same rule, any tile.
-                if ($tile.is(':focus') || $tile.find(':focus').length) { continue; }
+                if ($tile.is(':focus') || $tile.find(':focus').length || typingInFrame($tile)) { continue; }
                 refreshTile($tile, t);
             }
         }, 5000);

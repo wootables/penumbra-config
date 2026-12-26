@@ -252,7 +252,7 @@
     rec('K-miss-chip', !!cb && cb.checked && !!lab && lab.classList.contains('is-missing') && /not in this data/.test(lab.textContent),
         cb ? ('checked ' + cb.checked + ', class ' + lab.className + ', text "' + lab.textContent + '"') : 'no GONE chip');
     var lock = $('#journalRowCfgLock').text();
-    rec('K-miss-lock', lockShown() && /every key column in step 1 is in the data/.test(lock), 'lock shown ' + lockShown() + ' "' + lock + '"');
+    rec('K-miss-lock', lockShown() && /every column of the row key is in the data/.test(lock), 'lock shown ' + lockShown() + ' "' + lock + '"');
     window.Penumbra.journalBulkAction('mark', {});
     await sleep(150);
     var tt = toast();
@@ -1017,12 +1017,12 @@
   S.dupkey = async function () {
     var s = sbSeg();
     rec('P-dup-hidden', !toggleTh(), 'toggle column ' + !!toggleTh());
-    rec('G-dup-notice', s.shown && s.warn && s.text === 'Reviewed hidden: 18 rows share a key' && /cannot tell them apart/.test(s.el.title || ''),
+    rec('G-dup-notice', s.shown && s.warn && s.text === 'Reviewed, Notes hidden: 18 rows share a key' && /cannot tell them apart/.test(s.el.title || ''),
         'segment ' + s.shown + ', warn ' + s.warn + ', text "' + s.text + '", title "' + (s.el ? s.el.title : '') + '"');
   };
   S.missnotice = async function () {
     var s = sbSeg();
-    rec('G-miss-notice', s.shown && s.warn && s.text === 'Reviewed hidden: no GONE column in these results',
+    rec('G-miss-notice', s.shown && s.warn && s.text === 'Reviewed, Notes hidden: no GONE column in these results',
         'segment ' + s.shown + ', warn ' + s.warn + ', text "' + s.text + '"');
   };
   function popShown() { var p = document.getElementById('pnbToggleHistPop'); return !!p && p.style.display !== 'none'; }
@@ -1132,7 +1132,7 @@
     var b0 = bands(), v0 = byKey(b0);
     rec('G-band-sum', b0.length === 3 && b0.every(function (b) { return b.label === 'Sum of Reviewed: '; })
         && v0['Amendment/Renewal'] === '2' && v0['Exempt'] === '1' && v0['Expedited'] === '1', JSON.stringify(b0));
-    rec('G-band-rank', order(b0) === 'Amendment/Renewal|Exempt|Expedited', 'the bands in order: ' + order(b0));
+    rec('G-band-rank', order(b0) === 'Exempt|Expedited|Amendment/Renewal', 'the bands in order: ' + order(b0));
     // A tick: its band's number follows; no band moves.
     var bx = findBox(gc, keyOf(19));
     if (bx) { bx.scrollIntoView({ block: 'center' }); clickEl(bx); }
@@ -1695,7 +1695,7 @@
   // ======================= ROUND N (2026-10-08): key changes (item 11) ==============================
   //   N-dirty-box   the key changed on screen, not saved: every box, the header's box and the notes buttons
   //                 wait for the save and say so
-  //   N-dirty-note  step 1 says the save moves the marks and notes with their rows
+  //   N-dirty-note  the row key's note says the save moves the marks and notes with their rows
   //   N-dirty-bulk  a snippet button's mark|... refuses
   //   N-dirty-back  the saved key ticked again: the boxes and their marks are back
   //   N-save-plan   a save that changed the key asks the server to file under the old key (from_cols)...
@@ -1734,7 +1734,7 @@
         'key ' + keyChips() + ' | boxes ' + bd.disabled + '/' + bd.all + ' disabled, title "' + (b1 ? b1.title : '-') + '" | header box disabled ' + (all && all.disabled)
         + ' | notes ' + nd + '/' + nbs.length + ' disabled');
     var note = ($('#journalKeyUniqueNote').text() || '').replace(/\s+/g, ' ');
-    rec('N-dirty-note', /When you save, the ones on rows in this data move to this key with their rows/.test(note) && /2 marked rows and 2 row notes/.test(note),
+    rec('N-dirty-note', /hidden until you save\. Then the ones on rows in this data move to this key; the rest stay filed under the old one, and come back/.test(note) && /2 marked rows and 2 row notes/.test(note),
         'note "' + note.slice(0, 400) + '"');
     var p0 = window.__J.posts.length;
     window.Penumbra.journalBulkAction('mark', ['Reviewed']);
@@ -1784,7 +1784,7 @@
     var parts2 = Array.prototype.map.call(document.querySelectorAll('#journalKeyUniqueNote .journal-rowcfg-parked'), function (d) { return d.textContent.replace(/\s+/g, ' ').trim(); });
     rec('N-parked-move', rp.length === 2 && JSON.stringify(rp[0].from_cols) === '["TITLE"]' && JSON.stringify(pairs) === JSON.stringify([['Alpha study 9', K9], ['Delta study 3', K3]].sort())
         && !!b9 && b9.classList.contains('is-on') && !!b3 && b3.classList.contains('is-on') && (window._penumbraToggleState.toggle1[K3] || {}).by === 'pat'
-        && noteCountOf(tb(), K9) === '1' && /Moved to this key: 1 mark and 1 note\. 1 mark stays filed under TITLE: step 1 of the journal setup lists it\./.test(toast())
+        && noteCountOf(tb(), K9) === '1' && /Moved to this key: 1 mark and 1 note\. 1 mark stays filed under TITLE: Row key in View Options lists it\./.test(toast())
         && parts2.length === 2 && /^1 mark is filed under the key TITLE/.test(parts2[0]),
         'pairs ' + JSON.stringify(pairs) + ' | row 9 ' + !!(b9 && b9.classList.contains('is-on')) + ', row 3 by ' + ((window._penumbraToggleState.toggle1 || {})[K3] || {}).by
         + ' | notes on row 9 ' + noteCountOf(tb(), K9) + ' | toast "' + toast().trim().slice(0, 200) + '" | then ' + JSON.stringify(parts2));
@@ -2291,7 +2291,7 @@
     if (post) clickEl(post);
     await sleep(800);
     var st = cardStatus();
-    rec('S-card-result', /1 of the mentioned person is not on the access list/.test(st), 'card status "' + st + '"');
+    rec('S-card-result', /1 of the mentioned people is not on the access list/.test(st), 'card status "' + st + '"');
   };
   S.sreply = async function () {
     await openPanelS();

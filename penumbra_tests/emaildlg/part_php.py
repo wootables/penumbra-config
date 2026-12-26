@@ -52,6 +52,7 @@ def run(app, m, share=None, guard=None):
     s = once(s, 'if (mail($oneRecipient, ', 'if (zz_mail($oneRecipient, ')
     if re.search(r'(?<![\w$>])mail\(\$', s):
         raise ValueError('share.php: a mail() call this suite does not know')
+    texts = {}   # folder: a share.php of its own
     claims = set()
     quotas = set()   # (2026-12-20, suitefix) secaudit2's hourly claims: a folder in %TEMP% per copy of share.php
     n = [0]
@@ -62,7 +63,7 @@ def run(app, m, share=None, guard=None):
         if not os.path.isdir(d):
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, 'share.php'), 'w', encoding='utf-8', newline='') as f:
-                f.write(s)
+                f.write(texts.get(folder, s))
             shutil.copy(os.path.join(app, 'share_limits.php'), d)
             # (2026-12-20, suitefix) secaudit2 (c71c619): share.php requires share_guard.php beside it (the HTML rebuild,
             # the attachment types, the hourly claim, inside / outside). A build from before it has none, and its share.php
@@ -348,8 +349,10 @@ def run(app, m, share=None, guard=None):
            good and sorted(a.get('refused') or []) == sorted(PREP_REFUSED), a.get('refused'))
         ok('the pre-pass: ...and sets text apart in a quarter of them or more', good and a.get('changed', 0) * 4 >= a.get('hand', 0) + a.get('random', 0), a.get('changed'))
 
-    # ---- old claims go
+    # ---- old claims go: about one request in 20 looks, and here each one does (2026-12-25: of 80 requests none looked in one
+    # run out of 60, and the check was red)
     def f_sweep():
+        texts['sweep'] = once(s, 'if (mt_rand(1, 20) === 1) share_claims_sweep($shareClaimDir);', 'share_claims_sweep($shareClaimDir);')
         a = request('sweep', post=post(sid='tok-swp00001.aaaa'))
         folder = os.path.dirname(a['claim'])
         old, young = os.path.join(folder, 'old.json'), os.path.join(folder, 'young.json')
@@ -357,11 +360,9 @@ def run(app, m, share=None, guard=None):
             with open(p, 'w') as f:
                 f.write('{}')
             os.utime(p, (time.time() - age, time.time() - age))
-        for i in range(80):   # about one request in 20 looks
-            request('sweep', post=post(sid='tok-swp%05d.aaaa' % (i + 2)))
-            if not os.path.exists(old):
-                break
-        ok('claims more than two days old go, younger ones stay', not os.path.exists(old) and os.path.exists(young), i)
+        b = request('sweep', post=post(sid='tok-swp00002.aaaa'))
+        note(a, b)
+        ok('claims more than two days old go, younger ones stay', b['code'] == 200 and not os.path.exists(old) and os.path.exists(young), [b['code'], os.path.exists(old), os.path.exists(young)])
 
     try:
         flows = [f_once, f_state, f_race, f_refused, f_from, f_quota, f_inside, f_without, f_split, f_wire, f_stray, f_prep, f_sweep]

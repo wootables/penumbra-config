@@ -43,6 +43,7 @@ $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 $live = '\\oitras\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 $work = Join-Path $env:TEMP ('pnb_promptreopen_' + $PID)
 New-Item -ItemType Directory -Force -Path $work | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $work $PID      # what is left of its browsers goes with this script (_lib\README.md)
 
 $mainPath = Join-Path $App 'js\main.js'
 if (-not (Test-Path -LiteralPath $mainPath)) {

@@ -148,8 +148,13 @@ $MUTANTS = array(
         array('L-golden', 'B-legacy2003.xls')),
     // B-case survives this one BY DESIGN: the parity compare uppercases keys, which
     // folds the duplicated spellings back together. K-golden is the one that sees it.
-    'case' => array(array(array('$u = strtoupper((string)$h);', '$u = (string)$h;')),
-        array('K-golden')),
+    // (2026-12-25) Since impfix6 the names come in upper case already, so this fold alone changes nothing: both go.
+    'case' => array(array(array('$u = strtoupper((string)$h);', '$u = (string)$h;'),
+                          array("return function_exists('mb_strtoupper') ? mb_strtoupper(\$h, 'UTF-8') : strtoupper(\$h);", 'return $h;')),
+        array('O-upper', 'K-golden')),
+    // (2026-12-25) a header keeps the letter case it has in the file
+    'namecase' => array(array(array("return function_exists('mb_strtoupper') ? mb_strtoupper(\$h, 'UTF-8') : strtoupper(\$h);", 'return $h;')),
+        array('O-upper', 'K-golden')),
 );
 
 // What the BASELINE gets wrong (frozen from the first control run against the
@@ -164,7 +169,7 @@ $MUTANTS = array(
 // build): B-legacy2003.xls passes there because both old readers took only the
 // first worksheet of an XML 2003 file, East, and agree on it.
 $CONTROL_RED = array('T-rows', 'T-keys', 'T-tabs', 'T-golden', 'S-golden', 'C-golden', 'H-golden',
-                     'L-golden', 'K-golden', 'X-xls', 'X-twin',
+                     'L-golden', 'K-golden', 'O-upper', 'X-xls', 'X-twin',
                      'B-three_tabs.xlsx', 'B-single.xlsx', 'B-collide.xlsx', 'B-hiddenfirst.xlsx', 'B-case.xlsx');
 
 function apply_mutant($src, $edits, $name) {
@@ -255,8 +260,9 @@ function run_suite($candSrc, $baseSrc, $mainJs, $browser) {
     $rec('S-golden', $S === $SG, $j($S));
 
     // ---- onetab: the old reader's one correct shape, byte for byte - but for the header names, which are UPPER CASE
-    // since impfix4 (2026-12-03: a folder file's headers are named as the browser names an upload's, "Mixed Case" ->
-    // "MIXED CASE"); the old reader's names are upper-cased before the compare
+    // since impfix6 (2026-12-04: a folder file's headers are named as the browser names an upload's, "Mixed Case" ->
+    // "MIXED CASE"). The names' case is O-upper's; for the others both sides are upper-cased, so that they hold on the
+    // build before too (2026-12-25: only the old side was, and the control had three reds nobody meant)
     $upKeys = function ($rows) {
         if (!is_array($rows)) return $rows;
         $out = array();
@@ -268,11 +274,12 @@ function run_suite($candSrc, $baseSrc, $mainJs, $browser) {
     $OG = array(array('ID' => '1', 'NAME' => 'One', 'AMOUNT' => '10', 'MIXED CASE' => 'a'),
                 array('ID' => '2', 'NAME' => 'Two', 'AMOUNT' => '', 'MIXED CASE' => 'b'),
                 array('ID' => '3', 'NAME' => '', 'AMOUNT' => '30', 'MIXED CASE' => ''));
-    $rec('O-same', $O !== false && $j($O) === $j($upKeys($OO)), 'new ' . $j($O) . ' | old ' . $j($OO));
-    $rec('O-golden', $O === $OG, $j($O));
+    $rec('O-same', $O !== false && $j($upKeys($O)) === $j($upKeys($OO)), 'new ' . $j($O) . ' | old ' . $j($OO));
+    $rec('O-golden', $upKeys($O) === $OG, $j($O));
+    $rec('O-upper', in_array('MIXED CASE', (array)$keysOf($O), true) && !in_array('Mixed Case', (array)$keysOf($O), true), 'names: ' . $j($keysOf($O)));
     $O2 = $parse('onetab2003.xls');
     $O2O = $parseOld('onetab2003.xls');
-    $rec('O2-same', $O2 !== false && $j($O2) === $j($upKeys($O2O)), 'new ' . $j($O2) . ' | old ' . $j($O2O));
+    $rec('O2-same', $O2 !== false && $j($upKeys($O2)) === $j($upKeys($O2O)), 'new ' . $j($O2) . ' | old ' . $j($O2O));
 
     // ---- collide.xlsx: tab A has its own WORKSHEET column -> ours is WORKSHEET_2
     $C = $parse('collide.xlsx');

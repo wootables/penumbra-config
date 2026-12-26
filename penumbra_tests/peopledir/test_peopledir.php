@@ -368,7 +368,8 @@ if ($missing) {
                                                           // php_test_search_condition's value helpers since 2026-09-24 (accounting
                                                           // negatives, strict browser dates) - lifted when present.
                                                           array_values(array_filter(array('_search_parse_num', '_search_parse_date', '_search_date_floor', '_sr_rr_year', '_sr_rr_date',   // the last two: promptfix4 Z3 2026-11-20 (RR read)
-                                                              '_search_js_trim', 'penumbra_fold', '_search_ukey', '_search_regex_utf8'),   // (2026-11-27, tagfix E) the tester calls these now
+                                                              '_search_js_trim', 'penumbra_fold', '_search_ukey', '_search_regex_utf8',   // (2026-11-27, tagfix E) the tester calls these now
+                                                              '_search_journal_kinds', '_search_journal_cols', '_search_letters', '_search_same_letters'),   // (2026-12-23, ntsweep) ...and these
                                                               function ($fn) use ($src) { return strpos($src['penumbra_search.php'], 'function ' . $fn . '(') !== false; }))));
     $tmpf = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pnb_peopledir_lift_' . getmypid() . '.php';
     file_put_contents($tmpf, "<?php\n" . $lifted);

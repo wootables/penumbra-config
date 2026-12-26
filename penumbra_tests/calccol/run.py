@@ -61,7 +61,7 @@ ENGINE = ['add', 'r2Money', 'r2Tenths', 'r2ZeroIsFalse', 'r2Big', 'r2Thirds', 'r
           'errEndsSoon', 'errStrayChar', 'errQuote', 'refs', 'urlFull', 'urlNoFmt', 'urlSpaceName', 'urlNoFormula', 'urlBadName', 'urlPipeInText',
           'urlRoundTrip', 'applyCopies', 'applyValue', 'applyBlank', 'applyChain', 'applyAtEnd', 'applySkipsClash', 'applySkipsBad', 'applyNotices',
           'applySummable', 'applyEmpty', 'stripCount', 'stripState', 'stripVisible', 'stripOrder', 'stripSort', 'urlActive', 'dialogOpens',
-          'previewRows', 'storeSaved', 'dialogClosed', 'panelListed', 'dialogRefusesClash', 'dialogRefusesMissing', 'escCloses', 'keepSaves',
+          'previewRows', 'storeSaved', 'dialogClosed', 'panelListed', 'dialogRefusesClash', 'dialogRefusesJournal', 'dialogRefusesMissing', 'escCloses', 'keepSaves',
           'removeDrops', 'noEval', 'urlWinsOverSaved',
           'catNames', 'catBlank', 'catNumber', 'catDate', 'catCompare', 'dIso', 'dUs', 'dOracle', 'dLong', 'dTime', 'dLeap', 'dBadDay',
           'dText', 'dMinus', 'dPlus', 'dPlusFirst', 'dMinusN', 'dCompare', 'dNumNotDate', 'dToday', 'dSince', 'dTodayCurrencyFmt',

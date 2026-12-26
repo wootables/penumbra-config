@@ -35,7 +35,8 @@
 #       groups       10 failed   summary + distinct + nested-summary, and Object.prototype
 #                                gains rowCount
 #       shared        3 failed   the nested-summary case only
-#       distinct      2 failed   the 2 count_distinct counts (it under-counts, never throws)
+#       distinct      2 failed   the 2 count_distinct counts (it under-counts, never throws); since 2026-12-23 in
+#                                penumbraSummaryAccumulator, which the counter shares with the bands
 #       groupset      2 failed   the 2 matching-group counts (__proto__ is lost)
 #       allgroupset   1 failed   the no-DOM group denominator
 #       seen          4 failed   the 4 @@JSON counts (all three per-row dedup maps)
@@ -106,7 +107,7 @@ switch ($Mutant) {
   ''            { }
   'groups'      { $src = Mutate $src 'var groups = Object.create(null);      // key -> { values: [], rowCount: 0 }' 'var groups = {};      // key -> { values: [], rowCount: 0 }' 'groups' }
   'shared'      { $src = Mutate $src 'var sharedVals = Object.create(null);' 'var sharedVals = {};' 'shared' }
-  'distinct'    { $src = Mutate $src 'distinct = Object.create(null), count = 0;' 'distinct = {}, count = 0;' 'distinct' }
+  'distinct'    { $src = Mutate $src "if (type === 'count_unique' || type === 'formula') st.uniq = Object.create(null);" "if (type === 'count_unique' || type === 'formula') st.uniq = {};" 'distinct' }
   'groupset'    { $src = Mutate $src 'var groupSet = Object.create(null);' 'var groupSet = {};' 'groupset' }
   'allgroupset' { $src = Mutate $src 'var allGroupSet = Object.create(null);' 'var allGroupSet = {};' 'allgroupset' }
   'seen'        {
@@ -237,7 +238,9 @@ $patched = $src.Substring(0, $src.IndexOf($anchor)) + $inject + $src.Substring($
 Write-Host "[2/3] running harness in headless Edge ..."
 # Fresh profile per run: a reused --user-data-dir has served a CACHED copy of
 # main_patched.js and made a run "pass" against code already changed.
-$udd = Join-Path $here ('edgeprofile_' + [Guid]::NewGuid().ToString('N').Substring(0,8))
+$udd = Join-Path $env:TEMP ('pnb_groupmode_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $dom = Join-Path $here 'dom.txt'
 if (Test-Path $dom) { Remove-Item $dom -Force }
 $url = 'file:///' + $here.Replace([char]92, [char]47) + '/harness.html'
@@ -265,7 +268,9 @@ $parsed = $txt.Substring(13) | ConvertFrom-Json
 # Its own Edge run because it must NOT load main.js: it asserts what the CSS
 # does on a hand-built DOM, so a JS change can never mask a CSS regression.
 Write-Host "      + stylesheet pass (sticky offsets) ..."
-$udd2 = Join-Path $here ('edgeprofile_' + [Guid]::NewGuid().ToString('N').Substring(0,8))
+$udd2 = Join-Path $env:TEMP ('pnb_groupmode_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $udd2 | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd2 $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $dom2 = Join-Path $here 'dom_sticky.txt'
 if (Test-Path $dom2) { Remove-Item $dom2 -Force }
 $url2 = 'file:///' + $here.Replace([char]92, [char]47) + '/sticky.html'

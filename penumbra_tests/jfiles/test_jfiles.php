@@ -465,6 +465,8 @@ $FNS = array('journalFilesReady', 'journalLobRead', 'journalFileVerify', 'journa
     'journalBigDrop', 'journalBigDropAll', 'journalBigList', 'journalBigTake',
     // (fsweep) one rule for a file's type; notes held before their files; a thread's privacy
     'journalAttachTextExts', 'journalBytesAreText', 'journalOleHasStream', 'journalAttachRefusal', 'journalNotesHold', 'journalNoteThreadPrivate',
+    // (jfkinds) emails, HEIC photos, TIFF scans
+    'journalAttachNewKind', 'journalMailHead',
     'journalFilesRulesHold', 'journalCopyKeySig', 'journalRestoreRowKey', 'journalKeptVersions', 'journalThreadKeptHide', 'journalAuditWhole', 'journalKeepSay', 'journalKeepOverSel', 'journalKeepOverSet', 'journalKeepNext', 'journalDocTypeRenames', 'journalFilesSeen', 'journalDocTypesAs', 'journalDocTypesApply', 'journalAttachOfficeOther');
 $lifted = array();
 foreach ($FNS as $fn) {
@@ -3917,7 +3919,7 @@ A('KP-x-due', files_keep_due('2026-12-18', '2026-12-19', null) === true && files
     && files_keep_due($FV, '2026-12-19', null) === false && files_keep_due('bad', '2026-12-19', null) === false && files_keep_due(null, '2026-12-19', null) === false);
 list($xs, $xh) = files_expiry_mail(array('TITLE' => 'Journal test', 'SHORT_ID' => 'jj'), array(array('name' => 'old<1>.pdf', 'type' => 'Cert', 'group' => 'HR', 'exp' => '2026-12-18', 'mark' => 'k')),
     '2026-12-19', 'https://x.test/', 'Kim');
-A('KP-x-mail-keep', $xs === 'A journal file\'s keep period is over: Journal test (Penumbra)' && strpos($xh, 'Keep period over') !== false && strpos($xh, 'Kept until') !== false
+A('KP-x-mail-keep', $xs === 'A journal file\'s keep period is over: Journal test (Penumbra)' && strpos($xh, 'Keep period ended') !== false && strpos($xh, 'Kept until') !== false
     && strpos($xh, 'Dec 18, 2026 (1 day ago)') !== false && strpos($xh, 'old&lt;1&gt;.pdf') !== false && strpos($xh, 'HR / Cert') !== false
     && strpos($xh, 'Hi Kim, a file in the journal of') !== false && strpos($xh, 'reached the end of its keep period. Nothing is deleted') !== false
     && strpos($xh, 'A file whose keep period is over is told of once.') !== false && strpos($xh, 'told of twice') === false && strpos($xh, '>Files<') === false, $xs . ' | ' . substr(strip_tags($xh), 0, 400));
@@ -3927,7 +3929,7 @@ list($xs, $xh) = files_expiry_mail(array('TITLE' => 'Journal test', 'SHORT_ID' =
 A('KP-x-mail-both', $xs === 'A journal file expires soon; 2 journal files\' keep periods are over: Journal test (Penumbra)'
     && strpos($xh, 'expires within 30 days. And 2 files reached the end of their keep period. Nothing is deleted') !== false
     && strpos($xh, 'told of twice') !== false && strpos($xh, 'A file whose keep period is over is told of once.') !== false
-    && strpos($xh, 'Keep period over') > strpos($xh, 'a.pdf') && strpos($xh, 'k1.pdf') < strpos($xh, 'k2.pdf'), $xs . ' | ' . substr(strip_tags($xh), 0, 400));
+    && strpos($xh, 'Keep period ended') > strpos($xh, 'a.pdf') && strpos($xh, 'k1.pdf') < strpos($xh, 'k2.pdf'), $xs . ' | ' . substr(strip_tags($xh), 0, 400));
 list($xs, $xh) = files_expiry_mail(array('TITLE' => 'Journal test', 'SHORT_ID' => 'jj'), array(array('name' => 'a.pdf', 'type' => '', 'group' => '', 'exp' => '2027-01-10', 'mark' => 'm30')),
     '2026-12-19', 'https://x.test/', '');
 A('KP-x-mail-none', $xs === 'A journal file expires soon: Journal test (Penumbra)' && stripos($xh, 'keep period') === false && strpos($xh, 'Kept until') === false, $xs);
@@ -6009,6 +6011,75 @@ foreach (array(array('<html><script>x</script></html>', 'page.xml', 'text/html')
     $t = sd_take($c[0], $c[1], $c[2]); if ($t[0] !== '' || strpos((string)$t[1], 'That file type is not allowed. Accepted: ') !== 0) $bad[] = $c[1] . ' ' . json_encode($t);
 }
 A('FS-take-text-not', !$bad, implode(' | ', $bad));
+
+// ---- SD1b (2026-12-25, jfkinds) emails, HEIC photos and TIFF scans: what is one, under which name it is kept, what only looks it. The
+// sniffer's words here are the ones the server's own said of such files (a mail that starts with To: is a web page to it, one with a Word object in it a .doc)
+$jkMail = "From: a@b.c\r\nSubject: consent\r\n\r\nsee below\r\n"; $jkMsg = sd_ole('__properties_version1.0'); $jkTif = "II*\0\x08\0\0\0" . str_repeat("\0", 60); $jkOut = 'application/vnd.ms-outlook'; $jkRfc = 'message/rfc822';
+$jkBox = function ($main, $more = '', $n = null) { $b = 'ftyp' . $main . "\0\0\0\0" . $more; return pack('N', $n === null ? strlen($b) + 4 : $n) . $b . "\0\0\0\x08mdat"; };
+$jkSay = array('msg' => 'an Outlook email', 'eml' => 'an email', 'heic' => 'an HEIC photo', 'heif' => 'an HEIF photo', 'tif' => 'a TIFF picture', 'tiff' => 'a TIFF picture');
+$jkAll = function (array $rows) use ($jkSay) {   // each: the bytes, the name, what the sniffer says, the type ('' refused), the name kept
+    $bad = array();
+    foreach ($rows as $c) {
+        $t = sd_take($c[0], $c[1], $c[2]); $x = strtolower(pathinfo($c[1], PATHINFO_EXTENSION)); $n0 = jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL'); $n1 = jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES');
+        $r = sd_sniffed($c[2], function () use ($c) { return jf_run('add', 'kim', jf_upload($c[0], $c[1])); }); $n = sd_last();
+        if ($t[0] !== $c[3]) $bad[] = $c[1] . ' as ' . $c[2] . ': ' . json_encode($t);
+        elseif ($c[3] === '') {
+            $w = isset($jkSay[$x]) ? 'This .' . $x . ' is not ' . $jkSay[$x] . ' inside: it is damaged, or another kind of file under that name.' : 'That file type is not allowed. Accepted: ' . (defined('JOURNAL_ATTACH_KINDS') ? JOURNAL_ATTACH_KINDS : '?') . '.';
+            if ($t[1] !== $w || $r['code'] !== 400 || ($r['j']['message'] ?? '') !== $w || jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') !== $n0 || jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES') !== $n1) $bad[] = $c[1] . ' not refused so: ' . json_encode($t[1]) . jf_brief($r);
+        } elseif (($r['j']['status'] ?? '') !== 'success' || $n['ATTACH_NAME'] !== $c[4] || $n['ATTACH_MIME'] !== $c[3]) $bad[] = $c[1] . ' kept as ' . json_encode($n) . jf_brief($r);
+    }
+    return $bad;
+};
+$bad = $jkAll(array(array($jkTif, 'Scan.tif', 'image/tiff', 'image/tiff', 'Scan.tif'), array($jkTif, 'Scan.TIFF', 'image/tiff', 'image/tiff', 'Scan.TIFF'), array($jkTif, 'scan', 'image/tiff', 'image/tiff', 'scan.tif'), array($jkTif, 'Consent v1.2', 'image/tiff', 'image/tiff', 'Consent v1.2.tif'),
+    array($jkTif, 'photo.jpg', 'image/tiff', 'image/tiff', 'photo.tif'), array($jkTif, 'photo.heic', 'image/tiff', 'image/tiff', 'photo.tif'), array($jkTif, 'photo.nef', 'image/tiff', ''), array($jkTif, 'photo.DNG', 'image/tiff', ''), array($jkTif, 'photo.cr2', 'image/tiff', ''), array($jkTif, 'notes.txt', 'image/tiff', ''),
+    array('no picture', 'Scan.tif', 'text/plain', 'text/plain', 'Scan.txt'), array("\0\x01\x02", 'Scan.tif', 'application/octet-stream', ''), array("\0\x01\x02", 'Scan.tiff', 'application/octet-stream', '')));
+A('JK-take-tiff', !$bad, implode(' | ', array_slice($bad, 0, 5)));
+$bad = $jkAll(array(array($jkBox('heic', 'mif1heic'), 'IMG_1.HEIC', 'image/heic', 'image/heic', 'IMG_1.HEIC'), array($jkBox('mif1', 'mif1heic'), 'IMG_2.heic', 'image/heif', 'image/heif', 'IMG_2.heic'), array($jkBox('heic', 'mif1'), 'IMG_3.heif', 'image/heic', 'image/heic', 'IMG_3.heif'),
+    array($jkBox('heic', 'mif1'), 'photo.jpg', 'image/heic', 'image/heic', 'photo.heic'), array($jkBox('mif1', 'heic'), 'photo', 'image/heif', 'image/heif', 'photo.heif'), array($jkBox('heix', 'mif1heix'), 'IMG_4.heic', 'application/octet-stream', 'image/heic', 'IMG_4.heic'),
+    array($jkBox('hevc', 'msf1hevc'), 'Live.heic', 'image/heic-sequence', 'image/heic', 'Live.heic'), array($jkBox('msf1', 'hevc'), 'Live.heif', 'image/heif-sequence', 'image/heif', 'Live.heif'), array($jkBox('avci', 'mif1avci'), 'old.heif', 'image/heif', 'image/heif', 'old.heif'),
+    array($jkBox('avif', 'avifmif1miaf'), 'pic.avif', 'image/avif', ''), array($jkBox('mif1', 'avifmiaf'), 'pic.avif', 'image/heif', ''), array($jkBox('mif1', 'avifmiaf'), 'pic.heic', 'image/heif', ''), array($jkBox('msf1', 'avis'), 'pic.heif', 'image/heif-sequence', ''),
+    array($jkBox('mp42', 'isommp42'), 'clip.heic', 'video/mp4', ''), array($jkBox('qt  '), 'clip.heif', 'video/quicktime', ''), array($jkBox('mp42', 'isom', 20) . 'heicheic', 'clip.heic', 'video/mp4', ''),   // brands past the end of the box are none
+    array("\xFF\xD8\xFF\xE0", 'IMG_5.heic', 'image/jpeg', 'image/jpeg', 'IMG_5.jpg'), array("\0\0\0", 'IMG_6.heic', 'application/octet-stream', '')));
+A('JK-take-heic', !$bad, implode(' | ', array_slice($bad, 0, 5)));
+$bad = $jkAll(array(array($jkMsg, 'Fit test.msg', $jkOut, $jkOut, 'Fit test.msg'), array($jkMsg, 'Fit test.MSG', 'application/cdfv2', $jkOut, 'Fit test.MSG'), array($jkMsg, 'With a table.msg', 'application/msword', $jkOut, 'With a table.msg'), array($jkMsg, 'With a sheet.msg', 'application/vnd.ms-excel', $jkOut, 'With a sheet.msg'),
+    array($jkMsg, 'FW Results', $jkOut, $jkOut, 'FW Results.msg'), array($jkMsg, 'mail.dat', $jkOut, $jkOut, 'mail.msg'), array(sd_ole('__properties_version1.0', 1048576 - 9), 'Far.msg', $jkOut, $jkOut, 'Far.msg'),
+    array('!BDN' . str_repeat("\x01", 600), 'folder.pst', $jkOut, ''), array('!BDN' . str_repeat("\x01", 600), 'folder.msg', $jkOut, ''), array(sd_ole('Contents'), 'template.oft2', $jkOut, ''), array(sd_ole('Contents'), 'odd.msg', $jkOut, ''), array(sd_ole('Contents'), 'odd.msg', 'application/cdfv2', ''),
+    array('__properties_version1.0', 'words.msg', 'application/octet-stream', ''), array(sd_ole('WordDocument'), 'Letter.msg', 'application/msword', 'application/msword', 'Letter.doc'), array('just words', 'words.msg', 'text/plain', 'text/plain', 'words.txt')));
+A('JK-take-msg', !$bad, implode(' | ', array_slice($bad, 0, 5)));
+$rows = array(); foreach (array("Date: Mon, 22 Dec 2025 10:15:00 -0500\r\nFrom: a@b.c\r\nTo: x@y.z\r\n\r\nhi" => 'text/plain', "To: x@y.z\r\nSubject: s\r\n\r\n<p>hi" => 'text/html', "Message-ID: <1@b>\r\nDate: x\r\n\r\n" => 'text/html', "X-MS-Exchange: 1\r\nX-Other: 2\r\nReceived: from a\r\n\tby b\r\nReturn-Path: <a@b.c>\r\n\r\n" => 'text/html',
+    "DKIM-Signature: v=1; a=rsa;\r\n b=abc=\r\nFrom: a@b.c\r\nTo: d\r\n" => 'text/html', "MIME-Version: 1.0\nFrom: a@b.c\n\nx" => 'text/plain', "\xEF\xBB\xBFFrom: a@b.c\nTo: d\n\nx" => 'text/plain', "From a@b.c Mon Dec 22 10:15:00 2025\nFrom: a@b.c\nTo: d\n\nx" => 'application/mbox', ">From a@b.c Mon\nFrom: a@b.c\nTo: d\n\nx" => 'text/plain',
+    "from: a@b.c\rto: d\r\rx" => 'application/octet-stream', "FROM : a@b.c\nTO: d\n\nx" => 'text/plain', "X-A: \xE9\nFrom: a@b.c\nTo: d\n\n\x01\x02" => 'application/octet-stream', $jkMail => $jkRfc, "Subject: only this\n\nx" => $jkRfc) as $b => $sn) $rows[] = array($b, 'RE Fit test.eml', $sn, $jkRfc, 'RE Fit test.eml');
+$rows[] = array($jkMail, 'RE Fit test', $jkRfc, $jkRfc, 'RE Fit test.eml'); $rows[] = array($jkMail, 'RE Fit test.msg', $jkRfc, $jkRfc, 'RE Fit test.eml'); $rows[] = array($jkMail, 'Version 1.2', $jkRfc, $jkRfc, 'Version 1.2.eml');
+foreach (array('txt', 'log', 'md', 'csv') as $x) $rows[] = array($jkMail, 'saved.' . $x, $jkRfc, 'text/plain', 'saved.' . $x);   // saved as text: it stays that
+$bad = $jkAll($rows); A('JK-take-eml', !$bad, implode(' | ', array_slice($bad, 0, 5)));
+$long = ''; for ($i = 0; $i < 420; $i++) $long .= "X-$i: a\n";
+$rows = array(array($jkMail, 'page.mht', $jkRfc, ''), array($jkMail, 'page.mhtml', $jkRfc, ''), array($jkMail, 'box.mbox', $jkRfc, ''), array($jkMail, 'scan.pdf', $jkRfc, ''), array("Subject: groceries\nmilk\n", 'list', $jkRfc, ''), array("Subject: groceries\nmilk\n", 'list.msg', $jkRfc, ''),
+    array("Subject: one header\n\nx", 'a.eml', 'text/html', ''), array("Foo: 1\nBar: 2\nFrom: x\n\n", 'a.eml', 'text/html', ''), array("From: a\nno header\nTo: d\n\n", 'a.eml', 'text/html', ''), array(" From: a\nTo: d\n\n", 'a.eml', 'text/html', ''), array(" x\nFrom: a\nTo: d\n\n", 'a.eml', 'text/html', ''), array("\nFrom: a\nTo: d\n\n", 'a.eml', 'text/html', ''), array("<html>From: a\nTo: d", 'a.eml', 'text/html', ''),
+    array($long . "From: a\nTo: d\n\n", 'a.eml', 'text/html', ''), array("From: a\n\nTo: d\n", 'a.eml', 'text/html', ''), array("\x01\x02", 'a.eml', 'application/octet-stream', ''), array('just words', 'note.eml', 'text/plain', 'text/plain', 'note.txt'));
+$bad = $jkAll($rows); A('JK-take-eml-not', !$bad, implode(' | ', array_slice($bad, 0, 5)));
+// each way a file comes in: a new version, sent in pieces; and each goes out as a download, also when it is asked for as a picture
+$bad = array();
+foreach (array(array($jkMsg, 'Fit test.msg', $jkOut), array($jkMail, 'RE Fit test.eml', $jkRfc), array($jkTif, 'Scan.tif', 'image/tiff'), array($jkBox('heic', 'mif1'), 'IMG_1.heic', 'image/heic')) as $c) {
+    list($vn, $vf) = jf_stored(array('CREATED_BY' => 'kim'), $SMALL);
+    $r = sd_sniffed($c[2], function () use ($c, $vn) { return jv_version('kim', $vn, $c[0], $c[1]); }); $n = jf_row('PENUMBRA_JOURNAL', $vn);
+    if ($r['code'] !== 200 || $n['ATTACH_NAME'] !== $c[1] || $n['ATTACH_MIME'] !== $c[2]) $bad[] = 'version ' . $c[1] . ' ' . jf_brief($r);
+    $big = $c[0] . str_repeat("\x03", $sdP);
+    $r = sd_sniffed($c[2], function () use ($big, $c) { list($t, $x) = bg_send($big, 'kim', $c[1]); return bg_add($t); }); $n = sd_last();
+    if (($r['j']['status'] ?? '') !== 'success' || $n['ATTACH_NAME'] !== $c[1] || $n['ATTACH_MIME'] !== $c[2]) $bad[] = 'in pieces ' . $c[1] . ' ' . jf_brief($r);
+    foreach (array(array(), array('inline' => '1')) as $g) {
+        $r = jf_run('attachment', 'kim', array('get' => array('note_id' => (string)$vn) + $g, 'method' => 'GET'));
+        if ($r['code'] !== 200 || $r['out'] !== $c[0] || jz_hdr($r, 'Content-Type') !== 'application/octet-stream' || strpos((string)jz_hdr($r, 'Content-Disposition'), 'attachment; filename="' . $c[1] . '"') !== 0 || jz_hdr($r, 'X-Content-Type-Options') !== 'nosniff') $bad[] = 'out ' . $c[1] . json_encode($g) . ' ' . $r['code'] . ' ' . $r['hdr'];
+    }
+}
+A('JK-in-and-out', !$bad, implode(' | ', array_slice($bad, 0, 4)));
+// the page's lists are the server's: main.js's for the file box (HEIC beside it: Apple's browsers are not told), and the one index.php starts with
+$jkJs = is_file($app . '/js/main.js') ? (string)file_get_contents($app . '/js/main.js') : ''; $jkIx = is_file($app . '/index.php') ? (string)file_get_contents($app . '/index.php') : '';
+$box = preg_match("/var JOURNAL_ATTACH_ACCEPT = '([^']+)';/", $jkJs, $m) ? $m[1] : ''; $heic = preg_match("/var JOURNAL_ATTACH_HEIC = '([^']+)';/", $jkJs, $m) ? $m[1] : '';
+$want = array_merge(array_values(journalAllowedAttachMime()), array('jpeg', 'tiff', 'log')); $got = array(); foreach (explode(',', $box . ',' . $heic) as $x) if ($x !== '' && $x[0] === '.') $got[] = substr($x, 1);
+$want = array_values(array_unique($want)); sort($want); sort($got); $bad = array();
+if ($jkJs !== '' && ($got !== $want || $heic !== '.heic,.heif')) $bad[] = 'main.js: ' . implode(',', array_merge(array_diff($got, $want), array_diff($want, $got))) . ' ' . $heic;
+if ($jkIx !== '' && (!preg_match_all('/class="journal-attach-input[^>]*? accept="([^"]*)"/', $jkIx, $m) || array_unique($m[1]) !== array($box))) $bad[] = 'index.php: ' . json_encode($m[1]);
+A('JK-lists-agree', !$bad, implode(' | ', $bad));
 
 // ---- SD2 its name
 $bad = array();

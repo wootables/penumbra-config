@@ -311,6 +311,8 @@ class FakeDb {
     // 'grantprofiles' - every pre-existing undelete scenario runs as that owner.
     // A scenario overrides with a 'lineage' key (null = no delete history at all).
     public static $lineage = null;
+    // (2026-12-23, ntsweep) what the toggles, pick lists, dates, text and lookup columns hold: column key . ':' . STATE => rows
+    public static $marks = array();
     public static function defaultLineage() {
         return array('sid' => 'grantprofiles     ', 'id' => 5150, 'before' => json_encode(array(
             'report' => array('query' => 'SELECT 1', 'theme' => 'light'), 'report_id' => 4242,
@@ -322,7 +324,7 @@ class FakeDb {
     public static function reset($rows) {
         self::$rows = $rows; self::$effects = array();
         self::$nextId = 9001; self::$httpCode = 200; self::$logged = array();
-        self::$lineage = self::defaultLineage();
+        self::$lineage = self::defaultLineage(); self::$marks = array();
     }
     public static function fx($op, $data) { self::$effects[] = array('op' => $op, 'data' => $data); }
     /**
@@ -427,6 +429,9 @@ class FakeStmt {
             $sid = isset($this->binds[':sid']) ? trim((string)$this->binds[':sid']) : '';
             $ln = FakeDb::$lineage;
             return ($ln && trim((string)$ln['sid']) === $sid) ? $ln['id'] : false;
+        }
+        if (isset($this->binds[':tk']) && preg_match('/FROM PENUMBRA_JOURNAL_TOGGLE WHERE .* STATE = (\d) .*SUBSTR\(ROW_KEY, 1, 1\)/', $this->sql, $m)) {   // (ntsweep) one column's, live
+            $k = $this->binds[':tk'] . ':' . $m[1]; return isset(FakeDb::$marks[$k]) ? FakeDb::$marks[$k] : 0;
         }
         if (strpos($this->sql, 'COUNT(*)') !== false) { return $this->target() ? 1 : 0; }
         $r = $this->target();
@@ -1158,6 +1163,83 @@ $SCENARIOS['TL5 an admin rollback with a lookup of its own is not judged'] = arr
     }
 );
 
+// ---------------------------------------------------------------------------
+// TRACK (2026-12-23, ntsweep). A version without toggles, pick lists, dates, text or lookup columns the report has now takes
+// them off it for every viewer: asked first, naming each that holds marks or values, and how many.
+// ---------------------------------------------------------------------------
+function trk_state($cols, $query = 'SELECT 1', $on = true) {   // key => array(type, label)
+    $vo = array('journalEnabled' => $on, 'journalRowNotes' => true, 'journalKeyColumns' => array('ID'), 'journalToggles' => array(), 'journalFields' => array());
+    foreach ($cols as $k => $c) { if ($c[0] === 'toggle') { $vo['journalToggles'][] = array('key' => $k, 'label' => $c[1]); } else { $vo['journalFields'][] = array('key' => $k, 'type' => $c[0], 'label' => $c[1]); } }
+    return array('query' => $query, 'theme' => 'light', 'viewOptions' => $vo);
+}
+$TRK_NOW = json_encode(trk_state(array('done' => array('toggle', 'Checked'), 'nextstep' => array('text', 'Next step')), 'SELECT 2'));
+$TRK_OLD = trk_state(array('done' => array('toggle', 'Checked')));
+$TRK_SAYS = 'That version does not have the text column "Next step" (200 values): restoring it takes that column off the report for everyone. '
+    . 'Its values are kept, and restoring the newer version brings them back; adding a column of the same name does not.';
+$TRK = array('user' => $OWNER, 'admin' => false, 'grants' => $NOGRANTS, 'marks' => array('done:1' => 3, 'nextstep:2' => 200));
+
+$SCENARIOS['TRK a version without a column that holds values asks first'] = $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))), 'in' => payload('UPDATE', array('state_data' => $TRK_OLD)),
+    'check' => function ($resp) use ($TRK_SAYS) {
+        eq($resp['status'], 'confirm', 'trk whole version: asks');
+        eq(isset($resp['warnings']) ? $resp['warnings'] : null, array($TRK_SAYS), 'trk whole version: names the column, its values, and the way back');
+        eq(fx_writes(), 0, 'trk whole version: nothing written until then');
+    }
+);
+$SCENARIOS['TRK confirmed, it is restored'] = $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))), 'in' => payload('UPDATE', array('state_data' => $TRK_OLD, 'confirmed' => true)),
+    'check' => function ($resp) {
+        eq($resp['status'], 'success', 'trk confirmed: restored');
+        eq(fx_count('UPDATE'), 1, 'trk confirmed: written');
+    }
+);
+$SCENARIOS['TRK the view options alone ask the same'] = $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))), 'in' => payload('UPDATE', array('state_data' => $TRK_OLD, 'restore_fields' => array('viewOptions'))),
+    'check' => function ($resp) use ($TRK_SAYS) {
+        eq($resp['status'], 'confirm', 'trk view options alone: asks');
+        eq(isset($resp['warnings']) ? $resp['warnings'] : null, array($TRK_SAYS), 'trk view options alone: the same words');
+        eq(fx_writes(), 0, 'trk view options alone: nothing written until then');
+    }
+);
+$SCENARIOS['TRK another field alone does not ask'] = $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))), 'in' => payload('UPDATE', array('state_data' => $TRK_OLD, 'restore_fields' => array('query'))),
+    'check' => function ($resp) {
+        eq($resp['status'], 'success', 'trk the SQL alone: the columns stay, nothing to ask');
+        $u = fx_first('UPDATE'); $s = $u ? state_of($u['set']['STATE_DATA']) : array();
+        eq(isset($s['viewOptions']['journalFields'][0]['key']) ? $s['viewOptions']['journalFields'][0]['key'] : null, 'nextstep', 'trk the SQL alone: the column is still there');
+    }
+);
+$SCENARIOS['TRK toggles count too, each with its own'] = $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))), 'in' => payload('UPDATE', array('state_data' => trk_state(array()))),
+    'check' => function ($resp) {
+        eq($resp['status'], 'confirm', 'trk toggle and text: asks');
+        ok(isset($resp['warnings'][0]) && strpos($resp['warnings'][0], 'That version does not have the toggle "Checked" (3 marks) and the text column "Next step" (200 values): ') === 0, 'trk toggle and text: both are named');
+    }
+);
+$SCENARIOS['TRK a column that holds nothing is not worth a question'] = array('marks' => array('done:1' => 3)) + $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))), 'in' => payload('UPDATE', array('state_data' => $TRK_OLD)),
+    'check' => function ($resp) { eq($resp['status'], 'success', 'trk an empty column: restored without a question'); }
+);
+$SCENARIOS['TRK the same columns under other names are not gone'] = $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))),
+    'in' => payload('UPDATE', array('state_data' => trk_state(array('done' => array('toggle', 'Seen'), 'nextstep' => array('text', 'What next'))))),
+    'check' => function ($resp) { eq($resp['status'], 'success', 'trk renamed columns: restored without a question'); }
+);
+$SCENARIOS['TRK a version with the journal off hides the notes too'] = $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))), 'in' => payload('UPDATE', array('state_data' => trk_state(array(), 'SELECT 1', false))),
+    'check' => function ($resp) {
+        eq($resp['status'], 'confirm', 'trk journal off: asks');
+        ok(isset($resp['warnings'][0]) && strpos($resp['warnings'][0], 'That version has the Report Journal off: restoring it takes the toggle "Checked" (3 marks) and the text column "Next step" (200 values) off the report for everyone. ') === 0, 'trk journal off: its columns are named');
+        eq(isset($resp['warnings'][1]) ? $resp['warnings'][1] : null, 'That version has the Report Journal off, and it is on now: restoring it switches the journal off, which hides this report\'s 1 journal note from its viewers '
+            . '(while it is off, only administrators and this report\'s editors can reach it). It is kept, and shows again when the journal is switched back on.', 'trk journal off: and the notes, how many and who still reaches them');
+        eq(fx_writes(), 0, 'trk journal off: nothing written until then');
+    }
+);
+$SCENARIOS['TRK the SQL alone of a version with the journal off does not ask'] = $TRK + array(
+    'rows' => array(live_report(array('STATE_DATA' => $TRK_NOW))), 'in' => payload('UPDATE', array('state_data' => trk_state(array(), 'SELECT 1', false), 'restore_fields' => array('query'))),
+    'check' => function ($resp) { eq($resp['status'], 'success', 'trk journal off, the SQL alone: the journal stays on, nothing to ask'); }
+);
+
 $SCENARIOS['SEC an admin restore is not scope-checked'] = array(
     'rows' => array(), 'lineage' => null,
     'in' => payload('DELETE', array('state_data' => array('query' => 'SELECT * FROM PS_PERSONAL_DATA'))),
@@ -1176,6 +1258,7 @@ echo "\nScenarios\n";
 foreach ($SCENARIOS as $NAME => $SC) {
     FakeDb::reset($SC['rows']);
     if (array_key_exists('lineage', $SC)) { FakeDb::$lineage = $SC['lineage']; }
+    if (isset($SC['marks'])) { FakeDb::$marks = $SC['marks']; }   // (ntsweep)
     $GLOBALS['TEST_INPUT'] = $SC['in'];
     $isAdmin        = $SC['admin'];
     $currentUserKey = $SC['user'];

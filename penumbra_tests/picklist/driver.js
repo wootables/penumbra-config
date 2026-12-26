@@ -12,9 +12,12 @@
   var R = { scn: SCN, asserts: [] };
   var SENT = '__JOURNAL_FIELD__status', TSENT = '__JOURNAL_TOGGLE__toggle1';
   function rec(id, ok, detail) { R.asserts.push({ id: id, ok: !!ok, detail: String(detail == null ? '' : detail) }); }
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  // (2026-12-25) A wait goes in steps of 20 ms. Each step comes after what the page had to do by then, so on a busy PC, where the
+  // page needs longer, a wait is longer too. One timer of 300 ms fired after 300 ms, answered and drawn or not: TU-undo,
+  // XF-signin-save, KF-again and TB-conflict were red now and then.
+  async function sleep(ms) { for (var n = Math.ceil(ms / 20) || 1; n > 0; n--) await new Promise(function (r) { setTimeout(r, Math.min(ms, 20)); }); }
   function hides() { return window.__JR_HIDES || 0; }
-  async function until(fn, ms) { var t = Date.now(); while (!fn() && Date.now() - t < ms) await sleep(20); return fn(); }
+  async function until(fn, ms) { for (var n = Math.ceil(ms / 20); n > 0 && !fn(); n--) await sleep(20); return fn(); }
   function clickEl(el) { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1 })); }
   function keyEl(el, key, extra) {
     var o = { key: key, bubbles: true, cancelable: true };
@@ -64,12 +67,31 @@
   }
   function lastPost() { var p = window.__J.fieldPosts || []; return p.length ? p[p.length - 1] : null; }
   function toastText() { var t = document.getElementById('action_overlay'); return t ? t.textContent : ''; }
+  // (2026-12-25) The page holds what the server has: the journal's state was asked for and every answer is in (0; undefined:
+  // not asked for yet), and each of the report's columns has its values. The 15 s are only for a build that never gets there
+  // (a mutant).
+  function valuesIn() {
+    if (window.__jPending !== 0) return false;
+    var F = window.Penumbra && window.Penumbra.fields, all = window.__J.fields || {};
+    if (!F || !F.valueOf) return true;   // the build before pick lists
+    return (window.__STORED.viewOptions.journalFields || []).every(function (f) {
+      var m = all[f.key] || {};
+      return Object.keys(m).every(function (rk) { return F.valueOf(f.key, rk) === m[rk].v; });
+    });
+  }
   async function boot() {
     await until(function () { return window.__queryDone >= 1 && hides() >= 1; }, 60000);
     await sleep(300);
-    await until(function () { return !window.__jPending; }, 15000);
+    await until(valuesIn, 15000);
     await sleep(700);
+    // (2026-12-23, ntsweep) the values in too: on a busy machine a scenario began before they were (a save is refused then)
+    var PF = window.Penumbra && window.Penumbra.fields;
+    if (PF && PF.loaded && PF._internals && PF._internals.defs().length && PF.ready() !== false) {
+      await until(function () { return PF.loaded(); }, 4000);
+      if (!PF.loaded()) { window.Penumbra.loadJournalToggles(); await until(function () { return PF.loaded(); }, 8000); }
+    }
   }
+  function onRow(rk) { return ' for row ' + String(rk).split('\u241F').join(' \u00B7 '); }   // (ntsweep) a message names its row by the key
   async function search(q) {
     $('#tableSearch').val(q);
     if (JR.runTableSearch) JR.runTableSearch();
@@ -1179,7 +1201,7 @@
     await until(function () { return posts() > n5; }, 3000); await sleep(300);
     var cf = lastPost(), any = [].slice.call(document.querySelectorAll('#action_overlay .pnb-field-anyway[data-run^="pnbFieldAnyway"]')).pop() || null;   // (sweepfix FU4) the conflict's own button, whatever it reads: an earlier save's Undo toast may show too
     rec('TB-conflict', !!cf && cf.prev === MARK && cf.value === 'Send the draft' && xServer(K10) === 'Waiting on the dean' && xText(xCell(K10)) === 'Waiting on the dean'
-        && !!any && any.textContent === 'Use mine anyway' && toastText().indexOf('Next step on this row was changed to ' + LQ + 'Waiting on the dean' + RQ + ' by pat') >= 0,
+        && !!any && any.textContent === 'Use mine anyway' && toastText().indexOf('Next step' + onRow(K10) + ' was changed to ' + LQ + 'Waiting on the dean' + RQ + ' by pat') >= 0,
         toastText().slice(0, 300));
     if (any) clickEl(any);
     await until(function () { return posts() > n5 + 1; }, 3000); await sleep(300);
@@ -1315,8 +1337,8 @@
     var lst = document.getElementById('journalFieldList'), addD = document.getElementById('journalAddDateBtn'), addT = document.getElementById('journalAddTextBtn');
     var tdf = lst ? lst.querySelector('.journal-field-def.is-text[data-key="nextstep"]') : null, kept = lst ? lst.querySelector('.journal-field-def.is-kept[data-kept-key="owner"]') : null;
     rec('TS-render', !!tdf && tdf.querySelector('.journal-field-def-type').textContent === 'Text' && tdf.querySelector('.journal-field-def-label').value === 'Next step'
-        && /up to 500 characters/.test(tdf.textContent) && !tdf.querySelector('.journal-field-opt') && !!kept && /multi column this page cannot edit/.test(kept.textContent)
-        && !!addT && addT.previousElementSibling === addD && !addT.disabled && addT.textContent === '+ Add text',
+        && /up to 500 characters/.test(tdf.querySelector('.journal-field-def-type').title) && !tdf.querySelector('.journal-field-opt') && !!kept && /multi column this page cannot edit/.test(kept.textContent)
+        && !!addT && addT.previousElementSibling === addD && !addT.disabled && addT.textContent === 'Text',   // (2026-12-24, jopts) one of what + Add column offers
         (lst ? lst.textContent.replace(/\s+/g, ' ').slice(0, 300) : 'no list') + ' | button ' + (addT ? addT.outerHTML : 'none'));
     if (!addT) return;
     clickEl(addT);
@@ -1546,7 +1568,7 @@
     if (xIn()) xKey('Enter');
     await until(function () { return posts() > n0; }, 3000); await sleep(300);
     var p = lastPost(); c1 = lCell(K[1]);
-    rec('LC-pick', reached === JOHN && twin === 'More than one match reads that: pick one from the list.' && took.open && !took.list && took.says === 'From the list (ID 009999).' && took.sent === 0,
+    rec('LC-pick', reached === JOHN && twin === 'More than one match reads that: pick one from the list, or Save keeps the name with no ID.' && took.open && !took.list && took.says === 'From the list (ID 009999).' && took.sent === 0,
         JSON.stringify([reached, twin, took]));
     rec('LC-save', !!p && p.toggle_key === 'reviewer' && p.row_key === K[1] && p.value === '009999' + US + JOHN && p.prev === null && lServer(K[1]) === '009999' + US + JOHN
         && !xBox() && document.activeElement === c1 && xText(c1) === JOHN && /: Smith, John \(ID 009999\), set by harness/.test(c1.getAttribute('aria-label') || '')
@@ -1641,7 +1663,8 @@
     await lCloseBox();
     rec('LB-refused', e404.open && e404.bad && e404.says === 'This lookup column is not available on this report now. Reload the page.'
         && e403.open && e403.bad && e403.says === 'Access Denied: this table is not in your report or grant scope.', JSON.stringify([e404, e403]));
-    // the sign-in run out: no answer, a page of HTML, "Access Denied." (a 403, or in a good answer) - the sign-in dialog, over a page with no box
+    // the sign-in run out: no answer, a page of HTML, "Access Denied." (a 403, or in a good answer) - the sign-in dialog is asked for,
+    // and the box keeps its text ((2026-12-23, ntsweep) it closed; the dialog opening hides it, see ntsweep's text_cards / text_kept)
     var signins = 0, origSE = JH.sessionExpired;
     JH.sessionExpired = function () { signins++; };
     var gone = [];
@@ -1654,7 +1677,7 @@
     }
     JH.sessionExpired = origSE;
     window.__LOOKUP_MODE = '';
-    rec('LB-signin', signins === 4 && gone.length === 4 && gone.every(Boolean), JSON.stringify([signins, gone]));
+    rec('LB-signin', signins === 4 && gone.length === 4 && !gone.some(Boolean), JSON.stringify([signins, gone]));
     // a search overtaken by the next (the first aborted, its answer never shown); the box closed with one on its way
     window.__LOOKUP_MODE = 'slow';
     var ab0 = window.__J_LOOKUP_ABORTS || 0;
@@ -1704,7 +1727,7 @@
     await until(function () { return posts() > n5; }, 3000); await sleep(300);
     var cf = lastPost(), any = [].slice.call(document.querySelectorAll('#action_overlay .pnb-field-anyway[data-run^="pnbFieldAnyway"]')).pop() || null;   // (sweepfix FU4) the conflict's own button, whatever it reads: an earlier save's Undo toast may show too
     rec('LB-conflict', jo === 'From the list (ID 003333).' && !!cf && cf.prev === '009999' + US + JOHN && cf.value === '003333' + US + 'Jones, Ann' && lServer(K[7]) === '002222' + US + 'Doe, Pat'
-        && xText(lCell(K[7])) === 'Doe, Pat' && !!any && any.textContent === 'Use mine anyway' && toastText().indexOf('Reviewer on this row was changed to ' + LQ + 'Doe, Pat' + RQ + ' by pat') >= 0
+        && xText(lCell(K[7])) === 'Doe, Pat' && !!any && any.textContent === 'Use mine anyway' && toastText().indexOf('Reviewer' + onRow(K[7]) + ' was changed to ' + LQ + 'Doe, Pat' + RQ + ' by pat') >= 0
         && toastText().indexOf(US) < 0, jo + ' | ' + JSON.stringify(cf) + ' | ' + toastText().slice(0, 300));
     // the page's own helpers: the two parts, and an answer as the box's items
     var big = new Array(201).join('i'), v1 = I.lkValue ? [I.lkValue('001234', JANE), I.lkValue('', 'X'), I.lkValue('X', 'X'), I.lkValue(big + 'i', 'X'), I.lkValue(big, new Array(800).join('a')),
@@ -1812,7 +1835,7 @@
         && JSON.stringify(opts) === JSON.stringify([['PI Name: FACULTY.CONCAT(LNAME, \', \', FNAME)', false, true], ['Dept: DEPTS.DEPT_NAME (reads another prompt\'s answer)', true, false],
            ['Sponsor: SPONSORS.NAME', false, false], ['Custom' + ELL, false, false]])
         && rdef.querySelector('.journal-lookup-custom').hidden && !rdef.querySelector('.journal-lookup-strict-in').checked && rdef.textContent.indexOf('cannot use {name} here') >= 0
-        && !!addL && addL.previousElementSibling === addT && !addL.disabled && addL.textContent === '+ Add lookup',
+        && !!addL && addL.previousElementSibling === addT && !addL.disabled && addL.textContent === 'Lookup',
         JSON.stringify(opts) + ' | ' + (rdef ? rdef.textContent.replace(/\s+/g, ' ').slice(0, 200) : 'no row') + ' | ' + (addL ? addL.outerHTML : 'no button'));
     if (!addL) return;
     clickEl(addL);
@@ -1905,7 +1928,7 @@
     st3.checked = true; $(st3).trigger('change');
     await sleep(150);
     rec('LS-strict', def3().strict === true && /Only a value picked from the list can be saved in Reviewer 2 now/.test($('#journalFieldStatus').text())
-        && d3().textContent.indexOf('Only a value picked from the list can be saved.') >= 0, JSON.stringify(def3()) + ' | ' + $('#journalFieldStatus').text());
+        && /, only values from the list$/.test(d3().querySelector('.jrc-facts').textContent), JSON.stringify(def3()) + ' | ' + $('#journalFieldStatus').text() + ' | ' + d3().querySelector('.jrc-facts').textContent);
     // a rename keeps the source, strict, the prompt; the save writes every part (each type as it is)
     var in3 = d3().querySelector('.journal-field-def-label');
     in3.value = 'Approver'; $(in3).trigger('change');
@@ -2130,9 +2153,9 @@
     if (ub) clickEl(ub);
     await until(function () { return posts() > nU; }, 3000); await sleep(300);
     var pb = lastPost(), dn = toastWith('UNDONE');
-    rec('XF-undo', !!pu && pu.prev === MARK && pu.value === 'Sent the reply' && ut.indexOf('Saved ' + LQ + 'Sent the reply' + RQ + ' in Next step on this row. It was ' + LQ + MARK + RQ + '.') >= 0 && !!ub
+    rec('XF-undo', !!pu && pu.prev === MARK && pu.value === 'Sent the reply' && ut.indexOf('Saved ' + LQ + 'Sent the reply' + RQ + ' in Next step' + onRow(K10) + '. It was ' + LQ + MARK + RQ + '.') >= 0 && !!ub
         && posts() === nU + 1 && !!pb && pb.row_key === K10 && pb.value === MARK && pb.prev === 'Sent the reply' && xServer(K10) === MARK && xText(xCell(K10)) === MARK
-        && !!dn && dn.textContent.indexOf('UNDONE: Next step on this row is ' + LQ + MARK + RQ + ' again.') >= 0 && !dn.querySelector('.pnb-field-anyway'),
+        && !!dn && dn.textContent.indexOf('UNDONE: Next step' + onRow(K10) + ' is ' + LQ + MARK + RQ + ' again.') >= 0 && !dn.querySelector('.pnb-field-anyway'),
         JSON.stringify([pu, pb]) + ' | ' + ut.slice(-200) + ' | ' + (dn ? dn.textContent : 'no UNDONE toast'));
     xToastsX(); await sleep(50);
     var nC = posts();
@@ -2144,7 +2167,7 @@
     if (cb) clickEl(cb);
     await until(function () { return posts() > nC + 1; }, 3000); await sleep(300);
     var pcb = lastPost();
-    rec('XF-undo-clear', !!pc && pc.value === null && pc.prev === CALL && ct.indexOf('Cleared Next step on this row. It was ' + LQ + CALL + RQ + '.') >= 0 && !!cb
+    rec('XF-undo-clear', !!pc && pc.value === null && pc.prev === CALL && ct.indexOf('Cleared Next step' + onRow(K[3]) + '. It was ' + LQ + CALL + RQ + '.') >= 0 && !!cb
         && posts() === nC + 2 && !!pcb && pcb.value === CALL && pcb.prev === null && xServer(K[3]) === CALL, JSON.stringify([pc, pcb]) + ' | ' + ct.slice(-200));
     // ...not for a text the row held from before a rule (the server would not take it as a new one), nor for a first text
     xToastsX(); await sleep(50);
@@ -2162,7 +2185,7 @@
     window.__HIST_EVENTS = { nextstep: [
       { by: 'kim', at: '2026-12-18 09:00:00', from: null, to: LONG, from_label: null, to_label: null, bulk: false },
       { by: 'lee', at: '2026-12-19 09:00:00', from: LONG, to: 'Short one', from_label: null, to_label: null, bulk: false }] };
-    var hc = xCell(K[3]);   // scrolled to first: a focus that scrolls the page closes the card (and the one waiting to open)
+    var hc = xCell(E6);   // scrolled to first: a focus that scrolls the page closes the card (and the one waiting to open); (ntsweep) a row whose card was not open yet: an open card's history is asked for again after a reload
     if (hc) { hc.scrollIntoView({ block: 'center' }); await sleep(200); hc.focus(); }
     await until(function () { var p = document.getElementById('pnbFieldHistPop'); return !!p && p.style.display !== 'none' && p.textContent.indexOf('Short one') >= 0; }, 3000);
     var hp = document.getElementById('pnbFieldHistPop'), ht = hp ? hp.textContent : '';
@@ -2196,7 +2219,7 @@
               SL({ status: 0, statusText: 'abort', getResponseHeader: hdr(null) }, 'abort'),
               SL({ status: 500, getResponseHeader: hdr(null), responseText: '{"status":"error"}' }, 'error'),
               SL(null, 'error')];
-    rec('XF-signin', JSON.stringify(sl) === '[true,true,true,true,false,false,false,false]', JSON.stringify(sl));
+    rec('XF-signin', JSON.stringify(sl) === '[true,true,true,false,false,false,false,false]', JSON.stringify(sl));
     xToastsX(); await sleep(50);
     var ajax0 = jQuery.ajax;
     jQuery.ajax = function (a, b) {
@@ -2313,7 +2336,7 @@
     await until(function () { return posts() > nA; }, 3000); await sleep(300);
     var p8 = lastPost();
     window.__LOOKUP_MODE = '';
-    rec('KF-early', w8.open && w8.sent === 0 && w8.says === 'Searching\u2026' && !!p8 && p8.row_key === E2 && p8.value === '002222' + US + 'Doe, Pat' && p8.prev === null && !xBox(),
+    rec('KF-early', w8.open && w8.sent === 0 && w8.says === 'Saves when the matches arrive\u2026' && !!p8 && p8.row_key === E2 && p8.value === '002222' + US + 'Doe, Pat' && p8.prev === null && !xBox(),
         JSON.stringify([w8, p8]));
     // ...Enter while the search waits for the typing to stop: it goes now, the save after it
     var nB2 = posts(), qb0 = lAsks().length;
@@ -2361,7 +2384,7 @@
     var enc = { says: xSays(), bad: lBad(), asks: lAsks().length - qe0, open: !!xBox() };
     JH.encrypted = encOrig;
     await lCloseBox();
-    rec('KF-enc', enc.says === 'This report has a password, so its lookup columns cannot look anything up: the server cannot read the report.' && enc.bad && enc.asks === 0 && enc.open,
+    rec('KF-enc', enc.says === 'This report has a password, so its lookup columns cannot look anything up: the server cannot read the report. Save keeps it as typed, with no ID.' && enc.bad && enc.asks === 0 && enc.open,
         JSON.stringify(enc));
     // FU3: a lookup's save that failed: Edit it again opens the box on the pick, its ID kept
     xToastsX(); await sleep(50);

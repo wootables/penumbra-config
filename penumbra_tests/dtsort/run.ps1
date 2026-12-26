@@ -29,6 +29,7 @@ $here = if ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras\d$\Utilities\PHP_p
 $php  = '\\oitras\d$\Utilities\PHP_penumbra\php.exe'
 $work = Join-Path $env:TEMP ('pnb_dtsort_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force (Join-Path $work 'css') | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $work $PID      # what is left of its browsers goes with this script (_lib\README.md)
 try {
     Copy-Item (Join-Path $App 'css\main.css') (Join-Path $work 'css\main.css')
     Copy-Item (Join-Path $here 'test.html') (Join-Path $work 'test.html')

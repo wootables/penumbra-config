@@ -12,14 +12,14 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'manage_journal.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php')
 M = [
     # main.js: the month count, the type picker, the note box's row
     ('c-months-no-cap', MJ, "('0' + Math.min(+m[3], last)).slice(-2);", "('0' + (+m[3])).slice(-2);"),
     ('c-sync-typed-overwritten', MJ, "            else if (a !== '0' || (why === 'type' && mo)) {", "            else {"),
     ('c-sync-type-no-win', MJ, "            else if (a !== '0' || (why === 'type' && mo)) {", "            else if (a !== '0') {"),
-    ('c-sync-clears-typed', MJ, "                if (v || a === '1') ex.value = v;", "                ex.value = v;"),
-    ('c-sync-hint-date', MJ, "+ ((dd && dd.value) ? 'its date' : (added ? 'the day it was added' : 'today')) + '.' : '';", "+ (added ? 'the day it was added' : 'today') + '.' : '';"),
+    ('c-sync-clears-typed', MJ, "                if (v || a === '1') D.set(ex, v);", "                D.set(ex, v);"),
+    ('c-sync-hint-date', MJ, "+ (day ? 'its date' : (added ? 'the day it was added' : 'today')) + '.' : '';", "+ (added ? 'the day it was added' : 'today') + '.' : '';"),
     ('c-append-always', MJ, "            if (!opt && !dd && !ex) return;\n", "\n"),
     ('c-append-no-group', MJ, " fd.append('doc_group', opt.getAttribute('data-group') || '');", ""),
     ('c-row-without-types', MJ, "            if (!$sel || !$sel.length || !_jDocTypes.length) return;", "            if (!$sel || !$sel.length) return;"),
@@ -34,7 +34,7 @@ M = [
     ('c-can-anyone', PJ, "        if (isGlobalAdmin() || flSet().can_edit) return true;\n        return flSame(n.CREATED_BY)", "        return true;\n        return flSame(n.CREATED_BY)"),
     ('c-can-no-up1', PJ, "(flSame(m.up) || flSame(m.up1))", "flSame(m.up)"),
     ('c-nv-max', PJ, ": 1) < flVerMax() || _fl.nv[id])", ": 1) <= flVerMax() || _fl.nv[id])"),
-    ('c-verline-at', PJ, "(m.at ? ' on ' + esc(fmtDate(m.at)) : '')\n            + (vs.length ?", "''\n            + (vs.length ?"),
+    ('c-verline-at', PJ, "' added by ' + who + ', ' + fmtDate(at) + '\\nThe first '", "' added by ' + who + '\\nThe first '"),
     ('c-vers-href', PJ, "+ '&amp;vid=' + (+v.id || 0);", "+ '&amp;id=' + (+v.id || 0);"),
     ('c-vers-unescaped', PJ, "+ '<span class=\"journal-attach-name\">' + esc(v.name) + '</span>", "+ '<span class=\"journal-attach-name\">' + v.name + '</span>"),
     ('c-hay-no-type', PJ, ", whereText, flTypeText(flMeta(n))].join(' ')", ", whereText].join(' ')"),
@@ -65,7 +65,7 @@ M = [
     # history, Deleted files
     ('c-hist-version-unescaped', PJ, "+ (e.name ? ': ' + esc(e.name) : '')", "+ (e.name ? ': ' + e.name : '')"),
     ('c-hist-details-dropped', PJ, "                t = flDetChange(e.was, e.now);\n", "                t = '';\n"),
-    ('c-deleted-private-type', PJ, "        if (!it.private && it.doc_type) chip =", "        if (it.doc_type) chip ="),
+    ('c-deleted-private-type', PJ, "var badges = (!it.private && it.doc_type ?", "var badges = (it.doc_type ?"),
 ]
 def judge(d):
     r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'client_doc.py'), '--app', d], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1700)

@@ -83,7 +83,9 @@ $patched = $src.Substring(0, $src.IndexOf($anchor)) + $inject + $src.Substring($
 [IO.File]::WriteAllText("$here\main_patched.js", $patched, (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host "[4/4] JS harness in headless Edge ..."
-$udd = Join-Path $here 'edgeprofile'
+$udd = Join-Path $env:TEMP ('pnb_auditfixes_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $dom = Join-Path $here 'js.dom.txt'
 $url = 'file:///' + $here.Replace([char]92, [char]47) + '/harness_js.html'
 # -Wait hung here: the page finishes in seconds, but a lingering Edge child on this
@@ -110,6 +112,7 @@ Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" | Where-Object { $_.
   ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {} }
 Start-Sleep -Milliseconds 500
 $d = "$(& $readDom)"
+try { Remove-Item -LiteralPath $udd -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 $i = $d.IndexOf('<pre id="out">'); $j = if ($i -ge 0) { $d.IndexOf('</pre>', $i) } else { -1 }
 $txt = if ($j -gt $i) { [System.Net.WebUtility]::HtmlDecode($d.Substring($i + 14, $j - $i - 14)) } else { '(no <pre id="out"> in the dumped DOM)' }
 Write-Host $txt

@@ -70,7 +70,9 @@ $b64 = [Convert]::ToBase64String($u8.GetBytes($mod + "`n" + $main))
 
 $browser = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 if (-not (Test-Path $browser)) { $browser = 'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe' }
-$udd = Join-Path $env:TEMP ('mzprof_' + [guid]::NewGuid().ToString('N'))
+$udd = Join-Path $env:TEMP ('pnb_mapzoom_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $dom = Join-Path $Here 'map_zoom_test_dom.txt'
 if (Test-Path $dom) { [IO.File]::Delete($dom) }
 $url = 'file:///' + $Here.Replace([char]92, [char]47) + '/map_zoom_test.html'
@@ -80,6 +82,7 @@ $pr = Start-Process -FilePath $browser -PassThru -NoNewWindow -RedirectStandardO
 $pr.WaitForExit(240000) | Out-Null; if (-not $pr.HasExited) { $pr.Kill(); Start-Sleep -Seconds 2 }
 Get-CimInstance Win32_Process -Filter "Name = 'chrome.exe'" | Where-Object { $_.CommandLine -like "*$udd*" } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch {} }
 $fs = New-Object IO.FileStream($dom, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite); $sr = New-Object IO.StreamReader($fs); $d = $sr.ReadToEnd(); $sr.Close(); $fs.Close()
+try { Remove-Item -LiteralPath $udd -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 $i = $d.IndexOf('<pre id="out">'); if ($i -lt 0) { throw "no <pre id=out> in dump ($($d.Length) bytes)" }
 $j = $d.IndexOf('</pre>', $i)
 $txt = [System.Net.WebUtility]::HtmlDecode($d.Substring($i + 14, $j - $i - 14))

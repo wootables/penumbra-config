@@ -55,6 +55,11 @@ KEEP_HELP = [
     ('snapshotsHelpLightbox.php', "with a search box and click-to-sort"),
     ('userSettingsHelpLightbox.php', "leave the filter and search boxes"),
     ('pivot-tips-storage.php', "Use the search box below to filter long field lists"),
+    # (2026-12-25, jfkinds) the search box at the top of the journal's Files tab: it searches files, not the report's rows
+    ('journalHelpLightbox.php', "in the search box: it looks at file names"),
+    ('journalHelpLightbox.php', "search box also looks inside files"),
+    ('journalHelpLightbox.php', "The list beside the search box shows the files of one type"),
+    ('journalHelpLightbox.php', "The lists beside the search box show only those"),
 ]
 KEEP_JS = [
     ('js/main.js', "Report list: jump to its search box"),

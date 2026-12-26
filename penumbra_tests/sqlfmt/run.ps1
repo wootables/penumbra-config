@@ -20,8 +20,9 @@ param(
 )
 $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if (-not (Test-Path $edge)) { Write-Output "NO EDGE at $edge"; exit 2 }
-$work = Join-Path $env:TEMP ('penumbra_sqlfmt_' + [guid]::NewGuid().ToString('N'))
+$work = Join-Path $env:TEMP ('pnb_sqlfmt_' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $work | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $work $PID      # what is left of its browsers goes with this script (_lib\README.md)
 Copy-Item (Join-Path $app 'js\sql-formatter.min.js') $work
 Copy-Item (Join-Path $app 'js\penumbra_sqlfmt.js') $work
 Copy-Item (Join-Path $suite 'harness.html') $work
@@ -52,6 +53,6 @@ if ($txt -match 'RESULT pass=(\d+) fail=(\d+) control=(\w+)') {
     }
     exit 1
 }
-Write-Output 'NO RESULT - harness did not run (see dom.txt)'
-Write-Output $dom
+Write-Output 'NO RESULT - harness did not run; its page begins:'
+Write-Output $txt.Substring(0, [Math]::Min(600, $txt.Length))
 exit 2

@@ -115,6 +115,7 @@ function Apply-Mutant([string]$name) {
 function Stage($set, [string]$tag) {
   $run = Join-Path $env:TEMP ('pnb_snipmenu_' + $tag + '_' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
   New-Item -ItemType Directory -Force $run | Out-Null
+  if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID }      # what is left of its browsers goes with this script (_lib\README.md)
   foreach ($f in @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js','codemirror.min.js','sql.min.js',
                    'show-hint.js','foldcode.js','foldgutter.js','brace-fold.js','comment-fold.js','placeholder.js',
                    'purify.min.js','penumbra_template.js','penumbra_a11y.js','penumbra_userseg.js','penumbra_people.js')) {

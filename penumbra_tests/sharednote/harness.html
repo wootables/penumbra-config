@@ -206,6 +206,14 @@
     window.__J.counts[K7] = 1;
     window.__J.notes[K7] = [{ ID: '950', REPORT_ID: 7, SCOPE: 'row', ROW_KEY: K7, NOTE_TEXT: '', ATTACH_NAME: 'scan.pdf', CREATED_BY: 'kim', AUTHOR_NAME: '', CREATED_AT: '2026-10-02 08:00:00', PARENT_ID: null }];
     window.__FILEROW = K7;
+    if (S === 'thread') {
+      window.__J.notes[K7] = window.__J.notes[K7].concat([
+        { ID: '951', REPORT_ID: 7, SCOPE: 'row', ROW_KEY: K7, NOTE_TEXT: 'Signed.', CREATED_BY: 'pat', AUTHOR_NAME: 'Pat Doe', CREATED_AT: '2026-10-02 09:00:00', PARENT_ID: '950' },
+        { ID: '952', REPORT_ID: 7, SCOPE: 'row', ROW_KEY: K7, NOTE_TEXT: 'Filed.', CREATED_BY: 'lee', AUTHOR_NAME: 'Lee Roe', CREATED_AT: '2026-10-02 10:00:00', PARENT_ID: '950' },
+        { ID: '960', REPORT_ID: 7, SCOPE: 'row', ROW_KEY: K7, NOTE_TEXT: 'Shared text', CREATED_BY: 'pat', AUTHOR_NAME: 'Pat Doe', CREATED_AT: '2026-10-05 08:00:00', PARENT_ID: null },
+        { ID: '961', REPORT_ID: 7, SCOPE: 'row', ROW_KEY: K7, NOTE_TEXT: '', ATTACH_NAME: 'later.pdf', CREATED_BY: 'kim', AUTHOR_NAME: 'Kim Lo', CREATED_AT: '2026-10-05 09:00:00', PARENT_ID: '960' }]);
+      window.__J.counts[K7] = 5;
+    }
     window.__J.report = [
       { ID: '801', REPORT_ID: 7, SCOPE: 'report', ROW_KEY: null, NOTE_TEXT: 'Kickoff notes', CREATED_BY: 'pat', AUTHOR_NAME: 'Pat Doe', CREATED_AT: '2026-10-01 08:00:00', PARENT_ID: null },
       { ID: '802', REPORT_ID: 7, SCOPE: 'report', ROW_KEY: null, NOTE_TEXT: 'Budget review\nnext Monday', CREATED_BY: 'lee', AUTHOR_NAME: 'Lee Roe', CREATED_AT: '2026-10-03 09:00:00', PARENT_ID: null }
@@ -299,6 +307,10 @@
     }
     if (!action && opts.data) { try { body = JSON.parse(opts.data); action = body.action; } catch (e) { } }
     var J = window.__J;
+    J.act = action;
+    var mr = [], mn;
+    if (body && (action === 'add' || action === 'edit') && J.mr) { mr = J.mr; J.mr = null; }
+    if (body && (action === 'add' || action === 'edit') && J.mn) { mn = J.mn; J.mn = null; }
     if (action === 'toggles') return { status: 'success', installed: true, toggles: JSON.parse(JSON.stringify(J.toggles)) };
     if (action === 'row_notes') return { status: 'success', counts: JSON.parse(JSON.stringify(J.counts)), notes: JSON.parse(JSON.stringify(J.notes)) };
     if (action === 'check_access') return { status: 'success', results: {} };
@@ -321,6 +333,8 @@
       return { status: 'success', state: body.state ? 1 : 0, by: 'harness' };
     }
     if (action === 'row_notes_one') {
+      if (J.downOne) return { __status: 500, body: null };
+      if (J.badOne) return { status: 'error', message: 'The journal could not be checked against the report\'s key columns. Try again in a moment.' };   // (an error here is a 200)
       var rk1 = decodeURIComponent((/[?&]row_key=([^&]*)/.exec(url) || [])[1] || '');
       return { status: 'success', installed: true, kind: 'row', notes: JSON.parse(JSON.stringify(J.notes[rk1] || [])) };
     }
@@ -332,18 +346,22 @@
       if (J.sneak) { J.sneak(); J.sneak = null; }
       var hit = null, hk = null;
       Object.keys(J.notes).forEach(function (k) { J.notes[k].forEach(function (n) { if (String(n.ID) === String(body.note_id)) { hit = n; hk = k; } }); });
-      if (!hit) return { __status: 409, body: { status: 'error', conflict: true, message: 'Someone cleared this row\'s note since you opened it.', current: null } };
+      if (J.down) return { __status: 500, body: null };
+      if (!hit && J.race) return { __status: 409, body: { status: 'error', conflict: true, message: 'Someone cleared this row\'s note since you opened it.', current: null } };
+      if (!body.note_id) return { __status: 400, body: { status: 'error', message: 'note_id is required.' } };
+      if (!hit) return { __status: 404, body: { status: 'error', message: 'Note not found.' } };
       if (typeof body.base_text !== 'string') return { __status: 400, body: { status: 'error', message: 'base_text is required for a shared note.' } };
       if (body.base_text !== hit.NOTE_TEXT) return { __status: 409, body: { status: 'error', conflict: true, message: 'Someone changed this row\'s note since you opened it.', current: JSON.parse(JSON.stringify(hit)) } };
-      if (!String(body.note_text).trim()) { J.notes[hk] = J.notes[hk].filter(function (n) { return n !== hit && String(n.PARENT_ID) !== String(hit.ID); }); J.counts[hk] = J.notes[hk].length; if (!J.notes[hk].length) { delete J.notes[hk]; delete J.counts[hk]; } return { status: 'success', message: 'Note cleared.', cleared: true }; }
-      hit.NOTE_TEXT = body.note_text; hit.CREATED_BY = window.penumbra_vars.currentUserKey; hit.AUTHOR_NAME = 'Kim Lo'; hit.CREATED_AT = '2026-11-01 12:00:00';
+      if (!String(body.note_text).trim() && !hit.ATTACH_NAME && !J.notes[hk].some(function (n) { return String(n.PARENT_ID) === String(hit.ID); })) { J.notes[hk] = J.notes[hk].filter(function (n) { return n !== hit && String(n.PARENT_ID) !== String(hit.ID); }); J.counts[hk] = J.notes[hk].length; if (!J.notes[hk].length) { delete J.notes[hk]; delete J.counts[hk]; } return { status: 'success', message: 'Note cleared.', cleared: true }; }
+      hit.NOTE_TEXT = String(body.note_text).trim(); hit.CREATED_BY = window.penumbra_vars.currentUserKey; hit.AUTHOR_NAME = 'Kim Lo'; hit.CREATED_AT = '2026-11-01 12:00:00';
       J.notes[hk] = J.notes[hk].filter(function (n) { return n !== hit; }).concat([hit]);
-      return { status: 'success', message: 'Note updated.', mention_results: [] };
+      return { status: 'success', message: 'Note updated.', mention_results: mr, mail_notice: mn };
     }
     if (J.shared && action === 'add' && body && body.parent_id) {   // (sharedfiles) a file added to the row's note: a file-only reply
       J.posts.push(body);
       if (J.failFile && body.attachment && body.attachment.name === J.failFile) return { __status: 400, body: { status: 'error', message: 'The file is too large (max 5 MB).' } };
       var rk2 = null; Object.keys(J.notes).forEach(function (k) { J.notes[k].forEach(function (n) { if (String(n.ID) === String(body.parent_id)) rk2 = k; }); });
+      if (!rk2) return { __status: 404, body: { status: 'error', code: 'parent_gone', message: 'The note you are replying to was deleted, so your reply was not posted. Your text is kept: cancel the reply to post it as a new note.' } };
       var fr = { ID: String(6000 + J.posts.length), REPORT_ID: 7, SCOPE: 'row', ROW_KEY: rk2, NOTE_TEXT: '', ATTACH_NAME: body.attachment ? body.attachment.name : null, ATTACH_MIME: body.attachment ? body.attachment.type : null, ATTACH_SIZE: body.attachment ? body.attachment.size : null, CREATED_BY: window.penumbra_vars.currentUserKey, AUTHOR_NAME: 'Kim Lo', CREATED_AT: '2026-11-01 12:01:00', PARENT_ID: String(body.parent_id) };
       J.notes[rk2] = (J.notes[rk2] || []).concat([fr]); J.counts[rk2] = J.notes[rk2].length;
       return { status: 'success', message: 'Note saved.', scope: 'row', parent_id: String(body.parent_id), mention_results: [], reply_results: [], attachment: { note_id: fr.ID, name: fr.ATTACH_NAME } };
@@ -351,11 +369,12 @@
     if (J.shared && action === 'add' && body) {
       J.posts.push(body);
       var have = (J.notes[body.row_key] || []).filter(function (n) { return n.PARENT_ID == null; });
+      if (J.failFile && body.attachment && body.attachment.name === J.failFile) return { __status: 400, body: { status: 'error', message: 'The file is too large (max 5 MB).' } };
       if (have.length) return { __status: 409, body: { status: 'error', conflict: true, message: 'Someone wrote this row\'s note a moment ago.', current: JSON.parse(JSON.stringify(have[have.length - 1])) } };
-      var nn = { ID: String(5000 + J.posts.length), REPORT_ID: 7, SCOPE: 'row', ROW_KEY: body.row_key, NOTE_TEXT: body.note_text, CREATED_BY: window.penumbra_vars.currentUserKey, AUTHOR_NAME: 'Kim Lo', CREATED_AT: '2026-11-01 12:00:00', PARENT_ID: null,
+      var nn = { ID: String(5000 + J.posts.length), REPORT_ID: 7, SCOPE: 'row', ROW_KEY: body.row_key, NOTE_TEXT: String(body.note_text).trim(), CREATED_BY: window.penumbra_vars.currentUserKey, AUTHOR_NAME: 'Kim Lo', CREATED_AT: '2026-11-01 12:00:00', PARENT_ID: null,
                  ATTACH_NAME: body.attachment ? body.attachment.name : null };   // (sharedfiles) a first file is the note
       J.notes[body.row_key] = (J.notes[body.row_key] || []).concat([nn]); J.counts[body.row_key] = J.notes[body.row_key].length;
-      return { status: 'success', id: nn.ID, mention_results: [], attachment: body.attachment ? { note_id: nn.ID, name: nn.ATTACH_NAME } : undefined };
+      return { status: 'success', mention_results: mr, mail_notice: mn, attachment: body.attachment ? { note_id: nn.ID, name: nn.ATTACH_NAME } : undefined };
     }
     if (action === 'edit' && body) {
       J.posts.push(body);
@@ -366,11 +385,27 @@
     }
     if (action === 'delete' && body) {   // (sharedfiles) a file-only note taken away
       J.posts.push(body);
-      Object.keys(J.notes).forEach(function (k) { J.notes[k] = J.notes[k].filter(function (n) { return String(n.ID) !== String(body.note_id); }); J.counts[k] = J.notes[k].length; });
+      var kids = []; Object.keys(J.notes).forEach(function (k) { J.notes[k].forEach(function (n) { if (String(n.PARENT_ID) === String(body.note_id)) kids.push(String(n.ID)); }); });
+      if (Array.isArray(body.reply_ids)) {
+        var unseen = kids.filter(function (x) { return body.reply_ids.map(String).indexOf(x) < 0; }).length;
+        if (unseen) return { __status: 409, body: { status: 'error', code: 'new_replies', unseen: unseen, message: 'Someone replied to this note since you opened it, so nothing was deleted.' } };
+      }
+      Object.keys(J.notes).forEach(function (k) { J.notes[k] = J.notes[k].filter(function (n) { return String(n.ID) !== String(body.note_id) && kids.indexOf(String(n.ID)) < 0; }); J.counts[k] = J.notes[k].length; });
       return { status: 'success', message: 'Note deleted.', deleted: 1, replies: 0 };
     }
     if (body) J.posts.push(body);
     return { status: 'success' };
+  }
+  // (2026-12-23, ntsweep) J.copy = { id, notes, counts }: a second report. What names it is read and written there; an edit names no report: its
+  // note's id says whose it is.
+  function __jrAnswer(url, opts) {
+    var J = window.__J, C = J.copy, b = null, rid = (/[?&]report_id=([^&]*)/.exec(url) || [])[1];
+    if (opts.data instanceof FormData) rid = opts.data.get('report_id');
+    else if (opts.data) { try { b = JSON.parse(opts.data); rid = b.report_id; } catch (e) { } }
+    var there = !!C && (rid != null ? String(rid) === C.id : !!b && Object.keys(C.notes).some(function (k) { return C.notes[k].some(function (n) { return String(n.ID) === String(b.note_id); }); }));
+    if (!there) return __jrJournal(url, opts);
+    var n = J.notes, c = J.counts; J.notes = C.notes; J.counts = C.counts;
+    try { return __jrJournal(url, opts); } finally { C.notes = J.notes; C.counts = J.counts; J.notes = n; J.counts = c; }
   }
   jQuery.ajax = function (a, b) {
     var opts = (typeof a === 'string') ? jQuery.extend({ url: a }, b || {}) : (a || {});
@@ -402,17 +437,20 @@
     var jState = isJournal && /[?&]action=(toggles|row_notes)/.test(url);
     if (jState) window.__jPending = (window.__jPending || 0) + 1;
     var isPeople = /get_email_recipients\.php/.test(url);
-    var resp = isQuery ? window.__queryResponse : (isJournal ? __jrJournal(url, opts) : (isPeople ? [{ username: 'pat', name: 'Pat Doe' }, { username: 'paul', name: 'Paul Roe' }] : {}));
+    window.__J.act = null;
+    var resp = isQuery ? window.__queryResponse : (isJournal ? __jrAnswer(url, opts) : (isPeople ? [{ username: 'pat', name: 'Pat Doe' }, { username: 'paul', name: 'Paul Roe' }] : {}));
+    var J = window.__J, held = isJournal && J.act && J.hold && J.hold.indexOf(J.act) >= 0;
+    var later = function (fn, ms) { if (held) J.held.push(fn); else setTimeout(fn, ms); };
     if (resp && resp.__status) {
       var xr = { status: resp.__status, responseJSON: resp.body, responseText: JSON.stringify(resp.body) };
-      setTimeout(function () {
+      later(function () {
         try { if (opts.error) opts.error(xr, 'error', ''); } catch (e) { window.__errors.push('ajax error threw: ' + String(e)); }
         try { if (opts.complete) opts.complete(xr, 'error'); } catch (e) { window.__errors.push('ajax complete threw: ' + String(e)); }
         d.reject(xr, 'error', '');
       }, 30);
       var pf = d.promise(); pf.abort = function () {}; return pf;
     }
-    setTimeout(function () {
+    later(function () {
       try { if (opts.success) opts.success(resp, 'success', { status: 200 }); } catch (e) { window.__errors.push('ajax success threw: ' + String(e)); }
       try { if (opts.complete) opts.complete({ status: 200 }, 'success'); } catch (e) { window.__errors.push('ajax complete threw: ' + String(e)); }
       d.resolve(resp, 'success', { status: 200 });
@@ -433,9 +471,11 @@
     window.__rejections.push(String((r && r.message) || r) + ' @' + String((r && r.stack) || '').split('\n').slice(1, 2).join('').trim());
     e.preventDefault();
   });
+  window.__J.held = [];
+  window.__J.release = function (hold) { var h = window.__J.held; window.__J.held = []; window.__J.hold = hold || null; h.forEach(function (f) { f(); }); };   // hold: what to keep back next
   window.__confirms = [];
   window.confirm = function (m) { window.__confirms.push(String(m)); return true; };
-  window.alert = function (m) { window.__errors.push('alert: ' + m); };
+  window.alert = function (m) { if (window.__alerts) window.__alerts.push(String(m)); else window.__errors.push('alert: ' + m); };   // (ntsweep) __alerts: a scenario that expects one
   window.prompt = function () { return null; };
   if (typeof window.stackHeaders !== 'function') window.stackHeaders = function () {};
 </script>

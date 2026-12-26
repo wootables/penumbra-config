@@ -13,7 +13,9 @@ $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 if (-not (Test-Path $edge)) { $edge = 'C:\Program Files\Microsoft\Edge\Application\msedge.exe' }
 $rid = [Guid]::NewGuid().ToString('N').Substring(0,8)
 $dom = "$here\probe_dom_$rid.txt"
-$udd = "$here\edgeprofile_$rid"
+$udd = Join-Path $env:TEMP "pnb_ptprobe_$rid"
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $url = 'file:///' + $here.Replace([char]92, [char]47) + '/probe.html'
 $eargs = @('--headless=new','--disable-gpu','--no-sandbox','--allow-file-access-from-files',"--user-data-dir=$udd",'--virtual-time-budget=30000','--dump-dom',$url)
 $p = Start-Process -FilePath $edge -PassThru -NoNewWindow -RedirectStandardOutput $dom -ArgumentList $eargs

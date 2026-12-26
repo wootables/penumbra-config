@@ -153,6 +153,21 @@ CONTROL_RED_CPSPLIT = CONTROL_RED_LATEST   # (the cpsplit round, LIVE since 9ca7
 # "Each value in the lists" - L-copynosql alone. Before its deploy the live files; after it CONTROL_REV from git.
 CONTROL_RED_LATEST = ['L-copynosql']
 CONTROL_REV = '0d19cfd^'   # LIVE since 0d19cfd (2026-10-27, copymenu 2): the control is the build before it, read from git.
+CONTROL_RED_COPYMENU2 = CONTROL_RED_LATEST   # (the copymenu 2 round, LIVE since 0d19cfd: its control was 0d19cfd^)
+# The bandonce round's control (2026-12-24: a BRANCH band above a split level counts each of its rows once - its summary,
+# the depth-0 shares, the browser's XLSX band rows, its pill under a search; three levels too): the build before it summed
+# every listing (Closed 66,509.70 over the 27 listings of its 16 rows, 37,907.32; the depth-0 shares added to 161.1%) and
+# under a search its pill counted listings ("15 of 16" for 8 rows). Every other check holds there. main.js alone changes.
+# Before its deploy the control is the live files; after it CONTROL_REV from git.
+CONTROL_RED_LATEST = ['N-bandsum', 'N-sharesum', 'B-xlsxband', 'N-searchsum', 'N-searchpill', 'N-deepsum']
+CONTROL_REV = 'd36391a^'   # LIVE since d36391a (2026-12-24, bandonce): the control is the build before it, read from git
+CONTROL_RED_BANDONCE = CONTROL_RED_LATEST   # (the bandonce round: its control was d36391a^)
+# The bandrest round's control (2026-12-25: the browser's XLSX outline writes a band's share apart from its figure): the build
+# before it ran them together ("Sum of AMT: 37,907.3227.3% of total") - B-xlsxshare alone. N-countsort, new too, is green there:
+# ntsweep (774b7ea) made the count sort rank a band by its rows. Before its deploy the control is the live files; after it
+# CONTROL_REV from git.
+CONTROL_RED_LATEST = ['B-xlsxshare']
+CONTROL_REV = 'b60ce51^'   # LIVE since b60ce51 (2026-12-25, bandrest): the control is the build before it, read from git
 def scn_of(aid):
     pre = aid.split('-')[0]
     return {'U': 'unit', 'C': 'render', 'N': 'nested', 'H': 'menu', 'X': 'php', 'J': 'json', 'B': 'nested', 'A': 'active',
@@ -215,7 +230,7 @@ MUTANTS = {
     'detectstrict': ('main', [("                if (id === 'dcomma' && (tight || (pieceN >= rawN && (nLens < 3 || spaced > pieceN * 0.1)))) continue;", '                if (pieceN >= rawN) continue;')]),
     'bucketsync': ('main', [("        if (_grpLevelM) _groupSyncBucketSelect(_grpLevelM[1] ? parseInt(_grpLevelM[1], 10) - 1 : 0);" + NL, '')]),
     'bucketwrite': ('main', [("        var nt = base + (this.value || '');", '        var nt = base;')]),
-    'pickertext': ('main', [("        if (suffix) $('#' + pid + ' .pcs-selected').text(base);" + NL, '')]),
+    'pickertext': ('main', [("        if (suffix) $('#' + pid + ' .pcs-selected').text(_pnbGroupAggColLabel(base));" + NL, '')]),
     'bucketcur': ('main', [('        if (suffix && !have) {', '        if (false) {')]),
     'xfoot': ('runner', [("        if ($sheetName === 'Grouped Data' && !empty($_xlBands) && isset($_xlRids) && $_xlRids !== null && count($_xlRids) === count($rawRows)) {", '        if (false) {')]),
     'xsub': ('runner', [('                    : _xlsx_subtree_count($data, $apath, $_xlIds);', '                    : _xlsx_subtree_count($data, $apath);')]),
@@ -307,6 +322,20 @@ MUTANTS.update({
     'ga-act': ('colmenu', [("act: 'groupAs-' + (v.active ? 'active' + v.active : String(v.token).split(':').pop())", "act: 'groupAs-' + String(v.token).split(':').pop()")]),
     # (2026-11-26) Pivot active by: the builder no longer says which Rows fields it moved to Columns (Y-open had no mutant)
     'ya-movednote': ('main', [("        if (moved.length) showPivotError(escapeHtml('Moved ' + moved.join(', ') + ' to Columns: an active field takes Rows to itself.'), true);", "        if (false) showPivotError('');")]),
+    # (2026-12-24, bandonce) a branch band counts each row once: each fix site put back
+    'bo-rows': ('main', [("            if (_rcaOnce && _w.classList.contains('group-branch')) _rows = _groupDistinctRows(_rows);   // (bandonce)" + NL, '')]),
+    'bo-once': ('main', [('        var _rcaOnce = _groupHasMultiLevel();', '        var _rcaOnce = false;')]),
+    'bo-depth0': ('main', [("            if (_rcaOnce && _w.classList.contains('group-branch')) _rows = _groupDistinctRows(_rows);",
+                            "            if (_rcaOnce && _w.getAttribute('data-group-depth') === '0') _rows = _groupDistinctRows(_rows);")]),   # the outermost bands only
+    'bo-pill': ('main', [("                        const _gSeen = (_gsOnce && this.classList.contains('group-branch')) ? Object.create(null) : null;   // (bandonce)",
+                          '                        const _gSeen = null;')]),
+    'bo-pillonce': ('main', [('                    const _gsOnce = _groupHasMultiLevel();', '                    const _gsOnce = false;')]),
+    # (bandrest) the workbook's band line as it was; the share left out of it; the count sort by listings
+    'br-xshare': ('main', [("$gSum.clone().children('.group-agg-share').remove().end().text()", "$gSum.text()"),
+                           ("                            + (gShare ? '   ' + gShare : '');", "                            + '';")]),
+    'br-xnoshare': ('main', [("                            + (gShare ? '   ' + gShare : '');", "                            + '';")]),
+    'br-count': ('main', [("rank = function (w) { return _groupDistinctRows($(w).find('tbody tr:not(.search-hidden)').filter(function () { return !$(this).closest('td, .pnb-card', w).length; })).length; };",
+                          "rank = function (w) { return $(w).find('tbody tr:not(.search-hidden)').filter(function () { return !$(this).closest('td, .pnb-card', w).length; }).length; };")]),
 })
 MUTANT_RED = {
     # (G-total, G-other and G-csort hold here: the cell grouped whole still counts each row once, and on this fixture
@@ -428,7 +457,22 @@ MUTANT_RED.update({
     'ga-offer': ['A-offer', 'A-label', 'A-bands', 'A-order', 'A-total', 'A-status', 'A-act'],
     'ga-act': ['A-act'],
     'ya-movednote': ['Y-open'],   # (2026-11-26)
+    # (bandonce) N-searchpill holds without the summary's fix (the pill is its own); B-xlsx holds (the bar, the listed rows)
+    'bo-rows': ['N-bandsum', 'N-sharesum', 'B-xlsxband', 'N-searchsum', 'N-deepsum'],
+    'bo-once': ['N-bandsum', 'N-sharesum', 'B-xlsxband', 'N-searchsum', 'N-deepsum'],
+    'bo-depth0': ['N-deepsum'],   # (the PI bands of three levels are branches at depth 1)
+    'bo-pill': ['N-searchpill'],
+    'bo-pillonce': ['N-searchpill'],
+    'br-xshare': ['B-xlsxshare'], 'br-xnoshare': ['B-xlsxshare'], 'br-count': ['N-countsort'],   # (bandrest)
 })
+# (bandonce) older mutants that the round's new checks see too: the inner level read whole (labeler, sublvl, bucketwrite)
+# gives the leaves other rows than the pieces' (N-bandsum's and N-deepsum's leaf sums; the outer sums still hold); the bar
+# summing every listing (gtotal) is the shares' denominator; nothing grouped at all (bucketsync) fails all six.
+for _n, _more in (('labeler', ['N-bandsum', 'N-deepsum']), ('sublvl', ['N-bandsum', 'N-deepsum']),
+                  ('bucketwrite', ['N-bandsum', 'N-deepsum']), ('gtotal', ['N-sharesum']),
+                  ('bucketsync', ['N-bandsum', 'N-sharesum', 'B-xlsxband', 'N-searchsum', 'N-searchpill', 'N-deepsum'])):
+    MUTANT_RED[_n] = MUTANT_RED[_n] + _more
+MUTANT_RED['bucketsync'] = MUTANT_RED['bucketsync'] + ['B-xlsxshare', 'N-countsort']   # (bandrest) nothing grouped at all: its new checks too
 def mutant_scns(name):
     which = MUTANTS[name][0]
     if which == 'runner': return ['php']

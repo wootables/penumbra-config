@@ -24,23 +24,28 @@ The fix (main.js):
 | fB | fA's link opened | B-sort (NEW: the number), B-marked, B-colsort (`data(colsort, 2021)`), B-nextClick (NEW: off) |
 | fC | fA's link opened; the header menu's Clear sort (right-click, the item clicked) | C-offered, C-cleared (NEW) |
 | uA | `?sort=2021` | U-sort (NEW), U-marked, U-nextClick (NEW: on to descending) |
-| uB | `?sort=2021\|desc,V_NAME`, then a re-run (Run: no by-name pass) | R-load, R-rerun, R-nextClick (NEW), R-rows |
+| uB | `?sort=2021\|desc,V_NAME`, then a re-run (Run) | R-load, R-rerun, R-nextClick (NEW), R-rows |
 | uC | `?sort=0042\|desc`, then a re-run: a leading zero stays TEXT to `data()` | Z-sort, Z-rerun, Z-nextClick (GUARD) |
 | uJ | a column named `[1]` too; `?sort=[1]\|desc`, a link made then, a re-run: TEXT (a number only) | J-sort, J-link, J-rerun (GUARD) |
+| uE | `?sort=2021\|desc,0042,[1]` on a page without a report, its query typed: what the resolver alone names | N-number, N-nextClick (NEW), N-zero, N-json (GUARD) |
 | pA | a pivot report: its own heading sort; a numeric level beside it | H-pivot, H-ownSort, H-noThrow (NEW) |
 
 P-* premises (`data()` hands 2021 back as the number, 0042 as text), E-* page errors.
 
+Since linkfix (a41147d, 2026-12-07) the link's sort is read on the first run that draws rows, and a re-run keeps the page's
+sort. On every page but uE that run is a state load, whose by-name pass names the levels again: urlstr, urlnumber and anyurl
+had no effect there any more. uE (2026-12-25) is the page on which the resolver's names are the ones that stay.
+
 ## Runs
     py -3 run.py --stage DIR            DIR\js\main.js or DIR\main.js
     py -3 run.py                        live js\main.js
-    py -3 run.py --control              live main.js while it lacks the fix (EXACTLY the 9 NEW red); refused once
+    py -3 run.py --control              live main.js while it lacks the fix (EXACTLY the 11 NEW red); refused once
                                         the fix is live: --control --rev <the fix commit>^ (from git). The installed
                                         copy's --control defaults to the deploy commit^ (install_tests.py writes it).
-    py -3 run.py --stage DIR --mutants  urlstr (the resolver's text: R-rerun R-nextClick), keeptext (both halves:
-                                        the 8 URL NEW), urlnumber (any digits a number: Z-rerun Z-nextClick),
-                                        anyurl (the resolver keeps data()'s value whatever it is: J-rerun),
-                                        anyheal (heading() likewise: J-sort J-link), pivstr (H-noThrow)
+    py -3 run.py --stage DIR --mutants  urlstr (the resolver's text: N-number N-nextClick), keeptext (both halves:
+                                        the 10 URL NEW), urlnumber (any digits a number: N-zero),
+                                        anyurl (the resolver keeps data()'s value whatever it is: N-json),
+                                        anyheal (heading() likewise: J-sort J-link J-rerun), pivstr (H-noThrow)
                                         - each EXACTLY its checks red
 
 The ldsort suite carries the by-name half: numurl (the number; the next click takes it off) and numsaved (a level

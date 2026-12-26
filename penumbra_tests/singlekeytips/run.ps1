@@ -24,8 +24,9 @@
 #                 keyboard focus open the tooltip, a REAL "P" opens the pivot
 #                 builder, and the COST: the content callback per tooltip against
 #                 jQuery UI's stock one, and the page's event listeners (native +
-#                 jQuery) against the build before the feature (-BaseMainJs /
-#                 -BaseA11yJs, default the deploy's .bak-*-singlekeytips).
+#                 jQuery) against the same build with the hints' two calls taken
+#                 out (or against -BaseMainJs / -BaseA11yJs). Until 2026-12-25
+#                 the default was the build before the feature, 2026-09-25.
 #
 #   run.ps1                    the live files          EXPECTED: all GREEN (see README)
 #   run.ps1 -Control           the pre-feature .baks (made by the deploy): RED
@@ -123,6 +124,9 @@ $mutantDefs = [ordered]@{
   # (2026-12-20, suitefix) dashundo: Undo / Redo are chords, kept with the switch off - a single key on Undo, and Redo's chord dropped
   'dashundokey' = @{ file = 'dash'; edits = @(,@('id="dashUndoBtn" aria-label="Undo" aria-keyshortcuts="Control+z"', 'id="dashUndoBtn" aria-label="Undo" aria-keyshortcuts="z"')); red = @('D5') }
   'dashredonone'= @{ file = 'dash'; edits = @(,@('id="dashRedoBtn" aria-label="Redo" aria-keyshortcuts="Control+y Control+Shift+z" ', 'id="dashRedoBtn" aria-label="Redo" ')); red = @('D5') }
+  # real input (P3): the hint attaches a listener of its own each time it is asked for (2026-12-25)
+  'tiplistener' = @{ file = 'main'; real = $true; edits = @(,@('try { t = _pnbSingleKeyTip(this, t); } catch (e) { }', 'try { $(document).on("keydown.sktm", function () { }); t = _pnbSingleKeyTip(this, t); } catch (e) { }')); red = @('P3') }
+  'slowtip'     = @{ file = 'main'; real = $true; edits = @(,@('try { t = _pnbSingleKeyTip(this, t); } catch (e) { }', 'try { var _w0 = performance.now(); while (performance.now() - _w0 < 0.6) { } t = _pnbSingleKeyTip(this, t); } catch (e) { }')); red = @('P1', 'P2') }
   # health.php
   'segkeys'     = @{ file = 'main'; edits = @(,@("    `$(document).on('keydown', '#searchHelpIcon, .pnb-sbox > .pnb-sbox-seg[role=""button""]', function (e) {", "    `$(document).on('keydown', '#noSuchSegment', function (e) {")); red = @('G1') }   # (2026-10-15)
   'healthcaps'  = @{ file = 'health'; edits = @(,@("if (e.key === 'r' || e.key === 'R') {", "if (e.key === 'r') {")); red = @('H2') }
@@ -139,6 +143,20 @@ function Apply-Mutant([string]$name) {
     $text = $text.Replace($e[0], $e[1])
   }
   $out[$def.file] = $text
+  return $out
+}
+
+# The build under test without the hints: the two places that call them taken out (what nocontent and noloadsync take out).
+function Bare-Files {
+  $out = @{}; foreach ($k in $src.Keys) { $out[$k] = $src[$k] }
+  foreach ($cut in @('nocontent', 'noloadsync')) {
+    $cd = $mutantDefs[$cut]
+    foreach ($e in $cd.edits) {
+      $n = ([regex]::Matches($out[$cd.file], [regex]::Escape($e[0]))).Count
+      if ($n -ne 1) { throw "the build without the hints: anchor of '$cut' found $n times, expected 1" }
+      $out[$cd.file] = $out[$cd.file].Replace($e[0], $e[1])
+    }
+  }
   return $out
 }
 
@@ -286,6 +304,19 @@ function Invoke-Pages([hashtable]$files, [string[]]$which, [string]$tag) {
   return ,$all
 }
 
+# The real-input half for a mutant: its lines as results.
+function Invoke-Real([hashtable]$files, [string]$tag) {
+  $bare = Bare-Files
+  $ra = Stage-Report $files '' $files.a11y "x$tag"
+  $rb = Stage-Report $bare '' $bare.a11y "y$tag"
+  $out = @()
+  foreach ($l in @(& py -3 (Join-Path $here 'real_input.py') $ra $rb)) {
+    if ($l -match '^  (PASS|FAIL)  (.+?)  \[(.*)$') { $out += [pscustomobject]@{ name = $Matches[2]; pass = ($Matches[1] -eq 'PASS'); detail = $Matches[3] } }
+  }
+  Drop $ra; Drop $rb
+  return ,$out
+}
+
 function Invoke-Static {
   $res = @()
   foreach ($f in @($HealthPhp, $HelpPhp)) {
@@ -321,7 +352,7 @@ if ($Mutants) {
     if ($def.file -eq 'dash')   { $which += 'dash' }
     if ($def.file -eq 'health') { $which += 'health' }
     # Through a variable: @(Invoke-Pages ...) would wrap the returned array as ONE element.
-    $res = Invoke-Pages $mt $which $name
+    $res = if ($def.real) { Invoke-Real $mt $name } else { Invoke-Pages $mt $which $name }
     $red = @($res | Where-Object { -not $_.pass } | ForEach-Object { ($_.name -split ' ')[0] })
     $missing = @($def.red | Where-Object { $red -notcontains $_ })
     if ($missing.Count -eq 0) { $mOk++; Write-Host ("  PASS  mutant {0,-12} turns {1} red   [red: {2}]" -f $name, ($def.red -join ' '), ($red -join ' ')) -ForegroundColor Green }
@@ -353,12 +384,14 @@ if (-not $Mutant) {
 $rOk = $true
 if ($Real) {
   $runDir = $script:lastReportRun
-  if (-not $BaseMainJs) { $BaseMainJs = LastBak "$js\main.js" }
-  if (-not $BaseA11yJs) { $BaseA11yJs = LastBak "$js\penumbra_a11y.js" }
   $baseDir = ''
   if ($BaseMainJs -and $BaseA11yJs) {
     $baseDir = Stage-Report $files $BaseMainJs ([IO.File]::ReadAllText($BaseA11yJs, $utf8)) 'base'
     Write-Host "[3/3] real input   $runDir   (base: $BaseMainJs)"
+  } elseif (-not $Control) {
+    $bare = Bare-Files
+    $baseDir = Stage-Report $bare '' $bare.a11y 'base'
+    Write-Host "[3/3] real input   $runDir   (base: the same build without the hints)"
   } else { Write-Host "[3/3] real input   $runDir   (no base build: the listener comparison is skipped)" }
   & py -3 (Join-Path $here 'real_input.py') $runDir $baseDir
   $rOk = ($LASTEXITCODE -eq 0)

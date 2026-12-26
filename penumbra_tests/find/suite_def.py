@@ -223,7 +223,8 @@ MUTANTS = {
     'nonestdom': ([('mod', "        if (td.classList.contains('cell-contains-nested-table') || (deep && ", "        if (false && (deep && ")],
                   ['L-grp_json-grpNestEach'], ['grp_json']),
     # (findsweep 13) no accent folding
-    'nofold': ([('mod', "        return NON_ASCII.test(s) ? s.normalize('NFD').replace(MARKS, '') : s;\n", "        return s;\n")],
+    'nofold': ([('mod', "        if (window.penumbraFold) { return window.penumbraFold(s); }\n        s = String(s).toLowerCase();\n        return NON_ASCII.test(s) ? s.normalize('NFD').replace(MARKS, '') : s;\n",
+                        "        return String(s).toLowerCase();\n")],   # (2026-12-25: with main.js's shared fold, Find's own since accentfold)
                ['L-fs_flat-accentFold'], ['fs_flat']),
     # (findsweep F4) Find in this column reads every column
     'noscope': ([('mod', "            if (onlyCol && nm !== onlyCol) { continue; }   // (findsweep F4) Find in this column\n", "")],
@@ -244,7 +245,7 @@ MUTANTS = {
     'nohandback': ([('mod', "        if (handBack && td && shown(td) && cs && typeof cs.activate === 'function' && cs.activate(td)) { return; }\n", "")],
                    ['L-esc-activeCell', 'L-esc-arrowsOn'], ['esc']),
     # cell selection without activate (the cellsel patch missing)
-    'noactivate': ([('cellsel', "            markKb();\n            focusCell(td);\n            return true;\n", "            return false;\n")],
+    'noactivate': ([('cellsel', "            markKb();\n            if (still) { setActive(td); td.focus({ preventScroll: true }); } else { focusCell(td); }\n            return true;\n", "            return false;\n")],   # (2026-12-25 re-anchor)
                    ['L-esc-activeCell'], ['esc']),
     # a nested table's hidden raw JSON read as text (both guards gone: its class in
     # SKIP and the inline display:none check - each alone is the other's backstop)
@@ -331,8 +332,8 @@ MUTANTS = {
     'nofollow': ([('mod', "                    else { onMove(); }\n", "")],
                  ['L-grp_list-barFollows'], ['grp_list']),
     # Filter to N rows offered in a pivot
-    'pivfilter': ([('mod', "        if (scanned && (scanned.view === 'pivot' || scanned.view === 'dialog')) { return null; }\n",
-                    "        if (scanned && scanned.view === 'dialog') { return null; }\n")],
+    'pivfilter': ([('mod', "        if (scanned && (scanned.view === 'pivot' || scanned.view === 'dialog' || scanned.view === 'card')) { return null; }",   # (2026-12-25 re-anchor)
+                    "        if (scanned && (scanned.view === 'dialog' || scanned.view === 'card')) { return null; }")],
                   ['L-piv_open-noFilter'], ['piv_open']),
     # the bar stays put over a match in the top row of a right-hand column
     'nocoverflip': ([('mod', "                top = (c.bottom + 6 + b.height <= vb) ? Math.round(c.bottom + 6) : Math.max(fv ? fv.top : 0, Math.round(c.top - b.height - 6));\n", "")],   # (findsweep 36 re-anchor)
@@ -455,8 +456,8 @@ MUTANTS = {
     'dialognum': ([('mod', "                        if (c2 !== nc && cell.tagName === 'TD') {", "                        if (cell.tagName === 'TD') {")],
                   ['L-dlg_find-dlgNoRowNo'], ['dlg_find']),
     # Filter to N rows offered in a dialog (the report's rows, not the dialog's)
-    'dialogfilter': ([('mod', "        if (scanned && (scanned.view === 'pivot' || scanned.view === 'dialog')) { return null; }\n",
-                       "        if (scanned && scanned.view === 'pivot') { return null; }\n")],
+    'dialogfilter': ([('mod', "        if (scanned && (scanned.view === 'pivot' || scanned.view === 'dialog' || scanned.view === 'card')) { return null; }",   # (2026-12-25 re-anchor)
+                       "        if (scanned && (scanned.view === 'pivot' || scanned.view === 'card')) { return null; }")],
                      ['L-dlg_find-dlgNoFilter'], ['dlg_find']),
     # nothing watches the dialog: a sort is not read again, its closing leaves the bar up
     'dialogwatch': ([('mod', "                    watcher.observe(dlg, { attributes: true, attributeFilter: ['style', 'class'], attributeOldValue: true, childList: true, subtree: true });\n                    if (dlg.parentNode) { watcher.observe(dlg.parentNode, { childList: true }); }\n", "")],

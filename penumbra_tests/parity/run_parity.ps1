@@ -165,7 +165,7 @@ function Invoke-EdgeHarness {
     # dump file and kill the process ourselves (see the wait loop below).
     $proc = Start-Process -FilePath $edge -PassThru -NoNewWindow -RedirectStandardOutput $dom -ArgumentList `
       '--headless=new','--disable-gpu','--no-sandbox','--allow-file-access-from-files', `
-      "--user-data-dir=$(Join-Path $here $ProfileDir)","--virtual-time-budget=$BudgetMs",'--dump-dom',$url
+      "--user-data-dir=$(Join-Path $profs $ProfileDir)","--virtual-time-budget=$BudgetMs",'--dump-dom',$url
     # Edge's --dump-dom output is COMPLETE long before the process exits - a lingering
     # child can hold the redirected stdout handle open indefinitely (reproduced at 107
     # corpus cases: the dump had all results and </html>, yet the process was still
@@ -213,6 +213,9 @@ function Invoke-EdgeHarness {
     [IO.File]::WriteAllText("$here\$OutFile", ($parsed.cases | ConvertTo-Json -Depth 6))
 }
 
+$profs = Join-Path $env:TEMP ('pnb_parity_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $profs | Out-Null
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $profs $PID      # what is left of its browsers goes with this script (_lib\README.md)
 Write-Host "[4/6] running engine B corpus in headless Edge ..."
 Invoke-EdgeHarness -Label 'B' -Page 'harness_b.html' -DomFile 'b.dom.txt' -ProfileDir 'edgeprofile' -OutFile 'result_b.json'
 
@@ -222,6 +225,7 @@ Write-Host "[5/6] running engine A corpus in headless Edge ..."
 # resolver - hence the bigger virtual-time budget.
 Invoke-EdgeHarness -Label 'A' -Page 'harness_a.html' -DomFile 'a.dom.txt' -ProfileDir 'edgeprofile_a' -OutFile 'result_a.json' -BudgetMs 20000
 
+try { Remove-Item -LiteralPath $profs -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 Write-Host "[6/6] comparing ..."
 # (2026-11-29) a nested .ps1 on the share is GPO-blocked ("not digitally signed") when this runs as a
 # scriptblock: load compare.ps1 the same way, and tell it where it lives ($PSScriptRoot is empty then).

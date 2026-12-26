@@ -28,8 +28,13 @@
   window.__errors = [];
   window.onerror = function (m, src, line) { window.__errors.push(String(m) + ' @' + String(src).split('/').pop() + ':' + line); };
   window.__engine = 'none';
-  function engineParse() {
-    if (window.__engine === 'one') return [{ type: 'group', parts: [{ type: 'condition' }, { type: 'logical', op: 'or' }, { type: 'condition' }] }, { type: 'logical', op: 'and' }, { type: 'condition' }];
+  function engineParse(q) {
+    if (window.__engine === 'one') {   // (2026-12-24, ntsweep) of the text it is given: the builder asks about each row of a group as well. A pair before an operator is a name's.
+      var groups = [], list = function (t) {
+        return t.split(/\s+(and|or)\s+/i).map(function (p, i) { p = p.trim(); return i % 2 ? { type: 'logical', op: p.toLowerCase() } : /^~\d+$/.test(p) ? groups[p.slice(1)] : { type: 'condition', text: p }; });
+      };
+      return list(String(q).replace(/\(([^()]*)\)(?=\s*[=<>])/g, '[$1]').replace(/\(([^()]*)\)/g, function (m, t) { var p = list(t); groups.push(p.length === 1 ? p[0] : { type: 'group', parts: p }); return '~' + (groups.length - 1); }));
+    }
     if (window.__engine === 'nested') return [{ type: 'group', parts: [{ type: 'group', parts: [{ type: 'condition' }] }] }];
     return [{ type: 'condition', column: 'A', op: '=', value: '1' }];
   }

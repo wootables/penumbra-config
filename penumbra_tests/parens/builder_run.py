@@ -40,9 +40,9 @@ CONTROL_RED = ['g1-rows', 'g1-toggles', 'g1-head', 'g1-last', 'g1-hidden', 'g1-e
 MUTANTS = {
     'noclose': ("            items.push(run.length === 1 ? run[0] : { frag: '(' + join(run) + ')', joiner: run[0].joiner, group: true });",
                 "            items.push.apply(items, run);",
-                # (g3a / g3b follow: the box text g2 left behind has no parens, and the engine stub still
-                # says 'one', so the text split cannot place the group and that filter opens as text)
-                ['g1-preview', 'g2a-preview', 'g2-box', 'g3a-rows', 'g3a-toggles', 'g3b-rows', 'g3b-toggles', 'g3b-preview', 'g3-box',
+                # (g3a / g3b follow: the box text g2 left behind has no parens, so it opens as three rows with no group.
+                # 2026-12-24, ntsweep: the page's stand-in for the engine reads the text it is given; it said 'one' whatever that was)
+                ['g1-preview', 'g2a-preview', 'g2-box', 'g3a-toggles', 'g3b-toggles', 'g3-box',
                  'g6-preview', 'g9a-query', 'g9-preview', 'g12-preview']),
     'noflag':  ("                grouped: getRowGrouped($r)\n            };",
                 "                grouped: false\n            };",

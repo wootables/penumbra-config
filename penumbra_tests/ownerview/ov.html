@@ -270,10 +270,10 @@ var isNoAdmView = false;
           && (sub + empty).indexOf('administrators only') < 0,
           'peekClass=' + cls + ' sub=[' + sub + '] empty=[' + empty.slice(0, 160) + ']');
         if (c === 'panel') {
-          // manage_journal.php mails an @mention whatever the switch says; the
-          // e-mail's ?journal=1 link opens nothing for a viewer while it is off.
-          T('U3', 'the peek panel warns that an @mention is still e-mailed but cannot open the journal until it is switched on',
-            empty.indexOf('Anyone else you @mention still gets the note by email, but cannot open the journal until it is switched on.') >= 0, 'empty=[' + empty + ']');
+          // (2026-12-23, ntsweep) manage_journal.php mails no one else an @mention while it is off (the e-mail's ?journal=1 link
+          // would open nothing for them): the panel said they still got the note by email.
+          T('U3', 'the peek panel says that anyone else @mentioned is not e-mailed, and cannot open the journal until it is switched on',
+            empty.indexOf('Anyone else you @mention is not emailed, and cannot open the journal until it is switched on.') >= 0, 'empty=[' + empty + ']');
         }
         done();
       }, 50);

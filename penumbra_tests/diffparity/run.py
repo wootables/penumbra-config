@@ -51,8 +51,10 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
-CONTROL_OLD = "                            if (_pnbDiffNormalizeCell(cv) !== _pnbDiffNormalizeCell(sv)) {\r\n                                changed.push(u);\r\n"
-CONTROL_NEW = "                            if (false && _pnbDiffNormalizeCell(cv) !== _pnbDiffNormalizeCell(sv)) {\r\n                                changed.push(u);\r\n"
+# (2026-12-25: as the line reads since jsonsweep, 2026-11-19. `const` is the compare-to-live engine's; the two-snapshot one has `var`)
+CONTROL_OLD = ("                            const _ncv = _pnbDiffNormalizeCell(cv), _nsv = _pnbDiffNormalizeCell(sv);\r\n"
+               "                            if (_ncv !== _nsv && !_pnbNestedSameIgnoringOrder(_ncv, _nsv)) {\r\n")
+CONTROL_NEW = CONTROL_OLD.replace('if (_ncv', 'if (false && _ncv')
 
 args = sys.argv[1:]
 def opt(name, default=None):
@@ -111,8 +113,8 @@ def hook(src):
 
 src = read_b(main_path)
 if control:
-    if src.count(CONTROL_OLD) < 1: raise SystemExit('--control: the changed-cell test was not found in main.js')
-    src = src.replace(CONTROL_OLD, CONTROL_NEW, 1)   # the first one is the compare-to-live engine's
+    if src.count(CONTROL_OLD) != 1: raise SystemExit('--control: the changed-cell test was found %d times in main.js, not once' % src.count(CONTROL_OLD))
+    src = src.replace(CONTROL_OLD, CONTROL_NEW)
 
 stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_dp_'))
 for f in LIBS: shutil.copyfile(os.path.join(app_dir, 'js', f), os.path.join(stage, f))

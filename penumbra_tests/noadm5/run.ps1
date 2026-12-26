@@ -56,7 +56,7 @@ $mutantDefs = @{
   'toastoff'   = @('jrnjs',   "            if (offj) msg += ' <strong>' + offj + '</strong> ' + (offj", "            if (false) msg += ' <strong>' + offj + '</strong> ' + (offj", @('T1'))   # the composer's (editoff: the panel's edit has its own)
   'toastwarn'  = @('jrnjs',   "status(msg, (unauth || offj || gotPrivate !== sentPrivate) ? 'warn'", "status(msg, (unauth || gotPrivate !== sentPrivate) ? 'warn'", @('T1'))   # (2026-11-28) T1's warn term
   'scopeoff'   = @('an',      '$editorRolesOn && ($out[''is_owner''] || $out[''is_editor''])', '($out[''is_owner''] || $out[''is_editor''])', @('A1'))
-  'flagcache'  = @('journal', '    if (isset($cache[$id])) return $cache[$id];', '    if (false) return $cache[$id];', @('G13'))   # (2026-11-28) G13's own mutant
+  'flagcache'  = @('journal', '    if (!$fresh && isset($cache[$id])) return $cache[$id];', '    if (false) return $cache[$id];', @('G13'))   # (2026-11-28) G13's own mutant
 }
 
 function Run-Once([string]$mut) {

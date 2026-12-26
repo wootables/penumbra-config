@@ -63,13 +63,14 @@ MUTANTS = {
                   ['M-sortload', 'C-sortload', 'M-clicksort', 'C-clicksort', 'M-sortsearch', 'C-sortsearch',
                    'M-sumsortboth', 'C-sumsortboth', 'V-sumsortboth']),
     # The summary pre-sort back on DOM position.
-    'possumsort': ([("                        var _prIdx = _pnbLazyRowIndex(_$pr[0]);",
-                     "                        var _prIdx = _$pr.data('rowIndex') !== undefined ? _$pr.data('rowIndex') : _$pr.index();")],
+    # (2026-12-23, ntsweep) in penumbraGroupRanker since then, for every level
+    'possumsort': ([("            var ix = _pnbLazyRowIndex(el), m = (ix >= 0) ? masterRowData[ix] : null;",
+                     "            var ix = $(el).data('rowIndex') !== undefined ? $(el).data('rowIndex') : $(el).index(), m = (ix >= 0) ? masterRowData[ix] : null;")],
                    ['S-sumsort']),
     # The band pre-sort back to summing EVERY nested row of a member row: the bands
     # are ranked on another number than they show (fixed 2026-10-01).
-    'uncorrsumsort': ([("                            if (isVirtualGrouping) {\r\n                                // Both columns nested (2026-10-01)",
-                        "                            if (false) {\r\n                                // Both columns nested (2026-10-01)")],
+    'uncorrsumsort': ([("                    if (!both || ((r.get(groupVK) || '').trim() || '[Blank]') === topKey) out.push(",
+                        "                    if (true) out.push(")],
                       ['S-sumsortboth']),
     # The totals pass back on DOM position. EQUIVALENT by design: a walk over every
     # data row is a permutation of masterRowData, so its counts never depended on the

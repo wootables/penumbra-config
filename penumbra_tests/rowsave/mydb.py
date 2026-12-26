@@ -41,7 +41,7 @@ CREATE TABLE animal_contact (animal_contact_id int unsigned NOT NULL AUTO_INCREM
   amt_billed decimal(7,2) DEFAULT 0.00, billing_comments varchar(250) DEFAULT NULL, PRIMARY KEY (animal_contact_id), KEY person_id (person_id)) ENGINE=MyISAM DEFAULT CHARSET=ucs2 COLLATE=ucs2_unicode_ci;
 CREATE TABLE immunization (immunization_id int unsigned NOT NULL AUTO_INCREMENT, person_id int unsigned NOT NULL DEFAULT 0, immunization_type varchar(15) DEFAULT NULL,
   immunization_date varchar(10) DEFAULT NULL, immunization_comments varchar(250) DEFAULT NULL, PRIMARY KEY (immunization_id)) ENGINE=MyISAM DEFAULT CHARSET=ucs2 COLLATE=ucs2_unicode_ci;
-INSERT INTO unit VALUES (1, 'Animal Science'), (2, 'Applied Ecology'), (3, 'Chemistry'), (4, 'Food Science'), (5, 'Field Labs'), (6, 'Field Labs');
+INSERT INTO unit VALUES (1, 'Animal Science'), (2, 'Applied Ecology'), (3, 'Chemistry'), (4, 'Food Science'), (5, 'Field Labs'), (6, 'Field Labs'), (7, ' Plant  Pathology'), (8, '4021'), (4021, 'Numbered 4021');
 INSERT INTO personal_info (person_id, last_name, middle_initial, first_name, ps_id, unit_id, dob, supervisor, unity_id) VALUES
   (11, 'Adams', 'Q', 'Ruth', '000111222', 1, '1980-04-05', 'Pat Lead', ''), (12, 'Baker', '', ' Tom ', '4455', 3, NULL, '', ''),
   (13, 'Garc\u00eda', '', 'Ana', '', 0, '1975-01-02', '', ''), (14, 'Ortiz', '', 'Lee', '', 2, '1990-09-09', '', '');

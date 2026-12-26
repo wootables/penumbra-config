@@ -34,6 +34,7 @@ function ids() { return $('#jfLiveList .jf-file').map(function () { return this.
 function listText() { return $('#jfLiveList').text(); }
 function line() { var $l = $('#jfTextLine'); return $l.prop('hidden') ? null : $l.text(); }
 function said() { return $('#jfAnnounce').text(); }
+function found() { return $('#jfFound').text(); }   // (2026-12-24, frows) in the filter's own frame: how many of how many, or that it is looking
 function paint() { renderFilesTab(); }
 function NOT_INSIDE(q) { return 'No file\u2019s name or note matches \u201c' + q + '\u201d. The words inside the files were not searched.'; }   // (2026-12-23, fsweep) no answer: never "No files match"
 function typeIn(v) { var el = $('#jfFilter')[0]; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -73,7 +74,7 @@ function searchReply(map) {
 function runOff() {
     tbase(null, true);
     paint();
-    ok('O-placeholder', $('#jfFilter').attr('placeholder') === 'Filter by file name, type, note, person or row\u2026', $('#jfFilter').attr('placeholder'));
+    ok('O-placeholder', $('#jfFilter').attr('placeholder') === 'Search names and notes' && /^Finds a file by its name, type or note, the person, the row\. Words in quotes/.test($('#jfFilterTip').attr('title')), $('#jfFilter').attr('placeholder') + ' / ' + $('#jfFilterTip').attr('title'));
     ok('O-nothing-read', !T.ajax.length, sentText());
     typeIn('zebra');
     return wait(700).then(function () {
@@ -87,7 +88,7 @@ function runOff() {
         typeIn('zebra');
         return wait(700);
     }).then(function () {
-        ok('O-off-nothing', !T.ajax.length && line() === null && $('#jfFilter').attr('placeholder') === 'Filter by file name, type, note, person or row\u2026', sentText());
+        ok('O-off-nothing', !T.ajax.length && line() === null && $('#jfFilter').attr('placeholder') === 'Search names and notes', sentText());
         typeIn('');
         return wait(700);
     });
@@ -185,12 +186,12 @@ function runSearch() {
     tbase({ '205': 'n' });
     T.reply = searchReply({ 'quick fox': { ok: HITS['quick fox'] }, 'board quick': { ok: HITS['board quick'] } });
     paint();
-    ok('S-placeholder', $('#jfFilter').attr('placeholder') === 'Filter by name, type, note, person, row or words inside\u2026', $('#jfFilter').attr('placeholder'));
+    ok('S-placeholder', $('#jfFilter').attr('placeholder') === 'Search names, notes and words inside' && /^Finds a file by its name, type or note, the person, the row, or words inside the file\. .*"annual report"/.test($('#jfFilterTip').attr('title')) && !$('#jfFilter').attr('title'), $('#jfFilter').attr('placeholder') + ' / ' + $('#jfFilterTip').attr('title'));
     ok('S-no-unread', !T.ajax.length, sentText());
     typeIn('quick fox');
     return wait(200).then(function () {
         ok('S-looking-list', listText() === 'Looking for \u201cquick fox\u201d inside the files\u2026', listText());
-        ok('S-looking-line', line() === 'Looking for the words inside the files\u2026', line());
+        ok('S-looking-line', found() === 'Searching\u2026' && line() === 'Not searched inside: 1 without text (scans).', found() + ' / ' + line());   // (frows) said in the filter's frame: the list stays where it is
         ok('S-rests-first', !T.ajax.length && said() === '', 'asked once the typing rests: ' + sentText() + ' / ' + said());
         return wait(400);
     }).then(function () {
@@ -204,7 +205,7 @@ function runSearch() {
         ok('S-inside-escaped', $in.text() === 'Inside the file: \u2026the quick brown <b>fox\u2026' && !$in.find('b').length, $in.text());
         ok('S-said', said() === '1 file matches.', said());
         ok('S-st-taken', _filesInfo.text.st['204'] === 'l' && _filesInfo.text.st['205'] === 'n', JSON.stringify(_filesInfo.text.st));
-        ok('S-line-why', line() === 'Not searched inside: 1 with no words to search (a scan, say), 1 locked with a password.', line());
+        ok('S-line-why', line() === 'Not searched inside: 1 without text (scans), 1 locked with a password.' && found() === '1 of 6', line() + ' / ' + found());
         // new words: the last answer is not theirs - nothing of it shown while they are looked for
         typeIn('zebra yak');
         return wait(200);
@@ -316,7 +317,7 @@ function runAnswers() {
             }).then(function () { ok('A-found-not-asked-again', ids() === '4' && sent('files_search').length === n + 1, sentText()); });
         });
     }).then(function () {
-        ok('A-line-states', line() === 'Not searched inside: 1 that could not be read, 1 of a kind not read (a picture, say). Of one file only the first part could be searched: it is very long, or could not be read to the end.', line());
+        ok('A-line-states', line() === 'Not searched inside: 1 picture, 1 not readable. Searched in part: 1 file that is very long or could not be read to the end.', line());
         T.delay = null;
         typeIn('zzz top');
         return wait(700);
@@ -360,7 +361,7 @@ function runAnswers() {
         typeIn('menu x');
         return wait(700);
     }).then(function () {
-        ok('A-being-read', /^2 files are still being read: searched once read\./.test(line() || ''), line());
+        ok('A-being-read', line() === '2 files are still being read.', line());
         typeIn('');
         return wait(700);
     });
@@ -517,6 +518,14 @@ function runFsweep() {
     ['application', 'document', 'office', 'openxmlformats', 'form', 'pdf', 'word', 'excel', 'powerpoint', 'picture', 'image', 'spreadsheet'].forEach(function (q) { kinds[q] = found(q); });
     ok('FS-kind-never-the-raw-type', kinds.application === '' && kinds.document === '' && kinds.office === '' && kinds.openxmlformats === '' && kinds.form === '', JSON.stringify(kinds));
     ok('FS-kind-in-plain-words', kinds.pdf === '1,2,5,11,12' && kinds.word === '3' && kinds.excel === '13' && kinds.powerpoint === '14' && kinds.picture === '15' && kinds.image === '15' && kinds.spreadsheet === '13', JSON.stringify(kinds));
+    // (2026-12-25, jfkinds) a photo, a scan, an email and an Outlook message: by the words people have for them, never by the raw type
+    var _before = notesCache, _kw = {};
+    notesCache = notesCache.concat([withFile(note(16, { NOTE_TEXT: 'x' }), 'a.heic', 10, 'image/heic', 216), withFile(note(17, { NOTE_TEXT: 'x' }), 'b.tif', 10, 'image/tiff', 217),
+        withFile(note(18, { NOTE_TEXT: 'x' }), 'c.eml', 10, 'message/rfc822', 218), withFile(note(19, { NOTE_TEXT: 'x' }), 'd.msg', 10, 'application/vnd.ms-outlook', 219), withFile(note(20, { NOTE_TEXT: 'x' }), 'e.heif', 10, 'image/heif', 220)]);
+    ['photo', 'scan', 'picture', 'image', 'email', 'mail', 'message', 'outlook', 'rfc822', 'vnd', 'application'].forEach(function (q) { _kw[q] = found(q); });
+    ok('JK-kind-words', _kw.photo === '16,20' && _kw.scan === '5,17' && _kw.picture === '15,16,17,20' && _kw.image === '15,16,17,20' && _kw.email === '18,19' && _kw.mail === '18,19' && _kw.message === '18,19' && _kw.outlook === '19'
+        && _kw.rfc822 === '' && _kw.vnd === '' && _kw.application === '', JSON.stringify(_kw));
+    notesCache = _before;
     ok('FS-names-by-the-rule', found('exhibit b') === '11' && found('"exhibit b"') === '11' && found('budget, 2026') === '12' && found('(budget)') === '12' && found('soren') === '13' && found('"signed copy"') === '11' && found('budget - 2026') === '12',
         [found('exhibit b'), found('"exhibit b"'), found('budget, 2026'), found('(budget)'), found('soren'), found('"signed copy"'), found('budget - 2026')].join(' / '));
     // no answer at all (status 0, not stopped on purpose): said, asked again with its button
@@ -569,7 +578,7 @@ function runFsweep() {
         typeIn('zz');
         return wait(700);
     }).then(function () {
-        ok('FS-read-in-part', line() === 'Of 2 files only the first part could be searched: they are very long, or could not be read to the end.', line());
+        ok('FS-read-in-part', line() === 'Searched in part: 2 files that are very long or could not be read to the end.', line());
         // the same words with a file's own hold form open and typed in, words read in the background: the form, its text and the caret stay
         tbase({ '201': 'u' });
         T.admin = true; _filesInfo.hold = { report: null, files: 6, held: 0, deleted: 0 }; _filesInfo.held = {};
@@ -596,6 +605,6 @@ function finish() {
 }
 window.addEventListener('error', function (e) { ok('E-page-error', false, e.message + ' @' + e.lineno); });
 window.addEventListener('unhandledrejection', function (e) { ok('E-unhandled', false, String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
-wireFilesTab(); wireFilesLive(); wireFilesDoc();
+wireFilesMenu(); wireFilesTab(); wireFilesLive(); wireFilesDoc();
 (window.FS_ONLY ? runFsweep() : runOff().then(runRead).then(runSearch).then(runAnswers).then(runReread).then(runFsweep))
     .catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(finish);

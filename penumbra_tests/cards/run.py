@@ -114,7 +114,7 @@ CHK = {
     # stays, Add a note in the card, Escape keeps the text, a redraw carries the composer, Post / Reply / Edit / x, a
     # card menu's Add a note, Quick actions' add a note on the selected card, a hidden Notes column draws none;
     # the details window's notes, its Escape order, a post from it, a compact card's Add a note through it
-    'cnote': ['autoDraw', 'refreshFollows', 'fullText', 'label', 'buttons', 'oneLine', 'noDelOnCard', 'linkThemed', 'quietIcons', 'capConsistent', 'showAll', 'textClickOpens', 'dblWaits', 'pencilHead', 'labelAdds', 'sizeWords', 'notesMenu', 'sharedEditLabel', 'mailNotes', 'addOpens', 'composeOpens', 'btnsUnder', 'escKeeps', 'carried', 'post', 'postKeepsShape', 'editOlder', 'topAligned', 'dblEdit', 'cardWording', 'capOff', 'reply', 'edit', 'del', 'menuAddNote', 'paletteNote', 'hiddenNone', 'focusKeepsClipped'],
+    'cnote': ['autoDraw', 'refreshFollows', 'fullText', 'label', 'buttons', 'oneLine', 'noDelOnCard', 'linkThemed', 'quietIcons', 'capConsistent', 'showAll', 'textClickOpens', 'dblWaits', 'pencilHead', 'labelAdds', 'sizeWords', 'notesMenu', 'sharedEditLabel', 'mailNotes', 'addOpens', 'composeOpens', 'btnsUnder', 'escKeeps', 'carried', 'tableKeeps', 'post', 'postKeepsShape', 'editOlder', 'topAligned', 'dblEdit', 'cardWording', 'capOff', 'reply', 'edit', 'del', 'menuAddNote', 'paletteNote', 'hiddenNone', 'focusKeepsClipped'],
     'cnotedet': ['inDetails', 'delInDetails', 'addInDetails', 'escComposerFirst', 'escThenCloses', 'postInDetails', 'closeKeepsNote', 'closeSaysLost', 'closeKeepsEdit', 'tableKeepsNote', 'compactViaDetails'],
     # (round I, cardsmenu) the table's own menus while the report offers cards: Show as cards (the sizes, the current one
     # ticked; This row as a card from a value), a size picked, a row's details, a heading's list without the row; (round N)
@@ -735,7 +735,7 @@ MUTANTS = {
     'l3-dupn': ([('cards', "        if (n > 1 && ths.length >= n) {", "        if (false) {")], ['L-pw3dup-dupFields'], ['pw3dup']),
     'l3-dupsort': ([('cards', "            if (e.label && out.byKey[e.key] && e.kind !== 'field') {", "            if (false) {")], ['L-pw3dup-dupSort'], ['pw3dup']),
     'l3-agg': ([('cards', "var ga = w.querySelector(':scope > .group-header > .group-agg-summary');", "var ga = null;")], ['L-gw3agg-aggHead'], ['gw3agg']),
-    'l3-cnt': ([('main', "return !$(this).closest('td, .pnb-card', w).length; }).length; };", "return true; }).length; };")], ['L-gw3agg-cntCard', 'L-gw3cnt-cntCell'], ['gw3agg', 'gw3cnt']),
+    'l3-cnt': ([('main', "return !$(this).closest('td, .pnb-card', w).length; })).length; };", "return true; })).length; };")], ['L-gw3agg-cntCard', 'L-gw3cnt-cntCell'], ['gw3agg', 'gw3cnt']),
     'l3-save': ([('cards', "        if (!v && (z === base || (!report && !on()))) return report;", "        if (!v && z === base) return report;")], ['L-ct3save-sizeNoWrite'], ['ct3save']),
     'cd-delall': ([('cardscss', "#pnbCardsHost .journal-rownote-inline .journal-rownote-act button.journal-rownote-del, #pnbCardsHost .pnb-sharednote-file .pnb-sharednote-filedel { display: none; }", ".journal-rownote-inline .journal-rownote-act button.journal-rownote-del, .pnb-sharednote-file .pnb-sharednote-filedel { display: none !important; }")], ['L-cnotedet-delInDetails'], ['cnotedet']),
     'cz-sent': ([('cards', "        sent.size = curSize();   // (csz, the user) the size the cards show: the scheduled email draws them at it\n", "")], ['L-csave-sentSize'], ['csave']),
@@ -747,7 +747,8 @@ MUTANTS = {
     'cf-label': ([('cards', "                if (hb && hb.offsetParent !== null) { e.preventDefault(); hb.click(); }\n", "")], ['L-cnote-labelAdds'], ['cnote']),
     'cf-dblwait': ([('cards', "                if (e.detail > 1) return;\n", "")], ['L-cnote-dblWaits'], ['cnote']),
     'cf-notemenu': ([('cards', "        if (inNotes && t.closest(NOTE_OWN)) return null;\n", "        if (inNotes) return null;\n")], ['L-cnote-notesMenu'], ['cnote']),
-    'cf-medium': ([('cardscss', "#pnbCardsHost:not(.is-large):not(.is-xl) .journal-rownote-inline .journal-rownote-input { grid-row: 2; grid-column: 1 / -1; }\n", "")], ['L-cnote-btnsUnder'], ['cnote']),
+    # (2026-12-25, notebtns) the buttons go under the box because the composer is a row that wraps, not a grid any more: without that the three stand beside it again
+    'cf-medium': ([('cardscss', "#pnbCardsHost:not(.is-large):not(.is-xl) .journal-rownote-inline .journal-rownote-compose { display: flex; flex-flow: row wrap; align-items: center; justify-content: flex-end; gap: 5px 4px; }\n", "")], ['L-cnote-btnsUnder'], ['cnote']),
     'cf-sharedlbl': ([('cards', "var lb = window._penumbraJournalNotesMode === 'shared' ? 'Edit note...' :", "var lb = false ? 'Edit note...' :")], ['L-cnote-sharedEditLabel'], ['cnote']),
     'cf-sizelbl': ([('cards', "var SIZE_LABELS = { compact: 'Small', standard: 'Medium',", "var SIZE_LABELS = { compact: 'Compact', standard: 'Standard',")], ['L-cnote-sizeWords'], ['cnote']),
     'cf-cardboard': ([('cards', "        if (bd && !inWin) {\n            var CMv = P.colMenu,", "        if (!bd && !t.pivot) out.push({ act: 'cardsBoard', label: 'Show as a board', run: function () { showBoard(); } });\n        if (bd && !inWin) {\n            var CMv = P.colMenu,")], ['L-cboard-menuNoBoard'], ['cboard']),   # (menugaps: re-anchored)
@@ -1189,7 +1190,7 @@ MUTANTS = {
     # (2026-12-23, fsweep) a note box open in the window as it closes, or in a card as the table is picked
     'fs-winhides': ([('cards', "        if (el && J && J.close) Array.prototype.forEach.call(", "        if (false) Array.prototype.forEach.call(")], ['L-cnotedet-closeKeepsNote', 'L-cnotedet-closeSaysLost'], ['cnotedet']),
     'fs-winedit': ([('cards', "            if (!(b && !b.disabled && p.classList.contains('is-editing'))) J.close(p, false);", "            J.close(p, false);")], ['L-cnotedet-closeKeepsEdit'], ['cnotedet']),
-    'fs-totable': ([('cards', "rowsDrawn = []; landNotes(el, open); }", "rowsDrawn = []; }")], ['L-cnotedet-tableKeepsNote'], ['cnotedet']),
+    'fs-totable': ([('cards', "            if (el && !el.hidden) liftNotes(el).forEach(function (x) { if (J && J.close) J.close(x.p, false); });\n", "")], ['L-cnote-tableKeeps', 'L-cnotedet-tableKeepsNote'], ['cnote', 'cnotedet']),   # (2026-12-24, ntsweep: the line moved, for a group's band too)
     'm-notedet': ([('cards', "        var nb = notesOn ? tr.querySelector('.journal-notes-btn') : null;\n        if (nb) h += '<div class=\"pnb-cdet-notes\">'", "        var nb = notesOn ? tr.querySelector('.journal-notes-btn') : null;\n        if (nb) h += nb.outerHTML; if (false) h += '<div class=\"pnb-cdet-notes\">'")], ['L-cnotedet-inDetails'], ['cnotedet']),
     'm-notepal': ([('cards', "        if (!nb || nb.disabled) return null;\n        return { card: card,", "        return null;\n        return { card: card,")], ['L-cnote-paletteNote'], ['cnote']),
     'm-jredraw': ([('main', "                try { if (window.Penumbra.cards && window.Penumbra.cards.redraw) window.Penumbra.cards.redraw(); } catch (e) { }   // (cardnotes) the cards' Notes too\n", "")], ['L-cnote-autoDraw'], ['cnote']),
@@ -2103,6 +2104,15 @@ NEW = NEW - NEW_MARKSWEEP   # (marksweep is LIVE since ac56cc0, 2026-12-07: old 
 # (2026-12-07, pvonce) a fold, a sort, a filter in the pivot: its tiles are drawn once, not again in the next frame
 CHK['pcoff'] = CHK['pcoff'] + ['foldOnce']
 MUTANTS['pv-twice'] = ([('cards', "if (H.inPivot()) { sync(); if (on()) redrawNow(); } }, 60);", "if (H.inPivot()) { sync(); if (on()) draw(); } }, 60);")], ['L-pcoff-foldOnce'], ['pcoff'])
+# (2026-12-25, bandrest) a Board's lane heading: the share apart from the figure, as drawn and as laneSums writes it over
+SCN = SCN + ['gboardagg']
+CHK['gboardagg'] = ['laneShare', 'laneShareSync']
+NEW_BANDREST = {'L-gboardagg-laneShare', 'L-gboardagg-laneShareSync'}
+NEW = NEW | NEW_BANDREST   # (bandrest) add, never replace
+NEW = NEW - NEW_BANDREST   # (bandrest is LIVE since b60ce51, 2026-12-25: old checks now)
+MUTANTS['br-lane'] = ([('cards', "esc(laneAggText(agg))", "esc(agg.textContent.replace(/\\s+/g, ' ').trim())")], ['L-gboardagg-laneShare'], ['gboardagg'])
+MUTANTS['br-lanesync'] = ([('cards', "            var tx = laneAggText(agg);", "            var tx = agg.textContent.replace(/\\s+/g, ' ').trim();")], ['L-gboardagg-laneShareSync'], ['gboardagg'])
+MUTANTS['br-lanenone'] = ([('cards', "        return gaText(ga) + (s ? ' \\u00b7 ' + s : '');", "        return gaText(ga);")], ['L-gboardagg-laneShare', 'L-gboardagg-laneShareSync'], ['gboardagg'])
 
 def mutate(texts, name):
     t = dict(texts)

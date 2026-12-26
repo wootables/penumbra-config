@@ -23,8 +23,10 @@ if (-not $MainJs) { $MainJs = "$webroot\js\main.js" }
 if (-not $DashJs) { $DashJs = "$webroot\js\penumbra_dashboard.js" }
 if (-not $OrigMainJs) { $OrigMainJs = Join-Path $here 'orig_20261016\main.js' }
 if (-not $OrigDashJs) { $OrigDashJs = Join-Path $here 'orig_20261016\penumbra_dashboard.js' }
-if (-not $Out) { $Out = Join-Path $env:TEMP ('helpanchor_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }
+$ownOut = -not $Out      # without -Out: a folder of its own, gone with this script (_lib\README.md)
+if ($ownOut) { $Out = Join-Path $env:TEMP ('pnb_helpanchor_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '_' + $PID) }
 New-Item -ItemType Directory -Force $Out | Out-Null
+if ($ownOut) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $Out $PID }
 $hashEngine = [scriptblock]::Create([IO.File]::ReadAllText((Join-Path $here 'helphash_harness.ps1')))
 $dashEngine = [scriptblock]::Create([IO.File]::ReadAllText((Join-Path $here 'dashanchor_harness.ps1')))
 $all = $true
@@ -59,4 +61,4 @@ Write-Host $r.TrimEnd(); $all = $all -and ($r -match 'RESULT: GREEN')
 Write-Host "dash orig (pre-change): $OrigDashJs"
 $r = & $dashEngine -DashJs $OrigDashJs -Here $here -Out (Join-Path $Out 'dash_orig') -MustFail 'D1,D5,D6,D7' | Out-String
 Write-Host $r.TrimEnd(); $all = $all -and ($r -match 'RESULT: GREEN')
-Write-Host ('SUITE: ' + $(if ($all) { 'GREEN' } else { 'RED' }) + " (output in $Out)")
+Write-Host ('SUITE: ' + $(if ($all) { 'GREEN' } else { 'RED' }) + " (output in $Out" + $(if ($ownOut) { ' until this PowerShell ends; -Out <dir> keeps it' }) + ')')

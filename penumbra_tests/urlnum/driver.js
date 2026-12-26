@@ -11,16 +11,19 @@
 //       it; the next click on 2021 takes the level off
 //   fC  that link opened: the header menu's Clear sort on 2021 clears it
 //   uA  a plain ?sort=2021: the level is the number; the next click goes on to descending
-//   uB  ?sort=2021|desc,V_NAME, then a re-run (Run): every run while ?sort= is in the URL resolves it
-//       again, the by-name pass of a state load not after it - the level is the number at both; the
-//       next click on 2021 takes its level off and keeps V_NAME's
+//   uB  ?sort=2021|desc,V_NAME, then a re-run (Run): the level is the number at both; the next click on
+//       2021 takes the sort off
 //   uC  ?sort=0042|desc, then a re-run: a leading zero keeps the name TEXT (data() reads '0042' as text):
 //       the level is what a click keeps, not just any number its digits make
 //   uJ  a column named [1] too: ?sort=[1]|desc, a link made then, a re-run - the level stays TEXT (a
 //       number only: data() parses [1] as JSON, an array no click's equals and text readers misread)
+//   uE  ?sort=2021|desc,0042,[1] on a page without a report, its query typed and run. (2026-12-25) The
+//       address's sort is read on the first run that draws rows and kept after it (linkfix, 2026-12-07); a
+//       report's first run is a state load, whose by-name pass names the levels again. Here there is none:
+//       what the resolver names is what the page has.
 //   pA  a pivot report: its own heading sort marks as before, and a level named by a number in its sort
 //       (no path of today's puts one there) leaves the marks' repaint unbroken
-//   P-* premises; A-/B-/C-/U-/R-/Z-/H-* checks; E-* page errors
+//   P-* premises; A-/B-/C-/U-/R-/Z-/J-/N-/H-* checks; E-* page errors
 (function () {
   var JG = window.__UN || {};
   var SCN = window.__SCN;
@@ -107,6 +110,12 @@
 
   // ---- the run path -----------------------------------------------------------------------------------
   async function boot() {
+    if (SCN === 'uE') {   // no report: type the query; the scenario runs it
+      var cm = await until(function () { return document.querySelector('.CodeMirror'); }, 60000);
+      if (!cm) throw new Error('boot: no editor');
+      cm.CodeMirror.setValue('SELECT * FROM UN_FIXTURE');
+      await sleep(600); return;
+    }
     var ok = await until(function () {
       if (window.__queryDone < 1 || hides() < 1) return false;
       if (SCN === 'pA') return !!document.getElementById('pivotResultTable') && $('#pivot-output-container').is(':visible');
@@ -126,12 +135,12 @@
   // the premise on every flat page: data() hands the 2021 heading back as the number, 0042's as text
   // (uJ: and [1]'s as an array - JSON)
   function premise() {
-    var a = fTh('2021'), b = fTh('0042'), j = SCN === 'uJ' ? fTh('[1]') : null;
+    var has1 = SCN === 'uJ' || SCN === 'uE', a = fTh('2021'), b = fTh('0042'), j = has1 ? fTh('[1]') : null;
     var da = a ? $(a).data('colname') : undefined, db = b ? $(b).data('colname') : undefined, dj = j ? $(j).data('colname') : undefined;
     rec('P-' + SCN, da === 2021 && db === '0042' && colOf('2021') === '0' && colOf('0042') === '5' && (window.__rowsFixture || []).length === 60
-      && (SCN !== 'uJ' || (Array.isArray(dj) && colOf('[1]') === '6')),
+      && (!has1 || (Array.isArray(dj) && colOf('[1]') === '6')),
       'data(colname): 2021 -> ' + S(da) + ' (' + typeof da + '), 0042 -> ' + S(db) + ' (' + typeof db + '); places ' + colOf('2021') + ', ' + colOf('0042')
-      + (SCN === 'uJ' ? '; [1] -> ' + S(dj) + ' (array ' + Array.isArray(dj) + ') at ' + colOf('[1]') : ''));
+      + (has1 ? '; [1] -> ' + S(dj) + ' (array ' + Array.isArray(dj) + ') at ' + colOf('[1]') : ''));
   }
 
   var SC = {
@@ -247,6 +256,21 @@
       R.obs.sortRerun = s1;
       // GUARD: ...and after a re-run (the resolver alone)
       rec('J-rerun', rq && S(s1) === S(want), 'rerun ' + rq + '; sort ' + S(s1));
+    },
+    uE: async function () {
+      var e0 = errs().slice();
+      var rq = await requery(), s = sortNow(), lv = function (i) { return S(s[i] || null); };
+      premise();
+      R.obs.sortRerun = s;
+      // NEW: named by the resolver alone: 2021's level is the NUMBER a click keeps
+      rec('N-number', rq && s.length === 3 && lv(0) === S([2021, 'number', 'desc', 0]), 'run ' + rq + '; sort ' + S(s) + '; errors before ' + S(e0));
+      // GUARD: ...and only that one: 0042 and [1] stay text
+      rec('N-zero', rq && lv(1) === S(['0042', 'string', 'asc', 5]), 'level 2 ' + lv(1));
+      rec('N-json', rq && lv(2) === S(['[1]', 'string', 'asc', 6]), 'level 3 ' + lv(2));
+      // NEW: the next click on 2021 finds its level (as text it started over at ascending)
+      clickTh(fTh('2021')); await settle();
+      R.obs.afterClick = sortNow();
+      rec('N-nextClick', S(R.obs.afterClick) === '[]' && fMarks().length === 0, 'after a click on 2021: ' + S(R.obs.afterClick) + '; marks ' + S(fMarks()));
     },
     pA: async function () {
       var tbl = document.getElementById('pivotResultTable');

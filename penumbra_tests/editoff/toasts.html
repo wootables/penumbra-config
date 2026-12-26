@@ -11,6 +11,9 @@
  * Per site: -off1 / -off2 say "1 ... person was" / "2 ... people were" not notified and warn; -mix keeps the e-mail
  * and access-list words, one space between sentences, and warns; -mailed / -unauth / -none never say "not notified"
  * and keep their kind. A lift that fails is ONE red, Z-lift: the code moved, re-anchor.
+ * (2026-12-24, ntsweep) Moved: the panel's edit ends in sayLate(), the card's knows what was typed since, and both ends of the
+ * Shared note's save say it in sharedSaved() with sharedMentionsText(). -Control's build has the blocks as they were (`was`).
+ * Nothing is typed since Save here: what is said of that is privnote's to test.
  */
 (function () {
   var out = [], pass = 0, fail = 0;
@@ -30,20 +33,39 @@
   var res = {};
   try {
     var jrn = get('penumbra_journal.js'), main = get('main.js');
+    var was = main.indexOf('        function sharedSaved(') < 0, f1, f2, f3, f4, f5;
+    if (was) {
     var b1 = lift(jrn, '            endEdit(false);\n            var mr = resp.mention_results || [];', /status\(msg, [^;]*\);/g, 'panel edit');
-    var f1 = new Function('resp', 'status', b1.replace('endEdit(false);', ''));
+    f1 = new Function('resp', 'status', b1.replace('endEdit(false);', ''));
     var b2 = lift(main, '                endCardEdit($panel, false);\n                var mr = resp.mention_results || [];', /\.text\(said\.join\(' '\)\);/g, 'card edit');
-    var f2 = new Function('resp', '$status', b2.replace('endCardEdit($panel, false);', ''));
+    f2 = new Function('resp', '$status', b2.replace('endCardEdit($panel, false);', ''));
     var b3 = lift(main, '                var mr = resp.mention_results || [], em = mr.filter(', /                    box\.appendChild\(st\);\n                \}/g, 'shared save');
-    var f3 = new Function('resp', 'box', 'files', 'sharedSaveFiles', 'sharedClose', '$', 'text', 'base', 'key', b3);
+    f3 = new Function('resp', 'box', 'files', 'sharedSaveFiles', 'sharedClose', '$', 'text', 'base', 'key', b3);
     var b4 = lift(main, '                        if (said && (said.em || said.un', /box\.appendChild\(st\);\n                        \}/g, 'shared files step');
-    var f4 = new Function('said', 'box', b4);
+    f4 = new Function('said', 'box', b4);
+    } else {
+    f1 = new Function('resp', 'sayLate', "var found = false, more = false, since = [], aside = [], back = '', rid = 'r', esc = String;\n"
+      + lift(jrn, '            var mr = resp.mention_results || [];\n            var emailed = mr.filter(function (r) { return r.emailed; }).length, unauth = mr.filter(function (r) { return !r.authorized; }).length;\n            // (2026-11-28, editoff)', /sayLate\(msg, [^;]*;/g, 'panel edit'));
+    f2 = new Function('resp', '$status', 'var _seMore = false, _seOff = false;\n'
+      + lift(main, '                var mr = resp.mention_results || [];\n                var em = mr.filter(function (r) { return r.emailed; }).length, un = mr.filter(function (r) { return !r.authorized; }).length;\n                // (2026-11-28, editoff)', /\.text\(said\.join\(' '\)\);/g, 'card edit'));
+    // the save and its files step, both to the end that tells: files is empty for the first
+    f5 = new Function('resp', 'files', 'sharedSay', "var box = {}, text = 'x', key = 'k', run = { ed: { parentNode: box }, files: files, base: 'w', id: '1' }, nop = function () { }, yes = function () { return true; };\n"
+      + "var noteBoxHere = yes, sharedChanged = nop, sharedEnd = nop, sharedClose = nop, sharedStartsFrom = nop, sharedStatus = function (b, k, t) { throw new Error('said in the box: ' + t); };\n"
+      + "var $ = function () { return { children: function () { return { remove: nop }; } }; }; $.trim = function (s) { return String(s == null ? '' : s).trim(); };\n"
+      + lift(main, '        function sharedMentionsText(said) {', /\n        \}/g, 'shared words') + '\n' + lift(main, '        function sharedSaved(box, run, key, what, said) {', /\n        \}/g, 'shared end')
+      + '\nfunction sharedSaveFiles(box, run, key, rootId, said) { var failed = [], landed = 1;\n' + lift(main, '                if (!failed.length) { sharedSaved(box, run, key, landed', /\); return; \}/g, 'shared files step') + '\n}\n'
+      + lift(main, '                    var mr = resp.mention_results || [], said = {', /sharedSaved\(box, run, key, 'The note is', said\);/g, 'shared save'));
+    }
     var $s = function () { return { children: function () { return { remove: function () { } }; } }; };
     Object.keys(cases).forEach(function (k) {
       var resp = { status: 'success', mention_results: cases[k] }, r = {};
       f1(resp, function (msg, kind) { r.P = { msg: String(msg).replace(/<[^>]+>/g, ''), kind: kind }; });
       var st2 = { attr: function (a, v) { this.kind = v; return this; }, text: function (t) { this.msg = t; return this; } };
       f2(resp, st2); r.K = { msg: st2.msg, kind: st2.kind };
+      if (!was) {
+        ['S', 'U'].forEach(function (s) { r[s] = { msg: '', kind: 'none' }; f5(resp, s === 'U' ? [{ name: 'f' }] : [], function (b, kind, t) { r[s] = { msg: t, kind: kind }; }); });
+        res[k] = r; return;
+      }
       var box = document.createElement('div');
       f3(resp, box, [], function () { }, function () { }, $s, 'x', null, 'k');
       var sp = box.querySelector('.journal-rownote-status');

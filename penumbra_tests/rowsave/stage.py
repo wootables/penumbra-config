@@ -83,7 +83,7 @@ function readClobViaOci8($table, $clobCol, $whereCol, $whereVal) {
 }
 function logPenumbraAudit($rid, $action, $before, $after, $message = null, $extra = null) {
     if (is_file(__DIR__ . '/audit.broken')) throw new Exception('ORA-01653: audit table full');
-    pnbTestDb()->prepare('INSERT INTO AUDIT (REPORT_ID, ACTION, AFTER_JSON, WHO) VALUES (?, ?, ?, ?)')->execute(array($rid, $action, $after, $GLOBALS['currentUserKey']));
+    pnbTestDb()->prepare('INSERT INTO AUDIT (REPORT_ID, ACTION, AFTER_JSON, WHO, MESSAGE) VALUES (?, ?, ?, ?, ?)')->execute(array($rid, $action, $after, $GLOBALS['currentUserKey'], $message));
 }
 function penumbraReportTagsOf($sid) { return array(); }
 '''
@@ -101,6 +101,11 @@ EXTRA = {
     'x_failed.php': "<?php require __DIR__ . '/_save_helper.php'; $form = penumbraSaveStart(); $c = $form['row']['CODE'];"
                     " class PnbE extends PDOException { function __construct($c) { parent::__construct('SECRET_TABLE said no'); if (ctype_digit($c)) $this->errorInfo = array('HY000', (int)$c, ''); else $this->code = $c; } } penumbraSaveFailed(new PnbE($c));",
     'x_strict.php': "<?php require __DIR__ . '/_save_helper.php'; $form = penumbraSaveStart(); try { penumbraSaveConnect('occ')->prepare('INSERT INTO personal_info (last_name) VALUES (?)')->execute(array(str_repeat('L', 60))); } catch (PDOException $e) { penumbraSaveFailed($e); } penumbraSaveDone('cut short');",
+    # its row goes in, then it stops; one that stores the token and looks it up first, as the README says
+    'x_half.php': "<?php require __DIR__ . '/_save_helper.php'; $form = penumbraSaveStart(); getConnectionForTable('DUAL')->exec(\"INSERT INTO PENUMBRA_FORM_TEST (LAST_NAME, FIRST_NAME, CREATED_BY) VALUES ('Half', 'H', 'x')\"); throw new Exception('gone');",
+    'x_look.php': "<?php require __DIR__ . '/_save_helper.php'; $form = penumbraSaveStart(); penumbraSaveDone('The person was saved, but not the form.', array('id' => 5, 'look' => true));",
+    'x_token.php': "<?php require __DIR__ . '/_save_helper.php'; $form = penumbraSaveStart(); $db = getConnectionForTable('DUAL'); $q = $db->prepare('SELECT ID FROM PENUMBRA_FORM_TEST WHERE ENTRY_KEY = ?'); $q->execute(array($form['token']));"
+                   " if ($id = $q->fetchColumn()) penumbraSaveDone('Saved', array('id' => $id, 'repeat' => true)); $db->prepare(\"INSERT INTO PENUMBRA_FORM_TEST (LAST_NAME, FIRST_NAME, CREATED_BY, ENTRY_KEY) VALUES ('Tokened', 'T', 'x', ?)\")->execute(array($form['token'])); throw new Exception('gone');",
     'x_slow.php': "<?php require __DIR__ . '/_save_helper.php'; $form = penumbraSaveStart(); usleep(900000);"
                   " getConnectionForTable('DUAL')->exec(\"INSERT INTO PENUMBRA_FORM_TEST (LAST_NAME, FIRST_NAME, CREATED_BY) VALUES ('Slow', 'S', 'x')\"); penumbraSaveDone('slow');",
 }
@@ -132,7 +137,7 @@ def reports():
     return [
         (1, 'people', 'owner1', 'public', state([entry(1, 'test_add.php', label='New person'), entry(2, 'test_received.php', 'link', label='Mark received'),
                                                   entry(3, 'x_echo.php'), entry(4, 'x_throw.php'), entry(5, 'x_fatal.php'), entry(6, 'x_exit.php'),
-                                                  entry(7, 'x_stray.php'), entry(8, 'x_slow.php'), entry(9, 'x_echo.php', columns=mix[:5])])),
+                                                  entry(7, 'x_stray.php'), entry(8, 'x_slow.php'), entry(9, 'x_echo.php', columns=mix[:5]), entry(10, 'x_half.php')])),
         (2, 'private', 'owner1', 'viewer1', state([entry(1, 'x_echo.php', who='edit'), entry(2, 'x_echo.php', who='list', people=['Friend1']), entry(3, 'x_echo.php', 'link', who='edit'),
                                                     entry(4, 'x_echo.php', who='sometimes'), entry(5, 'x_echo.php', columns=mix[5:]), entry(6, 'x_echo.php', columns=[])])),
         (3, 'sealed', 'owner1', 'public', {'encrypted': True, 'content': 'c2VhbGVk', 'viewOptions': {'saveScripts': [entry(1, 'x_echo.php')]}}),
@@ -141,7 +146,8 @@ def reports():
                                                 entry(3, 'occ_add_person.php', columns=OCCCOLS[:2], label='Names only'), entry(4, 'x_strict.php', columns=OCCCOLS[:1])])),
         (6, 'takes', 'owner1', 'public', state([entry(1, 'x_takes.php', columns=[{'name': 'Name', 'as': 'field:unit'}, {'name': 'BORN', 'as': 'text'}, {'name': 'OK', 'as': 'text'}]),
                                                  entry(2, 'x_takes.php', columns=[{'name': 'NAME', 'as': 'text'}, {'name': 'SALARY', 'as': 'text'}]), entry(3, 'x_takes.php', columns=[{'name': 'NOTE', 'as': 'yesno'}]),
-                                                 entry(4, 'x_connect.php', columns=[{'name': 'WHICH', 'as': 'text'}]), entry(5, 'x_failed.php', columns=[{'name': 'CODE', 'as': 'text'}])])),
+                                                 entry(4, 'x_connect.php', columns=[{'name': 'WHICH', 'as': 'text'}]), entry(5, 'x_failed.php', columns=[{'name': 'CODE', 'as': 'text'}]), entry(6, 'x_token.php'), entry(7, 'x_look.php')])),
+        (7, 'broken', 'owner1', 'public', {'x': 1}),
     ]
 
 def build(stage, src, app):
@@ -150,11 +156,12 @@ def build(stage, src, app):
         return p if os.path.exists(p) else os.path.join(app, rel)
     os.makedirs(os.path.join(stage, 'plugins', 'forms'), exist_ok=True)
     os.makedirs(os.path.join(stage, 'sess'), exist_ok=True)
+    os.makedirs(os.path.join(stage, 'logs'), exist_ok=True)   # the app's state folder: the helper keeps its tokens under it
     dbc = open(pick('db_connection.php'), encoding='utf-8', errors='surrogateescape', newline='').read()
     lifted = '\n'.join(pnblift.lift(dbc, n, lang='php') for n in LIFT)
     with open(os.path.join(stage, 'db_connection.php'), 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
         f.write(STUB + lifted + '\n')
-    for rel in ('report_auth.php', 'penumbra_save_scripts.php', 'penumbra_crash.php'):
+    for rel in ('report_auth.php', 'penumbra_save_scripts.php', 'penumbra_crash.php', 'penumbra_maintenance.php'):
         shutil.copyfile(pick(rel), os.path.join(stage, rel))
     forms = os.path.join(src, 'plugins', 'forms')
     if not os.path.isdir(forms): forms = os.path.join(app, 'plugins', 'forms')
@@ -174,14 +181,14 @@ def fresh(stage):
     d = sqlite3.connect(p)
     d.executescript('''
       CREATE TABLE PENUMBRA_REPORTS (ID INTEGER PRIMARY KEY, SHORT_ID TEXT, TITLE TEXT, OWNER_ID TEXT, AUTHORIZED TEXT, STATE_DATA TEXT);
-      CREATE TABLE AUDIT (ID INTEGER PRIMARY KEY, REPORT_ID INTEGER, ACTION TEXT, AFTER_JSON TEXT, WHO TEXT);
+      CREATE TABLE AUDIT (ID INTEGER PRIMARY KEY, REPORT_ID INTEGER, ACTION TEXT, AFTER_JSON TEXT, WHO TEXT, MESSAGE TEXT);
       CREATE TABLE PENUMBRA_FORM_TEST (ID INTEGER PRIMARY KEY, LAST_NAME TEXT NOT NULL, FIRST_NAME TEXT NOT NULL, UNIT_ID TEXT, START_DATE TEXT,
         ANIMAL_CONTACT TEXT, COMMENTS TEXT, RECEIVED_ON TEXT, RECEIVED_BY TEXT, CREATED_BY TEXT NOT NULL, CREATED_AT TEXT DEFAULT CURRENT_TIMESTAMP, ENTRY_KEY TEXT UNIQUE);
       INSERT INTO PENUMBRA_FORM_TEST (ID, LAST_NAME, FIRST_NAME, UNIT_ID, START_DATE, ANIMAL_CONTACT, CREATED_BY) VALUES
         (101, 'Adams', 'Ruth', 'Biology', '2026-01-12', 'Y', 'seed'), (102, 'Baker', 'Tom', 'Chemistry', '2026-03-02', 'N', 'seed'), (103, 'O''Brien', 'Kit', 'Biology', NULL, 'Y', 'seed');
     ''')
     for i, sid, own, auth, st in reports():
-        d.execute('INSERT INTO PENUMBRA_REPORTS VALUES (?, ?, ?, ?, ?, ?)', (i, sid, 'Report ' + sid, own, auth, json.dumps(st)))
+        d.execute('INSERT INTO PENUMBRA_REPORTS VALUES (?, ?, ?, ?, ?, ?)', (i, sid, 'Report ' + sid, own, auth, json.dumps(st) if sid != 'broken' else '{"query": "SEL'))
     d.commit(); d.close()
 
 def rows(stage, sql, args=()):

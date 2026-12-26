@@ -1510,6 +1510,17 @@
     R.info.vo2 = [vo().length, want, vo().map(function (r) { return r.text + ' | ' + r.sub; })];
     R.chk.voCount = ok && vo().length === want && want >= 10;
     R.chk.voState = vo().some(function (r) { return /^(on|off); /.test(r.sub); }) && vo().some(function (r) { return /^Default; /.test(r.sub); });
+    // (2026-12-23, ntsweep) two lookup columns: each one's "Only values from the list" box is a row of its own that names its column
+    // (js/penumbra_fields.js gives the box an id and an aria-label)
+    var jrc = document.getElementById('journalRowConfig'), jsh = jrc ? jrc.style.display : '', jbx = $('<div></div>').html(['Reviewer', 'Approver'].map(function (n, i) {
+      return '<label><input type="checkbox" id="zzLk' + i + '"' + (i ? '' : ' checked') + ' aria-label="Only values from the list: ' + n + '"> Only values from the list</label>'; }).join(''));
+    if (jrc) { jrc.style.display = ''; $(jrc).append(jbx); }
+    await open('only values'); await sleep(200);
+    var lkr = vo().filter(function (r) { return r.text.indexOf('Only values') !== -1; }); R.info.voLookup = lkr.map(function (r) { return r.text + ' | ' + r.sub; });
+    R.chk.voLookupNames = lkr.length === 2 && lkr.some(function (r) { return r.text === 'View Options: Only values from the list: Reviewer' && /^on; /.test(r.sub); })
+      && lkr.some(function (r) { return r.text === 'View Options: Only values from the list: Approver' && /^off; /.test(r.sub); });
+    jbx.remove(); if (jrc) { jrc.style.display = jsh; }
+    await open('view options'); await sleep(200);
     var cb = document.getElementById('viewOptionClickFilter'), before = cb ? cb.checked : null;
     var picked = await pickRow('View Options: Click-to-Filter'); if (picked) { await enter(); } await sleep(800);
     var active = -1; try { active = $('#editorTabs').tabs('option', 'active'); } catch (e) { }

@@ -6,7 +6,8 @@
 param([string]$App = '')
 if (-not $App) { $App = [IO.Path]::Combine('\\oitras.oit.ncsu.edu\c$', 'inetpub\wwwroot\sponsor_migration\penumbra') }
 $here = if ($PSScriptRoot) { $PSScriptRoot } else { [IO.Path]::Combine('\\oitras.oit.ncsu.edu\d$', 'Utilities\PHP_penumbra\penumbra_tests\hubtips') }   # run as a scriptblock (unsigned scripts are blocked)
-$tmp = Join-Path $env:TEMP ('hubtips_' + [guid]::NewGuid().ToString('N').Substring(0, 6)); [void][IO.Directory]::CreateDirectory($tmp)
+$tmp = Join-Path $env:TEMP ('pnb_hubtips_' + [guid]::NewGuid().ToString('N').Substring(0, 6)); [void][IO.Directory]::CreateDirectory($tmp)
+& py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $tmp $PID      # what is left of its browsers goes with this script (_lib\README.md)
 $src = [IO.File]::ReadAllText((Join-Path $App 'health.php'))
 $a = $src.IndexOf('    function tipOf(i)'); $b = $src.IndexOf('    function stickH()')
 if ($a -lt 0 -or $b -lt $a) { 'FAIL lift: tip script not found'; exit 1 }
@@ -25,5 +26,5 @@ foreach ($l in $lines) {
     if ($m.Success -and $m.Groups[1].Value -eq $m.Groups[3].Value -and $m.Groups[2].Value -eq $m.Groups[4].Value) { $pass++; "  ok   $l" } else { $fail++; "  FAIL $l" }
 }
 if ($lines.Count -ne 8) { $fail++; "  FAIL expected 8 steps, got $($lines.Count)" }
-if ((Split-Path -Leaf $tmp) -like 'hubtips_*') { try { [IO.Directory]::Delete($tmp, $true) } catch { } }
+if ((Split-Path -Leaf $tmp) -like 'pnb_hubtips_*') { try { [IO.Directory]::Delete($tmp, $true) } catch { } }
 "SUMMARY  pass=$pass  fail=$fail"; if ($fail) { 'RESULT: RED' } else { 'RESULT: GREEN' }

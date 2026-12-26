@@ -71,6 +71,11 @@ $MUTANTS = array(
     'export-sql'    => array('journal_export.php', " . (\$privCol ? \" AND NVL(IS_PRIVATE, 0) = 0\" : '') . \"", " . \"", null),
     'install-alter' => array('manage_journal.php', "        \$runStmt('journal_private_alter', \$stmts['journal_private_alter']);\n", "", null),
     'install-early' => array('manage_journal.php', "if (\$hasPrivate && in_array('PENUMBRA_JOURNAL', \$inSchema, true)", "if (in_array('PENUMBRA_JOURNAL', \$inSchema, true)", null),
+    'editexpect'    => array('manage_journal.php', "if (!\$note_private && isset(\$data['expect_private']) &&", "if (false &&", array('E-expect-public')),
+    'editthread'    => array('manage_journal.php', "\$note_private = journalNoteThreadPrivate(\$note, (int)\$report['ID']);   // (fsweep) its thread's: no text", "\$note_private = journalNoteIsPrivate(\$note);   // no text", array('E-expect-thread')),
+    'mailadd'       => array('manage_journal.php', "                if (!\$emailed) \$notifyWarn = 'The note is saved, but its e-mails could not all be sent.';   // (2026-12-23, ntsweep) said only when", "                // said only when", array('N-mail-add')),
+    'mailreply'     => array('manage_journal.php', "                    if (!\$emailed) \$notifyWarn = 'The note is saved, but its e-mails could not all be sent.';", "", array('N-mail-reply')),
+    'mailedit'      => array('manage_journal.php', "                if (!\$emailed) \$pnbMailFail = true;\n", "", array('N-mail-edit')),
     'replygone'     => array('manage_journal.php', "            } else {
                 // (2026-11-17, replygone)", "            } elseif (false) {
                 // (2026-11-17, replygone)", null),
@@ -387,8 +392,8 @@ function journalRowRefLine($scope, $t) { return ''; }
 function journalRowRefText($scope, $k, $snap) { return ''; }
 function journalResolveMentionAccess($c, $r, $uids) { $o = array(); foreach ($uids as $u) $o[$u] = array('authorized' => true, 'name' => ucfirst($u) . ' Doe'); return $o; }
 function journalTargetCanOpenJournal($r, $u) { return true; }
-function journalSendMentionEmail() { $GLOBALS['MAILS'][] = array('mention', func_get_args()); return true; }
-function journalSendReplyEmail() { $GLOBALS['MAILS'][] = array('reply', func_get_args()); return true; }
+function journalSendMentionEmail() { $GLOBALS['MAILS'][] = array('mention', func_get_args()); return empty($GLOBALS['MAIL_FAIL']); }   // (2026-12-23, ntsweep) N-mail-*
+function journalSendReplyEmail() { $GLOBALS['MAILS'][] = array('reply', func_get_args()); return empty($GLOBALS['MAIL_FAIL']); }
 function journalAuthorName() { return 'Kim Doe'; }
 function journalUpdateNoteText($id, $rid, $text, $m, $base = null, $editor = null) { $GLOBALS['UPDATES'][] = array($id, $text, $m, $base); return 1; }
 function journalDeleteSharedNote($id, $rid, $base) { return 1; }
@@ -449,6 +454,7 @@ $run = function ($action, $user, $setup = array()) use ($bodies) {
     $GLOBALS['SHARED'] = !empty($setup['shared']);
     $GLOBALS['NUMROWS'] = isset($setup['numrows']) ? $setup['numrows'] : 1;
     $GLOBALS['ROOT_FLAG_NOW'] = array_key_exists('rootflag', $setup) ? $setup['rootflag'] : null;   // (flaprace)
+    $GLOBALS['MAIL_FAIL'] = !empty($setup['mailfail']);
     $_GET = isset($setup['get']) ? $setup['get'] : array();
     $_POST = array(); $_FILES = array();
     $GLOBALS['currentUserKey'] = $user;   // journalRowNotesVersion reads the request's user as manage_journal.php's global
@@ -645,6 +651,31 @@ $mm = $r['mails'] ? $r['mails'][0][1] : array();
 A('E-edit-audit', count($r['updates']) === 1 && ($au['action'] ?? '') === 'JOURNAL_EDIT' && strpos((string)$au['before'], 'secret') === false && strpos((string)$au['after'], 'secret') === false
     && strpos((string)$au['after'], 'excerpt') === false && strpos((string)$au['msg'], 'cat') === false && strpos((string)$au['before'], '"private":1') !== false, json_encode($au));
 A('E-edit-mail', isset($mm[8]) && $mm[8] === true, 'a new mention in a private note is told it is private: ' . json_encode($mm ? array_slice($mm, 7) : null));
+// N-mail-*  (2026-12-23, ntsweep) an e-mail that could not be sent: the note is in, and the answer says so (it said nothing at all)
+$MF = 'The note is saved, but its e-mails could not all be sent.'; $CAT = array(array('user' => 'cat', 'name' => 'Cat'));
+$r = $run('add', 'ann', array('body' => $addBody(array('note_text' => 'look @cat', 'mentions' => $CAT)), 'mailfail' => true));
+A('N-mail-add', ($r['j']['status'] ?? '') === 'success' && count($r['inserts']) === 1 && count($r['mails']) === 1 && ($r['j']['mention_results'][0]['emailed'] ?? null) === false && ($r['j']['mail_notice'] ?? '') === $MF, $brief($r));
+$r = $run('add', 'bob', array('body' => $addBody(array('parent_id' => 20, 'note_text' => 'an answer')), 'mailfail' => true));
+A('N-mail-reply', ($r['j']['status'] ?? '') === 'success' && count($r['mails']) >= 1 && $r['mails'][0][0] === 'reply' && ($r['j']['mail_notice'] ?? '') === $MF, $brief($r) . ' ' . count($r['mails']));
+$r = $run('edit', 'ann', array('body' => array('note_id' => 10, 'note_text' => 'secret plan v3 @bob @cat', 'mentions' => array(array('user' => 'bob', 'name' => 'Bob'), $CAT[0])), 'mailfail' => true));
+A('N-mail-edit', ($r['j']['status'] ?? '') === 'success' && count($r['updates']) === 1 && count($r['mails']) === 1 && ($r['j']['mail_notice'] ?? '') === $MF, $brief($r));
+$r = $run('add', 'ann', array('body' => $addBody(array('note_text' => 'look @cat', 'mentions' => $CAT))));
+$r2 = $run('edit', 'ann', array('body' => array('note_id' => 10, 'note_text' => 'secret plan v3 @bob @cat', 'mentions' => array(array('user' => 'bob', 'name' => 'Bob'), $CAT[0]))));
+A('N-mail-sent', count($r['mails']) === 1 && count($r2['mails']) === 1 && !isset($r['j']['mail_notice']) && !isset($r2['j']['mail_notice']), $brief($r) . ' ' . $brief($r2));
+// E-expect-*  (2026-12-23, ntsweep) an edit begun while its thread was private, and everyone reads the thread now: refused, nothing written
+$XE = function ($id, $x, $more = array()) use ($run) {
+    $b = array('note_id' => $id, 'note_text' => 'other words', 'mentions' => array());
+    if ($x !== null) $b['expect_private'] = $x;
+    return $run('edit', 'ann', array_merge(array('body' => $b), $more));
+};
+$xOk = function ($r) { return ($r['j']['status'] ?? '') === 'success' && count($r['updates']) === 1; };
+$r = $XE(60, 1);
+A('E-expect-public', $r['code'] === 409 && ($r['j']['code'] ?? '') === 'privacy_changed' && ($r['j']['private'] ?? null) === 0 && !$r['updates'] && !$r['audit'], $brief($r));
+$r = $XE(10, 1); $r2 = $XE(60, null); $r3 = $XE(60, 0);
+A('E-expect-fine', $xOk($r) && $xOk($r2) && $xOk($r3), 'still private; not said; said to be public: ' . $brief($r) . ' ' . $brief($r2) . ' ' . $brief($r3));
+$MX = fixture(); foreach ($MX as $mi => $mx) if ($mx['ID'] === '61') $MX[$mi]['IS_PRIVATE'] = '1';
+$r = $XE(60, 1, array('notes' => $MX));
+A('E-expect-thread', $xOk($r), 'a public root with a private reply is a private thread: ' . $brief($r));
 $r = $run('edit', 'bob', array('body' => array('note_id' => 10, 'note_text' => 'bob rewrites it', 'mentions' => array()), 'shared' => true));
 A('E-shared-never', strpos(($r['j']['message'] ?? ''), 'Only the note\'s author can edit it.') === 0 && !$r['updates'], 'a private note is never a Shared note anyone edits: ' . $brief($r));
 

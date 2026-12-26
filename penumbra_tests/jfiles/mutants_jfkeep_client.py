@@ -15,11 +15,11 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'manage_journal.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php')
 M = [
     # the list: a file's keep-until line, the Show filter
     ('k-over-on-last-day', PJ, "function flKeepOver(m) { return !!(m && m.k && m.k !== FL_FOREVER && flDaysTo(m.k) < 0); }", "function flKeepOver(m) { return !!(m && m.k && m.k !== FL_FOREVER && flDaysTo(m.k) <= 0); }"),
-    ('k-line-none', PJ, "        if (m.k) {   // (2026-12-20, jfkeep) its keep-until date", "        if (false) {   // (2026-12-20, jfkeep) its keep-until date"),
+    ('k-line-none', PJ, "        if (m && m.k) {   // (2026-12-20, jfkeep) its keep-until date", "        if (false) {   // (2026-12-20, jfkeep) its keep-until date"),
     ('k-line-over-unmarked', PJ, "(flKeepOver(m) ? ' is-keep-over' : '')", "''"),
     ('k-show-no-group', PJ, "        if (anyK) h += '<optgroup label=\"Keep period\">", "        if (false) h += '<optgroup label=\"Keep period\">"),
     ('k-show-over-any', PJ, "            if (s === 'k:over') return flKeepOver(m);", "            if (s === 'k:over') return !!(m && m.k);"),
@@ -32,8 +32,8 @@ M = [
     ('k-added-from-note', PJ, "var a = (m && m.ad) || (m && m.at ? String(m.at).slice(0, 10) : '') ||", "var a = (m && m.at ? String(m.at).slice(0, 10) : '') ||"),
     # Edit details
     ('k-open-hand-follows', PJ, "        if (k ? !(m && m.kr) : !!flDetKeepRule(r, m, st)) st.ka = '0';\n", ""),
-    ('k-sync-hand-moves', PJ, "        if (st.ka === '1') {\n            var rule = flDetKeepRule(r, m, st);\n            if (rule !== null) { st.k = rule === FL_FOREVER ? '' : rule; st.kf = rule === FL_FOREVER ? '1' : ''; kin.value = st.k;",
-                              "        if (true) {\n            var rule = flDetKeepRule(r, m, st);\n            if (rule !== null) { st.k = rule === FL_FOREVER ? '' : rule; st.kf = rule === FL_FOREVER ? '1' : ''; kin.value = st.k;"),
+    ('k-sync-hand-moves', PJ, "        if (st.ka === '1') {\n            var rule = flDetKeepRule(r, m, st);\n            if (rule !== null) { st.k = rule === FL_FOREVER ? '' : rule; st.kf = rule === FL_FOREVER ? '1' : ''; flDay().set(kin, st.k);",
+                              "        if (true) {\n            var rule = flDetKeepRule(r, m, st);\n            if (rule !== null) { st.k = rule === FL_FOREVER ? '' : rule; st.kf = rule === FL_FOREVER ? '1' : ''; flDay().set(kin, st.k);"),
     ('k-typed-not-hand', PJ, "        $(document).on('input change', '.jf-docform .jf-keep-date', function () { var id = $(this).closest('.jf-file').attr('data-note-id'); if (id && _fl.det[id]) _fl.det[id].ka = '0'; });\n", ""),
     ('k-forever-not-hand', PJ, "        $(document).on('input change', '.jf-docform .jf-keep-fv', function () { var id = $(this).closest('.jf-file').attr('data-note-id'); if (id && _fl.det[id]) _fl.det[id].ka = '0'; });\n", ""),
     ('k-follow-dead', PJ, "            st.ka = '1';\n            flRepaintItem(id, '.jf-keep-date');", "            flRepaintItem(id, '.jf-keep-date');"),
@@ -64,11 +64,12 @@ M = [
     ('k-applied-keep-lost', PJ, "rev: s.rev || '', keep: s.keep || null, keep_from: s.keep_from || null });", "rev: s.rev || '' });"),
     ('k-summary-no-kept', PJ, "        if (kt.length || dk) s += ' Kept: '", "        if (false) s += ' Kept: '"),
     # Deleted files, a file's history
-    ('k-del-forever-unsaid', PJ, "        else if (it.keep === FL_FOREVER) meta += ' · kept permanently (its keep period)';   // (2026-12-20, jfkeep)\n", ""),
-    ('k-del-keep-unmarked', PJ, "' · kept until ' + esc(filesDay(it.kept_until)) + ' (its keep period)'", "' · kept until ' + esc(filesDay(it.kept_until))"),
+    ('k-del-forever-unsaid', PJ, "        if (!it.held && it.keep === FL_FOREVER) meta.push('kept permanently (its keep period)');   // (2026-12-20, jfkeep) on hold: its badge says it\n        else if", "        if"),
+    ('k-del-held-forever-said', PJ, "        if (!it.held && it.keep === FL_FOREVER) meta.push(", "        if (it.keep === FL_FOREVER) meta.push("),   # (2026-12-24, frows)
+    ('k-del-keep-unmarked', PJ, "'kept until ' + esc(filesDay(it.kept_until)) + ' (its keep period)'", "'kept until ' + esc(filesDay(it.kept_until))"),
     ('k-del-private-days', PJ, "(it.held || (it.keep && String(it.keep) >= filesToday()) ? 'It is here only because '", "(true ? 'It is here only because '"),
     ('k-del-private-days-over', PJ, "(it.keep && String(it.keep) >= filesToday())", "(it.keep)"),
-    ('k-del-30-as-kept', PJ, "' · removed on or after '", "' · kept until '"),
+    ('k-del-30-as-kept', PJ, "'removed on or after '", "'kept until '"),
     ('k-del-private-why', PJ, "(it.held ? 'it is on hold' : 'its keep period has not ended')", "'it is on hold'"),
     ('k-del-intro', PJ, "', or once its keep period is over, if that is later. Restore puts a file back with its note.'", "'. Restore puts a file back with its note.'"),
     ('k-hist-rule-unsaid', PJ, r"t = (e.rule ? 'Moved with the report\'s keep periods, changed by ' + who : 'Its details changed by ' + who) + t; break;",

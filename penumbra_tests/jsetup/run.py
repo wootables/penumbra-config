@@ -1,0 +1,637 @@
+# =============================================================================
+# THE JOURNAL'S SETUP PANEL, suite "jsetup" (2026-12-24, jopts): View Options > Report Journal, the box in which a report's
+# editors choose the row key, add the columns people fill in and turn on the row notes.
+#
+# The REAL main.js and js/penumbra_fields.js with every stylesheet and theme of the app, the panel in a copy of the console,
+# on the pick list suite's page (its fixture and fake server: picklist\run.py's page builder, so that folder must be beside
+# this one). A real mouse and real keys over CDP. What a click then does to the table is jrowfeat's, picklist's, pvnotes' and
+# togglefix's to check; this one checks the panel itself.
+#
+#   py -3 run.py                                candidate = the live app
+#   py -3 run.py --dir D                        a build laid out like the webroot; a file D lacks comes from the live app
+#   py -3 run.py --scn a,b   --verbose   --shots DIR
+#   py -3 run.py --firefox                      the same checks in the installed Firefox, headless (rowsave\page.py's client)
+#   py -3 run.py --mutants | --mutant a,b       one thing broken at a time: exactly the checks named for it go red
+#
+# About 40 s, the planted breaks about two minutes (three pages at a time in one headless Edge), Firefox about 80 s (two of
+# them, a page at a time in each: the keys go to the window in front). Writes to %TEMP% only.
+# Needs Python 3 + websocket-client.
+# =============================================================================
+import base64, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+import websocket
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '_lib')); sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve
+APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
+PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
+EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+args = sys.argv[1:]
+def opt(n, d=None):
+    if n in args: i = args.index(n); v = args[i + 1]; del args[i:i + 2]; return v
+    return d
+def flag(n):
+    if n in args: args.remove(n); return True
+    return False
+DIR, SCN, SHOTS, ONE = opt('--dir', APP), opt('--scn'), opt('--shots'), opt('--mutant')
+ALLM, VERBOSE, FOX = flag('--mutants'), flag('--verbose'), flag('--firefox')
+if args: raise SystemExit('unknown arguments: ' + ' '.join(args))
+def f(rel):
+    p = os.path.join(DIR, rel)
+    return p if os.path.isfile(p) else os.path.join(APP, rel)
+CSS1 = ['jquery-ui.css', 'codemirror.min.css', 'show-hint.css', 'foldgutter.css', 'main.css', 'penumbra_people.css', 'penumbra_idcard.css', 'penumbra_verified.css', 'penumbra_tiles.css', 'density.css']
+CSS2 = ['search_builder.css', 'penumbra_presets.css', 'penumbra_dict.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_groupcap.css', 'penumbra_cellsel.css', 'penumbra_cards.css',
+        'penumbra_fields.css', 'penumbra_rowsave.css', 'penumbra_colmenu.css', 'penumbra_wsmenu.css', 'penumbra_aiprofile.css', 'penumbra_find.css', 'penumbra_railfade.css', 'penumbra_palette.css']
+THEMES = 'default dark-blue graphite-brass light-sepia wolfpack wolfpack-dark midnight monochrome solarized-light solarized-dark forest neon-pulse tangerine amethyst gruvbox terminal matrix hello-kitty blueprint harbor ember bordeaux'.split()
+
+# ---- planted breaks: name -> (file, old, new, scenarios, the checks that must go red: these and no others)
+M, FJ, CSS, PAL = 'js/main.js', 'js/penumbra_fields.js', 'css/main.css', 'js/penumbra_palette.js'
+MUTANTS = {
+    'k-change': (M, "_jKeyOpen = this.getAttribute('aria-expanded') !== 'true';", "_jKeyOpen = false;", ['key'], ['KL-open', 'KL-twice']),
+    'k-twice': (M, "            if (e.originalEvent && e.originalEvent.detail > 1) return;   // a double click's second: it closed what the first opened\n", "", ['key'], ['KL-twice']),
+    'k-auto': (M, "(!cols.length || (_jKeyOpen === null ? !(v && (v.ok || v.reason === 'nodata')) : _jKeyOpen))", "(_jKeyOpen === null ? false : _jKeyOpen)", ['key'], ['KL-none', 'KL-shared']),
+    'k-norows': (M, "!(v && (v.ok || v.reason === 'nodata'))", "!(v && v.ok)", ['run'], ['RN-empty']),
+    'r-follow': (M, "            setupFollowsRun();\n            var real = false;", "            var real = false;", ['run'], ['RN-double', 'RN-columns', 'RN-typing', 'RN-focus', 'RN-marks']),
+    'r-typing': (M, "                if (at && $(at).closest('.jrc-cols').length) { _jPanelLate = true; return; }\n", "", ['run'], ['RN-typing', 'RN-focus']),
+    'r-late': (M, "function () { if (_jPanelLate) setupFollowsRun(); });", "function () { });", ['run'], ['RN-typing', 'RN-focus']),
+    'r-chips': (M, "if (cols.length && cols.join('\\n') !== had.join('\\n')) {", "if (false) {", ['run'], ['RN-columns']),
+    'k-lock': (M, "$('#journalRowCfgStep2').find('#journalAddColBtn, #journalAddToggleBtn,", "$('#journalRowCfgStep2').find('#journalAddToggleBtn,", ['key'], ['KL-untick', 'KL-none', 'KL-shared', 'KL-norows']),
+    'k-over': (CSS, "#journalRowConfig #journalKeyPick:not([hidden]) + .jrc-line { grid-column: 2 / -1; grid-row: 2; }", "#journalRowConfig #journalKeyPick:not([hidden]) { grid-row: 2; }", ['key'], ['KL-still']),
+    'k-bold': (CSS, "#journalRowConfig .journal-keycol-chip.is-checked {   /* not bold: a wider one moves the rest */\n", "#journalRowConfig .journal-keycol-chip.is-checked {   /* not bold: a wider one moves the rest */\n    font-weight: 600;\n", ['key'], ['KL-still']),
+    'r-ends': (M, "        try { window.Penumbra.journalSetupFollows(); } catch (eJs)", "        try { } catch (eJs)", ['run'], ['RN-slow', 'RN-failed']),
+    'r-marks': (M, "            if (!$note.length) return;\n            drawKeyRow(v);\n", "            if (!$note.length) return;\n            _jPanelRows = masterRowData;\n            drawKeyRow(v);\n", ['run'], ['RN-marks']),
+    'm-asks': (M, "            if (fieldsMod() && fieldsMod().syncAdds) fieldsMod().syncAdds();", "", ['menu'], ['MN-asks']),
+    'm-why': (M, "why: b.title,", "why: '',", ['menu'], ['MN-limits', 'MN-asks']),
+    'm-off': (M, "if (!cm || typeof cm.openItems !== 'function') { $box.prop('hidden', !$box.prop('hidden')); return; }", "if (!cm || typeof cm.openItems !== 'function') return;", ['menu'], ['MN-off']),
+    'm-nofields': (M, "b.hidden = b.id !== 'journalAddToggleBtn' && !fieldsMod();", "b.hidden = false;", ['menu'], ['MN-nofields']),
+    'm-focus': (M, "{ focusEl: btn, kbd: true, noClear: true }", "{ kbd: false, noClear: true }", ['menu'], ['MN-keys']),
+    'a-open': (FJ, "            _open[f.key] = 1;   // (jopts) its options are the next thing to set\n", "", ['add'], ['AD-open']),
+    'a-foot': (CSS, "#journalRowConfig .jrc-foot:has(.journal-rowcfg-status:not(:empty)) > .journal-rowcfg-foot { display: none; }", "", ['add'], ['AD-foot']),
+    'l-follow': (FJ, "        if (f) $('#journalFieldList .journal-field-def[data-key=\"' + cssq(fk) + '\"] > .journal-field-def-head > .jrc-facts').html(factsHtml(f));", "", ['lines'], ['LN-follow']),
+    'l-kept': (FJ, "var open = !!(more && _open[f.key]),", "var open = false,", ['lines'], ['LN-kept']),
+    'l-locked': (FJ, ".not('.journal-field-def-more').prop('disabled', lock)", ".prop('disabled', lock)", ['lines'], ['LN-locked']),
+    'l-from': (FJ, "(p ? 'from the ' : 'copied from the ')", "'from the '", ['lines'], ['LN-from']),
+    'l-save': (CSS, "#saveScriptsConfig :is(.journal-rowcfg-desc, .journal-rowcfg-foot, .journal-rowcfg-status) {", "#saveScriptsConfigX :is(.journal-rowcfg-desc, .journal-rowcfg-foot, .journal-rowcfg-status) {", ['lines'], ['LK-save']),
+    'l-place': (CSS, "#journalRowConfig .jrc-row:not(.jrc-who) > .jrc-facts { grid-area: 1 / 3; }\n", "", ['lines'], ['LN-icon']),
+    'l-marks': (FJ, "' name\"' + NOPM + '>'", "' name\">'", ['lines'], ['LN-keepout']),
+    'l-shut': (FJ, ", def + '.journal-field-opt-add', def + '.journal-field-def-more');", ", def + '.journal-field-opt-add');", ['move'], ['MV-shut']),
+    'l-under': (FJ, "            if (a && list.contains(a) && /^(?:INPUT|SELECT)$/.test(a.tagName)) { renderSoon(); return; }", "            ", ['move'], ['MV-typing']),
+    'n-hide': (CSS, "#journalRowConfig [hidden] { display: none !important; }", "", ['notes'], ['NT-off']),
+    'p-note': (M, "            // ...and the row key's note drops a stale \"saved with the key\" at once.\n            try { if ($('#journalKeyUniqueNote').length && keyCols())", "            // ...and the row key's note drops a stale \"saved with the key\" at once.\n            try { if (document.getElementById('journalKeyUniqueNote') && keyCols())", ['pop'], ['PO-saved']),
+    'p-typing': (FJ, "    function inEditor() {\n        var list = $('#journalFieldList')[0], a = list && list.ownerDocument.activeElement;", "    function inEditor() {\n        var a = document.activeElement, list = document.getElementById('journalFieldList');", ['pop'], ['PO-typing']),
+    'q-moved': (PAL, " || f.closest('label') || target) : target);", " || target) : target);", ['palette'], ['PA-moved']),
+    'q-open': (PAL, "if (more) { click(more); }", "", ['palette'], ['PA-opens', 'PA-moved']),
+    'q-words': (PAL, "'report journal', lab, cb,", "'journal row features', lab, cb,", ['palette'], ['PA-rows']),
+    'v-line': (CSS, "grid-template-columns: 15px clamp(110px, 33%, 320px) minmax(0, 1fr) auto;", "grid-template-columns: 15px 560px minmax(0, 1fr) auto;", ['fit'], ['LK-lines', 'LK-fit']),
+    'v-muted': (CSS, "#journalRowConfig .jrc-row:focus-within > .jrc-facts { color: color-mix(in srgb, var(--text-main, #333) 25%, var(--text-muted, #666)); }", "#journalRowConfig .jrc-row:focus-within > .jrc-facts { }", ['colours'], ['LK-contrast']),
+    'v-touch': (CSS, "@media (hover: hover) {\n    #journalRowConfig .jrc-row:not(:hover, :focus-within) .jrc-in", "@media all {\n    #journalRowConfig .jrc-row:not(:hover, :focus-within) .jrc-in", ['touch'], ['LK-touch']),
+}
+
+O = lambda i, l, c='', **k: dict({'id': i, 'label': l, 'color': c}, **k)
+KEY = ['PROTOCOL NO.', 'PROTOCOL TYPE']
+T1 = [{'key': 'toggle1', 'label': 'Done'}]
+STATUS = {'key': 'status', 'type': 'pick', 'label': 'Status', 'options': [O('o1', 'Not started', 'grey'), O('o2', 'In progress', 'blue'), O('o3', 'Done', 'green'), O('o4', 'Withdrawn', '', retired=True)]}
+DUE = {'key': 'due', 'type': 'date', 'label': 'Due'}
+NEXT = {'key': 'nextstep', 'type': 'text', 'label': 'Next step'}
+REV = {'key': 'reviewer', 'type': 'lookup', 'label': 'Reviewer', 'source': "FACULTY.CONCAT(LNAME, ', ', FNAME):UNITY_ID", 'strict': False, 'fromPrompt': 'PI Name'}
+ALL = {'journalKeyColumns': KEY, 'journalToggles': T1, 'journalFields': [STATUS, DUE, NEXT, REV], 'journalRowNotes': True, 'journalToggleWho': True}
+NEW = {'journalKeyColumns': None, 'journalToggles': [], 'journalFields': [], 'journalRowNotes': False}
+
+LOOK = r"""
+<script>
+/* the panel in a copy of the console: #admWrapper > #view-options-tab at the width asked for, over the page */
+window.LOOKREADY = function () {
+  if (window.__looked) return; window.__looked = true;
+  var P = new URLSearchParams(location.search), w = parseInt(P.get('cw'), 10) || 851, adm = document.getElementById('admWrapper'), tab = document.getElementById('view-options-tab');
+  adm.innerHTML = ''; adm.style.cssText = 'position:fixed;left:0;top:0;z-index:20000;display:block;margin:0;padding:0;border:0;width:' + w + 'px;height:' + window.innerHeight + 'px;overflow:auto;background:var(--bg-surface,#fff);';
+  adm.appendChild(tab); tab.style.display = 'block'; tab.style.padding = '16px'; tab.style.boxSizing = 'border-box';
+  document.querySelector('#view-options-tab .view-options-eu').style.display = 'none';
+  document.getElementById('viewOptionJournal').checked = true;
+  if (window.Penumbra.syncJournalRowConfigUI) window.Penumbra.syncJournalRowConfigUI();
+};
+/* a run's answer can come late (__queryWait, ms), or be an error (__queryFail); so can that of a set of rows (__saveWait) */
+(function () { var was = jQuery.ajax; jQuery.ajax = function (a, b) {
+  var o = typeof a === 'string' ? jQuery.extend({ url: a }, b || {}) : (a || {}), bad = window.__queryFail, w = window.__queryWait || 0, d, p;
+  if (window.__saveWait && /action=set_fields_bulk/.test(String(o.url || ''))) { bad = false; w = window.__saveWait; }
+  else if (!/query\.php/.test(String(o.url || '')) || (!w && !bad)) return was.apply(this, arguments);
+  d = jQuery.Deferred(); p = d.promise(); p.abort = function () {};
+  setTimeout(function () {
+    if (!bad) { was.call(jQuery, o).done(function (r, s, x) { d.resolve(r, s, x); }); return; }
+    var x = { status: 500, statusText: 'Internal Server Error', responseText: 'ORA-00942: table or view does not exist', getResponseHeader: function () { return null; } };
+    if (o.error) o.error(x, 'error', x.statusText); if (o.complete) o.complete(x, 'error'); d.reject(x, 'error', x.statusText); window.__queryDone++;
+  }, w);
+  return p; }; })();
+window.Q = function (s) { return document.querySelector(s); };
+window.SEEN = function (s) { var e = typeof s === 'string' ? document.querySelector(s) : s; return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+window.TXT = function (s) { var e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+window.FOOT = function () { return [].filter.call(document.querySelectorAll('.jrc-foot > *'), function (e) { return e.getClientRects().length && e.textContent.trim(); }).map(function (e) { return e.textContent.replace(/\s+/g, ' ').trim(); }); };
+window.NAMES = function () { return [].map.call(document.querySelectorAll('#journalRowConfig .jrc-in'), function (i) { return i.value; }); };
+window.LINE = function (name) { return [].filter.call(document.querySelectorAll('#journalRowConfig .jrc-row'), function (r) { var i = r.querySelector('.jrc-in'); return i && i.value === name; })[0]; };
+window.FACTS = function (name) { var r = LINE(name); return r ? r.querySelector('.jrc-facts').textContent.replace(/\s+/g, ' ').trim() : null; };
+window.AT = function () { var a = document.activeElement; return a ? { id: a.id, cls: a.className, value: a.value, sel: a.selectionStart + '-' + a.selectionEnd, text: a.textContent } : null; };
+window.CONTRAST = (function () {
+  var cv = document.createElement('canvas'); cv.width = cv.height = 1; var cx = cv.getContext('2d', { willReadFrequently: true }), memo = {};
+  function rgba(c) { if (memo[c]) return memo[c]; cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); var d = cx.getImageData(0, 0, 1, 1).data; return memo[c] = [d[0], d[1], d[2], d[3] / 255]; }
+  function over(a, b) { return [0, 1, 2].map(function (i) { return a[i] * a[3] + b[i] * (1 - a[3]); }).concat(1); }
+  function lum(c) { var g = c.slice(0, 3).map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]; }
+  function bg(el) { var st = [], e = el; while (e) { var c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) st.push(c); if (c[3] >= 0.999) break; e = e.parentElement; } var o = [255, 255, 255, 1]; while (st.length) o = over(st.pop(), o); return o; }
+  return function (root) {
+    var out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
+    function one(el, txt) { if (el.closest('[disabled], [aria-disabled="true"], .is-locked .jrc-cols')) return; var r = el.getBoundingClientRect(), s = getComputedStyle(el); if (!r.width || !r.height || s.visibility === 'hidden') return;
+      var b = bg(el), c = over(rgba(s.color), b), x = lum(c), y = lum(b); out.push([Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100, txt.trim().slice(0, 30)]); }
+    while ((n = w.nextNode())) { if (n.nodeValue.trim() && !/^(OPTION|STYLE)$/.test(n.parentElement.tagName)) one(n.parentElement, n.nodeValue); }
+    [].forEach.call(root.querySelectorAll('input[type=text], select'), function (i) { one(i, i.value || i.placeholder || ''); });
+    return out.sort(function (a, b) { return a[0] - b[0]; });
+  };
+})();
+</script>
+"""
+CFGJS = r"""
+  (function () { var c = new URLSearchParams(location.search).get('cfg'); if (!c) return; c = JSON.parse(decodeURIComponent(escape(atob(c))));
+    for (var k in c.vo || {}) window.__STORED.viewOptions[k] = c.vo[k];
+    if (c.rows != null) window.__queryResponse = { data: window.__rowsFixture.slice(0, c.rows) };
+    if (c.nofields) window.__NOFIELDS = true; })();
+</script>
+<script src="jquery-3.7.1.min.js"></script>"""
+
+def builder():   # the pick list suite's page builder, without its run (everything above "stage = ...")
+    p = os.path.join(HERE, '..', 'picklist', 'run.py'); src = open(p, encoding='utf-8').read(); src = src[:src.index('stage = pnbserve.watch(')]
+    g = {'__name__': 'picklist_run', '__file__': os.path.abspath(p)}; old, sys.argv = sys.argv, ['run.py']
+    try: exec(compile(src, 'picklist_run', 'exec'), g)
+    finally: sys.argv = old
+    return g
+
+class Lab:
+    """one staged app, one web server, one Edge; harness.html, and one harness_<name>.html for each planted break"""
+    def __init__(self, mutants=()):
+        self.lock = threading.Lock(); self.foxes = {}
+        g = builder(); self.stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_js_')); st = self.stage
+        jobs = [('js/' + x, x) for x in g['LIBS'] + ['penumbra_fields.js', 'penumbra_a11y.js', 'penumbra_cards.js', 'penumbra_palette.js']] + [('css/' + x, x) for x in CSS1 + CSS2]
+        with ThreadPoolExecutor(12) as ex: list(ex.map(lambda j: shutil.copyfile(f(j[0]), os.path.join(st, j[1])), jobs))
+        g_hook = lambda s: g['hook'](s).replace('"penumbraKeptJournalFields"', '"penumbraKeptJournalFields","applyTheme","popOutAdminWindow"', 1)
+        main = g['read_b'](f(M)); open(os.path.join(st, 'main_jr.js'), 'wb').write(g_hook(main).encode('utf-8', 'surrogateescape'))
+        ix = g['read_b'](f('index.php'))
+        th = subprocess.run([PHP, '-n', '-r', 'require $argv[1]; penumbra_emit_theme_css(); echo "<script>"; penumbra_emit_themes_js(); echo "</script>";', f('themes_config.php')], capture_output=True, text=True, encoding='utf-8').stdout
+        assert 'PENUMBRA_THEMES' in th, 'no themes: ' + th[:300]
+        h = g['build_harness'](g['lift_panel'](ix), ix)
+        two = '<link rel="stylesheet" href="main.css">\n<link rel="stylesheet" href="penumbra_fields.css">'
+        assert two in h and '<script src="driver.js"></script>' in h and '<script src="jquery-3.7.1.min.js"></script>' in h, 'the pick list page has changed'
+        link = lambda xs: ''.join('<link rel="stylesheet" href="%s">\n' % x for x in xs)
+        h = h.replace(two, link(CSS1) + th.split('<script>')[0] + link(CSS2)).replace('<html>', '<html lang="en" class="pnb-root">')
+        h = h.replace('<script src="jquery-3.7.1.min.js"></script>', '<script>' + th.split('<script>', 1)[1] + '\n<script>' + CFGJS, 1)
+        h = h.replace('<script src="driver.js"></script>', '<script src="penumbra_a11y.js"></script>' + LOOK)
+        open(os.path.join(st, 'harness.html'), 'w', encoding='utf-8').write(h)
+        for m in mutants:
+            rel, old, new = MUTANTS[m][:3]; name = os.path.basename(rel); t = main if rel == M else open(f(rel), 'rb').read().decode('utf-8', 'surrogateescape')
+            if '\r\n' in t: old, new = old.replace('\n', '\r\n'), new.replace('\n', '\r\n')
+            if t.count(old) != 1: raise SystemExit("mutant '%s': its text is there %d times (needs a build with the new panel): %r" % (m, t.count(old), old[:90]))
+            t = t.replace(old, new); served = 'main_jr.js' if rel == M else name
+            open(os.path.join(st, m + '_' + served), 'wb').write((g_hook(t) if rel == M else t).encode('utf-8', 'surrogateescape'))
+            hm = h.replace('"%s"' % served, '"%s_%s"' % (m, served)) if rel != PAL else h.replace('<script src="main_jr.js"></script>', '<script>window.__PAL = "%s_%s";</script>\n<script src="main_jr.js"></script>' % (m, served))
+            assert hm != h, m
+            open(os.path.join(st, 'harness_%s.html' % m), 'w', encoding='utf-8').write(hm)
+        def port():
+            s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+        self.hp, self.dp = port(), port(); self.srv = pnbserve.start(self.hp, st)
+        env = dict(os.environ); env.pop('__COMPAT_LAYER', None)
+        self.env, self.touch = env, None
+        if FOX: return
+        self.edge = self.start_edge(self.dp, 'profile', 'primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4')
+    def start_edge(self, dp, profile, kinds):
+        st, env = self.stage, self.env
+        e = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions', '--disable-popup-blocking',
+                                      '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+                                      '--user-data-dir=' + os.path.join(st, profile), '--window-size=1500,1000', '--force-prefers-reduced-motion',
+                                      '--blink-settings=' + kinds,
+                                      '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        for _ in range(150):
+            try: self.jget('/json/version', dp=dp); break
+            except Exception: time.sleep(0.2)
+        return e
+    def touch_port(self):   # an Edge that cannot hover, started when it is first asked for
+        with self.lock:
+            if not self.touch:
+                s = socket.socket(); s.bind(('127.0.0.1', 0)); self.touch = s.getsockname()[1]; s.close()
+                self.start_edge(self.touch, 'profile_touch', 'primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2')
+            return self.touch
+    def jget(self, p, m='GET', dp=None):
+        return json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d%s' % (dp or self.dp, p), method=m), timeout=15).read().decode())
+    def fox(self, kind):   # the installed Firefox, one for each worker and kind of screen, started when it is first asked for
+        key = (kind, threading.get_ident())
+        if key not in self.foxes:
+            p = os.path.join(HERE, '..', 'rowsave', 'page.py'); src = open(p, encoding='utf-8').read(); src = src[src.index('class Fox:'):src.index('\ndef judge(')]
+            g = dict(os=os, json=json, socket=socket, subprocess=subprocess, threading=threading, time=time, websocket=websocket, base64=base64, STILL=True, SHOTS=None); exec(compile(src, 'rowsave_fox', 'exec'), g)
+            g['Fox'].PREFS = dict(g['Fox'].PREFS, **{'dom.disable_open_during_load': False}, **dict.fromkeys(('ui.primaryPointerCapabilities', 'ui.allPointerCapabilities'), 1 if kind == 'touch' else 6), **({'browser.display.document_color_use': 2} if kind == 'forced' else {}))   # a finger, else a mouse (headless Firefox says it has none)
+            d = os.path.join(self.stage, 'fox_%s_%d' % key); os.makedirs(d); self.foxes[key] = g['Fox'](d)
+        return self.foxes[key]
+    def new(self, mobile, forced):   # an empty page
+        if FOX:
+            x = self.fox('touch' if mobile else 'forced' if forced else ''); c = x.call('browsingContext.create', {'type': 'tab'})['context']; x.call('browsingContext.activate', {'context': c}); return FoxPage(self, x, c)
+        dp = self.touch_port() if mobile else self.dp
+        with self.lock: t = self.jget('/json/new?about:blank', 'PUT', dp)
+        p = Page(self, t, dp)
+        if forced: p.call('Emulation.setEmulatedMedia', {'features': [{'name': 'forced-colors', 'value': 'active'}]})
+        return p
+    def others(self, p, mine):   # the windows that are not one of a scenario's own pages
+        if FOX:
+            for c in p.x.call('browsingContext.getTree', {})['contexts']:
+                if c['context'] not in [q.c for q in mine]: yield FoxPage(self, p.x, c['context'])
+            return
+        for t in self.jget('/json'):
+            if t['type'] == 'page' and 'harness' not in t.get('url', '') and t['id'] not in [q.t['id'] for q in mine]:
+                try: yield Page(self, t)
+                except Exception: pass
+    def end(self):
+        for x in self.foxes.values(): x.stop()
+        pnbserve.end(self.stage, self.srv, keep=False)
+
+KEYS = {'Tab': 9, 'Enter': 13, 'Escape': 27, 'ArrowDown': 40, 'ArrowUp': 38}
+class Page:
+    def __init__(self, lab, target, dp=None):
+        self.lab, self.n, self.t, self.dp = lab, 0, target, dp or lab.dp
+        self.ws = websocket.create_connection(target['webSocketDebuggerUrl'], timeout=90, suppress_origin=True)
+        for d in ('Page', 'Runtime'): self.call(d + '.enable')
+        self.call('Emulation.setFocusEmulationEnabled', {'enabled': True})
+    def call(self, m, p=None):
+        self.n += 1; mid = self.n; self.ws.send(json.dumps({'id': mid, 'method': m, 'params': p or {}}))
+        while True:
+            r = json.loads(self.ws.recv())
+            if r.get('id') == mid:
+                if 'error' in r: raise RuntimeError(m + ': ' + json.dumps(r['error']))
+                return r.get('result', {})
+    def ev(self, js):
+        r = self.call('Runtime.evaluate', {'expression': js, 'returnByValue': True, 'awaitPromise': True})
+        if 'exceptionDetails' in r: raise RuntimeError('JS: ' + js[:160] + ' ' + json.dumps(r['exceptionDetails'])[:500])
+        return r.get('result', {}).get('value')
+    def size(self, w, h, mobile=False): self.call('Emulation.setDeviceMetricsOverride', {'width': w, 'height': h, 'deviceScaleFactor': 1, 'mobile': mobile})
+    def until(self, js, s=4.0):
+        t = time.time()
+        while time.time() - t < s:
+            if self.ev('!!(%s)' % js): return True
+            time.sleep(0.05)
+        return False
+    def box(self, sel):
+        return self.ev('(function () { var e = %s; if (!e) return null; e.scrollIntoView({ block: "nearest" }); var r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()' % (sel if sel.startswith('(') else 'document.querySelector(%s)' % json.dumps(sel)))
+    def move(self, x, y): self.call('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': x, 'y': y}); time.sleep(0.05)
+    def hover(self, sel):
+        b = self.box(sel); assert b, 'no ' + sel
+        self.move(b[0] + b[2] / 2, b[1] + b[3] / 2)
+    def click(self, sel, times=1):
+        b = self.box(sel)
+        if not b or not b[2]: raise RuntimeError('nothing to click: ' + sel)
+        x, y = b[0] + b[2] / 2, b[1] + b[3] / 2; self.move(x, y)
+        for c in range(1, times + 1):
+            for k in ('mousePressed', 'mouseReleased'): self.call('Input.dispatchMouseEvent', {'type': k, 'x': x, 'y': y, 'button': 'left', 'clickCount': c})
+        time.sleep(0.12)
+    def key(self, k, n=1):
+        for _ in range(n):
+            p = {'key': k, 'code': k, 'windowsVirtualKeyCode': KEYS[k]}
+            if k == 'Enter': p['text'] = '\r'
+            self.call('Input.dispatchKeyEvent', dict(p, type='keyDown' if 'text' in p else 'rawKeyDown')); self.call('Input.dispatchKeyEvent', dict(p, type='keyUp')); time.sleep(0.05)
+    def type(self, s): self.call('Input.insertText', {'text': s}); time.sleep(0.06)
+    def shot(self, name):
+        if SHOTS:
+            os.makedirs(SHOTS, exist_ok=True); r = self.ev('(function () { var r = document.getElementById("journalRowConfig").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()')
+            d = self.call('Page.captureScreenshot', {'format': 'png', 'clip': {'x': max(0, r[0]), 'y': max(0, r[1]), 'width': r[2], 'height': r[3], 'scale': 1}}); open(os.path.join(SHOTS, name + '.png'), 'wb').write(base64.b64decode(d['data']))
+    def close(self):
+        try: self.ws.close()
+        except Exception: pass
+        try: urllib.request.urlopen('http://127.0.0.1:%d/json/close/%s' % (self.dp, self.t['id']), timeout=10).read()
+        except Exception: pass
+
+class FoxPage(Page):
+    """the same page over WebDriver BiDi"""
+    def __init__(self, lab, x, c): self.lab, self.x, self.c, self.t = lab, x, c, {'id': c}
+    def ev(self, js):
+        r = self.x.call('script.evaluate', {'expression': 'Promise.resolve((0, eval)(%s)).then(function (v) { return JSON.stringify(v === undefined ? null : v); })' % json.dumps(js), 'target': {'context': self.c}, 'awaitPromise': True, 'userActivation': True})
+        if r.get('type') == 'exception': raise RuntimeError('JS: ' + js[:160] + ' ' + str(r['exceptionDetails'].get('text'))[:400])
+        return json.loads(r['result'].get('value') or 'null')
+    def call(self, m, p=None):
+        if m == 'Page.navigate': self.x.call('browsingContext.navigate', {'context': self.c, 'url': p['url'], 'wait': 'interactive'})
+        elif m == 'Input.insertText': self.x.call('input.performActions', {'context': self.c, 'actions': [{'type': 'key', 'id': 'k', 'actions': [{'type': k, 'value': ch} for ch in p['text'] for k in ('keyDown', 'keyUp')]}]})
+        elif m == 'Page.captureScreenshot': return {'data': self.x.call('browsingContext.captureScreenshot', {'context': self.c, 'clip': {'type': 'box', **{k: p['clip'][k] for k in ('x', 'y', 'width', 'height')}}})['data']}
+        elif m.startswith('Input.') or m == 'Emulation.setDeviceMetricsOverride': self.x.hand(self.c, [(m, p)])
+        else: raise RuntimeError('not in Firefox: ' + m)
+        return {}
+    def click(self, sel, times=1):   # in one go: only then does Firefox count a double click
+        b = self.box(sel)
+        if not b or not b[2]: raise RuntimeError('nothing to click: ' + sel)
+        self.move(b[0] + b[2] / 2, b[1] + b[3] / 2)
+        self.x.hand(self.c, [('Input.dispatchMouseEvent', {'type': k}) for _ in range(times) for k in ('mousePressed', 'mouseReleased')]); time.sleep(0.12)
+    def close(self):
+        try: self.x.call('browsingContext.close', {'context': self.c})
+        except Exception: pass
+
+class Run:
+    """one scenario on one build (the candidate, or one planted break): its checks, and the pages it opened"""
+    def __init__(self, lab, name, mutant=None): self.lab, self.name, self.mutant, self.out, self.pages = lab, name, mutant, [], []
+    def rec(self, i, ok, det=''): self.out.append((i, bool(ok), det if isinstance(det, str) else json.dumps(det, ensure_ascii=False)))
+    def open(self, vo=None, cw=851, w=1100, h=1100, theme='default', nofields=False, mobile=False, forced=False, rows=None):
+        c = base64.b64encode(json.dumps({'vo': vo or ALL, 'nofields': nofields, 'rows': rows}).encode()).decode()
+        p = self.lab.new(mobile, forced); self.pages.append(p); p.size(w, h, mobile)
+        p.call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness%s.html?id=jrfix&scn=lookup&cw=%d&cfg=%s' % (self.lab.hp, '_' + self.mutant if self.mutant else '', cw, urllib.parse.quote(c, safe=''))})
+        if not p.until('window.__queryDone >= 1 && window.__JR_HIDES >= 1 && !window.__jPending && window.LOOKREADY', 60): raise RuntimeError('the page did not come up: ' + str(p.ev('JSON.stringify([window.__queryDone, window.__JR_HIDES, window.__errors, window.__JR_ERR])')))
+        time.sleep(0.6); p.ev('LOOKREADY()')
+        if theme != 'default': p.ev('__JR.applyTheme("theme-%s")' % theme)
+        return p
+    def go(self):
+        try: SCENARIOS[self.name](self)
+        except Exception as e: self.rec('E-' + self.name, False, '%s: %s' % (type(e).__name__, str(e)[:400]))
+        for p in self.pages:
+            try:
+                e = p.ev('JSON.stringify([window.__errors || [], window.__rejections || [], window.__JR_ERR || null])') if p.t.get('main', True) else '[[],[],null]'
+                if e != '[[],[],null]': self.rec('E-' + self.name, False, 'errors on the page: ' + e[:300])
+            except Exception as x: self.rec('E-' + self.name, False, str(x)[:200])
+            p.close()
+        return self
+
+# ---- the scenarios
+def s_key(r):
+    p = r.open()
+    st = lambda: json.loads(p.ev('JSON.stringify({now: TXT("#journalKeyNow"), note: TXT("#journalKeyUniqueNote"), chips: SEEN("#journalKeyPick"), exp: Q("#journalKeyChangeBtn").getAttribute("aria-expanded"), change: SEEN("#journalKeyChangeBtn"), ticked: document.querySelectorAll("#journalKeyColumnsBox input:checked").length, lock: SEEN("#journalRowCfgLock") ? TXT("#journalRowCfgLock") : "", add: Q("#journalAddColBtn").disabled})'))
+    a = st(); r.rec('KL-line', a['now'] == 'PROTOCOL NO. + PROTOCOL TYPE' and a['note'] == '\u2713 Unique across all 36 rows.' and not a['chips'] and a['exp'] == 'false' and a['change'] and not a['lock'] and not a['add'] and p.ev('Q("#journalKeyChangeBtn").getAttribute("aria-describedby")') == 'journalKeyNow', a)
+    # its "?" leads to the part of the help that describes this panel, and that part is there
+    h = json.loads(p.ev('(function () { var i = Q("#journalRowConfig .jrc-title .tab-help-icon"); return JSON.stringify(i ? [i.getAttribute("data-target"), i.getAttribute("data-jump-to")] : []); })()')); t = open(f('help/topics/journalHelpLightbox.php'), encoding='utf-8').read()
+    r.rec('KL-help', h == ['#journalHelpLightbox', 'jn-options'] and t.count('id="jn-options"') == 1, [h, t.count('id="jn-options"')])
+    p.click('#journalKeyChangeBtn'); a = st(); r.rec('KL-open', a['chips'] and a['exp'] == 'true' and a['ticked'] == 2, a)
+    if a['chips']: p.click('#journalKeyChangeBtn')
+    a = st(); r.rec('KL-close', not a['chips'] and a['exp'] == 'false', a)
+    time.sleep(0.6); p.click('#journalKeyChangeBtn', 2); a = st(); r.rec('KL-twice', a['chips'], a)
+    # one column unticked: rows share the key, the columns wait and say for what; the columns to tick stay open; ticked again: all as before
+    box = '(document.querySelector("#journalKeyColumnsBox input[value=\\"PROTOCOL TYPE\\"]"))'
+    if not a['chips']: p.ev('document.getElementById("journalKeyPick").hidden = false; 1')
+    p.click(box); b = st(); p.click(box); c = st()
+    r.rec('KL-untick', b['now'] == 'PROTOCOL NO.' and '18 rows share a key' in b['note'] and b['lock'] == 'These columns wait until the row key is unique for every row.' and b['add']
+          and c['now'] == 'PROTOCOL NO. + PROTOCOL TYPE' and not c['lock'] and not c['add'], [b, c])
+    # what a tick comes to is said under the chips, and a ticked one is as wide as it was: the next click falls where it is meant to
+    at = lambda: p.ev('[].map.call(document.querySelectorAll("#journalKeyColumnsBox .journal-keycol-chip"), function (e) { var b = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(b.left), Math.round(b.top)]; })')
+    chip = lambda n: '(document.querySelector("#journalKeyColumnsBox input[value=\\"%s\\"]"))' % n
+    a = [at()]; p.click(chip('PROTOCOL TYPE')); a.append(at()); warned = p.ev('SEEN("#journalKeyUniqueNote .journal-rowcfg-keywarn")'); p.click(chip('TITLE')); a.append(at()); p.click(chip('STATUS'), 2); a.append(at()); on = p.ev('[].map.call(document.querySelectorAll("#journalKeyColumnsBox input:checked"), function (i) { return i.value; })')
+    r.rec('KL-still', len(a[0]) == 6 and all(x == a[0] for x in a) and warned and on == ['PROTOCOL NO.', 'TITLE'], [a if any(x != a[0] for x in a) else 'all still', warned, on])
+    p = r.open(NEW); a = st(); r.rec('KL-none', a['chips'] and not a['change'] and a['lock'].startswith('Choose the row key first. Then you can give') and a['add'] and p.ev('SEEN("#journalKeySay")'), a)
+    p = r.open(dict(ALL, journalKeyColumns=['PROTOCOL NO.'])); a = st(); r.rec('KL-shared', a['chips'] and a['ticked'] == 1 and '18 rows share a key' in a['note'] and a['add'], a)
+    p = r.open(rows=0); a = st(); r.rec('KL-norows', a['now'] == 'PROTOCOL NO. + PROTOCOL TYPE' and not a['chips'] and a['note'] == 'No rows in this run to check it against.' and a['lock'].startswith('These columns wait for a run with rows') and a['add'], a)
+
+def s_run(r):   # the report is run again while the panel is on screen: it speaks of the rows there are now
+    p = r.open()
+    st = lambda: json.loads(p.ev('JSON.stringify({now: TXT("#journalKeyNow"), note: TXT("#journalKeyUniqueNote"), chips: SEEN("#journalKeyPick"), cols: [].map.call(document.querySelectorAll("#journalKeyColumnsBox input"), function (i) { return i.value; }), lock: SEEN("#journalRowCfgLock") ? TXT("#journalRowCfgLock") : "", add: Q("#journalAddColBtn").disabled})'))
+    def run(rows):
+        n = p.ev('window.__queryDone'); p.ev('window.__queryResponse = { data: %s }; Q("#executeQuery").click(); 1' % rows); p.until('window.__queryDone > %d' % n, 12)
+    seen = lambda w: p.until('TXT("#journalKeyUniqueNote").indexOf(%s) >= 0' % json.dumps(w), 3)
+    run('[]'); seen('No rows'); a = st(); r.rec('RN-empty', a['now'] == 'PROTOCOL NO. + PROTOCOL TYPE' and a['note'] == 'No rows in this run to check it against.' and not a['chips'] and a['lock'] == 'These columns wait for a run with rows to check the key against.' and a['add'], a)
+    run('window.__rowsFixture.slice(0, 12).concat(window.__rowsFixture.slice(0, 5))'); seen('5 rows share'); a = st(); r.rec('RN-double', '5 rows share a key' in a['note'] and a['chips'] and a['lock'] == 'These columns wait until the row key is unique for every row.' and a['add'], a)
+    run('window.__rowsFixture.map(function (x) { var o = {}; for (var k in x) if (k !== "TITLE") o[k] = x[k]; o.SPONSOR = "x"; return o; })'); seen('all 36 rows'); a = st(); r.rec('RN-columns', 'SPONSOR' in a['cols'] and 'TITLE' not in a['cols'] and a['note'] == '\u2713 Unique across all 36 rows.' and not a['lock'] and not a['add'], a)
+    # someone is typing a name while a run comes back empty: the box stays theirs, and the panel follows when they are done
+    p.click('(LINE("Done").querySelector(".jrc-in"))', 3); p.type('Chec'); run('[]'); time.sleep(0.9); a = st(); b = json.loads(p.ev('JSON.stringify([AT().value, document.activeElement.disabled])')); p.type('ked'); p.key('Enter'); time.sleep(0.2); n = p.ev('NAMES()[0]'); p.ev('document.activeElement.blur(); 1'); ok = seen('No rows'); c = st()
+    r.rec('RN-typing', '36 rows' in a['note'] and not a['add'] and b == ['Chec', False] and n == 'Checked' and ok and c['add'], [a['note'], b, n, c['note'], c['add']])
+    # the focus on a line's button: it is still there after the run, and the panel follows once the focus moves on
+    run('window.__rowsFixture'); seen('all 36 rows'); p.until('!Q("#journalAddColBtn").disabled', 2); more = '(LINE("Status").querySelector(".journal-field-def-more"))'; p.ev(more + '.focus(); 1'); run('[]'); time.sleep(0.9)
+    a = st(); b = p.ev('document.activeElement === ' + more); p.key('Tab'); p.key('Tab'); p.ev('Q("#journalNotesModeShared").focus(); 1'); ok = seen('No rows'); r.rec('RN-focus', '36 rows' in a['note'] and b and ok and st()['add'], [a['note'], b, st()['note']])
+
+    # a real server takes its time. A run that comes back empty, or fails, finds the table emptied when it began: nothing on it changes then
+    def fresh():   # all 36 rows, and the panel at rest: what it still had to do for them is no part of what follows
+        p.ev('window.__queryWait = 0; window.__queryFail = false; 1'); run('window.__rowsFixture'); time.sleep(0.8); seen('all 36 rows'); p.until('!Q("#journalAddColBtn").disabled', 2)
+    fresh(); p.ev('window.__queryWait = 1600; 1'); run('[]'); ok = seen('No rows'); a = st(); r.rec('RN-slow', ok and a['add'] and a['lock'].startswith('These columns wait for a run with rows'), a)
+    fresh(); p.ev('window.__queryWait = 1600; window.__queryFail = true; 1'); run('[]'); ok = seen('Run the report to check'); a = st(); r.rec('RN-failed', ok and a['add'] and a['lock'].startswith('Run the report first'), a)
+    # the marks' answer draws the key's note by itself: the rest of the panel follows the run all the same
+    fresh(); run('window.__rowsFixture.concat(window.__rowsFixture.slice(0, 5))'); p.ev('window.Penumbra.loadJournalToggles(); 1'); seen('5 rows share'); time.sleep(0.6); a = st(); r.rec('RN-marks', a['add'] and a['chips'] and a['lock'] == 'These columns wait until the row key is unique for every row.', a)
+
+MENU = 'JSON.stringify([].map.call(document.querySelectorAll(".pnb-hm-item"), function (i) { return [i.textContent.replace(/\\s+/g, " ").trim(), i.getAttribute("aria-disabled") === "true", i.title || ""]; }))'
+def s_menu(r):
+    p = r.open()
+    p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); a = json.loads(p.ev(MENU))
+    r.rec('MN-kinds', [x[0] for x in a] == ['Togglea checkbox', 'Pick listone of your options', 'Dateone day', 'Textone line of text', 'Lookupfound as you type'] and not any(x[1] for x in a) and not p.ev('SEEN("#journalAddBtns")'), a)
+    p.key('Escape'); gone = p.until('!Q(".pnb-hm-item")', 1.5); p.ev('document.getElementById("journalAddColBtn").focus(); 1')
+    p.key('Enter'); p.until('Q(".pnb-hm-item")'); time.sleep(0.1); one = p.ev('AT().text'); p.key('ArrowDown'); two = p.ev('AT().text'); p.key('Escape'); time.sleep(0.12)
+    r.rec('MN-keys', gone and (one or '').startswith('Toggle') and (two or '').startswith('Pick list') and not p.ev('!!Q(".pnb-hm-item")') and p.ev('AT().id') == 'journalAddColBtn', [gone, one, two, p.ev('AT()')])
+    full = dict(ALL, journalToggles=[{'key': 't%d' % i, 'label': 'T%d' % i} for i in range(6)], journalFields=[dict(DUE, key='d%d' % i, label='Day %d' % i) for i in range(4)])
+    p = r.open(full); p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); a = json.loads(p.ev(MENU))
+    r.rec('MN-limits', len(a) == 5 and [x[1] for x in a] == [True, False, True, False, False] and 'up to 6 toggle columns' in a[0][0] + a[0][2] and 'up to 4 date columns' in a[2][0] + a[2][2], a)
+    # an encrypted report takes no lookup; saved without its password since, it does: the menu asks as it opens
+    p = r.open(); look = lambda: (p.click('#journalAddColBtn'), p.until('Q(".pnb-hm-item")'), [x for x in json.loads(p.ev(MENU)) if x[0].startswith('Lookup')][0], p.key('Escape'), p.until('!Q(".pnb-hm-item")'))[2]
+    p.ev('window.Penumbra.journalHost.encrypted = function () { return true; }; 1'); a = look(); p.ev('window.Penumbra.journalHost.encrypted = function () { return false; }; 1'); b = look()
+    r.rec('MN-asks', a[1] and len(a[0] + a[2]) > 40 and not b[1], [a, b])
+    # without the menu engine the five buttons show themselves, and work
+    p = r.open(); p.ev('window.Penumbra.colMenu = undefined; 1'); p.click('#journalAddColBtn'); s = p.ev('SEEN("#journalAddDateBtn") && SEEN("#journalAddToggleBtn")')
+    if s: p.click('#journalAddDateBtn'); p.until('NAMES().indexOf("Due 2") >= 0')
+    r.rec('MN-off', s and 'Due 2' in p.ev('NAMES()'), [s, p.ev('NAMES()')])
+    # without the fields module only a toggle is offered
+    p = r.open(); p.ev('window.__F = window.Penumbra.fields; window.Penumbra.fields = undefined; 1'); p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); a = json.loads(p.ev(MENU)); p.key('Escape'); p.ev('window.Penumbra.fields = window.__F; 1')
+    r.rec('MN-nofields', [x[0] for x in a] == ['Togglea checkbox'], a)
+
+def s_add(r):
+    p = r.open(); opened, each, foot = [], [], []
+    for i, (word, name, says) in enumerate([('Toggle', 'Toggle 2', 'Added a toggle column called Toggle 2.'), ('Pick list', 'Status 2', 'Added a pick list called Status 2 with three options.'), ('Date', 'Due 2', 'Added a date column called Due 2.'),
+                                            ('Text', 'Next step 2', 'Added a text column called Next step 2.'), ('Lookup', 'Reviewer 2', 'Added a lookup column called Reviewer 2')]):
+        p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); p.click('(document.querySelectorAll(".pnb-hm-item")[%d])' % i); p.until('AT().value === %s' % json.dumps(name)); time.sleep(0.1)
+        a = json.loads(p.ev('JSON.stringify(AT())')); each.append([word, a['value'], a['sel'] == '0-%d' % len(name)]); foot.append(p.ev('FOOT()')); opened.append(p.ev('(function () { var d = LINE(%s).parentNode; return d.classList.contains("is-open"); })()' % json.dumps(name)))
+        if a['value'] != name or a['sel'] != '0-%d' % len(name) or len(foot[-1]) != 1 or not foot[-1][0].startswith(says): each[-1].append('BAD')
+    r.rec('AD-each', all(len(x) == 3 and x[2] for x in each) or (all(x[1] and x[2] for x in each) and all(any(t.startswith('Added') for t in z) for z in foot)), [each, foot])
+    r.rec('AD-open', opened == [False, True, False, False, True], opened)
+    r.rec('AD-foot', all(len(x) == 1 for x in foot), foot)
+    r.rec('AD-one', p.ev('document.querySelectorAll("#journalRowConfig .jrc-in").length') == 10, p.ev('NAMES()'))
+    p.shot('added')
+
+SQLP = "SELECT * FROM JR_FIXTURE WHERE PI = '[PROMPT;name=pi;label=PI Name;autofill=" + REV['source'] + "]'"
+def s_lines(r):
+    p = r.open(); p.ev('Q(".CodeMirror").CodeMirror.setValue(%s); window.Penumbra.fields.render(); 1' % json.dumps(SQLP))
+    a = {n: p.ev('FACTS(%s)' % json.dumps(n)) for n in ('Done', 'Status', 'Due', 'Next step', 'Reviewer')}
+    r.rec('LN-facts', a == {'Done': 'Toggle', 'Status': 'Pick listNot startedIn progressDone1 retired', 'Due': 'Date', 'Next step': 'Text', 'Reviewer': 'Lookupfrom the PI Name prompt'}, a)
+    more = lambda n: '(LINE(%s).querySelector(".journal-field-def-more"))' % json.dumps(n)
+    was = p.ev('SEEN(".journal-field-opt-label")'); p.click(more('Status')); b = json.loads(p.ev('JSON.stringify([SEEN(".journal-field-opt-label"), %s.getAttribute("aria-expanded"), !!document.getElementById(%s.getAttribute("aria-controls"))])' % (more('Status'), more('Status'))))
+    r.rec('LN-open', was is False and b == [True, 'true', True], [was, b])
+    # what the line says follows an option renamed and coloured, and a lookup set to its list only
+    try:
+        # (read in the same task as the change: at once, not only when the list is drawn again after the server's next answer)
+        p.click(more('Reviewer')); c = json.loads(p.ev('''(function () { function set(e, v) { if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }
+            set(Q('.journal-field-opt[data-id="o2"] .journal-field-opt-label'), 'Waiting'); var a = FACTS('Status');
+            set(Q('.journal-field-opt[data-id="o1"] .journal-field-opt-color'), 'red'); var b = LINE('Status').querySelector('.jrc-facts .pnb-pick-pill').getAttribute('data-pick-color');
+            set(Q('.journal-lookup-strict-in'), true); return JSON.stringify([a, b, FACTS('Reviewer')]); })()'''))
+    except RuntimeError as e: c = [str(e)]
+    r.rec('LN-follow', c == ['Pick listNot startedWaitingDone1 retired', 'red', 'Lookupfrom the PI Name prompt, only values from the list'], c)
+    # open stays open while the list is drawn again (a column is added)
+    p.ev('window.Penumbra.fields.render(); 1') if p.ev('typeof window.Penumbra.fields.render === "function"') else None
+    p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); p.click('(document.querySelectorAll(".pnb-hm-item")[2])'); p.until('NAMES().indexOf("Due 2") >= 0')
+    k = p.ev('[].map.call(document.querySelectorAll(".journal-field-def.is-open .jrc-in"), function (i) { return i.value; })'); r.rec('LN-kept', k == ['Status', 'Reviewer'], k)
+    # a password manager puts its icon after a name box (LastPass, seen on the live page in the Add rows form; the element is its own): the line stays as it is
+    q = p.ev("""(function () { var all = [].slice.call(document.querySelectorAll('#journalRowConfig .jrc-row > *')), at = function () { return all.map(function (e) { var r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top - e.parentNode.getBoundingClientRect().top), Math.round(r.width)]; }).join(' '); };
+        var box = Q('#view-options-tab'), out = [], put = [], names = [].slice.call(document.querySelectorAll('#journalRowConfig .jrc-row input[type="text"]'));
+        [0, 420].forEach(function (w) { if (w) Q('#journalRowConfig').style.width = w + 'px'; var a = at();
+            names.forEach(function (i) { var d = document.createElement('div'); d.style.cssText = 'position: relative !important; height: 0px !important; width: 0px !important; display: initial !important; float: left !important;'; i.after(d); put.push(d); });
+            out.push(at() === a); put.splice(0).forEach(function (d) { d.remove(); }); });
+        Q('#journalRowConfig').style.width = ''; return [names.length, out, names.concat([].slice.call(document.querySelectorAll('.journal-field-opt-label'))).filter(function (i) { return !(i.hasAttribute('data-1p-ignore') && i.getAttribute('data-lpignore') === 'true' && i.getAttribute('data-bwignore') === 'true' && i.getAttribute('data-form-type') === 'other' && i.getAttribute('autocomplete') === 'off'); }).length]; })()""")
+    r.rec('LN-icon', q[0] >= 6 and q[1] == [True, True], q); r.rec('LN-keepout', q[2] == 0, q)
+    # copied from a prompt that the SQL no longer has: the line does not say that it still follows it
+    p = r.open(); a = p.ev('FACTS("Reviewer")'); r.rec('LN-from', a == 'Lookupcopied from the PI Name prompt', a)
+    # the box after this one (Save scripts, js/penumbra_rowsave.js) has its small print in three classes of the old panel
+    s = p.ev("""(function () { var d = document.createElement('div'); d.id = 'saveScriptsConfig'; d.innerHTML = '<details class="pnb-rs-set" open><summary><h4>Save scripts</h4></summary><p class="journal-rowcfg-desc">a</p><div class="journal-rowcfg-status"></div><p class="journal-rowcfg-foot">b</p></details>';
+        Q('#journalRowConfig').after(d); var c = function (e) { var s = getComputedStyle(e); return [s.fontSize, s.color]; }, o = [c(Q('#journalColsSome')), c(d.querySelector('.journal-rowcfg-desc')), c(d.querySelector('.journal-rowcfg-foot')), getComputedStyle(d.querySelector('.journal-rowcfg-status')).display, getComputedStyle(d.querySelector('.journal-rowcfg-desc')).marginTop]; d.remove(); return o; })()""")
+    r.rec('LK-save', s[0] == s[1] == s[2] and s[3:] == ['none', '0px'], s)
+    # no key that works: nothing can be changed, but what a list holds can still be looked at
+    p = r.open(dict(ALL, journalKeyColumns=['PROTOCOL NO.'])); d = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig .jrc-in, #journalRowConfig .jrc-x"), function (e) { return e.disabled; }))'))
+    if not p.ev(more('Status') + '.disabled'): p.click(more('Status'))
+    r.rec('LN-locked', len(d) > 5 and all(d) and p.ev('SEEN(".journal-field-opt-label") && Q(".journal-field-opt-label").disabled'), [d, p.ev(more('Status') + '.disabled')])
+
+def s_move(r):   # a retired option's rows go to another one: the answer comes a little later, and the list is drawn again then
+    p = r.open(); more, mv, held = '(LINE("Status").querySelector(".journal-field-def-more"))', '.journal-field-opt[data-id="o4"] .journal-field-opt-move', '(function () { var s = window._penumbraFieldState.status; return Object.keys(s).filter(function (k) { return s[k] && s[k].v === "o4"; }).length; })()'
+    def start():   # three rows hold Withdrawn, its line offers to move them, and the first option is picked for them
+        p.ev('''(function () { window.confirm = function () { return true; }; window.__saveWait = 700; var st = window._penumbraFieldState.status = window._penumbraFieldState.status || {};
+            [].slice.call(document.querySelectorAll('#resultsTable .journal-field-cell[data-toggle-key="status"]'), 0, 3).forEach(function (b) { st[b.getAttribute('data-row-key')] = { v: 'o4', by: 'kim', at: '2026-12-01 09:00:00' }; });
+            window.Penumbra.fields.render(); return 1; })()''')
+        if not p.ev('SEEN(%s)' % json.dumps(mv)): p.click(more)
+        a = [p.ev(held), p.ev('TXT(%s)' % json.dumps(mv))]; p.click(mv); p.until('Q(".pnb-hm-item")'); p.click('(document.querySelectorAll(".pnb-hm-item")[0])'); return a + [p.ev(held)]
+    asked = lambda a: a[0] >= 3 and a[1:] == ['Move %d rows to\u2026' % a[0], a[0]]   # offered, and not answered yet
+    a = start(); p.until('!Q(%s)' % json.dumps(mv)); time.sleep(0.1); b = p.ev('AT()'); r.rec('MV-open', asked(a) and 'journal-field-opt-restore' in b['cls'], [a, b])
+    a = start(); p.click(more); shut = not p.ev('SEEN(%s)' % json.dumps(mv)); p.until('!Q(%s)' % json.dumps(mv)); time.sleep(0.1); b = p.ev('AT()'); r.rec('MV-shut', asked(a) and shut and 'journal-field-def-more' in b['cls'] and not p.ev('SEEN(".journal-field-opt-label")'), [a, shut, b])
+    # ...and not under someone at another column's name: what is typed stays, and the line that offered the rows goes when the list is left
+    a = start(); p.click('(LINE("Due").querySelector(".jrc-in"))', 3); p.type('Filed'); n = p.until(held + ' === 0'); time.sleep(0.25); b = p.ev('AT()'); p.click('#journalKeyChangeBtn'); g = p.until('!Q(%s)' % json.dumps(mv)); c = p.ev('NAMES()')
+    r.rec('MV-typing', asked(a) and n and b['value'] == 'Filed' and 'jrc-in' in b['cls'] and g and 'Filed' in c, [a, n, b, g, c])
+
+def s_undo(r):
+    p = r.open()
+    p.click('(LINE("Done").querySelector(".jrc-x"))'); p.until('Q(".journal-toggle-undo")'); time.sleep(0.1); a = [p.ev('FOOT()'), p.ev('AT().cls'), p.ev('NAMES()')]
+    p.key('Enter'); p.until('NAMES().indexOf("Done") >= 0'); time.sleep(0.15); b = [p.ev('FOOT()'), p.ev('AT().value'), p.ev('NAMES()')]
+    r.rec('UN-toggle', a[0] == ['Removed Done (its 2 marks stay saved). Undo'] and a[1] == 'journal-toggle-undo' and 'Done' not in a[2] and b[1] == 'Done' and b[2][0] == 'Done' and b[0][0].startswith('Restored Done with its 2 marks.'), [a, b])
+    p.click('(LINE("Status").querySelector(".jrc-x"))'); p.until('Q(".journal-field-undo")'); time.sleep(0.1); a = [p.ev('FOOT()'), p.ev('AT().cls'), p.ev('NAMES()')]
+    p.key('Enter'); p.until('NAMES().indexOf("Status") >= 0'); time.sleep(0.15); b = [p.ev('FOOT()'), p.ev('AT().value'), p.ev('NAMES()')]
+    r.rec('UN-field', len(a[0]) == 1 and a[0][0].startswith('Removed Status') and a[1] == 'journal-field-undo' and 'Status' not in a[2] and b[1] == 'Status' and b[2] == ['Done', 'Status', 'Due', 'Next step', 'Reviewer'] and len(b[0]) == 1, [a, b])
+    # an Undo on offer is not taken away by the other side's words: both show until its own side says something else
+    p.click('(LINE("Due").querySelector(".jrc-x"))'); p.until('Q(".journal-field-undo")'); p.click('(LINE("Done").querySelector(".jrc-in"))', 3); p.type('Checked'); p.key('Enter'); time.sleep(0.2)
+    r.rec('UN-stays', p.ev('SEEN(".journal-field-undo")') and any('Checked' in x for x in p.ev('FOOT()')), p.ev('FOOT()'))
+
+def s_notes(r):
+    p = r.open(dict(ALL, journalRowNotes=False)); st = lambda: [p.ev('SEEN("#journalNotesModeDiscussion")'), p.ev('SEEN("#journalNotesExportEnable")'), p.ev('TXT("#journalNotesSay")')]
+    a = st(); r.rec('NT-off', a == [False, False, 'Puts a note icon on every row, for comments, @mentions and files.'], a)
+    p.click('#journalRowNotesEnable'); time.sleep(0.2); b = st(); r.rec('NT-on', b == [True, True, 'A thread of notes on each row, each with its author and date.'], b)
+    p.click('#journalNotesModeShared'); time.sleep(0.2); c = st(); p.click('#journalNotesExportEnable'); time.sleep(0.2); d = st()
+    r.rec('NT-says', c[2] != b[2] and 'one' in c[2].lower() and d[2].startswith(c[2]) and "Anyone who gets the report's emails reads" in d[2].replace('\u2019', "'"), [c[2], d[2]])
+
+def s_pop(r):
+    p = r.open(); me = 'w%d' % id(p); p.ev('document.getElementById("journalRowConfig").setAttribute("data-me", "%s"); __JR.popOutAdminWindow(); 1' % me); q = None; t0 = time.time()
+    while not q and time.time() - t0 < 8:
+        time.sleep(0.3)
+        for x in r.lab.others(p, r.pages):
+            try: q = x if x.ev('(document.getElementById("journalRowConfig") || { getAttribute: function () { return ""; } }).getAttribute("data-me")') == me else None
+            except RuntimeError: pass   # a window still on its way
+            if q: break
+    if not q: r.rec('PO-menu', False, 'no window with the panel'); return
+    q.t = dict(q.t, main=False); r.pages.insert(0, q); q.size(1100, 900); time.sleep(0.3)
+    q.click('#journalAddColBtn'); m = [q.ev('document.querySelectorAll(".pnb-hm-item").length'), p.ev('document.querySelectorAll(".pnb-hm-item").length')]; r.rec('PO-menu', m == [5, 0], m)
+    q.key('ArrowDown'); q.key('Enter'); q.until('document.activeElement.value === "Status 2"'); a = q.ev('[document.activeElement.value, !!document.activeElement.closest(".is-open")]'); r.rec('PO-add', a == ['Status 2', True], a)
+    q.click('#journalKeyChangeBtn'); note = lambda: q.ev('document.getElementById("journalKeyUniqueNote").textContent.replace(/\\s+/g, " ").trim()')
+    for v in ('TITLE', 'PROTOCOL TYPE'): q.click('(document.querySelector("#journalKeyColumnsBox input[value=\\"%s\\"]"))' % v); time.sleep(0.15)
+    a = note(); p.ev('window.Penumbra.journalMarkLoadedKey(); 1'); time.sleep(0.25); b = note()
+    r.rec('PO-saved', 'The report is saved with the key PROTOCOL NO. + PROTOCOL TYPE' in a and b == '\u2713 Unique across all 36 rows.', [a, b])
+    # a column removed there: Undo has the focus, and brings it back
+    x = lambda n: '([].filter.call(document.querySelectorAll("#journalRowConfig .jrc-row"), function (r) { var i = r.querySelector(".jrc-in"); return i && i.value === "%s"; })[0].querySelector(".jrc-x"))' % n
+    names = lambda: q.ev('[].map.call(document.querySelectorAll("#journalRowConfig .jrc-in"), function (i) { return i.value; })'); q.click('#journalKeyColumnsBox input[value="TITLE"]'); q.click('#journalKeyColumnsBox input[value="PROTOCOL TYPE"]'); time.sleep(0.2); o = []
+    for n, u in (('Done', 'journal-toggle-undo'), ('Due', 'journal-field-undo')):
+        q.click(x(n)); q.until('document.querySelector(".%s")' % u); time.sleep(0.15); o.append([n in names(), q.ev('document.activeElement.className')]); q.key('Enter'); q.until('!document.querySelector(".%s")' % u, 2); time.sleep(0.15); o[-1] += [n in names(), q.ev('document.activeElement.value')]
+    r.rec('PO-undo', o == [[False, 'journal-toggle-undo', True, 'Done'], [False, 'journal-field-undo', True, 'Due']], o)
+    # someone types an option's name there while the values come in: the box stays theirs (the key saved first: under another one they are held aside)
+    p.ev('window.Penumbra.journalMarkLoadedKey(); 1'); time.sleep(0.25)
+    row = '([].filter.call(document.querySelectorAll("#journalRowConfig .jrc-row"), function (r) { var i = r.querySelector(".jrc-in"); return i && i.value === "Status"; })[0].parentNode)'
+    if not q.ev(row + '.classList.contains("is-open")'): q.click('(%s.querySelector(".journal-field-def-more"))' % row)
+    q.click('(%s.querySelector(".journal-field-opt-label"))' % row, 3); q.type('Queued')
+    p.ev('window.Penumbra.fields.onLoad({ field_ready: true, fields: { status: { zz: { v: "o4", by: "a", at: "" } } } }, 9999); 1'); time.sleep(0.4); a = q.ev('[document.activeElement.className, document.activeElement.value]'); q.key('Enter'); time.sleep(0.2); b = q.ev(row + '.querySelector(".pnb-pick-pill").textContent'); c = p.ev('Object.keys((window._penumbraFieldState || {}).status || {}).join()')
+    r.rec('PO-typing', 'journal-field-opt-label' in a[0] and a[1] == 'Queued' and b == 'Queued' and c == 'zz', [a, b, c])
+    q.ev('document.activeElement.blur(); 1'); p.ev('window.__queryWait = 500; window.__queryResponse = { data: [] }; $("#executeQuery").trigger("click"); 1'); q.until('/No rows/.test(document.getElementById("journalKeyUniqueNote").textContent)', 4)
+    time.sleep(0.1); r.rec('PO-run', note().startswith('No rows in this run to check it against.') and q.ev('document.getElementById("journalAddColBtn").disabled'), note())
+
+def s_palette(r):
+    p = r.open(); p.ev('(function () { window.toggleConsole = window.toggleConsole || function () {}; var s = document.createElement("script"); s.src = window.__PAL || "penumbra_palette.js"; s.onload = function () { window.__palOn = 1; }; document.head.appendChild(s); })(); 1')
+    if not p.until('window.__palOn && window.PenumbraPalette && window.PenumbraPalette.open', 8): r.rec('PA-rows', False, 'no palette: ' + str(p.ev('JSON.stringify([window.__palOn, typeof window.PenumbraPalette, window.__errors])'))[:300]); return
+    p.ev('window.penumbra_vars.canEditReport = true; window.PenumbraPalette.open("report journal"); 1'); time.sleep(0.5)
+    rows = lambda: json.loads(p.ev('JSON.stringify(window.PenumbraPalette.rows().map(function (x) { return x.text; }))'))
+    a = rows(); want = ['Who and when columns', 'Row notes', 'Include notes in downloads and emails', 'Only values from the list: Reviewer']
+    r.rec('PA-rows', all(any('View Options: ' + w in x for x in a) for w in want) and not any('PROTOCOL' in x for x in a), a[:14])
+    p.ev('window.PenumbraPalette.close(); window.PenumbraPalette.open("only values"); 1'); time.sleep(0.5); a = rows(); n = next((i for i, x in enumerate(a) if 'Only values from the list: Reviewer' in x), -1)
+    closed = not p.ev('SEEN(".journal-lookup-strict-in")')
+    if n >= 0: p.ev('window.PenumbraPalette.select(%d); 1' % n); time.sleep(0.1); p.key('Enter'); time.sleep(0.8)
+    r.rec('PA-opens', n >= 0 and closed and p.ev('SEEN(".journal-lookup-strict-in") && document.activeElement === Q(".journal-lookup-strict-in")') and not p.ev('Q(".journal-lookup-strict-in").checked'), [n, closed, p.ev('AT()'), a[:4]])
+    # its line drawn again between the list and the pick (the tab that opens does that): it finds the new one
+    p.ev('(function () { var m = LINE("Reviewer").querySelector(".journal-field-def-more"); if (m.getAttribute("aria-expanded") === "true") m.click(); window.PenumbraPalette.open("only values"); })(); 1'); time.sleep(0.5); a = rows(); n = next((i for i, x in enumerate(a) if 'Only values from the list: Reviewer' in x), -1); p.ev('window.Penumbra.fields.render(); 1')
+    if n >= 0: p.ev('window.PenumbraPalette.select(%d); 1' % n); time.sleep(0.1); p.key('Enter'); time.sleep(0.8)
+    r.rec('PA-moved', n >= 0 and p.ev('SEEN(".journal-lookup-strict-in") && document.activeElement === Q(".journal-lookup-strict-in")'), [n, p.ev('AT()'), a[:4]])
+
+FIT = r"""(function (w) { document.getElementById("admWrapper").style.width = w + "px"; var o = [], b = document.getElementById("journalRowConfig"), r = b.getBoundingClientRect();
+  [].forEach.call(b.querySelectorAll("*"), function (e) { var x = e.getBoundingClientRect(); if (x.width && (x.right > r.right - 1 || x.left < r.left + 1)) o.push("out: " + e.tagName + "." + e.className + " " + Math.round(x.right - r.right)); });
+  [].forEach.call(b.querySelectorAll(".jrc-row, .journal-field-opt, .jrc-part, .journal-lookup-row, .jrc-facts, .jrc-acts, .journal-keycol-box"), function (row) { var k = [].filter.call(row.children, function (c) { return c.getClientRects().length; }), i, j;
+    for (i = 0; i < k.length; i++) for (j = i + 1; j < k.length; j++) { var A = k[i].getBoundingClientRect(), B = k[j].getBoundingClientRect(); if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 1 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 1) o.push("over: " + k[i].className + " / " + k[j].className); } });
+  [].forEach.call(b.querySelectorAll(".jrc-btn, .jrc-name, .jrc-type, .pnb-pick-pill, .jrc-rowname, .journal-keycol-chip"), function (e) { if (e.getClientRects().length && e.scrollWidth > e.clientWidth + 1) o.push("cut: " + e.className + " " + e.textContent.slice(0, 20)); });
+  return JSON.stringify(o.slice(0, 4)); })(%d)"""
+def s_fit(r):
+    p = r.open(w=1700, h=1500)
+    h = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig .jrc-row"), function (e) { return Math.round(e.getBoundingClientRect().height); }))')); tall = p.ev('Math.round(Q("#journalRowConfig").getBoundingClientRect().height)')
+    r.rec('LK-lines', len(h) == 6 and max(h) <= 34 and tall <= 460, [h, tall]); time.sleep(0.1); p.shot('lines')
+    # with everything open, the key's chips and a warning under them too; terminal has the widest letters of the 22 themes
+    p.ev('document.querySelectorAll(".journal-field-def-more").forEach(function (b) { b.click(); }); Q("#journalKeyChangeBtn").click(); Q("#journalKeyColumnsBox input[value=TITLE]").click(); 1'); time.sleep(0.2)
+    bad = {} if p.ev('SEEN("#journalKeyColumnsBox") && SEEN(".journal-rowcfg-keywarn")') else {'the key': 'its chips and the warning are not on screen'}
+    for t in ('terminal', 'default', 'wolfpack'):
+        p.ev('__JR.applyTheme("theme-%s")' % t)
+        for w in (330, 400, 540, 671, 673, 851, 1211, 1213, 1600):
+            o = json.loads(p.ev(FIT % w))
+            if o: bad['%s %d' % (t, w)] = o
+    r.rec('LK-fit', not bad, bad); p.shot('open')
+
+def s_colours(r):
+    p = r.open(h=1400); p.ev('document.querySelectorAll(".journal-field-def-more").forEach(function (b) { b.click(); }); 1'); p.hover('(LINE("Status").querySelector(".jrc-facts"))'); low = []
+    for t in THEMES:
+        p.ev('__JR.applyTheme("theme-%s")' % t)
+        for wait in (0.03, 0.5):   # looked at again before it is called too weak: a colour can still be on its way
+            time.sleep(wait); c = json.loads(p.ev('JSON.stringify(CONTRAST(document.getElementById("journalRowConfig")).slice(0, 2))'))
+            if c[0][0] >= 4.5: break
+        low += [[c[0][0], t, c[0][1]]]
+    low.sort(); r.rec('LK-contrast', len(low) == 22 and low[0][0] >= 4.5, low[:4])
+    # the measure itself: grey on grey is found
+    p.ev('Q("#journalColsSome").style.cssText = "color:#777;background:#999"; 1'); time.sleep(0.1); c = json.loads(p.ev('JSON.stringify(CONTRAST(document.getElementById("journalRowConfig")).slice(0, 1))')); r.rec('LK-measure', c[0][0] < 2, c)
+    # by keyboard every stop shows a ring; and in forced colours a name box shows its frame
+    p.ev('Q("#journalColsSome").style.cssText = ""; __JR.applyTheme("theme-terminal"); var a = document.createElement("button"); a.id = "START"; Q("#journalRowConfig").before(a); a.focus(); 1'); stops, bare = 0, []
+    for _ in range(60):
+        p.key('Tab'); x = json.loads(p.ev('(function () { var a = document.activeElement, s = getComputedStyle(a); return JSON.stringify(a.closest("#journalRowConfig") ? [a.id || a.className, s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 1] : null); })()'))
+        if x is None: break
+        stops += 1; bare += [] if x[1] else [x[0]]
+    r.rec('LK-rings', stops >= 25 and not bare, [stops, bare])
+
+def s_forced(r):   # Windows contrast themes: a name box shows its frame
+    p = r.open(theme='terminal', forced=True); on = p.ev('matchMedia("(forced-colors: active)").matches'); p.move(5, 1090)
+    x = json.loads(p.ev('(function () { var i = LINE("Due").querySelector(".jrc-in"), s = getComputedStyle(i), g = getComputedStyle(LINE("Due").querySelector(".jrc-ico")); return JSON.stringify([s.borderTopStyle, s.borderTopWidth, s.borderTopColor, g.stroke]); })()'))
+    r.rec('LK-forced', on and x[0] == 'solid' and x[1] == '1px' and x[2] not in ('rgba(0, 0, 0, 0)', 'transparent'), x)
+
+def s_touch(r):
+    p = r.open(cw=390, w=390, h=1500, theme='terminal', mobile=True); no = p.ev('matchMedia("(hover: none)").matches')
+    x = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig .jrc-in"), function (e) { var c = getComputedStyle(e).borderTopColor; return c !== "rgba(0, 0, 0, 0)" && c !== "transparent"; }))'))
+    r.rec('LK-touch', no and len(x) == 5 and all(x), [no, x])
+    p.ev('document.querySelectorAll(".journal-field-def-more").forEach(function (b) { b.click(); }); 1'); time.sleep(0.15)
+    s = json.loads(p.ev('JSON.stringify([].filter.call(document.querySelectorAll("#journalRowConfig button, #journalRowConfig input:not([type=checkbox]):not([type=radio]), #journalRowConfig select"), function (e) { var r = e.getBoundingClientRect(); return r.width && Math.min(r.width, r.height) < 24; }).map(function (e) { return e.className; }))'))
+    r.rec('LK-taps', not s, s); p.shot('touch')
+
+SCENARIOS = {'key': s_key, 'run': s_run, 'menu': s_menu, 'add': s_add, 'lines': s_lines, 'move': s_move, 'undo': s_undo, 'notes': s_notes, 'pop': s_pop, 'palette': s_palette, 'fit': s_fit, 'colours': s_colours, 'forced': s_forced, 'touch': s_touch}
+EXPECT = 63
+
+def main():
+    names = SCN.split(',') if SCN else list(SCENARIOS); muts = ONE.split(',') if ONE else list(MUTANTS) if ALLM else []
+    lab = Lab(muts); t0 = time.time(); ok = bad = 0
+    try:
+        with ThreadPoolExecutor(2 if FOX else 3) as ex:
+            if muts:
+                jobs = [(m, s) for m in muts for s in MUTANTS[m][3]]; res = list(ex.map(lambda j: Run(lab, j[1], j[0]).go(), jobs))
+                for m in muts:
+                    red = sorted(set(i for j, x in zip(jobs, res) if j[0] == m for i, good, _ in x.out if not good)); must = sorted(MUTANTS[m][4]); good = red == must
+                    ok += good; bad += not good; print('  %s  %-12s turns red: %s%s' % ('PASS' if good else 'FAIL', m, ' '.join(red) or '(nothing)', '' if good else '   (should be: %s)' % ' '.join(must)))
+                    if not good and VERBOSE:
+                        for j, x in zip(jobs, res):
+                            if j[0] == m:
+                                for i, g, d in x.out:
+                                    if not g: print('          %s %s' % (i, d[:500]))
+                print('SUMMARY planted breaks ok=%d bad=%d' % (ok, bad))
+            else:
+                res = list(ex.map(lambda n: Run(lab, n).go(), names)); n = 0
+                for x in res:
+                    for i, good, d in x.out:
+                        n += 1; ok += good; bad += not good
+                        if VERBOSE or not good: print('  %s  %-12s %s' % ('PASS' if good else 'FAIL', i, d[:700]))
+                if not SCN and n != EXPECT: bad += 1; print('  FAIL  %d checks ran, %d expected' % (n, EXPECT))
+                print('TOTAL pass=%d fail=%d' % (ok, bad))
+    finally: lab.end()
+    print('%.0f s' % (time.time() - t0)); print('RESULT: ' + ('RED' if bad else 'GREEN')); sys.exit(1 if bad else 0)
+if __name__ == '__main__': main()

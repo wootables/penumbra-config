@@ -36,7 +36,7 @@
 # -n (skip php.ini) because from a workstation the ini cannot load oci8/sqlsrv -
 # those client libraries exist only on the server. Nothing here needs them.
 #
-# EXPECTED TAIL: "PASS 143   FAIL 0" (2026-11-30: saved-SQL helpers lifted, scope_tables scenarios follow 384ad34; was 140, 2026-11-15). Any other tail is a failure, a smaller
+# EXPECTED TAIL: "PASS 184   FAIL 0" (2026-12-24: what a restore says about tracking columns, ntsweep; was 143, 2026-11-30: saved-SQL helpers lifted, scope_tables scenarios follow 384ad34; was 140, 2026-11-15). Any other tail is a failure, a smaller
 # pass count included. (Re-baselined 2026-09-16 from 135 after the 09-06/09-09
 # $relinkTables additions - see the RE-BASELINE note in test_restore.php.)
 # =============================================================================
@@ -49,7 +49,7 @@ $app  = '\\oitras\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 
 # NOT $args - that is an automatic variable in PowerShell and assigning to it
 # behaves differently inside a function than at script scope.
-$phpArgs = @('-n', (Join-Path $here 'test_restore.php'), "--app=$app")
+$phpArgs = @('-n', '-d', 'extension_dir=//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/ext', '-d', 'extension=mbstring', (Join-Path $here 'test_restore.php'), "--app=$app")
 if ($Control) { $phpArgs += '--control' }
 
 & $php @phpArgs

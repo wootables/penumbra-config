@@ -114,7 +114,7 @@ CHK = {
     # (round 15) the dialogs' own words (wysiwyg -> Copy, cross-tab -> Pivot, collapse -> Group, recipients -> Email; Freeze's label hit
     # above Snapshots' word hit), the View Options rows (the panel's own count, the state notes, selecting opens the editor on the
     # option, focused, unchanged), the console's tabs as rows, the scheduler's own Add once with EMAIL and nothing saved, a viewer: none
-    'pvo': ['wysiwyg', 'uiWordsMore', 'uiBelowLabel', 'voCount', 'voState', 'optionOpens', 'optionFocused', 'optionUnchanged', 'tabRows', 'schedRow', 'manageRow', 'viewerNoRows'],
+    'pvo': ['wysiwyg', 'uiWordsMore', 'uiBelowLabel', 'voCount', 'voState', 'voLookupNames', 'optionOpens', 'optionFocused', 'optionUnchanged', 'tabRows', 'schedRow', 'manageRow', 'viewerNoRows'],
     'pshot15': ['open'],
     # (round 16) Ask Jarvis: the row for an admin and for a grant holder (the server's flag), not for a viewer; a question or SQL puts
     # it first with Ask help second; plain text keeps both at the bottom; the no-match state lists it with the hand-offs; nothing is
@@ -654,7 +654,7 @@ MUTANTS = {
     # --- (round 21) the draft posted; the draft dropped; the dialog's Send pressed; the dialog's check dropped; chips put in
     # past the dialog's tokenizer; your view not ticked; the address reaching the misses log
     # (2026-12-01) re-anchored: compose() now keeps a draft already in the composer (palsweep); the mutant still adds the auto-post, setTimeout(postNote, 300)
-    'n-autopost': ([('journal', "        compose: function (text) { open(); if (mentionMf && typeof mentionMf.setText === 'function') { var cur = String(composerText() || '').trim(); text = String(text || ''); mentionMf.setText((cur && text && cur.indexOf(text) < 0) ? cur + ' ' + text : (text || cur)); } },\n", "        compose: function (text) { open(); if (mentionMf && typeof mentionMf.setText === 'function') { var cur = String(composerText() || '').trim(); text = String(text || ''); mentionMf.setText((cur && text && cur.indexOf(text) < 0) ? cur + ' ' + text : (text || cur)); } setTimeout(postNote, 300); },\n")], ['L-pnote-notPosted'], ['pnote']),
+    'n-autopost': ([('journal', "        compose: function (text) { open(); if (mentionMf && typeof mentionMf.setText === 'function') { if (text && editTarget) { editAside(); if (replyTo && !composerHolds()) clearReply(); ensurePrivateBox(); } var cur = String(composerText() || '').trim(); text = String(text || ''); mentionMf.setText((cur && text && !(P.noteTextHolds ? P.noteTextHolds(cur, text) : cur.indexOf(text) >= 0)) ? cur + ' ' + text : (cur || text)); } },", "        compose: function (text) { open(); if (mentionMf && typeof mentionMf.setText === 'function') { if (text && editTarget) { editAside(); if (replyTo && !composerHolds()) clearReply(); ensurePrivateBox(); } var cur = String(composerText() || '').trim(); text = String(text || ''); mentionMf.setText((cur && text && !(P.noteTextHolds ? P.noteTextHolds(cur, text) : cur.indexOf(text) >= 0)) ? cur + ' ' + text : (cur || text)); } setTimeout(postNote, 300); },")], ['L-pnote-notPosted'], ['pnote']),
     'n-noprefill': ([('pal', "run: function () { close(true); setTimeout(function () { journalCompose(text); }, 0); } });", "run: function () { close(true); setTimeout(function () { journalCompose(''); }, 0); } });")], ['L-pnote-journalPrefilled'], ['pnote']),
     'p-eager': ([('pal', "            if (lazy) { availNow[e.id] = true; }\n", "            if (lazy) { try { availNow[e.id] = e.avail(); } catch (err) { availNow[e.id] = 'Not available right now'; } }\n"),
                  ('pal', "                avail: true, run: function () { var k = act('copy-other'); if (k && k.run && !k.disabled) { k.run(); } else { toast('Copy is not offered for this column'); } } });   // (round 24b) no menu build per keystroke\n",
@@ -940,7 +940,7 @@ MUTANTS.update({
     'ps-insert': ([('pal', "if (!sel && w && String(text).toLowerCase().indexOf(w[0].toLowerCase()) === 0) {", "if (false) {")], ['L-ppskeys-insertReplaces'], ['ppskeys']),
     'ps-jbusy': ([('pal', "if (sbtn && sbtn.classList.contains('ai-btn-loading')) {", "if (false) {")], ['L-ppskeys-jarvisWaitsForPanel'], ['ppskeys']),
     'ps-jtype': ([('pal', "if (mode && mode.kind === 'jarvis' && mode.state !== 'waiting' && ui.input.value.trim() &&", "if (false &&")], ['L-ppskeys-typeLeavesAnswer'], ['ppskeys']),
-    'ps-jcompose': ([('journal', "mentionMf.setText((cur && text && cur.indexOf(text) < 0) ? cur + ' ' + text : (text || cur));", "mentionMf.setText(text || '');")], ['L-pnote-lazyJournal'], ['pnote']),   # (palsweep, 2026-11-22) a draft kept
+    'ps-jcompose': ([('journal', "mentionMf.setText((cur && text && !(P.noteTextHolds ? P.noteTextHolds(cur, text) : cur.indexOf(text) >= 0)) ? cur + ' ' + text : (cur || text));", "mentionMf.setText(text || '');")], ['L-pnote-lazyJournal'], ['pnote']),   # (palsweep, 2026-11-22) a draft kept
     'ps-narrow': ([('pcss', "    .pnb-pal-it.is-off { flex-wrap: wrap; }", "    .pnb-pal-it.is-off { }")], ['L-ppsnarrow-greyNameShown'], ['ppsnarrow']),
 })
 
@@ -1209,6 +1209,7 @@ ENTRY_SKIP_RULES = [
     (r'^(snipUndoBtn|snipRedoBtn|snipCommentBtn|snipFoldBtn|snipFindBtn)$', 'the editor strip\'s own steps on the box it is over, used while typing there (Ctrl+Z, Ctrl+Y, Ctrl+/, Ctrl+Q, Ctrl+F in the box); the console and the strip\'s Format the SQL, Word wrap, row limit and Tag Generator are rows'),
     (r'^(snipFindPrev|snipFindNext|snipFindCase|snipReplOne|snipReplAll|snipFindClose)$', 'the editor find row\'s own steps (the strip\'s Find, or Ctrl+F in a box, opens it)'),
     (r'^jfZipBtn$', 'the journal Files tab\'s own Download (.zip), for the files ticked or shown there (the journal is a row)'),
+    (r'^jfFilterClear$', 'the \u00d7 in the journal Files tab\'s own search box (Esc does the same; the journal is a row)'),   # (2026-12-24) S-entryPoints was red on live on it since the tab was redrawn (frows, 146bfb0)
 ]
 def entry_inventory(texts):
     import re as _re

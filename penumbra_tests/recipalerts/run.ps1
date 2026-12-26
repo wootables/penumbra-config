@@ -68,6 +68,7 @@ $label = Get-Lift $index '<label>Recipients: <span id="schedRecipAlert"' '</span
 function Invoke-Harness([string]$alertsJs, [string]$query) {
     $tmp = Join-Path $env:TEMP ('pnb_recipalerts_' + $PID + '_' + [guid]::NewGuid().ToString('N').Substring(0, 6))
     New-Item -ItemType Directory -Force $tmp | Out-Null
+    & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $tmp $PID      # what is left of its browsers goes with this script (_lib\README.md)
     Copy-Item -LiteralPath (Join-Path $here 'harness.html') -Destination (Join-Path $tmp 'harness.html')
     Copy-Item -LiteralPath (Join-Path $here 'tests.js') -Destination (Join-Path $tmp 'tests.js')
     Copy-Item -LiteralPath $jq -Destination (Join-Path $tmp 'jquery.js')
@@ -75,7 +76,7 @@ function Invoke-Harness([string]$alertsJs, [string]$query) {
     [IO.File]::WriteAllText((Join-Path $tmp 'fixture.js'), "document.getElementById('labelHost').innerHTML = " + ($label | ConvertTo-Json) + ";", $enc)
     $lifted = "window.__pnbLift = (function (`$) {`r`n" + $liftOk + "`r`n" + $liftEsc + "`r`n" + $alertsJs + "`r`nreturn { recipAlerts: _schedRecipientAlerts };`r`n})(jQuery);`r`n"
     [IO.File]::WriteAllText((Join-Path $tmp 'lifted.js'), $lifted, $enc)
-    $ud  = Join-Path $env:TEMP ('pnbedge_recipalerts_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    $ud  = Join-Path $tmp 'ud'
     $dom = Join-Path $tmp 'dom.txt'
     $url = 'file:///' + ($tmp -replace '\\', '/') + '/harness.html' + $query
     Start-Process -FilePath $edge -Wait -NoNewWindow -RedirectStandardOutput $dom -ArgumentList '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions', '--allow-file-access-from-files', "--user-data-dir=$ud", '--virtual-time-budget=10000', '--dump-dom', $url

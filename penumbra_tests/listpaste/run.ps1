@@ -93,6 +93,8 @@ foreach ($p in @(@('harness.html','real.txt'), @('harnessb.html','ctrl.txt'))) {
   # wrote its dump and then stayed up for good (seen 2026-11-17, twice in a row).
   $uddName = 'pnb_listpaste_' + [Guid]::NewGuid().ToString('N').Substring(0, 12)
   $udd = Join-Path $env:TEMP $uddName
+  New-Item -ItemType Directory -Force -Path $udd | Out-Null
+  & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID      # what is left of its browsers goes with this script (_lib\README.md)
   With-Retry { [IO.File]::WriteAllText($outFile, '') }   # never read a previous run's dump as this run's
   $pr = Start-Process -FilePath $edge -PassThru -NoNewWindow -RedirectStandardOutput $outFile `
     -RedirectStandardError ($outFile + '.err') -ArgumentList `

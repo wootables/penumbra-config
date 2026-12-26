@@ -17,7 +17,7 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'manage_journal.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php')
 SUITE = {'big': ['client_big.py', '--page', 'big'], 'doc': ['client_doc.py']}   # (2026-12-23, fsweep) the second page's breaks: mutants_fsweep_sendfile.py
 M = [
     # journalSend: which file goes in pieces

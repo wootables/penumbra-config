@@ -48,16 +48,17 @@ $nl = "`r`n"
 function Invoke-Harness([string]$cssText, [int]$width, [string]$query) {
     $tmp = Join-Path $env:TEMP ('pnbnarrow_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     [void][IO.Directory]::CreateDirectory($tmp)
+    & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $tmp $PID      # what is left of its browsers goes with this script (_lib\README.md)
     $enc = New-Object System.Text.UTF8Encoding($false)
     [IO.File]::Copy((Join-Path $SuiteDir 'harness.html'), (Join-Path $tmp 'harness.html'))
     [IO.File]::Copy((Join-Path $SuiteDir 'tests.js'), (Join-Path $tmp 'tests.js'))
     [IO.File]::WriteAllText((Join-Path $tmp 'main.css'), $cssText, $enc)
-    $ud  = Join-Path $env:TEMP ('pnbud_' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+    $ud  = Join-Path $tmp 'ud'
     $dom = Join-Path $tmp 'dom.txt'
     $url = 'file:///' + ($tmp -replace '\\', '/') + '/harness.html' + $query
     Start-Process -FilePath $edge -Wait -NoNewWindow -RedirectStandardOutput $dom -RedirectStandardError (Join-Path $tmp 'err.txt') -ArgumentList '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions', '--allow-file-access-from-files', "--user-data-dir=$ud", "--window-size=$width,900", '--virtual-time-budget=5000', '--dump-dom', $url
     $text = [IO.File]::ReadAllText($dom)
-    foreach ($d in @($tmp, $ud)) { try { [IO.Directory]::Delete($d, $true) } catch { } }
+    try { [IO.Directory]::Delete($tmp, $true) } catch { }
     if ($text -match '<pre id="out">([\s\S]*?)</pre>') { return [System.Net.WebUtility]::HtmlDecode($Matches[1]) }
     return 'FAIL harness produced no report at ' + $width + 'px (dump length ' + $text.Length + ')' + "`nPASS: 0   FAIL: 1"
 }

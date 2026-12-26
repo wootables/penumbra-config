@@ -119,7 +119,9 @@ if ($TraceInit) {
 
 $rid = [Guid]::NewGuid().ToString('N').Substring(0,8)
 $dom = "$here\dom_$rid.txt"
-$udd = "$here\edgeprofile_$rid"
+$udd = Join-Path $env:TEMP "pnb_pivotparity_$rid"
+New-Item -ItemType Directory -Force -Path $udd | Out-Null
+if (-not $KeepArtifacts) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $udd $PID }      # what is left of its browsers goes with this script (_lib\README.md)
 $url = 'file:///' + $here.Replace([char]92, [char]47) + '/js_driver.html'
 $eargs = @('--headless=new','--disable-gpu','--no-sandbox','--allow-file-access-from-files',
            "--user-data-dir=$udd",'--virtual-time-budget=60000','--dump-dom',$url)
@@ -139,7 +141,7 @@ while ($waitSw.Elapsed.TotalSeconds -lt 600) {
 }
 if (-not $pp.HasExited) { try { $pp.Kill() } catch { } }
 Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.CommandLine -like "*edgeprofile_$rid*" } |
+  Where-Object { $_.CommandLine -like "*pnb_pivotparity_$rid*" } |
   ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch { } }
 # A lingering Edge child keeps the dump handle open for a while - retry patiently.
 $d = $null

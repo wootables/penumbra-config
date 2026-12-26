@@ -339,6 +339,17 @@
       document.getElementById('pnbCalcFormula').value = '{B} * 2';
       document.getElementById('pnbCalcGo').click();
       R.chk.dialogRefusesClash = !!document.getElementById('pnbCalcOverlay') && /already has a column named A/.test(document.getElementById('pnbCalcErr').textContent);
+      // (2026-12-23, ntsweep) nor the name of a toggle, a pick list, a date, text or lookup column, typed with a space or not; a free one is taken as before
+      var jP = window.Penumbra, jSaid = [];
+      window.Penumbra = Object.assign({}, jP, { journalSearchColumnNames: function () { return ['Reviewer', 'Done by']; } });
+      ['reviewer', 'Done by', 'ZZFREE'].forEach(function (jn) {
+        document.getElementById('pnbCalcName').value = jn;
+        document.getElementById('pnbCalcFormula').value = jn === 'ZZFREE' ? '{NOPE} * 2' : '{B} * 2';
+        document.getElementById('pnbCalcGo').click();
+        jSaid.push(document.getElementById('pnbCalcOverlay') ? document.getElementById('pnbCalcErr').textContent : 'closed');
+      });
+      window.Penumbra = jP;
+      R.chk.dialogRefusesJournal = /already has a column named Reviewer\./.test(jSaid[0]) && /already has a column named Done by\./.test(jSaid[1]) && /no column \{NOPE\}/.test(jSaid[2]);
       document.getElementById('pnbCalcName').value = 'Z';
       document.getElementById('pnbCalcFormula').value = '{NOPE} * 2';
       document.getElementById('pnbCalcGo').click();

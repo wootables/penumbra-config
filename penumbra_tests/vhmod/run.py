@@ -33,6 +33,11 @@ MUTANTS = {   # name: (file, text, replacement, a word of a check that must go r
     'taskbtn': (MOD, 'penumbra_vars.noTaskRestore === true || ', '', 'no task restore'),
     'nowhy': (MOD, "escapeHtml(why)", "''", 'why a list'),
     'apppath': (MOD, "replace(/[^\\/]*$/, '') + 'index.php'", "replace(/[^\\/]*$/, '') + 'analytics_all.php'", 'index.php'),
+    # (2026-12-23, ntsweep) what a restore takes away: the question without its words, not asked at all, a yes that is not sent
+    'unsaid': (MOD, "var _raW = (restoreResponse.warnings || [])", "var _raW = []", 'asked word for word, before this version'),
+    'unsaidfield': (MOD, "var _raW2 = (r.warnings || [])", "var _raW2 = []", 'asked word for word, before this field'),
+    'notasked': (MOD, "if (window.confirm(_auditWhose(vhTarget, vhRemote) + 'before this version is restored:", "if (true || window.confirm(_auditWhose(vhTarget, vhRemote) + 'before this version is restored:", 'a no sends nothing more, before this version'),
+    'yeslost': (MOD, "+ _raW2 + '\\n\\nRestore it anyway?')) {\n                                auditData.confirmed = true;", "+ _raW2 + '\\n\\nRestore it anyway?')) {\n                                return;", 'a yes sends it again, before this field'),
 }
 def src(f):
     t = open(os.path.join(OUT, f), encoding='utf-8', newline='').read().replace('\r\n', '\n')
@@ -62,11 +67,12 @@ PAGE = r'''<!doctype html><html><head><meta charset="utf-8"><link rel="styleshee
 <pre id="OUT"></pre><script src="js/penumbra_a11y.js"></script>
 <script>
 window.T_FILES = ['js/jquery-3.7.1.min.js','js/moment.min.js','js/BROKEN.js'];
-var R = [], LOG = [], OPENED = [], CONF = [], MODE = '';
+var R = [], LOG = [], OPENED = [], CONF = [], MODE = '', SAYNO = null;
+var ASK = 'That version does not have the text column "Next step" (200 values): restoring it takes that column off the report for everyone.';   // (ntsweep)
 function ok(n, c, d) { R.push((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  -> ' + JSON.stringify(d))); }
 window.onerror = function (m, s, l) { R.push('FAIL page error ' + m + ' ' + l); };
 window.open = function (u) { OPENED.push(u); return {}; };
-window.confirm = function (t) { CONF.push(t); return true; }; window.alert = function (t) { CONF.push('ALERT ' + t); };
+window.confirm = function (t) { CONF.push(t); return !(SAYNO && SAYNO.test(t)); }; window.alert = function (t) { CONF.push('ALERT ' + t); };
 navigator.clipboard && (Object.defineProperty(navigator, 'clipboard', { value: { writeText: function (t) { window.CLIP = t; return Promise.resolve(); } }, configurable: true }));
 var st = function (sql, title) { return { report: { query: sql, title: title }, title: title }; };
 var LISTS = { demo: [
@@ -86,7 +92,7 @@ function fake() {
     var u = o.url.split('?')[0], a = { status: 'error', message: 'no fake ' + u };
     if (u === 'get_audit_log.php') { if (MODE === '403') { setTimeout(function () { done(403, 'Forbidden', { text: '{}' }); }, 5); return; } a = { status: 'success', data: LISTS[q.id], can_note: true }; }
     if (u === 'get_audit_data.php') a = q.raw ? { status: 'success', before: RAW[q.audit_id].before, after: RAW[q.audit_id].after } : { status: 'success', short_id: 'demo', source_audit_id: q.audit_id, state_data: '{}' };
-    if (u === 'restore_server_report.php') a = { status: 'success', message: 'done' };
+    if (u === 'restore_server_report.php') a = (MODE === 'ask' && !JSON.parse(o.data).confirmed) ? { status: 'confirm', warnings: [ASK], message: 'Nothing was changed yet: this restore needs a confirmation.' } : { status: 'success', message: 'done' };
     if (u === 'version_note.php') { var b = JSON.parse(o.data); a = { status: 'success', note: b.note, note_by: 'me', note_at: 'now' }; }
     var ms = 5; for (var si = 0; si < SLOW.length; si++) if (o.url.indexOf(SLOW[si][0]) >= 0) { ms = SLOW.splice(si, 1)[0][1]; break; }
     if (MODE === 'lost' && u === 'restore_server_report.php') { setTimeout(function () { done(403, 'Forbidden', { text: '{}' }, 'content-type: application/json'); }, ms); return; }
@@ -142,6 +148,18 @@ window.addEventListener('click', function (e) { if (e.target.closest && e.target
   ok('restore posted, list read again', LOG.some(function (l) { return l.url === 'restore_server_report.php' && l.type === 'POST'; }) && LOG.some(function (l) { return /^get_audit_log/.test(l.url); }) && vis('.audit-ver'), LOG.map(function (l) { return l.url; }));
   ok('restore said in the dialog', /Version restored for demo/.test($1('.vh-say').textContent), $1('.vh-say').textContent);
   if ($1('[data-audit-restorefield]')) { CONF.length = 0; LOG.length = 0; clk('[data-audit-restorefield]'); await wait(120); ok('restore one field', CONF.length === 1 && /"demo"/.test(CONF[0]) && LOG.some(function (l) { return l.url === 'restore_server_report.php'; }), CONF); }
+  // (2026-12-23, ntsweep) what a restore takes away, said by the server: shown in full, sent again on a yes, dropped on a no
+  var posts = function () { return LOG.filter(function (l) { return l.url === 'restore_server_report.php'; }); };
+  MODE = 'ask';
+  for (var ak of [['a[data-restore-audit-id]', 'before this version is restored'], ['[data-audit-restorefield]', 'before this field is restored']]) {
+    clk('.audit-ver[data-audit-ver="13"]'); await wait(60);
+    SAYNO = /Restore it anyway/; CONF.length = 0; LOG.length = 0; clk(ak[0]); await wait(150);
+    ok('asked word for word, ' + ak[1], CONF.length === 2 && CONF[1].indexOf('\u2022 ' + ASK) >= 0 && CONF[1].indexOf(ak[1]) >= 0 && /"demo"/.test(CONF[1]), CONF);
+    ok('a no sends nothing more, ' + ak[1], posts().length === 1 && !$1(ak[0]).disabled && !/Restoring/.test($1(ak[0]).textContent), [posts().length, $1(ak[0]) && $1(ak[0]).textContent]);
+    SAYNO = null; CONF.length = 0; LOG.length = 0; clk(ak[0]); await wait(150);
+    ok('a yes sends it again, ' + ak[1], posts().length === 2 && !JSON.parse(posts()[0].data).confirmed && JSON.parse(posts()[1].data).confirmed === true, posts().map(function (l) { return l.data; }));
+  }
+  MODE = '';
   key('Escape'); ok('Escape closes', await till(function () { return !vis('#versionHistoryLightbox'); })); ok('focus back on the link', await till(function () { return document.activeElement === $1('#L1'); }), document.activeElement && document.activeElement.outerHTML.slice(0, 90));
   clk('#L2'); for (i = 0; i < 40 && !$1('.audit-ver[data-audit-ver="21"]'); i++) await wait(30); await wait(200);
   ok('another report, its own list and title', document.querySelectorAll('.audit-ver').length === 1 && /Other report/.test($1('#vhDlgTitle').textContent) && $1('.audit-ver').getAttribute('aria-pressed') === 'true');

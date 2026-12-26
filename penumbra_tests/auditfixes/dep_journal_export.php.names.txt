@@ -34,6 +34,7 @@ journalKeyfileInsert
 journalRefile
 journalEnsureFiled
 journalUnreadCols
+journalGoneCols
 journalUnreadNames
 journalUnreadTree
 journalUnreadWarn
@@ -51,6 +52,7 @@ journalNamedFieldCols
 journalAddNamedFields
 journalStripWhoCols
 journalExportMapSortCriteria
+journalExportGroupLevels
 journalExportToggleGroupBy
 journalExportFieldSortOrders
 journalExportFieldOrderCmp

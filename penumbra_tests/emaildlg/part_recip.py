@@ -16,7 +16,7 @@ CRLF = chr(13) + chr(10)
 # main.js functions the page needs as they are: what reads a filter's columns, what compares two groupings, what weighs the body
 FNS = ['escapeHtml', '_pnbMailList', '_pnbEmailBack', 'parseAdvancedQuery', 'penumbraTrimLogicals', 'penumbraSplitParenTokens',
        'penumbraParenNameMask', 'penumbraParenUnmask', 'penumbraSearchBucketOf', 'penumbraSearchBucketSuffix', 'groupDelimDef',
-       'pivotNormalizeBinEdges', '_pnbMyViewGroupParts', '_pnbMyViewGroupOf', '_pnbMyViewStable', '_groupLayoutNorm',
+       'pivotNormalizeBinEdges', '_pnbMyViewGroupParts', '_pnbMyViewGroupOf', 'penumbraGroupLevelsOf', '_pnbMyViewStable', '_groupLayoutNorm',
        '_groupNormalizeLimit', '_emailBodyBudgetBytes', '_pnbEmailFits', '_pnbEmailWire', '_pnbEmailMoreRows', '_pnbEmailRowBytes']
 VARS = ['PENUMBRA_SEARCH_DATE_BUCKETS', 'PENUMBRA_PIVOT_MAX_BIN_EDGES', 'PENUMBRA_EMAIL_SHELL_RESERVE', 'PENUMBRA_EMAIL_ENCODING_FACTOR']
 

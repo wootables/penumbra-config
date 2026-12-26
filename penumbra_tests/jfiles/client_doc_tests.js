@@ -68,6 +68,9 @@ function base() {
     T.me = 'me'; T.admin = false;
 }
 function paint() { renderFilesTab(); }
+function view(v) { $('#jfView-' + v).trigger('click'); }   // (2026-12-24, frows) the tab's views
+function facts(id) { return item(id).find('.jf-facts').text(); }
+function more(id) { return document.activeElement === item(id).find('.jf-more-btn')[0]; }   // the reader is on the menu's button: what was picked in it is done
 function setInput(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
 function setSelectByName(sel, name) {
     for (var i = 0; i < sel.options.length; i++) { if (sel.options[i].getAttribute('data-name') === name || (name === '' && sel.options[i].value === '')) { sel.selectedIndex = i; break; } }
@@ -98,30 +101,30 @@ function runDoc() {
     ok('D-types-set', JSON.stringify(P.journalDocTypesGet()) === JSON.stringify([{ name: 'Training cert', group: 'HR', months: 12 }, { name: 'Badge', group: '', months: null }, { name: 'Clearance', group: 'HR', months: 36 }]), JSON.stringify(P.journalDocTypesGet()));
     window.__docRowAdd($sel);
     var row = $sel.find('.journal-docrow')[0], sel = row && row.querySelector('.journal-doc-type'), dd = row && row.querySelector('.journal-doc-date'), ex = row && row.querySelector('.journal-doc-exp'), hint = row && row.querySelector('.journal-doc-hint');
-    ok('D-row', !!row && $sel.find('.journal-attach-pill').length === 1 && sel.options.length === 4 && !ex.value, row && row.outerHTML.slice(0, 120));
+    ok('D-row', !!row && $sel.find('.journal-attach-pill').length === 1 && sel.options.length === 4 && !$(ex).day(), row && row.outerHTML.slice(0, 120));
     var fd = new FormData(); P.journalDocAppend(fd, document.getElementById('composer'));
     ok('D-append-none', JSON.stringify(fdObj(fd)) === '{}', JSON.stringify(fdObj(fd)));
     setSelectByName(sel, 'Training cert');
-    ok('D-sync-type', ex.value === P.journalAddMonths(filesToday(), 12) && ex.getAttribute('data-auto') === '1' && hint.textContent === 'Expires 1 year after today.', ex.value + ' ' + hint.textContent);
+    ok('D-sync-type', $(ex).day() === P.journalAddMonths(filesToday(), 12) && ex.getAttribute('data-auto') === '1' && hint.textContent === 'Expires 1 year after today.', $(ex).day() + ' ' + hint.textContent);
     setInput(dd, '2026-03-01');
-    ok('D-sync-date', ex.value === '2027-03-01' && hint.textContent === 'Expires 1 year after its date.', ex.value + ' ' + hint.textContent);
+    ok('D-sync-date', $(ex).day() === '2027-03-01' && hint.textContent === 'Expires 1 year after its date.', $(ex).day() + ' ' + hint.textContent);
     setSelectByName(sel, 'Clearance');
-    ok('D-sync-type2', ex.value === '2029-03-01' && ex.getAttribute('data-auto') === '1', ex.value);
+    ok('D-sync-type2', $(ex).day() === '2029-03-01' && ex.getAttribute('data-auto') === '1', $(ex).day());
     setSelectByName(sel, 'Badge');
-    ok('D-sync-no-months', ex.value === '' && ex.getAttribute('data-auto') === '' && hint.textContent === '', ex.value + '/' + ex.getAttribute('data-auto'));
+    ok('D-sync-no-months', $(ex).day() === '' && ex.getAttribute('data-auto') === '' && hint.textContent === '', $(ex).day() + '/' + ex.getAttribute('data-auto'));
     setInput(ex, '2030-05-05');
     ok('D-sync-typed', ex.getAttribute('data-auto') === '0' && hint.textContent === '');
     setInput(dd, '2026-04-01');
-    ok('D-sync-typed-stays', ex.value === '2030-05-05');
+    ok('D-sync-typed-stays', $(ex).day() === '2030-05-05');
     setSelectByName(sel, 'Badge');
-    ok('D-sync-typed-no-months-stays', ex.value === '2030-05-05' && ex.getAttribute('data-auto') === '0');
+    ok('D-sync-typed-no-months-stays', $(ex).day() === '2030-05-05' && ex.getAttribute('data-auto') === '0');
     setSelectByName(sel, 'Training cert');
-    ok('D-sync-type-wins', ex.value === '2027-04-01' && ex.getAttribute('data-auto') === '1', ex.value);
+    ok('D-sync-type-wins', $(ex).day() === '2027-04-01' && ex.getAttribute('data-auto') === '1', $(ex).day());
     fd = new FormData(); P.journalDocAppend(fd, document.getElementById('composer'));
     ok('D-append', JSON.stringify(fdObj(fd)) === JSON.stringify({ doc_type: 'Training cert', doc_group: 'HR', doc_date: '2026-04-01', expires_on: '2027-04-01' }), JSON.stringify(fdObj(fd)));
     setInput(ex, '2031-06-30');
     setInput(dd, '2026-05-01');
-    ok('D-sync-typed-stays-months', ex.value === '2031-06-30' && ex.getAttribute('data-auto') === '0' && hint.textContent === '', ex.value + '/' + ex.getAttribute('data-auto'));
+    ok('D-sync-typed-stays-months', $(ex).day() === '2031-06-30' && ex.getAttribute('data-auto') === '0' && hint.textContent === '', $(ex).day() + '/' + ex.getAttribute('data-auto'));
     setSelectByName(sel, '');
     setInput(dd, '');
     setInput(ex, '2031-01-01');
@@ -129,7 +132,7 @@ function runDoc() {
     ok('D-append-exp-only', JSON.stringify(fdObj(fd)) === JSON.stringify({ expires_on: '2031-01-01' }), JSON.stringify(fdObj(fd)));
     ex.setAttribute('data-auto', '');
     setSelectByName(sel, 'Badge');
-    ok('D-sync-prefilled-stays', ex.value === '2031-01-01' && ex.getAttribute('data-auto') === '', ex.value + '/' + ex.getAttribute('data-auto'));
+    ok('D-sync-prefilled-stays', $(ex).day() === '2031-01-01' && ex.getAttribute('data-auto') === '', $(ex).day() + '/' + ex.getAttribute('data-auto'));
     $sel.empty();
     fd = new FormData(); P.journalDocAppend(fd, document.getElementById('composer'));
     ok('D-append-gone', JSON.stringify(fdObj(fd)) === '{}', 'the row went with the pill');
@@ -139,22 +142,28 @@ function runDoc() {
 // ---- F: the list - types, dates, versions, who may change them, Show, the expiry sort
 function runList() {
     base();
-    wireFilesTab(); wireFilesLive(); wireFilesDoc();
+    wireFilesMenu(); wireFilesTab(); wireFilesLive(); wireFilesDoc();
     paint();
-    ok('F-badge', item(1).find('.jf-chipline .jf-type').text() === 'HR · Training cert' && item(2).find('.jf-type').text() === 'Badge' && !item(4).find('.jf-type').length, item(1).find('.jf-chipline').html());
-    ok('F-exp-expired', item(1).find('.jf-exp.is-expired').text() === 'Expired ' + dayPlus(-5) + ' (5 days ago)' && item(1).hasClass('is-exp-expired'), item(1).find('.jf-doc').text());
-    ok('F-dated', /^Dated 2026-03-01 · Expired/.test(item(1).find('.jf-doc').text()), item(1).find('.jf-doc').text());
-    ok('F-exp-today', item(2).find('.jf-exp.is-today').text() === 'Expires today, ' + dayPlus(0) && item(2).hasClass('is-exp-today'), item(2).find('.jf-doc').text());
-    ok('F-exp-soon', item(5).find('.jf-exp.is-soon').text() === 'Expires ' + dayPlus(10) + ' (in 10 days)' && item(5).hasClass('is-exp-soon'), item(5).find('.jf-doc').text());
-    ok('F-dated-only', item(3).find('.jf-doc').text() === 'Dated 2025-01-01' && !item(3).is('[class*="is-exp-"]'), item(3).find('.jf-doc').text());
-    ok('F-no-meta', !item(4).find('.jf-doc, .jf-verline').length && !item(6).find('.jf-doc').length);
-    ok('F-ver-line', item(1).find('.jf-verline').text() === 'Version 3, added by lee on 2026-12-18 09:00:00 · 2 earlier versions' && !item(2).find('.jf-verline').length, item(1).find('.jf-verline').text());
+    ok('F-badge', item(1).find('.jf-chipline .jf-type').text() === 'Training cert' && item(1).find('.jf-type').attr('title') === 'Document type: HR · Training cert' && item(2).find('.jf-type').text() === 'Badge' && !item(4).find('.jf-type').length, item(1).find('.jf-chipline').html());
+    _filesInfo.types.push({ name: 'Training cert', group: 'Lab', months: null }); flPaintList();   // (frows) its group is in its tip, and beside it only where two types have one name
+    ok('F-badge-two-of-a-name', item(1).find('.jf-type').text() === 'HR · Training cert' && item(2).find('.jf-type').text() === 'Badge', item(1).find('.jf-type').text());
+    _filesInfo.types.pop(); flPaintList();
+    ok('F-exp-expired', item(1).find('.jf-chipline .jf-exp.is-expired').text() === 'Expired ' + dayPlus(-5) && item(1).find('.jf-exp').attr('title') === 'Expired ' + dayPlus(-5) + ' (5 days ago)' && item(1).hasClass('is-exp-expired'), item(1).find('.jf-exp').text());
+    ok('F-dated', facts(1) === 'Lee Park · 2026-12-18 · dated 2026-03-01 · version 3, 2 earlier', facts(1));   // who added its newest version, and when
+    ok('F-exp-today', item(2).find('.jf-chipline .jf-exp.is-today').text() === 'Expires today' && item(2).find('.jf-exp').attr('title') === 'Expires today, ' + dayPlus(0) && item(2).hasClass('is-exp-today'), item(2).find('.jf-exp').text());
+    ok('F-exp-soon', item(5).find('.jf-chipline .jf-exp.is-soon').text() === 'Expires in 10 days' && item(5).find('.jf-exp').attr('title') === 'Expires ' + dayPlus(10) + ' (in 10 days)' && item(5).hasClass('is-exp-soon'), item(5).find('.jf-exp').text());
+    var short = [-1, 1, 31, -400].map(function (n) { _filesInfo.meta['205'].e = dayPlus(n); flPaintList(); return item(5).find('.jf-chipline .jf-exp').text() + '/' + item(5).find('.jf-facts .jf-exp').text() + '/' + item(5).find('.jf-exp').attr('title'); });
+    ok('F-exp-words', short.join('|') === ['Expired yesterday//Expired ' + dayPlus(-1) + ' (yesterday)', 'Expires tomorrow//Expires ' + dayPlus(1) + ' (tomorrow)', '/expires ' + dayPlus(31) + '/Expires ' + dayPlus(31) + ' (in 31 days)', 'Expired ' + dayPlus(-400) + '//Expired ' + dayPlus(-400) + ' (400 days ago)'].join('|'), short.join('|'));   // (frows) far off: a fact, no badge
+    _filesInfo.meta['205'].e = dayPlus(10); flPaintList();
+    ok('F-dated-only', facts(3) === 'You · 2026-12-13 · dated 2025-01-01' && !item(3).is('[class*="is-exp-"]'), facts(3));
+    ok('F-no-meta', facts(4) === 'lee · 2026-12-14' && facts(6) === 'lee · 2026-12-16' && !item(4).find('.jf-badge').length, facts(4) + ' / ' + facts(6));   // (no name on the note: the Unity ID)
+    ok('F-ver-line', item(1).find('.jf-by').attr('title') === 'Version 3 added by Lee Park, 2026-12-18 09:00:00\nThe first by Kim Doe, 2026-12-11 10:00:00' && item(1).find('.jf-vers-btn').attr('aria-label') === '2 earlier versions of cert.pdf' && !item(2).find('.jf-vers-btn').length && !/version/.test(facts(2)), item(1).find('.jf-by').attr('title'));
     item(1).find('.jf-vers-btn').trigger('click');
     var $v = item(1).find('.jf-vers li');
     ok('F-vers-open', $v.length === 2 && item(1).find('.jf-vers-btn').attr('aria-expanded') === 'true' && document.activeElement === item(1).find('.jf-vers-btn')[0], $v.length);
     ok('F-vers-links', $v.eq(0).find('a.journal-attach-chip').attr('href') === 'manage_journal.php?action=attachment&note_id=1&vid=190'
         && $v.eq(1).find('a').attr('href') === 'manage_journal.php?action=attachment&note_id=1&vid=180' && !$v.find('a').hasClass('is-image'), $v.eq(0).find('a').attr('href'));
-    ok('F-vers-text', $v.eq(0).text() === 'Version 2 cert v2.pdf2.8 KB added by lee on 2026-06-01 10:00:00' && $v.eq(1).find('.journal-attach-name').text() === 'cert <b>1</b>.pdf' && !$v.find('.journal-attach-name b').length
+    ok('F-vers-text', $v.eq(0).text() === 'Version 2 cert v2.pdf2.8 KB added by Lee Park, 2026-06-01' && $v.eq(0).find('.jf-ver-by').attr('title') === '2026-06-01 10:00:00' && $v.eq(1).find('.journal-attach-name').text() === 'cert <b>1</b>.pdf' && !$v.find('.journal-attach-name b').length
         && /SHA-256: abab/.test($v.eq(0).find('a').attr('title')), $v.eq(0).text());
     paint();
     ok('F-vers-kept', item(1).find('.jf-vers li').length === 2, 'drawn again: still open');
@@ -164,18 +173,20 @@ function runList() {
     var who = function () { return $('#jfLiveList .jf-file').filter(function () { return $(this).find('.jf-det-btn').length; }).map(function () { return this.getAttribute('data-note-id'); }).get().join(','); };
     ok('F-can-me', who() === '3', who());
     T.me = 'kim'; flPaintList();
-    ok('F-can-kim', who() === '5,1', who() + ' (1: first version hers; 5: her note)');
+    ok('F-can-kim', who() === '1,5', who() + ' (1: first version hers; 5: her note)');
     T.me = 'LEE'; flPaintList();
-    ok('F-can-lee', who() === '4,2,1', who() + ' (1: newest version his; case ignored; 6: not in the store)');
+    ok('F-can-lee', who() === '1,4,2', who() + ' (1: newest version his; case ignored; 6: not in the store)');
     _filesInfo.meta['201'].up1 = 'pat'; T.me = 'pat'; flPaintList();
     ok('F-can-first-uploader', who() === '1', who() + ' (1: its first version pat\'s; the note kim\'s, the newest version lee\'s)');
     _filesInfo.meta['201'].up1 = 'kim';
     T.me = 'me'; _filesInfo.settings.can_edit = true; flPaintList();
-    ok('F-can-editor', who() === '5,4,3,2,1', who());
+    ok('F-can-editor', who() === '1,5,4,3,2', who());   // (frows) newest first by the day the row shows: its newest version's
     _filesInfo.settings.can_edit = false; T.admin = true; flPaintList();
-    ok('F-can-admin', who() === '5,4,3,2,1' && item(1).find('.jf-nv-btn').length === 1, who());
+    ok('F-can-admin', who() === '1,5,4,3,2' && item(1).find('.jf-nv-btn').length === 1, who());
     T.admin = false; flPaintList();
-    ok('F-nv-btn', item(3).find('.jf-nv-btn').length === 1 && item(3).find('.jf-actions button').map(function () { return $(this).text(); }).get().join('|') === 'Show note|Edit details|New version');
+    var its = function (id) { return item(id).find('.jf-actions > button').map(function () { return $(this).text() || this.getAttribute('aria-label'); }).get().join('|') + ' > ' + item(id).find('.jf-menu .jf-mi').map(function () { return $(this).text(); }).get().join('|'); };
+    ok('F-nv-btn', its(3) === 'Show note|More for old.txt > Show note|Edit details|New version', its(3));   // (frows) the menu; its Show note is for a phone
+    ok('F-no-menu', its(2) === 'Show note > ', its(2));   // nothing to do with it: no button for a menu
     var keepVs = _filesInfo.meta['201'].vs;
     _filesInfo.meta['201'].vs = new Array(49).fill(keepVs[0]);
     T.me = 'kim'; flPaintList();
@@ -193,10 +204,10 @@ function runList() {
         ok('F-show-options', !$sh.prop('hidden') && vals.join('|') === '|x:due|x:expired|x:any|x:none|t:\u001fbadge|t:gone\u001fold type|t:hr\u001ftraining cert|t:', vals.join('|').replace(/\x1F/g, '^'));
         ok('F-show-labels', $sh.find('option[value="x:due"]').text() === 'Expired, or expiring within 30 days' && $sh.find('optgroup[label="Document type"] option').first().text() === 'Badge');
         var show = function (v) { $sh.val(v).trigger('change'); return ids(); };
-        ok('F-show-due', show('x:due') === '5,2,1', ids());
-        ok('F-show-zip', /^Download the 3 shown/.test($('#jfZipBtn').text()), $('#jfZipBtn').text());
+        ok('F-show-due', show('x:due') === '1,5,2', ids());
+        ok('F-show-zip', $('#jfZipBtn').text() === 'Download these 3' && $('#jfFound').text() === '3 of 6', $('#jfZipBtn').text() + ' ' + $('#jfFound').text());
         ok('F-show-expired', show('x:expired') === '1', ids());
-        ok('F-show-any', show('x:any') === '5,2,1', ids());
+        ok('F-show-any', show('x:any') === '1,5,2', ids());
         ok('F-show-none', show('x:none') === '6,4,3', ids());
         ok('F-show-type', show('t:hr\x1Ftraining cert') === '1', ids());
         ok('F-show-notype', show('t:') === '6,5,4', ids());
@@ -236,12 +247,12 @@ function runDetails() {
     var $f = item(3).find('.jf-docform'), sel = $f.find('.journal-doc-type')[0];
     ok('G-open', $f.length === 1 && item(3).find('.jf-det-btn').attr('aria-expanded') === 'true' && document.activeElement === sel, $f.length);
     ok('G-own-type', $(sel).find('option:selected').text() === 'Old type (no longer on the list)' && $(sel).find('option:selected').parent().attr('label') === 'Gone'
-        && $f.find('.journal-doc-date').val() === '2025-01-01' && $f.find('.journal-doc-exp').val() === '' && $f.find('.journal-doc-exp').attr('data-auto') === '', $(sel).find('option:selected').text());
+        && $f.find('.journal-doc-date').day() === '2025-01-01' && $f.find('.journal-doc-exp').day() === '' && $f.find('.journal-doc-exp').attr('data-auto') === '', $(sel).find('option:selected').text());
     setSelectByName(sel, 'Training cert');
-    ok('G-auto', $f.find('.journal-doc-exp').val() === '2026-01-01' && $f.find('.journal-doc-hint').text() === 'Expires 1 year after its date.', $f.find('.journal-doc-exp').val());
+    ok('G-auto', $f.find('.journal-doc-exp').day() === '2026-01-01' && $f.find('.journal-doc-hint').text() === 'Expires 1 year after its date.', $f.find('.journal-doc-exp').day());
     flPaintList();   // drawn again (a filter typed, a note posted): the form as it was
     $f = item(3).find('.jf-docform');
-    ok('G-draft', $f.find('.journal-doc-type option:selected').attr('data-name') === 'Training cert' && $f.find('.journal-doc-exp').val() === '2026-01-01' && $f.find('.journal-doc-exp').attr('data-auto') === '1'
+    ok('G-draft', $f.find('.journal-doc-type option:selected').attr('data-name') === 'Training cert' && $f.find('.journal-doc-exp').day() === '2026-01-01' && $f.find('.journal-doc-exp').attr('data-auto') === '1'
         && $f.find('.journal-doc-hint').text() === 'Expires 1 year after its date.', $f.find('.journal-doc-type option:selected').text());
     setInput($f.find('.journal-doc-exp')[0], '2024-01-01');   // before its date
     $f.find('.jf-det-save').trigger('click');
@@ -258,8 +269,8 @@ function runDetails() {
     ok('G-body', rec && rec.method === 'POST' && JSON.stringify(body(rec)) === JSON.stringify({ action: 'file_details', report_id: 'rpt1', note_id: 3, doc_type: 'Training cert', doc_group: 'HR', doc_date: '2025-01-01', expires_on: '2026-01-01',
         file_id: 203, was: { doc_type: 'Old type', doc_group: 'Gone', doc_date: '2025-01-01', expires_on: '' } }), rec && rec.data);   // (2026-12-23, fsweep) what the form opened on goes with it
     return wait(30).then(function () {
-        ok('G-saved', !item(3).find('.jf-docform').length && item(3).find('.jf-type').text() === 'HR · Training cert' && _filesInfo.meta['203'].e === '2026-01-01'
-            && lastStatus()[0] === 'success' && document.activeElement === item(3).find('.jf-det-btn')[0], item(3).find('.jf-type').text());
+        ok('G-saved', !item(3).find('.jf-docform').length && item(3).find('.jf-type').text() === 'Training cert' && _filesInfo.meta['203'].e === '2026-01-01'
+            && lastStatus()[0] === 'success' && more(3), item(3).find('.jf-type').text());
         ok('G-saved-hay', flRows().filter(function (r) { return r.id === '3'; })[0].hay.indexOf('training cert') >= 0);
         // nothing changed
         item(3).find('.jf-det-btn').trigger('click');
@@ -292,13 +303,13 @@ function runDetails() {
         ok('G-none-body', b && b.doc_type === '' && b.doc_group === '' && b.doc_date === '' && b.expires_on === '', JSON.stringify(b));
         return wait(30);
     }).then(function () {
-        ok('G-none-saved', !_filesInfo.meta['203'] && !item(3).find('.jf-type').length && !item(3).find('.jf-doc').length);
+        ok('G-none-saved', !_filesInfo.meta['203'] && !item(3).find('.jf-type').length && facts(3) === 'You · 2026-12-13', facts(3));
         // a report with no types: no picker, a word on where they are kept
         _filesInfo.types = []; _filesInfo.settings.can_edit = true;
         _fl = flFresh(); paint();
         item(4).find('.jf-det-btn').trigger('click');
         var $g = item(4).find('.jf-docform');
-        ok('G-no-types', $g.length === 1 && !$g.find('.journal-doc-type').length && /no document types yet: add them under Document types and expiry emails/.test($g.text()), $g.text());
+        ok('G-no-types', $g.length === 1 && !$g.find('.journal-doc-type').length && /no document types yet: add them under Document types, at the top of this tab\./.test($g.text()), $g.text());
         setInput($g.find('.journal-doc-exp')[0], '2027-02-02');
         T.reply = function () { return { ok: { status: 'success', changed: true, file_id: 204, meta: { v: 1, up: 'lee', e: '2027-02-02' }, message: 'Saved.' } }; };
         $g.find('.jf-det-save').trigger('click');
@@ -313,14 +324,14 @@ function runDetails() {
         var $g = item(1).find('.jf-docform');
         ok('G-listed-type', $g.find('.journal-doc-type option:selected').text() === 'Training cert (1 year)' && $g.find('.journal-doc-exp').attr('data-auto') === '0', $g.find('.journal-doc-exp').attr('data-auto') + ' (its expiry is not 12 months from its date)');
         item(1).find('.jf-det-cancel').trigger('click');
-        ok('G-cancel', !item(1).find('.jf-docform').length && !_fl.det['1'] && document.activeElement === item(1).find('.jf-det-btn')[0]);
+        ok('G-cancel', !item(1).find('.jf-docform').length && !_fl.det['1'] && more(1));
         _filesInfo.meta['201'].e = '2027-03-01';   // 12 months from its date: taken as filled in
         flPaintList();
         item(1).find('.jf-det-btn').trigger('click');
         $g = item(1).find('.jf-docform');
         ok('G-auto-guess', $g.find('.journal-doc-exp').attr('data-auto') === '1' && $g.find('.journal-doc-hint').text() === 'Expires 1 year after its date.', $g.find('.journal-doc-exp').attr('data-auto'));
         setInput($g.find('.journal-doc-date')[0], '2026-05-01');
-        ok('G-auto-follows', $g.find('.journal-doc-exp').val() === '2027-05-01', $g.find('.journal-doc-exp').val());
+        ok('G-auto-follows', $g.find('.journal-doc-exp').day() === '2027-05-01', $g.find('.journal-doc-exp').day());
         T.me = 'me';
     });
 }
@@ -339,14 +350,14 @@ function runVersion() {
     flPaintList();
     item(1).find('.jf-nv-btn').trigger('click');
     var $f = item(1).find('.jf-nvform');
-    ok('H-open', $f.length === 1 && $f.attr('data-months') === '12' && $f.find('.journal-doc-exp').val() === P.journalAddMonths(filesToday(), 12) && $f.find('.journal-doc-exp').attr('data-auto') === '1'
-        && $f.find('.journal-doc-hint').text() === 'Expires 1 year after today.' && $f.find('.jf-nv-go').prop('disabled') && document.activeElement === $f.find('.jf-nv-file')[0], $f.find('.journal-doc-exp').val());
+    ok('H-open', $f.length === 1 && $f.attr('data-months') === '12' && $f.find('.journal-doc-exp').day() === P.journalAddMonths(filesToday(), 12) && $f.find('.journal-doc-exp').attr('data-auto') === '1'
+        && $f.find('.journal-doc-hint').text() === 'Expires 1 year after today.' && $f.find('.jf-nv-go').prop('disabled') && document.activeElement === $f.find('.jf-nv-file')[0], $f.find('.journal-doc-exp').day());
     ok('H-keeps-words', /^It keeps the type HR · Training cert\. The current version \(expired [^)]+\) is kept as an earlier version\.$/.test($f.find('.jf-nv-note').text()) && $f.find('.jf-nv-file').attr('accept') === '.pdf,.txt,application/pdf', $f.find('.jf-nv-note').text());
     setInput($f.find('.journal-doc-date')[0], '2026-11-30');   // main.js's row: the expiry follows its type's months
-    ok('H-date-auto', $f.find('.journal-doc-exp').val() === '2027-11-30', $f.find('.journal-doc-exp').val());
+    ok('H-date-auto', $f.find('.journal-doc-exp').day() === '2027-11-30', $f.find('.journal-doc-exp').day());
     pickFile($f.find('.jf-nv-file')[0], new File(['x'], 'tool.exe'));
     $f = item(1).find('.jf-nvform');
-    ok('H-bad-type', /"tool\.exe" is not a type a note can carry/.test($f.find('.jf-err').text()) && $f.find('.jf-nv-go').prop('disabled') && $f.find('.journal-doc-date').val() === '2026-11-30', $f.find('.jf-err').text());
+    ok('H-bad-type', /"tool\.exe" is not a type a note can carry/.test($f.find('.jf-err').text()) && $f.find('.jf-nv-go').prop('disabled') && $f.find('.journal-doc-date').day() === '2026-11-30', $f.find('.jf-err').text());
     // (jfbig) a version over 25 MB is taken (sent in pieces); over 100 MB, refused
     pickFile($f.find('.jf-nv-file')[0], new File([new Uint8Array(25 * 1048576 + 1)], 'big.pdf'));
     $f = item(1).find('.jf-nvform');
@@ -363,7 +374,7 @@ function runVersion() {
         && $f.find('.jf-nv-pick').text().indexOf('Choose another file') === 0, $f.find('.jf-nv-name').text());
     flPaintList();   // the list drawn again: the file picked and the dates stay
     $f = item(1).find('.jf-nvform');
-    ok('H-kept', $f.find('.jf-nv-name').text() === 'cert 2027.pdf 8 B' && $f.find('.journal-doc-date').val() === '2026-11-30' && $f.find('.journal-doc-exp').val() === '2027-11-30');
+    ok('H-kept', $f.find('.jf-nv-name').text() === 'cert 2027.pdf 8 B' && $f.find('.journal-doc-date').day() === '2026-11-30' && $f.find('.journal-doc-exp').day() === '2027-11-30');
     T.reply = function () { return { fail: 409, json: { status: 'error', code: 'same', message: 'That is this file\'s newest version already.' } }; };
     $f.find('.jf-nv-go').trigger('click');
     var rec = lastAjax(), fo = rec && rec.data instanceof FormData ? fdObj(rec.data) : null;
@@ -391,12 +402,15 @@ function runVersion() {
         T.me = 'me'; flPaintList();
         item(3).find('.jf-nv-btn').trigger('click');
         var $g = item(3).find('.jf-nvform');
-        ok('H-no-months', $g.attr('data-months') === undefined && $g.find('.journal-doc-exp').val() === '' && /It keeps the type Gone · Old type\./.test($g.find('.jf-nv-note').text()), $g.find('.jf-nv-note').text());
+        ok('H-no-months', $g.attr('data-months') === undefined && $g.find('.journal-doc-exp').day() === '' && /It keeps the type Gone · Old type\./.test($g.find('.jf-nv-note').text()), $g.find('.jf-nv-note').text());
         item(3).find('.jf-nv-cancel').trigger('click');
-        ok('H-cancel', !item(3).find('.jf-nvform').length && document.activeElement === item(3).find('.jf-nv-btn')[0]);
+        ok('H-cancel', !item(3).find('.jf-nvform').length && more(3));
         item(3).find('.jf-nv-btn').trigger('click');
-        item(3).find('.jf-nv-btn').trigger('click');
-        ok('H-toggle', !item(3).find('.jf-nvform').length);
+        item(3).find('.jf-more-btn').trigger('focus'); item(3).find('.jf-nv-btn').trigger('click');
+        ok('H-again-into-it', item(3).find('.jf-nvform').length === 1 && document.activeElement === item(3).find('.jf-nv-file')[0]);   // (frows) picked in the menu while its form is open: into the form, which only Cancel shuts
+        item(3).find('.jf-nv-cancel').trigger('click'); item(3).find('.jf-det-btn').trigger('click'); item(3).find('.jf-more-btn').trigger('focus'); item(3).find('.jf-det-btn').trigger('click');
+        ok('G-again-into-it', item(3).find('.jf-docform').length === 1 && document.activeElement === item(3).find('.journal-doc-type')[0]);
+        item(3).find('.jf-det-cancel').trigger('click');
     });
 }
 
@@ -407,7 +421,7 @@ function runSettings() {
     paint();
     ok('S-hidden', $('#jfSetWrap').html() === '', 'a reader who is no editor');
     _filesInfo.settings.can_edit = true;
-    paint();
+    paint(); view('set');
     ok('S-summary', /^Document types and expiry emails the report's owner, editors and administrators3 document types: Training cert, Badge, Clearance\. Nobody is told of files that expire\./.test($('#jfSetWrap').text()), $('#jfSetWrap').text());
     _filesInfo.settings.notify = ['kim', 'lee'];
     _filesInfo.types = []; paint();
@@ -428,7 +442,7 @@ function runSettings() {
         ok('S-pills', $('#jfSetWrap .jf-np').length === 2 && $('#jfSetWrap .jf-np[data-uid="kim"] .pnb-pill-name').text() === 'Kim Doe' && $('#jfSetWrap .jf-np[data-uid="gone1"]').hasClass('is-warn')
             && /gone1 is no longer active/.test($('#jfSetWrap .jf-np[data-uid="gone1"]').attr('title')), $('#jfSetWrap .jf-notify').html().slice(0, 200));
         ok('S-warn', /One of the people named hears of nothing:gone1 is no longer active in the campus directory\./.test($('#jfSetWrap .jf-set-warn').text()), $('#jfSetWrap .jf-set-warn').text());
-        ok('S-by', $('#jfSetWrap .jf-set-by').text() === 'Last changed by lee, 2026-12-18 08:00:00' && $('#jfGroupList option').length === 1);
+        ok('S-by', $('#jfSetWrap .jf-set-by').text() === 'Last changed by Lee Park, 2026-12-18 08:00:00' && $('#jfGroupList option').length === 1);
         paint();   // the panel drawn again: the form stays as typed
         $('#jfSetWrap .jf-t-row').eq(0).find('.jf-t-name').val('Training certificate');
         paint();
@@ -495,7 +509,7 @@ function runSettings() {
         return wait(30);
     }).then(function () {
         ok('S-409', $('#jfSetWrap .jf-t-row').length === 1 && $('#jfSetWrap .jf-t-name').val() === 'Theirs' && /Someone else changed/.test($('#jfSetWrap .jf-set-err').text())
-            && _filesInfo.types[0].name === 'Theirs' && _fl.set.data.rev === 'r6' && $('#jfSetWrap .jf-set-by').text() === 'Last changed by kim, 2026-12-19 12:05:00', $('#jfSetWrap .jf-set-err').text());
+            && _filesInfo.types[0].name === 'Theirs' && _fl.set.data.rev === 'r6' && $('#jfSetWrap .jf-set-by').text() === 'Last changed by Kim Doe, 2026-12-19 12:05:00', $('#jfSetWrap .jf-set-err').text());
         $('#jfSetWrap .jf-t-months').val('1.5');
         T.reply = function () { return { fail: 400, json: { status: 'error', code: 'invalid', errors: ['"Theirs" is valid for a whole number of months, 1 to 600, or has no end.'], message: 'x' } }; };
         $('#jfSetWrap .jf-set-save').trigger('click');
@@ -545,7 +559,7 @@ function runMisc() {
     base();
     var h = filesItemHtml({ file_id: 9, name: 'x.pdf', size: 10, can_download: true, deleted_by: 'me', deleted_at: '2026-12-19 10:00:00', kept_until: '2027-01-18', doc_type: 'Badge', doc_group: 'Site', version_no: 3 });
     var $h = $('<ul>' + h + '</ul>');
-    ok('K-deleted-type', $h.find('.jf-chipline .jf-type').text() === 'Site · Badge' && /· version 3, its earlier versions kept with it/.test($h.find('.jf-meta').text()), $h.find('.jf-meta').text());
+    ok('K-deleted-type', $h.find('.jf-chipline .jf-type').text() === 'Site · Badge' && $h.find('.jf-type').attr('title') === 'Document type: Site · Badge' && /· version 3, its earlier versions kept with it/.test($h.find('.jf-meta').text()), $h.find('.jf-meta').text());
     h = filesItemHtml({ file_id: 10, name: 'p.pdf', size: 10, private: true, doc_type: 'Secret type', version_no: 1, deleted_at: '2026-12-19 10:00:00' });
     ok('K-deleted-private', h.indexOf('Secret type') < 0 && h.indexOf('version') < 0, 'a private thread\'s file: no type shown');
     var ev = flEventHtml({ kind: 'version', version: 2, by: 'lee', name: 'v2 <x>.pdf', size: 2048, at: '2026-12-19 10:00:00' });
@@ -577,8 +591,8 @@ function runSend() {
     return wait(5);
 }
 // ---- FS (2026-12-23, fsweep): the forms of the Files tab - two people at once, dates typed in part, no answer, the panel closed meanwhile
-function half(el) { Object.defineProperty(el, 'validity', { configurable: true, value: { badInput: true, valid: false } }); return el; }   // typed only in part: its value reads as ''
-function whole(el) { delete el.validity; return el; }
+function half(el) { return typedInPart(el); }   // (daybox) typed only in part: days_lift.py
+function whole(el) { return typedNoMore(el); }
 function said(re) { return re.test(lastStatus()[1]) ? '' : ' said: ' + lastStatus().join(' '); }
 function toast() { return (T.toasts && T.toasts.length) ? T.toasts[T.toasts.length - 1] : ''; }
 function fresh() { base(); T.ajax = []; T.statuses = []; T.toasts = []; T.loads = 0; T.rowChanged = 0; T.reply = null; T.delay = null; T.rid = null; _lostPost = null; $('#journalLightbox').show(); paint(); }
@@ -590,7 +604,7 @@ async function runFsDetails() {
     // a date typed only in part: nothing sent, the box as it is
     node = half($f.find('.journal-doc-date')[0]);
     $f.find('.jf-det-save').trigger('click');
-    ok('FS-det-half', T.ajax.length === 0 && lastStatus()[0] === 'warn' && /Dated.* is not finished/.test(lastStatus()[1]) && item(3).find('.journal-doc-date')[0] === node && document.activeElement === node, lastStatus().join(' '));
+    ok('FS-det-half', T.ajax.length === 0 && lastStatus()[0] === 'warn' && /“Dated”: “2\/3” is not a date from 1900 to 2100\./.test(lastStatus()[1]) && item(3).find('.journal-doc-date')[0] === node && document.activeElement === node, lastStatus().join(' '));
     whole(node);
     // someone else stored other details since the form opened: said, theirs shown where nothing was typed, and Save again goes on theirs
     setInput($f.find('.journal-doc-exp')[0], '2027-07-07');
@@ -600,8 +614,8 @@ async function runFsDetails() {
     ok('FS-det-was', (b = body(lastAjax())) && b.file_id === 203 && JSON.stringify(b.was) === JSON.stringify({ doc_type: 'Old type', doc_group: 'Gone', doc_date: '2025-01-01', expires_on: '' }), JSON.stringify(b));
     await wait(30);
     $f = item(3).find('.jf-docform');
-    ok('FS-det-409-kept', $f.length === 1 && $f.find('.journal-doc-exp').val() === '2027-07-07' && !$f.find('.jf-det-save').prop('disabled') && document.activeElement === $f.find('.jf-det-save')[0], $f.find('.journal-doc-exp').val());
-    ok('FS-det-409-theirs', $f.find('.journal-doc-date').val() === '2026-02-02' && $f.find('.journal-doc-type option:selected').attr('data-name') === 'Badge', $f.find('.journal-doc-date').val());
+    ok('FS-det-409-kept', $f.length === 1 && $f.find('.journal-doc-exp').day() === '2027-07-07' && !$f.find('.jf-det-save').prop('disabled') && document.activeElement === $f.find('.jf-det-save')[0], $f.find('.journal-doc-exp').day());
+    ok('FS-det-409-theirs', $f.find('.journal-doc-date').day() === '2026-02-02' && $f.find('.journal-doc-type option:selected').attr('data-name') === 'Badge', $f.find('.journal-doc-date').day());
     ok('FS-det-409-said', /changed since you opened this form: type Gone · Old type to Badge; dated 2025-01-01 to 2026-02-02; expires none to 2026-12-31\. Yours were not saved\./.test($f.find('.jf-det-note[role="alert"]').text()), $f.find('.jf-det-note').text());
     ok('FS-det-409-list', T.loads === 1 && _filesInfo.meta['203'] === now);
     T.reply = function () { return saved203({ meta: $.extend({}, now, { e: '2027-07-07' }) }); };
@@ -615,7 +629,7 @@ async function runFsDetails() {
     T.reply = function () { return { fail: 0 }; };
     item(3).find('.jf-det-save').trigger('click');
     await wait(30);
-    ok('FS-det-noanswer', item(3).find('.journal-doc-exp').val() === '2027-07-07' && !item(3).find('.jf-det-save').prop('disabled') && lastStatus()[0] === 'warn' && /may be saved or not\. Choose Save again/.test(lastStatus()[1]), lastStatus().join(' '));
+    ok('FS-det-noanswer', item(3).find('.journal-doc-exp').day() === '2027-07-07' && !item(3).find('.jf-det-save').prop('disabled') && lastStatus()[0] === 'warn' && /may be saved or not\. Choose Save again/.test(lastStatus()[1]), lastStatus().join(' '));
     T.reply = function () { return { fail: 409, json: { status: 'error', code: 'changed', file_id: 203, meta: { v: 1, up: 'me', t: 'Old type', g: 'Gone', d: '2025-01-01', e: '2027-07-07' }, message: 'x' } }; };
     item(3).find('.jf-det-save').trigger('click');
     await wait(30);
@@ -640,7 +654,7 @@ async function runFsDetails() {
     await wait(30);
     var $s = item(3).find('.journal-doc-type');
     ok('FS-det-types', $s.find('option').map(function () { return $(this).text(); }).get().join('|') === 'None|Card|Badge (no longer on the list)|Old type (no longer on the list)' && $s.find('option:selected').attr('data-name') === 'Badge'
-        && item(3).find('.journal-doc-exp').val() === '2027-01-01' && document.activeElement === $s[0] && P.journalDocTypesGet().length === 1, $s.find('option').map(function () { return $(this).text(); }).get().join('|'));
+        && item(3).find('.journal-doc-exp').day() === '2027-01-01' && document.activeElement === $s[0] && P.journalDocTypesGet().length === 1, $s.find('option').map(function () { return $(this).text(); }).get().join('|'));
     T.reply = function () { return { fail: 400, json: { status: 'error', code: 'invalid', field: 'doc_date', message: 'No such day.' } }; };
     item(3).find('.jf-det-save').trigger('click');
     await wait(30);
@@ -649,19 +663,19 @@ async function runFsDetails() {
     fresh(); _filesInfo.meta['204'] = { v: 1, up: 'lee', ad: '2026-05-10' }; T.me = 'lee'; paint();
     item(4).find('.jf-det-btn').trigger('click');
     setSelectByName(item(4).find('.journal-doc-type')[0], 'Training cert');
-    ok('FS-det-added', item(4).find('.jf-docform').attr('data-added') === '2026-05-10' && item(4).find('.journal-doc-exp').val() === '2027-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 1 year after the day it was added.', item(4).find('.journal-doc-exp').val() + ' ' + item(4).find('.journal-doc-hint').text());
-    paint(); ok('FS-det-added-kept', item(4).find('.journal-doc-exp').val() === '2027-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 1 year after the day it was added.', item(4).find('.journal-doc-hint').text());
+    ok('FS-det-added', item(4).find('.jf-docform').attr('data-added') === '2026-05-10' && item(4).find('.journal-doc-exp').day() === '2027-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 1 year after the day it was added.', item(4).find('.journal-doc-exp').day() + ' ' + item(4).find('.journal-doc-hint').text());
+    paint(); ok('FS-det-added-kept', item(4).find('.journal-doc-exp').day() === '2027-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 1 year after the day it was added.', item(4).find('.journal-doc-hint').text());
     // its type's months changed while the form is open: the date and the words say the same; the date the file HAS stays
     document.activeElement.blur(); _filesInfo.types[0].months = 24; flPaintList();
-    ok('FS-det-months', item(4).find('.journal-doc-exp').val() === '2028-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 2 years after the day it was added.', item(4).find('.journal-doc-exp').val() + ' ' + item(4).find('.journal-doc-hint').text());
+    ok('FS-det-months', item(4).find('.journal-doc-exp').day() === '2028-05-10' && item(4).find('.journal-doc-hint').text() === 'Expires 2 years after the day it was added.', item(4).find('.journal-doc-exp').day() + ' ' + item(4).find('.journal-doc-hint').text());
     fresh(); _filesInfo.meta['201'].e = '2027-03-01'; T.me = 'kim'; paint(); item(1).find('.jf-det-btn').trigger('click');
     document.activeElement.blur(); _filesInfo.types[0].months = 24; flPaintList();
-    ok('FS-det-months-own', item(1).find('.journal-doc-exp').val() === '2027-03-01' && item(1).find('.journal-doc-hint').text() === '', item(1).find('.journal-doc-exp').val() + ' ' + item(1).find('.journal-doc-hint').text());
+    ok('FS-det-months-own', item(1).find('.journal-doc-exp').day() === '2027-03-01' && item(1).find('.journal-doc-hint').text() === '', item(1).find('.journal-doc-exp').day() + ' ' + item(1).find('.journal-doc-hint').text());
     // a form left alone follows its file; one typed in does not
     _filesInfo.meta['201'] = { v: 4, up: 'lee', t: 'Badge', d: '2026-10-10' }; paint();
-    ok('FS-det-follow', item(1).find('.journal-doc-date').val() === '2026-10-10' && item(1).find('.journal-doc-type option:selected').attr('data-name') === 'Badge' && _fl.det['1'].was.doc_date === '2026-10-10', item(1).find('.journal-doc-date').val());
+    ok('FS-det-follow', item(1).find('.journal-doc-date').day() === '2026-10-10' && item(1).find('.journal-doc-type option:selected').attr('data-name') === 'Badge' && _fl.det['1'].was.doc_date === '2026-10-10', item(1).find('.journal-doc-date').day());
     setInput(item(1).find('.journal-doc-date')[0], '2026-11-11'); _filesInfo.meta['201'] = { v: 4, up: 'lee', t: 'Badge', d: '2026-10-12' }; paint();
-    ok('FS-det-follow-typed', item(1).find('.journal-doc-date').val() === '2026-11-11' && _fl.det['1'].was.doc_date === '2026-10-10', item(1).find('.journal-doc-date').val());
+    ok('FS-det-follow-typed', item(1).find('.journal-doc-date').day() === '2026-11-11' && _fl.det['1'].was.doc_date === '2026-10-10', item(1).find('.journal-doc-date').day());
     T.reply = function () { return { fail: 409, json: { status: 'error', code: 'changed', file_id: 201, meta: _filesInfo.meta['201'], message: 'x' } }; };
     item(1).find('.jf-det-save').trigger('click');
     ok('FS-det-was-opened', (b = body(lastAjax())).was.doc_date === '2026-10-10' && b.doc_date === '2026-11-11', JSON.stringify(b));   // what the form opened on, not the list as it is by now
@@ -701,7 +715,7 @@ async function runFsVersion() {
     $f = item(1).find('.jf-nvform');
     ok('FS-nv-half-pick', $f.find('.journal-doc-date')[0] === node && /say "hi"\.pdf/.test($f.find('.jf-nv-name').text()) && !$f.find('.jf-nv-go').prop('disabled') && $f.children('.journal-doc-f').length === 2, $f.find('.jf-nv-name').text());
     $f.find('.jf-nv-go').trigger('click');
-    ok('FS-nv-half', T.ajax.length === 0 && $f.find('.journal-doc-date')[0] === node && document.activeElement === node && /Dated.* is not finished/.test(item(1).find('.jf-err[role="alert"]').text()), item(1).find('.jf-err').text());
+    ok('FS-nv-half', T.ajax.length === 0 && $f.find('.journal-doc-date')[0] === node && document.activeElement === node && /“Dated”: “2\/3” is not a date from 1900 to 2100\./.test(item(1).find('.jf-err[role="alert"]').text()), item(1).find('.jf-err').text());
     whole(node);
     // refused before it is sent, in the words used everywhere
     pickFile(item(1).find('.jf-nv-file')[0], new File(['abc'], 'macro.docm'));
@@ -745,9 +759,9 @@ async function runFsVersion() {
     ok('FS-nv-field', document.activeElement === item(1).find('.jf-nvform .journal-doc-exp')[0] && /No such day/.test(item(1).find('.jf-err').text()));
     // the months of its type changed while the form is open
     fresh(); T.me = 'kim'; paint(); open(1); document.activeElement.blur(); _filesInfo.types[0].months = 24; flPaintList();
-    ok('FS-nv-months', item(1).find('.journal-doc-exp').val() === P.journalAddMonths(filesToday(), 24) && item(1).find('.journal-doc-hint').text() === 'Expires 2 years after today.', item(1).find('.journal-doc-exp').val());
+    ok('FS-nv-months', item(1).find('.journal-doc-exp').day() === P.journalAddMonths(filesToday(), 24) && item(1).find('.journal-doc-hint').text() === 'Expires 2 years after today.', item(1).find('.journal-doc-exp').day());
     _filesInfo.types.shift(); flPaintList();
-    ok('FS-nv-months-gone', item(1).find('.journal-doc-exp').val() === '' && item(1).find('.journal-doc-hint').text() === '', item(1).find('.journal-doc-exp').val());
+    ok('FS-nv-months-gone', item(1).find('.journal-doc-exp').day() === '' && item(1).find('.journal-doc-hint').text() === '', item(1).find('.journal-doc-exp').day());
     // the panel closed and opened again before the answer: the line names the file, whose form is gone
     var again = async function (r) {
         fresh(); T.me = 'kim'; paint(); $f = open(1); pickFile($f.find('.jf-nv-file')[0], new File(['abc'], 'c.pdf')); T.reply = function () { return r; };
@@ -771,9 +785,9 @@ async function runFsDraw() {
     var order = flFilter(flSorted()).map(function (r) { return r.id; }).join(',');
     paint();
     ok('FS-draw-typed', item(3)[0] === li && item(3).find('.journal-doc-date')[0] === node && document.activeElement === node, String(document.activeElement && document.activeElement.className));
-    ok('FS-draw-others', ids() === order && order.indexOf('7') >= 0 && item(2).find('.jf-type').text() === 'HR · Clearance' && item(7).length === 1, ids() + ' / ' + order);
+    ok('FS-draw-others', ids() === order && order.indexOf('7') >= 0 && item(2).find('.jf-type').text() === 'Clearance' && item(7).length === 1, ids() + ' / ' + order);
     _fl.vers['3'] = true; _filesInfo.meta['203'].t = 'Badge'; _filesInfo.meta['203'].g = ''; paint();
-    ok('FS-draw-round', item(3).find('.journal-doc-date')[0] === node && item(3).find('.jf-chipline .jf-type').text() === 'Badge' && item(3).find('.jf-docform').length === 1 && item(3).children('.jf-actions').length === 1, item(3).find('.jf-type').text());
+    ok('FS-draw-round', item(3).find('.journal-doc-date')[0] === node && item(3).find('.jf-chipline .jf-type').text() === 'Badge' && item(3).find('.jf-docform').length === 1 && item(3).find('.jf-main > .jf-actions').length === 1 && item(3).find('.jf-main > .jf-chipline').length === 1 && item(3).find('.jf-main > .jf-meta').length === 1, item(3).find('.jf-type').text());
     // the file itself is another now: drawn anew
     notesCache.filter(function (n) { return n.ID === '3'; })[0].ATTACH_FILE_ID = '233'; _fl.rows = null; paint();
     ok('FS-draw-other-file', item(3).attr('data-file-id') === '233' && item(3).find('.journal-doc-date')[0] !== node);
@@ -789,7 +803,7 @@ async function runFsDraw() {
 }
 async function runFsSettings() {
     var GET = { status: 'success', ready: true, types: TYPES(), can_edit: true, notify: ['kim'], names: { kim: 'Kim Doe' }, rev: 'r4', keep: 7, keep_from: 'expiry', warn: [], types_max: 100, notify_max: 50 }, b, sent;
-    var open = async function (get) { fresh(); _filesInfo.settings.can_edit = true; paint(); T.reply = function () { return { ok: get || GET }; }; $('#jfSetWrap .jf-set-open').trigger('click'); await wait(30); };
+    var open = async function (get) { fresh(); _filesInfo.settings.can_edit = true; paint(); view('set'); T.reply = function () { return { ok: get || GET }; }; $('#jfSetWrap .jf-set-open').trigger('click'); await wait(30); };
     var err = function () { return $('#jfSetWrap .jf-set-err').text(); }, name = function (i) { return $('#jfSetWrap .jf-t-name').eq(i); };
     // renamed, put in a group, new: only the first two say what they were
     await open();
@@ -819,8 +833,8 @@ async function runFsSettings() {
     $('#jfSetWrap .jf-set-save').trigger('click');
     ok('FS-set-half', T.ajax.length === 0 && /is not finished: type a number/.test(err()) && document.activeElement === mo, err());
     // it cannot be read: said, with Try again
-    fresh(); _filesInfo.settings.can_edit = true; paint(); T.reply = function () { return { fail: 0 }; };
-    $('#jfSetWrap .jf-set-open').trigger('click'); await wait(30);
+    fresh(); _filesInfo.settings.can_edit = true; paint(); view('set'); T.reply = function () { return { fail: 0 }; };
+    $('#jfSetWrap .jf-set-open').trigger('focus').trigger('click'); await wait(30);
     ok('FS-set-unread', /could not be read/.test($('#jfSetWrap').text()) && document.activeElement === $('#jfSetWrap .jf-set-again')[0] && $('#jfSetWrap .jf-set-cancel').length === 1, $('#jfSetWrap').text());
     T.reply = function () { return { ok: GET }; };
     $('#jfSetWrap .jf-set-again').trigger('click'); await wait(30);
@@ -856,6 +870,13 @@ async function runFsSettings() {
     await open(); T.toasts = []; T.reply = function () { return { ok: $.extend({}, GET, { rev: 'r5', message: 'Saved.' }) }; };
     $('#jfSetWrap .jf-set-save').trigger('click'); $('#journalLightbox').hide(); await wait(30);
     ok('FS-set-late', toast() === 'Document types and expiry emails: Saved.', toast());
+    // (2026-12-24, frows) ...or the reader on another of the tab's views by then: the line says what it is about
+    await open(); T.toasts = []; T.statuses = []; T.reply = function () { return { ok: $.extend({}, GET, { rev: 'r5', message: 'Saved.' }) }; };
+    $('#jfSetWrap .jf-set-save').trigger('click'); view('live'); await wait(30);
+    ok('FS-set-other-view', !T.toasts.length && lastStatus().join(' ') === 'success Document types and expiry emails: Saved.' && _fl.view === 'live', lastStatus().join(' '));
+    await open(); T.statuses = []; T.reply = function () { return { fail: 400, json: { status: 'error', code: 'invalid', errors: ['Bad name.'], message: 'x' } }; };
+    $('#jfSetWrap .jf-set-save').trigger('click'); view('del'); await wait(30); var elsewhere = lastStatus().join(' '); view('set');
+    ok('FS-set-other-view-refused', elsewhere === 'error Document types and expiry emails: Bad name. Nothing was saved.' && err() === 'Bad name. Nothing was saved.' && !$('#jfSetWrap .jf-set-save').prop('disabled'), elsewhere + ' / ' + err());
     // ...and refused because of someone else, or because it has to be confirmed first: the form that says so is gone when the panel opens again
     var refused = async function (json, act, ms) {
         await open(); await wait(650); T.toasts = []; T.statuses = []; T.reply = function () { return { fail: 409, json: $.extend({ status: 'error' }, json) }; };
@@ -878,12 +899,12 @@ async function runFsSettings() {
     ok('FS-set-reopened-saved', lastStatus().join(' ') === 'success ' + about + 'Saved.', lastStatus().join(' '));
     // the words: a rename takes its files; a file on a note is not deleted when its keep period ends
     await open();
-    ok('FS-set-words', /given another name here takes its files with it/.test($('#jfSetWrap').text()) && /a file on a note is not deleted: it is marked Keep period over/.test($('#jfSetWrap').text()) && /never before its 30 days there/.test($('#jfSetWrap').text()));
+    ok('FS-set-words', /given another name here takes its files with it/.test($('#jfSetWrap').text()) && /a file on a note is not deleted: it is marked keep period ended, the people below are told once/.test($('#jfSetWrap').text()) && /never before its 30 days there/.test($('#jfSetWrap').text()));
 }
 // Escape and a file dropped, as main.js asks
 async function runFsPanel() {
     var esc1 = function () { return P.journalFilesEscape(); }, $in;
-    fresh(); _filesInfo.settings.can_edit = true; paint();
+    fresh(); _filesInfo.settings.can_edit = true; paint(); view('set');
     ok('FS-esc-none', esc1() === false);
     T.reply = function () { return { ok: { status: 'success', ready: true, types: TYPES(), can_edit: true, notify: [], names: {}, rev: 'r4', warn: [] } }; };
     $('#jfSetWrap .jf-set-open').trigger('click'); await wait(30);
@@ -894,20 +915,23 @@ async function runFsPanel() {
     ok('FS-esc-changed', esc1() === false && $('#jfSetWrap .is-open').length === 1);
     $('#jfSetWrap .jf-t-name').eq(0).val('Training cert');
     ok('FS-esc-set', esc1() === true && !$('#jfSetWrap .is-open').length && document.activeElement === $('#jfSetWrap .jf-set-open')[0]);
-    item(3).find('.jf-det-btn').trigger('click');
+    view('live'); item(3).find('.jf-det-btn').trigger('click');
     setInput(item(3).find('.journal-doc-date')[0], '2026-05-05'); item(3).find('.journal-doc-date')[0].focus();
     ok('FS-esc-det-typed', esc1() === false && item(3).find('.jf-docform').length === 1);
     setInput(item(3).find('.journal-doc-date')[0], '2025-01-01'); half(item(3).find('.journal-doc-exp')[0]);
     ok('FS-esc-det-half', esc1() === false && item(3).find('.jf-docform').length === 1);
     whole(item(3).find('.journal-doc-exp')[0]);
-    ok('FS-esc-det', esc1() === true && !item(3).find('.jf-docform').length && document.activeElement === item(3).find('.jf-det-btn')[0]);
+    ok('FS-esc-det', esc1() === true && !item(3).find('.jf-docform').length && more(3));
     item(3).find('.jf-nv-btn').trigger('click'); pickFile(item(3).find('.jf-nv-file')[0], new File(['abc'], 'c.pdf'));
     ok('FS-esc-nv-file', esc1() === false && item(3).find('.jf-nvform').length === 1);
+    item(3).find('.jf-nv-cancel').trigger('click'); item(3).find('.jf-nv-btn').trigger('click');
+    var $nvD = item(3).find('.jf-nvform .journal-doc-date'); $nvD[0].focus(); half($nvD[0]);   // (daybox)
+    ok('FS-esc-nv-half', esc1() === false && item(3).find('.jf-nvform').length === 1);
     item(3).find('.jf-nv-cancel').trigger('click'); item(3).find('.jf-nv-btn').trigger('click');
     var $sso = $('<div id="ssoRefreshLightbox">sign in</div>').appendTo('body');
     ok('FS-esc-signin', esc1() === false && item(3).find('.jf-nvform').length === 1, 'the sign-in dialog over it has the key');
     $sso.remove();
-    ok('FS-esc-nv', esc1() === true && !item(3).find('.jf-nvform').length && document.activeElement === item(3).find('.jf-nv-btn')[0]);
+    ok('FS-esc-nv', esc1() === true && !item(3).find('.jf-nvform').length && more(3));
     // a file dropped on the panel
     var drop = P.journalPanelDropInput, $c = $('<div id="journalComposer"><input type="file" class="journal-attach-input"></div>').appendTo('#journalLightbox'), into = $c.find('input')[0];
     T.tabs = [];
