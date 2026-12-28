@@ -263,9 +263,9 @@ async function runViews() {
     // a reader has two of them, and no more keys than tabs
     user('reader'); await fresh(3, 2); $('#jfView-live')[0].focus(); key('ArrowLeft'); var a2 = at(); key('ArrowLeft');
     ok('FR-views-of-a-reader', views() === 'On notes 3* | Deleted files 2' && a2 === 'jfView-del' && at() === 'jfView-live', views() + ' ' + a2 + ' ' + at());
-    // the first one shown: where there is something to see
+    // the first one shown: the files on notes, also with deleted ones only: (2026-12-26, addfiles) files are added there
     user('admin'); await fresh(0, 2); var v1 = views(); await fresh(0, 0); var v2 = views(); await fresh(2, 0); var v3 = views();
-    ok('FR-first-view', v1 === 'On notes | Deleted files 2* | Document types | Hold' && v2 === 'On notes* | Deleted files | Document types | Hold' && v3 === 'On notes 2* | Deleted files | Document types | Hold', [v1, v2, v3].join(' / '));
+    ok('FR-first-view', v1 === 'On notes* | Deleted files 2 | Document types | Hold' && v2 === 'On notes* | Deleted files | Document types | Hold' && v3 === 'On notes 2* | Deleted files | Document types | Hold', [v1, v2, v3].join(' / '));
     // the reader's view stays as the list is read again, and what it was left with
     await fresh(40, 2); var body = $('#journalFilesBody')[0], dlg = $('#journalLightbox .lightbox-content')[0], tall = R(dlg).height, tabsAt = R($('.jf-views')[0]).top;
     body.scrollTop = 300; var place = body.scrollTop; menu(9, '.jf-det-btn'); await wait(20); body.scrollTop = place; typeIn(item(9).find('.journal-doc-date')[0] ? '#jfLiveList .jf-file[data-note-id="9"] .journal-doc-date' : '#jfFilter', '2026-02-03');
@@ -433,16 +433,18 @@ async function runRows() {
     var nm5 = $p(2).find('.jf-chipline')[0], ch5 = $(nm5).children()[0], bg5 = $(nm5).find('.jf-badge')[0];
     ok('FR-phone-name', bg5 && R(ch5).width >= R(nm5).width - 1 && R(bg5).top >= R(ch5).bottom - 1 && low3 && $(doc).find('#journalFilesBody')[0].scrollWidth <= $(doc).find('#journalFilesBody')[0].clientWidth, bg5 ? R(ch5).width + ' of ' + R(nm5).width + ', the badge at ' + R(bg5).top + ' under ' + R(ch5).bottom : 'no badge');
     ok('FR-phone-touch', $(doc).find('#journalFilesBody .jf-more-btn, #journalFilesBody .jf-view:visible, #journalFilesBody #jfZipBtn').get().filter(w).every(function (x) { return R(x).height >= 24 && R(x).width >= 24; }), $(doc).find('#journalFilesBody .jf-more-btn').get().slice(0, 1).map(function (x) { return R(x).width + 'x' + R(x).height; }).join());
-    // the head there: the total at the end of the last tabs' line, the two lists on one; the first tick does not move the files (the number of them is on Download)
+    // the head there: the total and, right of it, Add files (2026-12-26, addfiles) at the end of the last tabs' line or on the next, the two lists on one; the first tick does not move the files (the number of them is on Download)
     $(doc).find('.jf-view').prop('hidden', false);
-    var $h = function (s) { return R($(doc).find(s)[0]); }, mid = function (r) { return (r.top + r.bottom) / 2; }, tabs5 = $h('.jf-view[data-view="hold"]'), sum5 = $h('#jfSum'), total5 = $(doc).find('#jfSum').html(), list5 = $h('#jfLiveList').top;
+    var $h = function (s) { return R($(doc).find(s)[0]); }, mid = function (r) { return (r.top + r.bottom) / 2; }, tabs5 = $h('.jf-view[data-view="hold"]'), sum5 = $h('#jfSum'), add5 = $h('#jfAddBtn'), total5 = $(doc).find('#jfSum').html(), list5 = $h('#jfLiveList').top;
     ok('FR-phone-sum-words', $h('.jf-sum-w').width <= 1 && $(doc).find('.jf-sum-w').text() === ' in all' && R($('.jf-sum-w')[0]).width > 20, $h('.jf-sum-w').width + ' and ' + R($('.jf-sum-w')[0]).width);   // there only read out
     $('#jfLiveList .jf-pick').slice(0, 2).each(function () { this.checked = true; $(this).trigger('change'); }); await wait(20);
     $(doc).find('#jfSum').html($('#jfSum').html());
-    ok('FR-phone-head', $h('.jf-view[data-view="live"]').bottom <= tabs5.top && Math.abs(mid(sum5) - mid(tabs5)) <= 3 && sum5.left >= tabs5.right && $h('#jfShow').top === $h('#jfSort').top && $h('#jfLiveList').top === list5
-        && /^2 selected \u00b7 [\d.]+ KB$/.test($('#jfSelSum').text()) && w($('.jf-selsum-n')[0]) && w($(doc).find('.jf-selsum')[0]) && !w($(doc).find('.jf-selsum-n')[0]), JSON.stringify([mid(sum5), mid(tabs5), $h('#jfShow').top, $h('#jfSort').top, $h('#jfLiveList').top, list5, $('#jfSelSum').text()]));
+    ok('FR-phone-head', $h('.jf-view[data-view="live"]').bottom <= tabs5.top && Math.abs(mid(sum5) - mid(add5)) <= 3 && sum5.right <= add5.left && (sum5.left >= tabs5.right || sum5.top >= tabs5.bottom - 3) && add5.bottom <= $h('.jf-toolbar').top && $h('.jf-toolbar').right - add5.right < 12 && $h('#jfShow').top === $h('#jfSort').top && $h('#jfLiveList').top === list5
+        && /^2 selected \u00b7 [\d.]+ KB$/.test($('#jfSelSum').text()) && w($('.jf-selsum-n')[0]) && w($(doc).find('.jf-selsum')[0]) && !w($(doc).find('.jf-selsum-n')[0]), JSON.stringify([mid(sum5), mid(add5), mid(tabs5), $h('#jfShow').top, $h('#jfSort').top, $h('#jfLiveList').top, list5, $('#jfSelSum').text()]));
+    // (2026-12-27, ftidy) the search has a line of its own there, beside the box that picks all; Download and Print share the last one, to its end
+    var sr5 = $h('.jf-filter'), pk5 = $h('.jf-pickall'), zb5 = $h('#jfZipBtn'), pr5 = $h('#jfPrintBtn'), tb5 = $h('.jf-toolbar'); ok('FR-phone-toolbar', Math.abs(mid(sr5) - mid(pk5)) <= 3 && pk5.right <= sr5.left && tb5.right - sr5.right < 2 && sr5.bottom <= $h('#jfShow').top && $h('#jfShow').bottom <= zb5.top && Math.abs(mid(zb5) - mid(pr5)) < 1 && zb5.right <= pr5.left && pr5.width === 32 && Math.abs(tb5.right - pr5.right) < 2, JSON.stringify([sr5, pk5, zb5, pr5, tb5].map(function (r) { return [r.left, r.top, r.right, r.bottom].map(Math.round).join(); })));
     $(doc).find('#jfSum').html(total5); await size(320); var body5 = $(doc).find('#journalFilesBody')[0];
-    ok('FR-phone-small', $h('#jfShow').top === $h('#jfSort').top && $h('#jfSort').right <= $h('.jf-toolbar').right + 1 && Math.abs(mid($h('#jfSum')) - mid($h('.jf-view[data-view="hold"]'))) <= 3 && body5.scrollWidth <= body5.clientWidth, JSON.stringify([$h('#jfShow').top, $h('#jfSort').top, $h('#jfSort').right, $h('.jf-toolbar').right, body5.scrollWidth, body5.clientWidth]));
+    ok('FR-phone-small', $h('#jfShow').top === $h('#jfSort').top && $h('#jfSort').right <= $h('.jf-toolbar').right + 1 && Math.abs(mid($h('#jfSum')) - mid($h('#jfAddBtn'))) <= 3 && $h('#jfAddBtn').right <= $h('.jf-toolbar').right + 1 && $h('#jfAddBtn').bottom <= $h('.jf-toolbar').top && body5.scrollWidth <= body5.clientWidth, JSON.stringify([$h('#jfShow').top, $h('#jfSort').top, $h('#jfSort').right, $h('.jf-toolbar').right, body5.scrollWidth, body5.clientWidth]));
     $('.jf-sel-clear').trigger('click');
     $(f).remove();
 }

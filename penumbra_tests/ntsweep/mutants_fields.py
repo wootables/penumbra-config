@@ -31,7 +31,7 @@ M.update({
     'histesc': (J, "            if (fhe && typeof fhe.hideHist === 'function' && fhe.hideHist()) return true;", "", 'text_histcard', ['NT-hist-esc']),
     'histlate': (F, "var current = function () { return (_histGen[k] || 0) === gen && _histEpoch === ep; };", "var current = function () { return true; };", 'text_histcard', ['NT-hist-late']),
     'histfail': (F, "            if (current()) _hist[k] = false;   // (ntsweep) not read: the next look asks again", "            if (current()) _hist[k] = [];", 'text_histcard', ['NT-hist-fail']),
-    'histtouch': (F, "if (Date.now() - _tapAt < 1000 || (_touch && e.type !== 'mouseenter')) return;", "if (Date.now() - _tapAt < 1000) return;", 'text_histcard', ['NT-hist-touch']),
+    'histtouch': (F, "if (Date.now() - _tapAt < 1000 || (_touch && byFocus)) return;", "if (Date.now() - _tapAt < 1000) return;", 'text_histcard', ['NT-hist-touch']),
     # ---- a click elsewhere, the page's keys (box-5, -7, a11y-10) ----
     'elsewhere': (F, "    window.addEventListener('mousedown', function (e) { clickElsewhere(e.target); }, true);", "", 'text_elsewhere', ['NT-else']),
     'elseown': (F, "if (c && !_box.bulk && c.getAttribute('data-toggle-key') === _box.fk && c.getAttribute('data-row-key') === _box.rk) return;", "", 'text_elsewhere', ['NT-else-own']),

@@ -15,11 +15,17 @@
 # the backup's file store, Oracle's own count, the nightly totals, the growth that warns; then client_fh.py: its charts.
 # (frows, 2026-12-24) client_rows_tests.js (client.py ends with it): the Files tab's rows, menus and views; then client_walk_tests.js: a reader who does
 # anything in any order there.
-# (daybox, 2026-12-24) client_days_tests.js (the last of client_panel.py): the date boxes of a file, typed in as on paper (Penumbra.dayBox in main.js);
+# (daybox, 2026-12-24) client_days_tests.js (the last of client_panel.py): the date boxes of a file, typed in as on paper (js/penumbra_daybox.js);
 # mutants_days.py: its planted breaks. days_lift.py gives the pages here the journal's own reader of dates.
+# (2026-12-25, faultfix) client_forms.py: files in every form a note is written in, main.js's and the journal page's. Five of its checks were red on a build and nothing
+# said so: it was only ever run by hand.
 # (fsweep, 2026-12-23) Sections SA to SE of test_jfiles.php: what the bug sweep of the whole file store found on the server.
 # (jfkinds, 2026-12-25) Emails, HEIC photos and TIFF scans: the JK- checks - what the server takes and refuses (section SD), the file box by browser,
 # dropping, pasting and the kinds' words (client_send_tests.js), the note box (client_forms_tests.js), the Files tab's search words (client_text_tests.js).
+# (addfiles, 2026-12-26) client_add.py: "Add files" on the Files tab, files put on the report or on a row of it - its row finder, the form, the sending,
+# what must never go wrong (a private file out for everyone, one there twice), a reader who does anything in any order; mutants_add.py: its planted breaks.
+# (ftidy, 2026-12-27) client_tidy_tests.js (the last of client_panel.py): the Files tab's tabs and toolbar stay in sight, its list on paper, Cancel beside a
+# download (the rest of that: client_send_tests.js, part stops); mutants_tidy.py: its planted breaks, and those of the note box's words of a refused file.
 #   py -3 run.py [--app <app dir>] [--mutants]      (no --app: live)
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,4 +47,6 @@ q = subprocess.call([sys.executable, os.path.join(HERE, 'client_delq.py'), '--ap
 b = subprocess.call([sys.executable, os.path.join(HERE, 'client_big.py'), '--app', APP])   # (jfbig) sent in pieces, downloaded in parts
 h = subprocess.call([sys.executable, os.path.join(HERE, 'client_fh.py'), '--app', APP])   # (fhealth) the File storage card's charts
 w = subprocess.call([sys.executable, os.path.join(HERE, 'client_panel.py'), '--app', APP, '--tests', 'client_walk_tests.js'])   # (frows) the random reader
-sys.exit(s or c or d or t or k or q or b or h or w)
+f = subprocess.call([sys.executable, os.path.join(HERE, 'client_forms.py'), '--app', APP])   # (fsweep) the files in every form a note is written in
+a = subprocess.call([sys.executable, os.path.join(HERE, 'client_add.py'), '--app', APP])   # (addfiles) files put on the report or a row, straight from the tab
+sys.exit(s or c or d or t or k or q or b or h or w or f or a)

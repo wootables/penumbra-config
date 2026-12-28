@@ -26,7 +26,10 @@
 #
 #   powershell -File run.ps1                   EXPECTED: pass=130 fail=0 (2026-10-11: +2
 #                                               pivot/subtotal, section 7b - any build
-#                                               before pvsum fails exactly those 2)
+#                                               before pvsum fails exactly those 2;
+#                                               2026-12-26: the nested sheet's last
+#                                               line, section 5 - any build before
+#                                               bandall fails that one too)
 #   powershell -File run.ps1 -MainJs <path>    (js\main.js.bak-20260904-xlsxhdr is
 #                                               the positive control: 90 pass / 38 FAIL
 #                                               as of 2026-09-18 = the redesign's 35 +

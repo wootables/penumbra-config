@@ -133,6 +133,7 @@ HOLDS_WITHOUT = []
 # name: ([(file, old, new)], the checks that must turn red, the scenarios to run). main: js/main.js, rs: js/penumbra_rowsave.js, rscss: its css
 def rs(old, new, must, scns): return ([('rs', old, new)], must.split(), scns.split())
 def mn(old, new, must, scns): return ([('main', old, new)], must.split(), scns.split())
+def dy(old, new, must, scns): return ([('day', old, new)], must.split(), scns.split())   # js/penumbra_daybox.js
 MUTANTS = {
     # who and where
     'nolive': rs("if (!h || !h.live()) { return []; }", "if (!h) { return []; }", 'L-gates-none', 'gates'),
@@ -228,7 +229,7 @@ MUTANTS = {
     'noroom': rs("        if (D.lines.length >= LINES_MAX && makeRoom()) { draw(); }\n", "", 'L-full-room', 'full'),
     'noroompaste': rs('        if (D.lines.length + more.length > LINES_MAX) { makeRoom(); }\n', '', 'L-fullpaste-fits', 'fullpaste'),
     'cutquiet': rs("        if (cut > 0) { notes.push(", "        if (false) { notes.push(", 'L-pastemany-says', 'pastemany'),
-    'yearok': mn("return guessed(s, day) ? '' : day; }", "return day; }", 'L-dates-none L-twodigit-stays', 'dates twodigit'),
+    'yearok': dy("return guessed(s, d) ? '' : d; }", "return d; }", 'L-dates-none L-twodigit-stays', 'dates twodigit'),
     'waygoes': rs("        D.$ov.find('.pnb-rs-what').prop('disabled', !!D.busy);", "        ", 'L-waybusy-during', 'waybusy'),
     'signedquiet': rs('        if (d.saved || left || gone) {\n', '        if (!d.signedOut && (d.saved || left)) {\n', 'L-signedhalf-said', 'signedhalf'),
     'grabsall': rs("        if (!to) { return false; }", "        if (!to) { return true; }", 'L-linkno-oldLookup', 'linkno'),
@@ -387,10 +388,10 @@ MUTANTS = {
     'quickold': ([('pal', "return n.length ? 'submit a new record (' + n.slice(0, 3).join(', ') + '), or paste cells into this view' : 'paste", "return 'paste")], ['L-quickadd-line'], ['quickadd']),
     'quickmarked': ([('pal', "            if (w === 'addrows' && window.PenumbraRowSave && window.PenumbraRowSave.forReaders()) { return false; }", '')], ['L-quickadd-line'], ['quickadd']),
     # the second look (2026-12-24)
-    'onezero': mn("                    .replace(/^0?([1-9]\\d?)([\\/-])0?([1-9]\\d?)\\2(?=\\d{4}$)/, '$1$2$3$2'), last) || '';", "                    , last) || '';", 'L-dates-typed', 'dates'),
-    'yearago': mn("/[a-z]{4}|now|ago/i", "/[a-z]{4}|now/i", 'L-dates-words', 'dates'),
-    'yearwords': mn(" && !/[a-z]{4}|now|ago/i.test(String(s).replace(MONTH, '')); }", "; }", 'L-dates-words', 'dates'),
-    'monthword': mn("test(String(s).replace(MONTH, ''))", "test(s)", 'L-dates-longMonth', 'dates'),
+    'onezero': dy("if ((m = /^(\\d{1,2})([\\/-])(\\d{1,2})\\2(\\d{4})$/.exec(s)))", "if ((m = /^([1-9]\\d?)([\\/-])([1-9]\\d?)\\2(\\d{4})$/.exec(s)))", 'L-dates-typed', 'dates'),
+    'yearago': dy("/[a-z]{4}|now|ago/i", "/[a-z]{4}|now/i", 'L-dates-words', 'dates'),
+    'yearwords': dy(" && !/[a-z]{4}|now|ago/i.test(String(s).replace(MONTH, '')); }", "; }", 'L-dates-words', 'dates'),
+    'monthword': dy("test(String(s).replace(MONTH, ''))", "test(s)", 'L-dates-longMonth', 'dates'),
     'againwheel': rs("if (t !== 'keydown') { still.forEach(clearTimeout); }", '', 'L-quicktabs-norAWheel', 'quicktabs'),
     'ringstays': rs("        if (D.cols[c].kind === 'date') { this.removeAttribute('aria-invalid'); }", '', 'L-dates-ringGoes', 'dates'),
     'overbegun': rs("(!typed(l) || (!map && typed(l0)))", "(!map || !typed(l))", 'L-pastebelow-leftAlone', 'pastebelow'),
@@ -428,17 +429,19 @@ MUTANTS = {
     'focuslost': rs("if (d.from) { backTo(d.from); }", '', 'L-backfocus-onLink', 'backfocus'),
     'focustaken': rs("(a && a !== document.body && a !== el)", "false", 'L-backfocus-leftAlone', 'backfocus'),
     'buttononly': rs("            $tr[0].scrollIntoView({ block: 'nearest', inline: 'nearest' });   // its first lines and its number too, in a low window\n", '', 'L-lowwindow-wholeRow', 'lowwindow'),
-    'noslashes': mn("String(s).trim().replace(/^(0[1-9]|1[0-2])([0-2]\\d|3[01])((?:19|20)\\d\\d)$/, '$1/$2/$3')", "String(s).trim()", 'L-dates-typed L-years-sent', 'dates years'),
+    'noslashes': dy("return day(+m[3], +m[1], +m[2], first, last); }", "return ''; }", 'L-dates-typed L-years-sent', 'dates years'),
     'dayasis': rs("        this.value = at.l.half[c] || days().text(at.l.v[c]);\n", '', 'L-dates-typed', 'dates'),
     'noring': rs("        if (at.l.half[c]) { this.setAttribute('aria-invalid', 'true'); }\n", '', 'L-dates-none L-years-typed', 'dates years'),
     'sendshalf': rs("if (l.half[c] && !bad) {", "if (false) {", 'L-dates-why L-half-notSent L-years-notSent L-halfkept-paste', 'dates half years halfkept'),
     'halfgone': rs("            if (!hit && /\\d/.test(s)) { l.half[c] = s.slice(0, 40); }   // it stays in its cell, to be completed there\n", '', 'L-twodigit-stays L-twodigit-said', 'twodigit'),
     'halfunseen': rs('value="' + "' + esc(l.half[c] || days().text(v)) + '", 'value="' + "' + esc(days().text(v)) + '", 'L-halfkept-reopened L-halfkept-paste', 'halfkept'),
-    'calfocus': mn("                el.focus({ preventScroll: true });\n                box.getBoundingClientRect();", "                box.getBoundingClientRect();", 'L-calendar-focus', 'calendar'),
-    'calempty': mn("height: el.offsetHeight }).val(get(el));", "height: el.offsetHeight }).val('');", 'L-calendar-opens L-calendar-byKey', 'calendar'),
-    'calunsaid': mn(" el.dispatchEvent(new Event('input', { bubbles: true })); });\n                at.appendChild(box);", " });\n                at.appendChild(box);", 'L-calendar-locked', 'calendar'),
-    'caldeaf': mn("box.addEventListener('input', function (e) { e.stopPropagation(); set(el, box.value || (had ? '' : was)); el.dispatchEvent(new Event('input', { bubbles: true })); });", '', 'L-calendar-takes', 'calendar'),
-    'calpile': mn("                $(at).find('.pnb-day-under').remove();\n", '', 'L-calendar-byKey', 'calendar'),
+    'calfocus': dy("        el.focus({ preventScroll: true });\n", "", 'L-calendar-focus', 'calendar'),
+    'calempty': dy("        under.value = had;\n", "", 'L-calendar-opens L-calendar-byKey', 'calendar'),
+    'calunsaid': dy(" tell(el, 'input'); });", " });", 'L-calendar-locked', 'calendar'),
+    'caldeaf': dy("        under.addEventListener('input', function (e) { e.stopPropagation(); set(el, text(under.value || (had ? '' : was))); tell(el, 'input'); });\n", "", 'L-calendar-takes', 'calendar'),
+    'calcellunread': dy("var had = el ? dayIn(el) : ''", "var had = get(el)", 'L-calendar-opens', 'calendar'),
+    'calcellraw': dy("set(el, text(under.value || (had ? '' : was)));", "set(el, under.value || (had ? '' : was));", 'L-calendar-takes', 'calendar'),
+    'calpile': dy("        Array.prototype.forEach.call(at.querySelectorAll('.pnb-day-under'), function (x) { x.parentNode.removeChild(x); });\n", "", 'L-calendar-byKey', 'calendar'),
     'calplace': rs("days().open(el, $(el).closest('.pnb-rs-daybox')[0]); }", "days().open(el); }", 'L-calendar-opens L-calendar-byKey', 'calendar'),
     'calkey': rs("if (e.altKey && e.key === 'ArrowDown') {", "if (false) {", 'L-calendar-byKey', 'calendar'),
     'cellbox': ([('rs', '<div class="pnb-rs-daybox"><input', '<input'), ('rs', "'pnb-rs-cal', ' tabindex=\"-1\"') + '</div>';", "'pnb-rs-cal', ' tabindex=\"-1\"');"), ('rscss', '.pnb-rs-daybox { position: relative; }', '.pnb-rs-grid .pnb-rs-date { position: relative; }')], ['L-manager-underItsHeading'], ['manager']),

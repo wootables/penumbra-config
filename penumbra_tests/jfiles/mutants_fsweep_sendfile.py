@@ -15,7 +15,7 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 MJ, CSS = 'js/main.js', 'css/main.css'
-COPY = (MJ, CSS, 'js/penumbra_journal.js', 'js/penumbra_cellsel.js', 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'css/penumbra_journal.css', 'manage_journal.php', 'index.php')
+COPY = (MJ, CSS, 'js/penumbra_journal.js', 'js/penumbra_cellsel.js', 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_daybox.js', 'css/penumbra_journal.css', 'manage_journal.php', 'index.php')
 M = [
     # a file the browser cannot read any more
     ('gone-not-looked-at', MJ, "if (typeof file.slice !== 'function') begin();", "if (true) begin();", 'sending'),
@@ -65,9 +65,9 @@ M = [
     ('parts-from-25', MJ, "var JOURNAL_PARTS_OVER = 8 * 1048576;", "var JOURNAL_PARTS_OVER = 25 * 1048576;", 'chips'),
     ('parts-again-unsaid', MJ, "from === 0 && tries ? href", "false ? href", 'chips'),
     ('parts-again-each', MJ, "from === 0 && tries ? href", "tries ? href", 'chips'),
-    ('opening-at-once', MJ, "a.classList.add('is-loading'); }, 300);", "a.classList.add('is-loading'); }, 0);", 'chips'),
-    ('opening-stays', MJ, "a.removeAttribute('aria-busy'); a.classList.remove('is-loading');", "a.removeAttribute('aria-busy');", 'chips'),
-    ('opening-late', MJ, "clearTimeout(busyT); a.removeAttribute('aria-busy');", "a.removeAttribute('aria-busy');", 'chips'),
+    ('opening-at-once', MJ, "if (ms >= 300) a.classList.add('is-loading');", "a.classList.add('is-loading');", 'chips'),
+    ('opening-stays', MJ, "c.a.classList.remove('is-loading', 'is-counted');", "c.a.classList.remove('is-counted');", 'chips'),
+    ('opening-late', MJ, "if (!Object.keys(_jGets).length) { clearInterval(_jGetsT); _jGetsT = null; }", "setTimeout(function () { g.chips[0].a.classList.add('is-loading'); }, 0);", 'chips'),
     ('opening-unsaid', CSS, ".journal-attach-chip.is-loading::after { content: 'Opening\\2026';", ".journal-attach-chip.is-loading::after { content: none;", 'chips'),
     ('opening-cursor', CSS, ".journal-attach-chip.is-loading { cursor: progress; }", "", 'chips'),
     ('chip-over-column', CSS, "    box-sizing: border-box;   /* (2026-12-23, fsweep) a long name's chip", "    /* (2026-12-23, fsweep) a long name's chip", 'chips'),
@@ -90,7 +90,7 @@ M = [
     ('panel-dragged-over-opens', MJ, "input: journalPanelInput(true), panel: true", "input: journalPanelInput(false), panel: true", 'picking'),
     ('panel-version-as-note', MJ, "if (input.classList.contains('journal-attach-input')) {", "if (true) {", 'picking'),
     ('panel-note-unchecked', MJ, "if (input.classList.contains('journal-attach-input')) {", "if (false) {", 'picking'),
-    ('panel-second-file-unsaid', MJ, "if (files.length > 1) say('One file per version", "if (false) say('One file per version", 'picking'),
+    ('panel-second-file-unsaid', MJ, "if (files.length > 1 && !input.multiple) say('One file per version", "if (false) say('One file per version", 'picking'),
     # the sign-in dialog over the panel
     ('signin-closes-panel', MJ, ".not('#journalLightbox').fadeOut();", ".fadeOut();", 'signIn'),
     ('signin-closes-panel-page', MJ, ".not('#journalLightbox').fadeOut();", ".fadeOut();", 'paste'),
@@ -101,7 +101,7 @@ M = [
     ('found-known', MJ, "(before && Object.prototype.hasOwnProperty.call(before, String(n.ID)))", "(before && before[String(n.ID)])", 'helpers'),
     ('found-other-file', MJ, "+n.ATTACH_SIZE === +sent.file.size", "true", 'helpers'),
     ('found-other-thread', MJ, "if (String(n.PARENT_ID == null ? '' : n.PARENT_ID) !== String(sent.parent == null ? '' : sent.parent)) return;", "", 'helpers'),
-    ('dates-year', MJ, "return guessed(s, day) ? '' : day; }", "return day; }", 'helpers'),
+    ('dates-year', 'js/penumbra_daybox.js', "return guessed(s, d) ? '' : d; }", "return d; }", 'helpers'),
     ('dates-half', MJ, "!(s || (x.validity && x.validity.badInput))", "!(x.validity && x.validity.badInput)", 'helpers'),
     ('dates-number-half', MJ, "!(s || (x.validity && x.validity.badInput))", "!s", 'helpers'),
     ('dates-order', MJ, "|| to >= from) return false;", "|| true) return false;", 'helpers'),

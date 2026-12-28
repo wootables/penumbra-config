@@ -500,35 +500,34 @@
         && C.applyRows([{ A: '3', D: '2026-10-01' }])[0].DX === '45', true);
       eq('setInputDateBad', C.setInput('ASOF', '12') === false && C.setInput('ASOF', 'soon') === false && ia().value === '2026-11-15', true);
       var kd = C.inputs().ASOF ? C.knobHtml(C.inputs().ASOF, 'x') : '';
-      eq('knobDate', /type="date"/.test(kd) && /min="2026-01-01"/.test(kd) && /step="7"/.test(kd) && !/type="range"/.test(kd), true);
+      eq('knobDate', /class="pnb-day-in pnb-calc-knob-v pnb-calc-knob-d"/.test(kd) && /class="pnb-day-cal"/.test(kd) && /value="11\/15\/2026"/.test(kd) && /min="2026-01-01"/.test(kd) && /step="7"/.test(kd) && !/type="range"/.test(kd), true);
       eq('stateDateEffective', ((C.forState().filter(function (d) { return d.name === 'DX'; })[0] || {}).input || {}).value === '2026-11-15', true);
       // (round 7) the date's knob in the panel is wide enough for a date, not a number's 62px
       var dk = document.querySelector('#pnbCalcList [data-calc-input="ASOF"]');
-      eq('knobDateWide', !!dk && dk.type === 'date' && dk.getBoundingClientRect().width >= 120, true);
+      eq('knobDateWide', !!dk && dk.classList.contains('pnb-day-in') && dk.getBoundingClientRect().width >= 100 && dk.scrollWidth <= dk.clientWidth, true);
       R.info.dateKnob = dk ? dk.getBoundingClientRect().width : null;
-      // (round 8) a date typed segment by segment: the browser fires change with 0002-11-15 for the year's
-      // first digit - the box keeps what was typed and nothing applies; leaving the box springs it back;
-      // a whole date typed applies while the box still has focus
+      // (2026-12-25, daybox2) a date is typed as on paper: nothing applies while it is typed; what is no date is said and
+      // the box springs back to the day in use when it is left; a whole date applies
       if (dk) {
-        dk.focus(); dk.value = '0002-11-15'; dk.dispatchEvent(new Event('change', { bubbles: true }));
-        eq('dateTypingKept', dk.value === '0002-11-15' && ia().value === '2026-11-15' && document.activeElement === dk, true);
-        dk.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-        eq('dateLeaveSprings', dk.value === '2026-11-15' && ia().value === '2026-11-15', true);
-        dk.focus(); dk.value = '2026-11-20'; dk.dispatchEvent(new Event('change', { bubbles: true }));
-        eq('dateTypedApplies', ia().value === '2026-11-20', true);
+        dk.focus(); dk.value = '11/1'; dk.dispatchEvent(new Event('input', { bubbles: true }));
+        eq('dateTypingKept', dk.value === '11/1' && ia().value === '2026-11-15' && document.activeElement === dk, true);
+        window.__toasts = []; dk.dispatchEvent(new Event('change', { bubbles: true })); dk.blur();
+        eq('dateLeaveSprings', dk.value === '11/15/2026' && ia().value === '2026-11-15' && /is not a date/.test(window.__toasts.join('|')), true);
+        dk.focus(); dk.value = '11/2/2026'; dk.dispatchEvent(new Event('change', { bubbles: true }));
+        eq('dateTypedApplies', ia().value === '2026-11-02', true);
         await sleep(400);
       }
       C.setInput('ASOF', '2026-10-31');
-      // the dialog's Kind: Date turns the value boxes into date pickers and reads dates
+      // the dialog's Kind: Date turns the value boxes into date boxes and reads dates
       C.openDialog(null);
       document.getElementById('pnbCalcName').value = 'DCOL';
       document.getElementById('pnbCalcFormula').value = 'DAYS({@CUT}, {D})';
       document.getElementById('pnbCalcAdjName').value = 'CUT';
       var ks = document.getElementById('pnbCalcAdjKind'); ks.value = 'date'; ks.dispatchEvent(new Event('change', { bubbles: true }));
-      eq('dialogKindDate', document.getElementById('pnbCalcAdjVal').type === 'date' && /Step \(days\)/.test(document.querySelector('#pnbCalcOverlay label[for="pnbCalcAdjStep"]').textContent), true);
+      eq('dialogKindDate', document.getElementById('pnbCalcAdjVal').classList.contains('pnb-day-in') && /Step \(days\)/.test(document.querySelector('#pnbCalcOverlay label[for="pnbCalcAdjStep"]').textContent), true);
       document.getElementById('pnbCalcGo').click();
       eq('dialogKindDateErr', /a date, e\.g\./.test(document.getElementById('pnbCalcErr').textContent), true);
-      document.getElementById('pnbCalcAdjVal').value = '2026-12-31';
+      document.getElementById('pnbCalcAdjVal').value = '12/31/2026';
       document.getElementById('pnbCalcGo').click();
       var sd2 = (JSON.parse(localStorage.getItem('penumbra_calc_columns') || '{}').zzcalc || []).filter(function (d) { return d.name === 'DCOL'; })[0];
       eq('dialogKindDateSaved', !document.getElementById('pnbCalcOverlay') && !!sd2 && !!sd2.input && sd2.input.kind === 'date' && sd2.input.value === '2026-12-31', true);

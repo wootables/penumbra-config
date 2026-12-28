@@ -99,6 +99,7 @@
 </script>
 <!-- The strip grammar (PenumbraTiles.strip) loads before main.js, as index.php
      loads it; run.ps1 copies the file under test (-TilesJs) here. -->
+<script src="penumbra_daybox.js"></script><!-- (daybox2) its date boxes -->
 <script src="penumbra_tiles.js"></script>
 <!-- window.RANGE: the range corpus and penumbra_search.php's counts for it,
      written by run.ps1 through range_php.php (section J). -->
@@ -390,8 +391,9 @@
       assert('render: a range field is a pair of boxes, no chips', G('AMOUNT').hasClass('pnb-fs-range') && G('AMOUNT').find('.pnb-fs-bound').length === 2 && G('AMOUNT').find('.pnb-fs-chip').length === 0, (G('AMOUNT').prop('outerHTML') || '').substring(0, 200));
       eq('render: a number range is two text boxes with the data span as hints', [B('AMOUNT', 'min').attr('type'), B('AMOUNT', 'min').attr('placeholder'), B('AMOUNT', 'max').attr('placeholder'), G('AMOUNT').attr('data-fs-kind')],
         ['text', (-500).toLocaleString(), (2000).toLocaleString(), 'number']);
-      eq('render: a date range is two date pickers', [B('OPENED', 'min').attr('type'), B('OPENED', 'max').attr('type'), G('OPENED').attr('data-fs-kind'), B('OPENED', 'min').attr('title')],
-        ['date', 'date', 'date', 'The data runs 2023-12-31 to 2024-03-11']);
+      // (2026-12-25, daybox2) text boxes with a calendar: 1/15/2024 typed into the browser's own box was November 5
+      eq('render: a date range is two date boxes, each with its calendar', [B('OPENED', 'min').is('input[type="text"].pnb-day-in'), B('OPENED', 'max').is('input[type="text"].pnb-day-in'), G('OPENED').find('.pnb-day-cal').length, G('OPENED').attr('data-fs-kind'), B('OPENED', 'min').attr('title')],
+        [true, true, 2, 'date', 'The data runs 2023-12-31 to 2024-03-11']);
       eq('render: each box is named for screen readers', [B('AMOUNT', 'min').attr('aria-label'), B('AMOUNT', 'max').attr('aria-label')], ['Amount, from', 'Amount, to']);
       var bcs = B('AMOUNT', 'min').length ? getComputedStyle(B('AMOUNT', 'min')[0]) : {};
       assert('render: the boxes wear the chip pill (computed: 999px radius)', bcs.borderTopLeftRadius === '999px', bcs.borderTopLeftRadius);
@@ -428,10 +430,10 @@
       return wait(250);
     }).then(function () {
       eq('invalid: ... and nothing is written', box(), 'AMOUNT >= 100 and AMOUNT <= 1250.50');
-      B('OPENED', 'min').val('2024-01-15').trigger('focus').trigger($.Event('keydown', { key: 'Enter' }));
+      B('OPENED', 'min').val('1/15/2024').trigger('focus').trigger($.Event('keydown', { key: 'Enter' }));
       return until(function () { return !F.motion() && box().indexOf('OPENED') > -1; }, 5000);
     }).then(function () {
-      eq('date: the picker writes an ISO day', box(), 'AMOUNT >= 100 and AMOUNT <= 1250.50 and OPENED >= 2024-01-15');
+      eq('date: a day typed as on paper is written as an ISO day', box(), 'AMOUNT >= 100 and AMOUNT <= 1250.50 and OPENED >= 2024-01-15');
       eq('date: the other box forgot the bad text on the redraw', B('AMOUNT', 'min').val(), '100');
       eq('date: the chips count what the three bounds leave', counts('STATUS'), ['1', '2', '0']);
       // Focus off the boxes first: a focused box is never overwritten by a sync.
@@ -452,7 +454,7 @@
       $('#tableSearch').val('OPENED <= 2024');
       return draw(STRIP);
     }).then(function () {
-      eq('typed: a year bound on a date field leaves the pickers empty', [B('OPENED', 'min').val(), B('OPENED', 'max').val()], ['', '']);
+      eq('typed: a year bound on a date field leaves the date boxes empty', [B('OPENED', 'min').val(), B('OPENED', 'max').val()], ['', '']);
       B('AMOUNT', 'min').val('5').trigger('focus').trigger($.Event('keydown', { key: 'Enter' }));
       return until(function () { return !F.motion() && box() !== 'OPENED <= 2024'; }, 5000);
     }).then(function () {

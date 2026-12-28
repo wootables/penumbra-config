@@ -19,7 +19,7 @@ M = [
     ('skeleton-always', PJ, "        if (!$b.children('.jf-live').length) {\n            $b.html(flSkeletonHtml());\n", "        if (true) {\n            $b.html(flSkeletonHtml());\n"),
     ('del-no-history', PJ, "        if (flCanHistory() && !it.private && +id) items +=", "        if (false) items +="),
     ('ev-unescaped', PJ, "(e.reason ? ': <span class=\"jf-reason-text\">' + esc(e.reason) + '</span>' : '')", "(e.reason ? ': <span class=\"jf-reason-text\">' + e.reason + '</span>' : '')"),
-    ('shownote-nofilter', PJ, "{ $('#journalSearch').val(''); setNoteFilter(''); $c = $('#journalNotesList').find(sel); }", "{ }"),
+    ('shownote-nofilter', PJ, "{ $('#journalSearch').val(''); setNoteFilter(''); $c = noteCardAt(id); }", "{ }"),
     ('release-on-report-hold', PJ, "            else if (held !== 'r') items += flItemBtn('jf-file-release', 'Release hold');",
                                    "            else items += flItemBtn('jf-file-release', 'Release hold');"),
     ('name-not-numeric', 'js/penumbra_journal.js', "nm(b), undefined, { sensitivity: 'base', numeric: true }", "nm(b), undefined, { sensitivity: 'base' }"),

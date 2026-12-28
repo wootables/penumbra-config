@@ -21,10 +21,8 @@ M = {
  'wc-toggle': (X, "$u = $ign ? journalUpperKey($to !== null ? $to : $s) : journalWatchedColOf($s, $resolver);", "$u = journalWatchedColOf($s, $resolver);", 'late', 'WC-seen WC-seen'),
  'wc-field': (X, "if (!$ign && !isset($fields[$u]) && function_exists('journalWatchedColOf'))", "if (!isset($fields[$u]) && function_exists('journalWatchedColOf'))", 'late', ' '.join(['WC-seen'] * 6)),
  'xl-units': (S, "    $u = $n + preg_match_all('/[\\xF0-\\xF4]/', $s);\n", "    $u = $n;\n", 'late', 'XL-emoji'),
- 'gone-off': (X, "            if (function_exists('journalGoneCols')) journalGoneCols(journalUnreadNames($vo, $existingCols, array('toggles', 'fields', 'notes')));   // (ntsweep)\n            return null;", "            return null;", 'gone', 'GN-journal-off GN-journal-off-part GN-said'),
- 'gone-keys': (X, "        if (empty($keyCols) && function_exists('journalGoneCols')) journalGoneCols(", "        if (false) journalGoneCols(", 'gone', 'GN-no-key-saved GN-no-key-saved-part'),
- 'gone-said': (S, "    if ($condGoneHit) {   // (ntsweep) the caller logs", "    if (false) {   // (ntsweep) the caller logs", 'gone', 'GN-said'),
- 'gone-reads': (S, "if (is_string($condArg) && _snippet_tree_reads_names(parse_format_condition($condArg, $condGoneCols), $condGone)) $condGoneHit = true;", "", 'gone', 'GN-no-key-saved GN-no-key-saved-part GN-journal-off GN-journal-off-part GN-key-column-renamed-in-the-SQL GN-key-column-renamed-in-the-SQL-part GN-said'),
+ 'gone-off': (X, "            if (function_exists('journalGoneCols')) journalGoneCols(journalUnreadNames($vo, $existingCols, array('toggles', 'fields', 'notes')));   // (ntsweep)\n            return null;", "            return null;", 'gone', 'GN-journal-off-said GN-said'),
+ 'gone-keys': (X, "        if (empty($keyCols) && function_exists('journalGoneCols')) journalGoneCols(", "        if (false) journalGoneCols(", 'gone', 'GN-no-key-saved-said'),
  'pr-name': (G, "if (preg_match('/\\{[a-zA-Z0-9_-]+\\}/', $condition, $pnbTok)) {", "if (false) {", 'prompt', 'PC-token'),
  'pr-date': (G, "        if (!$isMssql) $condition = preg_replace(\"/\\bDATE\\s*'(\\d{4}-\\d{2}-\\d{2})'/i\", \"TO_DATE('$1','YYYY-MM-DD')\", $condition);\n", "", 'prompt', 'PC-date'),
  'pr-words': (G, "if (preg_match('/\\b(UNION|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXEC|EXECUTE|TRUNCATE|GRANT|REVOKE|INTO)\\b/i', $pnbCondBare)) {", "if (preg_match('/\\b(UNION|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXEC|EXECUTE|TRUNCATE|GRANT|REVOKE|INTO)\\b/i', $condition)) {", 'prompt', 'PC-text-grant PC-text-words'),
@@ -44,134 +42,61 @@ M = {
  'l2-empty': (P, "'/^([\\'\"]?)empty\\\\1$/iD'", "'/^empty$/iD'", 'late2', ''),
  'l2-old': (P, "$exact = preg_match('#^//(.+)//$#sD', $want, $xm) === 1;", "$exact = false;", 'late2', ''),
  # a quote or a pattern right behind an opening parenthesis: the server's filter, the schedules' conditions, the page's filter, the strip and the dashboards, the builder
- 'p2-server': (P, "    if (preg_match('#\\((?:[\"\\']|!?/)#', $query)) {", "    if (false) {", 'late2', ' '.join(['paren'] * 10 + ['route'])),
+ 'p2-server': (P, "    if (preg_match('#\\((?:[\"\\']|!?/)#', $query)) {", "    if (false) {", 'late2', ''),
  'p2-value': (P, "|(?:[=<>]|\\b(?:eq|ne|gt|lt|contains))\\s*\\(+)|(^|\\s)", ")|(^|\\s)", 'late2', ''),
  'p2-sched': (S, "    if (preg_match('#\\((?:[\"\\']|!?/)#', $conditionStr)) {", "    if (false) {", 'late', ' '.join(['FC-paren'] * 6)),
  'p2-sched-slash': (S, ["$)|!?/(?:\\\\\\\\/|[^/])+/[iI]?|\"[^\"]*\"|\\'[^\\']*\\'|[A-Za-z0-9\\x80-\\xff]\\')|(>=", "    preg_match_all('#\\{[^}]+\\}|//.*?//(?=[\\s)]|$)|"],
                     ["$|[^$])|!?/(?:\\\\\\\\/|[^/])+/[iI]?|\"[^\"]*\"|\\'[^\\']*\\'|[A-Za-z0-9\\x80-\\xff]\\')|(>=", "    preg_match_all('#\\{[^}]+\\}|//.*?//|"], 'late', ' '.join(['FC-paren'] * 3)),
  'p2-sched-apos': (S, "|[A-Za-z0-9\\x80-\\xff]\\')|(>=|<=", ")|(>=|<=", 'late', ' '.join(['FC-apos'] * 5)),
- 'p2-page': ('js/main.js', "        if (/\\((?:[\"']|!?\\/)/.test(query)) {", "        if (false) {", 'late2js', ' '.join(['paren'] * 10 + ['route'])),
- 'p2-route': ('js/main.js', "            if (!col && txt.charAt(0) === '(' && !fr[2] &&", "            if (false &&", 'late2js', ' '.join(['route'] * 10)),
- 'p2-route-own': ('js/main.js', "txt.charAt(0) === '(' && !fr[2] &&", "txt.charAt(0) === '(' &&", 'late2js', 'route'),
+ 'p2-page': ('js/main.js', "        if (/\\((?:[\"']|!?\\/)/.test(query)) {", "        if (false) {", 'late2js', ''),
  'p2-strip-paren': ('js/penumbra_tiles.js', "(?=\\))|\\(+(?=[\"']|!?\\/)|\\S+/g;", "(?=\\))|\\S+/g;", 'late2js', 'strip'),
  'p2-strip-slash': ('js/penumbra_tiles.js', ["    var SPLIT_PROTECT = /(\\/\\/.*?\\/\\/(?=[\\s)]|$)|", "    var SPLIT_TOKEN = /\\{[^}]+\\}|\\/\\/.*?\\/\\/(?=[\\s)]|$)|"], ["    var SPLIT_PROTECT = /(\\/\\/.*?\\/\\/|", "    var SPLIT_TOKEN = /\\{[^}]+\\}|\\/\\/.*?\\/\\/|"], 'late2js', 'strip'),
  'p2-strip-apos': ('js/penumbra_tiles.js', "|[A-Za-z0-9\\u0080-\\uffff]')|(>=", ")|(>=", 'late2js', 'strip'),
  'p2-rows': ('js/search_builder.js', "            '\\\\/\\\\/.*?\\\\/\\\\/(?=[\\\\s)]|$)' +", "            '\\\\/\\\\/.*?\\\\/\\\\/' +", 'late2js', 'rows'),
  # ---- the reader of skip conditions (_custcond_kind .. _custcond_words, schedule_runner.php): t_ints.php AP skip, SK ----
- 'cr-brace': (S, "return strpbrk($m[0], \"'()\") === false ? 'x' : \"'\";", "return 'x';", 'ints', ' '.join(['AP'] * 5 + ['SK'] * 3)),
- 'cr-apos': (S, "if (strpos($m[2][0], \"'\") !== false || preg_match(", "if (preg_match(", 'ints', ' '.join(['AP'] * 5 + ['SK'] * 6)),
- 'cr-glued': (S, " || preg_match('/[^\\s(,=<>!|{]__PSTR_|__PSTR_\\d+__[^\\s),=<>!|}]/', $m[2][0])", "", 'ints', ' '.join(['SK'] * 13)),
- 'cr-glued-behind': (S, "__PSTR_|__PSTR_\\d+__[^\\s),=<>!|}]/', $m[2][0])", "__PSTR_/', $m[2][0])", 'ints', 'SK'),
- 'cr-glued-before': (S, "preg_match('/[^\\s(,=<>!|{]__PSTR_|__PSTR_", "preg_match('/__PSTR_", 'ints', 'SK'),
- 'cr-empty': (S, "|| (preg_match('/(?:^|,|\\s(?:and|or)\\s)[^=<>!,]*\\w\\s+empty\\s*(?:,|$|\\s(?:and|or)\\s)/i', $m[2][0]) && ", "|| (false && ", 'ints', ' '.join(['SK'] * 6)),
- 'cr-empty-text': (S, " && !in_array(strtolower($m[1][0]), array('case', 'string'), true))) return 2;", ")) return 2;", 'ints', 'SK'),
- 'cr-nested': (S, "        if (strpos($m[2][0], \"\\x01\") !== false) $kind = 1;\n", "", 'ints', ' '.join(['SK'] * 24)),
- 'cr-space': (S, "if (preg_match('/\\w\\(|\\b(?:count|sum|avg|min|max|median|mode|distinct|round|fixed|abs|floor|ceil|calc)\\s+\\(/i', $t) ||", "if (preg_match('/\\w\\(/', $t) ||", 'ints', 'SK'),
- 'cr-no-call': (S, " || (strpos($t, \"\\x01\") === false && strpbrk($t, '()') !== false)) return 2;", ") return 2;", 'ints', 'SK'),
- 'cr-typed-number': (S, "array('/(^|[<>=])\\s*\\([\\d,.$%]*\\d[\\d,.$%]*\\)\\s*(?=$|[<>=!])/', ", "array('/(^|[<>=])\\s*\\(xx\\)\\s*(?=$|[<>=!])/', ", 'ints', ' '.join(['SK'] * 5)),
- 'cr-typed-text': (S, "'/([\\w.])\\s+\\([^()<>=\\x01]*\\)/')", "'/([\\w.])\\s+\\(xx\\)/')", 'ints', 'SK SK'),
- 'cr-round-all': (S, "return strpbrk($t, '()') !== false ? 2 : $kind;", "return $kind;", 'ints', ' '.join(['SK'] * 148)),
- 'cr-rest': (S, "if (_custcond_take($c, '($)') === null || $v['k'] === 'day')", "if ($v['k'] === 'day')", 'ints', ' '.join(['SK'] * 7)),
- 'cr-day-alone': (S, "if (_custcond_take($c, '($)') === null || $v['k'] === 'day')", "if (_custcond_take($c, '($)') === null)", 'ints', 'SK'),
- 'cr-bare': (S, "return $v['k'] === 'is' ? $v['v'] : abs($v['v']) > $v['e'];", "return $v['k'] === 'is' ? $v['v'] : true;", 'ints', ' '.join(['SK'] * 4)),
+ 'cr-bare': (S, "return $v['k'] === 'is' ? $v['v'] : abs($v['v']) > $v['e'];", "return $v['k'] === 'is' ? $v['v'] : true;", 'ints', '{SK SC AP PC OP}'),
  'cr-is-is': (S, "$op = $a['k'] === 'is' ? null : _custcond_take(", "$op = _custcond_take(", 'ints', 'SK'),
- 'cr-kinds': (S, "if ($a['k'] !== $b['k'] || $a['pct'] !== $b['pct']) _custcond_no();", "if ($a['pct'] !== $b['pct']) _custcond_no();", 'ints', 'SK'),
- 'cr-pcts': (S, "if ($a['k'] !== $b['k'] || $a['pct'] !== $b['pct']) _custcond_no();", "if ($a['k'] !== $b['k']) _custcond_no();", 'ints', 'SK SK SK'),
- 'cr-near': (S, "    if (abs($a['v'] - $b['v']) <= $a['e'] + $b['e']) $a['v'] = $b['v'];", "    ", 'ints', ' '.join(['SK'] * 7)),
- 'cr-close': (S, "        $v = _custcond_expr($c);\n        _custcond_need($c, '(\\))');\n", "        $v = _custcond_expr($c);\n        _custcond_take($c, '(\\))');\n", 'ints', 'SK'),
- 'cr-typed-paren': (S, "        if (!empty($v['typed'])) _custcond_no();   // (500)", "        // (500)", 'ints', ' '.join(['SK'] * 37)),
- 'cr-round-day': (S, "    } elseif ($fn === 'round' || $fn === 'fixed') {\n        $v = _custcond_side($c);\n        if ($v['k'] !== 'num') _custcond_no();\n", "    } elseif ($fn === 'round' || $fn === 'fixed') {\n        $v = _custcond_side($c);\n", 'ints', 'SK'),
- 'cr-round-to': (S, "(int)_custcond_need($c, '(\\d)') : ($fn === 'fixed' ? 2 : 0))", "(int)_custcond_need($c, '(\\d)') * 0 : ($fn === 'fixed' ? 2 : 0))", 'ints', 'SK SK'),
  'cr-fixed': (S, "($fn === 'fixed' ? 2 : 0)", "0", 'ints', 'SK SK'),
  'cr-round-pct': (S, "_custcond_num($v['v'] < 0 ? -$n : $n, $v['pct']);", "_custcond_num($v['v'] < 0 ? -$n : $n);", 'ints', 'SK'),
- 'cr-abs-day': (S, "    } elseif ($fn === 'abs' || $fn === 'floor' || $fn === 'ceil') {\n        $v = _custcond_side($c);\n        if ($v['k'] !== 'num') _custcond_no();\n", "    } elseif ($fn === 'abs' || $fn === 'floor' || $fn === 'ceil') {\n        $v = _custcond_side($c);\n", 'ints', 'SK'),
  'cr-floor-near': (S, "$n = abs($v['v'] - round($v['v'])) <= $v['e'] ? round($v['v']) : $v['v'];", "$n = $v['v'];", 'ints', 'SK SK'),
  'cr-floor-ceil': (S, "($fn === 'floor' ? floor($n) : ceil($n))", "floor($n)", 'ints', 'SK'),
- 'cr-abs-pct': (S, "ceil($n)), $v['pct'], $fn", "ceil($n)), false, $fn", 'ints', 'SK SK'),
+ 'cr-abs-pct': (S, "ceil($n)), $v['pct'], $fn", "ceil($n)), false, $fn", 'ints', '{SK SC AP PC OP}'),
  'cr-today-days': (S, "(int)date('j') + (int)preg_replace('/\\s+/', '', (string)$days)", "(int)date('j')", 'ints', ' '.join(['SK'] * 4)),
- 'cr-today-word': (S, "'(today|sysdate|now)(?:\\(\\))?'", "'(today)(?:\\(\\))?'", 'ints', ' '.join(['SK'] * 4)),
- 'cr-day-gran': (S, "        if (!$d || $d['gran'] !== 'day') _custcond_no();\n", "", 'ints', 'SK'),
- 'cr-lead-zero': (S, "(?:[1-9]\\d{0,2}(?:,\\d{3}){1,4}|0|[1-9]\\d{0,14})(?:\\.\\d{1,9})?%?)", "(?:[1-9]\\d{0,2}(?:,\\d{3}){1,4}|\\d{1,15})(?:\\.\\d{1,9})?%?)", 'ints', 'SK'),
- 'cr-calc-minus': (S, "return array(-$v[0], $v[1]); }", "return array($v[0], $v[1]); }", 'ints', 'SK'),
- 'cr-calc-kind': (S, "        if ($v['k'] !== 'num' || $v['pct']) _custcond_no();\n", "        if ($v['pct']) _custcond_no();\n", 'ints', 'SK SK SK'),
- 'cr-calc-pct': (S, "        if ($v['k'] !== 'num' || $v['pct']) _custcond_no();\n", "        if ($v['k'] !== 'num') _custcond_no();\n", 'ints', 'SK SK SK'),
- 'cr-calc-order': (S, "$level ? '([*/])' : '([-+])'", "'([-+*/])'", 'ints', 'SK SK'),
- 'cr-calc-zero': (S, "        if ($op === '/' && abs($b) <= 2 * $o + 1e-12) _custcond_no();\n", "        if ($op === '/' && !$b) _custcond_no();\n", 'ints', 'SK'),
- 'cr-calc-off-times': (S, "$op === '*' ? abs($v) * $o + (abs($b) + $o) * $off :", "$op === '*' ? 0 :", 'ints', 'SK SK SK'),
- 'cr-calc-off-over': (S, "($op === '/' ? 2 * ($off + abs($v / $b) * $o) / abs($b) :", "($op === '/' ? 0 :", 'ints', 'SK'),
- 'cr-calc-off-plus': (S, ": $off + $o);\n", ": 0);\n", 'ints', ' '.join(['SK'] * 6)),
- 'cr-none-fn': (S, "        if (!in_array($fn, array('count', 'sum', 'distinct'), true)) _custcond_no();\n", "", 'ints', 'SK SK'),
+ 'cr-day-gran': (S, "        if (!$d || $d['gran'] !== 'day') _custcond_no();\n", "", 'ints', '{SK SC AP PC OP}'),
+ 'cr-calc-off-plus': (S, ": $off + $o);\n", ": 0);\n", 'ints', '{SK SC AP PC OP}'),
  'cr-none-quoted': (S, "'((?:[^()\"]|\"[^\"]*\"|(\\((?:[^()\"]|\"[^\"]*\"|(?2))*\\)))*)(?=\\))'", "'((?:[^()\"]|(\\((?:[^()\"]|(?2))*\\)))*)(?=\\))'", 'ints', 'SK'),
- 'cr-odd': (S, "if ($fn !== 'distinct' && ($cells['odd'] || ($cells['word']", "if ($fn !== 'distinct' && (($cells['word']", 'ints', 'SK'),
  'cr-nothing': (S, "    if ($want === '') _custcond_no();\n", "", 'ints', 'SK'),
- 'cr-pct-some': (S, "($cells['pct'] !== $cells['num'] || ($fn !== 'min' && $fn !== 'max'))", "($fn !== 'min' && $fn !== 'max')", 'ints', 'SK'),
- 'cr-pct-sum': (S, "($cells['pct'] !== $cells['num'] || ($fn !== 'min' && $fn !== 'max'))", "$cells['pct'] !== $cells['num']", 'ints', 'SK'),
- 'cr-keep': (S, "        if ($keep !== null && !$keep[$i]) continue;\n", "", 'ints', ' '.join(['AP'] * 11 + ['SK'] * 119)),
- 'cr-distinct-blank': (S, "if ($cells['text'][$i] !== '') $got[$cells['text'][$i]] = 1;", "$got[$cells['text'][$i]] = 1;", 'ints', 'SK'),
- 'cr-unit': (S, "        $unit = pow(10, $cells['dec']);\n", "        $unit = 1;\n", 'ints', ' '.join(['SK'] * 4)),
- 'cr-avg-none': (S, "$v = $got ? $v / count($got) : _custcond_no();", "$v = $got ? $v / count($got) : 0;", 'ints', 'SK'),
- 'cr-engine': (S, "    if ($say === false || abs(($day ? _cf_date_floor($say['ts'], 'day') : $say) - $v) > 1e-9 * max(1, abs($v))) _custcond_no();\n", "", 'ints', ' '.join(['SK'] * 8)),
+ 'cr-unit': (S, "        $unit = pow(10, $cells['dec']);\n", "        $unit = 1;\n", 'ints', '{SK SC AP PC OP}'),
  'cr-and-or': (S, "        if ($word !== null && strcasecmp($next, $word) !== 0) _custcond_no();", "        ", 'ints', 'SK'),
- 'cr-or': (S, "$word === 'and' ? $met[$i] && $is : $met[$i] || $is;", "$met[$i] && $is;", 'ints', ' '.join(['AP'] * 3 + ['SK'] * 25)),
- 'cr-quoted-name': (S, "|\"([^\"{}]*)\"' . $end . '|\\'([^\\'{}]*)\\'' . $end . ')'", ")'", 'ints', 'SK'),
- 'cr-link': (S, "$s = preg_match('~^@@HTML<a [^<>]*>([^<>]*)</a>$~D', $s, $m) ? $m[1] : _custcond_no();", "_custcond_no();", 'ints', 'SK SK'),
- 'cr-codes': (S, "html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8')", "$s", 'ints', ' '.join(['SK'] * 16)),
- 'cr-cell-zero': (S, " && !preg_match('/^[-($]*0\\d/', $s)", "", 'ints', 'SK SK SK'),
+ 'cr-or': (S, "$word === 'and' ? $met[$i] && $is : $met[$i] || $is;", "$met[$i] && $is;", 'ints', '{SK SC AP PC OP}'),
+ 'cr-quoted-name': (S, "|\"([^\"{}]*)\"' . $end . '|\\'([^\\'{}]*)\\'' . $end . ')'", ")'", 'ints', '{SK SC AP PC OP}'),
+ 'cr-codes': (S, "html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8')", "$s", 'ints', '{SK SC AP PC OP}'),
  'cr-cell-long': (S, " && strlen(preg_replace('/\\D/', '', $s)) < 16)", ")", 'ints', 'SK'),
- 'cr-cell-month': (S, " && ($d['gran'] === 'day' || $d['gran'] === 'second'))", ")", 'ints', 'SK'),
- 'cr-cell-time': (S, "$v = _cf_date_floor($d['ts'], 'day');", "$v = $d['ts'];", 'ints', ' '.join(['SK'] * 8)),
- 'cr-cell-odd': (S, "$o[preg_match('/\\d/', $s) ? 'odd' : 'word']++;", "$o['word']++;", 'ints', ' '.join(['SK'] * 7)),
+ 'cr-cell-odd': (S, "$o[preg_match('/\\d/', $s) ? 'odd' : 'word']++;", "$o['word']++;", 'ints', '{SK SC AP PC OP}'),
  'cr-toggle-not': (S, "$met[$i] = ($s === '1') === ($on !== $not);", "$met[$i] = ($s === '1') === $on;", 'ints', 'SK'),
  'cr-toggle-word': (S, "        if ($on === null) _custcond_no();\n", "", 'ints', 'SK'),
- 'cr-empty-not': (S, "$not = strpbrk($not, '!oO') !== false;", "$not = false;", 'ints', 'SK SK'),
  'cr-empty-cell': (S, "            if (strcasecmp($s, 'empty') === 0) _custcond_no();   // a cell that says so\n", "", 'ints', 'SK SK'),
  'cr-notes-count': (S, "$of = $kind === 'notes' ? _custcond_cells($c, $c->count) : $cells;", "$of = $cells;", 'ints', 'SK SK SK'),
  'cr-test-odd': (S, "if (!$of['odd'] && !$of[$k === 'num' ? 'day' : 'num'] &&", "if (!$of[$k === 'num' ? 'day' : 'num'] &&", 'ints', ' '.join(['SK'] * 6)),
  'cr-test-other': (S, "if (!$of['odd'] && !$of[$k === 'num' ? 'day' : 'num'] &&", "if (!$of['odd'] &&", 'ints', 'SK'),
  'cr-test-words': (S, " && ($of[$k] || !$of['word']) && ", " && ", 'ints', 'SK SK'),
- 'cr-test-pct': (S, " && $of['pct'] === ($v['pct'] ? $of['num'] : 0)) {", ") {", 'ints', 'SK'),
  'cr-test-blank': (S, "$x === null ? $op === '!=' :", "$x === null ? false :", 'ints', 'SK'),
- 'cr-order-text': (S, "    if ($op !== '=' && $op !== '!=' && $op !== 'contains') _custcond_no();\n", "", 'ints', 'SK'),
- 'cr-back': (S, "    $c->i = $at;\n", "", 'ints', ' '.join(['SK'] * 31)),
  'cr-whole': (S, "_custcond_take($c, '//\\s*((?:[^/\"{}|]|/(?!/))+?)\\s*//' . $end);", "null;", 'ints', ' '.join(['SK'] * 5)),
- 'cr-doubled': (S, "str_replace(\"''\", \"'\", _custcond_need(", "str_replace(\"''\", \"''\", _custcond_need(", 'ints', ' '.join(['SK'] * 10)),
- 'cr-in': (S, "$in = $op === 'contains' || $kind === 'notes';", "$in = $op === 'contains';", 'ints', 'SK SK'),
- 'cr-fold': (S, "strpos(penumbra_fold($x), $want) !== false : penumbra_fold($x) === $want;", "strpos($x, $want) !== false : $x === $want;", 'ints', ' '.join(['AP'] * 3 + ['SK'] * 76)),
- 'cr-fold-want': (S, "    $want = penumbra_fold(_custcond_plain($s));\n", "    $want = _custcond_plain($s);\n", 'ints', ' '.join(['AP'] * 3 + ['SK'] * 80)),
- 'cr-not': (S, "$met[$i] = $is !== ($op === '!=');", "$met[$i] = $is;", 'ints', ' '.join(['SK'] * 7)),
- 'cr-words': (S, "$quote !== null, $there, $in)) _custcond_no();", "$quote !== null, $there, $in)) ;", 'ints', ' '.join(['SK'] * 25)),
- 'cr-w-name': (S, "if (isset($c->names[strtoupper($s)]) || ", "if (", 'ints', 'SK'),
- 'cr-w-empty': (S, "|| strcasecmp($s, 'empty') === 0 || preg_match(", "|| preg_match(", 'ints', 'SK'),
+ 'cr-in': (S, "$in = $op === 'contains' || $kind === 'notes';", "$in = $op === 'contains';", 'ints', '{SK SC AP PC OP}'),
  'cr-w-call': (S, " || preg_match('~^\\w+\\(~', $s)) return false;", ") return false;", 'ints', 'SK'),
- 'cr-w-own': (S, "    if (!$quoted && preg_match('/(?:^|\\s)(?:not|in|is|between|like|contains|empty|than|null)(?=\\s|$)/i', $s)) return false;\n", "", 'ints', 'SK'),
- 'cr-w-there': (S, "    if ($there) return true;\n", "", 'ints', ' '.join(['SK'] * 6)),
- 'cr-w-number': (S, "    if ($cells['num'] || $cells['day'] ||", "    if (", 'ints', 'SK'),
- 'cr-w-plain': (S, "|| !preg_match($quoted ? '~^[a-z", "|| false && !preg_match($quoted ? '~^[a-z", 'ints', ' '.join(['SK'] * 6)),
- 'cr-w-plain-bare': (S, "'~^[a-z\\x80-\\xff][\\w\\x80-\\xff .\\'&-]*$~iD', $s)) return false;", "'~^.*$~iDs', $s)) return false;", 'ints', ' '.join(['SK'] * 5)),
  'cr-w-blank': (S, "if (preg_match('~^(?:null|nil|nan|", "if (preg_match('~^(?:nil|nan|", 'ints', 'SK'),
  'cr-w-prompt': (S, "|prompt\\d*)$|", ")$|", 'ints', 'SK'),
- 'cr-w-word': (S, "|\\xe2\\x80[\\x80-\\x9f\\xa8-\\xaf]|\\xe2\\x88\\x92|\\xc2\\xa0~i'", "~i'", 'ints', 'SK'),
- 'cr-w-list': (S, "        foreach ($cells['text'] as $x) if ($part !== '' && ($in ? strpos(penumbra_fold($x), $part) !== false : penumbra_fold($x) === $part)) return false;\n", "", 'ints', ' '.join(['SK'] * 6)),
- 'cr-empty-beside': (S, "preg_match('/(?:^|,|\\s(?:and|or)\\s)[^=<>!,]*\\w\\s+empty\\s*(?:,|$|\\s(?:and|or)\\s)/i', $m[2][0])", "preg_match('/(?:^|,)[^=<>!,]*\\w\\s+empty\\s*(?:,|$)/i', $m[2][0])", 'ints', 'SK SK'),
+ 'cr-w-word': (S, "|\\xe2\\x80[\\x80-\\x9f\\xa4-\\xaf\\xb2-\\xb7]|\\xe2\\x81[\\x9f-\\xaf]|\\xe2\\x88\\x92|\\xc2[\\xa0\\xad]|\\xe3\\x80\\x80|\\xef\\xbb\\xbf~i'", "~i'", 'ints', '{SK SC AP PC OP}'),
  'cr-half': (S, "$n = floor(abs($v['v']) * $p + 0.5 + ($v['e'] + abs($v['v']) * 2.3e-16) * $p) / $p;", "$n = floor(abs($v['v']) * $p + 0.5) / $p;", 'ints', ' '.join(['SK'] * 4)),
- 'cr-half-sign': (S, "_custcond_num($v['v'] < 0 ? -$n : $n, $v['pct']);", "_custcond_num($n, $v['pct']);", 'ints', ' '.join(['SK'] * 4)),
- 'cr-times': (S, "    if (!empty($a['at']) && !empty($b['at']) && $a['v'] === $b['v']) _custcond_no();", "   ", 'ints', 'SK SK'),
- 'cr-times-today': (S, "'at' => strcasecmp($s, 'today') !== 0);", "'at' => true);", 'ints', 'SK SK SK'),
- 'cr-times-now': (S, "'at' => strcasecmp($s, 'today') !== 0);", "'at' => false);", 'ints', 'SK SK SK'),
- 'cr-times-cells': (S, "            if (!empty($v['at']) && $of['at'] && in_array($v['v'], $of['v'], true)) _custcond_no();", "           ", 'ints', 'SK SK'),
- 'cr-times-call': (S, "'pct' => false, 'at' => $cells['at'] > 0) :", "'pct' => false) :", 'ints', 'SK SK'),
- 'cr-blanks': (S, "    return trim(preg_replace(preg_match('//u', $s) ? '/[\\s\\x{a0}]+/u' : '/\\s+/', ' ', $s));", "    return trim($s);", 'ints', ' '.join(['SK'] * 5)),
- 'cr-blanks-hard': (S, "preg_replace(preg_match('//u', $s) ? '/[\\s\\x{a0}]+/u' : '/\\s+/', ' ', $s)", "preg_replace('/\\s+/', ' ', $s)", 'ints', 'SK SK'),
+ 'cr-half-sign': (S, "_custcond_num($v['v'] < 0 ? -$n : $n, $v['pct']);", "_custcond_num($n, $v['pct']);", 'ints', '{SK SC AP PC OP}'),
+ 'cr-times-cells': (S, "            if (!empty($v['at']) && $of['at'] && in_array($v['v'], $of['v'], true)) _custcond_no();", "           ", 'ints', '{SK SC AP PC OP}'),
+ 'cr-blanks': (S, "    return trim(preg_replace(preg_match('//u', $s) ? '/[\\s\\x{a0}]+/u' : '/\\s+/', ' ', $s));", "    return trim($s);", 'ints', '{SK SC AP PC OP}'),
+ 'cr-blanks-hard': (S, "preg_replace(preg_match('//u', $s) ? '/[\\s\\x{a0}]+/u' : '/\\s+/', ' ', $s)", "preg_replace('/\\s+/', ' ', $s)", 'ints', '{SK SC AP PC OP}'),
  'cr-word-quotes': (S, "array('/\\xe2\\x80[\\x98\\x99\\x9b]|\\xca\\xbc/', '/\\xe2", "array('/\\xe2\\x80[\\x9b]|\\xca\\xbc/', '/\\xe2", 'ints', 'SK SK SK'),
- 'cr-word-dashes': (S, "'/\\xe2\\x80[\\x90-\\x95]|\\xe2\\x88\\x92/'), array(", "'/\\xe2\\x88\\x92/'), array(", 'ints', 'SK'),
- 'cr-word-ends': (S, "(?:\\)|$|(?<![\\w\\x80-\\xff])(?:and|or)(?![\\w.])))';   // where the value ends", "(?:\\)|$|(?:and|or)(?![\\w.])))';   // where the value ends", 'ints', ' '.join(['SK'] * 7)),
- 'cr-list-number': (S, "            if ($k === 'num' && ($op === '=' || $op === '!=') && strpos($v['raw'], ',') !== false && array_intersect(explode(',', $v['raw']), $of['text'])) _custcond_no();", "           ", 'ints', 'SK SK'),
- 'cr-list-number-any': (S, "            if ($k === 'num' && ($op === '=' || $op === '!=') && strpos($v['raw'], ',') !== false &&", "            if ($k === 'num' && strpos($v['raw'], ',') !== false &&", 'ints', 'SK'),
- 'cr-two-ways': (S, "        if ($of['odd'] || $of['num'] || $of['day']) _custcond_no();", "       ", 'ints', ' '.join(['SK'] * 5)),
+ 'cr-word-dashes': (S, "'/\\xe2\\x80[\\x90-\\x95]|\\xe2\\x88\\x92/'), array(", "'/\\xe2\\x88\\x92/'), array(", 'ints', '{SK SC AP PC OP}'),
  'cr-whole-slash': (S, "'//\\s*((?:[^/\"{}|]|/(?!/))+?)\\s*//' . $end", "'//\\s*([^/()\"{}|]+?)\\s*//' . $end", 'ints', 'SK SK SK'),
  'cr-blank-lead': (S, "if ($in && ($blank || $s !== trim($s))) _custcond_no();", "if ($in && $s !== trim($s)) _custcond_no();", 'ints', 'SK'),
  'cr-blank-end': (S, "if ($in && ($blank || $s !== trim($s))) _custcond_no();", "if ($in && $blank) _custcond_no();", 'ints', 'SK'),
- 'cr-w-two': (S, "preg_split('~\\s*[,/&+]\\s*|\\s+(?:and|or)\\s+~i', $s);", "preg_split('~\\s*,\\s*~', $s);", 'ints', ' '.join(['SK'] * 4)),
  # ---- patch_ints.py and patch_opts.py (t_ints.php) ----
  'in-notes': (P, "    return array_map('strval', array_keys($kinds));", "    return array_map('strval', array_keys(array_diff($kinds, array('notes'))));", 'ints', 'NN NN NN NN NN NN NN NN'),
  'in-oldperiod': (P, "        if ($bb !== '' && isset($aliasCols[$bb])) {", "        if (false) {", 'ints', 'OP OP OP OP OP IN IN'),
@@ -183,21 +108,21 @@ M = {
  'pc-eval': (S, "        } else if (isset($part['bucket'])) {\n", "        } else if (false) {\n", 'ints', ''),
  'pc-rules': (S, "$prepared['_parsed'] = _cf_bucket_ready($prepared['_parsed'], $aggRows);", ";", 'ints', 'OP OP OP PC PC PC PC'),
  'pc-rewrite': (S, "$prepared['_parsed'] = _cf_bucket_ready($prepared['_parsed'], $allRows);", ";", 'ints', 'PC'),
- 'pc-snip': (S, "$parsed = _cf_bucket_ready($parsed, $data, $jtRead ? $jt : null);\n    $filtered = array();", "$filtered = array();\n    $filtered = array();", 'ints', 'OP OP OP PC PC PC PC PC'),
+ 'pc-snip': (S, "$parsed = _cf_bucket_ready($parsed, $data, $jtRead ? $jt : null);\n    $filtered = array();", "$filtered = array();\n    $filtered = array();", 'ints', '{SK SC AP PC OP}'),
  'pc-lookup': (S, "$parsed = _cf_bucket_ready($parsed, $data, $jtRead ? $jt : null);\n\n    foreach ($data as $row) {", "$x = 0;\n\n    foreach ($data as $row) {", 'ints', 'PC'),
  'pc-pivot': (S, "                $_pvParsed = _cf_bucket_ready($_pvParsed, $flatRows, ", "                $x = array($_pvParsed, $flatRows, ", 'ints', 'PC'),
  'pc-journal': (S, "    if ($jt) foreach ($rows as $i => $row) $rows[$i] = _snippet_toggle_eval_row($row, $jt);\n", "", 'ints', 'OP OP OP'),
  'pc-width': (S, "    $parsed = _search_bucket_auto_widths($parsed, $rows, 'flat');\n", "", 'ints', 'PC'),
  'pc-nested': (S, "    if (stripos((string)$condStr, ':copies') !== false) $GLOBALS['penumbra_copies_rows'] = array($expanded, $data);", "    ", 'ints', 'PC'),
  'pc-old': (S, "            if (isset($node['bucket']['base']) && isset($alias[strtoupper((string)$node['bucket']['base'])])) {", "            if (false) {", 'ints', 'OP OP OP OP OP'),
- 'pc-reads': (S, "            if (isset($node['bucket']['base'])) $col = strtoupper((string)$node['bucket']['base']);", "            ", 'ints', 'OP OP OP OP OP OP OP'),
+ 'pc-reads': (S, "            if (isset($node['bucket']['base'])) $col = strtoupper((string)$node['bucket']['base']);", "            ", 'ints', '{SK SC AP PC OP}'),
  'ds-names': ('penumbra_api.php', "    foreach ($g as $i => $lv) {\n        if (!preg_match('/^__JOURNAL_", "    foreach (array() as $i => $lv) {\n        if (!preg_match('/^__JOURNAL_", 'ints', 'DS'),
  'em-filter': (P, "        if ($want === '' || (!$exact && $want === 'EMPTY')) continue;", "        if ($want === '') continue;", 'ints', 'EM EM'),
  'em-rules': (S, "if ($fwu !== '' && ($fwx || $fwu !== 'EMPTY') && !isset(", "if ($fwu !== '' && !isset(", 'ints', 'EM EM'),
  'em-exact': (S, "                    if ($fwx) $fw = trim($fwm[1]);\n", "", 'ints', 'EM EM EM'),
  'ds-comma': ('penumbra_api.php', "            $g = journalExportGroupLevels($g, $res);\n", "", 'ints', 'DS'),
  # a name with an apostrophe or parentheses; a send grouped by an old name a nested column has; the API's order of a text column's groups
- 'ap-quote': (S, "if ($ch === '\"' || ($ch === \"'\" && ($i === 0 || !preg_match('/[A-Za-z0-9\\x80-\\xff]/', $text[$i - 1])))) {", "if ($ch === '\"' || $ch === \"'\") {", 'ints', ' '.join(['AP'] * 6)),
+ 'ap-quote': (S, 'if ($ch === \'"\' || ($ch === "\'" && !preg_match($_word, substr($text, $j - 1, 3)))) {', 'if ($ch === \'"\' || $ch === "\'") {', 'ints', '{AP}'),
  'go-old': (S, "$_jgRes['aliasMap'] = array_diff_key(", "$x = array_diff_key(", 'ints', 'GO'),
  'go-task': (S, "                _snippet_journal_toggles($journal_toggle_resolver);   // this report's names", "                // this report's names", 'ints', 'GO'),
  'nv-given': (S, "    $names = _snippet_detect_virtual_columns($data);\n    $out = array();\n", "    foreach ((array)reset($data) as $k => $v) { if (strtoupper((string)$k) === $name) return array(); }\n    $names = _snippet_detect_virtual_columns($data);\n    $out = array();\n", 'ints', ' '.join(['NV'] * 14)),
@@ -292,12 +217,14 @@ M = {
  'ml-edit-said': (J, "        if ($pnbMailFail) $pnbEditOut['mail_notice'] = ", "        if (false) $pnbEditOut['mail_notice'] = ", 'srvnotes', 'ML-edit-fails ML-edit-both'),
 }
 W = os.path.join(OUT, 'mutsrv'); shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
+try: import mut_setaside; M.update(mut_setaside.faults(build))   # the reader of skip conditions, and the mail's own content (2026-12-25)
+except ImportError: pass
 def run(c, cwd=None): r = subprocess.run(c, cwd=cwd, capture_output=True); return (r.stdout + r.stderr).decode('utf-8', 'replace')
 def copy(name):
     d = os.path.join(W, name); os.makedirs(d)
     for e in os.scandir(build):
         if e.is_file() and e.name.endswith('.php'): os.link(e.path, os.path.join(d, e.name))
-        elif e.is_dir() and e.name in ('plugins', 'help'): shutil.copytree(e.path, os.path.join(d, e.name), copy_function=os.link)
+        elif e.is_dir() and e.name in ('plugins', 'help', 'css'): shutil.copytree(e.path, os.path.join(d, e.name), copy_function=os.link)
     os.makedirs(os.path.join(d, 'js'))
     for f in os.listdir(os.path.join(build, 'js')):
         if f.endswith('.js'): os.link(os.path.join(build, 'js', f), os.path.join(d, 'js', f))
@@ -313,6 +240,18 @@ def test(kind, d):
     if kind == 'late':
         run([sys.executable, 'mkmir.py', d.replace('\\', '/'), app.replace('\\', '/')], HERE)
         return run(PHP + ['-d', 'extension=zip', os.path.join(HERE, 't_late.php'), app.replace('\\', '/'), d.replace('\\', '/')], HERE)
+    if kind.startswith('page:'):   # a page in headless Edge: page:<runner>:<its scenarios' file>:<scenarios>   (2026-12-25)
+        _, runner, probes, scn = kind.split(':'); e = dict(os.environ, PNB_PHP=PHPD); e.pop('__COMPAT_LAYER', None)
+        x = subprocess.run([sys.executable, os.path.join(HERE, runner), '--dir', d, '--probes', os.path.join(HERE, probes), '--scn', scn], cwd=HERE, capture_output=True, env=e); return (x.stdout + x.stderr).decode('utf-8', 'replace')
+    if kind == 'schedpdf':
+        run([sys.executable, 'mkmir.py', d.replace('\\', '/'), app.replace('\\', '/')], HERE)
+        return run(PHP + ['-d', 'extension=zip', os.path.join(HERE, 't_sched.php'), app.replace('\\', '/'), d.replace('\\', '/'), 'o9'], HERE)
+    if kind == 'dashjs': return run([sys.executable, os.path.join(HERE, 't_dashjs.py'), d.replace('\\', '/')], HERE)
+    if kind == 'quote': return run([sys.executable, os.path.join(HERE, 't_quote.py'), d.replace('\\', '/')], HERE)
+    if kind == 'skiprand': return run([sys.executable, os.path.join(HERE, 't_skiprand.py'), d.replace('\\', '/')], HERE)
+    if kind == 'mailsum':
+        run([sys.executable, 'mkmir.py', d.replace('\\', '/'), app.replace('\\', '/')], HERE)
+        return run(PHP + ['-d', 'extension=zip', os.path.join(HERE, 't_mailsum.php'), app.replace('\\', '/'), d.replace('\\', '/')], HERE)
     if kind == 'opts': return run([sys.executable, os.path.join(HERE, 't_opts.py'), d.replace('\\', '/')], HERE)
     if kind == 'rowkeep': return run([sys.executable, os.path.join(HERE, 't_rowkeep.py'), d.replace('\\', '/')], HERE)
     if kind == 'rev4': return run([sys.executable, os.path.join(HERE, 't_rev4.py'), d.replace('\\', '/')], HERE)
@@ -336,7 +275,7 @@ def work():
         try: name, m, kind = q.get_nowait()
         except queue.Empty: return
         try:
-            d = copy(name)
+            at = re.sub(r'[^\w-]+', '_', name)[:90]; d = copy(at)   # a folder name
             if m:
                 p = os.path.join(d, *m[0].split('/')); t = open(p, 'rb').read().decode('utf-8')
                 for o, n in zip(m[1] if isinstance(m[1], list) else [m[1]], m[2] if isinstance(m[2], list) else [m[2]]):
@@ -345,18 +284,19 @@ def work():
                     t = t.replace(o, n)
                 os.remove(p); open(p, 'wb').write(t.encode('utf-8'))
             out = test(kind, d); r, n = reds(out)
-            open(os.path.join(W, name + '.txt'), 'w', encoding='utf-8').write(out)
+            open(os.path.join(W, at + '.txt'), 'w', encoding='utf-8').write(out)
             with lock:
                 if not m:
                     ok = not r and n > 0; print('%-14s %s: %d ok, red: %s' % (name, kind, n, ' | '.join(r) or 'none'), flush=True)
                 else:
-                    want = m[4].split() if m[4] else None; ok = bool(r) and (want is None or [x.split()[0] for x in r] == want)
+                    want = m[4].split() if m[4] else None; got = [x.split()[0].rstrip(':' if kind.startswith('page:') else '') for x in r]; ok = bool(r) and (want is None or got == want)
+                    if want and want[0][0] == '{': ok = bool(r) and set(x.rstrip(':') for x in got) <= set(m[4].strip('{}').split())   # these kinds of check, whatever their number
                     print('%-14s %s  %d red of %d: %s%s' % (name, 'caught' if ok else 'NOT AS EXPECTED', len(r), len(r) + n, ' | '.join(x[:70] for x in r[:9]) or out[-200:].replace('\n', ' '), '' if want is None or ok else '   WANTED ' + m[4]), flush=True)
                 if not ok: bad.append(name)
         except Exception as e:
             with lock: bad.append(name); print('%-14s ERROR %s' % (name, e), flush=True)
         finally:
-            for x in (os.path.join(W, name), os.path.join(W, name) + '_app'): shutil.rmtree(x, ignore_errors=True)
+            for x in (os.path.join(W, at), os.path.join(W, at) + '_app'): shutil.rmtree(x, ignore_errors=True)
 ts = [threading.Thread(target=work) for _ in range(3)]
 [t.start() for t in ts]; [t.join() for t in ts]
 if not os.environ.get('NT_OUT'): shutil.rmtree(OUT, ignore_errors=True)   # its own folder

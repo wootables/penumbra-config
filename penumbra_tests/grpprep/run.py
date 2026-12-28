@@ -46,7 +46,7 @@ CHK = {'pdf': ['stateKept'], 'pdfopen': ['stateKept'], 'pdflist': ['headsEqual',
        'nlist': ['stackedLeafCols', 'headsEqual', 'keepOpen']}
 NEW_OWN = "const $groupContent = $groupWrapper.children('.group-content');"
 NEW_COLLAPSED = "const wasHidden = $groupContent.css('display') === 'none';"
-NEW_HEADINGS = "$thisTable.children('thead').children('tr').children('th').filter(function () { return this.style.display !== 'none'; }).each(function () {"
+NEW_HEADINGS = "$thisTable.children('thead').children('tr').children('th').filter(function () { return this.style.display !== 'none' && !(window._pnbNaHid && window._pnbNaHid(this)); }).each(function () {"   # (2026-12-26, faultfix2) naCols: a column that a group has no value for is out too
 TH = "$thisTable.children('thead').children('tr').children('th')."
 NEW_COUNT = "? _grcTop.not('.search-hidden').length"
 
@@ -66,7 +66,7 @@ MUTANTS = {
                        ['L-pdflist-headsEqual', 'L-nlist-headsEqual', 'L-npdf-leafCols', 'L-nlist-stackedLeafCols'], ['pdflist', 'nlist', 'npdf']),
     # every heading taken, hidden columns too: the PDF changes everywhere
     'headingsall': ([(NEW_HEADINGS, TH + "filter(function () { return true; }).each(function () {")],
-                    ['D-pdf', 'D-pdfopen', 'D-npdf'], ['pdf', 'pdfopen', 'npdf']),
+                    ['D-pdf', 'D-pdfopen', 'D-npdf', 'L-npdf-leafCols'], ['pdf', 'pdfopen', 'npdf']),
     # the count asks :visible again: bands hidden the List way drop out of "X"
     'countrevert': ([(NEW_COUNT, "? _grcTop.filter(':visible').length")],
                     ['L-countlist-countEqual'], ['countlist']),

@@ -178,7 +178,8 @@ ok('S-sameCell', strpos($run, "\$cellValue = isset(\$rwMap[\$colUpper]) ? \$rwMa
     && strpos($run, "'html' => penumbra_notes_cell_html(formatCellContent(\$cellValue), \$colName)") !== false);
 ok('S-budget', strpos($run, "penumbra_cards_email_html(\$data, \$viewMode === 'grouped', \$_cardsCfg, \$themeName, \$_cardsCell, \$_truncLimit ? max(1, \$_truncLimit - strlen(\$html)) : 0") !== false   // (cleft) up to the budget
     && strpos($run, '" cards &mdash; "') !== false);
-ok('S-aggWired', strpos($run, "return compute_group_agg_summary(\$rows, \$groupAgg['column'], \$groupAgg['type'], isset(\$groupAgg['groupByCol']) ? \$groupAgg['groupByCol'] : null, _cf_group_agg_key(\$path, \$data));") !== false
+ok('S-aggWired', strpos(str_replace('_cf_group_agg_rows($rows, $groupAgg, $path)', '$rows', $run),   // (2026-12-25, setaside) a hidden column's rows come from there
+    "return compute_group_agg_summary(\$rows, \$groupAgg['column'], \$groupAgg['type'], isset(\$groupAgg['groupByCol']) ? \$groupAgg['groupByCol'] : null, _cf_group_agg_key(\$path, \$data));") !== false
     && strpos($run, "strlen(\$html)) : 0, \$_cardsAgg);") !== false);   // (cleft) the summary to the card email's headings
 ok('S-tableKept', substr_count($run, "    } else if (empty(\$data)) {\r\n        \$html .= \"<p>No results found.</p>\";") === 1);
 foreach (array('inc' => $INC, 'runner' => $RUN) as $k => $p) { $l = shell_exec(escapeshellarg(PHP_BINARY) . ' -n -l ' . escapeshellarg($p) . ' 2>&1'); ok('P-lint-' . $k, strpos((string)$l, 'No syntax errors') !== false, trim((string)$l)); }

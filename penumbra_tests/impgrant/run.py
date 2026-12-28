@@ -51,7 +51,7 @@ MUTANTS = {
     'm-sideremove': ([('main', "            if (!_impNotMine) html += '<div class=\"action-icon\" title=\"Remove imported data\"", "            html += '<div class=\"action-icon\" title=\"Remove imported data\"")], ['L-gside-noRemoveShared'], ['gside']),
     'm-menudup': ([('main', "${(_impCanCreate && !_impNotMine) ?", "${(!_impNotMine) ?")], ['L-gside-menuMineNoDup'], ['gside']),
     'm-menurename': ([('main', "${_impNotMine ? '' : '<div class=\"submenu-item\" data-action=\"import-rename\">Rename</div>'}", "<div class=\"submenu-item\" data-action=\"import-rename\">Rename</div>")], ['L-gside-menuSharedBare'], ['gside']),
-    'm-replaceid': ([('main', "replace_id: (_impPrev && _impPrev.mine === false && _impPrev.id) ? _impPrev.id : undefined", "replace_id: undefined")], ['L-greplace-replaceIdSent'], ['greplace']),
+    'm-replaceid': ([('main', 'replace_id: (_impPrev && _impPrev.mine !== true && _impPrev.id) ? _impPrev.id : undefined', 'replace_id: undefined')], ['L-greplace-replaceIdSent', 'L-greplace-mineKept'], ['greplace']),   # (2026-12-26, faultfix2) any import that is not the user's own
     'm-minekept': ([('main', "mine: _impPrev ? _impPrev.mine : true,", "mine: true,")], ['L-greplace-mineKept'], ['greplace']),
     'm-listgate': ([('main', "        if (penumbra_vars.isGlobalAdmin || penumbra_vars.importGrant) {\r\n", "        if (penumbra_vars.isAdmin) {\r\n")], ['L-gload0-noListCall'], ['gload', 'gload0']),
     'm-mineflag': ([('main', "                            mine: (imp.MINE === undefined || imp.MINE === null) ? undefined : !!Number(imp.MINE),\r\n", "")], ['L-gload-mineFlag'], ['gload']),

@@ -983,7 +983,7 @@
         if (!n) return no(404, { message: 'Note not found.' });
         if (J.shared && b.base_text !== n.NOTE_TEXT) return no(409, { conflict: true, message: 'Someone changed this row\'s note since you opened it.', current: JSON.parse(JSON.stringify(n)) });
         n.NOTE_TEXT = b.note_text; n.CREATED_BY = 'kim'; n.AUTHOR_NAME = 'Kim Lo';
-        return ok({ message: 'Note updated.', mention_results: [], mail_notice: V.notice || undefined });
+        return ok({ message: 'Note updated.', mention_results: V.told || [], mail_notice: V.notice || undefined });
       }
       if (!n) return no(404, { message: 'Note not found.' });
       if (a === 'delete') {
@@ -1293,6 +1293,78 @@
     s = [fsSay(), (box().querySelector(':scope > .journal-rownote-status') || document.body).getAttribute('data-kind'), !!ta()];
     rec('FS-sh-notice', s.join('|') === V.notice + '|warn|false', JSON.stringify(s));
     await fsClose();
+  };
+  // ---- (2026-12-27, ftidy) what was said of a file goes with it; what was said of anything else stays ----
+  S.ftsaid = async function () {
+    var V = fsServer(), k = fsKey(3), s = [], line = function () { var x = card().querySelector('.journal-rownote-status'); return (x.getAttribute('data-kind') || '-') + ' ' + x.textContent; };
+    function no(st, b) { V.rule = function (a) { return a === 'add' ? { status: st, body: b } : null; }; }
+    function next() { pick(fsFile(), [mkFile('next.pdf')]); }
+    function out() { clickEl(card().querySelector('.journal-attach-clear')); }
+    async function one(then, before) { pick(fsFile(), [mkFile('a.pdf')]); await sleep(40); if (before) before(); fsPost(); await sleep(300); var was = line(); then(); await sleep(40); s.push(was + ' > ' + line()); }
+    await fsReload(); await openCard(k); setVal(fsIn(), 'with it');
+    no(400, { message: 'It is no PDF.' }); await one(next);
+    no(409, { code: 'upload', message: 'Send it again.' }); await one(out);
+    no(400, { code: 'doc_type', field: 'expires_on', message: 'No such day.' }); await one(next);
+    var n0 = V.log.length; await one(next, function () { var dt = new DataTransfer(); dt.items.add(new File([], 'nothing.pdf', { type: 'application/pdf' })); fsFile().files = dt.files; });
+    V.types = [{ name: 'Certificate', group: '', months: 12 }]; await fsClose(); await fsReload(); await openCard(k);
+    await one(next, function () { card().querySelector('.journal-doc-date').value = '2026-10-01'; card().querySelector('.journal-doc-exp').value = '2026-09-01'; });
+    var ab = Blob.prototype.arrayBuffer; V.rule = null; await one(next, function () { Blob.prototype.arrayBuffer = function () { return Promise.reject(new DOMException('gone', 'NotReadableError')); }; }); Blob.prototype.arrayBuffer = ab;   // saved again or deleted on the computer since: the browser cannot read it, and nothing is sent
+    rec('FT-said-changed-since', /^error The file was changed, moved or deleted on this computer since it was picked: pick it again\. > - $/.test(s[5]) && V.log.length === n0, JSON.stringify([s[5], V.log.length - n0]));
+    var g = V.gate(); V.rule = fsHold(g); fsPost(); await until(function () { return !!card().querySelector('.pnb-upbar-cancel'); }, 4000); clickEl(card().querySelector('.pnb-upbar-cancel')); await sleep(200); var can = line(); next(); await sleep(40); can += ' > ' + line(); g.open(); n0++;   // stopped as it was sent
+    rec('FT-said-cancelled-goes', /^warn Sending the file was cancelled: nothing was posted\..* > - $/.test(can), can);
+    rec('FT-said-goes', s.length === 6 && s.every(function (x) { return /^error .+ > - $/.test(x); }) && V.log.length === n0 && fsPill() === 'next.pdf' && fsText() === 'with it', JSON.stringify([s, V.log.length - n0, fsPill(), fsText()]));
+    s = []; no(400, { code: 'cap', message: 'This report is full.' }); await one(next); no(500, { message: 'Failed to save note.' }); await one(out);
+    rec('FT-said-of-the-note-stays', s.length === 2 && s.every(function (x) { x = x.split(' > '); return /^error ./.test(x[0]) && x[0] === x[1]; }), JSON.stringify(s));
+    s = []; no(400, { message: 'It is no PDF.' }); await one(function () { card().querySelector('.journal-rownote-status').textContent = 'Something newer.'; next(); });
+    rec('FT-said-since-stays', s[0] === 'error It is no PDF. > error Something newer.', JSON.stringify(s));
+    s = []; await one(function () { }); V.rule = null; fsPost(); await sleep(400); s.push(line()); next(); await sleep(40); s.push(line());
+    rec('FT-said-saved-stays', s[1] === s[2] && !/PDF/.test(s[1]), JSON.stringify(s));
+    out(); setVal(fsIn(), ''); await fsClose();
+  };
+  S.ftsaidsh = async function () {   // ...a Shared note's box: several files, each named in the line
+    var line = function () { var x = box().querySelector('.pnb-sharednote-status'); return x ? x.textContent : ''; }, un = async function (i) { clickEl(box().querySelector('.pnb-sharednote-unpick[data-i="' + i + '"]')); await sleep(50); }, s = [];
+    await openCard(K3); clickEl(box().querySelector('.pnb-sharednote-editbtn')); await sleep(120);
+    pick(box().querySelector('.pnb-sharednote-files'), [mkFile('budget.pdf'), mkFile('virus.exe', 'application/octet-stream')]); await sleep(80); s.push(line()); await un(0); s.push(line());
+    rec('FT-sh-of-another-stays', /virus\.exe/.test(s[0]) && s[1] === s[0] && !staged().length, JSON.stringify(s));
+    var V = fsServer(), k = fsKey(3); V.put(k, 'the note'); await fsClose(); await fsReload(); await fsEdit(k); setVal(ta(), 'the note, more');
+    V.rule = function (a, b) { return a === 'add' && b.attachment && b.attachment.name !== 'good.pdf' ? { status: 400, body: { message: 'It is no PDF.' } } : null; };
+    pick(box().querySelector('.pnb-sharednote-files'), [mkFile('good.pdf'), mkFile('b1.pdf'), mkFile('b2.pdf')]); await sleep(60); fsSave(); await fsIdle(); await sleep(60);
+    s = [JSON.stringify(staged()), line()]; await un(0); s.push(line()); await un(0); s.push(line());
+    rec('FT-sh-goes-with-the-last', s[0] === '["b1.pdf","b2.pdf"]' && /"b1\.pdf"/.test(s[1]) && /"b2\.pdf"/.test(s[1]) && s[2] === s[1] && s[3] === 'Your text is saved.', JSON.stringify(s));
+    await fsClose();
+  };
+  S.ftsaidask = async function () {   // ...the question about somebody else's change is no word about a file: it stays until it is answered
+    var V = fsServer(), k = fsKey(3), s = [], st = function () { var x = box().querySelector('.pnb-sharednote-status'); return x ? (x.getAttribute('data-kind') || '-') + ' ' + x.textContent : ''; };
+    var add = async function (l) { pick(box().querySelector('.pnb-sharednote-files'), l); await sleep(60); s.push(st()); }, un = async function (i) { clickEl(box().querySelector('.pnb-sharednote-unpick[data-i="' + i + '"]')); await sleep(50); s.push(st()); };
+    var n = V.put(k, 'theirs, then'); await fsReload(); await fsEdit(k); setVal(ta(), 'mine'); n.NOTE_TEXT = 'theirs, now'; n.CREATED_BY = 'pat'; n.AUTHOR_NAME = 'Pat Doe'; fsSave(); await fsIdle(); await sleep(80); s.push(st());
+    await add([mkFile('one.pdf')]); await add([mkFile('tool.exe', 'application/octet-stream')]); await add([mkFile('two.pdf')]); await un(0); await un(0);
+    rec('FT-sh-ask-stays', /^warn Changed by Pat Doe .*Save again to replace it with yours, or Cancel to keep theirs\.$/.test(s[0]) && s[1] === s[0] && /^error .*tool\.exe/.test(s[2]) && s[2].slice(-(s[0].length - 5)) === s[0].slice(5) && s[3] === s[0] && s[4] === s[0] && s[5] === s[0] && V.on(k) === '["theirs, now|"]', JSON.stringify(s));
+    fsSave(); await fsIdle(); await sleep(80); rec('FT-sh-ask-answered', V.on(k) === '["mine|"]' && !ta(), V.on(k)); await fsClose();
+    // ...said on behind why the text cannot be saved as it is; and with the card closed and opened again while it stands, the next Save is asked again
+    s = []; n = V.put(k = fsKey(7), 'theirs, then'); await fsReload(); await fsEdit(k); setVal(ta(), 'mine'); n.NOTE_TEXT = 'theirs, now'; n.CREATED_BY = 'pat'; n.AUTHOR_NAME = 'Pat Doe'; fsSave(); await fsIdle(); await sleep(80); s.push(st());
+    var n1 = V.log.length; setVal(ta(), new Array(8101).join('x')); fsSave(); await sleep(60); s.push(st()); setVal(ta(), 'mine, longer');
+    rec('FT-sh-ask-behind-the-rest', V.log.length === n1 && /^error The note is too long: 8,100 characters/.test(s[1]) && s[1].slice(-(s[0].length - 5)) === s[0].slice(5), JSON.stringify(s));
+    await fsClose(); await openCard(k); await sleep(120); var back = [boxText(), st()]; fsSave(); await fsIdle(); await sleep(80); back.push(st(), V.on(k)); fsSave(); await fsIdle(); await sleep(80); back.push(V.on(k));
+    rec('FT-sh-ask-again-after-a-close', back[0] === 'mine, longer' && back[1] === '- ' && /^warn Changed by Pat Doe .*Save again to replace it with yours/.test(back[2]) && back[3] === '["theirs, now|"]' && back[4] === '["mine, longer|"]', JSON.stringify(back)); await fsClose();
+    // a file that changed on the computer since it was picked, and picked again: what was said goes with the one it was about, though the other has its name
+    k = fsKey(4); V.put(k, 'the note'); await fsReload(); await fsEdit(k); s = []; var ab = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = function () { return Promise.reject(new DOMException('gone', 'NotReadableError')); };
+    pick(box().querySelector('.pnb-sharednote-files'), [mkFile('scan.pdf')]); await sleep(60); fsSave(); await fsIdle(); await sleep(60); Blob.prototype.arrayBuffer = ab; s.push(st()); await add([mkFile('scan.pdf')]); var two = JSON.stringify(staged()); await un(0);
+    rec('FT-sh-picked-again', /scan\.pdf.*pick it again/.test(s[0]) && s[1] === s[0] && two === '["scan.pdf","scan.pdf"]' && s[2] === '- ' && JSON.stringify(staged()) === '["scan.pdf"]', JSON.stringify([s, two, staged()])); await fsClose();
+    // what is said of the text stays by a pick and by an x
+    k = fsKey(5); V.put(k, 'the note'); await fsReload(); await fsEdit(k); setVal(ta(), 'longer'); s = []; V.rule = function (a) { return a === 'edit' ? { status: 400, body: { message: 'The note is too long.' } } : null; };
+    await add([mkFile('tool.exe', 'application/octet-stream')]); await add([mkFile('one.pdf')]); fsSave(); await fsIdle(); await sleep(60); s = [st()]; await add([mkFile('two.pdf')]); await un(0); await un(0);
+    rec('FT-sh-of-the-text-stays', /^error .*The note is too long\./.test(s[0]) && s[1] === s[0] && s[2] === s[0] && s[3] === s[0], JSON.stringify(s)); V.rule = null; await fsClose();
+    // typed on, and a file refused, while a save was on its way: the next pick takes the words about that file, not that there is more to save
+    k = fsKey(6); V.put(k, 'the note'); await fsReload(); await fsEdit(k); setVal(ta(), 'first'); var g = V.gate(); V.rule = fsHold(g); fsSave(); await sleep(80); setVal(ta(), 'first, and more'); pick(box().querySelector('.pnb-sharednote-files'), [mkFile('tool.exe', 'application/octet-stream')]); await sleep(60);
+    V.rule = null; g.open(); await fsIdle(); await sleep(60); s = [st()]; await add([mkFile('one.pdf')]); rec('FT-sh-more-to-save-stays', /^warn The note is saved\. What you added since is not: Save again\. "tool\.exe" /.test(s[0]) && s[1] === 'warn The note is saved. What you added since is not: Save again.', JSON.stringify(s)); await fsClose();
+    // ...nor who of the people mentioned was not told
+    k = fsKey(8); V.put(k, 'the note'); await fsReload(); await fsEdit(k); setVal(ta(), 'hello @zed'); g = V.gate(); V.rule = fsHold(g); V.told = [{ user: 'zed', name: 'Zed', authorized: false, emailed: false }]; fsSave(); await sleep(80); setVal(ta(), 'hello @zed, and more'); pick(box().querySelector('.pnb-sharednote-files'), [mkFile('tool.exe', 'application/octet-stream')]); await sleep(60);
+    V.rule = null; g.open(); await fsIdle(); await sleep(60); V.told = null; s = [st()]; await add([mkFile('one.pdf')]); rec('FT-sh-mentions-stay', / "tool\.exe" .*1 of the mentioned people is not on the access list/.test(s[0]) && /^warn The note is saved\. What you added since is not: Save again\. 1 of the mentioned people is not on the access list, so was not emailed and cannot open the report\.$/.test(s[1]), JSON.stringify(s)); await fsClose();
+    // the last save's word, under the note, goes as the next edit begins: a file it was refused for is not in that one
+    k = fsKey(9); V.put(k, 'the note'); await fsReload(); await fsEdit(k); setVal(ta(), 'the note, more'); g = V.gate(); V.rule = fsHold(g); fsSave(); await sleep(80); pick(box().querySelector('.pnb-sharednote-files'), [mkFile('tool.exe', 'application/octet-stream')]); await sleep(60); V.rule = null; g.open(); await fsIdle(); await sleep(80);
+    var under = function () { var x = Array.prototype.filter.call(box().children, function (c) { return c.classList.contains('journal-rownote-status'); }); return x.map(function (c) { return c.getAttribute('data-kind') + ' ' + c.textContent; }).join('|'); };
+    s = [under(), !!ta()]; clickEl(box().querySelector('.pnb-sharednote-editbtn')); await sleep(120); s.push(under(), !!ta(), st());
+    rec('FT-sh-the-last-word-goes', /^error .*tool\.exe/.test(s[0]) && s[1] === false && s[2] === '' && s[3] === true && s[4] === '- ', JSON.stringify(s)); await fsClose();
   };
   // ---- the x, for a reader who is no editor (ed=0) ----
   S.fsx = async function () {

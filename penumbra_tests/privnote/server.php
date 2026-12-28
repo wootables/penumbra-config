@@ -47,7 +47,7 @@ $MUTANTS = array(
     'rowone'        => array('manage_journal.php', "journalNotesKeep((int)\$report['ID'], journalVisibleNotes(\$rows, \$currentUserKey))", "journalNotesKeep((int)\$report['ID'], \$rows)", null),   // (2026-12-20, delwords) row_notes_one adds the keep-until dates
     'version'       => array('manage_journal.php', "    if (\$uid !== null && journalHasPrivateColumn()) {\n", "    if (false) {\n", null),   // (2026-12-23, fsweep) shorter: it reads the notes' files too
     'version-flag'  => array('manage_journal.php', "            if (journalNoteIsPrivate(\$r)) \$pv += \$id;\n", "", null),
-    'attach'        => array('manage_journal.php', "            if (!\$pm || (journalNoteIsPrivate(\$pm[0]) && !journalNoteVisibleTo(\$pm[0], (int)\$report['ID'], \$currentUserKey))) {", "            if (false) {", null),
+    'attach'        => array('manage_journal.php', "            if (!\$pm || !journalNoteVisibleTo(\$pm[0], (int)\$report['ID'], \$currentUserKey)) {", "            if (!\$pm) {", null),   // (2026-12-25, faultfix) attsweep #6: one call, the thread's privacy
     'addhidden'     => array('manage_journal.php', "                        if (!journalVisibleNotes(\$thread, \$currentUserKey)) {", "                        if (false) {", null),
     'inherit'       => array('manage_journal.php', "                        \$thread_private = true;\n", "", null),
     'addshared'     => array('manage_journal.php', "            if (\$scope === 'row' && !empty(journalReportStateFlags(\$report)['shared'])) {\n                http_response_code(400);\n                echo json_encode(array('status' => 'error', 'message' => 'This row\\'s note is shared, so it cannot be private.'));",
@@ -58,13 +58,13 @@ $MUTANTS = array(
     'setauthor'     => array('manage_journal.php', "strcasecmp((string)\$rootRow['CREATED_BY'], (string)\$currentUserKey) !== 0", "false", null),
     'sethidden'     => array('manage_journal.php', "        if (!\$seen) {\n", "        if (false) {\n", null),
     'setshared'     => array('manage_journal.php', "        if ((string)\$rootRow['SCOPE'] === 'row' && !empty(journalReportStateFlags(\$report)['shared'])) {", "        if (false) {", null),
-    'edithidden'    => array('manage_journal.php', "        // A private note (2026-11-13, privnote): to anyone outside its thread, a missing one.\n        \$note_private = journalNoteIsPrivate(\$note);\n        if (\$note_private && !journalNoteVisibleTo(",
-                             "        // A private note (2026-11-13, privnote): to anyone outside its thread, a missing one.\n        \$note_private = journalNoteIsPrivate(\$note);\n        if (false && !journalNoteVisibleTo(", null),
-    'editshared'    => array('manage_journal.php', "\n               && !\$note_private;   // (privnote) a private note is never anyone's to edit", ";", null),
+    'edithidden'    => array('manage_journal.php', "to anyone outside its thread, a missing one.\n        if (!journalNoteVisibleTo(", "to anyone outside its thread, a missing one.\n        if (false && !journalNoteVisibleTo(", null),   // (2026-12-25, faultfix) attsweep #6
+    // (2026-12-25, faultfix) both guards: since sharedcur (2026-11-17) the row's current Shared note is asked for as well, and that is never a private one
+    'editshared'    => array('manage_journal.php', array("\n               && !\$note_private;   // (privnote) a private note is never anyone's to edit",
+                                                        "            if (!\$curShared || (int)\$curShared['ID'] !== (int)\$note['ID']) \$shared = false;\n"), array(";", ""), null),
     'editaudit'     => array('manage_journal.php', "        if (\$note_private) {\n            // No text, no uids in a private note's audit", "        if (false) {\n            // No text, no uids in a private note's audit", null),
-    'delhidden'     => array('manage_journal.php', "        // missing one.\n        \$note_private = journalNoteIsPrivate(\$note);\n        if (\$note_private && !journalNoteVisibleTo(",
-                             "        // missing one.\n        \$note_private = journalNoteIsPrivate(\$note);\n        if (false && !journalNoteVisibleTo(", null),
-    'delaudit'      => array('manage_journal.php', "        if (\$note_private) {\n            // Metadata only for a private note", "        if (false) {\n            // Metadata only for a private note", null),
+    'delhidden'     => array('manage_journal.php', "admins and editors included - a\n        // missing one.\n        if (!journalNoteVisibleTo(", "admins and editors included - a\n        // missing one.\n        if (false && !journalNoteVisibleTo(", null),   // (2026-12-25, faultfix) attsweep #6
+    'delaudit'      => array('manage_journal.php', "        if (\$thread_private) {\n            // Metadata only for a private note", "        if (false) {\n            // Metadata only for a private note", null),   // (2026-12-25, faultfix) attsweep #6: the thread's
     'sharedof'      => array('manage_journal.php', "    if (journalHasPrivateColumn()) \$parentWhere .= \" AND NVL(IS_PRIVATE, 0) = 0\";\n", "", null),
     'export-php'    => array('journal_export.php', "            if (is_array(\$nr) && \$privCol && function_exists('journalVisibleNotes')) \$nr = journalVisibleNotes(\$nr, '');   // (thrdpriv)\n            if (is_array(\$nr)) {\n                \$byKey = array();\n                foreach (\$nr as \$n) {\n                    if (function_exists('journalNoteIsPrivate') && journalNoteIsPrivate(\$n)) continue;   // (privnote) never out of the page\n",
                              "            if (is_array(\$nr)) {\n                \$byKey = array();\n                foreach (\$nr as \$n) {\n", null),
@@ -81,7 +81,7 @@ $MUTANTS = array(
                 // (2026-11-17, replygone)", null),
     'flaprace'      => array('manage_journal.php', "                    if (\$rootPriv !== (bool)\$is_private) {", "                    if (false) {", null),
     'wipepriv'      => array('manage_journal.php', "if (isset(\$wm['IS_PRIVATE']) && (int)\$wm['IS_PRIVATE'] ", "if (false && (int)\$wm['IS_PRIVATE'] ", null),   // (2026-12-23, fsweep) shorter: a thread is private when any note of it is
-    'bulkmsg'       => array('manage_journal.php', "'That would go past this report\\'s limit of ' . JOURNAL_MAX_NOTES_PER_REPORT . ' journal notes.'", "'That would exceed this report\\'s note limit (' . JOURNAL_MAX_NOTES_PER_REPORT . '). It currently has ' . \$existing . '.'", null),
+    'bulkmsg'       => array('manage_journal.php', "'That would go past this report\\'s limit of ' . journalNoteCap(\$report) . ' journal notes.'", "'That would exceed this report\\'s note limit (' . journalNoteCap(\$report) . '). It currently has ' . \$existing . '.'", null),   // (2026-12-25, faultfix) notecap: the report's own
 );
 // The must-red sets, frozen from the first mutant run (each checked by hand against what the mutant cuts).
 $MUST = json_decode(@file_get_contents(__DIR__ . '/mutants_must.json') ?: '{}', true) ?: array();
@@ -117,10 +117,12 @@ if ($child === null) {
         $ok = 0; $bad = 0; $found = array();
         foreach (($oneMutant ? explode(',', $oneMutant) : array_keys($MUTANTS)) as $m) {
             list($mf, $old, $new, $must) = $MUTANTS[$m];
-            $files = $base;
-            $c = substr_count($files[$mf], $old);
-            if ($c !== 1) { echo "  FAIL  mutant $m: anchor found $c times\n"; $bad++; continue; }
-            $files[$mf] = str_replace($old, $new, $files[$mf]);
+            $files = $base; $new = (array)$new;
+            foreach ((array)$old as $i => $o) {   // (2026-12-25, faultfix) lists of the same length: a fault with several cuts
+                $c = substr_count($files[$mf], $o);
+                if ($c !== 1) { echo "  FAIL  mutant $m: anchor found $c times\n"; $bad++; continue 2; }
+                $files[$mf] = str_replace($o, $new[$i], $files[$mf]);
+            }
             $res = $runBuild($files);
             $red = array(); foreach ($res as $r) if (!$r[1]) $red[] = $r[0];
             sort($red); $found[$m] = $red;

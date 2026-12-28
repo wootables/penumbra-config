@@ -621,7 +621,7 @@ MUTANTS = {
     'j-summary': ([('pal', "            input.value = text;\n            input.dispatchEvent(new Event('input', { bubbles: true }));\n", "            input.value = text;\n            var cS = byId('aiProfileOn'); if (cS) { cS.checked = !cS.checked; }\n            input.dispatchEvent(new Event('input', { bubbles: true }));\n")], ['L-pjar-summaryUntouched', 'S-jarvisOnce'], ['pjar']),
     # --- (round 17) an unknown id rendered as a chip; a chip that applies the grouping itself; the block shown raw; the gate skipped
     'c-unknown': ([('pal', "            e = comboEntries(id !== 'combo:filterby').filter(function (x) { return x.id === cid; })[0] || null;\n", "            e = comboEntries(id !== 'combo:filterby').filter(function (x) { return x.id === cid; })[0] || { id: cid, label: cid, icon: { pal: 'ask' }, avail: true, run: function () { } };\n")], ['L-pchip-unknownDropped'], ['pchip']),
-    'c-applies': ([('pal', "if (!r) { return false; } try { r.run(); } catch (e2) { toast('That action could not run.'); return false; } return true; };", "if (!r) { return false; } try { r.run(); setTimeout(function () { var b = el('confirmGroupingBtn'); if (b) { click(b); } }, 300); } catch (e2) { toast('That action could not run.'); return false; } return true; };")], ['L-pchip-chipOpensNotApplies'], ['pchip']),
+    'c-chipapplies': ([('pal', "if (!r) { return false; } try { r.run(); } catch (e2) { toast('That action could not run.'); return false; } return true; };", "if (!r) { return false; } try { r.run(); setTimeout(function () { var b = el('confirmGroupingBtn'); if (b) { click(b); } }, 300); } catch (e2) { toast('That action could not run.'); return false; } return true; };")], ['L-pchip-chipOpensNotApplies'], ['pchip']),
     'c-raw': ([('main', "            $msg.html(renderAiMarkdown(split.text));\n", "            $msg.html(renderAiMarkdown(text));\n")], ['L-pchip-blockNeverRaw', 'S-chipsSafe'], ['pchip']),
     # --- (round 18a) the time budget gone: PHP's 90-s limit kills a slow provider call mid-flight again
     'a-notime': ([('aia', "set_time_limit(360);\n$response = curl_exec($ch);\n", "$response = curl_exec($ch);\n")], ['S-aiTimeBudget'], []),   # (round 19a: the budget grew with the stream)
@@ -1009,6 +1009,14 @@ MUTANTS.update({
     'bl-kw': ([('pal', "kw: 'recipients list custom build pick people steps visitors ouc access notice tool email', gate", "kw: '', gate")], ['L-pmail-blWords'], ['pmail']),
     'bl-phpgate': ([('index', "<?php if ($isAdmin): /* (buildlist)", "<?php if ($canEditLoadedReport): /* (buildlist)")], ['S-buildrow'], []),
 })
+# (2026-12-26, asktidy) the footer offers no key while Jarvis is thinking (it said "Enter run"; only Esc does anything then). The reader AI's
+# wait is the readerai suite's bxHints
+CHK['pjbusy'] = CHK['pjbusy'] + ['busyNoHints']
+NEW = set(NEW) | {'L-pjbusy-busyNoHints'}
+NEW = set(NEW) - {'L-pjbusy-busyNoHints'}   # (asktidy is LIVE since 106bebf, 2026-12-26: an old check now)
+MUTANTS.update({
+    'jb-hints': ([('pal', "ui.box.classList.toggle('pnb-pal-asked', mode.state === 'waiting');", "ui.box.classList.toggle('pnb-pal-asked', mode.state === 'waiting' && mode.kind === 'reader');")], ['L-pjbusy-busyNoHints'], ['pjbusy']),
+})
 args = sys.argv[1:]
 def opt(name, default=None):
     if name in args:
@@ -1209,6 +1217,7 @@ ENTRY_SKIP_RULES = [
     (r'^(snipUndoBtn|snipRedoBtn|snipCommentBtn|snipFoldBtn|snipFindBtn)$', 'the editor strip\'s own steps on the box it is over, used while typing there (Ctrl+Z, Ctrl+Y, Ctrl+/, Ctrl+Q, Ctrl+F in the box); the console and the strip\'s Format the SQL, Word wrap, row limit and Tag Generator are rows'),
     (r'^(snipFindPrev|snipFindNext|snipFindCase|snipReplOne|snipReplAll|snipFindClose)$', 'the editor find row\'s own steps (the strip\'s Find, or Ctrl+F in a box, opens it)'),
     (r'^jfZipBtn$', 'the journal Files tab\'s own Download (.zip), for the files ticked or shown there (the journal is a row)'),
+    (r'^jfPrintBtn$', 'the journal Files tab\'s own Print: a list of the files ticked or shown there (the journal is a row)'),   # (2026-12-27, ftidy) as its Download
     (r'^jfFilterClear$', 'the \u00d7 in the journal Files tab\'s own search box (Esc does the same; the journal is a row)'),   # (2026-12-24) S-entryPoints was red on live on it since the tab was redrawn (frows, 146bfb0)
 ]
 def entry_inventory(texts):

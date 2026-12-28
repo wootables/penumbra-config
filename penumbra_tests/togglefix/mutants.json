@@ -70,8 +70,8 @@
   "edits": [
    [
     "js/main.js",
-    "                $('#journalRowNotesEnable').prop('checked', !!window._penumbraJournalRowNotes);\n                $('#journalToggleWhoEnable').prop('checked', !!window._penumbraJournalToggleWho);\n                syncNotesExportUI();\n                _jKeyOpen = null;\n                populateKeyPicker(); renderToggleDefs();",
-    "                $('#journalToggleWhoEnable').prop('checked', !!window._penumbraJournalToggleWho);\n                syncNotesExportUI();\n                _jKeyOpen = null;\n                populateKeyPicker(); renderToggleDefs();"
+    "                $('#journalRowNotesEnable').prop('checked', !!window._penumbraJournalRowNotes);\n",
+    ""
    ]
   ],
   "must": [
@@ -360,8 +360,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "        // The journal is off: only its peek reads it (journalCallerCanReadJournal).\n        if (!journalCallerCanReadJournal($report, $currentUserKey, $isAdmin)) {\n            http_response_code(403);\n",
-    "        if (false) {\n            http_response_code(403);\n"
+    "        // The journal is off: only its peek reads it (journalCallerCanReadJournal).\n        if (!journalCallerCanReadJournal($report, $currentUserKey, $isAdmin)) {\n            journalFileAudit($report, $note_id, $m, false, $wantInline, 'journal_off');",
+    "        if (false) {\n            journalFileAudit($report, $note_id, $m, false, $wantInline, 'journal_off');"
    ]
   ],
   "must": [
@@ -1216,6 +1216,10 @@
    ]
   ],
   "must": [
+   "H2-now",
+   "H2-person",
+   "H2-latest",
+   "H2-state",
    "H2-export"
   ],
   "scn": [
@@ -1864,7 +1868,8 @@
    ]
   ],
   "must": [
-   "SF-cap"
+   "SF-cap",
+   "SF-cap-held"
   ],
   "scn": [
    "srvf"
@@ -1879,7 +1884,8 @@
    ]
   ],
   "must": [
-   "SF-cap"
+   "SF-cap",
+   "SF-cap-held"
   ],
   "scn": [
    "srvf"
@@ -2948,7 +2954,7 @@
   "edits": [
    [
     "js/main.js",
-    "                        if (!whoOn()) continue;\n                        for (var wr = 0; wr < 2; wr++) {\n",
+    "                        if (!who) continue;\n                        for (var wr = 0; wr < 2; wr++) {\n",
     "                        continue;\n                        for (var wr = 0; wr < 2; wr++) {\n"
    ]
   ],
@@ -5973,8 +5979,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "        if (!oci_execute($stmt, OCI_NO_AUTO_COMMIT)) {\n            $e = oci_error($stmt);\n            oci_free_statement($stmt);\n            error_log('[PENUMBRA JOURNAL] attachment read failed",
-    "        if (!oci_execute($stmt, OCI_NO_AUTO_COMMIT) && false) {\n            $e = oci_error($stmt);\n            oci_free_statement($stmt);\n            error_log('[PENUMBRA JOURNAL] attachment read failed"
+    "            if (!oci_execute($stmt, OCI_NO_AUTO_COMMIT)) {\n                $e = oci_error($stmt);\n                oci_free_statement($stmt);\n                error_log('[PENUMBRA JOURNAL] attachment read failed",
+    "            if (!oci_execute($stmt, OCI_NO_AUTO_COMMIT) && false) {\n                $e = oci_error($stmt);\n                oci_free_statement($stmt);\n                error_log('[PENUMBRA JOURNAL] attachment read failed"
    ]
   ],
   "must": [
@@ -6094,8 +6100,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "        'The notes could not be added. No notes were added.'\n    );\n",
-    "        'x'\n    );\n"
+    "        'The notes could not be added. No notes were added.',\n",
+    "        'x',\n"
    ]
   ],
   "must": [
@@ -7058,8 +7064,8 @@
   "edits": [
    [
     "js/penumbra_journal.js",
-    "            status('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not save the note. Please try again.')), 'error');\n        }).always(function () {\n            _postInFlight = false;\n            $btn.prop('disabled', false).text('Post Note');\n",
-    "            status('<strong>Error:</strong>  Could not save the note. Please try again.', 'error');\n        }).always(function () {\n            _postInFlight = false;\n            $btn.prop('disabled', false).text('Post Note');\n"
+    "            postStatus('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not save the note. Please try again.')), 'error', rid);",
+    "            postStatus('<strong>Error:</strong> Could not save the note. Please try again.', 'error', rid);"
    ]
   ],
   "must": [
@@ -7103,8 +7109,8 @@
   "edits": [
    [
     "js/penumbra_journal.js",
-    "            status('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not delete the note. Please try again.')), 'error');\n",
-    "            status('<strong>Error:</strong> Could not delete the note. Please try again.', 'error');\n"
+    "            sayLate('<strong>Error:</strong> ' + esc(failText(xhr, 'Could not delete the note. Please try again.')), 'error', rid);",
+    "            sayLate('<strong>Error:</strong> Could not delete the note. Please try again.', 'error', rid);"
    ]
   ],
   "must": [
@@ -7118,8 +7124,8 @@
   "edits": [
    [
     "js/main.js",
-    "                $status.attr('data-kind', 'error').text(journalFailText(xhr, 'Could not save the note. Please try again.'));\n                _pgLost(journalFailText(xhr, 'Could not save the note.'));   // (postgone)\n",
-    "                $status.attr('data-kind', 'error').text('Could not save the note. Please try again.');\n                _pgLost(journalFailText(xhr, 'Could not save the note.'));   // (postgone)\n"
+    "                $status.attr('data-kind', 'error').text(journalFailText(xhr, 'Could not save the note. Please try again.'));\n",
+    "                $status.attr('data-kind', 'error').text('Could not save the note. Please try again.');\n"
    ]
   ],
   "must": [
@@ -7254,8 +7260,8 @@
   "edits": [
    [
     "js/main.js",
-    "                $status.attr('data-kind', (un || off) ? 'warn' : 'success').text(said.join(' '));\n                if (_pgPrivOff) $status.attr('data-kind', 'warn');   // (replypriv)\n",
-    "                if (_pgPrivOff) $status.attr('data-kind', 'warn');   // (replypriv)\n"
+    "                $status.attr('data-kind', (un || off || resp.mail_notice) ? 'warn' : 'success').text(said.join(' '));\n",
+    ""
    ]
   ],
   "must": [
@@ -7640,8 +7646,8 @@
   "edits": [
    [
     "js/main.js",
-    "                            var n = keyDirty() ? 0 : (+ownMeta(counts, rowKey) || 0);\n",
-    "                            var n = +ownMeta(counts, rowKey) || 0;\n"
+    "            var n = keyDirty() ? 0 : (+ownMeta(counts, rowKey) || 0);\n",
+    "            var n = +ownMeta(counts, rowKey) || 0;\n"
    ]
   ],
   "must": [

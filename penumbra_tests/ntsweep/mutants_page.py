@@ -22,6 +22,7 @@ if a or not build or not probes_ or not lst: raise SystemExit('usage: mutants_pa
 g = {'__name__': 'mut'}
 exec(compile(open(lst, encoding='utf-8').read(), lst, 'exec'), g)
 M = g['M']
+tabs = min(tabs, g.get('TABS', tabs))   # (2026-12-26, histkeys) TABS = 1 in a list whose scenarios use real keys or a real pointer: the page behind another gets none
 if only:
     bad = [x for x in only.split(',') if x not in M]
     if bad: raise SystemExit('no such mutant: ' + ' '.join(bad))

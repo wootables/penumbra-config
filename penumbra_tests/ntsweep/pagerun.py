@@ -33,7 +33,7 @@ JRF = os.path.join(S2_, 'jrowfeat')
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_colmenu.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_daybox.js', 'penumbra_colmenu.js']
 ALL_SCN = ['flat', 'pick', 'conflict', 'failure', 'filter', 'group', 'sort', 'hist', 'kbd', 'who', 'notready', 'nofields', 'setup',
            'rowmenu', 'bulk', 'cards']   # (phase 2, 2026-11-11) the row's menu, a heading's bulk set, cards
 ALL_SCN = ALL_SCN + ['date', 'datebox', 'datefilter', 'dategroup', 'datesetup', 'datewho']   # (2026-11-12) date columns, DATE_SPEC.md 3a
@@ -412,8 +412,16 @@ def run_page(scn):
         call('Emulation.setFocusEmulationEnabled', {'enabled': True})
         pnbserve.open_page(call, 'http://127.0.0.1:%d/harness.html?id=jrfix&scn=%s' % (hp, scn))
         t0 = time.time()
+        nap = 0.25
         while time.time() - t0 < 180:
-            time.sleep(0.25)
+            time.sleep(nap)
+            # (2026-12-26, histkeys) real keys, a real pointer or wheel, when a scenario lists some (p_histkeys.js)
+            q = call('Runtime.evaluate', {'expression': 'window.__CDPREQ ? JSON.stringify(window.__CDPREQ) : null', 'returnByValue': True}).get('result', {}).get('value')
+            if q:
+                nap = 0.04
+                for m_, p_ in json.loads(q): call(m_, p_)
+                call('Runtime.evaluate', {'expression': 'window.__CDPREQ = null'})
+                continue
             v = call('Runtime.evaluate', {'expression': 'window.__JRDONE ? JSON.stringify(window.__JRRESULT) : null', 'returnByValue': True}).get('result', {}).get('value')
             if v: return json.loads(v)
         st = call('Runtime.evaluate', {'expression': 'JSON.stringify({scn: window.__SCN, ready: document.readyState, q: window.__queryDone, hides: window.__JR_HIDES, pend: window.__jPending, errs: (window.__errors || []).slice(0, 5), hook: window.__JR_ERR || null, jq: typeof jQuery, pen: typeof (window.Penumbra || {}).cards})', 'returnByValue': True}).get('result', {}).get('value')

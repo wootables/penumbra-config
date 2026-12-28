@@ -17,11 +17,11 @@ M = [
  ('grp3-nogone', [("                    if (!reveal && src.shown && (isNew || !bandsAfter[src.path])) reveal = { tr: dtrs[dj], band: isNew ? dw : null };",
                    "                    if (!reveal && src.shown && isNew) reveal = { tr: dtrs[dj], band: isNew ? dw : null };")], None, ['lasttick', 'lastdesc', 'firsttick']),
  # the reveal scrolls inside the band's own box first
- ('grp3-noinner', [("            if (box && box.scrollHeight > box.clientHeight) {" + N + "                var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();",
-                    "            if (false) {" + N + "                var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();")], None, ['lasttick', 'lastdesc', 'firsttick']),
+ ('grp3-noinner', [("                if (box.scrollHeight > box.clientHeight) {" + N + "                    var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();",
+                    "                if (false) {" + N + "                    var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();")], None, ['lasttick', 'lastdesc', 'firsttick']),
  # ... and below the band headers parked at the top of the page
- ('grp3-nocover', [("            var r = el.getBoundingClientRect(), pad = 8, topEdge = vr.top + pad + stickyCover(el);",
-                    "            var r = el.getBoundingClientRect(), pad = 8, topEdge = vr.top + pad;")], None, ['lastdesc', 'nestfirst', 'firsttick']),
+ ('grp3-nocover', [("edge = vr.top + stickyCover(el, (headH && box.parentNode.classList.contains('group-leaf')) ? headH : 0);",
+                    "edge = vr.top;")], None, ['lastdesc', 'nestfirst', 'firsttick']),
  # bands created by state landing follow "start expanded to"
  ('grp3-nodepth', [("            if (typeof currentGroupStartDepth === 'number' && currentGroupStartDepth > 0) {",
                     "            if (false) {")], None, ['latebands', 'firsttick']),

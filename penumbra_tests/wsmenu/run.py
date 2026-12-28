@@ -113,7 +113,7 @@ MUTANTS = {
     'ws-repoinlist': ([('ws', "            if (!t || t.id === 'repo' || !t.href) { return; }", "            if (!t || !t.href) { return; }")], ['S-adminTools', 'D-tools'], ['rsubs', 'dadmin']),
     'ws-nohere': ([('ws', "checked: t.id === here });", "checked: false });")], ['D-tools'], ['dadmin']),
     'ws-headerlabel': ([('ws', "label: hid ? 'Show header' : 'Hide header'", "label: 'Hide header'")], ['A-headerBack'], ['ractions']),
-    'ws-rowcards': ([('ws', "        if (!tg || !rowsShowing() || (C && C.on())) { return null; }", "        if (!tg || !rowsShowing()) { return null; }")], ['A-cards'], ['ractions']),
+    'ws-rowcards': ([('ws', '        if (!tg || !rowsShowing()) { return null; }', '        if (!tg || !rowsShowing() || (C && C.on())) { return null; }')], ['A-cards'], ['ractions']),   # (2026-12-26, faultfix2) turned round: since cardcrh (2026-11-23, the user's wish) the item is there while cards show too, and A-cards asks for it
     'ws-rowstate': ([('ws', "                tg.checked = !on;\n", "                tg.checked = !tg.checked;\n")], ['A-rowHeight'], ['ractions']),
     'ws-nostats': ([('ws', "                return { act: 'tabs-' + i, label: clean(words) || clean(b.textContent), note: badge ? clean(badge.textContent) : '',", "                return { act: 'tabs-' + i, label: clean(b.textContent), note: '',")], ['D-tabs'], ['dadmin']),
     'ws-notitleid': ([('ws', "            return (id && t.toLowerCase() !== id.toLowerCase()) ? t + ' (' + id + ')' : t;", "            return t;")], ['R-title'], ['rmenu']),
@@ -157,8 +157,12 @@ MUTANTS = {
     'ws-fitswap': ([('ws', "                run: function () { W.fitAll(th); } });", "                run: function () { W.fitPage(th); } });")], ['F-fitAll', 'F-grouped'], ['rfit']),
     # (cind) back at the foot of the menu, where they were
     # (2026-11-17) second anchor moved: e8f6467 (2026-11-11, wsclear) put a rule and Clear all customizations... after Consistent row height
-    'ws-fitorder': ([('ws', "        if (kind === 'report') { fitItems().forEach(add); rule(); }\n", ""),
-                     ('ws', "            if (rhCardsOn()) { add(rowHeightItem()); }   // (rhmove) a table's is up with the column widths\n            rule();\n            add(clearItem());", "            if (rhCardsOn()) { add(rowHeightItem()); }   // (rhmove) a table's is up with the column widths\n            fitItems().forEach(add);\n            rule();\n            add(clearItem());")], ['R-items', 'F-items'], ['rmenu', 'rfit']),
+    'ws-fitorder': ([('ws',
+                      "        if (kind === 'report') { fitItems().forEach(add); if (!rhCardsOn()) { add(rowHeightItem()); } rule(); }",
+                      "        if (kind === 'report') { if (!rhCardsOn()) { add(rowHeightItem()); } rule(); }"),
+                     ('ws',
+                      '            cit.forEach(add);\n            rule();\n            add(clearItem());',
+                      '            cit.forEach(add);\n            fitItems().forEach(add);\n            rule();\n            add(clearItem());')], ['R-items', 'F-items'], ['rmenu', 'rfit']),   # (2026-12-26, faultfix2) menu4: the cards' items are the block above Clear all customizations
     'dp-noload': ([('dash', "<script src=\"js/penumbra_wsmenu.js?v=<?php echo (int)@filemtime(__DIR__ . '/js/penumbra_wsmenu.js'); ?>\"></script>", "")], ['S-dashLoads'], []),
     'dp-notools': ([('dash', "<?php if (!empty($isAdmin)): ?><div hidden><?php penumbra_admin_tools_menu(); ?></div><?php endif; ?>", "")], ['S-dashLoads'], []),
     'ix-noload': ([('index', "<script defer src=\"js/penumbra_wsmenu.js?v=<?php echo filemtime(__DIR__ . '/js/penumbra_wsmenu.js'); ?>\"></script>", "")], ['S-indexLoads'], []),
@@ -181,7 +185,7 @@ MUTANTS.update({
 
 MUTANTS.update({
     'uw-cls': ([('ws', "' class=\"pnb-hm-item' + (it.cls ? ' ' + esc(it.cls) : '') + '\" role=\"'", "' class=\"pnb-hm-item\" role=\"'")], ['U-grouping', 'U-dash'], ['rmark']),
-    'uw-title': ([('ws', "(it.title ? ' title=\"' + esc(it.title) + '\"' : '')) +", "'') +")], ['U-grouping'], ['rmark']),
+    'uw-title': ([('ws', '(it.title ? \' title="\' + esc(keyText(it.title)) + \'"\' : \'\')) +', "'') +")], ['U-grouping'], ['rmark']),
     'uw-aria': ([('ws', "            (it.aria ? ' aria-label=\"' + esc(it.aria) + '\"' : '') +\n", "")], ['U-grouping'], ['rmark']),
     'uw-ungroup': ([('menu', "            if (!grpRestricted() && typeof A.ungroup === 'function') { out.push(uhDeep({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }, 'grouping')); }",
                      "            if (!grpRestricted() && typeof A.ungroup === 'function') { out.push({ act: 'ungroup', label: 'Ungroup', run: function () { A.ungroup(); } }); }")], ['U-grouping'], ['rmark']),

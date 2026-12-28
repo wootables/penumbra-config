@@ -88,7 +88,8 @@ m('dl-off', 'dl-off.refused, dl-off-noadm.refused', ('if (_penumbraUrlOverrides.
 m('dl-off-noadm', 'dl-off-grant.refused', ('if (_penumbraUrlOverrides.download && (!penumbra_vars.isAdmin || isNoAdmView) && ', 'if (_penumbraUrlOverrides.download && !penumbra_vars.isAdmin && '))
 m('dl-off-editor', 'dl-off-editor.file', ('if (_penumbraUrlOverrides.download && (!penumbra_vars.isAdmin || isNoAdmView) && ', 'if (_penumbraUrlOverrides.download && '))
 m('dl-error', 'dl-error.why, dl-none.why', ("if (!fired && !loadingVisible && !dataPresent && $('#errorBox').children().length) { fired = true; _pnbDlEnd(); return; }", ''))
-m('dl-nomatch', 'dl-nomatch.why, dl-nomatch.noErrors, dl-nocol.why, dl-nocol.noErrors', ("if ($('#pnbNoSearchMatches').is(':visible') || ($.trim($('#tableSearch').val()) !== '' && $('#pivot-output-container > .pnb-empty').is(':visible'))) {", 'if (false) {'))
+# (2026-12-27, faultfix3) without the two noErrors: since dlempty a download with no rows is a file with the column headers, no longer an alert
+m('dl-nomatch', 'dl-nomatch.why, dl-nocol.why', ("if ($('#pnbNoSearchMatches').is(':visible') || ($.trim($('#tableSearch').val()) !== '' && $('#pivot-output-container > .pnb-empty').is(':visible'))) {", 'if (false) {'))
 m('dl-noid', 'dl-noid.ran', ("if (!(u.get('id') || '').trim() && !u.get('state')) {", "if (!u.has('id') && !u.has('state')) {"))
 m('dl-signin', 'dl-signin.after', ('if (signIn && !promptOpen) {', 'if (false) {'))
 m('dl-notes', 'dl-notes.said', ('if (n) _pnbDlSaid.push(n);', ''))

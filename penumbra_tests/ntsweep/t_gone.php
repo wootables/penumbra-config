@@ -41,6 +41,9 @@ foreach ($NOJ as $t => $c) {
     // one part of a longer condition reads it
     $a = $ask('count(AMOUNT > 1000) = 3 and count(Status = Done) = 0', $r); $b = $ask('count(AMOUNT > 0 and Status = Done) = 0', $r);
     A('GN-' . $id . '-part', $a === null && $b === null, var_export(array($a, $b), true));
+    // ...and the log names the reason: a condition on a column that is not there has no answer anyway (2026-12-25)
+    ob_start(); $ask('count(Status = Done) = 0', $r); $log = (string)ob_get_clean();
+    A('GN-' . $id . '-said', substr_count($log, "\n") === 1 && strpos($log, 'reads a journal column this run does not have') !== false, $log);
 }
 // a data column of that name is the data's; a value that only reads like the name is a value
 $own = array(); foreach ($rows as $r0) $own[] = $r0 + array('Status' => 'Done');

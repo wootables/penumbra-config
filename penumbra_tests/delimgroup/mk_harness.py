@@ -182,7 +182,8 @@ FIXTURE = r'''  (function () {
       isAdmin: true, isGlobalAdmin: true, canEditReport: true, currentUserKey: 'harness', shibboleth: { ouc: '', dept: '' },
       tables: { oracle: [], pins: [], infoed: [], hr: [], fin: [] },
       imports: [], reports: [], themes: {}, prompts: {}, grants: [],
-      totalExemptions: [],
+      // (2026-12-27, faultfix3) PROJS a measure: since numgate only a measure is read as a number column, and these two scenes ask that its lists of numbers stay lists
+      totalExemptions: (window.__SCN === 'detect' || window.__SCN === 'lists') ? ['PROJS'] : [],
       preloadedState: st
     };
     window.__queryResponse = { data: rows };

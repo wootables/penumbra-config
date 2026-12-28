@@ -64,7 +64,9 @@ MUTANTS = {
     'nosortfill':     ([("            penumbraFillLazyColumns(sortCriteria.map(function (c) { return c.colIndex; }));", "")], ['D-sortnum', 'D-sorttext', 'D-groupsort']),
     'nolevel0':       ([("            penumbraFillLazyColumns([colId]);   // a hidden grouping column's cells may be EMPTY", "")], ['D-group', 'D-group2']),
     'nolevels':       ([("        penumbraFillLazyColumns([colId]);   // a hidden level column's cells may be EMPTY (2026-09-30)", "")], ['D-group2']),
-    'noaggrebuild':   ([("        if (currentGroupAgg && currentGroupAgg.column) penumbraFillLazyColumnsByName([currentGroupAgg.column]);", "")], ['D-group2']),
+    # (2026-12-26, faultfix2) in both places: the order of the groups by summary fills the column itself (penumbraGroupRanker, ntsweep)
+    'noaggrebuild':   ([("        if (currentGroupAgg && currentGroupAgg.column) penumbraFillLazyColumnsByName([currentGroupAgg.column]);", ""),
+                        ("        if (id !== null) penumbraFillLazyColumns([id]);", "        if (id !== null) { }")], ['D-group2']),
     'nocffill':       ([("                if (_cfNamed.length) penumbraFillLazyColumnsByName(_cfNamed);", "")], ['D-fmt']),
     'noheatfill':     ([("                heatRules.forEach(function (rule) { if (rule.columns) penumbraFillLazyColumnsByName(rule.columns); });", "")], ['D-heat']),
     'norewritefill':  ([("                penumbraFillLazyColumnsByName(rewriteRules.map(function (r) { return r.targetColumn; }));", "")], ['D-rewrite']),
@@ -79,7 +81,8 @@ MUTANTS = {
     'noplanfill':     ([("            if (_npFill.length) penumbraFillLazyColumns(_npFill);", ""),
                         ("                if (subNamesSet.size > _before && _pnbLazyCols.has(String(colId))) penumbraFillLazyColumns([String(colId)]);", "")], ['L-nestedplan', 'D-template']),
     'nowidthprobe':   ([("var _cProbe = $sCell[0].hasAttribute('data-pnb-lazy') ? _pnbLazyCellProbe($sCell[0], _cwNameById) : null;", "var _cProbe = null;")], ['D-group']),
-    'nolazyskip':     ([("                    if (cell.hasAttribute('data-pnb-lazy')) {", "                    if (false) {")], ['L-fmt']),
+    # (2026-12-27, faultfix3) the scene with rewrite(): since cfperf the cells are restored only after a rewrite() has written into them
+    'nolazyskip':     ([("                    if (cell.hasAttribute('data-pnb-lazy')) {", "                    if (false) {")], ['L-rewrite']),
     # B1 (2026-09-30): the show-a-column nets are applyPagination's fill of the rows on
     # screen and penumbraFillForView's whole-column fill of a column hidden at build.
     # applyPagination hands both calls its row lists since 3a9ac0b (2026-10-19, bigperf).
@@ -89,7 +92,7 @@ MUTANTS = {
                         ("        if ($('#groupedResultsContainer').is(':visible')) return penumbraFillVisibleLazyColumns();\r\n        var shownHidden = [];\r\n",
                          "        if ($('#groupedResultsContainer').is(':visible')) return penumbraFillVisibleLazyColumns();\r\n        return 0;\r\n        var shownHidden = [];\r\n")], ['D-default7']),
     # (2026-11-29) re-anchored: Hide Empty Columns (naCols) put _pnbNaColsFlat(filteredRows) between the comment and the count
-    'nocount':        ([("        _pnbNaColsFlat(filteredRows);\r\n        updateFilteredResultCount(allRows);\r\n", "        _pnbNaColsFlat(filteredRows);\r\n")], ['D-search']),
+    'nocount':        ([('        updateFilteredResultCount(allRows);\r\n        // (cmcalm) a page this big', '        // (cmcalm) a page this big')], ['D-search']),   # (2026-12-26, faultfix2) naCols' call moved to the drawing: the line alone, told apart by the one below it
     'noswitch':       ([("        if (/[?&]lazycells=off(?:&|$)/i.test(window.location.search)) return false;", "")], ['L-killswitch']),
     'noflag':         ([("        try { if (penumbra_vars && penumbra_vars.lazyCellsOff) return false; } catch (e) { }", "")], ['L-killswitch2']),
     'oldtip':         ([("or hide columns nobody needs.')", "Hiding columns does not help.')")], ['N-notice']),
@@ -105,7 +108,7 @@ MUTANT_SCN = {
     'eager': ['boot'], 'nosortfill': ['sortnum', 'sorttext', 'groupsort'], 'nolevel0': ['group', 'group2'], 'nolevels': ['group2'],
     'noaggrebuild': ['group2'], 'nocffill': ['fmt'], 'noheatfill': ['heat'], 'norewritefill': ['rewrite'],
     'nocopyfill': ['copydistinct'], 'nodialogfill': ['copydialog'], 'nodialognested': ['copydialog'], 'notplfill': ['template'],
-    'noplanfill': ['nestedplan', 'template'], 'nowidthprobe': ['group'], 'nolazyskip': ['fmt'], 'noshowfill': ['show'],
+    'noplanfill': ['nestedplan', 'template'], 'nowidthprobe': ['group'], 'nolazyskip': ['rewrite'], 'noshowfill': ['show'],
     'nodefault7fill': ['default7'], 'nocount': ['search'], 'noswitch': ['killswitch'], 'noflag': ['killswitch2'], 'oldtip': ['notice'], 'noweight': ['notice'],
     'noapplyfill': ['show'], 'eq-noaggrecalc': ['group', 'group2'],
 }

@@ -86,12 +86,12 @@ MUTANTS = [
     ('http', N, "if ($job['by']['uid'] !== $by['uid']) pnb_ne_refuse(", 'if (false) pnb_ne_refuse('),
     ('http', N, "if ($old) { pnb_ne_told($old); pnb_ne_answer(array('ok' => true, 'job' => pnb_ne_say($old, $by))); }", "if ($old) $id = bin2hex(random_bytes(16));"),
     ('http', N, "if ($no) @logPenumbraAudit(null, 'EMAIL_FAIL'", "if (false) @logPenumbraAudit(null, 'EMAIL_FAIL'"),
-    ('http', N, "if ($new) @unlink(penumbraNoticeMailFile($job['id'], 'json'", "if (false) @unlink("),
+    ('http', N, "if ($new) @unlink(penumbraNoticeMailFile($job['id'], 'json'", "if (false) @unlink(penumbraNoticeMailFile($job['id'], 'json'"),   # (2026-12-28, faultfix3) it was a syntax error: the page did not draw
     ('http', N, "if ($old) { pnb_ne_told($old);", "if ($old) {"),
     ('http', N, "pnb_ne_told($job);\n            try { $st = penumbraNoticeMailStep", "try { $st = penumbraNoticeMailStep"),
     ('http', N, "if (!is_array($t) || !isset($t[0], $t[1]) || !is_scalar($t[0]) || !is_string($t[1])) pnb_ne_refuse('This page is out of date. Reload it: what you entered is kept.');", "if (!is_array($t) || !isset($t[0], $t[1])) continue;"),
     # the page
-    ('edge', J, 'asked++;   // an answer still on its way is to the steps as they were', ''),
+    ('edge', J, 'mine = ++asked;   // an answer still on its way is to the steps as they were', 'mine = asked;'),
     ('edge', J, "if (t) { return ['Step ' + (i + 1) + ': \"'", "if (false) { return ['Step ' + (i + 1) + ': \"'"),
     ('edge', J, "if (!a || a.wait || a.bad || a.err) { return ['Step '", "if (false) { return ['Step '"),
     ('edge', J, "if (type && type.value.replace(/[,\\s]/g, '') !== String(n))", 'if (false)'),

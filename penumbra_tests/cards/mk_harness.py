@@ -32,7 +32,8 @@ CFG = {
     # (curl) curl1 and curl4 have NO entry: the report's option is off there; curl2 / curl3 / cshare have it on
     'curl2': {}, 'curl3': {}, 'cshare': {},
     'cnote': {}, 'cnotedet': {}, 'ctmenu': {}, 'cflink': {}, 'ctrow': {'title': 'V_NAME'}, 'gtrow': {'title': 'V_NAME'}, 'cnest': {'title': 'V_NAME', 'fields': ['H_TEXT', 'V_DATE']}, 'ctclear': {},
-    'clay1': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']}, 'pw3dup': {},   # (clay) named card layouts 'gw3agg': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']},   # (cleft) the sweep's leftovers
+    'clay1': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']}, 'pw3dup': {},   # (clay) named card layouts
+    'gw3agg': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']},   # (cleft) the sweep's leftovers   # (2026-12-27, faultfix3) stood behind the comment above: the scene ran without it
     'cw2det': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']}, 'cw2nest': {'title': 'V_NAME', 'fields': ['H_TEXT', 'V_DATE']}, 'cw2more': {'title': 'V_NAME'}, 'cw2pdf': {'title': 'V_NAME'},
     'gw2band': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']}, 'gw2mail': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']}, 'pw2piv': {}, 'pw2next': {},   # (csw2) the second card sweep
     'csweep': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']}, 'gsweep': {'title': 'V_NAME', 'fields': ['V_DATE', 'V_ID']}, 'gbcols': {}, 'cpct': {'title': 'V_NAME', 'bar': 'V_AMOUNT'},

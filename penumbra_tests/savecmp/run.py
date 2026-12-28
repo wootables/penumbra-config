@@ -78,7 +78,7 @@ HOLD_AT = ('(() => { const e = document.getElementById("pnbLinkHoldRun"); if (!e
 MUTANTS = {
     # the state's sort is the page's again (a comparison's, by its own column numbers)
     'm-sort': ([("            sortCriteria: _pnbStateSortCriteria(),   // (savecmp) a comparison's: the report table's own\n",
-                 "            sortCriteria: sortCriteria,\n")], ['G2', 'F1', 'R-G-saved'], ['grouped', 'flat', 'R-G-saved']),
+                 "            sortCriteria: sortCriteria,\n")], ['G2', 'F1', 'R-G-saved', 'G3', 'G4', 'G6', 'G8', 'G11', 'F3', 'F4', 'F6', 'F9'], ['grouped', 'flat', 'R-G-saved']),
     # the grouped branch writes the comparison's __SNAP_TYPE again
     'm-group': ([("        if (_pnbCmpOnScreen()) {\n"
                   "            // (2026-10-23, savecmp) a snapshot comparison holds the grouped container: the\n"
@@ -104,8 +104,7 @@ MUTANTS = {
     # too until cmprq, F8's target then)
     'm-gate': ([("        if (!_pnbCmpOnScreen() || _pnbCmpReportSort === null) return sortCriteria;\n",
                  "        if (_pnbCmpReportSort === null) return sortCriteria;\n")], ['G13'], ['grouped']),
-    # the Save dialog's sort card shows the page's sort again
-    'm-card': ([("        var _lscSort = _pnbStateSortCriteria();\n", "        var _lscSort = sortCriteria;\n")], ['G6', 'F6'], ['grouped', 'flat']),
+    # (2026-12-26, faultfix2) m-card is out: the Save dialog's sort card went with savechg (2026-11-16). G6 and F6 read the state's own sort: m-sort breaks it
     # ?sort= answers none under any comparison again
     'm-urlcmp': ([("        if (_pnbCmpOnScreen() ? _pnbCmpReportGrouped() : $('#groupedResultsContainer').is(':visible')) return '';\n",
                    "        if ($('#groupedResultsContainer').is(':visible')) return '';\n")], ['F2'], ['flat']),
@@ -116,24 +115,35 @@ MUTANTS = {
     'm-urlgrouped': ([("        if (_pnbCmpOnScreen() ? _pnbCmpReportGrouped() : $('#groupedResultsContainer').is(':visible')) return '';\n",
                        "        if (_pnbCmpOnScreen() ? false : $('#groupedResultsContainer').is(':visible')) return '';\n")], ['G5'], ['grouped']),
     # (the review) the entry records a grouping that was removed (the page's column outlives it)
-    'm-entryclass': ([("        if (!currentGroupingColumn || !$('body').hasClass('group-mode-active')) return;\n",
-                       "        if (!currentGroupingColumn) return;\n")], ['G12'], ['grouped']),
+    'm-entryclass': ([("        if (!currentGroupingColumn || !$(document.body).hasClass('group-mode-active')) return;\n", '        if (!currentGroupingColumn) return;\n')], ['G12'], ['grouped']),   # (2026-12-26, faultfix2) $(document.body): bare $('body') is slow on a big report
     # ...keeps an earlier comparison's record on a flat entry
-    'm-entrynull': ([("        _preCompareGrouping = null;\n        if (!currentGroupingColumn || !$('body').hasClass('group-mode-active')) return;\n",
-                      "        if (!currentGroupingColumn || !$('body').hasClass('group-mode-active')) return;\n")], ['G12'], ['grouped']),
+    'm-entrynull': ([("        _preCompareGrouping = null;\n        if (!currentGroupingColumn || !$(document.body).hasClass('group-mode-active')) return;\n",
+                      "        if (!currentGroupingColumn || !$(document.body).hasClass('group-mode-active')) return;\n")], ['G12'], ['grouped']),
     # ...is read after the renderer marked the page grouped itself (compare-to-live; A-vs-B)
-    'm-order': ([("                    // whose grouping was removed.\n                    _capturePreCompareGrouping();\n\n"
-                  "                    removeContainerization();\n                    $('body').addClass('snapshot-comparison-active');\n"
-                  "                    $('body').addClass('group-mode-active');\n",
-                  "                    // whose grouping was removed.\n\n"
-                  "                    removeContainerization();\n                    $('body').addClass('snapshot-comparison-active');\n"
-                  "                    $('body').addClass('group-mode-active');\n                    _capturePreCompareGrouping();\n")], ['G12'], ['grouped']),
-    'm-orderab': ([("                    // see the twin in runComparisonAndDisplayGrouped().\n                    _capturePreCompareGrouping();\n\n"
-                    "                    removeContainerization();\n                    $('body').addClass('snapshot-comparison-active');\n"
-                    "                    $('body').addClass('group-mode-active');\n",
-                    "                    // see the twin in runComparisonAndDisplayGrouped().\n\n"
-                    "                    removeContainerization();\n                    $('body').addClass('snapshot-comparison-active');\n"
-                    "                    $('body').addClass('group-mode-active');\n                    _capturePreCompareGrouping();\n")], ['G12'], ['grouped']),
+    'm-order': ([('                    // whose grouping was removed.\n'
+                  '                    _capturePreCompareGrouping();\n'
+                  '\n'
+                  '                    removeContainerization();\n'
+                  "                    $(document.body).addClass('snapshot-comparison-active');\n"
+                  "                    $(document.body).addClass('group-mode-active');\n",
+                  '                    // whose grouping was removed.\n'
+                  '\n'
+                  '                    removeContainerization();\n'
+                  "                    $(document.body).addClass('snapshot-comparison-active');\n"
+                  "                    $(document.body).addClass('group-mode-active');\n"
+                  '                    _capturePreCompareGrouping();\n')], ['G12'], ['grouped']),
+    'm-orderab': ([('                    // see the twin in runComparisonAndDisplayGrouped().\n'
+                    '                    _capturePreCompareGrouping();\n'
+                    '\n'
+                    '                    removeContainerization();\n'
+                    "                    $(document.body).addClass('snapshot-comparison-active');\n"
+                    "                    $(document.body).addClass('group-mode-active');\n",
+                    '                    // see the twin in runComparisonAndDisplayGrouped().\n'
+                    '\n'
+                    '                    removeContainerization();\n'
+                    "                    $(document.body).addClass('snapshot-comparison-active');\n"
+                    "                    $(document.body).addClass('group-mode-active');\n"
+                    '                    _capturePreCompareGrouping();\n')], ['G12'], ['grouped']),
     # (the review) the gate without the comparison's container: a lazy exit's leftover column hands out the kept sort
     'm-gatebox': ([("        return currentGroupingColumn === '__SNAP_TYPE' && !!document.getElementById('snapshotComparisonContainer');\n",
                     "        return currentGroupingColumn === '__SNAP_TYPE';\n")], ['G13'], ['grouped']),
@@ -165,8 +175,11 @@ MUTANTS = {
     # a pivot a run that never completed left armed survives over the report's grouping
     'q-pivotnull': ([("    function _pnbCmpStashReportGrouping(g) {\n        pendingPivotSettings = null;\n",
                       "    function _pnbCmpStashReportGrouping(g) {\n")], ['Q6'], ['rqgrouped']),
-    # over a snapshot VIEW the record's grouping stashed too (a run from a snapshot view keeps no grouping)
-    'q-snapview': ([("        var _pnbCmpRq = _pnbCmpOn && !isViewingSnapshot;\n", "        var _pnbCmpRq = _pnbCmpOn;\n")], ['Q5'], ['rqgrouped']),
+    # over a snapshot VIEW the comparison's record taken for the report's view, as over the report itself (it holds none there: the report comes back flat)
+    # (2026-12-26, faultfix2) and the view's own way back not taken: since snapgrp it alone gives the report its grouping again
+    'q-snapview': ([("        var _pnbCmpRq = _pnbCmpOn && !isViewingSnapshot;\n", "        var _pnbCmpRq = _pnbCmpOn;\n"),
+                    ("            } else if (_snapViewStash && !_pendingSnapshotCompare && !_pnbRunClearAll) {\n",
+                     "            } else if (!_pnbCmpRq && _snapViewStash && !_pendingSnapshotCompare && !_pnbRunClearAll) {\n")], ['Q5'], ['rqgrouped']),
     # the gate without the comparison: a plain re-query of a grouped report takes the comparison's path (flat)
     'q-gate': ([("        var _pnbCmpOn = _pnbCmpOnScreen() && !_pnbRunClearAll;\n",
                  "        var _pnbCmpOn = $('#groupedResultsContainer').is(':visible') && !_pnbRunClearAll;\n")],

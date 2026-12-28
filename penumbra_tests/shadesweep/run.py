@@ -51,21 +51,24 @@ MUTANTS = {
     # a keyboard pick leaves focus on <body>
     'kbdpick': ('js', [("            if (nc) { try { nc.focus({ preventScroll: true }); } catch (x) { } }", "")], ['K-pick'], ['kbd']),
     # Escape does not know the shading chip as an opener
-    'escopener': ('js', [("'.pnb-sum-badge.is-open, .sp-col-sumtype.is-open, .sp-col-shade.is-open'", "'.pnb-sum-badge.is-open, .sp-col-sumtype.is-open'")], ['K-esc'], ['kbd']),
+    'escopener': ('js', [("'.pnb-sum-badge.is-open, .sp-col-sumtype.is-open, .sp-col-shade.is-open, .sp-col-opts.is-open, .pat-cell-opt.is-open, .pnb-hm-opener.is-open'",
+                          "'.pnb-sum-badge.is-open, .sp-col-sumtype.is-open, .sp-col-opts.is-open, .pat-cell-opt.is-open, .pnb-hm-opener.is-open'")], ['K-esc'], ['kbd']),   # (2026-12-26, faultfix2) colopt: three more openers
     # an unsaved query writes its shading under '__landing__' again
     'landing': ('js', [("        if (!currentLoadedStateName) {" + N + "            if (mode && PNB_SHADE_MODES[mode]) _pnbShadeSession[col] = mode; else delete _pnbShadeSession[col];",
                         "        if (false) {" + N + "            if (mode && PNB_SHADE_MODES[mode]) _pnbShadeSession[col] = mode; else delete _pnbShadeSession[col];"),
                        ("        if (!currentLoadedStateName) return _pnbShadeSession;", "        if (false) return _pnbShadeSession;")],
                 ['A-pageonly'], ['adhoc']),
     # the chip back AFTER the formula field
-    'chiporder': ('js', [("            // line of its own when shown, and a chip after it wrapped onto a third" + N +
-                          "            // line, under the box and away from its column's name." + N +
-                          "            html += _pnbShadeChipHtml(displayName);" + N,
-                          "            // line of its own when shown, and a chip after it wrapped onto a third" + N +
-                          "            // line, under the box and away from its column's name." + N),
-                         ("'. Supports + - * / and parentheses. For maths across DIFFERENT columns, use a snippet instead.\">';" + N + "        }",
-                          "'. Supports + - * / and parentheses. For maths across DIFFERENT columns, use a snippet instead.\">';" + N + "            html += _pnbShadeChipHtml(displayName);" + N + "        }")],
-                  ['F-line'], ['formula']),
+    'chiporder': ('js', [("            // line, under the box and away from its column's name.\r\n"
+                          '            // (With js/penumbra_colfmt.js on, the end holds the option badges instead.)\r\n'
+                          '            html += _pnbShadeChipHtml(displayName);\r\n',
+                          "            // line, under the box and away from its column's name.\r\n"
+                          '            // (With js/penumbra_colfmt.js on, the end holds the option badges instead.)\r\n'),
+                         ('\'. Supports + - * / and parentheses. For maths across DIFFERENT columns, use a snippet instead.">\';\r\n        }',
+                          '\'. Supports + - * / and parentheses. For maths across DIFFERENT columns, use a snippet instead.">\';\r\n'
+                          '            html += _pnbShadeChipHtml(displayName);\r\n'
+                          '        }')],
+                  ['F-line'], ['formula']),   # (2026-12-26, faultfix2) colopt's comment line stands between
     # no aria-checked on the shading menu / the summary menus
     'ariashade': ('js', [("role=\"menuitemradio\" aria-checked=\"' + (mode === cur ? 'true' : 'false') + '\" class=\"pnb-shade-opt'", "role=\"menuitemradio\" class=\"pnb-shade-opt'")],
                   ['R-shade'], ['aria']),

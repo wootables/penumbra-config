@@ -16,7 +16,7 @@ if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
 EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php', 'index.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_daybox.js', 'manage_journal.php', 'index.php')
 M = [
     # Edit details: dates typed in part, what it opened on, a second Save
     ('det-half', PJ, "        if (wrong) { status(esc(wrong.message), 'warn'); flDay().enter(wrong.el); return; }\n        flDetDraft($f[0]);", "        flDetDraft($f[0]);", 'doc'),
@@ -110,7 +110,7 @@ M = [
     ('drop-first-form', PJ, "        var mine = nv.filter(function (x) { return !!at && x.closest('.jf-nvform').contains(at); })[0] || nv[0];", "        var mine = nv[0];", 'doc'),
     ('drop-busy', PJ, "filter(function () { return !this.disabled && ", "filter(function () { return ", 'doc'),
     # the note box
-    ('post-half', PJ, "        if (wrong) { status(esc(wrong.message), 'warn'); flDay().enter(wrong.el); return; }\n        if (tooManyMentions(text))", "        if (tooManyMentions(text))", 'forms'),
+    ('post-half', PJ, "        if (wrong) { status(esc(wrong.message), 'warn'); fileSaid(); flDay().enter(wrong.el); return; }\n        if (tooManyMentions(text))", "        if (tooManyMentions(text))", 'forms'),
     ('composer-file-box', PJ, "        if (P.journalAttachAccept) $('#journalComposer .journal-attach-input').attr('accept', P.journalAttachAccept);", "        if (false) $('#x').attr('y', 1);", 'forms'),   # (2026-12-25, jfkinds)
     ('post-refusal', PJ, "        var no = (file && P.journalAttachRefusal) ? P.journalAttachRefusal(file) : '';", "        var no = '';", 'forms'),
     ('post-name', PJ, "            fd.append('file_name', file.name);   // (2026-12-23, fsweep) beside it: in the file's own header a double quote arrives as %22\n            if (P.journalDocAppend)", "            if (P.journalDocAppend)", 'forms'),
@@ -126,7 +126,7 @@ M = [
     ('post-no-look', PJ, "            if (noAnswer(xhr, st)) {   // (2026-12-23, fsweep) never posted again by itself; Post waits for the look", "            if (false) {", 'forms'),
     ('post-free-meanwhile', PJ, "            if (!looking) settle();", "            settle();", 'forms'),
     ('post-never-free', PJ, "function (how, n) {\n                    settle();\n", "function (how, n) {\n", 'forms'),
-    ('look-older', PJ, "return isNaN(now) || isNaN(c) || now - c <= age; })", "return true; })", 'forms'),
+    ('look-older', PJ, "return (isNaN(now) || isNaN(c) || now - c <= age) && (!sent.fits", "return (true) && (!sent.fits", 'forms'),
     ('look-known', PJ, "notesCache.forEach(function (n) { if (n) known[String(n.ID)] = 1; });", "", 'forms'),
     ('look-redirect', PJ, "then(r.type === 'opaqueredirect' || (r.headers", "then((r.headers", 'forms'),
     ('look-saved-kept', PJ, "                    if (how === 'saved') { landed(", "                    if (false) { landed(", 'forms'),
@@ -156,7 +156,7 @@ M = [
     ('edit-look-signin', PJ, "                if (how === 'out') { signIn(); return; }\n", "", 'forms'),
     ('edit-signin', PJ, "            if (signedOut(xhr)) { signIn(); return; }\n", "", 'forms'),
     # the delete button
-    ('bar-not-drawn', PJ, "        var bar = canDelete ? deleteBar(n) : '';", "        var bar = '';", 'forms'),
+    ('bar-not-drawn', PJ, "        var bar = canDelete ? deleteBar(n, t) : '';", "        var bar = '';", 'forms'),
     ('bar-asked', PJ, "            if (bar) { status(esc(bar), 'warn'); return; }", "", 'forms'),
     # (the panel's own word for a public reply of a private thread: main.js's journalDeleteQuestion says it itself by now; it is for an open page of before)
     ('del-public-as-private', PJ, "!P.journalPrivate.isPrivate(self) && threadIsPrivate(noteRootOf(self))) {", "true) {", 'forms'),

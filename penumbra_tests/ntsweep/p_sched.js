@@ -21,9 +21,12 @@
       window.__J.fields.nextstep[K(3)] = { v: 'Call the PI', by: 'lee', at: '2026-12-18 09:00:00' };
       window.__J.fields.nextstep[K(4)] = { v: 'Send the revised budget to the sponsor and wait for the program officer to answer it before the next deadline in May', by: 'lee', at: '2026-12-18 09:00:00' };
       window.__URL = 'https://example.edu/' + new Array(31).join('abcdefghij'); window.__HUGE = 'Huge. ' + new Array(31).join(window.__LONG + ' ').trim();
+      if (/^text_pdf_lines/.test(S)) {   // (setaside) names with more than one line: a column's own text, HTML cells, a split column's values, a Mode
+        rows.forEach(function (r, i) { r['TITLE'] = ['@@HTML<div>Unit A</div>\n<div>Unit B</div>\n<div>Unit C</div>', 'First line\nSecond line', 'One line', '@@HTML<b>Dept</b><br>Room 5'][i % 4]; r['STATUS'] = ['Alpha\nBeta; Gamma', 'Gamma', 'Delta\n\nEps'][i % 3]; });
+      }
       if (S === 'text_pdf') { window.__J.fields.nextstep[K(5)] = { v: window.__URL, by: 'lee', at: '2026-12-18 09:00:00' }; window.__J.fields.nextstep[K(6)] = { v: window.__HUGE, by: 'lee', at: '2026-12-18 09:00:00' }; }
-      st.groupBy = (S === 'text_pdf_mode') ? 'PROTOCOL TYPE' : 'Next step'; st.visibleColumns = [1, 0, 2, 3, 4, 5];
-      st.groupAgg = (S === 'text_pdf_mode') ? { column: 'Next step', type: 'mode' } : { column: 'AMOUNT', type: 'sum' };
+      st.groupBy = (S === 'text_pdf_mode') ? 'PROTOCOL TYPE' : S === 'text_pdf_lines' ? 'TITLE' : S === 'text_pdf_lines_split' ? 'STATUS:dsemi' : S === 'text_pdf_lines_deep' ? 'STATUS,TITLE' : 'Next step'; st.visibleColumns = [1, 0, 2, 3, 4, 5];
+      st.groupAgg = (S === 'text_pdf_mode') ? { column: 'Next step', type: 'mode' } : S === 'text_pdf_lines_split' ? { column: 'TITLE', type: 'mode' } : { column: 'AMOUNT', type: 'sum' };
     }
 //FIXTURE-END
   // ---- the scheduled task form (integrations-5) ----
@@ -144,6 +147,25 @@
     rec('O9-page-word: a name of one long word', U && U.ok && U.text.replace(/ /g, '').indexOf(window.__URL + '(1item)SumofAMOUNT:') === 0, J2(U).slice(0, 700));
     rec('O9-page-break: a name longer than a page goes on over the break, then the summary, then the table', B && B.ok && B.runs[0].p < B.runs[B.runs.length - 1].p && B.text.indexOf(window.__HUGE + ' (1 item) Sum of AMOUNT:') === 0 && Math.abs(B.gap - 10) < 0.01, J2(B && [B.ok, B.n, B.gap, B.start, B.runs[0].p, B.runs[B.runs.length - 1].p, B.text.slice(-120)]));
     rec('O9-page-others: every other group\'s heading', h.length >= 6 && h.every(function (x) { return x.ok; }), J2(h.map(function (x) { return [x.ok, x.text.slice(0, 40), x.start]; })));
+  };
+  // (2026-12-25, setaside) a name of several lines: one line on the band and in the PDF, nothing over the table
+  async function pdfLines(id, want, count) {
+    var r = await pdfDraws(), h = heads(r), names = Array.prototype.map.call(document.querySelectorAll('#groupedResultsContainer .group-leaf > .group-header .group-name'), function (n) { return n.textContent; });
+    rec(id + '-names: the bands', J2(names) === J2(want), J2(names));
+    rec(id + '-pdf: the same names, a line each', h.length === count && h.every(function (x) { return x.ok && x.start === 40 && x.gap === 10 && x.runs.every(function (d) { return d.y === 30 && !/[\r\n]/.test(d.t); }); }), J2(h.map(function (x) { return [x.ok, x.start, x.gap, x.runs.map(function (d) { return d.t; })]; })));
+    return h.map(function (x) { return x.text; });
+  }
+  S.text_pdf_lines = async function () {
+    var t = await pdfLines('LN', ['Dept Room 5', 'First line Second line', 'One line', 'Unit A Unit B Unit C'], 4);
+    rec('LN-count: with the count after the name', /^Dept Room 5 \(9 items\) Sum of AMOUNT: /.test(t[0]) && /^Unit A Unit B Unit C \(9 items\)/.test(t[3]), J2(t));
+  };
+  S.text_pdf_lines_split = async function () {
+    var t = await pdfLines('LNS', ['Alpha\nBeta', 'Delta\n\nEps', 'Gamma'], 3);
+    rec('LNS-mode: a Mode with a line break in it', /^Alpha Beta \(12 items\) Mode of TITLE: Unit A Unit B Unit C$/.test(t[0]), J2(t));
+  };
+  S.text_pdf_lines_deep = async function () {
+    var n = ['Dept Room 5', 'First line Second line', 'One line', 'Unit A Unit B Unit C'], t = await pdfLines('LND', n.concat(n, n), 12);
+    rec('LND-path: the group above it too', t[0].indexOf('Alpha Beta; Gamma \u203A Dept Room 5 (3 items)') === 0 && t[4].indexOf('Delta Eps \u203A Dept Room 5') === 0, J2(t.slice(0, 5)));
   };
   S.text_pdf_mode = async function () {
     var r = await pdfDraws(), h = heads(r), X = h.filter(function (x) { return x.text.indexOf('Exempt') === 0; })[0];

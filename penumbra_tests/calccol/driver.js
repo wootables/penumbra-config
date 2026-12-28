@@ -73,9 +73,9 @@
       function overlap() { var k = document.getElementById('pnbCalcAdjKind').getBoundingClientRect(), v = document.getElementById('pnbCalcAdjVal').getBoundingClientRect(); return k.right > v.left + 1 && Math.abs(k.top - v.top) < 10; }
       var ovNum = overlap();
       var ksel = document.getElementById('pnbCalcAdjKind'); ksel.value = 'date'; ksel.dispatchEvent(new Event('change', { bubbles: true }));
-      var ovDate = overlap(), vType = document.getElementById('pnbCalcAdjVal').type;
+      var ovDate = overlap(), vType = document.getElementById('pnbCalcAdjVal').classList.contains('pnb-day-in') ? 'date' : 'no date';
       ksel.value = 'number'; ksel.dispatchEvent(new Event('change', { bubbles: true }));
-      R.chk.kindNoOverlap = !ovNum && !ovDate && vType === 'date' && document.getElementById('pnbCalcAdjVal').type === 'text';
+      R.chk.kindNoOverlap = !ovNum && !ovDate && vType === 'date' && !document.getElementById('pnbCalcAdjVal').classList.contains('pnb-day-in');
       R.info.kind = { ovNum: ovNum, ovDate: ovDate, vType: vType };
       document.getElementById('pnbCalcAdjWrap').open = false;
       // (round 7) the error line sits in the footer between the buttons, in view whatever the content's scroll
@@ -577,10 +577,11 @@
       await sleep(200);
       R.chk.chipInQuotes = fx().value === 'CONTAINS({V_NAME}, "" & {V_ID} & "")';
       R.info.chips = [fx().value];
-      // the preview reads a calculated column as the table does: its value for math; an @@HTML cell's text
+      // the preview reads a calculated column as the table does: its value for math; an @@HTML cell's text. (2026-12-27, faultfix3) PCT holds
+      // more digits than it shows: a shown 26.1% is read as 0.261 since calcfix, so with / 1000 the text gave the right number too
       typeIn(fx(), '{PCT} * 100'); await sleep(400);
       var pc = document.querySelector('#pnbCalcPrev tbody tr td.pnb-calc-res');
-      var want = String(Number((num(F().H_NUM) / 10).toFixed(6)));
+      var want = String(Number((num(F().H_NUM) / 70).toFixed(6)));
       R.chk.previewRaw = !!pc && pc.textContent === want;
       typeIn(fx(), '{V_LINK} & " (x)"'); await sleep(400);
       var lc = document.querySelector('#pnbCalcPrev tbody tr td.pnb-calc-res');

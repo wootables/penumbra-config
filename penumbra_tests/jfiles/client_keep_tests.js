@@ -359,7 +359,7 @@ function runWords() {
     // the Deleted files section says how long
     kbase(); _filesInfo.deleted = 0; paint();
     var intro = $('#jfDelWrap .jf-intro').first().text();
-    ok('KC-del-intro', /then removed for good, or once its keep period is over, if that is later\./.test(intro) && /unless their keep period keeps them/.test(intro), intro);
+    ok('KC-del-intro', intro === 'Files of deleted notes stay here at least 30 days before they are removed for good. Files of private threads are not kept. Restore puts a file back with its note.', intro);   // (2026-12-27, ftidy) short: each file's line has its own day
     return Promise.resolve();
 }
 function finish() {

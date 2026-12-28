@@ -56,8 +56,10 @@ MUTANTS = {
                  ['L-conflict-noticeEscaped'], ['conflict']),
     'nohop': ([('js', SRC['S-hopVersion'], "")], ['S-hopVersion'], []),
     # (wcag mod 2026-11-07, M24) the conflict toast takes focus
-    'noconffocus': ([('js', "        if (msg && (!ae || ae === document.body", "        if (false && (!ae || ae === document.body")],
-                    ['L-conflict-msgFocused'], ['conflict']),
+    'noconffocus': ([('js',
+                      "        if (!msg) { msg = $('#action_overlay #undo_text').last()[0]; }\r\n        if (msg && (!ae || ae === document.body",
+                      "        if (!msg) { msg = $('#action_overlay #undo_text').last()[0]; }\r\n        if (false && (!ae || ae === document.body")],
+                    ['L-conflict-msgFocused'], ['conflict']),   # (2026-12-26, faultfix2) the deleted note has the same line: the one before it tells them apart
     # manage_dashboard.php / dashboard.php
     'noforce': ([('md', "    if (!empty($data['force'])) return false;\n", "")], ['P-D4'], []),
     'noconflictcall': ([('md', "            if (dashSaveConflict($input, $dashCurVer)) {", "            if (false && dashSaveConflict($input, $dashCurVer)) {")], ['P-O1'], []),

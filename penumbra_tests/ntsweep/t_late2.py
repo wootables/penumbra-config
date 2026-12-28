@@ -21,6 +21,10 @@ setRows([{ ID: 'R1', TITLE: 'Grant award', DEPT: '5', LINK: 'http://x.edu/a and 
 CASES.paren.forEach(function (c) { var g = search(c[0]); if (g === '(none)') g = ''; if (c[1] === null) print('as   ' + c[0] + ' -> ' + g); else ok('paren ' + c[0], g === c[1], g === c[1] ? '' : 'got ' + g + ' want ' + c[1]); });
 CASES.route.forEach(function (c) { var r = penumbraRouteDashSearch(JSON.stringify({ p: '', f: c[0] }), ['#', 'DEPT', 'AWARD_DATE', 'Due date', 'NEXT STEP', 'TITLE']), g = JSON.stringify([r.text, r.skipped.join('|')]), w = JSON.stringify([c[1], c[2]]);
   ok('route ' + c[0][c[0].length > 1 ? 1 : 0][1], g === w, g === w ? '' : 'got ' + g + ' want ' + w); });
+var DCOLS = { all: ['#', 'DEPT', 'STATUS', 'NEXT STEP', 'COLLEGE', 'Due date', 'PROJECT STATUS', 'TITLE'], few: ['#', 'DEPT', 'TITLE'], status: ['#', 'DEPT', 'TITLE', 'STATUS'] };
+CASES.dash.forEach(function (c) { ['all', 'few', 'status'].forEach(function (k, i) {   // (2026-12-25, setaside) the pieces t_dashjs.py says a dashboard sends
+  var r = penumbraRouteDashSearch(JSON.stringify({ p: '', f: c[1] }), DCOLS[k]), g = JSON.stringify([r.text, r.skipped.join('|')]), w = JSON.stringify(c[2 + i]);
+  ok('dash ' + k + ' ' + c[0], g === w, g === w ? '' : 'got ' + g + ' want ' + w); }); });
 // the strip's and the dashboard's splitter, the builder's rows
 [['("a) b" or c) and DEPT = 5', 2], ['LINK = //http://x.edu/a and b// and DEPT = 5', 2], ["X = Don't and Y='a and b'", 2], ['("Grant award" or "Final report") and DEPT = 5', 2], ['DEPT = 5', 1], ['TITLE = "a and b"', 1], ["(NOTE != '') and DEPT = 5", 2], ["(DEPT = 7 or NOTE != '') and (TITLE = '')", 2]].forEach(function (c) {
   var f = window.PenumbraTiles.splitSearch(c[0]).fragments.map(function (x) { return x.text; }), g = f.length === c[1] && f.join(' and ') === c[0]; ok('strip ' + c[0], g, g ? '' : 'got ' + JSON.stringify(f)); });

@@ -3,8 +3,9 @@
 # client_panel_tests.js in headless Edge: what client.py's lifted part cannot show (the list's own requests, closing the panel, the focus,
 # the layout). client.py runs it at its end when the app folder has index.php and the styles.
 # (2026-12-24, frows) ...and client_rows_tests.js after it: the rows, their menus, the views, with js/penumbra_a11y.js, the app's own keys for every menu.
+# (2026-12-27, ftidy) ...and client_tidy_tests.js: the tabs and the toolbar pinned as the tab is scrolled, the list on paper, a download on its way and its Cancel.
 # client_walk_tests.js, only when it is named: a reader who does anything in any order, and what must hold after every step.
-#   py -3 client_panel.py [--app <app dir>] [--tests <one of the three .js>] [--keep]      (no --app: live)
+#   py -3 client_panel.py [--app <app dir>] [--tests <one of the .js here>] [--keep]      (no --app: live)
 import html, os, re, subprocess, sys, tempfile
 sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve; sys.path.append(os.path.dirname(os.path.abspath(__file__))); import days_lift   # ends the browser and deletes its folder (_lib\README.md)
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # (fsweep) whatever it writes to
@@ -29,7 +30,7 @@ page = lambda name: ('<!DOCTYPE html><html><head><meta charset="utf-8"><meta nam
         + '<script>window._pnbSingleKeyTip = function (el, t) { return t; }; window.tipsOn = function () {\n' + esc(tip) + '\n};\n' + esc(zoom) + '</script><script>' + esc(tests('client_panel_base.js')) + '</script><script>' + esc(days_lift.script(ST)) + '</script>'
         + '<script>\n(function () {\nvar escapeHtml = window.escHtml, _pnbUiShown = function (el) { return !!(el && el.getClientRects().length); };\n' + esc(words) + '\n' + esc(chip) + '\n})();\n</script>'
         + '<script>' + esc(rd(ST + '/js/penumbra_a11y.js')) + '</script><script>' + esc(rd(ST + '/js/penumbra_journal.js')) + '</script><script>' + esc(tests(name)) + '</script></body></html>')
-WHICH = [os.path.basename(sys.argv[sys.argv.index('--tests') + 1])] if '--tests' in sys.argv else ['client_panel_tests.js', 'client_rows_tests.js', 'client_days_tests.js']
+WHICH = [os.path.basename(sys.argv[sys.argv.index('--tests') + 1])] if '--tests' in sys.argv else ['client_panel_tests.js', 'client_rows_tests.js', 'client_days_tests.js', 'client_tidy_tests.js']
 if '--page' in sys.argv:   # only write the page (mutants_fsweep_filestab.py runs several in one browser)
     open(sys.argv[sys.argv.index('--page') + 1], 'w', encoding='utf-8').write(page(WHICH[0])); sys.exit(0)
 def run(name):

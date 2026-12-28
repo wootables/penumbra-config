@@ -79,9 +79,10 @@ MUTANTS = {
     # the footer None goes through the plain pick: no Undo offered
     'nonoundo': ('js', [("                if (isNone) { _spBadgePickNone(colName); return; }", "")], ['F-toast'], ['footer']),
     # the badge Hide/Show chip still keyed off the removed checkbox
-    'oldsync': ('js', [("        var any = $('#spColumnList .sp-col-item .sp-col-sumtype').filter(function () {" + N +
-                        "            return !!this.getAttribute('data-type');" + N + "        }).length > 0;",
-                        "        var any = $('#spColumnList .sp-col-item .sp-col-sum:checked').length > 0;")], ['N-on'], ['panel']),
+    'oldsync': ('js', [("        var any = $('#spColumnList .sp-col-item').find('.sp-col-sumtype, .sp-col-cog').filter(function () {\r\n"
+                        "            return !!(this.getAttribute('data-type') || this.getAttribute('data-sum-type'));\r\n"
+                        '        }).length > 0;',
+                        "        var any = $('#spColumnList .sp-col-item .sp-col-sum:checked').length > 0;")], ['N-on'], ['panel']),   # (2026-12-26, faultfix2) colopt: the type can ride on the cog
     # Apply records None as null instead of an explicit `false`
     'applynull': ('js', [("        var chosen = $it.find('.sp-col-sumtype').attr('data-type') || false;",
                           "        var chosen = $it.find('.sp-col-sumtype').attr('data-type') || null;")], ['N-apply'], ['panel']),
@@ -124,8 +125,8 @@ MUTANTS = {
     'm-schedfilter': ('js', [("                cols = cols.filter(function (c) { return !window.PenumbraCalc.isCalc(c.name); });", "")],
                       ['I-schedfilter'], ['calcint']),
     # penumbra_calc.js: back to pushing the name into the SUBSTRING whitelist
-    'c-push': ('calc', [("            if (x.def.format !== 'text') summableNames[x.def.name] = true;",
-                         "            if (x.def.format !== 'text') { summableNames[x.def.name] = true; window.penumbra_vars.totalExemptions.push(x.def.name); }")],
+    'c-push': ('calc', [("            if (x.def.format !== 'text' && !isDateFormat(x.def.format)) summableNames[x.def.name] = true;",
+                         "            if (x.def.format !== 'text' && !isDateFormat(x.def.format)) { summableNames[x.def.name] = true; window.penumbra_vars.totalExemptions.push(x.def.name); }")],
                ['I-whitelist', 'I-notsummed'], ['calcint']),
     # penumbra_calc.js: the Save strip leaves a pivot that uses a calculated column
     'c-strippivot': ('calc', [("                delete state.pivot;\n", "")], ['I-strip'], ['calcint']),
@@ -194,6 +195,9 @@ def mutate(js, css, name):
         return (js, css)
     src = js if target == 'js' else css
     for old, new in edits:
+        # (2026-12-26, faultfix2) main.css has LF line ends since e65935d (main.js is still CRLF): lanewidth, gapmargin and nodashed could not be
+        # put in, which the scans for dead faults do not see (they even line ends out)
+        if '\r\n' not in src: old = old.replace('\r\n', '\n'); new = new.replace('\r\n', '\n')
         n = src.count(old)
         if n != 1: raise SystemExit("mutant '%s': anchor found %d times (needs the build under test): %r" % (name, n, old[:120]))
         src = src.replace(old, new)

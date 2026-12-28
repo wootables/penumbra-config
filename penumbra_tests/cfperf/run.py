@@ -56,8 +56,8 @@ MUTANTS = {
     # (2026-11-17) re-anchored: bdhl put "if (!bdTable)" in front of the loop
     'fp-noreset': ([('main', "                if (!bdTable) for (let _rsi = 0; _rsi < $rows.length; _rsi++) _pnbCfResetRow($rows[_rsi]);\n", "")], ['L-cfhl-hlStaleOff'], ['cfhl']),
     # --- the pivot's second build
-    'pv-searchregen': ([('main', "                await renderReportSnippet(dataToProcess, false, { noPivotRegen: true });\n", "                await renderReportSnippet(dataToProcess);\n")],
-                       ['L-pcf-pvSearchOneBuild', 'L-pcf-pvClearOneBuild'], ['pcf']),
+    'pv-searchregen': ([('main', '                await renderReportSnippet(finalDataToRender, false, { noPivotRegen: true });\n', '                await renderReportSnippet(finalDataToRender);\n')],
+                       ['L-pcf-pvSearchOneBuild', 'L-pcf-pvClearOneBuild'], ['pcf']),   # (2026-12-26, faultfix2) pvsweep3 #55: the cards read the rows the pivot is drawn from
     'pv-loadnofirst': ([('main', "                                    const _pvRulesFirst = _pnbPivotRulesFirst(settings);\n", "                                    const _pvRulesFirst = null;\n")], ['L-pcf-pvOneBuild'], ['pcf']),
     # the rules worked out but not handed to the build: the render, finding them alike, leaves it bare.
     # (Not pvHdr: the saved density's switch render, between the build and the load tail, hands the
@@ -72,10 +72,19 @@ MUTANTS = {
     'pv-signever': ([('main', SIG_LINE, "                || false));\n")], ['L-pcf-pvSigMatch', 'L-pcf-pvOneBuild', 'L-pcf-pvGenOneBuild'], ['pcf']),
     # the rules read first not as the render reads them: comments kept, the pivot's labels missing
     # (2026-11-17) pp-noblock / pp-noline re-anchored: the line-comment regex now also keeps `backtick` strings
-    'pp-noblock': ([('main', "            snippetText = snippetText.replace(/\\/\\*[\\s\\S]*?\\*\\//g, '');\n            snippetText = snippetText.replace(/((?:`[^`]+`|'[^']*'|\"[^\"]*\"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : '');\n            if (/\\[\\s*PROMPT/i",
-                     "            snippetText = snippetText.replace(/((?:`[^`]+`|'[^']*'|\"[^\"]*\"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : '');\n            if (/\\[\\s*PROMPT/i")], ['L-pcf-pvOneBuild'], ['pcf']),
-    'pp-noline': ([('main', "            snippetText = snippetText.replace(/((?:`[^`]+`|'[^']*'|\"[^\"]*\"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : '');\n            if (/\\[\\s*PROMPT/i",
-                    "            if (/\\[\\s*PROMPT/i")], ['L-pcf-pvOneBuild'], ['pcf']),
+    'pp-noblock': ([('main',
+                     "            snippetText = snippetText.replace(/\\/\\*[\\s\\S]*?\\*\\//g, '');\n"
+                     '            snippetText = snippetText.replace(/((?:`[^`]+`|\'[^\']*\'|"[^"]*"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : \'\');\n'
+                     '            snippetText = penumbraSnippetOddQuotes(snippetText);   // (callscan) as the render\n'
+                     '            if (/\\[\\s*PROMPT/i',
+                     '            snippetText = snippetText.replace(/((?:`[^`]+`|\'[^\']*\'|"[^"]*"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : \'\');\n'
+                     '            snippetText = penumbraSnippetOddQuotes(snippetText);   // (callscan) as the render\n'
+                     '            if (/\\[\\s*PROMPT/i')], ['L-pcf-pvOneBuild', 'L-pcf-pvGenOneBuild'], ['pcf']),   # (2026-12-26, faultfix2) callscan: the odd quote marks are read before the prompts (pp-noline too)
+    'pp-noline': ([('main',
+                    '            snippetText = snippetText.replace(/((?:`[^`]+`|\'[^\']*\'|"[^"]*"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : \'\');\n'
+                    '            snippetText = penumbraSnippetOddQuotes(snippetText);   // (callscan) as the render\n'
+                    '            if (/\\[\\s*PROMPT/i',
+                    '            snippetText = penumbraSnippetOddQuotes(snippetText);   // (callscan) as the render\n            if (/\\[\\s*PROMPT/i')], ['L-pcf-pvOneBuild', 'L-pcf-pvGenOneBuild'], ['pcf']),
     'pp-cols': ([('main', "            if (pvSettings) {\n                const _aggToks", "            if (false) {\n                const _aggToks")], ['L-pcf-pvOneBuild'], ['pcf']),
 }
 

@@ -251,8 +251,8 @@ MUTANTS = {
     'm-footcol': ([('main', "                    col: th.getAttribute('data-colname')   // the viewer's format (colopt)" + N, "")], ['L-fbuild-footerFmt'], ['fbuild']),
     'm-groupfeet': ([('main', "        else try { updateTotalRow(); _pnbRefreshGroupedFooters(col); }", "        else try { updateTotalRow(); }")], ['L-gfmt-footChanged'], ['gfmt']),
     'm-savecarry': ([('main', "                if (!Object.prototype.hasOwnProperty.call(savedData, k)) savedData[k] = existing[k];", "")], ['L-fsave-keepsBoth'], ['fsave']),
-    'm-clearlist': ([('main', "                    items.push('Column options: formats, highlights and links (' + plural(Object.keys(cp.colopt).length, 'column') + ')');" + N, "")],
-                    ['L-fclear-listed'], ['fclear']),
+    'm-clearlist': ([('main', "                    items.push('Column options: formats, highlights, links and sort orders (' + plural(Object.keys(cp.colopt).length, 'column') + ')');\r\n", '')],
+                    ['L-fclear-listed'], ['fclear']),   # (2026-12-26, faultfix2) the line names sort orders too
     # --- the panel, the popover, the rollback
     'm-cog': ([('main', "        var cogSt = (!isFixed && _pnbColOptOn()) ? _pnbColState(colName || displayName) : null;", "        var cogSt = null;")],
               ['L-fpanel-cogsAll', 'L-fpanel-noOldChips'], ['fpanel']),
@@ -285,9 +285,10 @@ MUTANTS = {
     # (no j-pvdec: Intl on the plain value reads its shortest decimal text and rounds half
     # away, exactly as _pnbDecText does - an EQUIVALENT mutant. The parts that differ are the
     # float x 100 (j-pvtie) and PHP's number_format pre-rounding (p-pvtie).)
+    # (2026-12-27, faultfix3) PHP pre-rounds no more (the tests run on 8.6 since 20 November): p-pvtie shows the float x 100 as well now, on the amounts of j-pvtie
     'p-pvcur': ([('sr', "        if ($_fo['t'] === 'currency') $_isCur = true;", "        if (false) $_isCur = true;")], ['P-V-pvfmt-sameValues', 'P-F-currency-count-percent'], ['pvfmt']),
-    'p-pvtie': ([('sr', "return pivot_dec_text($numVal, $_fdp !== null ? $_fdp : 1, true) . '%';", "return number_format($numVal * 100, 1) . '%';")],
-                ['P-V-pvfmt-sameValues'], ['pvfmt']),
+    'p-pvtie': ([('sr', "return pivot_dec_text($numVal, $_fdp !== null ? $_fdp : 1, true) . '%';", "return number_format($numVal * 100, $_fdp !== null ? $_fdp : 1) . '%';")],
+                ['P-V-pvtie-sameValues'], ['pvtie']),
     'p-pvset': ([('sr', "    $GLOBALS['__pnb_pivot_agg_fmt'] = $out;", "    $GLOBALS['__pnb_pivot_agg_fmt'] = array();")],
                 ['P-V-pvfmt-sameValues', 'P-V-pvfmt2-sameValues', 'P-F-number2-auto0'], ['pvfmt', 'pvfmt2']),
     'j-pvgetter': ([('main', "        return any ? out : null;" + N + "    }" + N + "    // A pivot format string, clean, or ''", "        return null;" + N + "    }" + N + "    // A pivot format string, clean, or ''")],
@@ -344,7 +345,7 @@ MUTANTS = {
     'm-frzoff': ([('main', "        else if (f.pos <= f.n) penumbraSetFrozenCols(0);" + N, "")], ['L-ffreeze-untickOff'], ['ffreeze']),
     'm-frzsync': ([('main', "        // ...and the rows' snowflake badges and cogs (colopt, 2026-10-12 c), which" + N +
                     "        // follow the same rows" + N + "        _pnbFreezeSync();" + N, "")], ['L-ffreeze-followsList', 'L-ffreeze-badges'], ['ffreeze']),
-    'm-frzsel': ([('main', "        $wrap.toggle(!restricted && $('#tableHeader th').length > 0 && !_pnbColOptOn());", "        $wrap.toggle(!restricted && $('#tableHeader th').length > 0);")],
+    'm-frzsel': ([('main', "        $wrap.toggle($('#tableHeader th').length > 0 && !_pnbColOptOn());", "        $wrap.toggle($('#tableHeader th').length > 0);")],
                  ['L-ffreeze-selectHidden'], ['ffreeze']),
     'm-frzreset': ([('main', "        if (_pnbFreezeOwn(_pnbFreezeState(col))) penumbraSetFrozenCols(reportFrozenCols);" + N, "")], ['L-ffreeze-resetBack'], ['ffreeze']),
     'm-frzfive': ([('main', "        if (!p || p > PENUMBRA_FROZEN_COLS_MAX) return null;", "        if (!p) return null;")], ['L-ffreeze-sectionFirstFive'], ['ffreeze']),
@@ -421,20 +422,20 @@ MUTANTS = {
     'm-bsokey': ([('main', "            rowExpandDefault: isRowExpandActive," + N,
                    "            rowExpandDefault: isRowExpandActive," + N + "            resolverLinksDefault: resolverLinksEnabled," + N)],
                  ['L-frepdeep-savedNoKey'], ['frepdeep']),
-    'm-savekey': ([('main', "        stateObject.rowExpandDefault = $('#serverSaveRowHeight').is(':checked');" + N,
-                    "        stateObject.rowExpandDefault = $('#serverSaveRowHeight').is(':checked');" + N + "        stateObject.resolverLinksDefault = true;" + N)],
-                  ['L-frepdeep-savedNoKey'], ['frepdeep']),
+    'm-savekey': ([('main', '        stateObject.rowExpandDefault = isRowExpandActive;\r\n', '        stateObject.rowExpandDefault = isRowExpandActive;\r\n        stateObject.resolverLinksDefault = true;\r\n')],
+                  ['L-frepdeep-savedNoKey'], ['frepdeep']),   # (2026-12-26, faultfix2) the Save dialog's own boxes went with savechg (i-cellback and h-lastdeep too)
     'm-readdflt': ([('main', "                            // read since 2026-10-13: deep links are set per column.)" + N + "                            resolverLinksEnabled = loadResolverPref();" + N,
                      "                            // read since 2026-10-13: deep links are set per column.)" + N
                      + "                            resolverLinksEnabled = decodedState.resolverLinksDefault === false ? false : loadResolverPref();" + N)],
                    ['L-frepdeep-linkedDespite'], ['frepdeep']),
     'm-deepdflt': ([('main', "    function _pnbDeepDefault() { return true; }", "    function _pnbDeepDefault() { return false; }")], ['L-frepdeep-popDefaultOn'], ['frepdeep']),
     'm-urlpref': ([('main', "        if (_penumbraUrlOverrides.deeplink !== null) return _penumbraUrlOverrides.deeplink;" + N, "")], ['L-furldeep-urlOff'], ['furldeep']),
-    'i-cellback': ([('index', "                        <!-- (Deep Link Vendor Codes was a cell here until 2026-10-13: it is",
-                     "                        <input type=\"checkbox\" id=\"serverSaveResolver\">\n                        <!-- (Deep Link Vendor Codes was a cell here until 2026-10-13: it is")],
+    'i-cellback': ([('index',
+                     '                <div class="pnb-sc-lists" id="pnbSaveChgLists"></div>',
+                     '                <div class="pnb-sc-lists" id="pnbSaveChgLists"></div>\n                <input type="checkbox" id="serverSaveResolver">')],
                    ['S-noSaveDeepCell'], []),
     # (2026-11-03) the heading lives in the Save dialog's topic (Help v2, 10-15), never in the tip store 'help' reads
-    'h-lastdeep': ([('stopic', "Defaults: Row Height, Page Size &amp; Sort</h4>", "Defaults: Row Height, Deep Links, Page Size &amp; Sort</h4>")], ['S-helpNoDeepDefault'], []),
+    'h-lastdeep': ([('stopic', 'margin: 18px 0 10px;">The List</h4>', 'margin: 18px 0 10px;">The List</h4>\n        <h4>Defaults: Row Height, Deep Links, Page Size &amp; Sort</h4>')], ['S-helpNoDeepDefault'], []),
     # --- (colopt g) Filter its own row, "Click a table cell to filter by that value"
     'j-filterrow': ([('mod', "data-sec=\"filter\"><div class=\"pnb-colopt-lbl\">Filter</div>", "data-sec=\"links\"><div class=\"pnb-colopt-lbl\">Links</div>")],
                     ['L-fform-filterOwnRow', 'L-fform-formRows'], ['fform']),
@@ -468,8 +469,7 @@ MUTANTS = {
     'm-hlclear': ([('main', "        ['#resultsTable > tbody > tr', '#groupedResultsContainer tbody > tr'].forEach(function (sel) {" + N +
                     "            Array.prototype.forEach.call(document.querySelectorAll(sel), _pnbCfResetRow);" + N + "        });" + N, "")],
                   ['L-fhl-resetClears'], ['fhl']),
-    'm-hlresetrow': ([('main', "        'background-image': '', 'background-repeat': '', 'font-family': '', 'font-size': '', 'text-transform': '', 'transform': '' };",
-                       "        'background-image': '', 'background-repeat': '' };")], ['L-fhl-cssClears'], ['fhl']),
+    'm-hlresetrow': ([('main', "        'background-image': '', 'background-repeat': '', 'font-family': '', 'font-size': '', 'text-transform': '', 'transform': '',", "        'background-image': '', 'background-repeat': '',")], ['L-fhl-cssClears'], ['fhl']),
     'm-hlreapply': ([('main', "            _pnbColOptWrite(col, { hl: hl.length ? hl : null });" + N + "            _pnbHlApplyNow();" + N + "            _pnbColOptChipRefresh(col);",
                       "            _pnbColOptWrite(col, { hl: hl.length ? hl : null });" + N + "            _pnbColOptChipRefresh(col);")], ['L-fhl-cellsPainted'], ['fhl']),
     'm-hlbadge': ([('main', "            if (hv.own.length || hv.report.length) bits.push({ t: 'RULE',", "            if (false) bits.push({ t: 'RULE',")],
@@ -523,8 +523,10 @@ MUTANTS = {
     'm-repbadge': ([('main', "else if (rf) bits.push({ t: F.badge(rf), own: false,", "else if (rf) bits.push({ t: F.badge(rf), own: true,")],
                    ['L-hrep-repBadges', 'L-hrsave-afterBadges'], ['hrep', 'hrsave']),
     'm-norule': ([('main', "else if (hv.off.length) bits.push({ t: 'NO RULE', own: true, w: _pnbHlWords(name, hv) });", '')], ['L-hrep-offBadge'], ['hrep']),
-    'm-resetoff': ([('main', '_pnbColOptWrite(col, { fmt: null, filter: null, split: null, deep: null, hl: null, hlOff: null });', '_pnbColOptWrite(col, { fmt: null, filter: null, split: null, deep: null, hl: null });')],   # (re-aimed 2026-11-02, cfsplit)
-                   ['L-hrep-resetBack'], ['hrep']),
+    'm-resetoff': ([('main',
+                     '_pnbColOptWrite(col, { fmt: null, filter: null, split: null, deep: null, hl: null, hlOff: null, so: null });',
+                     '_pnbColOptWrite(col, { fmt: null, filter: null, split: null, deep: null, hl: null, so: null });')],   # (re-aimed 2026-11-02, cfsplit)
+                   ['L-hrep-resetBack', 'L-hrep-changeBack', 'L-hrep-copyDelete'], ['hrep']),
     'm-viewlink': ([('main', 'if (Object.keys(_colOpts.highlights).length) state.columnHighlights = _colOpts.highlights;', '')], ['L-hrep-viewLink'], ['hrep']),
     # main.js: the Save dialog's list, what a save takes into the report, after it
     'm-savelist': ([('main', "try { penumbraHlRenderSaveList(); } catch (e) { console.warn('highlight save list:', e); }", '')], ['L-hrsave-listItems'], ['hrsave']),
@@ -598,8 +600,11 @@ MUTANTS = {
                     ['L-pvhl-reedit'], ['pvhl']),
     'm-pvhlattr': ([('main', "        if (_hlInit.length) $tr.attr('data-agg-hl', JSON.stringify(_hlInit));" + N, '')], ['L-pvhl-reedit', 'L-pvhlnomod-offRoundTrip'], ['pvhl', 'pvhlnomod']),
     'm-pvhlpop': ([('main', 'highlight: window.PenumbraColFmt.hlColOk ? _pnbPvHlPopCfg($tr) : null,', 'highlight: null,')], ['L-pvhl-popHasHl'], ['pvhl']),
-    'm-pvhlbody': ([('main', 'if (_pvHl && _pvHl[idx]) cellStyle += _pnbPvHlStyle(_pvHl[idx], cellContext, allFieldNames);', '')], ['L-pvhlseed-seedBody', 'L-pvhl-generated'], ['pvhl', 'pvhlseed']),
-    'm-pvhlsum': ([('main', 'if (_pvHl && _pvHl[idx]) { _sHl = _pnbPvHlStyle(_pvHl[idx], _sCtx, _summaryFieldNames); _sCellStyle += _sHl; }', '')], ['L-pvhlseed-seedSummary'], ['pvhlseed']),
+    'm-pvhlbody': ([('main', "if (_pvHl && _pvHl[idx] && displayValue !== '' && displayValue !== null && displayValue !== undefined && val !== 'N/A') cellStyle += _pnbPvHlStyle(_pvHl[idx], cellContext, allFieldNames);", '')], ['L-pvhlseed-seedBody', 'L-pvhl-generated', 'L-pvhl-reedit', 'L-pvhl-fieldRule', 'L-pvhlseed-seedTopWins', 'L-pvhlseed-seedGrand',
+                                                                                                                                                                                                                                   'L-pvhlseed-seedField', 'L-pvhlseed-seedOther', 'L-pvhlseed-seedDark'], ['pvhl', 'pvhlseed']),   # (2026-12-26, faultfix2) a cell with nothing in it takes no style (m-pvhlsum too)
+    'm-pvhlsum': ([('main',
+                    "if (_pvHl && _pvHl[idx] && v !== 'N/A' && v !== null && v !== undefined && v !== '' && v !== Infinity && v !== -Infinity) { _sHl = _pnbPvHlStyle(_pvHl[idx], _sCtx, _summaryFieldNames); _sCellStyle += _sHl; }",
+                    '')], ['L-pvhlseed-seedSummary'], ['pvhlseed']),
     'm-pvhlsumcls': ([('main', "((_sHeat + _sHl).indexOf('background-color') !== -1 ? ' class=\"pnb-heat-fill\"' : '')", "(_sHeat.indexOf('background-color') !== -1 ? ' class=\"pnb-heat-fill\"' : '')")],
                      ['L-pvhlseed-seedSummary'], ['pvhlseed']),
     'm-pvhlorder': ([('main', '            for (var k = rs.length - 1; k >= 0; k--) {' + N + '                var r = rs[k], pc = null;', '            for (var k = 0; k < rs.length; k++) {' + N + '                var r = rs[k], pc = null;')],
@@ -656,8 +661,10 @@ MUTANTS.update({
     'sp-gate': ([('main', "        if (!document.body.classList.contains('pnb-click-filter') && !td.classList.contains('pnb-cflt')) return null;" + N, "")], ['L-fsplit-waitsForFilter'], ['fsplit']),
     'sp-badge': ([('main', "            if (o.split) bits.push({ t: 'SPLIT', own: true, w: 'Split by ' + groupDelimDef(o.split).sym + ': a click filters by the one value clicked' });" + N, "")],
                  ['L-fsplit-badge'], ['fsplit']),
-    'sp-reset': ([('main', "_pnbColOptWrite(col, { fmt: null, filter: null, split: null, deep: null, hl: null, hlOff: null });", "_pnbColOptWrite(col, { fmt: null, filter: null, deep: null, hl: null, hlOff: null });")],
-                 ['L-fsplit-resetClears'], ['fsplit']),
+    'sp-reset': ([('main',
+                   '_pnbColOptWrite(col, { fmt: null, filter: null, split: null, deep: null, hl: null, hlOff: null, so: null });',
+                   '_pnbColOptWrite(col, { fmt: null, filter: null, deep: null, hl: null, hlOff: null, so: null });')],
+                 ['L-fsplit-resetClears', 'L-fsplit-forcedSplit'], ['fsplit']),
     'sp-pop': ([('main', "forced: allFilter, split: _pnbColSplitPop(col, o) } : null,", "forced: allFilter, split: null } : null,")], ['L-fsplit-offered'], ['fsplit']),
     # the module: no box, never greyed, its greying not following Click to filter, no pick, Reset leaving it ticked, not
     # counted as the viewer's own (Reset greyed)

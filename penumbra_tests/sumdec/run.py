@@ -110,21 +110,29 @@ MUTANTS = {
     # (2026-12-23, grpbands) an ancestor band holds each listing of a row again: its ids ignored / not asked for
     'm3-ancids': ([('run', "        $rids = ($ids !== null && isset($ids[$path]) && count($ids[$path]) === count($rows)) ? array_values($ids[$path]) : null;\n",
                     "        $rids = null;\n")], BANDS),
-    'm3-anccall': ([('run', "$_grpAnc = penumbra_group_ancestor_index($data, penumbra_grouped_row_ids(array('data' => $data, '_groupRowIds' => $groupRowIds)));",
-                     "$_grpAnc = penumbra_group_ancestor_index($data);")], BANDS),
+    'm3-anccall': ([('run', "$_grpIds = penumbra_grouped_row_ids(array('data' => $data, '_groupRowIds' => $groupRowIds));", '$_grpIds = null;')], BANDS),   # (2026-12-26, faultfix2) setaside: the count and the sums share the ids
     # ...a call that renders the email's table hands it no ids / the ids of another result than its map's
     'm3-callmain': ([('run', "null, $emailCompareNoteHtml, (isset($apiResult['_groupRowIds']) ? $apiResult['_groupRowIds'] : null));",
                       "null, $emailCompareNoteHtml);")], ['B-mailCalls']),
     'm3-callsrc': ([('run', "$prSubtitleHtml, $emailHeaderExtraLinks, null, $emailCompareNoteHtml, (isset($perRecipResult['_groupRowIds']) ? $perRecipResult['_groupRowIds'] : null));",
                      "$prSubtitleHtml, $emailHeaderExtraLinks, null, $emailCompareNoteHtml, (isset($apiResult['_groupRowIds']) ? $apiResult['_groupRowIds'] : null));")], ['B-mailCalls']),
     # ...the group sort ranks an ancestor by each listing again
-    'm3-tree': ([('run', "                if ($d < $last && is_array($r) && isset($r[PENUMBRA_GROUP_ROWID])) {\n", "                if (false) {\n")], SORTS),
+    # (2026-12-26, faultfix2) in both places: the sort by summary collects a group's rows by itself, each once (ntsweep)
+    'm3-tree': ([('run', "                if ($d < $last && is_array($r) && isset($r[PENUMBRA_GROUP_ROWID])) {\n", "                if (false) {\n"),
+                 ('run', "                if ($_rid !== null) { if (isset($_once[$_rid])) continue; $_once[$_rid] = true; }\n", "")], SORTS),
     # a link column's group is its markup again / its text decoded and not held encoded (each reader decodes it again)
-    'm3-linkkey': ([('run', "            return htmlspecialchars(pivot_clean_field_value($val), ENT_QUOTES, 'UTF-8');\n", "            return $val;\n")], LINKS),
-    'm3-linkenc': ([('run', "            return htmlspecialchars(pivot_clean_field_value($val), ENT_QUOTES, 'UTF-8');\n", "            return pivot_clean_field_value($val);\n")],
+    'm3-linkkey': ([('run',
+                     '            $val = pivot_clean_field_value(preg_replace(\'#<br\\b[^>]*>|</(?:p|div|li|tr|td|th|h[1-6])\\s*>#i\', "\\n", $val));\n'
+                     "            return htmlspecialchars(trim(preg_replace('/\\s*[\\r\\n]+\\s*/', ' ', $val)), ENT_QUOTES, 'UTF-8');\n",
+                     '            return $val;\n')], LINKS),   # (2026-12-26, faultfix2) setaside: a line break in the link is a space (m3-linkenc too)
+    'm3-linkenc': ([('run', "            return htmlspecialchars(trim(preg_replace('/\\s*[\\r\\n]+\\s*/', ' ', $val)), ENT_QUOTES, 'UTF-8');\n", "            return trim(preg_replace('/\\s*[\\r\\n]+\\s*/', ' ', $val));\n")],
                    ['L-linkKeys', 'L-linkMail', 'L-linkPdf', 'L-linkSheets', 'L-linkBands', 'L-linkCards', 'L-linkOrder']),
     # the workbook's footer finds money in a link column's markup no more
-    'm3-xlcur': ([('run', "                    $colStats[$h]['isCurrency'] = true;\n", "                    $colStats[$h]['isCurrency'] = false;\n")], ['X-curDefault']),
+    # (2026-12-26, faultfix2) ...and does not ask the email's money map either (penumbra_money_map, setaside): its own reading decides again
+    'm3-xlcur': ([('run', "                    $colStats[$h]['isCurrency'] = true;\n", "                    $colStats[$h]['isCurrency'] = false;\n"),
+                  ('run', "        $summaryTypes = penumbra_resolve_summaries($headers, penumbra_money_map($headers, $rows), null);",
+                   "        $_isCurrencyMap = array();\n        foreach ($headers as $h) $_isCurrencyMap[$h] = $colStats[$h]['isCurrency'];\n"
+                   "        $summaryTypes = penumbra_resolve_summaries($headers, $_isCurrencyMap, null);")], ['X-curDefault']),
 }
 
 args = sys.argv[1:]

@@ -5,7 +5,7 @@
 //   DS  &describe=1      UR  a period on a column the run could not read      EM  an option once called Empty, //Old name//
 //   AP  a name with an apostrophe or parentheses in an e-mail's text and a skip condition      GO  grouped by an old name a nested column has
 //   NV  a value by a nested column's plain name in an e-mail's text, a journal column having the name too
-//   SK  a skip condition's parentheses, apostrophes and calls      FL  the report's flags, read again      CL  what the last recipient's run could not read      PN  a nested column's own name after a rename      CE  "contains 'empty'"
+//   SK  a skip condition's parentheses, apostrophes and calls      SC  every other one      FL  the report's flags, read again      CL  what the last recipient's run could not read      PN  a nested column's own name after a rename      CE  "contains 'empty'"
 $argv = array('t_filtersrv.php', $argv[1], '~none');
 $FSRV = is_file(__DIR__ . '/t_filtersrv.php') ? __DIR__ : __DIR__ . '/../ag/filtersrv';
 $t = file_get_contents($FSRV . '/t_filtersrv.php'); $t = str_replace('__DIR__', var_export($FSRV, true), substr($t, 5, strpos($t, 'foreach (glob(__DIR__') - 5));
@@ -109,7 +109,8 @@ $R = array(array('ID' => 'R1', 'AMT' => '1', 'DEPT' => 'A', "PI'S NOTE" => 'x', 
 store(array('rev' => array('R1' => 'yes', 'R2' => 'no'), 'lead' => array('R1' => 'ann', 'R3' => 'ann'))); $S = st($F); $r = run($R, $S);
 $say = function ($x) use ($r) { return trim(strip_tags(str_replace("\x02", '', execute_email_snippet($x, $r['data'], array_keys($r['data'][0]), 'standard')))); };
 foreach (array("count({Dean's pick} = yes) rows" => '1 rows', "Don't: count(DEPT = A) rows" => "Don't: 2 rows", "The dean's count(DEPT = A) and the PI's count(DEPT = B)" => "The dean's 2 and the PI's 1", "sum(AMT, {Dean's pick} = yes) in all" => '1 in all',
-    "count({PI'S NOTE} = x) of count(DEPT = A)" => '2 of 2', "case(count({Dean's pick} = yes) > 0, 'some, or all', none)" => 'some, or all', "count(DEPT = 'A') and count(DEPT = 'B')" => '2 and 1', "case(DEPT='A', 'x (1)', 'y')" => 'x (1)', "count({Lead (2025)} = ann)" => '2') as $q => $w) ck('AP text ' . $q, $say($q), $w);
+    "count({PI'S NOTE} = x) of count(DEPT = A)" => '2 of 2', "case(count({Dean's pick} = yes) > 0, 'some, or all', none)" => 'some, or all', "count(DEPT = 'A') and count(DEPT = 'B')" => '2 and 1', "case(DEPT='A', 'x (1)', 'y')" => 'x (1)', "count({Lead (2025)} = ann)" => '2',
+    "count({Dean's pick} = yes) yes, count({Dean's pick} = no) no" => '1 yes, 1 no', "(count({Dean's pick} = 'yes') of the deans' rows)" => "(1 of the deans' rows)", "sum(AMT, {Dean's pick} = yes), sum(AMT, {PI'S NOTE} = 'x')" => '1, 101') as $q => $w) ck('AP text ' . $q, $say($q), $w);
 $skips = function ($id, $R, $S, $list) {   // a line: T, F or - (no answer: the mail goes, and the log says so), and the condition
     foreach (explode("\n", $list) as $l) if (strlen($l) > 2) ck($id . ' ' . substr($l, 2), skip_($R, $S, substr($l, 2)), $l[0] === 'T' ? true : ($l[0] === 'F' ? false : null));
 };
@@ -151,7 +152,7 @@ $FD = array(array('key' => 'status', 'type' => 'pick', 'label' => 'Stage', 'oldL
 $RD = array(array('ID' => 'P-1', 'AMT' => '1', 'DEPT' => 'A', 'ACTIVE' => '@@JSON[{"PT_ID":"1","STATUS":"Awarded"},{"PT_ID":"4","STATUS":"Closed"}]'), array('ID' => 'P-2', 'AMT' => '10', 'DEPT' => 'A', 'ACTIVE' => '@@JSON[]'), array('ID' => 'P-3', 'AMT' => '100', 'DEPT' => 'B', 'ACTIVE' => '@@JSON[{"PT_ID":"2","STATUS":"Done"}]'));
 store(array('status' => array('P-1' => 'o3', 'P-2' => 'o3'), 'step' => array('P-1' => 'call'))); $S = st($FD);
 $by = function ($g) use ($RD, $S) { return gids(run($RD, array_merge($S, array('groupBy' => $g)))); };
-ck('GO', array($by('STATUS'), $by('Stage'), $by('__JOURNAL_FIELD__status'), $by('Todo'), $by('DEPT,Todo')), array('Awarded: P-1 | Closed: P-1 | Done: P-3 | [Blank]: P-2', 'Done: P-1,P-2 | [Blank]: P-3', 'Done: P-1,P-2 | [Blank]: P-3', 'call: P-1 | [Blank]: P-2,P-3', $by('DEPT,Step')));
+ck('GO', array($by('STATUS'), $by('Stage'), $by('__JOURNAL_FIELD__status'), $by('Todo'), $by('DEPT,Todo')), array('[Blank]: P-2 | Awarded: P-1 | Closed: P-1 | Done: P-3', 'Done: P-1,P-2 | [Blank]: P-3', 'Done: P-1,P-2 | [Blank]: P-3', 'call: P-1 | [Blank]: P-2,P-3', $by('DEPT,Step')));
 $RN = $RD; foreach ($RN as $i => $x) unset($RN[$i]['ACTIVE']); ck('GO no nested table', gids(run($RN, array_merge($S, array('groupBy' => 'STATUS')))), 'Done: P-1,P-2 | [Blank]: P-3');
 // ...in a run of several tasks: the names of the report before are not this one's (a Status of its own there; none here, but a column that was renamed)
 store(array('status' => array('P-1' => 'o3'), 'step' => array('P-1' => 'call'))); $SA = st(array(array('key' => 'status', 'type' => 'pick', 'label' => 'Status', 'options' => $FD[0]['options'])));
@@ -233,16 +234,16 @@ F (count(STATUS = Open)) < 1
 F ((count(STATUS = Open) < 1))
 F calc(min(AMT) * 2) > 100
 - count(not COST (K) > 6) = 0
-- count(COST (K):copies > 1) = 0
+T count(COST (K):copies > 1) = 0
 - count({COST (K)}:copies > 1) = 0
 - count(AMT < COST (K)) = 0
 - count(STATUS = Open, COST (K) > 6) = 0
 - count(COST (K) 15) = 0
 - count(COST (K)) = 0
-- count(ACTIVE.SUB (K) > 6) = 0
-- count({ACTIVE.SUB (K)} > 6) = 0
-- count(Due (est):year = 2027) = 0
-- count(SUB (K) > 6) = 0
+F count(ACTIVE.SUB (K) > 6) = 0
+F count({ACTIVE.SUB (K)} > 6) = 0
+F count(Due (est):year = 2027) = 0
+F count(SUB (K) > 6) = 0
 - count(COST (K) > 6, STATUS = Open) = 1
 - count((AMT > ACC)) = 0
 - sum(AMT (x)) = 0
@@ -251,9 +252,9 @@ F calc(min(AMT) * 2) > 100
 - not (count(STATUS = Open) = 0)
 - (count(STATUS = Open) = 0) and (count(STATUS = Late) = 0)
 - (sum(AMT) + sum(COST (K))) > 5
-- count(ACC = min(ACC)) = 1
-- case((count(STATUS = Open) = 2) and (count(STATUS = Closed) = 1), 1, 0) = 1
-- case((count(STATUS = Open) = 0) and (count(STATUS = Closed) = 1), 1, 0) = 1
+T count(ACC = min(ACC)) = 1
+T case((count(STATUS = Open) = 2) and (count(STATUS = Closed) = 1), 1, 0) = 1
+F case((count(STATUS = Open) = 0) and (count(STATUS = Closed) = 1), 1, 0) = 1
 LIST
 );
 clean(); store(array()); marks(array()); $S = st(array(), array());
@@ -271,25 +272,25 @@ F (count((STATUS = Open) and (DEPT = A)) = 0)
 - (count(STATUS = Open)) = (2)
 - (2) = (count(STATUS = Open))
 - (sum(NUM)) > ((5))
-- calc(case(count() > 2, (count(STATUS = Open)), 0) + 1) != 3
-- case((count() > 2), (count(STATUS = Open)), 0) != 2
-- case(count() > 2, (min(AMT)), 0) = -500
-- case(count() > 2, (min(AMT)), 0) > 0
+F calc(case(count() > 2, (count(STATUS = Open)), 0) + 1) != 3
+F case((count() > 2), (count(STATUS = Open)), 0) != 2
+T case(count() > 2, (min(AMT)), 0) = -500
+F case(count() > 2, (min(AMT)), 0) > 0
 - case(count() > 2, (-7), 0) = -7
 - calc((count() * 10%) + 1) > 1
-- case((count() > 2) and (mode(STATUS) != Closed), 1, 0) = 1
+T case((count() > 2) and (mode(STATUS) != Closed), 1, 0) = 1
 - case(not (count() > 3), 1, 0) = 1
-- case(min(AMT) = '(500)', 1, 0) = 0
-- count(PHASE = mode(PHASE)) = 0
-- count(PHASE != mode(PHASE)) = 2
-- case((count() > 2) and ('Open' != mode(STATUS)), 1, 0) = 1
+F case(min(AMT) = '(500)', 1, 0) = 0
+F count(PHASE = mode(PHASE)) = 0
+F count(PHASE != mode(PHASE)) = 2
+F case((count() > 2) and ('Open' != mode(STATUS)), 1, 0) = 1
 - count(('Open' = STATUS) and (DEPT = A)) = 0
-- calc((max(MON)) + 1) < 5
+F calc((max(MON)) + 1) < 5
 - calc((50% - 10)) > 0
 - calc((2026-01-05)) > 0
-- case(count() > 2, mode(PHASE), 0) = 'Phase (2)'
-- case(count() > 2, mode(PHASE), 0) != 'Phase (2)'
-- case(count() > 2, lookup(PHASE, ID = P-1), 0) != 'Phase (2)'
+T case(count() > 2, mode(PHASE), 0) = 'Phase (2)'
+F case(count() > 2, mode(PHASE), 0) != 'Phase (2)'
+F case(count() > 2, lookup(PHASE, ID = P-1), 0) != 'Phase (2)'
 - string(min(AMT)) != '(500)'
 - case(count() > 2, string(min(AMT)), 0) != '(500)'
 - date_diff(mode(PHASE), 2026-01-01) != 5
@@ -331,11 +332,11 @@ F abs(max(BAL)) < 5
 F calc(max(BAL) * 2) = 0
 F calc(5-min(AMT)) < 5
 F calc((sum(N)-max(K)-min(K))/2) = 0
-F count(BAL contains max(BAL)) = 0
+- count(BAL contains max(BAL)) = 0
 F case(1 = 1, '(2)', 0) != '(2)'
 F mode(X) != '(blank)'
 F mode(P) != '(2)'
-F count(ID != empty) = (3)
+- count(ID != empty) = (3)
 F (count(STATUS = Open)) < (count(STATUS = Closed))
 F count(BAL >= max(BAL) / 2) = 0
 F count(BAL < max(BAL) - 100) = 0
@@ -344,21 +345,21 @@ F calc(5-round(min(AMT), 0)) < 1
 F (min(AMT) > -100)
 F (max(DUE) < 2031-05-01)
 F (max(DUE) < today - 30)
-- case(1 = 1, min(BAL), 0) = -2500
-- case(min(BAL) < 0, 1, 0) = 1
-- case((min(BAL) < 0), 1, 0) = 1
-- case(max(BAL) > 1000, 1, 0) = 1
-- case(max(BAL) = 1250.5, 1, 0) = 1
-- calc(case(1 = 1, min(BAL), 0) * 2) = -5000
-- abs(case(1 = 1, min(BAL), 0)) = 2500
-- case(max(BAL) = '$1,250.50', 1, 0) = 0
-- case(max(BAL) = '$1,250.50', 1, 0) = 1
-- case(min(BAL) = '($2,500.00)', 1, 0) = 0
-- case(1 = 1, mode(P), 0) = '(2)'
-- case(1 = 1, mode(P), 0) != '(2)'
-- case(1 = 1, mode(P), 0) = -2
+T case(1 = 1, min(BAL), 0) = -2500
+T case(min(BAL) < 0, 1, 0) = 1
+T case((min(BAL) < 0), 1, 0) = 1
+T case(max(BAL) > 1000, 1, 0) = 1
+T case(max(BAL) = 1250.5, 1, 0) = 1
+T calc(case(1 = 1, min(BAL), 0) * 2) = -5000
+T abs(case(1 = 1, min(BAL), 0)) = 2500
+F case(max(BAL) = '$1,250.50', 1, 0) = 0
+T case(max(BAL) = '$1,250.50', 1, 0) = 1
+F case(min(BAL) = '($2,500.00)', 1, 0) = 0
+T case(1 = 1, mode(P), 0) = '(2)'
+F case(1 = 1, mode(P), 0) != '(2)'
+T case(1 = 1, mode(P), 0) = -2
 - case(1 = 1, (-7), 0) != -7
-- case(1 = 0, 5, (count(STATUS = Open))) = 2
+T case(1 = 0, 5, (count(STATUS = Open))) = 2
 - mode(STATUS) = ('Open')
 - mode(STATUS) != ('Open')
 - ('Open') = mode(STATUS)
@@ -394,27 +395,27 @@ F (max(DUE) < today - 30)
 - (3) = (count(ID != empty))
 - (sum(AMT)) > (((5)))
 - sum(AMT) > ((5))
-- count(BAL <= min(BAL) / 2) = 0
-- count(DUE < today + 30 and BAL = min(BAL)) = 0
-- count(DUE < today and BAL = min(BAL)) = 0
+F count(BAL <= min(BAL) / 2) = 0
+F count(DUE < today + 30 and BAL = min(BAL)) = 0
+F count(DUE < today and BAL = min(BAL)) = 0
 - count(AMT > K and BAL = min(BAL)) = 0
-- count(AMT > {K} and BAL = min(BAL)) = 0
+F count(AMT > {K} and BAL = min(BAL)) = 0
 - count(BAL > min(BAL), STATUS = Open) = 0
 - count(BAL contains min(BAL)) = 0
-- count(K contains 3 and BAL = min(BAL)) = 1
-- count(K contains 3 and BAL = min(BAL)) = 0
-- lookup(STATUS, BAL = min(BAL)) != Open
+T count(K contains 3 and BAL = min(BAL)) = 1
+F count(K contains 3 and BAL = min(BAL)) = 0
+F lookup(STATUS, BAL = min(BAL)) != Open
 - case(min(BAL) + 5 < 0, 1, 0) = 0
 - case(max(BAL) - 100 > 1000, 1, 0) = 0
-- case(max(BAL) > 1000 and min(BAL) < 100, 1, 0) = 1
-- round(min(BAL) * 2, 0) > -100
+T case(max(BAL) > 1000 and min(BAL) < 100, 1, 0) = 1
+F round(min(BAL) * 2, 0) > -100
 - case(count() > 2, (1), (0)) < 1
 - case(count() > 2, (5%), 0) < 1
 - case(count() > 2, (sum(N) - 100), 0) < 100
 - case(count() > 2, ('send'), 'hold') != 'send'
 - case(count() > 9, 'send', ('hold')) = 'hold'
-- case(count() > 2, min(BAL), 0) != '($2,500.00)'
-- case(count() > 2, min(BAL), 0) = '($2,500.00)'
+F case(count() > 2, min(BAL), 0) != '($2,500.00)'
+T case(count() > 2, min(BAL), 0) = '($2,500.00)'
 - (count(STATUS = Open) > (5))
 - (count(STATUS = Open) < (5))
 - (sum(N) != (2012))
@@ -457,7 +458,7 @@ T count((AMT > 1,000) and STATUS = Open) = 1
 T (max(AMT)) > 1,000
 T string(split, mode(CODES), ',', 1) = '101'
 T string(replace, mode(CODES), ',', ';') = '101;204'
-T case(count() > 2, mode(AMT, ID = P-1), not Open, 5, 0) = '$1,250.50'
+- case(count() > 2, mode(AMT, ID = P-1), not Open, 5, 0) = '$1,250.50'
 T count((DUE < 12/31/2026) and STATUS = Open) = 1
 T count((DUE < "12/31/2026") and STATUS = Open) = 1
 T count((DUE = 12/24/2026) or AMT = 9) = 1
@@ -479,12 +480,12 @@ F string(split, mode(CODES), ',', 1) != '101'
 F (max(DUE)) > 01/01/2027
 - count(DEPT = 'Dean's Office') = 0
 - count(PI = 'O'Brien') = 0
-- (mode(PI)) = O'Brien
+T (mode(PI)) = O'Brien
 - (string(uppercase, 'O''Brien')) != "O'BRIEN"
-- ('O''Brien' != Lee)
-- ('1' != 1)
-- ('1' = 1)
-- ('1' < 1)
+T ('O''Brien' != Lee)
+F ('1' != 1)
+T ('1' = 1)
+F ('1' < 1)
 - (max(AMT, STATUS = Pending)) > 1000
 - (max(AMT, STATUS = Pending) > 1000)
 - max(AMT, (STATUS = Pending)) > 1000
@@ -500,25 +501,25 @@ F (max(DUE)) > 01/01/2027
 - (round(lookup(BAL, ID = P-3), 0)) = 0
 - (calc(case(count() > 9, 5) + 5)) = 5
 - max(BAL, AMT < min(AMT)) > 0
-- (calc(lookup(BAL, ID = P-1) + 5)) = 1255
-- count((TYPE!=N/A) and (STATUS!=N/A)) = 0
-- count((TYPE != N/A) and (STATUS != N/A)) = 2
+T (calc(lookup(BAL, ID = P-1) + 5)) = 1255
+F count((TYPE!=N/A) and (STATUS!=N/A)) = 0
+T count((TYPE != N/A) and (STATUS != N/A)) = 2
 - case((max(AMT,STATUS = Pending)>5) and (max(AMT,STATUS = Pending)<9), 1, 0) = 1
 - case(max(AMT) > 1,000, 1, 0) = 0
 - case(max(AMT) > 1,000, 'send', 'hold') != 'send'
 - case(max(BAL) = 1,250, 1, 0) = 0
-- case((max(AMT) > 1,000), 1, 0) = 1
-- case((count() > 0), mode(PI), 'none') != "O'Brien"
-- case((count() > 0), (mode(PI)), '$1,250.50') != "O'Brien"
-- case((count() > 9), 'none', mode(PI)) = "O'Brien"
+T case((max(AMT) > 1,000), 1, 0) = 1
+F case((count() > 0), mode(PI), 'none') != "O'Brien"
+F case((count() > 0), (mode(PI)), '$1,250.50') != "O'Brien"
+T case((count() > 9), 'none', mode(PI)) = "O'Brien"
 - count((TYPE != N/A or STATUS = empty) and {AMT}>1/2) = 0
-- case(count() > 0, (mode(STEP)), 'none') != '1) New'
-- case((count() > 0), mode(STATUS), 'none') = 'Open'
-- case((mode(CODES) = '101,204'), 1, 0) = 0
-- case((mode(TAGS) = '1,2,3'), 1, 0) = 0
-- case((lookup(STEP, ID = P-1) = '1) New'), 1, 0) = 0
+F case(count() > 0, (mode(STEP)), 'none') != '1) New'
+T case((count() > 0), mode(STATUS), 'none') = 'Open'
+F case((mode(CODES) = '101,204'), 1, 0) = 0
+F case((mode(TAGS) = '1,2,3'), 1, 0) = 0
+F case((lookup(STEP, ID = P-1) = '1) New'), 1, 0) = 0
 - case((count() > 0) and STATUS = /Open/, 1, 0) = 0
-- count((STATUS = /Open/) and TYPE = New) = 2
+T count((STATUS = /Open/) and TYPE = New) = 2
 - mode(AMT, ID = P-1) != ((1250.50))
 - count() != ((3))
 - count(TYPE = (New)) = 0
@@ -528,7 +529,7 @@ F (max(DUE)) > 01/01/2027
 - count((STATUS = /Open) and TYPE = New) = 0
 - (count(STATUS = /Op)) = 3
 - count((STATUS !/Open/) and TYPE != empty) = 0
-- count((STATUS != /Open/) and TYPE != empty) = 1
+T count((STATUS != /Open/) and TYPE != empty) = 1
 - count((DUE < 12-31-2026) and STATUS = Open) = 0
 - count((DUE < "December 31, 2026") and STATUS = Open) = 0
 - count((DUE < DATE '2026-12-31') and STATUS = Open) = 0
@@ -539,7 +540,7 @@ F (max(DUE)) > 01/01/2027
 - count((AMT < –100) and STATUS = Closed) = 0
 - count((STATUS = Open) and "New") = 0
 - count((TYPE = {NOPE}) and STATUS = Open) = 0
-- count((TYPE = {TYPE}) and STATUS = Open) = 2
+T count((TYPE = {TYPE}) and STATUS = Open) = 2
 - count((STATUS = "Open) and TYPE = New) = 0
 - (case(mode(STATUS) = 'Open', 1, 0)) = 1
 - (case(mode(STATUS) != 'Open', 1, 0)) = 1
@@ -551,7 +552,7 @@ F (max(DUE)) > 01/01/2027
 LIST
 );
 $who = array('lname' => "O'Brien", 'dept' => "Dean's Office", 'ouc2d' => '14', 'pi_eligible' => 1, 'empl_status' => 'A');
-foreach (array('count((PI = {LNAME}) and STATUS = Open) = 0' => false, 'count(PI = {LNAME}) = 0' => false, "count(PI = '{LNAME}') = 2" => true, 'count(DEPT = {DEPT} and AMT > 5) = 2' => true, 'count(CODES = /^{OUC2D}/) = 0' => null, 'count(CODES in {OUCS}) = 0' => null, '({PI_ELIGIBLE} != 1)' => null, '{PI_ELIGIBLE} != (1)' => null, 'count(STATUS = Open) = {PI_ELIGIBLE}' => false) as $q => $w) ck('SK recipient ' . $q, skip_($RO, $S, _sr_substitute_recipient_vars_sql($q, $who)), $w);
+foreach (array('count((PI = {LNAME}) and STATUS = Open) = 0' => false, 'count(PI = {LNAME}) = 0' => false, "count(PI = '{LNAME}') = 2" => true, 'count(DEPT = {DEPT} and AMT > 5) = 2' => true, 'count(CODES = /^{OUC2D}/) = 0' => true, 'count(CODES in {OUCS}) = 0' => null, '({PI_ELIGIBLE} != 1)' => false, '{PI_ELIGIBLE} != (1)' => null, 'count(STATUS = Open) = {PI_ELIGIBLE}' => false) as $q => $w) ck('SK recipient ' . $q, skip_($RO, $S, function_exists('_sr_condition_recipient_vars') ? _sr_condition_recipient_vars($q, $who) : _sr_substitute_recipient_vars_sql($q, $who)), $w);
 // ...on rows as query.php hands them over, their signs as the page's codes and a project number as its link
 $enc = function ($rows) { foreach ($rows as &$r) foreach ($r as $c => $v) if ($c !== 'ID' && strncmp((string)$v, '@@', 2)) $r[$c] = preg_match('/^(?:P\d\d-\d{6}|\d{4}-\d{4})$/', (string)$v) ? '@@HTML<a href="https://oitras.oit.ncsu.edu/resolver/103?id=' . $v . '" class="resolver-link">' . $v . '</a>' : htmlspecialchars((string)$v, ENT_QUOTES); return $rows; };
 $F = array(array('key' => 'rev', 'type' => 'text', 'label' => "Dean's pick", 'oldLabels' => array()), array('key' => 'lead', 'type' => 'lookup', 'label' => 'Lead (2025)', 'oldLabels' => array()), array('key' => 'due', 'type' => 'date', 'label' => 'Due by', 'oldLabels' => array()));
@@ -656,14 +657,14 @@ T count((Notes = empty) and STATUS = Open) = 1
 T count((Notes = budget) or QTY = 10) = 2
 T count((Notes contains "O'Hara") and Done = yes) = 1
 T count((Notes = '(late)') or QTY = 10) = 2
-- (max(PCT)) = 45
+T (max(PCT)) = 45
 - (max(PCT)) > 0.4
-- (count(PCT > 10)) = 1
-- (sum(PCT)) = 50%
+T (count(PCT > 10)) = 1
+T (sum(PCT)) = 50%
 - (max(AMT)) = 12/24/2026
 - (max(MIX)) > 5
 - (count(MIX > 100)) = 0
-- (max(CODE)) = 12
+T (max(CODE)) = 12
 - (max(BOTH)) > 1
 - (max(BOTH)) > 12/01/2020
 - (max(PMIX)) > 1
@@ -677,7 +678,7 @@ T count((Notes = '(late)') or QTY = 10) = 2
 - (max(DUE))
 - (round(max(DUE), 0)) > 5
 - (abs(max(DUE))) > 5
-- (abs(min(PCT))) = 5
+T (abs(min(PCT))) = 5
 - (max(AMT)) = 1,25
 - (calc(count() + 12/24/2026)) > 1
 - (calc(1 / (0.1 + 0.2 - 0.3))) > 4
@@ -689,20 +690,25 @@ T calc(max(AMT) - $1,000) = 250.5
 - count((STATUS < Alpha) or QTY = 99) = 0
 - count((QTY > 12/24/2026) or QTY = 99) = 0
 F count((KIND = 'Pre–Award') or QTY = 99) = 0
-- count((KIND = “Pre-Award”) or QTY = 99) = 0
+T mode(KIND) = 'Pre–Award'
+- count(KIND = 'Post–Award') = 0
+- count(KIND = 'Post Award') = 0
+- count(KIND = //Pre​-Award//) = 0
+- count(KIND contains '​Pre') = 0
+F count((KIND = “Pre-Award”) or QTY = 99) = 0
 F count((KIND = 'In Review') or QTY = 99) = 0
 - count((KIND = null) or QTY = 99) = 0
 - count((KIND = 'null') or QTY = 99) = 0
 - count((KIND = blank) or QTY = 99) = 0
-- count((HTML = Open) or QTY = 99) = 0
+F count((HTML = Open) or QTY = 99) = 0
 - count(STATUS = 'Open'*) = 0
 - count(STATUS = *'Open') = 0
 - count((PI = 5) and STATUS = Open) = 0
 - count((QTY = Open) and STATUS = Open) = 0
 - count((STATUS = "empty") and QTY > 1) = 0
 - count((STATUS = "max(AMT)") and QTY > 1) = 0
-- count((STATUS = 'Open,') and QTY > 1) = 0
-- count((CODE = 7) or STATUS = Late) = 0
+F count((STATUS = 'Open,') and QTY > 1) = 0
+F count((CODE = 7) or STATUS = Late) = 0
 - (sum(PI)) = 0
 - (avg(QTY, STATUS = Late)) = 0
 - (min(AMT, STATUS = Late)) = 0
@@ -714,7 +720,7 @@ F count((KIND = 'In Review') or QTY = 99) = 0
 - count(NICK empty) = 0
 - count((STATUS = Open and DEPT = Law or DEPT = R&D) and QTY > 1) = 0
 - count((DEPT = R&amp;D) and STATUS = Open) = 0
-- count((DEPT = Deans Office) and STATUS = Closed) = 0
+F count((DEPT = Deans Office) and STATUS = Closed) = 0
 T count((STATUS = 'Open ') and QTY > 1) = 2
 T count((STATUS = 'Dec 2026') and QTY > 1) = 0
 - count((STATUS = Open,Closed) and QTY > 1) = 0
@@ -724,12 +730,13 @@ T count((STATUS = 'Dec 2026') and QTY > 1) = 0
 - count((STATUS = not Open) and QTY > 1) = 0
 - count((STATUS = prompt1) and QTY > 1) = 0
 - count((STATUS = 'Closed, Open') and QTY > 1) = 0
-- count((STATUS = "Open'") and QTY > 1) = 0
+F count((STATUS = "Open'") and QTY > 1) = 0
 - count((STATUS < Open) and QTY > 1) = 0
 - count((STATUS = Open) and QTY > 1 STATUS = Closed) = 0
 - count((Done = maybe) or STATUS = Late) = 0
 - count((Done > 0) or STATUS = Late) = 0
-T count((Notes = 'O Hara') or QTY = 99) = 0
+- count((Notes = 'O Hara') or QTY = 99) = 0
+T count((Notes = 'O Mara') or QTY = 99) = 0
 - count((Lead = Ann) or QTY = 99) = 0
 - (count(STATUS = Open) and count(STATUS = Closed))
 - (count(STATUS = Open) = 2) and (count(STATUS = Closed) = 1)
@@ -740,10 +747,194 @@ T count((Notes = 'O Hara') or QTY = 99) = 0
 - (count(STATUS = Open) = 2
 - (max(DUE)) = 12-24-2026
 - (max(DUE)) = 02/31/2026
-- (count()) = 03
+T (count()) = 03
 - (count()) = 3k
 - (count() = 3 rows)
 - count((STATUS = Open\) or QTY > 1) = 0
+LIST
+);
+// ...what a pattern does not fit, and may be meant by all the same: a day and an amount in another writing, an accent, a dash from Word, a sign that a pattern reads its own way
+$skips('SK patterns', $RE, $SJ, <<<'LIST'
+- count(DUE = /2026/) = 0
+- count(DUE = /2026/) = 1
+- count(DUE != /2026/) = 3
+- count(DUE = /12-24-2026/) = 0
+T count(DUE = /2020/) = 1
+T count(DUE = /DEC/) = 1
+T count(DUE = /2027/) = 0
+T count(DUE = /TBD|Later/) = 0
+- count(DUE = /TBD|None/) = 0
+T count(NEAR = /[a-z]/) = 0
+- count(LAST = /3:30 PM/) = 0
+T count(LAST = /15:30/) = 1
+- count(MONTH = /December/) = 0
+- count(MONTH = /12.2026/) = 0
+T count(MONTH = /Feb/) = 0
+- count(AMT = /1250/) = 0
+- count(AMT = /-500/) = 0
+- count(AMT = /$1,250.50/) = 0
+T count(AMT = /\$1,250/) = 1
+T count(AMT = /^\$/) = 1
+T count(AMT = /^$/) = 0
+T count(AMT = /9/) = 0
+- count(PCT = /0.45/) = 0
+T count(PCT = /^45%$/) = 1
+- count(PI = /Jose/) = 0
+- count(PI = /JOSÉ/) = 0
+T count(PI = /José/) = 1
+- count(PI = /O’Brien/) = 0
+T count(PI = /O'Brien/) = 2
+T count(PI = /Smith/) = 0
+- count(DEPT = /R&amp;D/) = 0
+T count(DEPT = /R&D/) = 1
+- count(KIND = /Pre–Aw/) = 0
+- count((KIND = /Pre–Aw/) or QTY = 99) = 0
+- count(KIND != /Pre–Aw/) = 3
+T count(KIND = /Pre-Aw/) = 1
+- count(KIND = /Pre​-Aw/) = 0
+- count(KIND = /In Rev/) = 0
+- count(KIND = /In-Review/) = 0
+- count(KIND = /In-Rev/) = 0
+- count(KIND = /InReview/) = 0
+T count(KIND = /nre/) = 0
+T count(KIND = /^[^ ]+$/) = 1
+- count(STATUS = /Open | Closed/) = 0
+- count(STATUS = /Op.n | Cl.sed/) = 0
+- count(STATUS = /( Open)/) = 0
+T count(STATUS = /Open|Closed/) = 3
+- count(STATUS = /"Open"/) = 0
+T count(STATUS = /Pending/) = 0
+T count(STATUS = /\d/) = 0
+T count(QTY = /^\D+$/) = 0
+T count(STATUS DATE = /15/) = 0
+T count(STATUS = /^OPEN$/I) = 0
+T count(STATUS = /^open$/I) = 1
+T count(PROJ = /^P25/) = 0
+- count(PROJ = /^P-24/) = 0
+- count(PROJ = /^P24-1$/) = 0
+T count(PROJ = /^P24-3$/) = 0
+- count(PROJ = P24-1) = 0
+T count(PROJ = P24-3) = 0
+T count(ID = R-1) = 0
+T count(PROJ = //P24-1//) = 0
+- count(PROJ contains P-24) = 0
+T count(PROJ contains P25) = 0
+- count(MONTH contains December) = 0
+T count(MONTH contains February) = 0
+T count(MONTH contains Dec) = 1
+- count(KIND contains 'pre award') = 0
+- count(KIND contains Preaward) = 0
+T count(KIND contains nre) = 0
+- count(KIND contains 'Award Pre') = 0
+- count(KIND = 'Award Pre') = 0
+- count(KIND = 'Review In') = 0
+T count(KIND = 'In') = 0
+T count(KIND = 'Post Award') = 0
+T count(KIND contains 'Award Post') = 0
+- count(KIND = /Pre Award|Post Award/) = 0
+- count(KIND = /^(Post|Pre Award)$/) = 0
+- count(KIND = /^(?:Post|Pre Award)/) = 0
+- count(KIND = /Late (old)|Pre Award/) = 0
+T count(KIND = /Post Award|Closeout/) = 0
+T count(KIND = /(Post|Late) (Award|Review)/) = 0
+T count(KIND = /(Late|In) (Award|Late)/) = 0
+T count(KIND contains Review) = 1
+T count(KIND contains 7) = 0
+T count(PROJ contains 25) = 0
+T count(PROJ contains '2024-') = 1
+T count(CODE contains 14) = 0
+T count(CODE contains 12) = 1
+T count(DUE contains 2031) = 0
+T count(DUE contains TBD) = 0
+- count(DUE contains 2026) = 0
+- count(DUE contains '12/24/2026') = 0
+T count(AMT contains 999) = 0
+- count(AMT contains 1250) = 0
+- count(AMT contains -500) = 0
+T count(PCT contains 99) = 0
+- count(PCT contains 0.45) = 0
+- count(GPA contains '0.10') = 0
+- count(GPA = /0\.10/) = 0
+T count(GPA contains '0.1') = 1
+- count(GPA = /\.10$/) = 0
+- count(QTY contains 3.00) = 0
+- count(QTY = /3\.00/) = 0
+- count(QTY = /\$3\.00/) = 0
+- count(QTY = /$3.00/) = 0
+T count(QTY = /$4.00/) = 0
+T count(QTY contains 4.00) = 0
+T count(QTY = /\$4\.00/) = 0
+- count(QTY contains .00) = 0
+- count(QTY = /\.00$/) = 0
+T count(QTY = /0/) = 1
+LIST
+);
+// ...but a longer code is another one, and a code keeps its zeros: a recipient's unit has no rows, or it has
+$skips('SK codes', array(array('ID' => '1', 'ORG' => '2014', 'FY' => 'FY26', 'NOTE' => 'Open (new)', 'LEAD' => 'Doe, Jane A.', 'TEL' => '919-515-2011'), array('ID' => '2', 'ORG' => '060101', 'FY' => 'FY2025 Q1', 'NOTE' => 'Bar Table, top shelf of the north room', 'LEAD' => 'Kim, Lee', 'TEL' => '5/12/2026'), array('ID' => '3', 'ORG' => '0601', 'FY' => '', 'NOTE' => 'costs $5', 'LEAD' => 'Mary Ann Poe', 'TEL' => '')), $S, <<<'LIST'
+T count(ORG = /^14/) = 0
+T count(ORG = /^60/) = 0
+T count(ORG = /^0601/) = 2
+T count(ORG = /^1402/) = 0
+T count(ORG = /^(14)/) = 0
+T count(ORG = /^14-/) = 0
+T count(ORG = /01-01/) = 0
+- count(ORG = /^(?:601|77)$/) = 0
+T count(ORG = /^(?:14|60)/) = 0
+T count(ORG = /^(14|60)-(01|02)$/) = 0
+T count(ORG = /00$/) = 0
+T count(ORG contains 1402) = 0
+T count(ORG contains 0601) = 2
+T count(ORG contains '1402') = 0
+- count(ORG contains '06-01') = 0
+- count(ORG = /^601$/) = 0
+- count(FY = /FY2026/) = 0
+- count(FY = /FY 26/) = 0
+- count(FY = /FY25/) = 0
+T count(FY = /FY27/) = 0
+- count(ID = /R-01/) = 0
+- count(NOTE = /Open (new)/) = 0
+T count(NOTE = /Open \(new\)/) = 1
+- count(NOTE = /Open(new)/) = 0
+- count(NOTE = /Open\(new\)/) = 0
+- count(NOTE contains 'Open-(new)') = 0
+- count(NOTE contains '(open)') = 0
+- count(NOTE = /Open \[new\]/) = 0
+T count(NOTE = /Open \[old\]/) = 0
+T count(NOTE contains '(new)') = 1
+T count(NOTE contains '(pen)') = 0
+T count(NOTE contains '(ope)') = 0
+- count(NOTE = /$5/) = 0
+T count(NOTE = /art/) = 0
+- count(NOTE contains bartable) = 0
+- count(NOTE = /TopShelf/) = 0
+T count(NOTE contains bartab) = 0
+- count(NOTE contains 'shelf top') = 0
+T count(NOTE contains 'Table room') = 0
+T count(NOTE = /Bar\|Poe/) = 0
+- count(LEAD contains 'Jane Doe') = 0
+- count(LEAD = 'Jane Doe') = 0
+- count(LEAD = Jane Doe) = 0
+- count(LEAD != 'Jane Doe') = 3
+- count(LEAD = /Jane Doe/) = 0
+- count(LEAD = /^Jane Doe$/) = 0
+- count(LEAD = /Jane Doe|Ann Lee/) = 0
+- count(LEAD = 'Lee B. Kim') = 0
+- count(LEAD contains 'Mary Poe') = 0
+T count(LEAD = 'Mary Poe') = 0
+T count(LEAD = 'Jane Roe') = 0
+T count(LEAD contains 'Jane Kim') = 0
+T count(LEAD = 'Doe, Jane A.') = 1
+- count(TEL contains 9195152011) = 0
+- count(TEL = /9195152011|555/) = 0
+T count(TEL contains 9195152012) = 0
+T count(TEL contains 512) = 0
+- count(TEL contains 5122026) = 0
+- count(TEL contains 5152011) = 0
+T count(TEL = /^5152011$/) = 0
+- count(TEL = /Blank/) = 0
+- count(TEL = /\[Blank\]/) = 0
+- count(TEL != /blank/) = 3
+T count(ORG = /Blank/) = 0
 LIST
 );
 // ...what a last reader found: a value written two ways, a word that ends in "or", a half, two values in one text, a time of day, Word's quotes
@@ -834,7 +1025,7 @@ LIST
 // ...a nested table's column has several values in a row; a column no row has; no rows at all
 $RT = array(array('ID' => 'P-1', 'STATUS' => 'Open', 'STAGE' => 'x', 'ACTIVE' => '@@JSON[{"PT_ID":"1","ST":"Open","STAGE":"Old"},{"PT_ID":"2","ST":"Late","STAGE":"x"}]'), array('ID' => 'P-2', 'STATUS' => 'Late', 'STAGE' => 'Old', 'ACTIVE' => '@@JSON[]'));
 $skips('SK nested', $RT, $S, <<<'LIST'
-- count((ST = Late) and STATUS = Open) = 0
+F count((ST = Late) and STATUS = Open) = 0
 - count((ACTIVE = Late) and STATUS = Open) = 0
 - count((ACTIVE contains x) and STATUS = Open) = 0
 - count((NOPE = x) and STATUS = Open) = 0
@@ -844,6 +1035,272 @@ LIST
 );
 foreach (array('count((PI = "O\'Brien" or B = 2) and AMT > 5) = 0' => true, '(sum(AMT, (A = 1 or B = 2) and C = 3)) = 0' => true, '(distinct(PI)) > 0' => false, "count(DEPT = Dean's Office) = 0" => true, '(count() = 0)' => true, '(count())' => false, 'calc(count() + 1) = 1' => true, '(max(AMT)) < 5' => null, '(avg(AMT) = 0)' => null,
     'count(STATUS in (Open, Closed)) = 0' => true, 'count(STATUS = Open) = 0' => true, 'case(not (count() > 3), 1, 0) = 0' => null) as $q => $w) ck('SK no rows: ' . $q, evaluate_custom_condition($q, array(), array(), 'standard', array()), $w);
+
+// ---- SC: every skip condition is read so, not only one with parentheses or an apostrophe (_custcond_read; 2026-12-25, setaside). Before, a call's answer was put back into the text and read
+// again: what is F here, or has no answer, was true whatever the rows held, and the mail stayed behind ----
+clean(); store(array()); marks(array()); notes(array()); $S = st(array(), array()); $in = function ($n, $f = 'm/d/Y') { return date($f, strtotime(date('Y-m-d') . ' ' . $n . ' days')); };
+$RS = $enc(array(array('ID' => 'P-1', 'STATUS' => 'Open', 'PI' => "O'Brien", 'TYPE' => 'New', 'AMT' => '1500', 'BAL' => '$1,250.50', 'DUE' => $in(10), 'LAST' => $in(0, 'Y-m-d') . ' 00:00:01', 'QTY' => '7', 'A' => '1', 'MON' => '09', 'CODES' => '1402', 'PCT' => '45%', 'SMALL' => '0.4%', 'BACK' => $in(-20), 'LEAD' => "O'Brien", 'DONE' => 'Active', 'ODD' => '$ 500.00', 'ACTIVE' => '@@JSON[{"PT_ID":"1","QTY2":"9"}]'),
+    array('ID' => 'P-2', 'STATUS' => 'Closed', 'PI' => "O'Brien", 'TYPE' => 'N/A', 'AMT' => '300', 'BAL' => '$90.00', 'DUE' => $in(200), 'LAST' => $in(-3, 'Y-m-d') . ' 09:00:00', 'QTY' => '2', 'A' => '14', 'MON' => '08', 'CODES' => '0601', 'PCT' => '5%', 'SMALL' => '0.2%', 'BACK' => $in(-5), 'LEAD' => 'Lee', 'DONE' => 'Hold', 'ODD' => '20', 'ACTIVE' => '@@JSON[]'),
+    array('ID' => 'P-3', 'STATUS' => 'Open', 'PI' => 'Lee', 'TYPE' => 'New', 'AMT' => '50', 'BAL' => '($500.00)', 'DUE' => '', 'LAST' => '', 'QTY' => '', 'A' => '20', 'MON' => '01', 'CODES' => '1402', 'PCT' => '', 'SMALL' => '', 'BACK' => '', 'LEAD' => 'Lee', 'DONE' => '', 'ODD' => '', 'ACTIVE' => '@@JSON[{"PT_ID":"2","QTY2":"1"}]')));
+// a row condition that found nothing, and "= 0" was so
+$skips('SC rows', $RS, $S, <<<'LIST'
+- count(AMT between 100 and 2000) = 0
+- count(not Open) = 0
+- count(STATUS != Open and not New) = 0
+F count(DUE < today + 30) = 0
+T count(DUE < today + 30) = 1
+T count(DUE < TODAY+30) == 1
+T count(DUE > today - 5 and DUE < today + 300) = 2
+- count(DUE < 12-31-2099) = 0
+F count(DUE < 12/31/2099) = 0
+T count(DUE < 31-DEC-2099) = 2
+F count(ACTIVE.QTY2 > 6) = 0
+T count(ACTIVE.QTY2 > 6) = 1
+T count({ACTIVE.QTY2} > 6) = 1
+T count(QTY2 > 6) = 1
+T sum(ACTIVE.QTY2) = 10
+- count(LAST < now()) = 0
+F count(LAST < today + 1) = 0
+- count(LAST < now() and STATUS = Closed) = 0
+F count(TYPE!=N/A and STATUS!=N/A) = 0
+T count(TYPE!=N/A and STATUS!=N/A) = 2
+T count(TYPE=N/A) = 1
+- case(count() > 0 and STATUS = /Open/, 1, 0) = 0
+- count(STATSU = Open) = 0
+- count(PI = LEAD) = 0
+- count(PI = "LEAD") = 0
+T count(PI = //LEAD//) = 0
+T count(PI = {LEAD}) = 2
+T count(PI != {LEAD}) = 1
+T count(DONE = Active) = 1
+T count(AMT > {QTY}) = 2
+T count(BACK < {DUE}) = 2
+- count(ODD = 500) = 0
+F count(BAL = '$1,250.50') = 0
+T count(BAL = 1250.5) = 1
+T count(BAL < 0) = 1
+T count(BAL = -500) = 1
+T count(PCT >= 5) = 2
+T count(PCT > 40%) = 1
+- count(SMALL > 0.3) = 0
+T count(SMALL > 0.3%) = 1
+T count(STATUS = OPEN) = 2
+T count(STATUS = /^op/) = 2
+T count(STATUS != /^op/) = 1
+T count(CODES = /^14|^06/) = 3
+- count(CODES = /^'14'/) = 0
+- count(STATUS = //'Open'//) = 0
+T count(DUE:year = 2020) = 0
+T count(PI:copies > 1) = 2
+T count(AMT = 100-400) = 1
+T count(AMT != 100-400) = 2
+- count(AMT = 400-100) = 0
+T count(AMT >= 100 and <= 400) = 1
+T count(AMT <> 300) = 2
+T count(AMT > 100, all) = 2
+LIST
+);
+// a call in a call, whose answer lost its cents, its sign or its zero; a call of no rows; a number in parentheses
+$skips('SC calls', $RS, $S, <<<'LIST'
+F round(sum(A) / 3, 2) < 5
+T round(sum(A) / 3, 2) = 11.67
+F calc(max(MON) + 1) < 5
+T calc(max(MON) + 1) = 10
+- avg(A, STATUS = Nobody) < 5
+- max(AMT, STATUS = Pending) > 1000
+- min(AMT, STATUS = Pending) < 1000
+- median(AMT, STATUS = Pending) = 0
+- mode(PI, STATUS = Pending) != Lee
+- lookup(PI, STATUS = Pending) != Lee
+T sum(AMT, STATUS = Pending) < 5
+T distinct(PI, STATUS = Pending) = 0
+- count() != (3)
+- count() = (3)
+T count() = 3
+F mode(PI) != "O'Brien"
+T mode(PI) = O'Brien
+F case(count() > 0, mode(PI), 'none') != "O'Brien"
+F count(BAL = max(BAL)) = 0
+T count(BAL = max(BAL)) = 1
+T count(BAL < max(BAL) / 2) = 2
+F calc(lookup(BAL, ID = 'P-1') * 2) < 5
+T calc(lookup(BAL, ID = 'P-1') * 2) = 2501
+F case(1 = 1, max(BAL), 0) < 5
+T case(1 = 1, max(BAL), 0) = 1250.5
+F mod(max(BAL), 100) = 1
+T mod(max(BAL), 100) = 50.5
+T round(max(BAL), 0) = 1251
+T abs(min(BAL)) = 500
+T min(BAL) = -500
+T min(BAL) = (500)
+T min(BAL) = '($500.00)'
+- max(AMT) = (1500)
+- floor(case(count() > 9, (2), (10))) < 5
+- calc(case(1 = 1, (10), 2) + 1) < 5
+- round((10), 0) > 5
+- mod(10, (3)) = 1
+- string(length, case(1 = 1, (10), 2)) = 4
+T calc((5) + 3) = 8
+- calc(1 / 0) = 0
+- mod(5, 0) = 0
+- sum(AMT) + sum(QTY) < 100
+- sum(AMT) - sum(QTY) < 100
+T calc(sum(AMT) - sum(QTY)) = 1841
+T sum(AMT) <> 5
+- count(STATUS = Open) = 0 and count() > 1
+- count(STATUS = Open) = 0 or count() > 1
+T count(STATUS = Open)
+F count(STATUS = Late)
+T 5 > 0
+- Open
+LIST
+);
+// days, not their letters: 9/1 stands before 12/1; percents; two texts, letter by letter as in case()
+$skips('SC sides', $RS, $S, str_replace(array('@DAY', '@YEAR', '@IN10', '@OLD'), array(date('l'), date('Y'), $in(10, 'Y-m-d'), $in(-20, 'd-M-y')), <<<'LIST'
+F max(DUE) < now()
+T max(DUE) > now()
+T max(BACK) < now()
+T min(DUE) = @IN10
+T min(DUE) = '@IN10'
+T min(BACK) = @OLD
+F min(DUE) != @IN10
+T date_format(min(DUE), 'YYYY-MM-DD', '+30 days') > today+30
+T date_diff(now(), min(BACK), days) > 15
+T now('dddd') = '@DAY'
+F now('dddd') != @DAY
+T now('YYYY') = @YEAR
+T max(PCT) = 45
+T max(PCT) = 45%
+T max(PCT) > 2
+T max(PCT) > 0
+- max(PCT) < 1
+- max(PCT) < 0.4
+- avg(SMALL) > 0.1
+T mode(STATUS) = Open
+T mode(STATUS) == "Open"
+- mode(STATUS) = 'OPEN'
+- mode(STATUS) != 'open'
+F mode(STATUS) = 'Late'
+T mode(STATUS) != "Active"
+- mode(STATUS) != LEAD
+- mode(STATUS) > Late
+T case(count() > 0, 'yes', 'no') = yes
+- case(count() > 0, 'yes', 'no') = 'Yes'
+T string(uppercase, mode(STATUS)) = 'OPEN'
+T '06' != '14'
+F '1' = 0
+T 'Ofc of Sponsored Programs' = 'Ofc of Sponsored Programs'
+- max(DUE) > 5
+- max(AMT) > 1/1/2026
+LIST
+));
+// ...a line each for what no other line above needs: taken out, it gives most of these an answer that is not so (2026-12-25, setaside)
+$RG = $enc(array(array('ID' => 'P-1', 'STATUS' => 'Open', 'PI' => 'O\'Brien', 'TITLE' => 'Smith, Ann', 'AMT' => '1500', 'QTY' => '7', 'PCT' => '45%', 'DUE' => '12/31/2099', 'MID' => date('Y-m-d') . ' 00:00:00', 'ZED' => '-05', 'KAY' => '5k', 'ODD' => '$ 500.00', 'ODD2' => '$ 500', 'MONTH' => 'Dec 2026', 'WD' => 'Fri', 'WD2' => 'Friday', 'FY' => 'FY26', 'PROP' => '2024-0007', 'NAME' => 'John  Smith', 'MIXED' => '12/31/2099', 'HTM' => '@@HTML<b>Open</b><i>Closed</i>', 'PLAN' => 'Open', 'STAGE' => 'In-Review', 'ACTIVE' => '@@JSON[{"PT_ID":"1","QTY2":"9","STN":"In Review","MIXN":"12/31/2099","DAYN":"12/31/2099"}]'),
+    array('ID' => 'P-2', 'STATUS' => 'Open', 'PI' => 'Lee; Kim', 'TITLE' => 'Beta', 'AMT' => '300', 'QTY' => '2', 'PCT' => '5%', 'DUE' => '10/01/2020', 'MID' => '12/31/2099', 'ZED' => '3', 'KAY' => '20', 'ODD' => '$ 500.00', 'ODD2' => '$ 500', 'MONTH' => 'Dec 2026', 'WD' => 'Fri', 'WD2' => 'Friday', 'FY' => 'FY26', 'PROP' => '2024-0008', 'NAME' => 'John Smith', 'MIXED' => '5', 'HTM' => 'Late', 'PLAN' => 'Open', 'STAGE' => 'In Review', 'ACTIVE' => '@@JSON[]'),
+    array('ID' => 'P-3', 'STATUS' => 'Closed', 'PI' => 'Lee', 'TITLE' => 'Gamma', 'AMT' => '50', 'QTY' => '', 'PCT' => '', 'DUE' => '', 'MID' => '', 'ZED' => '', 'KAY' => '', 'ODD' => '', 'ODD2' => '', 'MONTH' => '', 'WD' => '', 'WD2' => '', 'FY' => '', 'PROP' => '', 'NAME' => 'Lee', 'MIXED' => '', 'HTM' => '', 'PLAN' => 'In-Review', 'STAGE' => 'Done', 'ACTIVE' => '@@JSON[{"PT_ID":"2","QTY2":"1","STN":"Done","MIXN":"5","DAYN":"10/01/2020"}]'),
+    array('ID' => 'P-4', 'STATUS' => '', 'PI' => '', 'TITLE' => '', 'AMT' => '20', 'QTY' => '1', 'PCT' => '', 'DUE' => '', 'MID' => '', 'ZED' => '', 'KAY' => '', 'ODD' => '', 'ODD2' => '', 'MONTH' => '', 'WD' => '', 'WD2' => '', 'FY' => '', 'PROP' => '', 'NAME' => 'Lee', 'MIXED' => '', 'HTM' => '', 'PLAN' => 'Star*', 'STAGE' => '', 'ACTIVE' => '@@JSON[]')));
+$skips('SC gaps', $RG, $S, <<<'LIST'
+F calc(0.1 + 0.2 - 0.3)
+T calc(0.1 + 0.2) = 0.3
+- count(ZED < 0) = 0
+T count(MID < now()) = 0
+- 1 = (count() > 1)
+- Open = (count() > 1)
+- max(PCT) < max(AMT)
+- count(PCT < max(AMT)) = 2
+- mode(ODD) != mode(ODD2)
+- mode(MONTH) != 'December 2026'
+- mode(WD) != Friday
+- calc(1 / 3, 2) = 0.33
+T calc(1 / 4, 2) = 0.25
+T mod(0.3, 0.1) = 0
+- count(DUE = 13/45/2026) = 0
+- calc(5.5 % 2) = 1.5
+T calc(5 % 2) = 1
+- case((5), 1, 0) = 1
+- case(Open or 1 = 1, 1, 0) = 1
+- case(1 = 1 or 1 = 2 and 1 = 3, 1, 0) = 1
+T case(1 = 1 or 1 = 2 or 1 = 3, 1, 0) = 1
+- string(length, max(AMT, STATUS = Nobody)) = 0
+- string(length, max(AMT, STATUS = Nobody)) < 5
+- date_diff(now(), max(DUE, STATUS = Nobody), days) = 0
+- string(uppercase, STATUS) = STATUS
+T string(uppercase, Late) = LATE
+- sum(KAY) = 20
+- max(KAY) = 20
+- max(MIXED) > 1/1/2020
+- sum(DUE) = 0
+T sum(AMT, all) = 1870
+- lookup(PI, all) = O'Brien
+- lookup(PI) = O'Brien
+- avg(QTY2, STATUS = Nobody) < 5
+T sum(QTY2, STATUS = Nobody) < 5
+T avg(QTY2) = 5
+T case(1 = 2, stddev(AMT, STATUS = Closed), 5) = 5
+- stddev(AMT, STATUS = Closed) = 0
+- mode(NAME) = 'John Smith'
+- mode(NAME) != 'John Smith'
+- lookup(STATUS, ID = P-4) != Open
+T lookup(STATUS, ID = P-3) != Open
+T mode(PLAN) != 'Star*'
+- mode(PLAN) != 'In Review'
+T case(1 = 2, rank(9, AMT), 5) = 5
+- rank(9, AMT) = 20
+T rank(-1, AMT) = 20
+- count({STATSU} = Open) = 0
+- count(HTM = Open) = 0
+- count(AMT > {STATUS}) = 0
+- count(WD = {WD2}) = 0
+- count(AMT < max(AMT, STATUS = Nobody)) = 0
+F count(DUE < 2999) = 0
+T count(DUE < 2999) = 2
+T count(DUE = 2099) = 1
+T count(DUE = Dec 2099) = 1
+- count(STAGE != 'In-Review') = 3
+T count(STAGE = 'In-Review') = 2
+- sum(AMT, STAGE != 'In-Review') > 5
+- count(DUE:year = twenty) = 0
+- count(PI:dsemi = 'Op*') = 0
+T count(PI:dsemi = Lee) = 2
+- count(STATUS = is) = 0
+- count(STATUS = like Open) = 0
+- count(STATUS = not) = 0
+- count(WD = Friday) = 0
+- count(FY = FY2026) = 0
+T count(FY = FY27) = 0
+T count(PROP = 2024-0123) = 0
+T count(PROP = 2024-0007) = 1
+- count(PROP = 20240007) = 0
+T count(TITLE = `Smith, Ann`) = 1
+T count(PI = `O'Brien`) = 1
+- max(MIXN) > 5
+- min(MIXN) = 5
+- sum(DAYN) = 0
+T max(DAYN) = 12/31/2099
+- case(1 = 2, lookup(QTY2), 5) = 5
+- count(STN != 'In-Review') = 1
+T count(STN = 'In-Review') = 1
+T count() = 4 // four rows
+F count() > 4 // (none) today
+T count(/* the open ones */ STATUS = Open) = 2
+LIST
+);
+// a journal column has no number of its own; a row that lacks the column; and none of the lists makes PHP complain (a name no column has was looked up all the same)
+store(array('rev' => array('P-1' => 'yes'))); $skips('SC journal', $RG, $SJ, "- sum(Dean's pick) = 0\n- distinct({Dean's pick}) = 0\n- max(Due by) != 5\nT count({Dean's pick} = yes) = 1");
+$ragged = $RG; unset($ragged[1]['AMT']); $skips('SC ragged', $ragged, $S, "- count(AMT > 100) = 1\nT count(QTY > 1) = 2");
+$said = array(); set_error_handler(function ($no, $m) use (&$said) { if (strpos($m, 'file_put_contents') === false) $said[] = $m; return true; });
+foreach (array('count({STATSU} = Open) = 0', 'count(STATSU = Open) = 0', 'sum({NOSUCH}) = 0', 'count(AMT = {NOSUCH}) = 0', 'count(DUE:nosuch = 1) = 0', 'avg(AMT, STATUS = Nobody) < 5', 'max(DUE) > today', '') as $x) skip_($RG, $S, $x);
+restore_error_handler(); ck('SC no complaint of PHP', array_values(array_unique($said)), array()); clean(); store(array()); marks(array()); notes(array());
+// ...a recipient's own values: a text where one stands alone, the pattern's own part inside /.../ (it was /^'1402'/, which fits nothing)
+$who = array('lname' => "O'Brien", 'dept' => "Dean's Office", 'ouc2d' => '14', 'ouc4d' => '1402', 'ouc6d' => '', 'oucs' => '1402|0601', 'pi_eligible' => 1, 'empl_status' => 'A');
+foreach (array('count(CODES = /^{OUC4D}/) = 0' => false, 'count(CODES = /^{OUC4D}/) = 2' => true, 'count(CODES = /^{ouc2d}/) = 2' => true, 'count(CODES != /^{OUC4D}/) = 1' => true, 'count(CODES = //{OUC4D}//) = 2' => true, 'count(CODES = /^{OUCS}$/) = 3' => true, 'count(CODES = /^{OUCS}$/) = 0' => false,
+    'count(CODES = {OUC4D}) = 2' => true, "count(CODES = '{OUC4D}') = 2" => true, 'count(CODES = "{OUC4D}") = 2' => true, 'count(CODES = { OUC4D }) = 2' => true, 'count(CODES = /^{OUC6D}/) = 0' => null, 'count(PI = {LNAME}) = 2' => true, 'count(PI = /^{LNAME}$/) = 2' => true, 'count(PI contains {LNAME}) = 2' => true, "count(PI = '{LNAME}') = 0" => false,
+    "{OUC2D} != '06'" => true, "{OUC2D} = '14'" => true, '{PI_ELIGIBLE} = 0' => false, "{EMPL_STATUS} != 'A'" => false, "{DEPT} = \"Dean's Office\"" => true, "{DEPT} != 'Law'" => true, "{OUC6D} = '140201'" => false, 'count(STATUS = Open) > {PI_ELIGIBLE}' => true) as $q => $w)
+    ck('SC recipient ' . $q, skip_($RS, $S, function_exists('_sr_condition_recipient_vars') ? _sr_condition_recipient_vars($q, $who) : _sr_substitute_recipient_vars_sql($q, $who)), $w);
+// ...one line in the task's log says what could not be read, from where on; none where there is an answer
+foreach (array('count(not Open) = 0' => 'not Open) = 0', 'sum(AMT) - sum(QTY) < 100' => '- sum(QTY) < 100', 'count(STATSU = Open) = 0' => 'STATSU = Open) = 0', 'avg(A, STATUS = Nobody) < 5' => 'read one way throughout', 'count(STATUS = Late) = 0' => '') as $q => $w) {
+    ob_start(); skip_($RS, $S, $q); $l = preg_grep('/Custom condition/', explode("\n", ob_get_clean())); ck('SC log ' . $q, $w === '' ? count($l) : array(count($l), strpos((string)reset($l), $w) !== false), $w === '' ? 0 : array(1, true));
+}
 
 // ---- FL: the report's flags are read once a request; asked for again under the report's row (a note's file, manage_journal.php), as saved now ----
 $a = strpos($mj, "\nfunction journalReportStateFlags("); $b = strpos($mj, "\n}\n", (int)$a);
@@ -875,7 +1332,7 @@ foreach (array('shown' => st($SHO), 'renamed' => st($REN), 'off' => st($SHO, arr
     clean(); if (function_exists('journalGoneCols')) journalGoneCols(array()); store(array('status' => array('P-3' => 'Done')));
     foreach (array('ACTIVE.STATUS = Done' => 'P-2', '{ACTIVE.STATUS} != Done' => 'P-1 P-3', 'STATUS = Done' => $k === 'shown' ? 'P-3' : 'P-2') as $q => $w) {
         ck("PN $k $q", array(flt($RP, $SP, $q), send($RP, $SP, $q), hl($RP, $SP, $q), cnt($RP, $SP, $q)), array($w, $w, $w, (string)count(explode(' ', $w)))); }
-    ck("PN $k group", gids(run($RP, array_merge($SP, array('groupBy' => 'ACTIVE.STATUS')))), 'Awarded: P-1 | Done: P-2 | [Blank]: P-3');
+    ck("PN $k group", gids(run($RP, array_merge($SP, array('groupBy' => 'ACTIVE.STATUS')))), '[Blank]: P-3 | Awarded: P-1 | Done: P-2');
 }
 clean(); if (function_exists('journalGoneCols')) journalGoneCols(array());
 // a rename alone (the current names stay the same): the nested names are read again

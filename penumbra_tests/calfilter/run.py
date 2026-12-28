@@ -62,8 +62,11 @@ MUTANTS = {
     'typeoff':   ("        if (typesOff[t.type]) return false;", "        if (false) return false;", ['T1', 'T2', 'T3', 'M1']),
     'notitle':   ("[t.title, t.short, t.subject", "[t.short, t.subject", ['Q1']),
     'enter':     ("        if (e.key === 'Enter') e.preventDefault();", "        if (e.key === 'Enter') {}", ['Q3']),
-    'rangechip': ("return !empty($c['on']) && in_array($c['k'], array('report', 'user'), true); }", "return true; }", ['P1']),
-    'prefchip':  ("return !empty($c['on']) && in_array($c['k'], array('report', 'user'), true); }", "return !empty($c['on']); }", ['P1']),
+    # (2026-12-26, faultfix2) the next two and scopeclear: ?tag= is a scope too
+    'rangechip': ("return !empty($c['on']) && in_array($c['k'], array('report', 'user', 'tag'), true); }", "return true; }",
+                  ['P1', 'P2', 'P3', 'D1', 'T1', 'T2', 'T3', 'Q1', 'Q4', 'H1', 'R1', 'O1', 'O2', 'Y1', 'Y3', 'Y5', 'U2', 'U3']),
+    'prefchip':  ("return !empty($c['on']) && in_array($c['k'], array('report', 'user', 'tag'), true); }", "return !empty($c['on']); }",
+                  ['P1', 'P2', 'P3', 'D1', 'T1', 'T2', 'T3', 'Q1', 'Q4', 'H1', 'R1', 'O1', 'O2', 'Y1', 'Y3', 'Y4', 'Y5', 'U2', 'U3']),
     'persist':   ("localStorage.setItem('penumbra_cal_types_off', JSON.stringify(Object.keys(typesOff)));", "localStorage.setItem('penumbra_cal_types_off', '[]');", ['T1', 'T2']),
     'daytext':   ("'No tasks matching the current filters run on this day.'", "'No tasks are scheduled to run on this day.'", ['E1']),
     'agpage':    ("        if (view === 'agenda') { agStart = new Date(agStart.getFullYear(), agStart.getMonth(), agStart.getDate() + 7 * dir); setView('agenda'); return; }", "", ['A4']),
@@ -71,7 +74,7 @@ MUTANTS = {
     'noroll':    ("    document.addEventListener('visibilitychange', rollDay);", "", ['D2']),
     'rollpaged': ("        if (agStart.getTime() === old.getTime()) agStart = new Date(now.getTime());", "        agStart = new Date(now.getTime());", ['D3']),
     'typesone':  ("        var n = serverOn + (Object.keys(typesOff).length ? 1 : 0) + (query !== '' ? 1 : 0) + ((ownerQ !== '' || notMe) ? 1 : 0) + ((hideChk && !hidePaused) ? 1 : 0);", "        var n = serverOn + Object.keys(typesOff).length + (query !== '' ? 1 : 0) + ((ownerQ !== '' || notMe) ? 1 : 0) + ((hideChk && !hidePaused) ? 1 : 0);", ['T3', 'U2']),
-    'scopeclear':("        ['report_id', 'report', 'user', 'filter_submitted'].forEach(function (k) { p.delete(k); });", "        ['filter_submitted'].forEach(function (k) { p.delete(k); });", ['C1', 'C2']),
+    'scopeclear':("        ['report_id', 'report', 'user', 'tag', 'filter_submitted'].forEach(function (k) { p.delete(k); });", "        ['filter_submitted'].forEach(function (k) { p.delete(k); });", ['C1', 'C2']),
     'clearlate': ("    var GRID = document.getElementById('calGrid');\n    if (!GRID) return; // no tasks -> empty state only; toolbar still shows the month", "    var GRID = document.getElementById('calGrid');\n    if (!GRID) { window.penumbraClearFilter = window.__origClear; return; }", ['C2']),
     'gridpred':  ("            if (!taskVisible(TASKS[i])) continue;  // the filter bar: paused / type / search", "            if (hidePaused && !TASKS[i].active) continue;", ['T1', 'T3', 'Q1', 'E1', 'M1']),
     'noshown':   ("                ? base + ' · ' + shown + ' shown' : base;", "                ? base : base;", ['D1', 'Q1']),
@@ -113,9 +116,9 @@ MUTANTS = {
     # WCAG Serious fixes (2026-10-15): sidebar 3.2.2 / 1.3.1, heatmap picker 2.1.1, combobox 4.1.2,
     # "/" off switch 2.1.4, pause-button ink 1.4.3, calendar grid 1.3.1
     'slashoff':  ("        if (typeof window.penumbraSingleKeysOff === 'function' && window.penumbraSingleKeysOff()) return;\n", "", ['K2']),
-    'keyedsubmit': ("        if (!keyedChange()) { submitFilters(); return; }", "        { submitFilters(); return; }", ['SB2', 'SB3', 'SB5']),
+    'keyedsubmit': ("        if (typed !== true && !keyedChange()) { submitFilters(); return; }", "        { submitFilters(); return; }", ['SB2', 'SB3', 'SB5']),
     'enterapply': ("                if (e.key !== 'Enter' || !filtersPending) return;", "                return;", ['SB2']),
-    'rangefocus': ("            if (!keyedChange()) fromIn.focus();", "            fromIn.focus();", ['SB4']),
+    'rangefocus': ("            if (!keyedChange()) pair.enter();", "            pair.enter();", ['SB4']),
     'actlabel':  ('            <label for="fActions">Activity</label>', '            <label>Activity</label>', ['SB6']),
     'grouplbl':  ('" role="group" aria-labelledby="fgVisLbl">', '">', ['SB6']),
     # Day and Hour in the sidebar (2026-10-15)
@@ -373,6 +376,7 @@ def stage_side(run, text):
            '<button type="button" class="ac-clear" data-for="fUser" aria-label="Clear the user filter" hidden>&times;</button><div class="ac-menu" id="fUserMenu" role="listbox" aria-label="Matching users"></div></div>\n'
            '<label><input type="checkbox" name="excl_admins" value="1"> Hide admin activity</label>\n'
            + apply_bar + '\n</aside>\n<main>\n<button type="button" id="elsewhere">elsewhere</button></main></form>\n'
+           '<script>\n' + read(os.path.join(APP, 'js', 'penumbra_daybox.js')) + '\n</script>\n'   # (2026-12-25, daybox2) its date boxes
            "<script>window.__navs = []; document.querySelector('form.console-shell').addEventListener('submit', function (e) { e.preventDefault(); window.__navs.push('native submit'); });</script>\n"
            '<script>(function () {\n' + sub + '\n})();</script>\n<script>\n' + clickf + '\n</script>\n<script>\n' + ac + '\n</script>\n</body></html>\n')
     tpl_path = os.path.join(run, 'side.php')

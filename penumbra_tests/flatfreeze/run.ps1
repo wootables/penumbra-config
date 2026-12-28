@@ -16,7 +16,7 @@
 #   Phase K is the SAME case table in both halves: data columns frozen on screen ==
 #   the sheet's xSplit. Change a row in one file, change it in the other.
 #
-#   run.ps1                      live files             EXPECTED: browser 88 / 0, runner PASS 38 FAIL 0
+#   run.ps1                      live files             EXPECTED: browser 96 / 0 (88 and, since 2026-12-25, the 8 of frames_check.py), runner PASS 38 FAIL 0
 #                                (2026-10-01 bdown: + phase D, 12 asserts - breakdown tables. CONTROL: the
 #                                index.php before it with this main.js = 87 / 1, exactly D10 - the notice
 #                                under the heading; the main.js before it stops at D0, no breakdown API.
@@ -45,8 +45,9 @@
 # Prints RESULT: GREEN/RED instead of exiting (an exit kills the caller).
 # Stages into %TEMP%; writes nothing to the webroot.
 #
-# NOT covered here (needs real frames, which --dump-dom never renders): that the
-# ResizeObserver CALLBACK fires on a width change. The harness stubs RO and rAF;
+# NOT covered by the page itself (needs real frames, which --dump-dom never renders): that the
+# ResizeObserver CALLBACK fires on a width change: frames_check.py, which a plain run calls after it since 2026-12-25
+# (F1 to F7 among the browser's lines). The harness stubs RO and rAF;
 # G15 proves what is observed and G16 proves the MutationObserver path end to end.
 # =============================================================================
 param([string]$MainJs = '', [string]$MainCss = '', [string]$IndexPhp = '', [string]$Runner = '',
@@ -238,6 +239,12 @@ function Invoke-Browser([string]$mainText, [string]$tag) {
       if ($parsed.pageErrors -and $parsed.pageErrors.Count) { Write-Host "  [$tag] page errors: $($parsed.pageErrors -join ' | ')" -ForegroundColor DarkYellow }
       foreach ($r in $parsed.results) { $out += [pscustomobject]@{ name = [string]$r.name; pass = [bool]$r.pass; detail = [string]$r.detail } }
     }
+  }
+  # (2026-12-25, faultfix) frames_check.py, the half that needs real frames, on the page staged above: nothing started it
+  if ($tag -eq 'browser' -and -not $Mutant -and -not $Control) {
+    $fr = @(& py -3 (Join-Path $here 'frames_check.py') --dir $run --port (Get-Random -Minimum 20000 -Maximum 45000) | ForEach-Object { [string]$_ })
+    foreach ($l in $fr) { if ($l -match '^  (PASS|FAIL)  (.*?)  \[(.*)\]\s*$') { $out += [pscustomobject]@{ name = $Matches[2]; pass = ($Matches[1] -eq 'PASS'); detail = $Matches[3] } } }
+    if (-not ($fr -match '^SUMMARY frames')) { $out += [pscustomobject]@{ name = 'frames_check.py ran to its end'; pass = $false; detail = (($fr | Select-Object -Last 3) -join ' / ') } }
   }
   if (-not $Keep) { try { [IO.Directory]::Delete($run, $true) } catch {} } else { Write-Host "kept: $run" }
   return ,$out

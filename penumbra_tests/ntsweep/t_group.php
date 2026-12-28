@@ -266,10 +266,10 @@ if (on('ties')) {
     $one = function ($t) { return array('groupBy' => 'PI', 'groupAgg' => array('column' => 'AMOUNT', 'type' => $t), 'groupSort' => array('key' => 'summary', 'dir' => 'asc')); };
     $mode = function ($t, $d) { return array('groupBy' => 'PI,STATUS', 'groupAgg' => array('column' => 'WORD', 'type' => $t), 'groupSort' => array('key' => 'summary', 'dir' => $d)); };
     foreach (array(
-        array('enc-count', $er, array('groupBy' => 'BAND', 'groupSort' => array('key' => 'count', 'dir' => 'desc')), '10K-20K | <10K | >20K | A&B'),
-        array('enc-sum', $er, array('groupBy' => 'BAND') + $bySum, '10K-20K | <10K | >20K | A&B'),
-        array('enc-inner', $er, array('groupBy' => 'KIND,BAND') + $bySum, 'One[10K-20K, <10K, >20K, A&B] | Two[10K-20K, <10K, >20K, A&B]'),
-        array('enc-top2', $er, array('groupBy' => 'BAND', 'groupLimit' => array('n' => 2, 'dir' => 'top', 'other' => false)) + $bySum, '10K-20K | <10K'),
+        array('enc-count', $er, array('groupBy' => 'BAND', 'groupSort' => array('key' => 'count', 'dir' => 'desc')), '<10K | >20K | 10K-20K | A&B'),   // (2026-12-26, grpnum) equal ones by name as on the page: signs before digits
+        array('enc-sum', $er, array('groupBy' => 'BAND') + $bySum, '<10K | >20K | 10K-20K | A&B'),
+        array('enc-inner', $er, array('groupBy' => 'KIND,BAND') + $bySum, 'One[<10K, >20K, 10K-20K, A&B] | Two[<10K, >20K, 10K-20K, A&B]'),
+        array('enc-top2', $er, array('groupBy' => 'BAND', 'groupLimit' => array('n' => 2, 'dir' => 'top', 'other' => false)) + $bySum, '<10K | >20K'),
         array('mode-asc', $mr, $mode('mode', 'asc'), 'Adams[Closed, Open] | Baker[Closed, Open]'),
         array('mode-desc', $mr, $mode('mode', 'desc'), 'Adams[Open, Closed] | Baker[Closed, Open]'),
         array('antimode-desc', $mr, $mode('antimode', 'desc'), 'Adams[Open, Closed] | Baker[Closed, Open]'),

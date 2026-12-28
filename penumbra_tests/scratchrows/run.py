@@ -21,7 +21,7 @@ APP = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_daybox.js']
 SCN = ['add', 'rerun', 'remove', 'more', 'guard', 'nomatch', 'xss', 'adminview', 'stale', 'drop', 'dropadmin', 'gview', 'pview',
        # (2026-12-04, impfix7) #1 rows a failed / stopped / overtaken run dropped, an add whose request failed or errored;
        # #2 the report's own rows type its columns, a typed amount is written like its money column
@@ -52,7 +52,9 @@ CHK = {
     'armark': ['plainOn', 'offMarks', 'redrawMarked', 'dialogMarked', 'onClears', 'dialogPlain', 'readerPlain', 'readerNoButton'],
 }
 MUTANTS = {
-    'noreplay': ([('main', "        if (!fresh || !last || last.key !== _pnbScratchKey(post)) return $.ajax;\r\n", "        return $.ajax;\r\n")],
+    'noreplay': ([('main',
+                   '        if (!fresh || _pnbScratchPending.ask || !last || last.key !== _pnbScratchKey(post)) return $.ajax;   // (rowsave) ask: the last answer is from before a record was saved\r\n',
+                   '        return $.ajax;\r\n')],
                  ['L-add-noRequery', 'L-remove-noRequery'], ['add', 'remove']),
     'keeponrerun': ([('main', "        var arm = _pnbScratchPending, was = _pnbScratch;\r\n",
                       "        var arm = _pnbScratchPending || (_pnbScratch && { rows: _pnbScratch.rows, cols: _pnbScratch.cols, at: _pnbScratch.at }), was = _pnbScratch;\r\n")],
@@ -70,22 +72,31 @@ MUTANTS = {
     'nomarker': ([('main', "                v = (v == null) ? '' : String(v).replace(/@@(?=JSON|HTML)/gi, '');   // text, never markup\r\n",
                    "                v = (v == null) ? '' : String(v);\r\n")], ['L-xss-noHtml', 'L-xss-noJson'], ['xss']),
     'noescape': ([('main', "                if (typeof v === 'string') v = escapeHtml(v);\r\n", "")], ['L-xss-noScript', 'L-xss-noHtml'], ['xss']),
-    'nolabel': ([('main', "        var target = byNorm[_pnbScratchNorm(h)];\r\n", "        var target = byNorm[String(h).toUpperCase()];\r\n")],
-                ['L-add-plan'], ['add']),
+    'nolabel': ([('main',
+                  '            var i = (_hUp in up) ? up[_hUp] : byNorm[_pnbScratchNorm(h)];   // (impfix4 #6) the exact name first\r\n',
+                  '            var i = (_hUp in up) ? up[_hUp] : byNorm[String(h).toUpperCase()];   // (impfix4 #6) the exact name first\r\n'),
+                 ('main', '            var target = reportUp[_hUp] ? _hUp : byNorm[_pnbScratchNorm(h)];\r\n', '            var target = reportUp[_hUp] ? _hUp : byNorm[String(h).toUpperCase()];\r\n')],
+                ['L-add-plan', 'L-add-values', 'L-add-cellText'], ['add']),   # (2026-12-26, faultfix2) rowsgrid: the grid matches the typed names itself, before the plan does, so there are two places
     'noreaddoffer': ([('main', "                var same = _pnbScratchLast && _pnbScratchLast.qt === was.qt;\r\n", "                var same = false;\r\n")],
                      ['L-rerun-offer', 'L-rerun-readded'], ['rerun']),
-    'replacenotadd': ([('main', "            _pnbScratchRun({ rows: have ? have.rows.concat(plan.rows) : plan.rows, cols: cols, at: new Date() });\r\n",
-                        "            _pnbScratchRun({ rows: plan.rows, cols: cols, at: new Date() });\r\n")], ['L-more-five', 'L-more-stamp5'], ['more']),
-    'noesc': ([('main', "            e.preventDefault(); e.stopPropagation();\r\n            _pnbPasteClose();\r\n", "            e.preventDefault(); e.stopPropagation();\r\n")],
+    'replacenotadd': ([('main',
+                        '            _pnbScratchRun({ rows: have ? have.rows.concat(plan.rows) : plan.rows, cols: cols, at: _scNow, ask: askV,\r\n'
+                        '                batches: (have ? _pnbScratchBatches(have) : []).concat([{ at: _scNow, n: plan.rows.length }]) });\r\n',
+                        '            _pnbScratchRun({ rows: plan.rows, cols: cols, at: _scNow, ask: askV,\r\n'
+                        '                batches: [{ at: _scNow, n: plan.rows.length }] });\r\n')], ['L-more-five', 'L-more-stamp5'], ['more']),   # (2026-12-26, faultfix2) addrowsopt: each paste is a batch of its own
+    'noesc': ([('main',
+                "window.PenumbraRowSave.esc()) return;   // (rowsave) a lookup's open list closes first\r\n            _pnbPasteCloseAsk();\r\n",
+                "window.PenumbraRowSave.esc()) return;   // (rowsave) a lookup's open list closes first\r\n")],
               ['L-nomatch-escCloses'], ['nomatch']),
     # (addrows) a drop goes through the dialog, never straight into an import
-    'dropnoroute': ([('main', "                // import for someone who can make one, this view's rows otherwise.\r\n                processImportFile(file);\r\n",
-                      "                // import for someone who can make one, this view's rows otherwise.\r\n                processImportFile(file, importFileData);\r\n")],
-                    ['L-drop-preview', 'L-drop-noImport'], ['drop']),
+    'dropnoroute': ([('main',
+                      '            // type ..."): a dropped .pdf or .xlsm faded the overlay and nothing more.\r\n            processImportFile(file);\r\n',
+                      '            // type ..."): a dropped .pdf or .xlsm faded the overlay and nothing more.\r\n            processImportFile(file, importFileData);\r\n')],
+                    ['L-drop-preview', 'L-drop-noImport', 'L-drop-viewOnly', 'L-drop-added', 'L-drop-dropWhileOpen'], ['drop']),
     'dropsinkignored': ([('main', "        var sink = (typeof onRows === 'function') ? onRows : _pnbRowsFromFile;\r\n", "        var sink = importFileData;\r\n")],
                         ['L-drop-preview', 'L-drop-noImport'], ['drop']),
     # (addrows) a drop while a dialog is up is not the page's
-    'dropopen': ([('main', "        for (var di = 0; di < dlgs.length; di++) { if (_pnbUiShown(dlgs[di])) return; }\r\n", "")],
+    'dropopen': ([('main', '        for (var di = 0; di < dlgs.length; di++) {\r\n            if (!_pnbUiShown(dlgs[di])) continue;', '        for (var di = 0; di < dlgs.length; di++) {\r\n            if (true) continue;')],
                  ['L-drop-dropWhileOpen'], ['drop']),
     # (addrows) a viewer's drop offers this view alone
     'dropviewer': ([('main', "        if (typeof penumbra_vars === 'undefined' || !penumbra_vars || !(penumbra_vars.isGlobalAdmin || penumbra_vars.importGrant)) return [];\r\n", "")],
@@ -108,7 +119,9 @@ MUTANTS = {
     'nopvlabel': ([('main', "        if (_pnbScratchPv.any) html = _pnbScratchPvLabel(html);\r\n", "")], ['L-pview-cellLabel'], ['pview']),
     # (2026-12-06, viewermark) the marker: the button left out of the refresh pass; the box's toggle not running it; a redrawn
     # card not re-marked; the dialog's choice plain; a name with no aria-label to carry the suffix; painted for a reader
-    'ar-pass': ([('main', "        if ($rowsCb.length) penumbraMarkUserHidden($(document.querySelectorAll('#sbDataPop .pnb-scratch-open')), !$rowsCb.is(':checked'));\r\n", "")], ['L-armark-offMarks', 'L-armark-redrawMarked'], ['armark']),
+    'ar-pass': ([('main',
+                  "        if ($rowsCb.length) penumbraMarkUserHidden($(document.querySelectorAll('#sbDataPop .pnb-scratch-open')), !$rowsCb.is(':checked') && !(window.PenumbraRowSave && window.PenumbraRowSave.forReaders()));   // (rowsave) readers keep it for a script of theirs\r\n",
+                  '')], ['L-armark-offMarks', 'L-armark-redrawMarked'], ['armark']),
     'ar-redraw': ([('main', "            // watches #resultCount / the timestamps, not these chips.\r\n            penumbraRefreshUserHiddenMarkers();\r\n", "")], ['L-armark-redrawMarked'], ['armark']),
     'ar-aria': ([('main', "class=\"themed-link-button pnb-scratch-open\" aria-label=\"' + _arLab + '\">'", "class=\"themed-link-button pnb-scratch-open\">'")], ['L-armark-plainOn', 'L-armark-offMarks'], ['armark']),
     'ar-toggle': ([('main', "                window._penumbraHideAddRows = !isChecked;\r\n                penumbraRefreshUserHiddenMarkers();\r\n", "                window._penumbraHideAddRows = !isChecked;\r\n")], ['L-armark-offMarks'], ['armark']),

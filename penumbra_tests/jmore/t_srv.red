@@ -1,0 +1,10 @@
+none-said=S-new
+own-notes-too=S-new
+every-report=S-new
+anybodys-visit=S-each-reader
+seen-ones-too=S-new
+first-visit-all=S-first-visit
+private-told=S-new
+fails-the-list=S-unreadable
+fails-unlogged=S-logged
+first-200=S-every-note

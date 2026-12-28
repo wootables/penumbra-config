@@ -170,6 +170,84 @@
     await fpSearch('');
   };
 
+  // (2026-12-25, setaside) a value picked from the list (Ctrl+Space) where the box ends with a column and its sign written together, with
+  // the sign alone, with the column's name alone, or with part of a value after it: the value goes after the sign, and nothing before it goes
+  async function gluePick(before, v) {
+    var box = document.getElementById('tableSearch');
+    box.focus(); $(box).val(before); box.setSelectionRange(before.length, before.length);
+    $(box).trigger($.Event('keydown', { keyCode: 32, which: 32, ctrlKey: true }));
+    var li = null;
+    await until(function () { li = Array.prototype.filter.call(document.querySelectorAll('.ui-autocomplete li'), function (l) { return l.offsetParent && l.textContent.trim() === v; })[0]; return !!li; }, 1500);
+    if (!li) { $(box).autocomplete('close'); return null; }
+    $(li).trigger('mouseenter'); $(li.firstChild || li).trigger('mousemove'); $(li).trigger('click'); await sleep(60); $(box).autocomplete('close');
+    return box.value;
+  }
+  S.textfp_glued = async function () {
+    var box = document.getElementById('tableSearch'), bad = [], out = [];
+    var pick = gluePick;
+    var cases = [
+      ['STATUS=', 'Approved', 'STATUS= Approved'], ['STATUS!=', 'Approved', 'STATUS!= Approved'], ['STATUS=App', 'Approved', 'STATUS= Approved'], ['status=', 'Approved', 'status= Approved'],
+      ['STATUS =', 'Approved', 'STATUS = Approved'], ['STATUS !=', 'Approved', 'STATUS != Approved'], ['STATUS =App', 'Approved', 'STATUS = Approved'], ['STATUS = ', 'Approved', 'STATUS = Approved'], ['STATUS contains', 'Approved', 'STATUS contains Approved'],
+      ['STATUS', 'Approved', 'STATUS Approved'], ['(STATUS', 'Approved', '(STATUS Approved'], ['STATUS ', 'Approved', 'STATUS Approved'],
+      ['PROTOCOL TYPE=', 'Exempt', 'PROTOCOL TYPE= Exempt'], ['PROTOCOL TYPE', 'Exempt', 'PROTOCOL TYPE Exempt'], ['{PROTOCOL TYPE}=', 'Exempt', '{PROTOCOL TYPE}= Exempt'], ['"PROTOCOL TYPE"=', 'Exempt', '"PROTOCOL TYPE"= Exempt'], ['"PROTOCOL TYPE"', 'Exempt', '"PROTOCOL TYPE" Exempt'], ['{PROTOCOL TYPE}', 'Exempt', '{PROTOCOL TYPE} Exempt'],
+      ['TITLE a and STATUS=', 'Approved', 'TITLE a and STATUS= Approved'], ['TITLE a and (STATUS!=Ap', 'Approved', 'TITLE a and (STATUS!= Approved'], ["TITLE = 'one and two' and STATUS=", 'Approved', "TITLE = 'one and two' and STATUS= Approved"],
+      ['Next step=', 'Call the PI', "Next step= 'Call the PI'"], ['Next step', 'Call the PI', "Next step 'Call the PI'"], ['STATUS = Appr', 'Approved', 'STATUS = Approved'], ['STATUS Appr', 'Approved', 'STATUS Approved'],
+      ["Next step = 'Call the PI'", 'Résumé review with the dean', "Next step = 'Résumé review with the dean'"], ['Next step = Call the', 'Call the PI', "Next step = 'Call the PI'"]
+    ];
+    for (var i = 0; i < cases.length; i++) {
+      var g = await pick(cases[i][0], cases[i][1]); out.push(JSON.stringify([cases[i][0], g]));
+      if (g !== cases[i][2]) bad.push(JSON.stringify(cases[i][0]) + ' gave ' + JSON.stringify(g) + ', wanted ' + JSON.stringify(cases[i][2]));
+    }
+    rec('GLUE-box', !bad.length, bad.length ? '\n' + bad.join('\n') : cases.length + ' forms');
+    // what the filter finds with it
+    var n = [];
+    for (var j = 0, qs = [['STATUS!=', 'Approved', 'STATUS != Approved'], ['PROTOCOL TYPE=', 'Exempt', 'PROTOCOL TYPE = Exempt'], ['PROTOCOL TYPE !=', 'Exempt', 'PROTOCOL TYPE != Exempt'], ['Next step!=', 'Call the PI', "Next step != 'Call the PI'"], ['Next step=', 'Call the PI', "Next step = 'Call the PI'"]]; j < qs.length; j++) {
+      var w = await fpSearch(qs[j][2]), t = await pick(qs[j][0], qs[j][1]), h = t === null ? null : await fpSearch(t); n.push(JSON.stringify([qs[j][0], w, h])); if (JSON.stringify(w) !== JSON.stringify(h)) bad.push(qs[j][0]);
+    }
+    rec('GLUE-rows', !bad.length, n.join(' '));
+    await fpSearch('');
+    // a date's bucket: its own values are listed, and one goes after the sign
+    var bk = await pick('{APPROVAL DATE:fy}=', 'FY26'), bk2 = await pick('{APPROVAL DATE:fy} !=', 'FY26'), bk3 = await pick('{APPROVAL DATE:fy}', 'FY26');
+    rec('GLUE-bucket', bk === '{APPROVAL DATE:fy}= FY26' && bk2 === '{APPROVAL DATE:fy} != FY26' && bk3 === '{APPROVAL DATE:fy} FY26', JSON.stringify([bk, bk2, bk3]));
+    // the scheduler's box: a recipient's own value, and what stands before its brace in a pattern
+    var t = document.createElement('input'); t.type = 'text'; t.id = 'glueBox'; document.body.insertBefore(t, document.body.firstChild);
+    window._penumbraSearchBuilder.attachFilterAutocomplete('#glueBox', { includeRecipientVars: true });
+    var keep = box; box = t;
+    async function pickVar(before) {
+      box.focus(); $(box).val(before); box.setSelectionRange(before.length, before.length); $(box).trigger($.Event('keydown', { keyCode: 32, which: 32, ctrlKey: true })); var li = null;
+      await until(function () { li = Array.prototype.filter.call(document.querySelectorAll('.ui-autocomplete li'), function (l) { return l.offsetParent && l.textContent.trim().indexOf('{EMAIL}') === 0; })[0]; return !!li; }, 1500);
+      if (!li) { $(box).autocomplete('close'); return null; }
+      $(li).trigger('mouseenter'); $(li.firstChild || li).trigger('mousemove'); $(li).trigger('click'); await sleep(60); $(box).autocomplete('close'); return box.value;
+    }
+    var v = [await pickVar('STATUS='), await pickVar('STATUS != '), await pickVar('PROTOCOL TYPE'), await pickVar('STATUS=/^{EM'), await pickVar('STATUS = /^{EM')];
+    rec('GLUE-variable', JSON.stringify(v) === JSON.stringify(['STATUS= {EMAIL}', 'STATUS != {EMAIL}', 'PROTOCOL TYPE {EMAIL}', 'STATUS= /^{EMAIL}', 'STATUS = /^{EMAIL}']), JSON.stringify(v));
+    t.remove(); box = keep;
+  };
+  // (2026-12-25, setaside) ...and a value that = must have whole (Empty, ROI>5%) is written after STATUS= as it is after STATUS =
+  S.textfp_glued_odd = async function () {
+    var bad = [], n = 0;
+    for (var i = 0; i < window.__FPODD.length; i++) {
+      for (var j = 0; j < 2; j++) {
+        var v = window.__FPODD[i], o = ['=', '!='][j], g = await gluePick('Next step' + o, v), w = await gluePick('Next step ' + o, v); n++;
+        if (!g || !w || g.replace(o, ' ' + o) !== w) bad.push(v + ': ' + g + ' / ' + w);
+      }
+    }
+    var e = await gluePick('Next step!=', 'Empty');
+    rec('GLUE-odd', !bad.length && n === 30 && e === 'Next step!= //Empty//', bad.join(' | ') || n + ' picked, ' + e);
+  };
+
+  // ...of a one-word date column (Due:fy=): the bucket's values are listed, not the days
+  S.datefp_glued = async function () {
+    var box = document.getElementById('tableSearch'), got = {};
+    for (var q of ['Due:fy=', 'Due:fy =', 'Due:fy', 'Due:fy=FY', '(Due:fy!=']) {
+      box.focus(); $(box).val(q); $(box).trigger($.Event('keydown', { keyCode: 32, which: 32, ctrlKey: true })); await sleep(500);
+      var l = Array.prototype.filter.call(document.querySelectorAll('.ui-autocomplete li'), function (x) { return x.offsetParent; }); if (l.length) { $(l[0]).trigger('mouseenter'); $(l[0].firstChild || l[0]).trigger('mousemove'); $(l[0]).trigger('click'); await sleep(60); }
+      got[q] = box.value; $(box).autocomplete('close');
+    }
+    rec('GLUE-due', /^Due:fy= FY\d\d$/.test(got['Due:fy=']) && /^Due:fy = FY\d\d$/.test(got['Due:fy =']) && /^Due:fy FY\d\d$/.test(got['Due:fy']) && /^Due:fy= FY\d\d$/.test(got['Due:fy=FY']) && /^\(Due:fy!= FY\d\d$/.test(got['(Due:fy!=']), JSON.stringify(got));
+    await fpSearch('');
+  };
+
   // ...and a heading's list where the report has no strip: opened, a value set in a cell, opened again
   S.textfp_list = async function () {
     function menu() { var o = {}, i = window.Penumbra.headerMenu.filterInfo('PROTOCOL TYPE'); (i ? i.values : []).forEach(function (e) { o[e.v] = e.n; }); return o; }

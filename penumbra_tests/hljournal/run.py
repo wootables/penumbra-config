@@ -60,8 +60,9 @@ MUTANTS = {
     'h-hook': ([('main', "            if (window.Penumbra.hlAfterJournal) window.Penumbra.hlAfterJournal();\n", "")],
                ['L-hjtog-tickRedraw', 'L-hjnotes-noteRedraw'], ['hjtog', 'hjnotes']),
     # a journal column read as text
-    'k-kind': ([('main', "            return (jk === 'toggle' || jk === 'notes') ? jk : (jk === 'on' ? 'date' : 'text');", "            return 'text';")],
-               ['L-hjtog-editorKinds', 'L-hjnotes-notesOps', 'L-hjwho-onRule'], ['hjtog', 'hjnotes', 'hjwho']),
+    'k-kind': ([('main', "            return (jk === 'toggle' || jk === 'notes') ? jk : ((jk === 'on' || jDate) ? 'date' : 'text');", "            return 'text';")],
+               ['L-hjtog-editorKinds', 'L-hjnotes-notesOps', 'L-hjwho-onRule', 'L-hjtog-rowsDrawn', 'L-hjtog-tickRedraw', 'L-hjtog-saveLabel',
+                'L-hjtog-renameKeeps', 'L-hjnotes-hasNotes', 'L-hjnotes-mentions', 'L-hjnotes-noteRedraw'], ['hjtog', 'hjnotes', 'hjwho']),   # (2026-12-26, faultfix2) ntsweep: a journal's date column is a date too
     # the internal name shown
     'l-label': ([('main', "    function _pnbHlLabel(c) { var P = window.Penumbra || {}; return (P.journalLabelOf && P.journalLabelOf(c)) || c; }", "    function _pnbHlLabel(c) { return c; }")],
                 ['L-hjtog-saveLabel', 'L-hjtog-editorKinds'], ['hjtog']),
@@ -74,14 +75,17 @@ MUTANTS = {
     # the toggle's and the Notes' forms not read back
     'w-picks': ([('mod', "            if (jk === 'toggle') return rest === '= ☑'", "            if (false) return rest === '= ☑'")], ['L-hjunit-toggleForms'], ['hjunit']),
     # the email: the internal names kept
-    's-map': ([('sr', "            $r['targetColumn'] = strtoupper($map[$t]);", "            $r['targetColumn'] = $t;")], ['P-E-map', 'P-E-who'], []),
+    # (2026-12-26, faultfix2) in both places: the table finds a column by its internal name itself (the alias map, ntsweep); s-wire too
+    's-map': ([('sr', "            $r['targetColumn'] = strtoupper($map[$t]);", "            $r['targetColumn'] = $t;"),
+               ('sr', "        if (isset($prepared['targetColumn']) && is_string($prepared['targetColumn']) && isset($_jAliasFmt[strtoupper($prepared['targetColumn'])])) {\n", "        if (false) {\n")], ['P-E-map', 'P-E-who'], []),
     # the email: a rule reading the Notes drawn
     's-notes': ([('sr', "        if ($notes !== '' && !empty($r['condition']) && penumbra_hl_reads_column($r['condition'], $notes, $rows)) continue;\n", "")], ['P-E-map', 'P-E-notesOff'], []),
     # the editor: a wait still dropped when the view closes; or when another box takes over
     'e-flush': ([('mod', "        function hlClose() {\n            edFlush();", "        function hlClose() {\n            clearTimeout(edTimer); edPend = '';")], ['L-hjtog-quickDone'], ['hjtog']),
     'e-switch': ([('mod', "            if (edPend && edPend !== w) edFlush();\n", "")], ['L-hjtog-dataCond'], ['hjtog']),
     # the email's table never asks
-    's-wire': ([('sr', "penumbra_hl_theme_fills(penumbra_hl_journal_rules($GLOBALS['penumbra_highlight_rules'], $hlRows), $themeName)", "penumbra_hl_theme_fills($GLOBALS['penumbra_highlight_rules'], $themeName)")],
+    's-wire': ([('sr', "penumbra_hl_theme_fills(penumbra_hl_journal_rules($GLOBALS['penumbra_highlight_rules'], $hlRows), $themeName)", "penumbra_hl_theme_fills($GLOBALS['penumbra_highlight_rules'], $themeName)"),
+                ('sr', "        if (isset($prepared['targetColumn']) && is_string($prepared['targetColumn']) && isset($_jAliasFmt[strtoupper($prepared['targetColumn'])])) {\n", "        if (false) {\n")],
                ['P-E-who', 'P-E-notesOff'], []),
 }
 

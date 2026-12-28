@@ -41,7 +41,7 @@ MUTANTS = {
                ['L-render-headerNone', 'L-infobox-urlHeaderNone'], ['render', 'infobox']),
     'noopen': ([('tiles', "        href += viewParams(spec);   // (cdash) the report opens as the tile shows it\n", "")], ['L-render-openCards', 'L-infobox-openUrlCards'], ['render', 'infobox']),
     'noparse': ([('tiles', "                else if (lk === 'view') { spec.view = v; }   // (cdash) view=cards|table\n", "")], ['L-infobox-parseCards'], ['infobox']),
-    'noreserve': ([('tiles', "limit: 1, cards: 1, cardsize: 1 };", "limit: 1 };")], ['L-infobox-promptReserved'], ['infobox']),
+    'noreserve': ([('tiles', 'ver: 1, cards: 1, cardsize: 1, theme: 1,', 'ver: 1, theme: 1,')], ['L-infobox-promptReserved'], ['infobox']),   # (2026-12-26, faultfix2) theirs is a list of every page parameter now
     'nocase': ([('tiles', "            spec.view = String(spec.view || '').toLowerCase();   // (cdash)\n", "            spec.view = String(spec.view || '');   // (cdash)\n")], ['L-infobox-jsonCase'], ['infobox']),
     'nosave': ([('dash', "                            if (tv === 'cards' || tv === 'table') { next.view = tv; } else { delete next.view; }\r\n", "")], ['L-editor-saved', 'L-editor-appliedUrl'], ['editor']),   # (cnest: re-anchored)
     # (cnest sweep) an old tile keeps no view: the editor's The report's view, an edit that leaves it alone

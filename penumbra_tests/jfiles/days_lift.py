@@ -1,4 +1,4 @@
-# (daybox, 2026-12-24) What a file's date boxes (main.js, Penumbra.dayBox) read a typed date with: moment, main.js's own date
+# (daybox, 2026-12-24) A file's date boxes (js/penumbra_daybox.js, window.Penumbra.dayBox) and what they read a typed date with: moment, main.js's own date
 # functions and journalHost.resolveDate, lifted from an app tree. A suite that lifts the boxes puts script(app) into its page: after jQuery and the
 # page's own window.Penumbra, before the boxes. It also gives the checks
 #   $(box).day()         the day a date box holds, 'YYYY-MM-DD' or '' (what .val() of the browser's own date box is)
@@ -29,4 +29,4 @@ def script(app):
     dates = cut(mj, '    const _parseDateCache = new Map();', '    /**\n     * date_diff() composite output') + '\n' + '\n'.join(lift(n) for n in ('parseDate', 'resolveDynamicValues', 'resolveKeywordDate', 'resolveDynamicDate', 'penumbraFormatRangeEnd'))
     host = cut(mj, '            resolveDate: function (text', '\n        };\n').rstrip()
     return ('(function () {\nvar moment = (function () { var module = { exports: {} }, exports = module.exports;\n' + rd(os.path.join(app, 'js', 'moment.min.js')) + '\nreturn module.exports; })();\n'   # its own: some pages are without it
-            + dates + '\nvar host = {\n' + host + '\n};\nwindow.Penumbra = window.Penumbra || {};\nwindow.Penumbra.journalHost = $.extend(window.Penumbra.journalHost || {}, host);\n})();\n' + HELP)
+            + dates + '\nvar host = {\n' + host + '\n};\nwindow.Penumbra = window.Penumbra || {};\nwindow.Penumbra.journalHost = $.extend(window.Penumbra.journalHost || {}, host);\n})();\n' + rd(os.path.join(app, 'js', 'penumbra_daybox.js')) + '\n' + HELP)

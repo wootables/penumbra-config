@@ -258,11 +258,15 @@ MUTANTS = {
                     (MAIN, "                window._penumbraHidePagination = !penumbra_vars.isAdmin && !!(decodedState && decodedState.viewOptions && decodedState.viewOptions.hidePagination);", "                "), EARLY],
                    ['hid-big-reader.every', 'hid-kept-reader.neverUsed', 'hid-snap-reader.every']),
     # an editor is kept out twice (the flag is never set for them, and the helper asks who it is): either is enough, so both go
-    'editor-closed': ([(MAIN, 'return !!window._penumbraHidePagination && (!penumbra_vars.isAdmin || !!isNoAdmView);', 'return !!window._penumbraHidePagination;'),
-                       (MAIN, 'window._penumbraHidePagination = !penumbra_vars.isAdmin && !!(decodedState', 'window._penumbraHidePagination = !!(decodedState')], ['hid-editor.paged', 'qa-editor-hid.next']),
-    'never-closed': ([(MAIN, 'return !!window._penumbraHidePagination && (!penumbra_vars.isAdmin || !!isNoAdmView);', 'return false;')], ['hid-kept-reader.every', 'hid-group.noPerGroup', 'hid-snap-reader.every', 'qa-reader-hid.next']),
+    'editor-closed': ([(MAIN, "return !!window._penumbraHidePagination && (!penumbra_vars.isAdmin || !!isNoAdmView) && (own === true || !(typeof _pnbRowsByLink === 'function' && _pnbRowsByLink()));",
+                         "return !!window._penumbraHidePagination && (own === true || !(typeof _pnbRowsByLink === 'function' && _pnbRowsByLink()));"),   # (2026-12-26, faultfix2) a link's rows= is asked in the same line (never-closed too)
+                       (MAIN, 'window._penumbraHidePagination = !penumbra_vars.isAdmin && !!(decodedState', 'window._penumbraHidePagination = !!(decodedState')],
+                      ['hid-editor.paged', 'qa-editor-hid.next', 'qa-editor-hid.last', 'qa-editor-hid.rows', 'qa-editor-hid.typed']),
+    'never-closed': ([(MAIN, "return !!window._penumbraHidePagination && (!penumbra_vars.isAdmin || !!isNoAdmView) && (own === true || !(typeof _pnbRowsByLink === 'function' && _pnbRowsByLink()));", 'return false;')],
+                     ['hid-kept-reader.every', 'hid-group.noPerGroup', 'hid-snap-reader.every', 'qa-reader-hid.next', 'hid-kept-reader.neverUsed', 'hid-group.left',
+                      'qa-reader-hid.prev', 'qa-reader-hid.first', 'qa-reader-hid.last', 'qa-reader-hid.rows', 'qa-reader-hid.typed']),
     'move': ([(MAIN, "        if (_pgShut) $(this).val('all');\r\n", '')], ['hid-nokept.moved']),
-    'movestore': ([(MAIN, '&& !_pnbViewLink && !_pgShut) {', '&& !_pnbViewLink) {')], ['hid-nokept.moved', 'hid-moved-kept.moved']),
+    'movestore': ([(MAIN, '&& !_pnbViewLink && !_pgShut && !_pnbSnapReportRows) {', '&& !_pnbViewLink && !_pnbSnapReportRows) {')], ['hid-nokept.moved', 'hid-moved-kept.moved']),   # (2026-12-26, faultfix2) snaprows
     'keepview': ([(MAIN, 'var rpp = (_pnbPagerClosed(true) || (_pnbRowsCap && !_pnbViewLink.r)) ? null', 'var rpp = (_pnbRowsCap && !_pnbViewLink.r) ? null')], ['hid-keepview.untouched']),
     'reset': ([(MAIN, 'drop(REPORT_PREFS_KEY, !_pnbPagerClosed());', 'drop(REPORT_PREFS_KEY, true);')], ['hid-reset.untouched']),
     'snap': ([(MAIN, 'if (_penumbraUrlOverrides && _penumbraUrlOverrides.snap && _pnbPagerClosed()) {', 'if (false) {')], ['hid-snap-reader.every', 'hid-snap-noadm.every']),
@@ -280,7 +284,7 @@ MUTANTS = {
                   ['keep-run.chip', 'keep-run.save', 'keep-run.saveAgain', 'keep-copy.save', 'keep-calc.save', 'keep-empty.save', 'keep-pivot.save', 'keep-group.save', 'keep-waive.stays']),
     'cap-pref': ([(MAIN, "            _pnbRowsCap = null;   // (2026-12-07, capkeep) their own pick", '            // their own pick')], ['keep-tab200.save']),
     'cap-explore': ([(MAIN, "        _pnbRowsCap = null;   // (2026-12-07, capkeep) this table's own 200", "        // this table's own 200")], ['keep-explore.save']),
-    'cap-keepview': ([(MAIN, '(_pnbPagerClosed() || (_pnbRowsCap && !_pnbViewLink.r)) ? null', '_pnbPagerClosed() ? null')], ['keep-link-reader.keep', 'keep-link-editor.keep', 'keep-link-again.keep']),
+    'cap-keepview': ([(MAIN, '(_pnbPagerClosed(true) || (_pnbRowsCap && !_pnbViewLink.r)) ? null', '_pnbPagerClosed(true) ? null')], ['keep-link-reader.keep', 'keep-link-editor.keep', 'keep-link-again.keep']),
     'cap-keepview-all': ([(MAIN, '(_pnbRowsCap && !_pnbViewLink.r)) ? null', '_pnbRowsCap) ? null')], ['keep-link-all.keep']),
     'snaphead-css': ([(CSS, 'body.restrict-snapshots #pnbSnapHdrCompare,', '')], ['snaphead-off-reader.head', 'snaphead-off-noadm.head']),
     # marked as the header is drawn and again by the markers' pass: either is enough, so both go

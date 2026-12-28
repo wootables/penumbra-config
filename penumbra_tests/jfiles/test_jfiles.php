@@ -5919,6 +5919,12 @@ A('FS-chain-old-preset-left', $saCh[3] === '20: a note, a file', $saCh[3]);   //
 A('FS-chain-own-first', $saCh[4] === '10: a file here' && $saCh[5] === '10: a preset here' && $saCh[6] === '10: ', sa_all(array_slice($saCh, 4)));
 $BODIES = $saBodies;
 
+// (2026-12-26, addfiles) a new note's file on a full report, or past one person's share of it: the code upload_start gives, by which "Add files" sends no more of them
+jf_reset(true); $GLOBALS['JF_CAP'] = 1; jf_note(array('NOTE_TEXT' => 'fills the cap')); $r = jf_run('add', 'kim', jf_upload($SMALL));
+$GLOBALS['JF_CAP'] = 1000; $GLOBALS['JF_ACAP'] = 'Your share is full.'; $x = jf_run('add', 'kim', jf_upload($SMALL)); $GLOBALS['JF_ACAP'] = null;
+A('FS-add-full', $r['code'] === 400 && ($r['j']['code'] ?? '') === 'cap' && strpos($r['j']['message'], 'maximum of 1 journal notes') !== false
+    && $x['code'] === 400 && ($x['j']['code'] ?? '') === 'cap' && $x['j']['message'] === 'Your share is full.' && jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL') === 1, jf_brief($r) . jf_brief($x));
+
 // ============================================================================================ SD: fsweep, the files taken, sent in pieces, downloaded, zipped and searched
 // (2026-12-23, fsweep) Which files are taken and under what name; one begun again when no answer came; the words of a refusal;
 // one download one audit row; a zip of files that changed since they were listed; a file number an old note still says;

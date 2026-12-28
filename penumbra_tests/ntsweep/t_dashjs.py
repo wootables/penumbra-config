@@ -58,6 +58,7 @@ def run(group, js):
 TILES = 'js/penumbra_tiles.js'; DASHB = 'js/penumbra_dashboard.js'; MAIN = 'js/main.js'; CALC = 'js/penumbra_calc.js'; REPO = 'js/penumbra_repository.js'; PAL = 'js/penumbra_palette.js'
 SPLIT = 'var T = {};\n' + between(TILES, '    var SPLIT_PROTECT = ', '    var FS_MODS = {') + '\n' + fn(TILES, 'fsEncode', 'fsDecode', 'fsSplitAlt', 'fsColRef') + """
 T.splitSearch = splitSearch; if (typeof bucketBase === 'function') { T.bucketBase = bucketBase; }
+if (typeof searchNames === 'function') { T.searchNames = searchNames; T.nameLike = nameLike; }
 T.strip = { encode: fsEncode, decode: fsDecode, splitAlt: fsSplitAlt, colRef: fsColRef };
 """
 
@@ -87,7 +88,8 @@ run('route', SPLIT + es5.es5(between(DASHB, '    function fragCol(f) {', '    //
 var PENUMBRA_PIVOT_MAX_BIN_EDGES = 40;
 function groupDelimDef(k) { return { dsemi: 1, dpipe: 1, dcomma: 1, dtab: 1, dnl: 1, dspace: 1 }[k] ? {} : null; }
 var TILE = { a: { AWARD_DATE: 'AWARD_DATE', 'DUE DATE': 'Due date', DEPT: 'DEPT' }, b: { DEPT: 'DEPT' } };
-var DASH = { tiles: [{ id: 'a', type: 'table' }, { id: 'b', type: 'table' }] };
+var DASH = { tiles: [{ id: 'a', type: 'table' }, { id: 'b', type: 'table' }] }, _tileSearchSkipped = {};
+var DASHCASES = """ + json.dumps(json.load(open(os.path.join(H, 'late2_cases.json'), encoding='utf-8')).get('dash', [])) + r""";
 function colsUnion() { var u = {}; for (var t in TILE) { for (var k in TILE[t]) { u[k] = true; } } return u; }
 function tileBuilderCols(t) { return TILE[t.id] ? { upper: TILE[t.id] } : null; }
 function tileStaticReach() { return ''; }
@@ -102,6 +104,15 @@ eq('I1-specTypedGroup', spec('', '(DEPT = 5 or DEPT = 6)'), [['', '(DEPT = 5 or 
 eq('X1-specBare', spec('', 'AWARD_DATE:fy = FY26'), [['AWARD_DATE:FY', 'AWARD_DATE:fy = FY26']]);
 eq('X1-specShort', spec('', 'AWARD_DATE:fy FY26 and NOPE:fy FY26'), [['AWARD_DATE:FY', 'AWARD_DATE:fy FY26'], ['', 'NOPE:fy FY26']]);
 eq('X1-specBraced', spec('', '{Due date:ym} Dec'), [['DUE DATE:YM', '{Due date:ym} Dec']]);
+// (2026-12-25, setaside) what a dashboard sends for names of several words, in double quotes, before contains, and for a value = {COLUMN}
+// (late2_cases.json: t_late2.py and t_late2.php give the same pieces to the two routers)
+var WAS = TILE; TILE = { a: { DEPT: 1, STATUS: 1, 'NEXT STEP': 1, COLLEGE: 1, 'DUE DATE': 1, 'PROJECT STATUS': 1, TITLE: 1, '#': 1 }, b: { DEPT: 1, TITLE: 1, '#': 1 } };
+DASHCASES.forEach(function (c) { eq('D18-sent ' + c[0], spec('', c[0]), c[1]); });
+// ...the builder's count line for a group, and the second sending once a tile has shown the column
+eq('D18-reachGroup', builderReach('("NEXT STEP" = waiting or DEPT = 7)'), 'reaches 1 of 2 tiles; not filtered: b (its report has no NEXT STEP column)');
+eq('D18-reachValue', builderReach('Open = {STATUS}'), 'reaches 1 of 2 tiles; not filtered: b (its report has no STATUS column)');
+TILE = {}; eq('D18-sentEarly', [spec('', '(COLLEGE Eng or DEPT = 7)'), spec('', 'Next step = waiting'), spec('', 'Open = {STATUS}')], [[['', '(COLLEGE Eng or DEPT = 7)']], [['', 'Next step = waiting', 0, []]], [['STATUS', 'Open = {STATUS}']]]);
+TILE = WAS;
 // the builder's count line names the tiles a filter would not reach, by the column's own name
 eq('X1-reachBare', builderReach('AWARD_DATE:fy = FY26'), 'reaches 1 of 2 tiles; not filtered: b (its report has no AWARD_DATE column)');
 eq('X1-reachBraced', builderReach("{Due date:ym} = 'Dec 2026'"), 'reaches 1 of 2 tiles; not filtered: b (its report has no DUE DATE column)');
@@ -116,6 +127,11 @@ function $(sel) { return { length: 1, data: function () { return this; } }; }
 function renderTileInto($t, tl) { sent.push(tl.id); } function applySearchToEmbed($t, tl) { sent.push(tl.id); } function renderDashSearchNote() { }
 rerouteLeads();
 eq('X1-reroute', sent, ['b']);
+// (setaside) a group with a short form is sent again to the tile without the column; a name the tile's side saw missing by itself is not
+function again(q, skipped) { sent = []; URL_SEARCH = q; _tileSearchSent = { a: 'old', b: 'old' }; _tileSearchSkipped = skipped || {}; rerouteLeads(); return sent.join(','); }
+TILE = { a: { DEPT: 1, STATUS: 1, 'NEXT STEP': 1, COLLEGE: 1 }, b: { DEPT: 1 } };
+eq('D18-again', [again('(COLLEGE Eng or DEPT = 7)'), again('("NEXT STEP" = x or DEPT = 7)'), again('Next step = waiting'), again('Next step = waiting', { b: ['NEXT STEP'] }), again('Open = {STATUS}', { b: ['STATUS'] }), again('DEPT = 7')], ['b', 'b', 'b', '', '', '']);
+TILE = WAS;
 // the framed report's router (main.js)
 function page(f, cols) { var r = penumbraRouteDashSearch(JSON.stringify({ p: '', f: f }), cols || ['#', 'DEPT', 'AWARD_DATE', 'Due date']); return [r.text, r.applied.join('|'), r.skipped.join('|')]; }
 eq('X1-pageBraced', page([['DUE DATE:YM', "{Due date:ym} = 'Dec 2026'"]]), ["{Due date:ym} = 'Dec 2026'", 'DUE DATE', '']);

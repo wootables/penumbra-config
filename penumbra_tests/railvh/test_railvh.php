@@ -22,8 +22,8 @@
  * penumbraReportGrantMatches are the REAL functions, lifted from
  * db_connection.php by tokenizer (it cannot be require'd; a stage dir without it
  * falls back to the live copy); penumbraReportTagsOf is a fixture stub.
- * JS side: headless Edge --dump-dom on a file:// harness under C:\Temp (short
- * path) that loads landing.js, builds the rail markup, dispatches synthetic
+ * JS side: headless Edge --dump-dom on a file:// harness under %TEMP%\pnb_railvh_<pid>
+ * (no space in the path) that loads landing.js, builds the rail markup, dispatches synthetic
  * clicks and records defaultPrevented + the bridge call. A capture control
  * (CTRL_OK page) proves the dump reaches PHP before anything is judged.
  *
@@ -349,9 +349,9 @@ function edge_dump($htmlPath, $profileDir, $errFile) {
     return is_file($outFile) ? (string)file_get_contents($outFile) : '';
 }
 function rrmdir($dir) {
-    // Only ever this suite's own C:\Temp\railvh_<pid> tree - assert the leaf before any recursive delete.
+    // Only ever this suite's own pnb_railvh_<pid> tree - assert the leaf before any recursive delete.
     // Edge's profile keeps a few files locked for a moment after the dump, so retry for up to ~10 s.
-    if (!preg_match('/^railvh_\d+$/', basename($dir)) || !is_dir($dir)) return;
+    if (!preg_match('/^pnb_railvh_\d+$/', basename($dir)) || !is_dir($dir)) return;
     for ($try = 0; $try < 20 && is_dir($dir); $try++) {
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($it as $f) { $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname()); }
@@ -361,11 +361,11 @@ function rrmdir($dir) {
 }
 /** Sweep railvh_<pid> trees an earlier run could not remove (a lock it gave up on), once they are old. */
 function sweep_stale_work() {
-    foreach ((array)glob('C:\\Temp\\railvh_*') as $d) {
-        if (preg_match('/^railvh_\d+$/', basename($d)) && is_dir($d) && filemtime($d) < time() - 1800) rrmdir($d);
+    foreach ((array)glob(sys_get_temp_dir() . '\\pnb_railvh_*') as $d) {
+        if (preg_match('/^pnb_railvh_\d+$/', basename($d)) && is_dir($d) && filemtime($d) < time() - 1800) rrmdir($d);
     }
 }
-$WORK = 'C:\\Temp\\railvh_' . getmypid();
+$WORK = sys_get_temp_dir() . '\\pnb_railvh_' . getmypid();   // (2026-12-25, faultfix) in Temp, where the guard below may reach it
 sweep_stale_work();
 $harnessRuns = 0;
 /** Run the harness on one landing.js text; returns the results array (name => row) or null. */
@@ -431,6 +431,8 @@ if (!$NO_EDGE) {
     // exec() goes through cmd.exe, which refuses a UNC cwd (this suite lives on d$). NOT $WORK itself:
     // a process cannot remove its own cwd, which is how the first runs left empty railvh_<pid> dirs behind.
     chdir('C:\\Temp');
+    // (2026-12-25, faultfix) helps the browser on a busy PC, ends it and deletes its folder, however this run ends (_lib\README.md)
+    exec('py -3 -I "' . dirname(__DIR__) . '\\_lib\\pnbserve.py" for "' . $WORK . '" ' . getmypid());
     file_put_contents($WORK . '\\control.html', '<!doctype html><html><body><pre id="out">CTRL_OK</pre></body></html>');
     $ctl = edge_dump($WORK . '\\control.html', $WORK . '\\prof', $WORK . '\\edge.err');
     $edgeOk = strpos($ctl, 'CTRL_OK') !== false;

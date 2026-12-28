@@ -130,7 +130,7 @@ MUTANTS = {
     # no Expand / Collapse on a band
     'k-notoggle': ([("            if (!listOn()) {\n                items.push({ act: 'cmpGroupToggle'", "            if (false) {\n                items.push({ act: 'cmpGroupToggle'")], ['C5', 'C22']),
     # no Hide this group
-    'k-nohide': ([("            if (x) { items.push({ act: 'cmpGroupHide'", "            if (false) { items.push({ act: 'cmpGroupHide'")], ['C5', 'C21']),
+    'k-nohide': ([("            if (x && cMany) { items.push({ act: 'cmpGroupHide'", "            if (false) { items.push({ act: 'cmpGroupHide'")], ['C5', 'C21']),   # (2026-12-26, faultfix2) a comparison of one group has no Hide
 }
 
 # (2026-10-27, fltmenu) the comparison's name copy after This row again
@@ -148,7 +148,7 @@ MUTANTS.update({
     'uhc-wide': ([("    function cmpClearItem() { return {", "    function cmpClearItem() { return uhDeep({"), ("title: 'Back to the report as it was before the comparison', run: cmpClear }; }", "title: 'Back to the report as it was before the comparison', run: cmpClear }, 'snapshots'); }")], ['C39']),
     # the pencil: drawn plain (marked only by a later pass); marked as drawn but not when the box changes; its look gone
     'uhc-drawn': ([('main', "        penumbraMarkUserHiddenFor('viewOptionSnapshots', $('#snapAnalysisDock .snap-modify-link'));\n", "")], ['C40']),
-    'uhc-box': ([('main', "'#snapshotBtn, #sbSnapManager, #sbSnapModify, #snapAnalysisDock .snap-modify-link'", "'#snapshotBtn, #sbSnapManager, #sbSnapModify'")], ['C40']),
+    'uhc-box': ([('main', "'#snapshotBtn, #sbSnapManager, #sbSnapModify, #snapAnalysisDock .snap-modify-link, #pnbSnapHdrCompare'", "'#snapshotBtn, #sbSnapManager, #sbSnapModify, #pnbSnapHdrCompare'")], ['C40']),   # (2026-12-26, faultfix2) a button of the snapshot's heading joined the list
     'uhc-look': ([('css', ".snap-criteria .snap-modify-link.pnb-user-hidden .snap-modify-pencil { stroke-dasharray: 3 2; }", "")], ['C40']),
 })
 

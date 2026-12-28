@@ -90,6 +90,7 @@ MUTANTS = {
     'findmore':   ('js/penumbra_find.js', "' your filter hides');", "' your search hides');", ['W4', 'W7']),
     'helptitle':  ('help/manifest.php', "'title' => 'Filtering the Table',", "'title' => 'Advanced Search',", ['W5']),
     'helpsweep':  ('help/topics/viewoptionsHelpLightbox.php', 'The filter box above the table', 'The search box above the table', ['W6']),
+    'journalsweep': ('help/topics/journalHelpLightbox.php', 'The filter box at the top of the journal panel narrows', 'The search box at the top of the journal panel narrows', ['W6']),   # (2026-12-25, faultfix) the Files tab's four sentences are kept, this one is not
     'tipsweep':   ('help/tips/viz-tips-storage.php', 'Same syntax as the main filter box.', 'Same syntax as the main search bar.', ['W6']),
     'colmenu':    ('js/penumbra_colmenu.js', "(p.rows === 1 ? ' row' : ' rows') + ' the filter keeps' });", "(p.rows === 1 ? ' row' : ' rows') + ' the search keeps' });", ['W7']),
     'runner':     ('schedule_runner.php', '$linkText = "View this report for the interactive pivot view with sorting and filtering.";', '$linkText = "View this report for the interactive pivot view with sorting and search.";', ['W9']),

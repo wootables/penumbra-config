@@ -168,6 +168,13 @@ CONTROL_RED_BANDONCE = CONTROL_RED_LATEST   # (the bandonce round: its control w
 # CONTROL_REV from git.
 CONTROL_RED_LATEST = ['B-xlsxshare']
 CONTROL_REV = 'b60ce51^'   # LIVE since b60ce51 (2026-12-25, bandrest): the control is the build before it, read from git
+CONTROL_RED_BANDREST = CONTROL_RED_LATEST   # (the bandrest round: its control was b60ce51^)
+# The bandall round's control (2026-12-26: the browser's XLSX outline writes its last line, the All groups bar, as it writes a
+# band's: name, count and summary apart): the build before it ran them together ("All groups60Sum of AMT: ...") - B-xlsxall alone.
+# B-xlsx holds on both builds: it reads the last row's name and count in either form. Before its deploy the control is the live
+# files; after it CONTROL_REV from git.
+CONTROL_RED_LATEST = ['B-xlsxall']
+CONTROL_REV = '275a9af^'   # LIVE since 275a9af (2026-12-26, bandall): the control is the build before it, read from git
 def scn_of(aid):
     pre = aid.split('-')[0]
     return {'U': 'unit', 'C': 'render', 'N': 'nested', 'H': 'menu', 'X': 'php', 'J': 'json', 'B': 'nested', 'A': 'active',
@@ -200,7 +207,8 @@ MUTANTS = {
     'cmkeys': ('main', [('var _cmSpec = (isGrouped && !isVirtualGrouping) ? groupBucketSpec(groupCol) : null;', 'var _cmSpec = null;')]),
     'preview': ('main', [('            } else if (_pgbSpec && _pgbSpec.multi) {', '            } else if (false) {')]),
     'previewrows': ('main', [('        if (_pgbOnce) matchingRows = Object.keys(_pgbSeenRows).length;' + NL, '')]),
-    'trim': ('main', [("var p = parts[i].replace(/^[ \\t\\n\\r\\0\\x0B]+|[ \\t\\n\\r\\0\\x0B]+$/g, '');", 'var p = parts[i].trim();')]),
+    'trim': ('main', [("        for (var i = 0; i < parts.length; i++) {\r\n            var p = parts[i].replace(/^[ \\t\\n\\r\\0\\x0B]+|[ \\t\\n\\r\\0\\x0B]+$/g, '');",
+                       '        for (var i = 0; i < parts.length; i++) {\r\n            var p = parts[i].trim();')]),   # (2026-12-26, faultfix2) the search's own bucket labels have the same line, deeper in
     'space': ('main', [('                if (pieceN >= rawN || multi < vals.length * 0.5 || pieceN * 2 > rawN || shared < memb * 0.8) continue;', '                if (false) continue;')]),
     'onesplit': ('main', [('        for (var d = 0; d < PENUMBRA_GROUP_DELIM_ORDER.length && !out.length; d++) {', '        for (var d = 0; d < PENUMBRA_GROUP_DELIM_ORDER.length; d++) {')]),   # (splitviz: was inner)
     'cssort': ('main', [('var entry = _csEntryForColumn((_csSf && _csSf.delim) ? _csSf.base : cacheKey);', 'var entry = _csEntryForColumn(cacheKey);')]),
@@ -244,7 +252,7 @@ MUTANTS = {
     'pairrule': ('main', [("                if (id === 'dcomma' && nLens === 1 && lens[2] && mixed < sharedN * 0.2) continue;   // a pair, not a list", '')]),
     'commaspaced': ('main', [('(pieceN >= rawN && (nLens < 3 || spaced > pieceN * 0.1))', '(pieceN >= rawN && (nLens < 3))')]),
     'commawaiver': ('main', [('(pieceN >= rawN && (nLens < 3 || spaced > pieceN * 0.1))', '(pieceN >= rawN)')]),
-    'tight': ('main', [("                    if (id === 'dcomma' && kind === 'num' && /,(?![ \\t])/.test(_pnbFsCellText(vals[j]))) tight = true;", '')]),
+    'tight': ('main', [("                    if (id === 'dcomma' && (kind === 'num' || _pivotFieldIsNumericColumn(col)) && /,(?![ \\t])/.test(_pnbFsCellText(vals[j]))) tight = true;", '')]),   # (2026-12-26, faultfix2) a column of numbers counts as one too
     'numkind': ('main', [("        if (kind === 'date') return out;", '        if (kind) return out;')]),
     # (sparse, 2026-10-27) the one-in-twenty floor whole again; a cell packed whatever its white space; the new line
     # read as white space; one list enough (none still skips: a column listing nothing twice is no list)
@@ -261,7 +269,10 @@ MUTANTS = {
     'cmother': ('colmenu', [("                    sub.push({ act: 'copy-split-other', label: 'Other...',", "                    if (false) sub.push({ act: 'copy-split-other', label: 'Other...',")]),
     'trigtok': ('main', [("const distColRaw = distTok.delim ? String(distTok.base) : (args[0] || '');", "const distColRaw = args[0] || '';")]),
     'trigsplit': ('main', [('                        if (distTok.delim) {   // each value the lists hold, once, in order', '                        if (false) {')]),
-    'trigraw': ('main', [('const raw = distTok.delim ? _groupRowRaw(this, distName) : null;', 'const raw = null;')]),
+    # (2026-12-27, faultfix3) in both places: since copyfix the cell as shown keeps its line breaks too
+    'trigraw': ('main', [('const raw = distTok.delim ? _groupRowRaw(this, distName) : null;', 'const raw = null;'),
+                         ("        brs.forEach(br => br.replaceWith('\\n'));" + NL + NL + '        return clone.textContent.trim();' + NL + '    }' + NL + NL + "    // The header cell of a column by its name or a journal column's label",
+                          '        return clone.textContent.trim();' + NL + '    }' + NL + NL + "    // The header cell of a column by its name or a journal column's label")]),
     'snippettok': ('main', [("const colTok = col + (_copySplitId() ? ':' + _copySplitId() : '');", 'const colTok = col;')]),
     # (cpsplit) the Copy list's names
     'vallabel': ('colmenu', [("label: valueLabel(cvt), long: 'Copy this value', title: cvt,", "label: 'This value', long: 'Copy this value', title: cvt,")]),
@@ -278,11 +289,12 @@ MUTANTS = {
     'searchpart': ('main', [('            return FS.itemCond(spec.base, spec.delim, [String(val)]);', "            return '{' + field + '} = //' + val + '//';")]),
     'vizvariants': ('main', [("            return dv.map(function (d) { return { token: d.token, label: 'Split by ' + d.sym, phrase: 'split by ' + d.sym, delim: d.id }; });", '            return [];')]),
     'optiontext': ('main', [("        if (sf.delim) return sf.base + ' split by ' + groupDelimDef(sf.delim).sym;", '')]),
-    'note': ('main', [("    $(document).on('change.vizSplitNote', '#vizXAxis, #vizGroupBy', vizSyncSplitNoteUI);", '')]),
+    'note': ('main', [("    $(document).on('change.vizSplitNote', '#vizXAxis, #vizGroupBy, #vizAggregation, #vizYAxis', vizSyncSplitNoteUI);", '')]),   # (2026-12-26, faultfix2) the builder's note follows two more boxes
     'cntok': ('main', [("            if (p.delim) return String(p.base).toUpperCase() + ':' + p.delim;   // (2026-10-26, splitviz)", '')]),
     'fsauto': ('main', [('                                f.split = dv.length ? dv[0].id : false;', '                                f.split = false;')]),
-    'fsgroups': ('main', [('            var fsVals = !f.split ? function (row) { return [_pnbFsCellText(row.get(col))]; } : function (row) {', '            var fsVals = true ? function (row) { return [_pnbFsCellText(row.get(col))]; } : function (row) {')]),
-    'fsdom': ('main', [("                     split: $(this).attr('data-fs-split') || false };", '                     split: false };')]),
+    'fsgroups': ('main', [('            } : !f.split ? function (row) { return [_pnbFsCellText(row.get(col))]; } : function (row) {',
+                           '            } : true ? function (row) { return [_pnbFsCellText(row.get(col))]; } : function (row) {')]),   # (2026-12-26, faultfix2) a case of its own stands ahead of it
+    'fsdom': ('main', [("split: $(this).attr('data-fs-split') || false });", 'split: false });')]),   # (2026-12-26, faultfix2) pushed as an object now
     'profitems': ('main', [('        var dv = _groupDelimVariantsFor(name)[0] || null, ifreq = dv ? new Map() : null;', '        var dv = null, ifreq = null;')]),
     'profnum': ('main', [('        if (values && allNum && !ifreq) {', '        if (values && allNum) {')]),
     'filteritem': ('main', [("        var C = String(col || '').toUpperCase(), fields = [{ col: C, split: delim }];", "        var C = String(col || '').toUpperCase(), fields = [{ col: C, blank: true }];")]),
@@ -331,9 +343,12 @@ MUTANTS.update({
                           '                        const _gSeen = null;')]),
     'bo-pillonce': ('main', [('                    const _gsOnce = _groupHasMultiLevel();', '                    const _gsOnce = false;')]),
     # (bandrest) the workbook's band line as it was; the share left out of it; the count sort by listings
-    'br-xshare': ('main', [("$gSum.clone().children('.group-agg-share').remove().end().text()", "$gSum.text()"),
-                           ("                            + (gShare ? '   ' + gShare : '');", "                            + '';")]),
-    'br-xnoshare': ('main', [("                            + (gShare ? '   ' + gShare : '');", "                            + '';")]),
+    'br-xshare': ('main', [("words($sum.clone().children('.group-agg-share').remove().end()),", 'words($sum),'),
+                           ("words($sum.children('.group-agg-share'))]", "'']")]),
+    'br-xnoshare': ('main', [("words($sum.children('.group-agg-share'))]", "'']")]),
+    # (bandall) the outline's last line from the bar's whole text, as it was; no last line at all
+    'ba-whole': ('main', [("ws.addRow([bandWords($ggt.children('.group-header'))])", "ws.addRow([$ggt.text().replace(/\\s+/g, ' ').trim()])")]),
+    'ba-none': ('main', [('                if ($ggt.length) {' + NL + '                    const gtRow = ', '                if (false) {' + NL + '                    const gtRow = ')]),
     'br-count': ('main', [("rank = function (w) { return _groupDistinctRows($(w).find('tbody tr:not(.search-hidden)').filter(function () { return !$(this).closest('td, .pnb-card', w).length; })).length; };",
                           "rank = function (w) { return $(w).find('tbody tr:not(.search-hidden)').filter(function () { return !$(this).closest('td, .pnb-card', w).length; }).length; };")]),
 })
@@ -344,7 +359,7 @@ MUTANT_RED = {
     'labeler': ['N-bands', 'N-path', 'B-xlsx'],   # (B-xlsx: the export lists each row under its whole-cell group once)
     'sublvl': ['N-bands', 'N-path', 'B-xlsx'],
     'pathtot': ['N-path'],
-    'gtotal': ['G-total', 'N-total', 'B-xlsx'],   # (B-xlsx: the export's last row IS the All groups bar)
+    'gtotal': ['G-total', 'N-total', 'B-xlsx', 'B-xlsxall'],   # (B-xlsx, B-xlsxall: the export's last row IS the All groups bar)
     'sharetot': ['G-shares'],
     'sharepar': ['N-shares'],
     'status': ['G-status', 'G-searchstatus', 'N-status'],
@@ -464,6 +479,7 @@ MUTANT_RED.update({
     'bo-pill': ['N-searchpill'],
     'bo-pillonce': ['N-searchpill'],
     'br-xshare': ['B-xlsxshare'], 'br-xnoshare': ['B-xlsxshare'], 'br-count': ['N-countsort'],   # (bandrest)
+    'ba-whole': ['B-xlsxall'], 'ba-none': ['B-xlsx', 'B-xlsxall'],   # (bandall)
 })
 # (bandonce) older mutants that the round's new checks see too: the inner level read whole (labeler, sublvl, bucketwrite)
 # gives the leaves other rows than the pieces' (N-bandsum's and N-deepsum's leaf sums; the outer sums still hold); the bar
@@ -472,7 +488,7 @@ for _n, _more in (('labeler', ['N-bandsum', 'N-deepsum']), ('sublvl', ['N-bandsu
                   ('bucketwrite', ['N-bandsum', 'N-deepsum']), ('gtotal', ['N-sharesum']),
                   ('bucketsync', ['N-bandsum', 'N-sharesum', 'B-xlsxband', 'N-searchsum', 'N-searchpill', 'N-deepsum'])):
     MUTANT_RED[_n] = MUTANT_RED[_n] + _more
-MUTANT_RED['bucketsync'] = MUTANT_RED['bucketsync'] + ['B-xlsxshare', 'N-countsort']   # (bandrest) nothing grouped at all: its new checks too
+MUTANT_RED['bucketsync'] = MUTANT_RED['bucketsync'] + ['B-xlsxshare', 'N-countsort', 'B-xlsxall']   # (bandrest, bandall) nothing grouped at all: their new checks too
 def mutant_scns(name):
     which = MUTANTS[name][0]
     if which == 'runner': return ['php']

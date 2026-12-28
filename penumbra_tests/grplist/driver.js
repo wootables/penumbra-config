@@ -1446,9 +1446,11 @@
       Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return base + 180; } });
       window.Penumbra.groupList.sync(); await frames(2);
       R.chk.tinyCap = !content(selected()).style.maxHeight && getComputedStyle(content(selected())).maxHeight === '425px';
+      var tl = list(), tinyList = tl ? parseFloat(tl.style.maxHeight) || 0 : 0;
+      R.chk.listFloor = tinyList === 425;   // (2026-12-27, faultfix3) and the list beside it: no check since glfit wrote this scene anew, so its fault (listfloor150) showed nowhere
       if (saveH) { Object.defineProperty(window, 'innerHeight', saveH); } else { delete window.innerHeight; }
       window.Penumbra.groupList.sync(); await frames(2);
-      R.info = { boxMaxH: bmh, listMaxH: lmh, base: base, end: end, want: want, top: sel.getBoundingClientRect().top };
+      R.info = { boxMaxH: bmh, listMaxH: lmh, tinyList: tinyList, base: base, end: end, want: want, top: sel.getBoundingClientRect().top };
     },
     // A fault inside the module falls back to Stacked and STAYS there (no retry loop).
     broken: async function () {

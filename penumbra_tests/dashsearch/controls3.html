@@ -112,7 +112,7 @@ const penumbra_dash_vars = {
   themes: [{ id: 'theme-default', label: 'Default Light', isDark: false }]
 };
 </script>
-<script src="purify.min.js"></script><script src="penumbra_tiles.js"></script>
+<script src="purify.min.js"></script><script src="penumbra_daybox.js"></script><script src="penumbra_tiles.js"></script>
 <script src="penumbra_people.js"></script>
 <script src="dash.js"></script>
 <script>
@@ -154,7 +154,8 @@ until(function () { return stat('d1') !== '' && tile('d2').find('tbody tr').leng
   // ══════ A. drawing ══════
   eq('a number range: two text boxes, the tiles\' span as hints (repA and repB together)', [B('AMOUNT', 'min').attr('type'), B('AMOUNT', 'min').attr('placeholder'), B('AMOUNT', 'max').attr('placeholder')],
      ['text', (-500).toLocaleString(), (2000).toLocaleString()]);
-  eq('a date range: two date pickers, the span in the title', [B('OPENED', 'min').attr('type'), B('OPENED', 'max').attr('title')], ['date', 'The data runs 2023-12-31 to 2024-03-11']);
+  // (2026-12-25, daybox2) text boxes with a calendar: 1/15/2024 typed into the browser's own box was November 5
+  eq('a date range: two date boxes with their calendars, the span in the title', [B('OPENED', 'min').is('input[type="text"].pnb-day-in'), G('OPENED').find('.pnb-day-cal').length, B('OPENED', 'max').attr('title')], [true, 2, 'The data runs 2023-12-31 to 2024-03-11']);
   ok('the chips beside them still draw', G('COLLEGE').find('.pnb-fs-chip').length === 3, String(G('COLLEGE').find('.pnb-fs-chip').length));
   ok('the boxes wear the pill on the dark theme (computed: 999px radius, dark scheme)', cs(B('AMOUNT', 'min')).borderTopLeftRadius === '999px' && cs(B('OPENED', 'min')).colorScheme === 'dark',
      cs(B('AMOUNT', 'min')).borderTopLeftRadius + ' ' + cs(B('OPENED', 'min')).colorScheme);
@@ -173,12 +174,12 @@ until(function () { return stat('d1') !== '' && tile('d2').find('tbody tr').leng
      'clear=' + G('AMOUNT').find('.pnb-fs-clear').length + ' clearall=' + tile('c1').find('.pnb-fs-clearall').length);
   ok('focus stays on the box through the redraw', document.activeElement === B('AMOUNT', 'min')[0] && B('AMOUNT', 'min').val() === '100', document.activeElement && (document.activeElement.outerHTML || '').substring(0, 90));
   // ══════ C. the pair commits together ══════
-  B('OPENED', 'min').val('2024-01-15').trigger('focus');
+  B('OPENED', 'min').val('1/15/2024').trigger('focus');
   B('OPENED', 'max').trigger('focus');
   return wait(300);
 }).then(function () {
   eq('moving from one box to the other writes nothing yet', box(), 'AMOUNT >= 100');
-  B('OPENED', 'max').val('2024-02-01');
+  B('OPENED', 'max').val('2/1/2024');
   $('#dashSearchInput').trigger('focus');
   return until(function () { return box().indexOf('OPENED <=') > -1; }, 5000);
 }).then(function () {
@@ -210,12 +211,12 @@ until(function () { return stat('d1') !== '' && tile('d2').find('tbody tr').leng
   $('#dashSearchInput').trigger('focus').trigger($.Event('keydown', { key: 'Escape' }));
   return wait(400);
 }).then(function () {
-  eq('Escape puts the filter in force back, and the boxes with it', [box(), B('AMOUNT', 'min').val(), B('OPENED', 'max').val()], ['AMOUNT >= 100 and OPENED >= 2024-01-15 and OPENED <= 2024-02-01', '100', '2024-02-01']);
+  eq('Escape puts the filter in force back, and the boxes with it', [box(), B('AMOUNT', 'min').val(), B('OPENED', 'max').val()], ['AMOUNT >= 100 and OPENED >= 2024-01-15 and OPENED <= 2024-02-01', '100', '02/01/2024']);
   // ══════ E. a year bound on a date field is not a day: it stays typed ══════
   $('#dashSearchInput').val('OPENED <= 2024').trigger($.Event('keydown', { key: 'Enter' }));
   return until(function () { return box() === 'OPENED <= 2024' && stat('d1') !== ''; }, 5000);
 }).then(function () {
-  eq('a year bound leaves the pickers empty', [B('OPENED', 'min').val(), B('OPENED', 'max').val()], ['', '']);
+  eq('a year bound leaves the date boxes empty', [B('OPENED', 'min').val(), B('OPENED', 'max').val()], ['', '']);
   G('COLLEGE').find('.pnb-fs-chip').filter(function () { return $(this).attr('data-fs-val') === 'Eng'; }).trigger('click');
   return until(function () { return box() !== 'OPENED <= 2024'; }, 5000);
 }).then(function () {

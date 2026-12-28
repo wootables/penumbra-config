@@ -417,37 +417,37 @@
     {
         "id":  "now_default",
         "snippet":  "now()",
-        "out":  "12/25/2026"
+        "out":  "12/26/2026"
     },
     {
         "id":  "now_iso",
         "snippet":  "now(\u0027YYYY-MM-DD\u0027)",
-        "out":  "2026-12-25"
+        "out":  "2026-12-26"
     },
     {
         "id":  "now_offset_1",
         "snippet":  "now(\u0027YYYY-MM-DD\u0027, \u0027-1 year\u0027)",
-        "out":  "2025-12-25"
+        "out":  "2025-12-26"
     },
     {
         "id":  "now_offset_chain",
         "snippet":  "now(\u0027YYYY-MM-DD\u0027, \u0027-1 year\u0027, \u0027+6 days\u0027)",
-        "out":  "2025-12-31"
+        "out":  "2026-01-01"
     },
     {
         "id":  "now_long",
         "snippet":  "now(\u0027MMMM D, YYYY\u0027)",
-        "out":  "DECEMBER 25, 2026"
+        "out":  "DECEMBER 26, 2026"
     },
     {
         "id":  "now_unquoted",
         "snippet":  "now(MM/DD/YYYY)",
-        "out":  "12/25/2026"
+        "out":  "12/26/2026"
     },
     {
         "id":  "now_bracket_lit",
         "snippet":  "now(\u0027[Run on] MMM D\u0027)",
-        "out":  "RUN ON DEC 25"
+        "out":  "RUN ON DEC 26"
     },
     {
         "id":  "rank_top",
@@ -873,5 +873,405 @@
         "id":  "hash_lookup",
         "snippet":  "lookup(NAME, # = 2)",
         "out":  "Beta"
+    },
+    {
+        "id":  "nest_round_max",
+        "snippet":  "round(max(BAL), 0)",
+        "out":  "3,000"
+    },
+    {
+        "id":  "nest_abs_min",
+        "snippet":  "abs(min(BAL))",
+        "out":  "500"
+    },
+    {
+        "id":  "nest_calc_max",
+        "snippet":  "calc(max(BAL) * 2)",
+        "out":  "6,000"
+    },
+    {
+        "id":  "nest_calc_minus_neg",
+        "snippet":  "calc(5-min(BAL))",
+        "out":  "505"
+    },
+    {
+        "id":  "nest_calc_minus_neg_sp",
+        "snippet":  "calc(5 - min(BAL))",
+        "out":  "505"
+    },
+    {
+        "id":  "nest_count_eq_max",
+        "snippet":  "count(BAL = max(BAL))",
+        "out":  "1"
+    },
+    {
+        "id":  "nest_count_lt_max",
+        "snippet":  "count(BAL \u003c max(BAL))",
+        "out":  "4"
+    },
+    {
+        "id":  "nest_calc_lookup",
+        "snippet":  "calc(lookup(BAL, N = 1) * 2)",
+        "out":  "2,501"
+    },
+    {
+        "id":  "nest_round_lookup",
+        "snippet":  "round(lookup(BAL, N = 1), 0)",
+        "out":  "1,251"
+    },
+    {
+        "id":  "nest_round_lookup_neg",
+        "snippet":  "round(lookup(BAL, N = 2), 0)",
+        "out":  "-500"
+    },
+    {
+        "id":  "nest_case_max_gt",
+        "snippet":  "case(max(BAL) \u003e 2000, \u0027big\u0027, \u0027small\u0027)",
+        "out":  "big"
+    },
+    {
+        "id":  "nest_case_lookup_eq",
+        "snippet":  "case(lookup(BAL, N = 1) = 1250.5, \u0027same\u0027, \u0027other\u0027)",
+        "out":  "same"
+    },
+    {
+        "id":  "nest_case_min_neg",
+        "snippet":  "case(min(BAL) \u003c 0, \u0027over\u0027, \u0027fine\u0027)",
+        "out":  "over"
+    },
+    {
+        "id":  "nest_fixed_max",
+        "snippet":  "fixed(max(BAL), 1)",
+        "out":  "3,000.0"
+    },
+    {
+        "id":  "nest_mod_max",
+        "snippet":  "mod(max(BAL), 7)",
+        "out":  "4"
+    },
+    {
+        "id":  "nest_round_avg",
+        "snippet":  "round(avg(BAL), 2)",
+        "out":  "767.15"
+    },
+    {
+        "id":  "nest_calc_sum_max",
+        "snippet":  "calc(sum(BAL) - max(BAL))",
+        "out":  "835.75"
+    },
+    {
+        "id":  "nest_calc_paren",
+        "snippet":  "calc((max(BAL) - min(BAL)) / 2)",
+        "out":  "1,750"
+    },
+    {
+        "id":  "nest_calc_rank",
+        "snippet":  "calc(rank(2, BAL) + 1)",
+        "out":  "1,251.5"
+    },
+    {
+        "id":  "nest_calc_in_text",
+        "snippet":  "Half of it (all of it) is calc(max(BAL) / 2).",
+        "out":  "Half of it (all of it) is 1,500."
+    },
+    {
+        "id":  "nest_case_text_comma",
+        "snippet":  "case(1 = 1, lookup(PI, N = 2), \u0027none\u0027)",
+        "out":  "Smith, Ann"
+    },
+    {
+        "id":  "nest_upper_text_comma",
+        "snippet":  "string(uppercase, lookup(PI, N = 2))",
+        "out":  "SMITH, ANN"
+    },
+    {
+        "id":  "nest_case_mode_comma",
+        "snippet":  "case(mode(PI) = \u0027Smith, Ann\u0027, \u0027Ann leads\u0027, \u0027other\u0027)",
+        "out":  "Ann leads"
+    },
+    {
+        "id":  "nest_case_text_paren",
+        "snippet":  "case(1 = 1, lookup(PI, N = 3), \u0027none\u0027)",
+        "out":  "Lee (Bo)"
+    },
+    {
+        "id":  "nest_upper_case_comma",
+        "snippet":  "string(uppercase, case(1 = 1, \u0027Smith, Ann\u0027, 0))",
+        "out":  "SMITH, ANN"
+    },
+    {
+        "id":  "nest_case_case_comma",
+        "snippet":  "case(1 = 2, 0, case(1 = 1, \u0027a, b (c)\u0027, 0))",
+        "out":  "a, b (c)"
+    },
+    {
+        "id":  "quoted_call",
+        "snippet":  "\"count()\" rows",
+        "out":  "\"6\" rows"
+    },
+    {
+        "id":  "quoted_call_single",
+        "snippet":  "The \u0027count()\u0027 rows",
+        "out":  "The \u00276\u0027 rows"
+    },
+    {
+        "id":  "quoted_call_cond",
+        "snippet":  "There are \"count(DEAN\u0027S PICK = yes)\" of them",
+        "out":  "There are \"3\" of them"
+    },
+    {
+        "id":  "quoted_call_sum",
+        "snippet":  "\"sum({COST (K)})\" and \"count()\"",
+        "out":  "\"27\" and \"6\""
+    },
+    {
+        "id":  "quoted_words",
+        "snippet":  "\"Total 1000\" of sum(COST (K))",
+        "out":  "\"Total 1,000\" of 27"
+    },
+    {
+        "id":  "inch_then_call",
+        "snippet":  "5\" pipe, count() rows",
+        "out":  "5\" pipe, 6 rows"
+    },
+    {
+        "id":  "quote_unclosed_prose",
+        "snippet":  "a \"quote never closed count()",
+        "out":  "a \"quote never closed 6"
+    },
+    {
+        "id":  "quoted_case",
+        "snippet":  "\"case(1 = 1, \u0027yes (all)\u0027, \u0027no\u0027)\"",
+        "out":  "\"yes (all)\""
+    },
+    {
+        "id":  "brace_sum",
+        "snippet":  "sum({COST (K)})",
+        "out":  "27"
+    },
+    {
+        "id":  "brace_sum_cond",
+        "snippet":  "sum({COST (K)}, {Dean\u0027s pick} = yes, all)",
+        "out":  "17"
+    },
+    {
+        "id":  "brace_sum_comma",
+        "snippet":  "sum({PAID, NET})",
+        "out":  "21"
+    },
+    {
+        "id":  "brace_count_comma",
+        "snippet":  "count({PAID, NET} \u003e 3)",
+        "out":  "3"
+    },
+    {
+        "id":  "brace_avg",
+        "snippet":  "avg({cost (k)}, {PAID, NET} \u003c= 2)",
+        "out":  "2.5"
+    },
+    {
+        "id":  "brace_max",
+        "snippet":  "max({ COST (K) })",
+        "out":  "9"
+    },
+    {
+        "id":  "brace_median",
+        "snippet":  "median({COST (K)})",
+        "out":  "4"
+    },
+    {
+        "id":  "brace_distinct",
+        "snippet":  "distinct({Dean\u0027s pick})",
+        "out":  "2"
+    },
+    {
+        "id":  "brace_mode",
+        "snippet":  "mode({Dean\u0027s pick})",
+        "out":  "yes"
+    },
+    {
+        "id":  "brace_rank",
+        "snippet":  "rank(1, {COST (K)})",
+        "out":  "9"
+    },
+    {
+        "id":  "brace_percentile",
+        "snippet":  "percentile(50, {COST (K)})",
+        "out":  "4"
+    },
+    {
+        "id":  "brace_lookup",
+        "snippet":  "lookup({Dean\u0027s pick}, N = 2)",
+        "out":  "no"
+    },
+    {
+        "id":  "brace_nested",
+        "snippet":  "calc(sum({COST (K)}) / count())",
+        "out":  "4.5"
+    },
+    {
+        "id":  "brace_regex_count",
+        "snippet":  "count(N = /^\\d{1,2}$/)",
+        "out":  "6"
+    },
+    {
+        "id":  "brace_text_kept",
+        "snippet":  "case(1 = 1, \u0027a {b, c} d\u0027, 0)",
+        "out":  "a {b, c} d"
+    },
+    {
+        "id":  "brace_unknown",
+        "snippet":  "sum({No such column})",
+        "out":  "NaN"
+    },
+    {
+        "id":  "apos_scope",
+        "snippet":  "count({Dean\u0027s pick} = yes, all)",
+        "out":  "3"
+    },
+    {
+        "id":  "apos_two_calls",
+        "snippet":  "count({Dean\u0027s pick} = yes) and count({Dean\u0027s pick} = no)",
+        "out":  "3 and 2"
+    },
+    {
+        "id":  "apos_two_values",
+        "snippet":  "count(PI = O\u0027Brien) and count(PI = O\u0027Neil)",
+        "out":  "1 and 1"
+    },
+    {
+        "id":  "apos_prose_and_call",
+        "snippet":  "The dean\u0027s count({Dean\u0027s pick} = yes) isn\u0027t count({Dean\u0027s pick} = no)",
+        "out":  "The dean\u0027s 3 isn\u0027t 2"
+    },
+    {
+        "id":  "apos_escaped_text",
+        "snippet":  "case(count({Dean\u0027s pick} = yes) \u003e 1, \u0027it\\\u0027s many\u0027, \u0027few\u0027) of count()",
+        "out":  "it\u0027s many of 6"
+    },
+    {
+        "id":  "apos_bare",
+        "snippet":  "count(Dean\u0027s pick = yes, all)",
+        "out":  "3"
+    },
+    {
+        "id":  "nest_case_case_number",
+        "snippet":  "case(1 = 1, case(1 = 1, \u0027Total 5000, done\u0027, 0), 0)",
+        "out":  "Total 5,000, done"
+    },
+    {
+        "id":  "nest_case_plain_number",
+        "snippet":  "case(1 = 1, \u0027Total 5000, done\u0027, 0)",
+        "out":  "Total 5,000, done"
+    },
+    {
+        "id":  "nest_odd_paren",
+        "snippet":  "case(1 = 1, lookup(ODD, N = 1), \u0027none\u0027)",
+        "out":  "Lee (Bo"
+    },
+    {
+        "id":  "nest_odd_inch",
+        "snippet":  "case(lookup(ODD, N = 2) != \u0027none\u0027, \u0027a pipe\u0027, \u0027none\u0027) of count()",
+        "out":  "a pipe of 6"
+    },
+    {
+        "id":  "nest_odd_comma",
+        "snippet":  "case(1 = 1, lookup(ODD, N = 3), \u0027none\u0027)",
+        "out":  "a, b (c"
+    },
+    {
+        "id":  "nest_odd_upper",
+        "snippet":  "string(uppercase, lookup(ODD, N = 3))",
+        "out":  "A, B (C"
+    },
+    {
+        "id":  "nest_odd_cond",
+        "snippet":  "case(lookup(ODD, N = 1) = \u0027Lee (Bo\u0027 and 1 = 1, \u0027yes\u0027, \u0027no\u0027)",
+        "out":  "yes"
+    },
+    {
+        "id":  "nest_odd_in_parens",
+        "snippet":  "case((lookup(ODD, N = 3) = \u0027x\u0027) or 1 = 1, \u0027yes\u0027, \u0027no\u0027)",
+        "out":  "yes"
+    },
+    {
+        "id":  "apos_format_rule",
+        "snippet":  "format(cell, PI, PI = O\u0027Brien, color:red) tail count()",
+        "out":  " tail 6"
+    },
+    {
+        "id":  "apos_rewrite_rule",
+        "snippet":  "rewrite(PI, It\u0027s (the) one {PI}) tail count()",
+        "out":  " tail 6"
+    },
+    {
+        "id":  "apos_attr_args",
+        "snippet":  "case(1 = 2, \u0027Open \u003cb title=\u0027red\u0027\u003enow\u003c/b\u003e (a), b\u0027, \u0027none\u0027) of count()",
+        "out":  "none of 6"
+    },
+    {
+        "id":  "apos_attr_count",
+        "snippet":  "case(1 = 2, \u0027\u003ci title=\u0027a b\u0027\u003eWe can\u0027t (count()), or won\u0027t\u003c/i\u003e \u0027, \u0027none\u0027) of count()",
+        "out":  "none of 6"
+    },
+    {
+        "id":  "apos_text_one",
+        "snippet":  "case(1 = 1, \u0027The dean\u0027s list (all), here\u0027, 0) of count()",
+        "out":  "The dean\u0027s list (all), here of 6"
+    },
+    {
+        "id":  "apos_text_two",
+        "snippet":  "case(1 = 1, \u0027It\u0027s the dean\u0027s, (a)\u0027, 0) of count()",
+        "out":  "It\u0027s the dean\u0027s, (a) of 6"
+    },
+    {
+        "id":  "apos_text_call",
+        "snippet":  "case(1 = 1, \u0027It\u0027s (count()) of them\u0027, 0)",
+        "out":  "It\u0027s (6) of them"
+    },
+    {
+        "id":  "apos_upper",
+        "snippet":  "string(uppercase, \u0027dean\u0027s, all\u0027)",
+        "out":  "DEAN\u0027S, ALL"
+    },
+    {
+        "id":  "apos_end_of_word",
+        "snippet":  "case(1 = 1, \u0027the sponsors\u0027, \u0027x\u0027) count()",
+        "out":  "the sponsors 6"
+    },
+    {
+        "id":  "apos_odd_close",
+        "snippet":  "case(1 = 1, \u0027The dean\u0027s 1) list\u0027, 0) of count()",
+        "out":  "The dean\u0027s 1) list of 6"
+    },
+    {
+        "id":  "apos_odd_open",
+        "snippet":  "case(1 = 1, \u0027The dean\u0027s (a list\u0027, 0) of count()",
+        "out":  "The dean\u0027s (a list of 6"
+    },
+    {
+        "id":  "apos_attr_odd",
+        "snippet":  "case(1 = 2, \u0027\u003cb title=\u0027red\u0027\u003e1) x\u003c/b\u003e\u0027, \u0027none\u0027) of count()",
+        "out":  "none of 6"
+    },
+    {
+        "id":  "apos_len",
+        "snippet":  "case(string(length, \u0027It\u0027s count() a\u0027) = 14, \u0027yes\u0027, \u0027no\u0027)",
+        "out":  "yes"
+    },
+    {
+        "id":  "apos_len_two",
+        "snippet":  "case(string(length, \u0027It\u0027s count() of the dean\u0027s\u0027) = 26, \u0027yes\u0027, \u0027no\u0027)",
+        "out":  "yes"
+    },
+    {
+        "id":  "apos_text_in_text",
+        "snippet":  "case(1 = 1, \"case(2 = 2, \u0027The dean\u0027s 1) list\u0027, 0)\", 0) of count()",
+        "out":  "The dean\u0027s 1) list of 6"
+    },
+    {
+        "id":  "apos_attr_in_text",
+        "snippet":  "case(1 = 1, \"case(2 = 3, \u0027\u003cb title=\u0027red\u0027\u003e1) x\u003c/b\u003e\u0027, \u0027none\u0027)\", 0) of count()",
+        "out":  "none of 6"
     }
 ]

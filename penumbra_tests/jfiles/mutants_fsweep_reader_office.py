@@ -13,7 +13,7 @@ LANES = 4
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 FILES = ('manage_journal.php', 'files_purge_job.php', 'files_expiry_job.php', 'report_auth.php', 'penumbra_directory.php', 'penumbra_email_shell.php', 'purge_report_cli.php', 'penumbra_maintenance.php', 'journal_export.php',
-         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php')
+         'purge_report_data.php', 'restore_server_report.php', 'penumbra_filetext.php', 'files_text_job.php', 'penumbra_search.php', 'penumbra_files_clear.php')   # (2026-12-25, faultfix) the last one: the unbroken copy was red without it
 MJ, FT, TJ = 'manage_journal.php', 'penumbra_filetext.php', 'files_text_job.php'
 M = [
  # a word of one letter: a whole word, in Oracle and in the line shown

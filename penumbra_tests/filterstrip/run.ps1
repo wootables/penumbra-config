@@ -151,7 +151,7 @@ Write-Host "[1/3] staging JS + patching main.js ..."
 $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js',
           'codemirror.min.js','sql.min.js','show-hint.js','foldcode.js','foldgutter.js',
           'brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
-          'purify.min.js','penumbra_template.js')
+          'purify.min.js','penumbra_template.js','penumbra_daybox.js')
 foreach ($f in $libs) { Copy-Item "$js\$f" "$here\$f" -Force }
 
 Write-Host "      main.js under test: $MainJs"
@@ -193,7 +193,7 @@ $mutants = @{
   'rangetext'      = @('if (fsTextRange.length) {', 'if (false) {', 'main')
   'rangekind'      = @('var rinfo = _pnbFsRangeKinds(fields, rows);', 'var rinfo = {};', 'main')
   'rangesyncpair'  = @('if ($.contains(this, document.activeElement)) return;', '/* mutant: sync over the pair being edited */', 'main')
-  'rangesync'      = @('$(this).val(rg[$(this).attr(''data-fs-bound'')] || '''').removeAttr(''aria-invalid'');', '/* mutant: boxes not synced */', 'main')
+  'rangesync'      = @('window.Penumbra.dayBox.set(this, rg[$(this).attr(''data-fs-bound'')] || '''');', '/* mutant: boxes not synced */', 'main')
   'rangeinvalid'   = @('if (b === null) { bad = true; $(this).attr(''aria-invalid'', ''true''); return; }', 'if (b === null) { b = String($(this).val()); }', 'main')
   'blankparse'     = @('if (m === ''blank'') { f.blank = true; continue; }', 'if (m === ''blank'') { continue; }', 'tiles')
   'blankstate'     = @('st.sel[col] = (st.sel[col] || []).concat(fsSplitAlt(m[6]).map(fsDecode));', 'st.sel[col] = (st.sel[col] || []).concat(fsSplitAlt(m[6]).map(fsDecode).filter(function (v) { return v !== ''''; }));', 'tiles')

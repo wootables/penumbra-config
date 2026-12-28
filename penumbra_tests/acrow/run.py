@@ -458,11 +458,20 @@ MUTANTS = {
                     '            setRowMultiMode($(hostRowEl), []);' + CRLF)],
                   ['H-clear']),
     # the operator change clears a one-tick selection before the list closes (old order)
-    'opsettle': ([('js', '            // by the time the check below runs, and survives a switch to `gt`.' + CRLF + '            hideAutocompleteDropdown();' + CRLF,
-                   '            // by the time the check below runs, and survives a switch to `gt`.' + CRLF),
-                  ('js', '            }' + CRLF + '            updateColRefState($row);' + CRLF + '            // Split candidacy depends on the operator',
-                   '            }' + CRLF + '            hideAutocompleteDropdown();' + CRLF + '            updateColRefState($row);' + CRLF + '            // Split candidacy depends on the operator')],
-                 ['O-gt']),
+    'opsettle': ([('js',
+                   '            // by the time the check below runs, and survives a switch to `gt`.\r\n            hideAutocompleteDropdown();\r\n',
+                   '            // by the time the check below runs, and survives a switch to `gt`.\r\n'),
+                  ('js',
+                   '            }\r\n'
+                   '            updateColRefState($row);\r\n'
+                   '            syncDupOperators($row);   // (2026-12-12, copies)\r\n'
+                   '            // Split candidacy depends on the operator',
+                   '            }\r\n'
+                   '            hideAutocompleteDropdown();\r\n'
+                   '            updateColRefState($row);\r\n'
+                   '            syncDupOperators($row);   // (2026-12-12, copies)\r\n'
+                   '            // Split candidacy depends on the operator')],
+                 ['O-gt']),   # (2026-12-26, faultfix2) a line for the row's copies stands between the two now
     # the query (count line, presets) of a one-tick selection falls back to the box
     'noquery1': ([('js', '            // filter text in the box (RAW, as typedVals hands it over below).' + CRLF +
                    '            if (Array.isArray(multiVals) && multiVals.length === 1 && MULTI_SELECT_OPERATORS[op]) {' + CRLF,

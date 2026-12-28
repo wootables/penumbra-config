@@ -4,10 +4,12 @@
 #
 #   py -3 run.py                      everything, on the live webroot
 #   py -3 run.py --dir D              a build laid out like the webroot
-#   py -3 run.py --srv | --page       only the parts without a browser | only the pages (headless Edge, one at a time)
+#   py -3 run.py --srv | --page       only the small parts | only the pages (headless Edge, one at a time)
 #   py -3 run.py --only a,b           these parts (names below)      --list    their names
 #   py -3 run.py --mutants            the server's fixes taken away one at a time: each must turn its test red (10 minutes)
 #   py -3 mutants_page.py             the same for the page (150 of them, an hour; --only a,b)
+#   py -3 mutants_page.py --list mutants_histkeys.py --probes p_histkeys.js     the same for the history cards by keyboard (12 minutes)
+#   py -3 pagerun_cards.py --probes p_underhead.js --mutants mutants_underhead.py          the same for the boxes the keyboard goes to (7 minutes)
 #
 # One part is one command that prints "ok ID" / "BUG ID" lines. A part with fewer checks than counts.json says is red too: a
 # scenario that never ran is not green. Everything is written under %TEMP%\pnb_nt_* and removed; nothing to the webroot.
@@ -30,13 +32,13 @@ app, mir = os.path.join(W, 'app').replace('\\', '/'), os.path.join(W, 'mir').rep
 SRV = {   # name: [the commands before it], its own command
     'restore words': ([], PHP + [F('t_restoretasks.php'), d]), 'versions': ([], PHP + [F('t_after.php'), d]), 'notes and files': ([], PHP + [F('t_srvnotes.php'), d]),
     'filters': ([], PHP + [F('t_filtersrv.php'), d]), 'a plain word': ([], PHP + [F('t_word.php'), d]), 'prompts': ([], PHP + [F('t_prompt.php'), d]), 'dashboards': ([], PHP + [F('t_dash.php'), d]),
-    'schedules': ('mir', PHP + ['-d', 'extension=zip', F('t_sched.php'), mir, d]), 'mail and Excel': ('mir', PHP + ['-d', 'extension=zip', F('t_late.php'), mir, d]),
+    'schedules': ('mir', PHP + ['-d', 'extension=zip', F('t_sched.php'), mir, d]), 'mail and Excel': ('mir', PHP + ['-d', 'extension=zip', F('t_late.php'), mir, d]), 'mail content': ('mir', PHP + ['-d', 'extension=zip', F('t_mailsum.php'), mir, d]),
     'groups': ('app', PHP + [F('t_group.php'), app]), 'typed words': ('app', PHP + [F('t_words.php'), app]), 'skip conditions': ('app', PHP + [F('t_gone.php'), app]),
     'dashboards on the page': ([], PY + [F('t_dashjs.py'), d]), 'filter texts': ([], PY + [F('t_filterpage.py'), '--dir', d]), 'filter counts': ([], PY + [F('t_counts.py'), '--dir', d]),
     'small ones': ([], PHP + [F('t_ints.php'), d]), 'small ones on the page': ([], PY + [F('t_opts.py'), d]), 'order in the API': ('app', PHP + [F('t_apiorder.php'), app]),
-    'late filters': ([], PHP + [F('t_late2.php'), d]), 'late filters on the page': ([], PY + [F('t_late2.py'), d]), 'random filters': ([], PY + [F('t_random.py'), d, '600']), 'names and values on the page': ([], PY + [F('t_rev4.py'), d]), 'rows of the filter builder': ([], PY + [F('t_rowkeep.py'), d])}
-PAGE = {'fields': ('pagerun.py', ['p_fields.js']), 'filter bar': ('pagerun_filterpage.py', ['p_filterpage.js']), 'groups on the page': ('pagerun_group.py', ['p_group.js']),
-        'cards': ('pagerun_cards.py', ['p_cards.js']), 'task form': ('pagerun_sched.py', ['p_sched.js']), 'notes on the page': ('pagerun.py', ['p_notecard.js']), 'marks on the page': ('pagerun_filtersrv.py', ['p_filtersrv.js'])}
+    'late filters': ([], PHP + [F('t_late2.php'), d]), 'late filters on the page': ([], PY + [F('t_late2.py'), d]), 'random filters': ([], PY + [F('t_random.py'), d, '600']), 'random skip conditions': ([], PY + [F('t_skiprand.py'), d]), 'names and values on the page': ([], PY + [F('t_rev4.py'), d]), 'quotes in calls': ([], PY + [F('t_quote.py'), d]), 'rows of the filter builder': ([], PY + [F('t_rowkeep.py'), d])}
+PAGE = {'fields': ('pagerun.py', ['p_fields.js']), 'filter bar': ('pagerun_filterpage.py', ['p_filterpage.js']), 'groups on the page': ('pagerun_group.py', ['p_group.js']), 'set aside on the page': ('pagerun_group.py', ['p_aside.js']),
+        'cards': ('pagerun_cards.py', ['p_cards.js']), 'task form': ('pagerun_sched.py', ['p_sched.js']), 'notes on the page': ('pagerun.py', ['p_notecard.js']), 'history by keyboard': ('pagerun.py', ['p_histkeys.js']), 'clear of the headings': ('pagerun_cards.py', ['p_underhead.js']), 'marks on the page': ('pagerun_filtersrv.py', ['p_filtersrv.js'])}
 PAGE = {k: v for k, v in PAGE.items() if all(os.path.isfile(F(x)) for x in [v[0]] + v[1])}
 if '--list' in a: print('\n'.join(list(SRV) + list(PAGE))); pnbserve.end(W); sys.exit(0)
 env = dict(os.environ, PYTHONIOENCODING='utf-8', NT_OUT=W.replace('\\', '/'), NT_PHP=PHPD.replace('\\', '/')); env.pop('__COMPAT_LAYER', None)   # (headless Edge starts and gives nothing with it)

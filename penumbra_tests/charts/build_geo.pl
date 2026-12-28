@@ -309,7 +309,9 @@ sub normalise {
 sub feat_js {
     my ($f, $extra) = @_;
     my @rings = map { '[' . join(',', @$_) . ']' } @{ $f->{flat} };
-    my $j = JSON::PP->new->canonical;
+    # (2026-12-25, setaside) ->ascii: a name's accents as \u escapes. The file came out in Latin-1, the page reads it as
+    # UTF-8, and Curacao, Aland, Cote d'Ivoire and two more showed a broken character on the world map.
+    my $j = JSON::PP->new->ascii->canonical;
     return '{id:' . $j->encode($f->{id}) .
            ',name:' . $j->encode($f->{name}) .
            ($extra // '') .
@@ -540,7 +542,7 @@ print $O "\n    ];\n\n";
 
 # normalised lookup key -> ISO numeric id, wrapped so the file stays readable
 {
-    my $j = JSON::PP->new->canonical;
+    my $j = JSON::PP->new->ascii->canonical;
     my @pairs = map { $j->encode($_) . ':' . $j->encode($KEYS{$_}) } sort keys %KEYS;
     my ($line, @lines) = ('');
     for my $p (@pairs) {

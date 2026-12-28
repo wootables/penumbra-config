@@ -51,8 +51,12 @@ def log(s):
 
 
 def other_headless_edge():
+    # (2026-12-25, faultfix) whole browsers only: a browser's helper process (--type=) left over from a test of days ago held this up for
+    # 20 minutes; an hour-old browser is a hung leftover too. PNB_EDGE_WAIT=0: no wait (_lib\wholebuild\run_suites.py counts its suites itself)
+    if os.environ.get('PNB_EDGE_WAIT') == '0': return 0
     ps = ("Get-CimInstance Win32_Process -Filter \"name='msedge.exe'\" | "
-          "Where-Object { $_.CommandLine -match '--headless' -and $_.CommandLine -notmatch 'pnb_parensw_' } | "
+          "Where-Object { $_.CommandLine -match '--headless' -and $_.CommandLine -notmatch '--type=' -and $_.CommandLine -notmatch 'pnb_parensw_' -and "
+          "$_.CreationDate -gt (Get-Date).AddMinutes(-60) } | "
           "Measure-Object | ForEach-Object { $_.Count }")
     try:
         out = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True, timeout=60).stdout

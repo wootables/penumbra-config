@@ -190,7 +190,7 @@
     var d1 = c.getAttribute('aria-describedby'), long1 = p.classList.contains('is-long') && getComputedStyle(more).display !== 'none';
     var e1 = kd(c, 'PageDown'), t1 = p.scrollTop, n = 0;
     while (n++ < 30 && kd(c, 'PageDown').defaultPrevented) await sleep(5);
-    await sleep(60);
+    await until(function () { return getComputedStyle(more).display === 'none'; }, 1500);   // (histkeys) the scroll event comes with the next frame: 60 ms were too few on a busy PC
     var end = { top: p.scrollTop + p.clientHeight >= p.scrollHeight - 2, line: getComputedStyle(more).display, up: histUp() };
     rec('NT-hist-long', d1 === 'pnbFieldHistPop' && long1 && e1.defaultPrevented && t1 > 0 && end.top && end.line === 'none' && end.up, JSON.stringify([d1, long1, t1, n, end]));
     var e2 = kd(c, 'Escape');
@@ -213,6 +213,7 @@
     rec('NT-hist-fail', /could not be loaded/.test(h1) && !/No changes/.test(h1) && /Email the dept/.test(h2), h1.slice(0, 160) + ' || ' + h2.slice(0, 160));
     // a tap: no card after the box gives the focus back
     var ce = xCell(E2);
+    ce.scrollIntoView({ block: 'center' }); await sleep(120);   // (histkeys) a finger taps what is in view; a cell out of view has no card for another reason
     ce.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }));
     clickEl(ce); await until(function () { return !!xBox(); }, 2000); xTypeIf('Tapped'); await sleep(1000);
     var sv = xBox().querySelector('.pnb-textbox-save');

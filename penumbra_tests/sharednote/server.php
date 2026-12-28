@@ -38,7 +38,7 @@ if ($args) { fwrite(STDERR, 'unknown arguments: ' . implode(' ', $args) . "\n");
 $MUTANTS = array(
     'anyone'     => array('manage_journal.php', "            if (!\$shared) {\n            echo json_encode(array('status' => 'error', 'message' => 'Only the note\\'s author can edit it.'));",
                           "            if (false) {\n            echo json_encode(array('status' => 'error', 'message' => 'Only the note\\'s author can edit it.'));",
-                          array('C-author', 'E-reply-author', 'E-pivot-author')),
+                          array('C-author', 'E-reply-author', 'E-pivot-author', 'E-old-other')),   // (2026-12-25, faultfix) E-old-other: an older note on the row (sharedcur)
     'nobase'     => array('manage_journal.php', "            if (\$base_in === null) {\n                http_response_code(400);", "            if (false) {\n                http_response_code(400);",
                           array('E-nobase')),
     // (2026-12-23, fsweep) the refusal alone: the two texts are compared without their line ends' kind now
@@ -46,7 +46,7 @@ $MUTANTS = array(
                           array('E-stale')),
     'nocompare'  => array('manage_journal.php', "    if (\$base !== null) \$sql .= \" AND DBMS_LOB.COMPARE(NOTE_TEXT, :b_base) = 0\";", "",
                           array('U-base-sql')),
-    'noeditor'   => array('manage_journal.php', "\$shared ? array((string)\$currentUserKey, journalAuthorName()) : null) < 1) {", "null) < 1) {",
+    'noeditor'   => array('manage_journal.php', "\$shared ? array((string)\$currentUserKey, journalAuthorName()) : null, \$fileOwner) < 1) {", "null, \$fileOwner) < 1) {",   // (2026-12-25, faultfix) attsweep #1: whose file it is
                           array('E-ok')),
     'race'       => array('manage_journal.php', "            if (\$shared) {\n                // 0 rows: it changed (or went) between the read above and the UPDATE.", "            if (false) {\n                // 0 rows: it changed (or went) between the read above and the UPDATE.",
                           array('E-race')),

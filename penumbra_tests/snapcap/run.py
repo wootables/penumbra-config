@@ -406,13 +406,13 @@ MUTANTS.update({
     # the arm not handed to the draw's tail
     'p-allrows': ([("                _pnbPivotAllRows();\n", "")], ['LS1', 'LS1b'], ['cmpvpz']),
     'p-tail': ([("                    _pnbPivotSearchAfterDraw();", "                    void 0;")], ['LS1', 'LS2', 'LP10'], ['cmpvpz', 'cmpvpe', 'lps']),
-    'p-arm': ([("            _pnbPivotSearchNext = String($('#tableSearch').val() || '').trim() ? { of: _pnbPivotFields(currentPivotSettings) } : null;\n",
+    'p-arm': ([("            _pnbPivotSearchNext = String($('#tableSearch').val() || '').trim() ? { of: _pnbPivotFields(st) } : null;\n",   # (2026-12-26, faultfix2) pvsweep #4: the way back reads the report's own fields
                 "            _pnbPivotSearchNext = null;\n"),
                # (2026-11-17) SURVIVOR repaired: since 6471038 (2026-11-12) ANY Generate under a search arms itself, and the
                # way back draws through the builder's Generate - the edit above alone changed nothing (all green). "Not
                # armed" now takes both arms out.
                ("                if (String($('#tableSearch').val() || '').trim()) _pnbPivotSearchNext = { of: _pnbPivotFields(currentPivotSettings) };\n", "")],
-              ['LS1', 'LS2', 'LP10'], ['cmpvpz', 'cmpvpe', 'lps']),
+              ['LS1', 'LS2', 'LP10', 'LS1b', 'LS1c', 'LS1d'], ['cmpvpz', 'cmpvpe', 'lps']),
     'p-transfer': ([("        _pnbPivotSearchTail = _pnbPivotSearchNext; _pnbPivotSearchNext = null;", "        void 0;")], ['LS1', 'LS2', 'LP10'], ['cmpvpz', 'cmpvpe', 'lps']),
     # (review) the flat search's marks left off the rows the Generate read; the flat "No rows match" box left beside the
     # pivot's own message; a view over the comparison drops the preset the pivot was

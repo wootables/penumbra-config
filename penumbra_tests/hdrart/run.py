@@ -38,7 +38,8 @@ CARD = {'theme-dark-blue': 2, 'theme-graphite-brass': 3, 'theme-wolfpack': 0, 't
 # what stays with the option off: (theme, piece) -> why
 STAYS = {('theme-light-sepia', 'body::before'): 'the paper', ('theme-light-sepia', 'header::after'): 'the paper',
          ('theme-light-sepia', 'toolbar'): 'the paper', ('theme-blueprint', 'header::before'): "the board's frame and tray",
-         ('theme-neon-pulse', 'header::before'): 'the pulse in the tube'}
+         ('theme-neon-pulse', 'header::before'): 'the pulse in the tube',
+         ('theme-gruvbox', 'header'): 'the stripes'}   # (2026-12-26) one SVG layer since grooveseam; gradients before, which B1 does not take for a picture
 # the layer over the header is the side fades or the paper here, not a picture
 AFTER_STAYS = ['theme-light-sepia', 'theme-ember', 'theme-graphite-brass', 'theme-solarized-dark', 'theme-solarized-light']
 # these draw nothing behind the text or beside the page

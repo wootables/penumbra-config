@@ -13,7 +13,7 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_daybox.js', 'manage_journal.php')
 M = [
     # on or off; when the words are looked for inside
     ('t-on-ignores-off', PJ, "function flTextOn() { return !!(_filesInfo && _filesInfo.text && _filesInfo.text.on); }", "function flTextOn() { return !!(_filesInfo && _filesInfo.text); }"),
@@ -21,7 +21,7 @@ M = [
     ('t-will-one-letter', PJ, "flTextOn() && flTerms(q).terms.length > 0 &&", "flTextOn() && flTerms(q).terms.join('').length > 1 &&"),
     ('t-will-quotes-count', PJ, "flTextOn() && flTerms(q).terms.length > 0 &&", "flTextOn() && String(q || '').trim() !== '' &&"),
     ('t-will-no-stored-file', PJ, " && flRows().some(function (r) { return +r.n.ATTACH_FILE_ID > 0; });", ";"),
-    ('t-placeholder-same', PJ, "$('#jfFilter').attr('placeholder', inside ? 'Search names, notes and words inside' :", "$('#jfFilter').attr('placeholder', false ? 'Search names, notes and words inside' :"),
+    ('t-placeholder-same', PJ, "$('#jfFilter').attr('placeholder', inside ? 'Search names, notes, words inside' :", "$('#jfFilter').attr('placeholder', false ? 'Search names, notes, words inside' :"),
     # the filter
     ('t-for-any-words', PJ, "return (t && !t.err && t.q === String(_fl.q || '').trim()) ? t : null; }", "return (t && !t.err) ? t : null; }"),
     ('t-hit-any-term', PJ, "            return !!h && txHas.every(function (f, i) { return h.t.indexOf(i) >= 0 || f(hay); });", "            return !!h;"),

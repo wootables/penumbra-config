@@ -247,6 +247,34 @@ async function runDelete() {
     n = sent('list').length; said = line(); NOTES = [note(3)]; await wait(2100);
     ok('FS-priv-noanswer', /^warn: No answer came back, so who sees this thread may have been changed/.test(said) && sent('list').length === n + 1 && !$('#journalNotesList .journal-note[data-note-id="3"]').hasClass('is-private'), said + ' ' + n);
 }
-runPost().then(runLost).then(runEdits).then(runClear).then(runDelete).catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(function () {
+// <said.js>
+// (2026-12-27, ftidy) what the line says of the box's file goes once another is picked or that one is taken out; what it says of anything else stays
+async function runSaid() {
+    var f = new File(['abc'], 'a.pdf', { type: 'application/pdf' }), g = new File(['abcd'], 'b.pdf', { type: 'application/pdf' }), s = [];
+    var other = function () { var dt = new DataTransfer(); dt.items.add(g); input().files = dt.files; $(input()).trigger('change'); }, out = function () { $('#journalComposer .journal-attach-clear').first().trigger('click'); };
+    var one = async function (reply, then, before) { if (reply) answers({ add: reply }); write('w'); if (!before) { pick(f); $('#journalComposer .journal-attach-selected').append('<button type="button" class="journal-attach-clear">x</button>'); } else before(); await post(); var was = line(); then(); return was + ' > ' + line(); };
+    await start();
+    s.push(await one(null, other, function () { pick(new File(['abc'], 'macro.docm')); }));
+    s.push(await one({ fail: 400, json: { status: 'error', message: 'It is no PDF.' } }, other));
+    s.push(await one({ fail: 413 }, other));
+    s.push(await one({ fail: 409, json: { status: 'error', code: 'upload', message: 'Send it again.' } }, out));
+    s.push(await one({ fail: 400, json: { status: 'error', code: 'doc_type', field: 'expires_on', message: 'No such day.' } }, other));
+    answers({ add: { fail: 0 } }); write('w'); pick(f); T.delay = 900; $btn().trigger('click'); await wait(600); var c = document.querySelector('.pnb-upbar-cancel'), up = !!c; if (c) c.click(); await wait(500); T.delay = 5;   // Cancel in the bar while it is sent
+    up = up && /^warn: Sending the file was cancelled/.test(line()); s.push(line()); other(); s[s.length - 1] += ' > ' + line();
+    s.push(await one(null, other, function () { pick(f); half($('#journalComposer .journal-doc-date')[0]); }));
+    var ab = Blob.prototype.arrayBuffer;   // saved again, moved or deleted since: the browser cannot read it (the first look is the page's; went() reads for its clock after it), and nothing is sent
+    s.push(await one(null, other, function () { pick(f); Blob.prototype.arrayBuffer = function () { Blob.prototype.arrayBuffer = ab; return Promise.reject(new DOMException('gone', 'NotReadableError')); }; })); Blob.prototype.arrayBuffer = ab; ok('FT-said-changed-since', / The file was changed, moved or deleted on this computer since it was picked: pick it again\. > $/.test(s[7]), s[7]);
+    ok('FT-said-goes', s.length === 8 && up && s.every(function (x) { return /^(error|warn): .+ > $/.test(x); }) && box() === 'w' && input().files.length === 1 && input().files[0].name === 'b.pdf' && sent('add').length === 5, s.join(' | ') + ' ' + sent('add').length);
+    s = [await one({ fail: 400, json: { status: 'error', code: 'cap', message: 'This report is full.' } }, other), await one({ fail: 500, json: { status: 'error', message: 'Disk.' } }, out)];
+    ok('FT-said-of-the-note-stays', s.join(' | ') === 'error: Error: This report is full. > error: Error: This report is full. | error: Error: Disk. > error: Error: Disk.', s.join(' | '));
+    s = await one({ fail: 400, json: { status: 'error', message: 'It is no PDF.' } }, function () { $('#journalStatusLine').text('Something newer.'); other(); });
+    ok('FT-said-since-stays', / > error: Something newer\.$/.test(s), s);
+    // one that went well after it is not taken for it
+    await one({ fail: 400, json: { status: 'error', message: 'It is no PDF.' } }, function () { }); answers({ add: { ok: { status: 'success', 'private': 0, attachment: { note_id: 9 } } } }); await post(); s = line(); other();
+    ok('FT-said-saved-stays', s === 'success: Note saved.' && line() === s, s + ' > ' + line());
+    out(); input().value = '';
+}
+// </said.js>
+runPost().then(runSaid).then(runLost).then(runEdits).then(runClear).then(runDelete).catch(function (e) { ok('E-run', false, e && (e.stack || e.message)); }).then(function () {
     document.getElementById('out').textContent = OUT.join('\n') + '\nTOTAL pass=' + NPASS + ' fail=' + NFAIL;
 });

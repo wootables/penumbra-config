@@ -63,6 +63,9 @@ def build(index_src):
     window.__tick = { most: 0, what: '' };
     var ow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth'), reads = 0, every = window.setInterval;
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, enumerable: true, get: function () { reads++; return ow.get.call(this); } });
+    // (2026-12-27, faultfix3) ...or whether they show: since uifast the app's :visible asks checkVisibility first, and this count stood still
+    var cv = Element.prototype.checkVisibility;
+    if (cv) Element.prototype.checkVisibility = function () { reads++; return cv.apply(this, arguments); };
     window.setInterval = function (fn) {
       var a = Array.prototype.slice.call(arguments);
       if (typeof fn === 'function') a[0] = function () {

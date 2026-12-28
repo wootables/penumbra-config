@@ -400,11 +400,12 @@ function runHistory() {
         _filesInfo.history = true;
         paint();
         // ---- Q: Show note
-        $('#journalNotesList').html('<div class="journal-note journal-note-hidden" data-note-id="3"><a class="journal-attach-chip" href="#">file2.txt</a></div><div class="journal-note" data-note-id="1"></div>');
+        $('#journalNotesList').html('<div class="journal-note" data-note-id="1"></div>');
+        T.leftOut = '<div class="journal-note" data-note-id="3"><a class="journal-attach-chip" href="#">file2.txt</a></div>';   // the filter leaves it out
         T.tabs = []; T.filters = [];
         item(3).find('.jf-actions > .jf-show-note').trigger('click');
         var c = $('#journalNotesList .journal-note[data-note-id="3"]');
-        ok('Q-show', T.tabs[0] === 'notes' && T.filters[0] === '' && c.hasClass('jf-flash') && !c.hasClass('journal-note-hidden') && document.activeElement === c.find('.journal-attach-chip')[0], JSON.stringify(T));
+        ok('Q-show', T.tabs[0] === 'notes' && T.filters[0] === '' && c.length === 1 && c.hasClass('jf-flash') && document.activeElement === c.find('.journal-attach-chip')[0], JSON.stringify(T));
         return wait(2100).then(function () {
             ok('Q-flash-ends', !c.hasClass('jf-flash'));
             T.statuses = [];
@@ -432,8 +433,10 @@ function runPagesAndTab() {
     _filesInfo = info({ hold: null, held: {} });
     _filesInfo.hold = null;
     paint();
-    ok('S-none', $('#jfLiveList .jf-empty').text() === 'No files on the notes you can see.' && $('#jfFilter').closest('.jf-toolbar').css('display') === 'none' && $('#jfLiveCount').text() === '' && $('#jfView-live .jf-view-n').text() === '', $('#jfLiveList').text());
-    ok('S-tab-not-wanted', filesTabWanted() === false);
+    ok('S-none', $('#jfLiveList .jf-empty').text() === 'No files here yet. Use Add files, or drag some here.' && $('#jfFilter').closest('.jf-toolbar').css('display') === 'none' && $('#jfLiveCount').text() === '' && $('#jfView-live .jf-view-n').text() === '', $('#jfLiveList').text());
+    // (2026-12-26, addfiles) the tab is there without files too: the first one is added on it. Not where the journal's tables are missing
+    var is0 = installedState; installedState = false; var tw0 = filesTabWanted(); installedState = is0;
+    ok('S-tab-always', filesTabWanted() === true && tw0 === false);
     notesCache = [withFile(note(9), 'only.txt', 10, 'text/plain', 9)];
     paint();
     ok('S-one', zipBtn() === 'Download | One file, 10 B, as one .zip' && !$('#jfZipBtn').prop('disabled') && $('#jfLiveCount').text() === '10 B in all' && $('#jfView-live .jf-view-n').text() === '1', zipBtn() + ' / ' + $('#jfLiveCount').text());

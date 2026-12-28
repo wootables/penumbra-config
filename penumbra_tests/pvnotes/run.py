@@ -451,7 +451,9 @@ def mutate(texts, name):
     m = MUTANTS[name]
     f = m.get('file', 'main')
     src = texts[f]
+    ends = lambda x: x.replace('\r\n', '\n').replace('\n', '\r\n' if '\r\n' in src else '\n')   # (2026-12-25, faultfix) the file's own, whatever the list has
     for old, new in m['edits']:
+        old, new = ends(old), ends(new)
         if src.count(old) != 1: raise SystemExit("mutant '%s': anchor found %d times in %s (needs the FEATURE build): %r" % (name, src.count(old), f, old[:90]))
         src = src.replace(old, new)
     out = dict(texts); out[f] = src

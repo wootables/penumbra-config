@@ -731,7 +731,7 @@
         ws.eachRow(function (r) {
           var t = String(r.getCell(1).value == null ? '' : r.getCell(1).value), m = /^(\S+) {3}\((\d+)\) {3}Sum of AMT: \$?(-?[0-9,]+\.[0-9]{2})/.exec(t);
           if (!r.outlineLevel && m && bsWant[m[1]] !== undefined) xb.bands[m[1]] = [m[2], m[3].replace(/,/g, '')];
-          if (/ {3}\([0-9,]+\) {3}/.test(t)) xb.lines.push(t);
+          if (/ {3}\([0-9,]+\) {3}/.test(t) && !/^All groups\b/.test(t)) xb.lines.push(t);   // (the last line: B-xlsxall)
         });
       }
     } catch (e) { xb.err = String(e && e.message || e); }
@@ -748,10 +748,14 @@
     var xsShares = xsWant.filter(function (t) { return / {3}[0-9.]+% of total$/.test(t); }).length;
     rec('B-xlsxshare', !xb.err && xsWant.length > 6 && xsShares >= 3 && xsGot.length === xsWant.length && !xsBad.length,
       xsBad.slice(0, 3).join(' | ') || (xsGot.length + ' lines, ' + xsShares + ' with a share; ' + S(xsGot[0])));
-    var barTxt = bar ? bar.textContent.replace(/\s+/g, ' ').trim() : null, memb = 0;
+    var barTxt = bar ? bandLine(bar) : null, memb = 0;
     Object.keys(exp).forEach(function (st) { Object.keys(exp[st]).forEach(function (k) { memb += exp[st][k].length; }); });
-    rec('B-xlsx', !xb.err && xb.sheet && xb.last === barTxt && /^All groups ?60/.test(xb.last) && xb.listed === memb,
+    rec('B-xlsx', !xb.err && xb.sheet && /^All groups\W{0,6}60(?![0-9,])/.test(xb.last) && xb.listed === memb,
       S(xb) + ' bar ' + S(barTxt) + ' memberships ' + memb);
+    // (2026-12-26, bandall) ...and that last line word for word: the bar's name, its count and its summary apart, as on a band's
+    // line. The build before it wrote the bar's whole text ("All groups60Sum of AMT: ..."), and B-xlsx asked for just that
+    rec('B-xlsxall', !xb.err && !!barTxt && xb.last === barTxt && /^All groups {3}\(60\) {3}Sum of AMT: \$?-?[0-9,]+\.[0-9]{2}$/.test(barTxt),
+      S(xb.last) + ' want ' + S(barTxt));
     // (2026-12-25, bandrest) Sort groups by count ranks a band by the rows its pill counts, at every level: the STATUS bands hold
     // 25, 19 and 16 rows and list 43, 27 and 27 under the split below them, so by listings Closed (16) stood before Open (19).
     // The fix came with ntsweep (774b7ea); these keep it

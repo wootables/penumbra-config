@@ -37,6 +37,8 @@
       window.__J.fields.nextstep[K(22)] = { v: 'Call the PI', by: 'kim', at: '2026-12-18 09:30:00' };
       st.groupBy = 'PROTOCOL TYPE:dsemi,Next step'; st.visibleColumns = [1, 0, 2, 3, 4];
     }
+    // colpill: ordinary columns with long and short values, for a card's title and pill (setaside)
+    if (/colpill/.test(S)) { rows[2]['TITLE'] = LONG; rows[2]['STATUS'] = 'Approved'; rows[3]['TITLE'] = 'Supercalifragilisticexpialidocious_and_' + new Array(12).join('unbroken'); }
 //FIXTURE-END
   window.__R = R;   // (for the harness, when a scenario runs out of time)
   var XS = '__JOURNAL_FIELD__nextstep', PSC = '__JOURNAL_FIELD__status';
@@ -1394,4 +1396,126 @@
     await boxOpen(c, '.journal-rownote-addbtn'); L = [boxLook(c)].concat(await boxType()); rec('CB-board', L.every(boxOk) && L[3].pill === 'Show less' && !!c.closest('.pnb-cards-lane'), JSON.stringify(L)); await shot('box_board');
     clickEl(c.querySelector('.journal-rownote-inlinecancel')); await sleep(200);
     noErrs('CBB');
+  };
+
+  // (2026-12-25, setaside) a column hidden, shown again and moved, and a grouped column's own order set, while cards show: the first card in
+  // sight stays where it is (Stacked, List); where the groups change places the page does. It went to the top of the page
+  function firstCard(box) { var t = 0, b = window.innerHeight; if (box) { var br = box.getBoundingClientRect(); t = Math.max(t, br.top); b = Math.min(b, br.bottom); } return allCards().filter(function (c) { var r = c.getBoundingClientRect(); return r.height > 0 && r.bottom > t + 1 && r.top < b - 1; })[0] || null; }
+  async function keeps(id, box, act) {
+    var at = function (x) { return x ? top_(x) - (box ? top_(box()) : 0) : null; };   // (in a List: in its box, which itself moves with what stands over it)
+    var c = firstCard(box && box()), row = rowAt(c), t0 = at(c), h0 = c ? Math.round(c.getBoundingClientRect().height) : 0, p0 = sc().scrollTop, b0 = box ? box().scrollTop : 0;
+    var did = await act(row); await sleep(60); var t1 = at(cardOfRow(row)); await sleep(700); var t2 = at(cardOfRow(row));
+    rec(id, did && t0 !== null && t1 !== null && Math.abs(t1 - t0) <= 2 && Math.abs(t2 - t0) <= 2 && (box ? b0 > 200 : p0 > 300), 'card ' + row + ' (' + h0 + ' px) top ' + t0 + ' -> ' + t1 + ' -> ' + t2 + ', page ' + p0 + ' -> ' + sc().scrollTop + (box ? ', box ' + b0 + ' -> ' + box().scrollTop : '') + (did ? '' : ' NOT DONE'));
+  }
+  function colsNow() { return window.Penumbra.headerMenu.layout().cols.filter(function (c) { return c.visible; }).map(function (c) { return c.colName; }); }
+  async function setCol(name, on) {   // through Column Organization, as a reader does it: its tick, then Apply
+    window.Penumbra.headerMenu.openSettings();
+    var it = null; await until(function () { it = Array.prototype.filter.call(document.querySelectorAll('#spColumnList .sp-col-item'), function (e) { return e.getAttribute('data-colname') === name; })[0]; return !!it; }, 4000);
+    var ck = it && it.querySelector('.sp-col-check'); if (!ck) return false;
+    if (ck.checked !== on) ck.click(); await sleep(120);
+    var ap = document.getElementById('spApply'), h0 = window.__JR_HIDES || 0; if (!ap || ap.disabled) return false; ap.click();
+    await until(function () { return (window.__JR_HIDES || 0) > h0; }, 6000); return colsNow().indexOf(name) >= 0 === on;
+  }
+  async function keepAll(id, box, seek) {
+    var G = function (n) { return window.__JR.get ? window.__JR.get(n) : null; };
+    await seek(); await keeps(id + '-hide', box, function () { return setCol('TITLE', false); });
+    await seek(); await keeps(id + '-show', box, function () { return setCol('TITLE', true); });
+    // from a card's own row, the heading's menu way: Hide this column and its Undo
+    await seek(); await keeps(id + '-menu', box, async function (row) {
+      var th = document.querySelector('#tableHeader th[data-colname="PROTOCOL TYPE"]'), L = window.Penumbra.headerMenu.layout();
+      L.cols.forEach(function (c) { if (c.colName === 'PROTOCOL TYPE') c.visible = false; });
+      var at = window.Penumbra.colMenu.place(); window.Penumbra.headerMenu.applyLayout(L); window.Penumbra.colMenu.keep(at); await sleep(20);
+      return !!th && colsNow().indexOf('PROTOCOL TYPE') < 0;
+    });
+    // with a sort on and a search typed: the groups are drawn whole, and filtered again a moment later
+    $('#tableSearch').val('Study or Extra or a or e'); window.__JR.runTableSearch(); await sleep(700);
+    await seek(); await keeps(id + '-search', box, function () { return setCol('APPROVAL DATE', false); });
+    $('#tableSearch').val(''); window.__JR.runTableSearch(); await sleep(700);
+  }
+  S.textcardsgrpkeep = async function () {
+    await bandsUp(); await view(1200, 640); await goCards({ title: 'PROTOCOL NO.', pill: XS.toUpperCase(), fields: 'auto' }); await openBand('Call the PI'); await openBand('[Blank]'); await sleep(300);
+    await keepAll('CK', null, async function () { sc().scrollTop = 900; await sleep(200); });
+    // the groups drawn again in another order (a sort of theirs, with a limit on): the page stays where it was, it does not go after a card
+    window.__JR.put('currentGroupLimit', { n: 4, minRows: 0, dir: 'top', other: false });
+    sc().scrollTop = 700; await sleep(200); var o0 = pathsNow(), p0 = sc().scrollTop, w0 = wOf('[Blank]');
+    window.Penumbra.groupMenu.sort('label', 'desc'); await sleep(900);
+    rec('CK-order', pathsNow() !== o0 && !w0.isConnected && p0 === 700 && Math.abs(sc().scrollTop - p0) <= 2, 'page ' + p0 + ' -> ' + sc().scrollTop + ' ' + o0 + ' then ' + pathsNow());
+    noErrs('CK');
+  };
+  S.textcardsgrplistkeep = async function () {
+    await bandsUp(); await view(1200, 640); await goCards({ title: 'PROTOCOL NO.', pill: XS.toUpperCase(), fields: 'auto' }); var GL = window.Penumbra.groupList;
+    await until(function () { return GL.state().on; }, 4000); GL.select('[Blank]'); await sleep(600);
+    var box = function () { return document.querySelector('.group-wrapper.pnb-gl-sel > .group-content'); };
+    await keepAll('CL', box, async function () { box().scrollTop = 420; await sleep(200); });
+    noErrs('CL');
+  };
+  // (2026-12-25, setaside) the List layout, a branch picked, its groups' rows drawn as one table: a value saved in a row takes the row to
+  // another group, and the rows above it stay where they are (they moved by one row: the box that scrolls is the branch's, not the group's)
+  S.textgrpnestlisttab = async function () {
+    var GL = window.Penumbra.groupList; tidy(); window.__JR.put('userColumnSummaries', { STATUS: 'count' });   // (so that the branch has a total)
+    await bandsUp(); await view(1200, 640);
+    clickEl(document.querySelector('.pnb-gl-item[data-path="Exempt"] .pnb-gl-name') || document.querySelector('.pnb-gl-item[data-path="Exempt"]')); await sleep(900);   // (a branch is picked by its name)
+    function box() { return document.querySelector('.group-wrapper.pnb-gl-sel > .group-content'); }
+    function trs() { return Array.prototype.slice.call(box().querySelectorAll('tbody tr[data-row-index]')).filter(function (r) { return r.getClientRects().length; }); }
+    function trOf(i) { return trs().filter(function (r) { return +r.getAttribute('data-row-index') === i; })[0] || null; }
+    function idx(r) { return r ? +r.getAttribute('data-row-index') : -1; }
+    function cellOf(r) { return r.querySelector('.journal-field-cell[data-toggle-key="nextstep"]'); }
+    // a row without a value in the middle of the box, and the one before it, in the same group
+    function pick() { var br = box().getBoundingClientRect(), l = trs(); for (var i = 1; i < l.length; i++) { var r = l[i].getBoundingClientRect(), c = cellOf(l[i]); if (r.top > br.top + 120 && r.bottom < br.bottom - 60 && c && c.classList.contains('is-empty') && l[i - 1].parentNode === l[i].parentNode) return [l[i], l[i - 1]]; } return []; }
+    function inBox(r) { if (!r) return false; var q = r.getBoundingClientRect(), br = box().getBoundingClientRect(); return q.height > 0 && q.top >= br.top - 1 && q.bottom <= Math.min(br.bottom, window.innerHeight) + 1; }
+    rec('LB-branch', GL.state().selPath === 'Exempt' && GL.mergeTables(box().querySelector('table')) !== null && box().scrollHeight > box().clientHeight + 300, GL.state().selPath + ' box ' + box().scrollHeight + '/' + box().clientHeight + ' rows ' + trs().length);
+    async function own(id, how, v, top) {
+      box().scrollTop = top; await sleep(250);
+      var two = pick(), row = idx(two[0]), prow = idx(two[1]), pt = top_(two[1]), b0 = box().scrollTop, p0 = sc().scrollTop, h = Math.round(two[0].getBoundingClientRect().height);
+      await how(cellOf(two[0]), v); var ok = await movedTo(row, v);
+      rec(id, ok && b0 > 100 && Math.abs(top_(trOf(prow)) - pt) <= 2 && sc().scrollTop === p0, 'row ' + row + ' (' + h + ' px) moved ' + ok + ', row ' + prow + ' top ' + pt + ' -> ' + top_(trOf(prow)) + ', box ' + b0 + ' -> ' + box().scrollTop + ', page ' + p0 + ' -> ' + sc().scrollTop);
+      return { row: row, prow: prow };
+    }
+    await own('LB-mouse', msText, 'Call the PI', 220);
+    await own('LB-mouse2', msText, 'Call the PI', 220);
+    var k = await own('LB-key', kbText, 'Call the PI', 220), f = act().closest ? act().closest('tr[data-row-index]') : null;
+    rec('LB-key-focus', !!f && f.parentNode === trOf(k.prow).parentNode && inBox(f), 'focus ' + desc(act()) + ' row ' + idx(f) + ' top ' + top_(f) + ' box ' + top_(box()));
+    // someone else's value, in the branch: nothing moves
+    box().scrollTop = 220; await sleep(250);
+    var two = pick(), far = idx(two[0]), prow = idx(two[1]), pt = top_(two[1]);
+    await other(far, 'Call the PI');
+    rec('LB-quiet', grpName(far) === 'Call the PI' && Math.abs(top_(trOf(prow)) - pt) <= 2, 'row ' + prow + ' top ' + pt + ' -> ' + top_(trOf(prow)) + ', box ' + box().scrollTop);
+    // a group no value had before, first in the branch, out of sight above: the row is shown there, under the branch's heading, and the page stays
+    box().scrollTop = 260; await sleep(250); two = pick(); var nrow = idx(two[0]), p0 = sc().scrollTop;
+    await msText(cellOf(two[0]), 'Aardvark first'); var ok = await movedTo(nrow, 'Aardvark first'), hd = box().querySelector('.pnb-gl-mfirst > .group-content > table > thead');
+    rec('LB-new', ok && inBox(trOf(nrow)) && top_(trOf(nrow)) >= Math.round(hd.getBoundingClientRect().bottom) - 1 && sc().scrollTop === p0 && GL.state().selPath === 'Exempt', 'moved ' + ok + ' row ' + nrow + ' top ' + top_(trOf(nrow)) + ' heading to ' + Math.round(hd.getBoundingClientRect().bottom) + ' box ' + top_(box()) + '..' + Math.round(box().getBoundingClientRect().bottom) + ' scroll ' + box().scrollTop + ', page ' + p0 + ' -> ' + sc().scrollTop);
+    // ...one with a row above it: the box goes up to the row and not further, and the heading, which stays in sight, is not over it
+    box().scrollTop = 260; await sleep(250); two = pick(); nrow = idx(two[0]); p0 = sc().scrollTop;
+    await msText(cellOf(two[0]), 'Aardvark second'); ok = await movedTo(nrow, 'Aardvark second'); hd = box().querySelector('.pnb-gl-mfirst > .group-content > table > thead'); var ht = Math.round(hd.getBoundingClientRect().bottom);
+    rec('LB-new-mid', ok && inBox(trOf(nrow)) && Math.abs(top_(trOf(nrow)) - ht) <= 2 && box().scrollTop > 20 && sc().scrollTop === p0, 'moved ' + ok + ' row ' + nrow + ' top ' + top_(trOf(nrow)) + ' heading to ' + ht + ' box ' + top_(box()) + ' scroll ' + box().scrollTop + ', page ' + p0 + ' -> ' + sc().scrollTop);
+    // ...and one that is last in it, out of sight below: over the branch's total (2026-12-27, underhead: and over the status bar, under
+    // which this box reaches in a low window; the page gives way by what that takes, 8 px of room with it, and no further)
+    box().scrollTop = 0; await sleep(250); two = [trs()[0]]; nrow = idx(two[0]); p0 = sc().scrollTop;
+    await msText(cellOf(two[0]), 'Zebra last'); ok = await movedTo(nrow, 'Zebra last'); var tot = box().querySelector('.pnb-gl-ptotal'), tt = tot && tot.getClientRects().length ? Math.round(tot.getBoundingClientRect().top) : null;
+    var st = document.getElementById('pnbStatusBar').getBoundingClientRect().top, rb = trOf(nrow) ? trOf(nrow).getBoundingClientRect().bottom : 9999;
+    rec('LB-new-last', ok && inBox(trOf(nrow)) && tt !== null && Math.abs(Math.round(rb) - tt) <= 2 && rb <= st + 1 && (sc().scrollTop === p0 || Math.abs(rb + 8 - st) <= 1.5), 'moved ' + ok + ' row ' + nrow + ' top ' + top_(trOf(nrow)) + ' total at ' + tt + ' status bar at ' + Math.round(st) + ' box ' + top_(box()) + '..' + Math.round(box().getBoundingClientRect().bottom) + ' scroll ' + box().scrollTop + ', page ' + p0 + ' -> ' + sc().scrollTop);
+    noErrs('LB');
+  };
+  // (2026-12-25, setaside) an ordinary column as a card's pill, in the details window (and the printed cards, which share its look): a long
+  // value leaves the title its room, as a journal column's does, and a long title leaves a short pill whole on its line
+  S.textcardscolpill = async function () {
+    var C = window.Penumbra.cards;
+    async function look(cfg, row) {
+      await goCards(cfg); await sleep(200); C.openDetails(cardOfRow(row)); await sleep(500);
+      var top = detEl().querySelector('.pnb-cdet-card .pnb-card-top'), t = top.querySelector('.pnb-card-title'), p = top.querySelector('.pnb-card-pill');
+      var rg = document.createRange(); rg.selectNodeContents(p); var pr = p.getBoundingClientRect(), tr = t.getBoundingClientRect(), full = top.getBoundingClientRect(), ink = rg.getBoundingClientRect();
+      var lh = function (e) { var cs = getComputedStyle(e); return parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3; };
+      var o = { w: Math.round(full.width), tw: Math.round(tr.width), tl: Math.round(tr.height / lh(t)), pw: Math.round(pr.width), pl: Math.round((pr.height - 4) / lh(p)), cut: ink.right > pr.right + 1 || ink.left < pr.left - 1, over: pr.right > full.right + 1 || tr.right > pr.left + 1, txt: p.textContent.length };
+      await shot('colpill_' + row + '_' + cfg.pill.slice(0, 3)); C.closeDetails(); await sleep(250); return o;
+    }
+    await view(1200, 640);
+    var a = await look({ title: 'PROTOCOL NO.', pill: 'TITLE', fields: ['PROTOCOL TYPE'] }, 2);
+    rec('CP-long', a.tl === 1 && a.tw >= a.w * 0.35 && a.pw <= a.w * 0.64 && a.pl > 1 && !a.cut && !a.over, JSON.stringify(a));
+    var b = await look({ title: 'PROTOCOL NO.', pill: 'TITLE', fields: ['PROTOCOL TYPE'] }, 3);
+    rec('CP-unbroken', b.tl === 1 && b.tw >= b.w * 0.35 && b.pw <= b.w * 0.64 && b.pl > 1 && !b.cut && !b.over, JSON.stringify(b));
+    var c = await look({ title: 'TITLE', pill: 'STATUS', fields: ['PROTOCOL TYPE'] }, 2);
+    rec('CP-short', c.pl === 1 && !c.cut && !c.over && c.tl > 1, JSON.stringify(c));
+    var d = await look({ title: 'PROTOCOL NO.', pill: 'STATUS', fields: ['PROTOCOL TYPE'] }, 2);
+    rec('CP-both-short', d.pl === 1 && d.tl === 1 && !d.cut && !d.over && d.pw < 120, JSON.stringify(d));
+    noErrs('CP');
   };

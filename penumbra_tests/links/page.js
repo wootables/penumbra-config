@@ -173,6 +173,9 @@
       }
       if (!pic) return 'no picture in ' + f.name;
       await sleep(2500);
+      // (2026-12-27, faultfix3) the page's own chart to its end: it is still when the file finished it, and only then (f2-pdf)
+      var live = window.Chart && Chart.getChart(one('#reportSnippetOutput canvas'));
+      if (live && Chart.animator.running(live)) { live.stop(); live.update('none'); }
       var ink = function (src) {
         var c = document.createElement('canvas'), x = c.getContext('2d'), n = 0;
         c.width = 600; c.height = 300; x.fillStyle = '#ffffff'; x.fillRect(0, 0, 600, 300); x.drawImage(src, 0, 0, 600, 300);

@@ -61,7 +61,7 @@ Write-Host "[1/4] staging libraries ..."
 $libs = @('jquery-3.7.1.min.js','jquery-ui.min.js','moment.min.js','pako.min.js',
           'codemirror.min.js','sql.min.js','show-hint.js','foldcode.js','foldgutter.js',
           'brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
-          'purify.min.js','penumbra_template.js','penumbra_a11y.js','penumbra_colfmt.js')
+          'purify.min.js','penumbra_template.js','penumbra_a11y.js','penumbra_colfmt.js','penumbra_daybox.js')
 foreach ($f in $libs) { Copy-Item "$js\$f" "$here\$f" -Force }
 New-Item -ItemType Directory -Force -Path "$here\js" | Out-Null
 foreach ($f in @('chart-4.5.1.min.js','chartjs-plugin-datalabels-2.0.0.min.js','chartjs-chart-treemap-3.1.0.min.js','chartjs-chart-sankey-0.19.1.min.js','penumbra_geo_us.js')) {

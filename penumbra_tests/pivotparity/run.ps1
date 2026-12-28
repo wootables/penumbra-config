@@ -243,5 +243,15 @@ if (-not $KeepArtifacts) {
 # No `exit` (2026-09-23): the documented way to run this is a SCRIPTBLOCK, where `exit 1`
 # killed the CALLER's session (a background job running control + stage died after the
 # control). The verdict is printed and left in $LASTEXITCODE instead.
-Write-Host ('RESULT: ' + $(if ($div.Count -gt 0) { "DIVERGENT ($($div.Count))" } else { 'NO DIVERGENCE' }))
-$global:LASTEXITCODE = $(if ($div.Count -gt 0) { 1 } else { 0 })
+#
+# (2026-12-25, faultfix) The PHP checks beside this script, on the mirror made in step 1: nothing started them. The folder's other PHP files print and judge
+# nothing (csv_check.php, mirror_dep_probe.php, smoke.php, verify_filter.php).
+$phpRed = @()
+foreach ($t in @('builder_diff.php', 'verify_minmax.php', 'verify_p3.php', 'verify_pctile_override.php', 'verify_pivot_currency.php', 'verify_q1q2.php')) {
+  $o = @(Quiet (& $php -n -d 'extension_dir=//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/ext' -d extension=mbstring -d memory_limit=1024M "$here\$t" $app) | Where-Object { "$_".Trim() })
+  $ok = $LASTEXITCODE -eq 0 -and $o.Count -and ($t -ne 'verify_pivot_currency.php' -or $o[-1] -match '^PASS [1-9]\d*\s+FAIL 0$')   # (that one has no exit code)
+  Write-Host ("{0}  {1,-28} {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $t, $(if ($o.Count) { $o[-1] } else { 'said nothing' }))
+  if (-not $ok) { $phpRed += $t; $o | Select-Object -Last 30 | ForEach-Object { Write-Host "      $_" } }
+}
+Write-Host ('RESULT: ' + $(if ($div.Count -gt 0) { "DIVERGENT ($($div.Count))" } elseif ($phpRed.Count) { 'RED, the checks of the PHP side: ' + ($phpRed -join ' ') } else { 'NO DIVERGENCE' }))
+$global:LASTEXITCODE = $(if ($div.Count -gt 0 -or $phpRed.Count) { 1 } else { 0 })

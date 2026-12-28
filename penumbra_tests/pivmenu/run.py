@@ -81,7 +81,7 @@ MUTANTS = {
     'l-freezenoop': ([('menu', "                    x.stickyColCount = k;", "                    x.stickyColCount = x.stickyColCount;")], ['L-pmfield-freezeOne'], ['pmfield']),
     'w-apigate': ([('colw', "            if (!c || c.view === 'pivot') { return false; }   // (round 27) a breakdown's too", "            if (!c || (c.view !== 'flat' && c.view !== 'group')) { return false; }")], ['L-pmbreak-bdFitAll'], ['pmbreak']),
     # --- (colmenu round 25) Shift with the right-click intercepted all the same
-    'p-shift': ([('menu', "        if (e.shiftKey && e.button === 2) { if (cur) { close(false); } lastClosed = null; return; }\n", "")], ['L-pmhead-nativeShift', 'L-pmbreak-bdNativeShift'], ['pmhead', 'pmbreak']),
+    'p-shift': ([('menu', '        if (e.shiftKey && rp) { if (cur) { close(false); } lastClosed = null; return; }\n', '')], ['L-pmhead-nativeShift', 'L-pmbreak-bdNativeShift'], ['pmhead', 'pmbreak']),   # (2026-12-26, faultfix2) the Mac's Control-click is a right press too
     # --- (colmenu round 22) the Format list ignores what kind of value it is
     'f-kind': ([('menu', "        var kind = typeof P.fmtKind === 'function' ? P.fmtKind(ai) : 'number';", "        var kind = 'number';")], ['L-pmmulti-multiFmtKind'], ['pmmulti']),
     # --- (colmenu round 19) no hover listener on the pivot menu's root
@@ -102,7 +102,8 @@ MUTANTS = {
     'b-distinct': ([('menu', "        return bdColumnTexts(t).filter(function (x) { if (x === '' || seen[x]) { return false; } seen[x] = 1; return true; });",
                      "        return bdColumnTexts(t).filter(function (x) { return x !== ''; });")], ['L-pmbreak-bdCopyDistinct'], ['pmbreak']),
     # --- (colmenu round 32) the breakdown's row height item gone
-    'b-norow': ([('menu', "        if (rhb) { size.push(rhb); }\n", "")], ['L-pmbreak-bdRowHeight'], ['pmbreak']),
+    # (2026-12-26, faultfix2) it was named b-norow like the Copy menu's row below, so this one never ran
+    'b-norowheight': ([('menu', "        if (rhb) { size.push(rhb); }\n", "")], ['L-pmbreak-bdRowHeight'], ['pmbreak']),
     'b-nohead': ([('menu', "items: function () { return [{ heading: 'Copy' }].concat(list); } };", "items: function () { return list; } };")], ['L-pmbreak-bdCopyHead'], ['pmbreak']),   # (copymenu 3)
     # --- (colmenu round 29) no decoding of the pivot's keys
     'k-raw': ([('menu', "        if (s == null || s.indexOf('&') < 0) { return String(s == null ? '' : s); }", "        return String(s == null ? '' : s);")], ['L-pmcell-cellTitleDecoded', 'L-pmcell-labelDecoded'], ['pmcell']),
@@ -166,10 +167,12 @@ MUTANTS.update({
 NEW = NEW - NEW_MF   # (menufix is LIVE since 5b124ce, 2026-11-03: old checks now)
 MUTANTS.pop('b-native', None)   # its anchor went: the '#' column has a menu now (pf-bdnum)
 MUTANTS.update({
-    'pf-tfoot': ([('menu', "        if (cell.closest('tfoot')) {", "        if (false) {")], ['L-pmfix-totalMenu', 'L-pmfix-totalLabel', 'L-pmfix-totalDrill'], ['pmfix']),
+    'pf-tfoot': ([('menu', "        if (cell.closest('tfoot')) {\n", '        if (false) {\n')], ['L-pmfix-totalMenu', 'L-pmfix-totalLabel', 'L-pmfix-totalDrill'], ['pmfix']),   # (2026-12-26, faultfix2) totrow's own line starts the same: the pivot's ends at the bracket
     'pf-tlabel': ([('menu', "            return { kind: 'totals', el: cell };", "            return null;")], ['L-pmfix-totalLabel'], ['pmfix']),
-    'pf-all': ([('menu', "            if (tg && P.collapsible() && s.rows.length > 1) {", "            if (false) {")], ['L-pmfix-labelAll', 'L-pmfix-labelCollapse'], ['pmfix']),
-    'pf-clear': ([('menu', "        if (!c && cur && !cur.bd && !cur.cmp) { c = clearItem(); }", "        if (false) { c = clearItem(); }")], ['L-pmfix-clearLast', 'L-pmfix-totalLabel'], ['pmfix']),
+    # (2026-12-27, faultfix3) in both places: since menufix3 every menu of the pivot offers the pair to an editor, a label's too when its own is gone
+    'pf-all': ([('menu', "            if (tg && P.collapsible() && s.rows.length > 1) {", "            if (false) {"),
+                ('menu', "            if (P.collapsible() && s.rows.length > 1 && !pvHas('pvExpandAll')) {", "            if (false) {")], ['L-pmfix-labelAll', 'L-pmfix-labelCollapse'], ['pmfix']),
+    'pf-clear': ([('menu', '        if (!c && cur && !cur.bd && !cur.cmp && !cur.noClear) { c = clearItem(); }', '        if (false) { c = clearItem(); }')], ['L-pmfix-clearLast', 'L-pmfix-totalLabel', 'L-pmfix-noLeadSep'], ['pmfix']),
     'pf-tidy': ([('menu', "        out.forEach(function (it) { if (it !== '-' || (tidy.length && tidy[tidy.length - 1] !== '-')) { tidy.push(it); } });", "        out.forEach(function (it) { tidy.push(it); });")], ['L-pmfix-noLeadSep'], ['pmfix']),
     'pf-sortword': ([('menu', "items.push({ act: 'pvSortAsc', label: 'Sort ascending', checked: dir === 'ascending'", "items.push({ act: 'pvSortAsc', label: t.kind === 'field' ? 'Sort A to Z' : 'Sort ascending', checked: dir === 'ascending'")], ['L-pmfield-sortAZ'], ['pmfield']),
     'pf-bdnum': ([('menu', "        if (i === 0 || labelOf(th) === '#') { return { table: table, th: th, td: cell.closest('tbody') ? cell : null, i: i, num: true }; }", "        if (i === 0 || labelOf(th) === '#') { return null; }")],

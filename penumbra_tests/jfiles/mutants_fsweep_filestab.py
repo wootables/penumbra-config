@@ -15,8 +15,8 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = min(3, int(args[i + 1])); del args[i:i + 2]
 J, C = 'js/penumbra_journal.js', 'css/penumbra_journal.css'
-COPY = {'list': (J, 'js/main.js', 'js/jquery-3.7.1.min.js'), 'text': (J, 'js/main.js', 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php'),
-        'panel': (J, C, 'js/main.js', 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'css/main.css', 'index.php', 'js/penumbra_a11y.js', 'js/jquery-ui.min.js', 'css/jquery-ui.css', 'css/density.css')}
+COPY = {'list': (J, 'js/main.js', 'js/jquery-3.7.1.min.js'), 'text': (J, 'js/main.js', 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_daybox.js', 'manage_journal.php'),
+        'panel': (J, C, 'js/main.js', 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_daybox.js', 'css/main.css', 'index.php', 'js/penumbra_a11y.js', 'js/jquery-ui.min.js', 'css/jquery-ui.css', 'css/density.css')}
 COPY['rows'] = COPY['panel']
 RUN = {'list': ['client.py', '--fsweep'], 'panel': ['client_panel.py', '--tests', 'client_panel_tests.js'], 'rows': ['client_panel.py', '--tests', 'client_rows_tests.js'], 'text': ['client_doc.py', '--tests', 'client_text_tests.js', '--fsweep']}   # --fsweep: the FS- checks alone, the whole pages take minutes
 M = [
@@ -174,7 +174,7 @@ M = [
     # ---- a zip: its end on the Notes tab, the parts left of picked files or a filter's
     ('zip-notes-tab-as-the-files-tab', 'panel', J, "return st !== _fl || !$('#jfZipLine').is(':visible');", "return st !== _fl || !$('#jfZipLine').length || !$('#journalLightbox').is(':visible');"),
     ('zip-words-of-before-stay', 'panel', J, "        if (/^Journal files: /.test($('#journalStatusLine').text())) status('');", ""),
-    ('zip-parts-lost-by-sorting', 'panel', J, "_fl.sort = this.value; flPaintList(); });", "_fl.sort = this.value; flPlanDrop(); flPaintList(); });"),
+    ('zip-parts-lost-by-sorting', 'panel', J, "_fl.sort = this.value; flPaintList(); flToStart(); });", "_fl.sort = this.value; flPlanDrop(); flPaintList(); flToStart(); });"),
     ('zip-ticks-lost-with-the-panel', 'panel', J, "sel: zp && !zp.all ? _fl.sel : {} });", "sel: {} });"),
     # ---- a form on its way
     ('lock-details', 'panel', J, "        var off = st.busy ? ' disabled' : '';", "        var off = '';"),
@@ -210,7 +210,7 @@ M = [
     ('rows-menu-over-a-scroll', 'rows', J, "e.target.contains && e.target.contains(_flMenu.m)) flMenuClose(true); }, true);", "false) flMenuClose(true); }, true);"),
     ('rows-menu-shut-by-its-own-scroll', 'rows', J, "if (_flMenu && e.target !== _flMenu.m && e.target.contains", "if (_flMenu && e.target.contains"),
     ('rows-menu-over-a-resize', 'rows', J, "        window.addEventListener('resize', function () { flMenuClose(true); });\n", ""),
-    ('rows-menu-escape', 'rows', J, "        if (flMenuClose(true)) return true;", "        "),
+    ('rows-menu-escape', 'rows', J, "        if (flMenuClose(true) || faEscape()) return true;", "        if (faEscape()) return true;"),
     ('rows-menu-under-the-window', 'rows', J, "r.top - 3 - at.height >= 8) top = r.top - 3 - at.height;", "false) top = 0;"),
     ('rows-menu-in-a-moved-box', 'rows', J, "m.style.top = Math.round((top - at.top) / z) + 'px';", "m.style.top = Math.round(top / z) + 'px';"),
     ('rows-menu-button-measured-first', 'rows', J, "        m.style.left = m.style.top = '0px';   // before the button is measured: where it was the last time it may stick out of the dialog, which then has a scroll bar and stands 8 px higher\n        m.style.maxHeight = Math.floor((window.innerHeight - 16) / z) + 'px';\n        r = b.getBoundingClientRect();\n", "        r = b.getBoundingClientRect();\n        m.style.left = m.style.top = '0px';   // before the button is measured: where it was the last time it may stick out of the dialog, which then has a scroll bar and stands 8 px higher\n        m.style.maxHeight = Math.floor((window.innerHeight - 16) / z) + 'px';\n"),
@@ -273,15 +273,15 @@ M = [
     ('rows-menu-left-edges', 'rows', J, "Math.min(r.right, window.innerWidth - 8) - at.width);", "Math.min(r.left, window.innerWidth - 8));"),
     ('rows-menu-measured-late', 'rows', C, "    transition-property: none;   /* as .jf-body: Firefox measured the place it had the last time, and put it in the window's corner */\n", ""),
     ('rows-height-kept-late', 'rows', C, "    transition-property: none;   /* with reduced motion main.css gives everything transitions of 0.001 ms: a height kept would come a frame late (Firefox) */\n", ""),
-    ('rows-menu-lost-by-a-search', 'rows', J, "        flZipUi();\n        flMenuAgain();   // (2026-12-24, frows)\n", "        flZipUi();\n"),
-    ('rows-menu-lost-in-deleted-files', 'rows', J, "        flViewSync();   // (2026-12-24, frows)\n        flMenuAgain();\n", "        flViewSync();   // (2026-12-24, frows)\n"),
+    ('rows-menu-lost-by-a-search', 'rows', J, "        flZipUi();\n        flGets();\n        flMenuAgain();   // (2026-12-24, frows)\n", "        flZipUi();\n        flGets();\n"),
+    ('rows-menu-lost-in-deleted-files', 'rows', J, "        flViewSync();   // (2026-12-24, frows)\n        flGets();\n        flMenuAgain();\n", "        flViewSync();   // (2026-12-24, frows)\n        flGets();\n"),
     ('rows-menu-over-the-other-tab', 'rows', J, "        flMenuClose();   // (2026-12-24, frows) a file's menu goes with its tab\n", ""),
     ('rows-menu-over-another-view', 'rows', J, "        if (!b || v === _fl.view || !flViewHas(v)) return;\n        flMenuClose();\n", "        if (!b || v === _fl.view || !flViewHas(v)) return;\n"),
     ('rows-choice-shuts-its-form', 'rows', J, "            if (_fl.det[id]) { $(flForm(id, '.jf-docform'))", "            if (_fl.det[id]) { delete _fl.det[id]; flRepaintItem(id); return; $(flForm(id, '.jf-docform'))"),
     ('rows-focus-not-to-the-button', 'rows', J, "return (el && el.closest && el.closest('.jf-menu[hidden]')) ? $(el).closest('.jf-item').find('.jf-more-btn')[0] : el; }", "return el; }"),
     # ---- the views
-    ('views-first', 'rows', J, "_fl.view = !n.live && n.del ? 'del' : 'live';", "_fl.view = 'live';"),
-    ('views-one-taken-away', 'rows', J, "        if (!flViewHas(_fl.view)) _fl.view = 'live';\n", ""),
+    ('views-first', 'rows', J, "if (!_fl.view || !flViewHas(_fl.view)) _fl.view = 'live';", "if (!_fl.view || !flViewHas(_fl.view)) _fl.view = !n.live && n.del ? 'del' : 'live';"),   # (2026-12-26, addfiles) always On notes: files are added there
+    ('views-one-taken-away', 'rows', J, "if (!_fl.view || !flViewHas(_fl.view)) _fl.view = 'live';", "if (!_fl.view) _fl.view = 'live';"),
     ('views-keys-stop', 'rows', J, "($t.index(this) + d + $t.length) % $t.length;", "Math.min($t.length - 1, Math.max(0, $t.index(this) + d));"),
     ('views-keys-to-a-hidden-one', 'rows', J, "$t = $(this).closest('[role=\"tablist\"]').find('[role=\"tab\"]:visible');", "$t = $(this).closest('[role=\"tablist\"]').find('[role=\"tab\"]');"),
     ('views-at-the-top', 'rows', J, "        b.scrollTop = _fl.at[v] || 0;", "        b.scrollTop = 0;"),

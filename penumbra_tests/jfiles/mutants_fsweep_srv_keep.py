@@ -56,6 +56,7 @@ M = [
  ('ren-deleted-left', MJ, "        if (isset($to[$k]) && ((string)$r['DOC_TYPE']", "        if (empty($r['IS_DEL']) && isset($to[$k]) && ((string)$r['DOC_TYPE']"),
  ('ren-case-matters', MJ, "        $k = mb_strtolower($g . \"\\x1F\" . trim((string)$r['DOC_TYPE']), 'UTF-8');", "        $k = $g . \"\\x1F\" . trim((string)$r['DOC_TYPE']);"),
  ('ren-old-name-unchecked', MJ, "        if (!$o || !$n) continue;\n        $k =", "        if (!$n) continue;\n        if (!$o) $o = array('name' => is_scalar($r['was']['name']) ? (string)$r['was']['name'] : '', 'group' => '');\n        $k ="),
+ ('group-as-a-name', MJ, "            if ($nr && !array_filter($ren, function ($r) { return $r[0]['name'] !== $r[1]['name']; })) $say", "            if (false) $say"),   # (2026-12-25, faultfix) from mutants_fsweep_srv_notes.py, whose section reads no such words
  ('ren-not-counted', MJ, "                    $nr = count(array_intersect_key($as, $seen));\n", ""),
  ('ren-not-in-audit', MJ, "                    + ($ren ? array('renamed' =>", "                    + (false ? array('renamed' =>"),
  ('off-not-said', MJ, "                        if ($o['files']) $orphans[] =", "                        if (false) $orphans[] ="),

@@ -82,7 +82,7 @@ M = {
     # round 3: the snapshot is ignored - the key's bare values only
     'refkeyonly': ('manage', [('    if (is_array($snap) && $snap) {', '    if (false) {')], None),
     # round 4: the question never mentions the replies
-    'nodelask': ('main', [("            if (!replies) return 'Delete this note? A copy is kept in the audit log.';", "            return 'Delete this note? A copy is kept in the audit log.';")], None),
+    'nodelask': ('main', [("            if (!replies) return 'Delete this note? A copy of its text is kept in the audit log.' + ft;", "            return 'Delete this note? A copy of its text is kept in the audit log.' + ft;")], None),   # (2026-12-25, faultfix) re-anchored: delwords reworded it
     # round 4: the question never says other people wrote some of them
     'noothers': ('main', [('            var who = !byOthers ? \'\' : (byOthers === replies', "            var who = '' && (byOthers === replies")], None),
     # round 4: the journal panel keeps its old question

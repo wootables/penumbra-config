@@ -30,7 +30,7 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
 CSSF = ['density.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css', 'penumbra_colmenu.css', 'penumbra_cards.css']
 JSDIR = ['chart-4.5.1.min.js', 'chartjs-plugin-datalabels-2.0.0.min.js', 'chartjs-chart-treemap-3.1.0.min.js', 'chartjs-chart-sankey-0.19.1.min.js', 'penumbra_charts.js', 'penumbra_geo_us.js']
 # x*: the flat table; g*: grouped by H_GROUP, every level open; p*: the harness's saved pivot
-SCN = ['xopen', 'xview', 'xretry', 'xsum', 'xnames', 'xguard', 'xchart', 'xnone', 'gsum', 'psum', 'xvalue', 'xrail', 'pfilt', 'xyear', 'xpal', 'pshut', 'xbox', 'xcold', 'xwarm', 'xfail']
+SCN = ['xopen', 'xview', 'xretry', 'xsum', 'xnames', 'xguard', 'xchart', 'xnone', 'gsum', 'psum', 'xvalue', 'xrail', 'pfilt', 'xyear', 'xpal', 'pshut', 'xbox', 'xcold', 'xwarm', 'xfail', 'plong']
 CHK = {
     'xopen': ['lazyBefore', 'lazyAfter', 'opened', 'examples', 'privacy', 'escClose', 'emptyAsk', 'palStatic', 'palStaticRun', 'palTyped', 'arrows'],
     'xview': ['planBody', 'planCols', 'planUnavail', 'viewApplied', 'viewUndo', 'viewCard', 'cardEsc', 'cardBack', 'escNoOpener', 'emptyAgain'],
@@ -54,10 +54,13 @@ CHK = {
     'xpal': ['palFirst', 'palHowTo', 'palGuessed', 'palLocal', 'palWord', 'palCompare', 'palEditor', 'palElsewhere', 'flatExamples', 'palLine', 'palLineRow'],
     'pshut': ['shutExamples', 'shutTold', 'shutKept', 'shutFilter', 'shutPalette'],
     # (2026-12-22, askmerge) the user: fewer UIs; the question typed, waited for and refused in Quick actions' box
-    'xbox': ['bxLoad', 'bxWait', 'bxEsc', 'bxBack', 'bxRefused', 'bxHeld', 'bxReword', 'bxAgain', 'bxEmpty', 'cardDrop'],
+    'xbox': ['bxLoad', 'bxWait', 'bxEsc', 'bxBack', 'bxRefused', 'bxHeld', 'bxReword', 'bxAgain', 'bxEmpty', 'cardDrop', 'bxHints'],
     'xcold': ['coldEsc', 'coldNext', 'noBox', 'oldBox'],
     'xwarm': ['warmBox', 'warmEsc'],
     'xfail': ['failSaid'],
+    # (2026-12-26, asktidy) the footer said "Enter ask" while a question was on its way; the examples (and over 20,000 rows the
+    # years told to the AI) knew the first rows only: a report in date order showed its first year alone
+    'plong': ['longExamples', 'longCols', 'longSafe'],
 }
 STATIC = ['S-asset', 'S-gate', 'S-btn', 'S-sym', 'S-loader', 'S-host', 'S-click', 'S-pal', 'S-twin', 'S-emdash']
 # the checks live fails until their change is deployed (see --control); empty it once it is (raifix 12-20 is live:
@@ -65,6 +68,7 @@ STATIC = ['S-asset', 'S-gate', 'S-btn', 'S-sym', 'S-loader', 'S-host', 'S-click'
 # live too, 25cf7c8: plain years asked by a finer time line come out by year, each figure once
 # live too, viewfix 2026-12-22: a viewer's question first in Quick actions; the day, the years and what is closed told to the plan
 # live too, askmerge 2026-12-23: the question in Quick actions' box, the answer on its card
+# live too, asktidy 2026-12-26 (106bebf): no key hint while a question is on its way; a long report's examples, years and counts
 LIVE_RED = []
 M_LOAD = "                    loadingR = loadScript(RA.js || 'js/penumbra_reader_ai.js').then(function () {"
 M_CLICK = "            $(document).on('click', '#readerAiBtn', function () { window.Penumbra.readerAi.open('', false); });"
@@ -219,6 +223,16 @@ MUTANTS = {
     'm-bxskel': ([('pcss', ".pnb-pal-rai .pnb-pal-ai-skel { display: none; }\n", "")], ['L-xbox-bxWait'], ['xbox']),
     'm-bxcmp': ([('pal', "        } else if (!cmpOn()) {\n            secs = [{ title: 'Try',", "        } else {\n            secs = [{ title: 'Try',")], ['L-xnone-snapRefused'], ['xnone']),
     'm-yearonce': ([('mod', "                if (done[pk]) return;\n", "")], ['L-xyear-yearOnce'], ['xyear']),
+    # (2026-12-26, asktidy) no key hint while an answer is on its way; a long report's examples, years and counts
+    'm-hints': ([('pal', "        ui.box.classList.toggle('pnb-pal-asked', mode.state === 'waiting');", "")], ['L-xbox-bxHints'], ['xbox']),
+    'm-hintstay': ([('pal', "ui.box.classList.toggle('pnb-pal-asked', mode.state === 'waiting');", "if (mode.state === 'waiting') { ui.box.classList.add('pnb-pal-asked'); }")], ['L-xbox-bxHints'], ['xbox']),
+    'm-hintcss': ([('pcss', ".pnb-pal-asked .pnb-pal-hint { visibility: hidden; }", "")], ['L-xbox-bxHints'], ['xbox']),
+    'm-longfirst': ([('mod', "columnsFor(rs, spread(rs, 2000))", "columnsFor(rs, rs.slice(0, 2000))")], ['L-plong-longExamples'], ['plong']),
+    'm-longscan': ([('mod', "scan = some || spread(rows, SCAN);", "scan = some || (rows.length > SCAN ? rows.slice(0, SCAN) : rows);")], ['L-plong-longCols'], ['plong']),
+    'm-longyears': ([('mod', "            if (!some && scan !== rows && (yr || o.kind === 'date')) yr = yearsAll(o, rows);\n", "")], ['L-plong-longCols'], ['plong']),
+    'm-longspan': ([('mod', "span = day && yearsAll(day, rs),", "span = day && day.years,")], ['L-plong-longExamples'], ['plong']),
+    'm-longsafe': ([('mod', "        try { return yearsOf(c.kind, seen); } catch (e) { return null; }", "        return yearsOf(c.kind, seen);")], ['L-plong-longSafe'], ['plong']),
+    'm-longtext': ([('mod', "if (!some && scan !== rows && (yr || o.kind === 'date')) yr =", "if (!some && scan !== rows && o.kind === 'date') yr =")], ['L-plong-longCols'], ['plong']),
 }
 
 args = sys.argv[1:]

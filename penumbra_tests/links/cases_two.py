@@ -197,8 +197,10 @@ BAR = "vis('bar', 'V_STATUS', 'V_AMOUNT', 'none', 'sum', 10, 'By status', true, 
 CHART = V('LK.chart()')
 PRESS = '[...document.querySelectorAll("#reportSnippetOutput .snippet-action")].filter(x => /Go now/.test(x.textContent))[0].click();'
 KEPT = ' window.__cv = document.querySelector("#reportSnippetOutput canvas"); '
-case('f2-pdf', 'id=lrfix&download=pdf', [('whole', N, CHART, rx('^same'))], state={'reportSnippet': BAR})
-case('f2-xls', 'id=lrfix&download=xls%7Cinclude', [('whole', N, CHART, rx('^same'))], state={'reportSnippet': BAR})
+# (2026-12-27, faultfix3) here the chart grows in for a minute, evenly: at the usual second it was whole before a busy PC had made the file, whoever finished it
+SLOWLY = "var C; Object.defineProperty(window, 'Chart', { configurable: true, get: () => C, set: v => { C = v; v.defaults.animation.duration = 60000; v.defaults.animation.easing = 'linear'; } });"
+case('f2-pdf', 'id=lrfix&download=pdf', [('whole', N, CHART, rx('^same'))], state={'reportSnippet': BAR}, early=SLOWLY)
+case('f2-xls', 'id=lrfix&download=xls%7Cinclude', [('whole', N, CHART, rx('^same'))], state={'reportSnippet': BAR}, early=SLOWLY)
 case('f2-still', 'id=lrfix&download=pdf', [('whole', False, CHART, rx('^same'))], state={'reportSnippet': BAR.replace("'end', true,", "'end', false,")})
 case('f2-button', 'id=lrfix', [('whole', N, V('(async () => {' + KEPT + PRESS + ' return LK.chart(); })()'), rx('^same')),
                               ('not drawn again', N, V('window.__cv === document.querySelector("#reportSnippetOutput canvas")'), True)], state={'reportSnippet': BAR + " action(trigger, 'Go now', 'download_pdf')"})

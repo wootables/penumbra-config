@@ -389,8 +389,8 @@
  "grp-noshadow": {
   "edits": [
    [
-    "                if (!bySentinel && masterRowData && masterRowData.length && masterRowData[0]",
-    "                if (false && masterRowData && masterRowData.length && masterRowData[0]"
+    "                if (!bySentinel && masterRowData && masterRowData.length && masterRowData[0]\r\n                        && typeof masterRowData[0].has === 'function' && masterRowData[0].has(up)) return null;\r\n                // A who / when column bands by its value (2026-10-08): a person, a day, [Blank].",
+    "                if (false && masterRowData && masterRowData.length && masterRowData[0]\r\n                        && typeof masterRowData[0].has === 'function' && masterRowData[0].has(up)) return null;\r\n                // A who / when column bands by its value (2026-10-08): a person, a day, [Blank]."
    ]
   ],
   "must": [
@@ -656,8 +656,8 @@
  "grp3-noinner": {
   "edits": [
    [
-    "            if (box && box.scrollHeight > box.clientHeight) {\r\n                var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();",
-    "            if (false) {\r\n                var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();"
+    "                if (box.scrollHeight > box.clientHeight) {\r\n                    var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();",
+    "                if (false) {\r\n                    var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();"
    ]
   ],
   "must": [
@@ -672,8 +672,8 @@
  "grp3-nocover": {
   "edits": [
    [
-    "            var r = el.getBoundingClientRect(), pad = 8, topEdge = vr.top + pad + stickyCover(el);",
-    "            var r = el.getBoundingClientRect(), pad = 8, topEdge = vr.top + pad;"
+    "edge = vr.top + stickyCover(el, (headH && box.parentNode.classList.contains('group-leaf')) ? headH : 0);",
+    "edge = vr.top;"
    ]
   ],
   "must": [

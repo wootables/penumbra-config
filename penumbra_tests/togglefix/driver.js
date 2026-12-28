@@ -553,8 +553,8 @@
     // 7 days: the date boxes, the request, the pressed state; a hand-typed date lifts it.
     var seven = document.querySelector('.jhist-preset[data-days="7"]');
     await histReload(function () { if (seven) clickEl(seven); });
-    var pressed = seven && seven.getAttribute('aria-pressed') === 'true', f = $('#jHistFrom').val(), t = $('#jHistTo').val(), u7 = lastHistUrl();
-    $('#jHistFrom').val('2026-01-01').trigger('change');
+    var pressed = seven && seven.getAttribute('aria-pressed') === 'true', f = window.Penumbra.dayBox.get($('#jHistFrom')[0]), t = window.Penumbra.dayBox.get($('#jHistTo')[0]), u7 = lastHistUrl();
+    $('#jHistFrom').val('1/1/2026').trigger('change');   // (2026-12-25, daybox2) typed as on paper
     await sleep(300);
     rec('H2-preset', pressed && f === ymdAgo(6) && t === ymdAgo(0) && u7.indexOf('from=' + ymdAgo(6)) >= 0 && u7.indexOf('to=' + ymdAgo(0)) >= 0
         && seven.getAttribute('aria-pressed') === 'false',
@@ -717,16 +717,18 @@
     rec('E-hist-flip', shown0 && pop.style.display !== 'none' && !/Loading history/.test(txt) && /kim/.test(txt) && count(log(), 'action=toggle_history&') > n0,
         'open before ' + shown0 + ', after the flip: "' + txt.slice(0, 120) + '", history requests ' + n0 + ' -> ' + count(log(), 'action=toggle_history&'));
     b.blur();
-    await sleep(300);
+    // (2026-12-25, faultfix) until it has closed, not 300 ms: open still, the scroll to the next box stops that one's from opening
+    var closed = function () { var p = document.getElementById('pnbToggleHistPop'); return !p || p.style.display === 'none'; };
+    await until(closed, 4000);
     // Hovered once (cached), then a bulk mark: hovering again asks again.
-    var b5 = findBox(tb(), K5);
-    b5.focus(); await sleep(600); b5.blur(); await sleep(300);
+    var b5 = findBox(tb(), K5), n2 = count(log(), 'action=toggle_history&');
+    b5.focus(); await until(function () { return count(log(), 'action=toggle_history&') > n2; }, 4000); await sleep(300); b5.blur(); await until(closed, 4000);
     var n1 = count(log(), 'action=toggle_history&');
     window.Penumbra.journalBulkAction('mark', ['Reviewed']);
     await sleep(900);
     b5 = findBox(tb(), K5);
-    b5.focus(); await sleep(600);
-    rec('E-hist-bulk', count(log(), 'action=toggle_history&') > n1, 'history requests before the bulk ' + n1 + ', after hovering again ' + count(log(), 'action=toggle_history&'));
+    b5.focus(); await until(function () { return count(log(), 'action=toggle_history&') > n1; }, 2500);
+    rec('E-hist-bulk', n1 === n2 + 1 && count(log(), 'action=toggle_history&') > n1, 'history requests before it was hovered ' + n2 + ', before the bulk ' + n1 + ', after hovering again ' + count(log(), 'action=toggle_history&'));
     b5.blur();
   };
   S.loadfail = async function () {

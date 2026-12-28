@@ -231,3 +231,6 @@ Write-Host "[6/6] comparing ..."
 # scriptblock: load compare.ps1 the same way, and tell it where it lives ($PSScriptRoot is empty then).
 $env:PNB_PARITY_HERE = $here
 & ([scriptblock]::Create([IO.File]::ReadAllText("$here\compare.ps1")))
+# (2026-12-25, faultfix) sparkline_cell() on the functions lifted in step 1: its test read them, and nothing started it
+& $php -n -d 'extension_dir=//oitras.oit.ncsu.edu/d$/Utilities/PHP_penumbra/ext' -d extension=mbstring "$here\test_sparkline_cell.php" | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "test_sparkline_cell.php is red (exit $LASTEXITCODE)" }

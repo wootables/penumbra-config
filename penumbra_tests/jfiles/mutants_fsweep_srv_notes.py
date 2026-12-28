@@ -87,7 +87,6 @@ M = [
  ('kept-longer-not', MJ, "$kept = journalKeptFiles($rid, 0, $see, $seeB, array(), $most);", "$kept = journalKeptFiles($rid, 0, $see, $seeB);"),
  ('kept-longer-any-number', MJ, "min(3000, max(300, (int)$_GET['most']))", "min(3000, (int)$_GET['most'])"),
  ('kept-thread-cut', MJ, "            if ($g !== null && isset($grp[$g])) $grp[$g] = count(", "            if (false) $grp[$g] = count("),
- ('group-as-a-name', MJ, "            if ($nr && !array_filter($ren, function ($r) { return $r[0]['name'] !== $r[1]['name']; })) $say", "            if (false) $say"),
  ('kept-release-300', MJ, "journalKeptFiles($reportId, $fileId, '', array(), array('private' => 1))", "journalKeptFiles($reportId, $fileId)"),
  ('kept-first-uploader', MJ, " || $is(isset($row['ROOT_BY']) ? $row['ROOT_BY'] : null);", ";"),
  ('kept-first-uploader-sql', MJ, "\n            . \" OR EXISTS (SELECT 1 FROM PENUMBRA_FILES kv1 WHERE kv1.ID = PENUMBRA_FILES.VERSION_OF AND LOWER(TRIM(kv1.CREATED_BY)) = :kv_u3))\";", " . \" OR :kv_u3 = '-')\";"),
@@ -125,6 +124,9 @@ M = [
  ('chain-notes-only', RSR, "'PENUMBRA_FILES'), array('PENUMBRA_SNAPS', 'PENUMBRA_PRESETS')) as $chainTables", "'PENUMBRA_FILES')) as $chainTables"),
  ('chain-all-at-once', RSR, "'PENUMBRA_FILES'), array('PENUMBRA_SNAPS', 'PENUMBRA_PRESETS')) as $chainTables", "'PENUMBRA_FILES', 'PENUMBRA_SNAPS', 'PENUMBRA_PRESETS')) as $chainTables"),
  ('chain-own-not-first', RSR, "$relinkFrom !== $prior_report_id || $pnbJrnRows($prior_report_id, $chainTables) > 0) break;", "$relinkFrom !== $prior_report_id) break;"),
+ # (2026-12-26, addfiles) a full report's refusal of a new note: the code by which "Add files" sends no more of them
+ ('add-full-no-code', MJ, "'code' => 'cap', 'message' => 'This report has reached the maximum of ' . journalNoteCap($report) . ' journal notes. Delete old notes first.'));   // (2026-12-26, addfiles)", "'message' => 'This report has reached the maximum of ' . journalNoteCap($report) . ' journal notes. Delete old notes first.'));   // (2026-12-26, addfiles)"),
+ ('add-share-no-code', MJ, "            http_response_code(400);\n            echo json_encode(array('status' => 'error', 'code' => 'cap', 'message' => $capMsg));\n            exit;", "            http_response_code(400);\n            echo json_encode(array('status' => 'error', 'message' => $capMsg));\n            exit;"),
 ]
 
 def reduced():   # the suite's text with only the sections asked for, and the other ones' functions

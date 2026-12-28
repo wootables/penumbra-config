@@ -47,6 +47,8 @@
 //   xpal      (viewfix) Quick actions' order for a sentence: the reader AI's row first, Ask Jarvis (an editor) and Ask
 //             help under it; under what the box runs itself, and under Ask help for how to do a thing; never on another
 //             report; a flat table closed to its viewers offers only examples it can answer
+//   plong     (asktidy) over a kept pivot, 20,400 rows in date order, the newest year in one late row: the examples and the
+//             years and counts sent with the columns are right for all of them, not for the first rows
 //   pshut     (viewfix) a report that keeps its pivot for its viewers, as &noadm shows it: what is closed is told to the
 //             AI before it plans, the examples and the rows offer no chart, a plan to leave the pivot is refused
 (function () {
@@ -250,6 +252,10 @@
     function chip() { var c = document.querySelector('#pnbPalette .pnb-pal-chip'); return (c && $(c).is(':visible')) ? txt(c.querySelector('.pnb-pal-chip-t')) : ''; }
     function foot() { var s = document.querySelector('#pnbPalette .pnb-pal-status'); return s ? txt(s) : ''; }
     function entersay() { return txt(document.querySelector('#pnbPalette .pnb-pal-enter')); }
+    function hints() {   // (asktidy) the footer's key hints that can be seen, and the height of its line
+        var f = document.querySelector('#pnbPalette .pnb-pal-foot');
+        return { say: [].filter.call(f ? f.querySelectorAll('.pnb-pal-hint') : [], function (h) { return h.getClientRects().length > 0 && getComputedStyle(h).visibility === 'visible'; }).map(txt), h: f ? f.getBoundingClientRect().height : 0 };
+    }
     function phoneChip() {   // at a phone's width the label is its first word
         return [].some.call(document.styleSheets, function (s) {
             var rs; try { rs = s.cssRules; } catch (e) { return false; }
@@ -1061,6 +1067,7 @@
         await sleep(300);
         var early = SENT.length, still = !pbox() && !isOpen();
         await palOpen(Q); b0 = pbox();
+        var h0 = hints();
         enter();
         await until(function () { return SENT.length > 0; }, 8000);
         set('bxLoad', miss.state === 'typing' && miss.words === Q && miss.box && !miss.ro && waited === 'waiting' && early === 0 && still && SENT.length === 1, { missing: miss, waited: waited, early: early, still: still, sent: SENT.length });
@@ -1070,12 +1077,16 @@
             && txt(body.querySelector('.pnb-pal-ai-busytext')) === 'Reading your question' && !!sk && getComputedStyle(sk).display === 'none' && body.getAttribute('role') === 'region'
             && body.getAttribute('aria-label') === 'Ask about this report' && foot() === 'Reading your question. Esc cancels.' && priv() === NAMES_OFF && chip() === 'Ask about this report' && txt(document.querySelector('#pnbPalette .pnb-pal-chip-w')) === 'about this report' && phoneChip(),
             { state: bx(), box: pbox() === b0, ro: i.readOnly, busy: i.getAttribute('aria-busy'), text: txt(body), role: body.getAttribute('role'), label: body.getAttribute('aria-label'), foot: foot(), line: priv() });
+        // (asktidy) no key but Esc does anything now, and the footer offers none; its line stays as high
+        enter(); key('ArrowDown', { target: i }); key('Tab', { target: i });
+        var h1 = hints(), idleKeys = bx() === 'waiting' && SENT.length === 1 && prows().length === 0 && document.activeElement === i;
         // Esc: dropped, nothing done when the answer comes; the words back, chosen, the next time
         await esc();
         await sleep(900);
         var shut = !pbox() && !isOpen() && sig() === s0;
         await askBox();
         set('bxEsc', shut && words() === Q && allChosen() && bx() === 'typing' && !pinput().readOnly && !pinput().hasAttribute('aria-busy') && SENT.length === 1, { shut: shut, words: words(), chosen: allChosen(), state: bx(), sent: SENT.length });
+        var h2 = hints();
         await say(''); await esc();
         // the chip steps back to the list, its words with it; the question dropped
         await palOpen(Q);
@@ -1094,6 +1105,9 @@
         set('bxRefused', bwhy() === 'It cannot tell which rows you mean.' && foot().indexOf('It cannot tell which rows you mean.') !== -1 && same(r1.map(function (r) { return r.text; }), ['Ask again: ' + Q, 'Ask help: ' + Q]) && chosen() === 0 && enterRow() === 0
             && entersay() === 'ask' && !pinput().readOnly && words() === Q && document.activeElement === pinput() && document.querySelector('#pnbPalette .pnb-pal-body').getAttribute('role') === 'listbox',
             { why: bwhy(), foot: foot(), rows: rowsSay(), sel: chosen(), ro: pinput().readOnly });
+        var h3 = hints();
+        set('bxHints', h0.say.length === 3 && h0.say[1] === 'Enter ask' && idleKeys && h1.say.length === 0 && h1.h === h0.h && h0.h > 0 && same(h2.say, h0.say) && same(h3.say, h0.say),
+            { typed: h0, waiting: h1, keysIdle: idleKeys, afterEsc: h2, refused: h3 });
         n0 = SENT.length;
         enter({ repeat: true });
         await sleep(150);
@@ -1232,6 +1246,39 @@
         // Quick actions' two rows: no chart in what they offer
         var t = await typed(LONG), r1 = t.rows[0] || {}, o = await palOpen('ask about'), r2 = prow('Ask about this report', true);
         set('shutPalette', same(t.top, ['AI', 'help']) && r1.sub === 'a view or a short summary of the rows in view' && o && !!r2 && r2.r.sub === 'a question in plain words: a view or a short summary', { top: t.top, r1: r1, r2: r2 && r2.r });
+    };
+
+    // ------------------------------------------------------------------ (2026-12-26, asktidy) a long report in date order
+    // More rows than a column's values are counted in (20,000). Its first 2,000 rows hold one year and one name; its newest
+    // year stands in one late row that no evenly spread look takes. A kept pivot: there the examples name a year
+    SC.plong = async function () {
+        person('viewer');
+        document.body.classList.add('restrict-pivot', 'restrict-grouping', 'restrict-viz');
+        $('#visualizeBtn').hide();
+        var H = window.Penumbra.readerHost, was = H.rowsKept(), N = 20400, LATE = 20221, rows = [];
+        for (var i = 0; i < N; i++) {
+            var m = new Map(was[i % was.length]), y = i === LATE ? 2026 : 2021 + Math.floor(i / 5100);   // 2021 to 2024, then 2026 once
+            m.set('V_DATE', '6/15/' + y);
+            m.set('H_ENT', 'FY ' + y);                                   // plain years as text
+            m.set('H_TEXT', i === LATE ? 'R01' : '2025');                // one value that is no year
+            m.set('V_NAME', i < 5000 ? 'Alpha' : 'Bravo');               // the fewest values, and only one in the first rows
+            m.set('H_GROUP2', i < 20000 ? 'Tier 1' : 'Tier 2');
+            rows.push(m);
+        }
+        H.rowsKept = function () { return rows; };
+        PLAN = function () { return planAns({ answer: 'none', note: 'Not here.' }); };
+        await askBox();
+        set('longExamples', same(tries(), ['Total V_AMOUNT by V_NAME', 'Show only rows with V_DATE in 2026', 'How did V_AMOUNT change by year of V_DATE?']), rowsSay());
+        await asked('How many rows are in view?');
+        var by = {}, pb = lastBody('plan');
+        ((pb && pb.columns) || []).forEach(function (c) { by[c.name] = c; });
+        function yrs(n) { return by[n] ? (by[n].years || 'none') : 'not sent'; }
+        set('longCols', same(yrs('V_DATE'), [2021, 2026]) && same(yrs('H_ENT'), [2021, 2026]) && yrs('H_TEXT') === 'none' && by.H_GROUP2.distinct === 2 && by.V_STATUS.distinct === 3,
+            { V_DATE: yrs('V_DATE'), H_ENT: yrs('H_ENT'), H_TEXT: yrs('H_TEXT'), tiers: by.H_GROUP2 && by.H_GROUP2.distinct, status: by.V_STATUS && by.V_STATUS.distinct });
+        // a late date that cannot be read: the examples without a year, never no box
+        rows[LATE].set('V_DATE', '15-JUN-26'); H.date = function () { throw new Error('unreadable'); };
+        await askBox(); await say('');
+        set('longSafe', bx() === 'typing' && same(tries(), ['Total V_AMOUNT by V_NAME', 'How many rows are there for each V_NAME?']), { state: bx(), rows: rowsSay() });
     };
 
     (async function () {

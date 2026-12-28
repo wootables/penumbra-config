@@ -47,8 +47,8 @@ MUTANTS = {
     # the switch re-renders the snippet the old way: the pivot is rebuilt, the flat table formatted twice
     'nothemeopt': ([('main', "renderReportSnippet(null, false, { themeSwitch: true });", "renderReportSnippet(null, false);")],
                    ['L-pkeep-noRebuild', 'L-fbar-onePass'], ['pkeep', 'fbar']),
-    'regenpivot': ([('main', "if (_pivotVisible && !_restyleOnly && currentPivotSettings", "if (_pivotVisible && currentPivotSettings")],
-                   ['L-pkeep-noRebuild', 'L-pdens-noRebuild'], ['pkeep', 'pdens']),
+    'regenpivot': ([('main', 'if (_pivotVisible && !_restyleOnly && !_pivotDrawsThese && currentPivotSettings', 'if (_pivotVisible && !_pivotDrawsThese && currentPivotSettings')],
+                   ['L-pkeep-noRebuild', 'L-pdens-noRebuild', 'L-pdens-groupsKept'], ['pkeep', 'pdens']),
     'flatpass': ([('main', "if (!_pivotVisible && !_restyleOnly) {", "if (!_pivotVisible) {")], ['L-fbar-onePass', 'L-fdens-noPass'], ['fbar', 'fdens']),
     # densitysw: the density switch re-renders the snippet the old way (pivot rebuilt, groups reset, table formatted)
     'densityopt': ([('main', "renderReportSnippet(null, false, { densitySwitch: true });", "renderReportSnippet(null, false);")],

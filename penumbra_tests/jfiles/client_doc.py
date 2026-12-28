@@ -86,9 +86,14 @@ function currentUser() { return T.me; }
 function isGlobalAdmin() { return !!T.admin; }
 function pVars() { return {}; }
 function reportId() { return T.rid || 'rpt1'; }
+Object.defineProperty(window, '_listRid', { get: function () { return String(reportId()); }, set: function () { } });   // (2026-12-26, addfiles) the list here is always the open report's
 function status(m, k) { T.statuses.push([k, m]); }
 function failText(xhr, fb) { var j = failJson(xhr); return (j && j.message) || fb; }
 function switchJournalTab(w) { T.tabs.push(w); }
+// (2026-12-26, jmore) a note the filter leaves out has no card: Show note looks it up in the threads, and clearing the filter draws it
+var _ln = { threads: [], lead: '' };
+function noteThreads() { return notesCache.map(function (n) { return { id: String(n.ID), notes: [n] }; }); }
+function paintNotes() { }
 function setNoteFilter(v) { }
 function loadNotes() { T.loads++; }
 function rowNotesChanged() { T.rowChanged++; }

@@ -16,7 +16,7 @@ def rep(old, new):
 rep('<title>saveconf</title>', '<title>calccol</title>')
 # (index.php defers both, and main.js does its work at ready, after the module has run.
 # The harness's main_hc.js runs at once, so the module goes first here.)
-rep('<script src="main_hc.js"></script>', '<script src="penumbra_calc.js"></script>\n<script src="main_hc.js"></script>')
+rep('<script src="main_hc.js"></script>', '<script src="penumbra_daybox.js"></script>\n<script src="penumbra_calc.js"></script>\n<script src="main_hc.js"></script>')   # (2026-12-25, daybox2) its date boxes
 # (2026-10-18, calcadj) the cadj scenario has the header menu too, in index.php's order: the
 # tile engine before main.js, the menu after it. Other scenarios unchanged.
 rep('<script src="penumbra_calc.js"></script>\n<script src="main_hc.js"></script>',
@@ -32,7 +32,7 @@ rep('    if (S === "hidcol") st.visibleColumns = ["#", 0, 1, 3, 4, 5];',
     '    if (S === "hidcol") st.visibleColumns = ["#", 0, 1, 3, 4, 5];\n'
     '    if (S === "cstate") st.calcColumns = [{ name: "TRIPLE", formula: "{H_NUM} * 3", format: "number" }];\n'
     # (p2 sweep) txsweep: the report's own calculated columns - one another reads (a rename carries it), a Percent one
-    '    if (S === "txsweep") st.calcColumns = [{ name: "FIRSTW", formula: "PART({V_NAME}, \\" \\", 1)", format: "text" }, { name: "FIRSTW_UP", formula: "UPPER({FIRSTW})", format: "text" }, { name: "PCT", formula: "{H_NUM} / 1000", format: "percent" }];')
+    '    if (S === "txsweep") st.calcColumns = [{ name: "FIRSTW", formula: "PART({V_NAME}, \\" \\", 1)", format: "text" }, { name: "FIRSTW_UP", formula: "UPPER({FIRSTW})", format: "text" }, { name: "PCT", formula: "{H_NUM} / 7000", format: "percent" }];')
 # (p2 sweep) txsweep: the column formats and penumbra_a11y.js (its own first focus moved the dialog's), in index.php's order
 rep('<script src="penumbra_calc.js"></script>\n', '<script>if (window.__SCN === "txsweep") document.write(\'<script src="penumbra_colfmt.js"></scr\' + \'ipt>\');</script>\n<script src="penumbra_calc.js"></script>\n')
 rep('<script src="penumbra_colwidths.js"></script>\n', '<script src="penumbra_colwidths.js"></script>\n<script>if (window.__SCN === "txsweep") document.write(\'<script src="penumbra_a11y.js"></scr\' + \'ipt>\');</script>\n')

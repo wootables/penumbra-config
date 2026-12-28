@@ -115,8 +115,11 @@ MUTANTS = {
     'nohydrate': ('js', [("        transientColumnSummaries = {};" + N + "        transientColumnSummaryFormulas = {};" + N + "        // Fresh budget",
                           "        transientColumnSummaries = {};" + N + "        // Fresh budget")], ['H-cleared'], ['hydrate']),
     # Apply keeps the preview formula, which then outranks what was just saved
-    'noapplyclear': ('js', [("        transientColumnSummaries = {};" + N + "        transientColumnSummaryFormulas = {};" + N + "        userColumnSummaryFormulas = formulaOverrides;",
-                             "        transientColumnSummaries = {};" + N + "        userColumnSummaryFormulas = formulaOverrides;")], ['S-apply'], ['panel']),
+    'noapplyclear': ('js', [('            transientColumnSummaries = {};\r\n'
+                             '            transientColumnSummaryFormulas = {};\r\n'
+                             '        }\r\n'
+                             '        userColumnSummaryFormulas = formulaOverrides;',
+                             '            transientColumnSummaries = {};\r\n        }\r\n        userColumnSummaryFormulas = formulaOverrides;')], ['S-apply', 'S-saved'], ['panel']),   # (2026-12-26, faultfix2) not when it comes from a header's menu
     # no focus back to the (rebuilt) badge after a keyboard pick
     'norefocus': ('js', [("        if (table) _spFocusSumBadge(table, colName);", "")],
                   ['A-focus', 'K-apply', 'G-focus', 'D-focus', 'C-focus'], ['flat', 'kbd', 'grouped', 'drill', 'cmp']),

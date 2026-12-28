@@ -57,8 +57,8 @@ MUTANTS = {
     'nopagefill': ([("        _pnbFillDisplayedRows(_pnbPageRows);\r\n\r\n        // AFTER the page loop, not before it (2026-09-30).", "\r\n        // AFTER the page loop, not before it (2026-09-30).")],
                    ['D-page2', 'D-rpp25', 'D-toall', 'D-search', 'D-sort', 'D-savedsort', 'D-presearch'], ['page2', 'rpp25', 'toall', 'search', 'sort', 'savedsort', 'presearch']),
     # the flat exports read EMPTY cells
-    'noexportfill': ([("        if (format !== 'html' && !isPivotMode && !isGrouped) _pnbFillSearchVisibleRows();\r\n", "")],
-                     ['D-exports', 'D-rowsnone'], ['exports', 'rowsnone']),
+    'noexportfill': ([("        if (format !== 'html' && !isPivotMode && !isGrouped && !opts.sample) _pnbFillSearchVisibleRows();\r\n", '')],
+                     ['D-exports', 'D-rowsnone', 'L-rowsnone'], ['exports', 'rowsnone']),   # (2026-12-26, faultfix2) a sample needs no rows filled
     # the flat PDF reads EMPTY cells
     'nopdffill': ([("                // Lazy rows (2026-09-30): this reads every row the search keeps.\r\n                _pnbFillSearchVisibleRows();\r\n", "")],
                   ['D-pdf'], ['pdf']),
@@ -91,8 +91,8 @@ MUTANTS = {
     'eq-noviewrows': ([("        return n + _pnbFillDisplayedRows();\r\n", "        return n;\r\n")], [], ['show', 'hide']),
     # lazy rows off: the build is eager again - L-boot must notice
     # (2026-12-01) re-anchored: the flag now also stays on while a pivot is pending (pendingPivotSettings); the mutant still forces it false
-    'eager': ([("                        const _lazyRowsOn = _lazyBuild && (_rppAtBuild !== 'all' || !!pendingPivotSettings);\r\n", "                        const _lazyRowsOn = false;\r\n")],
-              ['L-boot'], ['boot']),
+    'eager': ([("const _lazyRowsOn = _lazyBuild && (_rppAtBuild !== 'all' || !!pendingPivotSettings || _slideFrame);\r\n", 'const _lazyRowsOn = false;\r\n')],
+              ['L-boot'], ['boot']),   # (2026-12-26, faultfix2) slimslide: a slide's frame is lazy too
     # the plain-text fast path and the positional lookup change nothing but speed - must stay GREEN
     # no overlay: the fill still happens in the reader, the output is identical, but no
     # "Preparing N rows..." - L-prep* must notice

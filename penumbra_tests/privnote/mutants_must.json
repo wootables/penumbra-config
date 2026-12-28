@@ -50,7 +50,9 @@
   "A-add-flip-pub"
  ],
  "inherit": [
-  "A-add-inherit"
+  "A-add-flip-pub",
+  "A-add-inherit",
+  "A-add-noflip"
  ],
  "install-alter": [
   "I-run"
@@ -90,11 +92,16 @@
   "D-del-audit",
   "E-edit-audit",
   "E-edit-mail",
+  "E-expect-fine",
+  "E-expect-thread",
+  "N-mail-edit",
+  "N-mail-sent",
   "R-badge",
   "R-list",
   "R-parked",
   "R-row-notes",
   "R-row-one",
+  "R-rowone-stale",
   "R-summary",
   "R-version-member",
   "S-set-pivot-shared",

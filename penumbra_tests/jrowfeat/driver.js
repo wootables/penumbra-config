@@ -891,7 +891,7 @@
   // and inside its band box's visible part (below the box's sticky header row).
   function seenWhere(tr) {
     if (!tr || !tr.getClientRects().length) return { ok: false, why: 'not shown (its band is closed)' };
-    var r = tr.getBoundingClientRect(), cover = 0;
+    var r = tr.getBoundingClientRect(), cover = parseFloat(getComputedStyle(document.getElementById('groupedResultsContainer')).getPropertyValue('--pnb-grp-base')) || 0;   // (2026-12-27, underhead) the bands park below the page's own header
     for (var w = tr.closest('.group-wrapper'); w; w = w.parentElement ? w.parentElement.closest('.group-wrapper') : null) {
       var hd = w.querySelector(':scope > .group-header'); if (hd) cover += hd.getBoundingClientRect().height;
     }
@@ -948,6 +948,9 @@
     var paths = Array.prototype.map.call(document.querySelectorAll('#groupedResultsContainer .group-wrapper[data-group-depth="0"]'), function (w) { return w.getAttribute('data-group-path'); });
     rec('P-desc-order', paths.join(',') === 'Unchecked,Checked', 'bands top to bottom: ' + paths.join(','));
     var cw = wrapperByPath('Checked');
+    // (2026-12-27, underhead) room below, as a longer report has it: with the only mark gone, and its band, the page was no longer
+    // than the window, and the row in sight with nothing done
+    document.body.style.paddingBottom = (window.innerHeight * 2) + 'px';
     cw.scrollIntoView({ block: 'start' });
     await sleep(100);
     var tr = rowIn('Checked', 2);

@@ -50,14 +50,19 @@ MUTANTS = {
     'noname': ([('main', "        var safeName = ((opts && opts.name) ? String(opts.name) : fileName.replace(", "        var safeName = ((false) ? String(opts.name) : fileName.replace(")],
                ['L-newimp-saved'], ['newimp']),
     'alwaysadd': ([('main', "            _pnbPasteAppend(target, rows, false);\r\n", "            _pnbPasteAppend(target, rows, true);\r\n")], ['L-addcols-firstNoAdd'], ['addcols']),
-    'undotwice': ([('main', "        _pnbPasteUndo = null;\r\n        $.ajax({\r\n", "        $.ajax({\r\n"),
-                    ('main', "        $(this).replaceWith('<span style=\"margin-left:8px; opacity:0.7;\">(undone)</span>');\r\n", "")], ['L-undo-undoOnce'], ['undo']),
+    'undotwice': ([('main', '        if (_undoKey) delete _pnbPasteUndos[_undoKey];\r\n', ''),
+                   ('main', '        $(this).replaceWith(\'<span style="margin-left:8px; opacity:0.7;">(undone)</span>\');\r\n', ''),
+                   ('main', '        if (_pnbPasteUndo === u) _pnbPasteUndo = null;\r\n', '')], ['L-undo-undoOnce', 'L-undo-undoLinkGone'], ['undo']),   # (2026-12-26, faultfix2) impfix #10: each notice undoes its own append, so there are two places to forget it
     'undolink': ([('main', "        $(this).replaceWith('<span style=\"margin-left:8px; opacity:0.7;\">(undone)</span>');\r\n", "")], ['L-undo-undoLinkGone'], ['undo']),
-    'noesc': ([('main', "            e.preventDefault(); e.stopPropagation();\r\n            _pnbPasteClose();\r\n", "            e.preventDefault(); e.stopPropagation();\r\n")], ['L-refuse-escCloses'], ['refuse']),
+    'noesc': ([('main',
+                "window.PenumbraRowSave.esc()) return;   // (rowsave) a lookup's open list closes first\r\n            _pnbPasteCloseAsk();\r\n",
+                "window.PenumbraRowSave.esc()) return;   // (rowsave) a lookup's open list closes first\r\n")], ['L-refuse-escCloses'], ['refuse']),   # (2026-12-26, faultfix2) Esc asks first when there is something to lose
     'headinset': ([('main', 'modal-prompt-box infobox-dialog" style="position:relative; width:min(760px, 94vw);', 'modal-prompt-box" style="position:relative; width:min(760px, 94vw);')], ['L-newimp-headFlush'], ['newimp']),
     'norerun': ([('main', "            _pnbPasteRerun(name);\r\n        }).fail(", "        }).fail(")], ['L-rerun-reran'], ['rerun']),
     # PHP
-    'nomissingfill': ([('mi', "        foreach ($all as $c) { $full[$c] = array_key_exists($c, $r) ? $r[$c] : ''; }\n", "        $full = $r;\n")], ['P-A2'], []),
+    'nomissingfill': ([('mi',
+                        "        foreach ($all as $c) { $full[$c] = array_key_exists($c, $r) ? $r[$c] : (!empty($pnbNum[$c]) ? null : ''); }",
+                        '        foreach ($all as $c) { if (array_key_exists($c, $r)) { $full[$c] = $r[$c]; } }')], ['P-A2'], []),   # (2026-12-26, faultfix2) impfix6: a number column gets null
     'undokeepcols': ([('mi', "    if (count($dropColumns)) {\n", "    if (false) {\n")], ['P-U1'], []),
     'nofolder': ([('mi', "        if (pnbImportFolderBacked($import_name, $meta[0]['FILENAME'])) {\n", "        if (false) {\n")], ['P-P2'], []),
     'undonotoken': ([('mi', " || (string)$meta[0]['TOK'] !== $token) {", ") {")], ['P-P7'], []),

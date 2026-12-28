@@ -50,4 +50,5 @@ py -3 run.py --stage DIR --all        # all of it, one Edge run
 ```
 Edge runs once per invocation (the browser half does not change); the control and the mutants
 re-run only the PHP half. Stages into `%TEMP%\pnb_srchent_*`, writes nothing to the webroot, and
-waits while another headless Edge runs (one headless suite at a time on this workstation).
+waits up to 20 minutes for the headless browsers of others (2026-12-25: whole browsers of the last hour only, not a helper process left by a
+test of days ago; `PNB_EDGE_WAIT=0` waits for none, as the big runner does).

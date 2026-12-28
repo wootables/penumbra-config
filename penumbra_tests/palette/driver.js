@@ -2152,9 +2152,17 @@
     R.info.said = [said, stEl ? stEl.getAttribute('aria-live') : null, regBox, regAi, muts, !!busyCard()];
     R.chk.busySaidOnce = said === JB_SAID && !!stEl && stEl.getAttribute('aria-live') === 'polite' && regBox === 1 && regAi === 0 && muts === 0 && !!busyCard();
     R.chk.busyMarked = !!aiBox() && aiBox().getAttribute('aria-busy') === 'true' && !!busyCard();
+    // (asktidy, 2026-12-26) while it thinks no key but Esc does anything (nothing asked again, the focus stays), and the footer offers none;
+    // its line stays as high; the three hints are back with the answer
+    var hintsNow = function () { var f = box() ? box().querySelector('.pnb-pal-foot') : null; return [[].filter.call(f ? f.querySelectorAll('.pnb-pal-hint') : [], function (h) { return h.getClientRects().length > 0 && getComputedStyle(h).visibility === 'visible'; }).length, f ? f.getBoundingClientRect().height : 0]; };
+    key('Enter', { target: input() }); key('ArrowDown', { target: input() }); key('Tab', { target: input() });
+    var hintsWait = hintsNow(), keysIdle = !!busyCard() && jipReqs.length === 1 && document.activeElement === input();
     var shown1 = !!c;
     await until(function () { return !!(aiBox() && aiBox().querySelector('.pnb-pal-ai-answer')); }, 6000); await sleep(120);
     R.info.answer = [shown1, !!busyCard(), busyAnims().length, jbAnimsAlive(), aiBox() ? aiBox().getAttribute('aria-busy') : 'no box', statusText()];
+    var hintsDone = hintsNow();
+    R.info.hints = [hintsWait, keysIdle, hintsDone];
+    R.chk.busyNoHints = keysIdle && hintsWait[0] === 0 && hintsDone[0] === 3 && hintsWait[1] > 0 && hintsWait[1] === hintsDone[1];
     R.chk.busyEndsOnAnswer = shown1 && !!(aiBox() && aiBox().querySelector('.pnb-pal-ai-answer')) && !busyCard() && jbAnimsAlive() === 0 && aiBox().getAttribute('aria-busy') === null && /answered/.test(statusText() || '');   // (wcag 4.1.3, 2026-11-06: 'answered' or 'Jarvis answered. Press Tab to read it.')
     // 2. an error ends it: the error line in its place (a live alert, as before), nothing left moving, not busy any more
     window.__jipReplyOverride = { status: 'error', message: 'Too many requests right now' }; jipDelay = 700;

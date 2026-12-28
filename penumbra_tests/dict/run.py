@@ -348,7 +348,7 @@ def help_stats(topic, ut):
     n1, n2 = (_words(m1.group(1)) if m1 else None), (_words(m2.group(1)) if m2 else None)
     stale = [x for x in STALE_STATS_HELP if x in topic or x in ut]
     good = (bool(m1 and m2) and not stale and re.search(r'\btip\b', re.sub(r'<[^>]+>', ' ', m1.group(1))) is not None
-            and 'offers <em>What this column means</em>' in m2.group(1) and n1 <= 70 and n2 <= 70)
+            and 'offer <em>What this column means</em>' in m2.group(1) and n1 <= 70 and n2 <= 70)   # (2026-12-25, faultfix) reworded by redfix
     return ('S-helpStats', good, 'cell=%s li=%s words; stale: %s' % (n1, n2, stale or 'none'))
 
 def static_checks(texts):

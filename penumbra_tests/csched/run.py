@@ -143,7 +143,7 @@ MUTANTS = {
     # the email: the size saved / the budget's cut; the PDF's cap; the saved setup: open, the tiles the saver saw
     'ps-size': ([('inc', "    $sz = (is_array($cfg) && isset($GLOBALS['PENUMBRA_CARDS_MAIL_SIZE'][$cfg['size']])) ? $cfg['size'] : 'standard';", "    $sz = 'standard';")], ['P-pvEmailSize']),
     'ps-hid': ([('inc', "(_pnb_cm_hid(_pnb_pv_cssarr($fd['css'])) ? '&nbsp;' :", "(false ? '&nbsp;' :")], ['P-pvEmailHid']),   # (pvsched) mailhid's rule off on the tiles
-    'ps-cut': ([('inc', "        if ($budget > 0 && $bytes + $add > $budget) { $cut = true; continue; }\n        $bytes += $add; $shown++; $made[] = $one;\n", "        $bytes += $add; $shown++; $made[] = $one;\n")], ['P-pvEmailCut']),   # (2026-11-29) re-anchored, cardsweep c139e02
+    'ps-cut': ([('inc', '        if ($budget > 0 && $bytes + $add > $budget) { $cut = true; continue; }\n        $shown++; $row = $next; $rowHtml = $nextHtml;\n', '        $shown++; $row = $next; $rowHtml = $nextHtml;\n')], ['P-pvEmailCut', 'T-cut', 'T-sameWhenNothing']),   # (2026-11-29) re-anchored, cardsweep c139e02   # (2026-12-26, faultfix2) cardsweep: the tiles are counted a row at a time
     'ps-pdfcap': ([('inc', "        if ($n === $lim) break;", "        if (false) break;")], ['P-pvPdfCap']),
     'ps-open': ([('inc', "    if (!$c || empty($c['open'])) return null;\n    $saw =", "    if (!$c) return null;\n    $saw =")], ['P-pvCfg']),
     'ps-saw': ([('inc', "    $src = $saw ? $saw :", "    $src = false ? $saw :")], ['P-pvCfg']),

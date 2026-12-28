@@ -51,7 +51,7 @@ EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
         'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_tiles.js',
-        'penumbra_people.js', 'penumbra_colwidths.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js', 'penumbra_cards.js',
+        'penumbra_people.js', 'penumbra_daybox.js', 'penumbra_colwidths.js', 'penumbra_grouplist.js', 'penumbra_cellsel.js', 'penumbra_cards.js',
         'penumbra_fields.js']
 CSS = ['main.css', 'density.css', 'penumbra_journal.css', 'penumbra_fields.css', 'penumbra_cards.css', 'penumbra_cellsel.css',
        'penumbra_find.css', 'penumbra_colwidths.css', 'penumbra_grouplist.css']
@@ -186,9 +186,11 @@ def git_blob(rel):
 PAIRS = json.load(open(os.path.join(HERE, 'jlazy_pairs.json'), encoding='utf-8'))
 def unpatch(text, key):
     # jlazy taken out of a build that has it: each hunk's new text (there exactly once) back to its old text, last first
-    for old, new in reversed(PAIRS[key]['pairs']):
-        if text.count(new) != 1: return None, '%s: a jlazy hunk is there %d times: %r' % (key, text.count(new), new[:70])
-        text = text.replace(new, old)
+    for k, p in reversed(list(enumerate(PAIRS[key]['pairs']))):
+        alt = p if isinstance(p[0], list) else [p]   # (2026-12-25, faultfix) the same hunk as a later build has it: the one that is there
+        fit = [x for x in alt if text.count(x[1]) == 1]
+        if len(fit) != 1: return None, '%s: jlazy hunk %d is there %s times: %r' % (key, k + 1, '/'.join(str(text.count(x[1])) for x in alt), alt[0][1][:70])
+        text = text.replace(fit[0][1], fit[0][0])
     return text, None
 def baseline(cand_text, key, rel, mode, override):
     if override: return read_b(override), override

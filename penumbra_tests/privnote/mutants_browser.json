@@ -90,8 +90,8 @@
  "b-delq": {
   "edits": [
    [
-    "            return journalDeleteConfirmText(r.count, r.byOthers, noteIsPrivate(self));",
-    "            return journalDeleteConfirmText(r.count, r.byOthers, false);"
+    "            return journalDeleteConfirmText(r.count, r.byOthers, priv, own + r.files,",
+    "            return journalDeleteConfirmText(r.count, r.byOthers, false, own + r.files,"
    ]
   ],
   "must": [

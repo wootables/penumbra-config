@@ -81,8 +81,8 @@
  "sigpv": {
   "edits": [
    [
-    "                            sig = n + '|' + rowKey + (keyDirty() ? '|d' : '') + '|' + pvw;",
-    "                            sig = n + '|' + rowKey + (keyDirty() ? '|d' : '');"
+    "            var sig = n + '|' + rowKey + (keyDirty() ? '|d' : '') + '|' + pvw;\n",
+    "            var sig = n + '|' + rowKey + (keyDirty() ? '|d' : '');\n"
    ]
   ],
   "must": [
@@ -188,8 +188,8 @@
  "keep409": {
   "edits": [
    [
-    "                    if (resp && resp.code === 'not_latest') endCardEdit($panel, true);",
-    "                    if (resp && resp.code === 'not_latest') endCardEdit($panel, false);"
+    "                    var _nlHold = (resp && resp.code === 'not_latest') ? endCardEdit($panel, true) : '';\n",
+    "                    var _nlHold = (resp && resp.code === 'not_latest') ? endCardEdit($panel, false) : '';\n"
    ]
   ],
   "must": [

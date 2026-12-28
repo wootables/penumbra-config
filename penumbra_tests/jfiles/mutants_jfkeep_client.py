@@ -15,7 +15,7 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_daybox.js', 'manage_journal.php')
 M = [
     # the list: a file's keep-until line, the Show filter
     ('k-over-on-last-day', PJ, "function flKeepOver(m) { return !!(m && m.k && m.k !== FL_FOREVER && flDaysTo(m.k) < 0); }", "function flKeepOver(m) { return !!(m && m.k && m.k !== FL_FOREVER && flDaysTo(m.k) <= 0); }"),
@@ -71,7 +71,8 @@ M = [
     ('k-del-private-days-over', PJ, "(it.keep && String(it.keep) >= filesToday())", "(it.keep)"),
     ('k-del-30-as-kept', PJ, "'removed on or after '", "'kept until '"),
     ('k-del-private-why', PJ, "(it.held ? 'it is on hold' : 'its keep period has not ended')", "'it is on hold'"),
-    ('k-del-intro', PJ, "', or once its keep period is over, if that is later. Restore puts a file back with its note.'", "'. Restore puts a file back with its note.'"),
+    ('k-del-intro', PJ, " Restore puts a file back with its note.</p>'", "</p>'"),
+    ('k-del-intro-private', PJ, " Files of private threads are not kept. Restore puts", " Restore puts"),
     ('k-hist-rule-unsaid', PJ, r"t = (e.rule ? 'Moved with the report\'s keep periods, changed by ' + who : 'Its details changed by ' + who) + t; break;",
                                "t = 'Its details changed by ' + who + t; break;"),
     ('k-hist-version-keep', PJ, "                + (e.keep !== undefined ? '; its keep-until date now ' + esc(flKeepDay(e.keep || '')) : ''); break;", "                + ''; break;"),

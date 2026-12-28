@@ -19,7 +19,7 @@ MUTANTS = {
     'm-flat': ([("if ($bv !== '' && !_pnb_cm_hid($rc['css'])", "if (false && $bv !== '' && !_pnb_cm_hid($rc['css'])")], ['P-barWords']),
     'm-hid': ([("if ($bv !== '' && !_pnb_cm_hid($rc['css']) && ", "if ($bv !== '' && ")], ['P-barHidden']),
     'm-listed': ([("&& !in_array($bar, array_merge(array($title, $pill, $big), $sub, $fields), true))", ")")], ['P-barListed', 'P-barIsBig']),
-    'm-tile': ([("if ($bl !== '' && !($t['big']", "if (false && $bl !== '' && !($t['big']")], ['P-tileWords']),
+    'm-tile': ([("if ($bl !== '' && !($bt !== ''", "if (false && $bl !== '' && !($bt !== ''")], ['P-tileWords']),   # (2026-12-26, faultfix2) cardsweep: the big number's text is read once, into $bt (m-tilebig too)
     # (emailnine) no bar on a field / its table as narrow as its words / none behind the words of the title and a subtitle / none on the
     # big number / one on a value its highlight hides / a picture counts as one / the style goes out unescaped / a field's words get it too
     'm-dbfield': ([("$fb = _pnb_cm_hid($C($n)['css']) ? '' : _pnb_cm_barcss($C($n)['css']);", "$fb = '';")], ['P-dbField', 'P-dbEscaped']),
@@ -30,7 +30,7 @@ MUTANTS = {
     'm-dbpic': ([("return stripos($g, 'gradient(') !== false ?", "return $g !== '' ?")], ['P-dbNone']),
     'm-dbesc': ([("_pnb_cm_h('background-image:' . $g . ';background-repeat:no-repeat;')", "('background-image:' . $g . ';background-repeat:no-repeat;')")], ['P-dbEscaped']),
     'm-dbtwice': ([("($chips ? '' : _pnb_cm_barcss($c['css']))", "_pnb_cm_barcss($c['css'])")], ['P-dbField']),
-    'm-tilebig': ([("!($t['big'] && _pnb_pv_txt($t['big']['html']) === $t['bar']['text']) && ", "")], ['P-tileSameSkip']),
+    'm-tilebig': ([("!($bt !== '' && $bt === $t['bar']['text']) && ", '')], ['P-tileSameSkip']),
 }
 
 args = sys.argv[1:]

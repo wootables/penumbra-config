@@ -1334,11 +1334,16 @@
       var was = par.style.display; par.style.display = 'none'; void document.body.offsetHeight; T.script.push(drawOnce()); par.style.display = was; await sleep(100);
     }
     Object.keys(T).forEach(function (n) { best[n] = +Math.min.apply(null, T[n]).toFixed(1); }); R.info.best = best;
-    var EP = Element.prototype, gbr = EP.getBoundingClientRect, reads = 0;
-    EP.getBoundingClientRect = function () { if (this.classList.contains('pnb-card')) { reads++; } return gbr.apply(this, arguments); };
+    var EP = Element.prototype, gbr = EP.getBoundingClientRect, reads = 0, mixed = 0, last = null, lastSpan = '';
+    // (2026-12-25, faultfix) mixed: a card's span written while the heights are still read, so the next read lays the page out again. Counted, as the times
+    // above cannot tell (a draw with ten of them took 1.5 to 2.2 plain layouts on a busy PC, one without 0.8 to 1.8)
+    EP.getBoundingClientRect = function () {
+      if (this.classList.contains('pnb-card')) { reads++; if (last && last.style.gridRowEnd !== lastSpan) mixed++; last = this; lastSpan = this.style.gridRowEnd; }
+      return gbr.apply(this, arguments);
+    };
     try { drawOnce(); } finally { EP.getBoundingClientRect = gbr; }
-    best.reads = reads;
-    R.chk.drawCheap = full && best.draw < 2 * best.layout && best.script < 5 * best.parse && reads >= 1000 && reads < 1500;
+    best.reads = reads; best.mixed = mixed;
+    R.chk.drawCheap = full && best.draw < 3 * best.layout && best.script < 5 * best.parse && reads >= 1000 && reads < 1500 && mixed === 0;   // (2026-12-25, faultfix) was 2 *: a busy PC measured 1.98 on the app as it is, and the two counts see a second layout for sure
   };
   S.cmore = async function () {
     await pickView('cards');

@@ -586,16 +586,16 @@ MUTANTS = {
     'vs-rh': ([('main', "if (!u.has('rowheight') && (v.rh === 0 || v.rh === 1)) _penumbraUrlOverrides.rowheight", "if (false) _penumbraUrlOverrides.rowheight")], ['L-vstB-rowFromLink'], ['vstA', 'vstB']),
     'vs-rhw': ([('main', "if (!_pnbViewLink) localStorage.setItem('penumbra_pref_rowExpand', JSON.stringify(_rep2));", "localStorage.setItem('penumbra_pref_rowExpand', JSON.stringify(_rep2));")], ['L-vstB-visitNoWrite'], ['vstA', 'vstB']),
     'vs-clear': ([('main', "        if (_pnbViewLink) { _pnbViewLinkLeave(); return; }", "")], ['L-vstB-clearAllLeaves'], ['vstA', 'vstB']),
-    'vs-keepcol': ([('main', "            localStorage.setItem('penumbra_column_prefs', JSON.stringify(disk));\n        } catch (e6) { }", "        } catch (e6) { }")], ['L-vstB-keptLayout'], ['vstA', 'vstB']),
+    'vs-keepcol': ([('main', "            localStorage.setItem('penumbra_column_prefs', JSON.stringify(disk));\n        } catch (e6) { keptOk = false; }", '        } catch (e6) { keptOk = false; }')], ['L-vstB-keptLayout'], ['vstA', 'vstB']),
     'vs-keepcalc': ([('main', "try { window.PenumbraCalc.keepVisit(); } catch (e7) { }", "")], ['L-vstB-keptCalc'], ['vstA', 'vstB']),
     'vs-menu': ([('menu', "        if (c && visiting() && window.PenumbraViewLink.keep) {", "        if (false) {")], ['L-vstB-menuKeepLeave'], ['vstA', 'vstB']),
     'vs-leave': ([('main', "var u = window.location.pathname + '?id=' + encodeURIComponent(id);", "var u = window.location.pathname + window.location.search;")], ['L-vstB-leaveUrl'], ['vstA', 'vstB']),
     'vs-rhcap': ([('main', "        v.rh = isRowExpandActive ? 1 : 0;", "")], ['L-vstA-carriesRowHeight'], ['vstA']),
     # (cardlink) one per behaviour
     'ck-cap': ([('main', "if (ckNow && (v.m === 'pivot') === !!ckNow.p) {", "if (false) {")], ['L-cklA-carriesRecord', 'L-cvlE-carriesDetails'], ['cklA', 'cvlE']),
-    'ck-idlike': ([('main', "            var cand = names.filter(function (n) { return _PNB_VL_IDLIKE.test(n); }).concat(", "            var cand = [].concat(")], ['L-cklA-carriesRecord'], ['cklA']),
+    'ck-idlike': ([('main', '            var cand = ids.concat(names.filter(function (n) { return ids.indexOf(n) < 0; }).slice(0, 24));', '            var cand = names.filter(function (n) { return ids.indexOf(n) < 0; }).slice(0, 24);')], ['L-cklA-carriesRecord'], ['cklA']),
     'ck-turn': ([('main', "turned = FH.showRow(rec.tr);   // another page", "turned = false;   // another page")], ['L-cklB-sameRecord', 'L-cklB-pageTurned'], ['cklA', 'cklB']),
-    'ck-wait': ([('cards', "        if (cards().length && !raf) linkApply();", "        if (cards().length) linkApply();")], ['L-cklB-sameRecord'], ['cklA', 'cklB']),
+    'ck-wait': ([('cards', '        if (cards().length && !raf) linkApply();', '        if (cards().length) linkApply();'), ('cards', '        if (!w.again && (pastStep(w.details) || pastStep(w.top) || pastStep(nt))) {', '        if (false) {')], ['L-cklB-sameRecord'], ['cklA', 'cklB']),   # (2026-12-25, faultfix) since cardsweep 6 a card not drawn yet is drawn for the link too: both away
     'ck-miss': ([('main', "        if (!rec.tr) { _pnbViewLinkRecordMiss(rec.why, vlk); return false; }", "        if (!rec.tr) { return false; }")], ['L-cklC-saysGone', 'L-cklD-saysFiltered'], ['cklA', 'cklC', 'cklD']),
     'ck-retry': ([('main', "            if (rec.tr) { _pnbViewLinkOpenRecord({ ck: vlk.ck, cv: vlk.cv, m: vlk.m }); return; }", "            if (rec.tr) { return; }")], ['L-cklD-clearOpens'], ['cklA', 'cklD']),
     'ck-menu': ([('cards', "        if (lnk) prt.push(lnk);\n", "")], ['L-cklA-menuInWindow', 'L-cklA-menuCopies'], ['cklA']),
@@ -634,13 +634,12 @@ MUTANTS = {
     'k-gcin': ([('cards', "        if (gc.parentNode !== el) {\n            if (!gcHomeAt)", "        if (false) {\n            if (!gcHomeAt)")], ['L-gcards-inBands'], ['gcards']),
     'k-gchome': ([('cards', "            gcHome();   // (cband) the grouped view home, the bands' grids gone, before the host empties\n", "")], ['L-gcoll-tableHome'], ['gcoll']),
     'k-gchome2': ([('cards', "        if (!band) gcHome();   // (cband) the grouped view home before the host is parked or written\n", "")], ['L-gboard-backToBoard'], ['gboard']),
-    'k-sweep': ([('cards', "        for (var j = 0; j < xs.length; j++) if (seen.indexOf(xs[j]) < 0) xs[j].parentNode.removeChild(xs[j]);\n", "")], ['L-gcards-staleGone'], ['gcards']),
+    'k-sweep': ([('cards', '        for (var j = 0; j < xs.length; j++) if (seen.indexOf(xs[j]) < 0 && xs[j].parentNode) xs[j].parentNode.removeChild(xs[j]);\n', '')], ['L-gcards-staleGone'], ['gcards']),
     'k-share': ([('cards', "        var share = Math.max(LANE_MIN, Math.ceil((drawn.limit || CAP) / Math.max(1, leaves.length)));\n", "        var share = drawn.limit || CAP;\n")], ['L-gbandbig-bandShares'], ['gbandbig']),
     'k-foot': ([('cards', "            if (rows.length > lim) {\n                var left = rows.length - lim, foot", "            if (false) {\n                var left = rows.length - lim, foot")], ['L-gbandbig-bandMore'], ['gbandbig']),
-    'k-head': ([('cards', "            if (hd) { bandHead(hd, open); heads.push(hd); }\n", "            if (hd) { heads.push(hd); }\n")], ['L-gcoll-bandsOpen'], ['gcoll']),
-    'k-headkey': ([('cards', "            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); bh.click(); }\n", "            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); }\n")], ['L-gcoll-bandKey'], ['gcoll']),
+    'k-head': ([('cards', "            if (hd) { bandHead(hd, open); heads.push(hd); }\n", "            if (hd) { heads.push(hd); }\n")], ['L-gwcag-nameMenu', 'L-gmenu-bandKeyboard'], ['gwcag', 'gmenu']),
     'k-headmenu': ([('cards', "                bh.dispatchEvent(bev);\n", "")], ['L-gmenu-bandKeyboard'], ['gmenu']),
-    'k-menutag': ([('cards', "        if (rh) { if (!e.pnbCardMenu) e.pnbCardMenu = { kind: 'band', el: rh, focus: rh, card: null }; return; }\n", "        if (rh) { return; }\n")], ['L-gmenu-bandMenu'], ['gmenu']),
+    'k-menutag': ([('cards', "        if (rh) { if (!e.pnbCardMenu) e.pnbCardMenu = { kind: 'band', el: rh, focus: rh.querySelector('.group-name') || rh, card: null }; return; }", '        if (rh) { return; }')], ['L-gmenu-bandMenu'], ['gmenu']),
     'k-focus': ([('cards', "        if (hadFocus && document.activeElement.closest('#groupedResultsContainer') && !document.activeElement.closest('.pnb-card')) hadFocus = false;   // (cband) a band's own head (main.js's) keeps its focus\n", "")], ['L-gcoll-focusKept'], ['gcoll']),
     'k-css-show': ([('cardscss', "body.pnb-cards-on.pnb-cards-inband #groupedResultsContainer {\n    position: static !important;", "body.pnb-cards-on.pnb-cards-inband #groupedResultsContainer-x {\n    position: static !important;")], ['L-gcards-inBands'], ['gcards']),
     'k-css-table': ([('cardscss', ":not(.pnb-cards-inband):not(.pnb-cards-bandmore):not(.group-wrapper) {", ":not(.pnb-cards-inband):not(.pnb-cards-bandmore):not(.group-wrapper)-x {")], ['L-gcards-bandTableHidden'], ['gcards']),
@@ -659,7 +658,7 @@ MUTANTS = {
     'cd-nochips': ([('cards', "var id = (hh && td && !td.children.length", "var id = (false && hh && td && !td.children.length")], ['L-cmail-mailChips', 'L-cmail-mailRuled'], ['cmail']),
     'cd-chiprule': ([('cards', "';color:' + th.text + ';' + st(td) + '\">' + esc(ps[c])", "';color:' + th.text + ';' + '\">' + esc(ps[c])")], ['L-cmail-mailRuled'], ['cmail']),
     'cd-pillrule': ([('cards', "'border:1px solid ' + (ps ? 'transparent' : th.text) + ';' + (ps || 'color:' + th.text + ';')", "'border:1px solid ' + th.text + ';' + ('color:' + th.text + ';')")], ['L-cmail-mailPill'], ['cmail']),   # (cfb8: re-anchored)
-    'cd-budget': ([('cards', "                if (budget && bytes + c.length > budget) { cut = true; continue; }\n", "")], ['L-cmail-mailBudget'], ['cmail']),
+    'cd-budget': ([('cards', '                if (budget && bytes + add > budget) { cut = true; continue; }\n', '')], ['L-cmail-mailBudget'], ['cmail']),
     'cd-cols': ([('cards', "compact: { cols: 4,", "compact: { cols: 3,")], ['L-cmail-mailCompact', 'L-cmail-mailSized'], ['cmail']),   # (cmsize: the size table)
     # (cmsize) Large sent as Standard (the user's report) / the title's type fixed / the padding fixed / the send's call at
     # Standard whatever shows / the builder's cards option back / the view link's size dropped / the dialog's handler back
@@ -699,10 +698,10 @@ MUTANTS = {
     'cs-altcard': ([('cards', "        if (e.altKey || e.ctrlKey || e.metaKey) return;   // (cnest sweep)", "        // (cnest sweep)")], ['L-csweep-altKeys'], ['csweep']),
     'cs-altdet': ([('cards', "(e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey && !/^", "(e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^")], ['L-csweep-altKeys'], ['csweep']),
     'cs-f10': ([('cards', "            if (openMenu(e.target, null)) { e.preventDefault(); e.stopPropagation(); }", "            e.preventDefault(); e.stopPropagation(); openMenu(e.target, null);")], ['L-csweep-menuKeyOnButton'], ['csweep']),
-    'cs-cut': ([('cards', "            if (cut && !cells.length && sec.rows.length) continue;   // (cnest sweep)", "            // (cnest sweep)")], ['L-gsweep-cutNoHeads'], ['gsweep']),
+    'cs-cut': ([('cards', '            if (cut && !cells.length && sec.rows.length) continue;   // (cnest sweep)', '            // (cnest sweep)'), ('cards', '            if (sec.name !== null && !(cut && sec.rows.length)) {', '            if (sec.name !== null) {')], ['L-gsweep-cutNoHeads'], ['gsweep']),   # (2026-12-25, faultfix) since cardsweep 12 a cut group has no heading built either: both away
     'cs-cols': ([('cards', "var opts = s.querySelectorAll('.pnb-cseg-opt'), at = 0, bd = boardOn();", "var opts = s.querySelectorAll('.pnb-cseg-opt'), at = 0, bd = false;")], ['L-gbcols-boardColsGreyed'], ['gbcols']),   # (2026-11-12) the switch's paint
     'cs-pct': ([('cards', "pv = /%\\s*$/.test(st) ? num(st) : null;", "pv = null;")], ['L-cpct-pctBar'], ['cpct']),
-    'cs-pctlab': ([('cards', "(td.textContent.trim() || textOf(td));   // (cnest sweep)", "textOf(td);   // (cnest sweep)")], ['L-cpct-pctLabel'], ['cpct']),
+    'cs-pctlab': ([('cards', '(shownText(td).trim() || textOf(td));   /* jsonsweep2 B19 */   // (cnest sweep)', 'textOf(td);   /* jsonsweep2 B19 */   // (cnest sweep)')], ['L-cpct-pctLabel'], ['cpct']),
     'cs-find': ([('cards', "        if (findWanted && (!findWanted.isConnected || (P.find", "        if (false && (!findWanted.isConnected || (P.find")], ['L-cfindgo-findLetGo'], ['cfindgo']),
     'cs-sel': ([('cards', "if (!det.tbl) sel = rowIdx(to);", "sel = rowIdx(to);")], ['L-ctsel-pageTurnNoSel'], ['ctsel']),
     'cs-pvsetup': ([('cards', " : ((report && report.pivot) ? report.pivot : null); }", " : null; }")], ['S-cnPvSetup'], []),
@@ -712,7 +711,7 @@ MUTANTS = {
     'cn-tidy': ([('menu', "out.forEach(function (it) { if (it !== '-' || (tidy.length && tidy[tidy.length - 1] !== '-')) { tidy.push(it); } });", "out.forEach(function (it) { tidy.push(it); });")], ['L-cnest-clearLastCard', 'L-ctclear-tableClearLast'], ['cnest', 'ctclear']),
     # --- (csw2) the second card sweep: one mutant per fix
     'w2-sel': ([('cards', "        if (window.getSelection && !window.getSelection().isCollapsed && String(window.getSelection()).trim() !== '') return;   // (csw2) a drag", "        // (csw2) a drag")], ['L-cw2det-selNoWin'], ['cw2det']),
-    'w2-drag': ([('cards', " && !(detDown && detDown !== dlg && dlg.contains(detDown))) closeDetails(true);", ") closeDetails(true);")], ['L-cw2det-dragKeeps'], ['cw2det']),
+    'w2-drag': ([('cards', ' && !(detDown && detDown !== dlg && dlg.contains(detDown))) closeDetails(true);', ') closeDetails(true);'), ('main', "!t.matches('.modal-prompt-overlay, .help-lightbox')) return;", "!t.matches('.modal-prompt-overlay')) return;")], ['L-cw2det-dragKeeps'], ['cw2det']),   # (2026-12-25, faultfix) since bdclick (2026-11-26) main.js holds such a click back too: both guards away
     'w2-top': ([('cards', "if (bx) bx.scrollTop = 0; if (bd) bd.scrollTop = 0; }", "if (bx) bx.scrollTop = 0; }")], ['L-cw2det-bodyTop'], ['cw2det']),
     'w2-end': ([('cards', "        if (fb && ((pd && document.activeElement === pb)", "        if (false && ((pd && document.activeElement === pb)")], ['L-cw2det-endFocus'], ['cw2det']),
     'w2-escm': ([('cards', "&& !e.defaultPrevented && menuOpen()) { e.preventDefault(); e.stopPropagation(); menuEngine().close(); return; }", "&& false) { }")], ['L-cw2det-escMenuFirst'], ['cw2det']),
@@ -757,16 +756,16 @@ MUTANTS = {
     'cm-handler': ([('main', "#emailLinkAsView, #emailShowRecipients', updateEmailWarnings);", "#emailLinkAsView, #emailShowRecipients, #emailLinkAsCards', updateEmailWarnings);")], ['S-emailCards'], []),
     'cd-cfields': ([('cards', "                if (compact || !filled(fTd)) continue;\n", "                if (!filled(fTd)) continue;\n")], ['L-cmail-mailCompact'], ['cmail']),
     'cd-closed': ([('cards', "                var rows = open ? leafRows(w) : [];\n", "                var rows = leafRows(w);\n")], ['L-gmail-grpClosed'], ['gmail']),
-    'cd-nohead': ([('cards', "            if (sec.name !== null) {\n", "            if (false) {\n")], ['L-gmail-grpHeads', 'L-gmail-grpNames'], ['gmail']),
+    'cd-nohead': ([('cards', '            if (sec.name !== null) { heads++; out += hd;', '            if (false) { heads++; out += hd;')], ['L-gmail-grpHeads', 'L-gmail-grpNames'], ['gmail']),
     'cd-pivot': ([('cards', "    function emailable() { return !!(allowed() && !H.inPivot()); }", "    function emailable() { return !!allowed(); }")], ['L-pmail-noPivot'], ['pmail']),
     'cd-raw': ([('main', "return td ? cloneCell($(td))[0].innerHTML : '';", "return td ? td.innerHTML : '';")], ['L-cmail-mailCleaned'], ['cmail']),
     'cd-pdf': ([('main', "const pdfContent = await _pnbGeneratePdf({ cards: true });", "const pdfContent = await _pnbGeneratePdf();")], ['S-cdash'], []),   # (2026-11-15) PDFs go through _pnbGeneratePdf (the Unicode font)
     # (csched) no opening in cards; no sent record; no lists; the open / sent left in links; the table's Save keeps them;
     # clean() drops open; the theme ignored (two ways)
-    'cs-noopen': ([('cards', "        if (report && report.open) return 'cards';   // (csched) the report was saved showing cards\n", "")], ['L-copen-opensCards'], ['copen']),
-    'cs-nosent': ([('cards', "        return { open: 1, sent: sent };\n", "        return { open: 1 };\n")], ['L-csave-savedNow', 'L-csave-saveWrites'], ['csave']),
+    'cs-noopen': ([('cards', "        if (report && report.open && !report.tbl) return 'cards';", '')], ['L-copen-opensCards'], ['copen']),
+    'cs-nosent': ([('cards', '        var sv = { open: 1, sent: sent };\n', '        var sv = { open: 1 };\n')], ['L-csave-savedNow', 'L-csave-saveWrites'], ['csave']),
     'cs-nolists': ([('cards', "        if (Object.keys(lists).length) sent.lists = lists;\n", "")], ['L-csave-savedLists'], ['csave']),
-    'cs-strip': ([('cards', "        if (o && (o.open || o.sent)) { o = JSON.parse(JSON.stringify(o)); delete o.open; delete o.sent; }   // (csched) the server Save's alone\n", "")], ['L-csave-linkClean', 'L-csave-tableClears'], ['csave']),
+    'cs-strip': ([('cards', "        if (o && (o.open || o.sent || o.tbl)) { o = JSON.parse(JSON.stringify(o)); delete o.open; delete o.sent; delete o.tbl; }   // (csched) the server Save's alone\n", '')], ['L-csave-linkClean', 'L-csave-tableClears'], ['csave']),
     'cs-cleanopen': ([('cards', "        if (cfg.open === 1 || cfg.open === true) o.open = 1;   // (csched) saved while cards showed: it opens in cards\n", "")], ['L-copen-opensCards'], ['copen']),
     'cs-theme': ([('cards', "? v : MAIL_THEME[k][1]; }", "? MAIL_THEME[k][1] : MAIL_THEME[k][1]; }")], ['L-cmail-mailThemed'], ['cmail']),
     'cs-vars': ([('main', "emailVars: function () { var t = penumbraTheme(currentThemeId()); return (t && t.vars) || {}; }", "emailVars: function () { return {}; }")], ['L-cmail-mailThemed'], ['cmail']),
@@ -818,18 +817,18 @@ MUTANTS = {
     'x-wvpack': ([('cards', "        else if (v.pack) delete o.nopack;", "")], ['L-pfixB-pivotPackOn', 'L-pfixB-packKept'], ['pfixB']),
     'x-mainpack': ([('main', "                else if (v && v.pack) o.pack = 1;", "")], ['L-pfixB-pivotPackOn', 'L-pfixB-packKept'], ['pfixB']),
     'x-lclean': ([('cards', "        if (o.nopack) L.nopack = 1;   // (cfix) so does Pack the cards off (set over a pivot)\n", "")], ['L-pfix-pivotPackOff'], ['pfix']),
-    'x-all': ([('cards', "if (!bx[i].checked && !bx[i].parentNode.classList.contains('is-missing')) { bx[i].checked = true; n++; }", "if (false) { n++; }")], ['L-cfix-allNone'], ['cfix']),
+    'x-all': ([('cards', "if (!bx[i].checked && !bx[i].parentNode.classList.contains('is-missing') && !bx[i].hasAttribute('data-hid')) {", 'if (false) {')], ['L-cfix-allNone'], ['cfix']),
     'x-select': ([('cardscss', "    appearance: none; -webkit-appearance: none; -moz-appearance: none;\n    height: 28px;", "    height: 28px;")], ['L-cfix-listsStyled'], ['cfix']),
     'x-mainhook': ([('main', " { try { if (window.Penumbra && window.Penumbra.cards && window.Penumbra.cards.savedToReport) window.Penumbra.cards.savedToReport(stateObject", " { try { if (window.Penumbra && window.Penumbra.cards && window.Penumbra.cards.savedToReportX) window.Penumbra.cards.savedToReport(stateObject")], ['S-cfix'], []),   # (2026-11-17) re-anchored: 8fea5db (savesweep) lengthened the if before it
     # (cprint) no sheet on beforeprint; never removed; no page breaks; the rest of the page printed too; the theme's text on
     # paper; Ctrl+P in the window prints every card; the window's icon prints every card; no name for the PDF; Previous not a
     # ghost; the ghost filled by the themes; no group line; no Download line; the pivot's breakdown on paper
     'cp-nobuild': ([('cards', "        window.addEventListener('beforeprint', printBuild);\n", "")], ['L-cprint-sheetBuilt', 'L-cprint-ctrlPOne'], ['cprint']),
-    'cp-reenter': ([('cards', "        if (printEl() && document.body.classList.contains('pnb-cprint')) return printEl();\n", "")], ['L-cprint-pdfKept'], ['cprint']),
+    'cp-reenter': ([('cards', "        if (printEl() && document.body.classList.contains('pnb-cprint')) return printEl();\n", "        if (printEl() && document.body.classList.contains('pnb-cprint')) { printDone(); return null; }\n")], ['L-cprint-pdfKept'], ['cprint']),   # (2026-12-25, faultfix) a sheet built again on paper finds the cards by now: this takes it away, as the rebuild did
     'cp-noafter': ([('cards', "        window.addEventListener('afterprint', printDone);\n", "")], ['L-cprint-afterRemoves'], ['cprint']),
     'cp-nobreak': ([('cardscss', "    #pnbCardsPrint .pnb-cp-page { page: pnbcards; break-after: page; }\n", "    #pnbCardsPrint .pnb-cp-page { }\n")], ['L-cprint-pageBreaks', 'L-cprint-pdfPages', 'L-cprint-pdfPortrait'], ['cprint']),
     'cp-noalone': ([('cardscss', "    body.pnb-cprint > :not(#pnbCardsPrint) { display: none !important; }\n", "")], ['L-cprint-paperAlone', 'L-cprint-pdfPages'], ['cprint']),
-    'cp-nopaper': ([('cardscss', "        --bg-surface: #fff; --bg-surface-alt: #f3f4f6; --text-main: #111; --text-muted: #555; --border-color: #c9cdd3;\n", "")], ['L-cprint-paperColors'], ['cprint']),
+    'cp-nopaper': ([('cardscss', '        --bg-surface: #fff; --bg-surface-alt: #f3f4f6; --text-main: #111; --text-muted: #555; --border-color: #c9cdd3;\n', ''), ('maincss', '        --text-main: #111 !important; --text-muted: #555 !important;\n', '')], ['L-cprint-paperColors'], ['cprint']),   # (2026-12-25, faultfix) since printfix (2026-12-05) main.css darkens the text on paper too: both away
     'cp-noone': ([('cards', "only = printWant !== null ? printWant : (det.open ? det.at : -1), i;", "only = printWant !== null ? printWant : -1, i;")], ['L-cprint-ctrlPOne'], ['cprint']),
     'cp-btnall': ([('cards', "{ e.preventDefault(); printCards(det.at); return; }", "{ e.preventDefault(); printCards(); return; }")], ['L-cprint-btnPrintsOne', 'L-cprint-btnTitle'], ['cprint']),
     'cp-notitle': ([('cards', "            if (nm) { printTitle = document.title; document.title = (rep ? rep + ' - ' : '') + nm; }", "            if (nm) { }")], ['L-cprint-btnTitle'], ['cprint']),
@@ -899,7 +898,7 @@ MUTANTS = {
     'd-chip': ([('cards', "            if (brd) g.style.display = 'none';\n", "")], ['L-gboard-chipGone'], ['gboard']),
     'd-grpsize': ([('cards', "        paintGrpSize();   // (bdlay3) the grouping chip's Card size line, on a board (after m-pager's two lines)\n", "")], ['L-gboard-grpSize'], ['gboard']),
     'd-grpchg': ([('cards', "e.target.id === 'sbGrpCardSize') setSize", "e.target.id === 'sbGrpCardSizeX') setSize")], ['L-gboard-grpSize'], ['gboard']),
-    'd-band': ([('cards', "        if (t.kind === 'band') return out;", "        if (false) return out;")], ['L-gboard-bandMenuOnce'], ['gboard']),
+    'd-band': ([('cards', "        if (t.kind === 'band') return out;", '        if (false) return out;'), ('cards', "            var gadd = gv.filter(function (it) { return it && it !== '-' && !have[it.act]; });", "            var gadd = gv.filter(function (it) { return it && it !== '-'; });")], ['L-gboard-bandMenuOnce'], ['gboard']),   # (2026-12-25, faultfix) since menugaps (2026-11-24) an entry the menu has already is left out too: both away
     'd-sort': ([('cards', "on() && !boardOn() && !!(H.inPivot()", "on() && !!(H.inPivot()")], ['L-gboard-sortOff'], ['gboard']),
     'd-sortopen': ([('cards', "        if (boardOn()) return false;   // (bdlay3) a board has no Cards chip: its lanes sort from the grouping chip\n", "")], ['L-gboard-sortOff'], ['gboard']),
     'd-count': ([('cards', "</button><span class=\"pnb-cards-moretxt\">' + drawnTxt + '</span></div>';", "</button></div>';")], ['L-gboardbig-laneCount'], ['gboardbig']),
@@ -917,7 +916,7 @@ MUTANTS = {
     'b-arrows': ([('cards', "            else if (!boardOn()) {   // (round S) through every option the switch has; (bdlay) a board: Cards alone (Table greyed)", "            else {")], ['L-gboard-tableGreyed'], ['gboard']),
     'b-cardmenu': ([('cards', "return it && it !== '-' && !have[it.act]; });", "return it && it !== '-'; });")], ['L-gboard-cardMenu'], ['gboard']),   # (menugaps: the board's list doubled)
     'b-tablemenu': ([('cards', "        } }]);   // (cfb8, the user: not worth a menu slot)", "        } }, { act: 'showBoard', label: 'Show as a board', run: function () { showBoard(); } }]);   // (cfb8, the user: not worth a menu slot)")], ['L-gboard-tableMenuNoBoard'], ['gboard']),   # (cfb8: the item back; re-anchored, crow)
-    'b-menu': ([('menu', "            view.push({ act: 'gBoard', label: 'Switch to Board view',", "            if (false) view.push({ act: 'gBoard', label: 'Switch to Board view',")], ['L-gboard-backToBoard'], ['gboard']),
+    'b-menu': ([('menu', "            out.push({ act: 'gBoard', label: 'Switch to Board view',", "            if (false) out.push({ act: 'gBoard', label: 'Switch to Board view',")], ['L-gboard-backToBoard'], ['gboard']),
     'b-gmnorm': ([('main', "            layout = _groupLayoutNorm(layout);\n            if (_gmCmp && layout === 'board') return false;\n            // (bdlay) a board only where the card view can draw it\n", "            layout = (layout === 'list') ? 'list' : 'stacked';\n            if (_gmCmp && layout === 'board') return false;\n            // (bdlay) a board only where the card view can draw it\n")], ['L-gboard-backToBoard', 'L-gfix2-lanesFit'], ['gboard', 'gfix2']),
     'b-gmguard': ([('main', "            if (layout === 'board' && !(window.Penumbra.cards && typeof window.Penumbra.cards.canBoard === 'function' && window.Penumbra.cards.canBoard())) return false;", "            if (layout === 'board') return false;")], ['L-gboard-backToBoard'], ['gboard']),
     'b-radio': ([('main', "        $('#groupLayoutRow .grp-lb-board').toggle(v === 'board' || !!(C && typeof C.canBoard === 'function' && C.canBoard()));", "        $('#groupLayoutRow .grp-lb-board').toggle(v === 'board');")], ['L-cboard-dialogOpens'], ['cboard']),
@@ -929,8 +928,8 @@ MUTANTS = {
     # (round R) four fields again (the module, main.js's own cut); Show field labels: clean() dropping it, the draw ignoring
     # it, the value's title gone, the hidden label shown, the window not writing it / not showing it, main.js not keeping
     # it, Extra large's value columns misplaced
-    'r-max': ([('cards', "    var MAX_FIELDS = 16; ", "    var MAX_FIELDS = 4; ")], ['L-cfields-reportTen', 'L-cfields-tenDrawn'], ['cfields']),
-    'r-mainslice': ([('main', "o.fields = v.fields.slice(0, 16);", "o.fields = v.fields.slice(0, 4);")], ['L-cfields-windowCount'], ['cfields']),
+    'r-max': ([('cards', '    var MAX_FIELDS = 200; ', '    var MAX_FIELDS = 4; ')], ['L-cfields-reportTen', 'L-cfields-tenDrawn'], ['cfields']),
+    'r-mainslice': ([('main', 'o.fields = v.fields.slice(0, 200);', 'o.fields = v.fields.slice(0, 4);')], ['L-cfields-windowCount'], ['cfields']),
     'r-clean': ([('cards', "        if (cfg.nolabels === 1 || cfg.nolabels === true) o.nolabels = 1;   // (round R) Show field labels off\n", "")], ['L-cfields-labelsOff', 'L-cfields-labelsDefault'], ['cfields']),
     'r-draw': ([('cards', "'<dl class=\"pnb-card-fields' + (r.nolabels ? ' is-nolabels' : '') + '\">'", "'<dl class=\"pnb-card-fields' + '\">'")], ['L-cfields-labelsOff'], ['cfields']),
     'r-title': ([('cards', "r.nolabels ? r.fields[i].friendly : ''); }   // (cchips) a list: its chips", "''); }   // (cchips) a list: its chips")], ['L-cfields-labelsOff'], ['cfields']),   # (re-aimed, bdlay2: cchips moved the title into ddHtml)
@@ -957,7 +956,7 @@ MUTANTS = {
     # described; the bar: linear again, ties at their first place, no floor, the values unsorted
     'cb-nocl': ([('main', "            var clNow = _pnbCardSetupNow();   // (clbar) the sender's own card setup rides with the view\n            if (clNow) v.cl = clNow;\n", "")], ['L-cvlC-carriesSetup', 'L-cvlD-bootsSetup'], ['cvlC', 'cvlD']),
     'cb-noapply': ([('main', "        if (v.cl) { _pnbViewSessEntry = _pnbViewSessEntry || {}; _pnbViewSessEntry.cards = JSON.parse(JSON.stringify(v.cl)); }   // (clbar) the link's card setup is this visit's own (cardsHost.layoutGet)\n", "")], ['L-cvlD-bootsSetup', 'L-cvlD-layoutIsLinks'], ['cvlC', 'cvlD']),
-    'cb-noclean': ([('main', "        if (Array.isArray(c.fields)) { var f = c.fields.map(nm).filter(Boolean).slice(0, 16); if (f.length) o.fields = f; }", "        if (Array.isArray(c.fields)) { var f = c.fields.map(nm).filter(Boolean).slice(0, 50); if (f.length) o.fields = f; }")], ['L-cvlC-cleaned'], ['cvlC']),
+    'cb-noclean': ([('main', '        if (Array.isArray(c.sub)) { var s = c.sub.map(nm).filter(Boolean).slice(0, 2); if (s.length) o.sub = s; }', '        if (Array.isArray(c.sub)) { var s = c.sub.map(nm).filter(Boolean); if (s.length) o.sub = s; }')], ['L-cvlC-cleaned'], ['cvlC']),   # (2026-12-25, faultfix) the fields have no cap of sixteen any more (cardsweep3): the list let through too long is the subtitles'
     'cb-nolist': ([('main', "        if (v.cl) inc.push('card setup');\n", "")], ['L-cvlC-included'], ['cvlC']),
     'cb-nodesc': ([('main', "        if (v.cl) out.push('your card setup');\n", "")], ['L-cvlC-described'], ['cvlC']),
     'cb-linear': ([('cards', "        var pr = rankPct(Math.abs(v), max.vals); if (Math.abs(v) > 0 && pr < 2) pr = 2;   // (clbar) a value shows; a zero draws nothing\n", "        var pr = Math.abs(v) / max.max * 100;\n")], ['L-cbarrank-ranked', 'L-cbarrank-spread', 'L-cbarrank-medianHalf', 'L-cfull-barFallback'], ['cbarrank', 'cfull']),
@@ -1080,7 +1079,7 @@ MUTANTS = {
     'u-api': ([('cards', "        canShow: function () { return allowed(); }, showAs: function (sz) {", "        canShow: function () { return allowed(); }, showAsX: function (sz) {")], ['L-pfsort-apiShowAs'], ['pfsort']),
     'u-totaltile': ([('cards', "        if (!A || !el || !T || !T.tHead || !el.closest || !el.closest('#pivotResultTable > tbody')) return [];", "        if (!A || !el || !T || !T.tHead || !el.closest) return [];")], ['L-pfsort-bigAndTotal'], ['pfsort']),
     # (cempty) every field drawn, blank or not
-    'm-empty': ([('cards', "    function filled(td) { return !!td && (td.textContent.trim() !== ''", "    function filled(td) { return !!td || (td.textContent.trim() !== ''")], ['L-cempty-blankOff'], ['cempty']),
+    'm-empty': ([('cards', "    function filled(td) { return !!td && (shownText(td).trim() !== ''", "    function filled(td) { return !!td || (shownText(td).trim() !== ''")], ['L-cempty-blankOff'], ['cempty']),
     # (pvfind) the mirror off on pivot tiles; a pivot cell keyed by column name (none); a buried cell named by its key;
     # the search's marks on tiles through the rows' path
     'm-pvon': ([('cards', "    function findOn() { return on() && !!hostApi(); }", "    function findOn() { return on() && !!hostApi() && !H.inPivot(); }")], ['L-pfind-labelMarked', 'L-pfind-valueMarked', 'L-pfind-filterOnTiles'], ['pfind']),
@@ -1089,7 +1088,7 @@ MUTANTS = {
     'm-pvmarks': ([('find', "        if (view === 'pivot') { paintTileMarks(M, rows, terms, reg); return; }\n", "")], ['L-pfind-filterOnTiles'], ['pfind']),
     # (clayout) the viewer's layout never drawn; never kept; Use the report's keeping it; the section never shown; main.js
     # never reading it back
-    'm-layover': ([('cards', "        var cfg = withViewer(report || {}), by = hd.byName,", "        var cfg = report || {}, by = hd.byName,")], ['L-clayout-titlePicked', 'L-clayoutB-seededDrawn'], ['clayout', 'clayoutB']),
+    'm-layover': ([('cards', '        var cfg = cfgIn || withViewer(report || {}), by = hd.byName,', '        var cfg = cfgIn || report || {}, by = hd.byName,')], ['L-clayout-titlePicked', 'L-clayoutB-seededDrawn'], ['clayout', 'clayoutB']),
     'm-laysave': ([('cards', "        try { H.layoutSet(cfgRead()); } catch (e) { }\n", "")], ['L-clayout-keptAsPref', 'L-cauth-keptAsPref'], ['clayout', 'cauth']),   # (re-anchored, round N: the window's pick)
     'm-layreset': ([('cards', "        try { H.layoutSet((keepPv && keepPv.pivot) ? { pivot: keepPv.pivot } : null); } catch (e) { }\n        try { if (H.sizeSet) H.sizeSet(null); } catch (e) { }\n        size = null; sizePicked = false;\n        cfgPaint(); paintSize(); cfgRedraw();",
                      "        try { if (H.sizeSet) H.sizeSet(null); } catch (e) { }\n        size = null; sizePicked = false;\n        cfgPaint(); paintSize(); cfgRedraw();")], ['L-clayout-resetBack'], ['clayout']),   # (re-anchored, cfix)
@@ -1109,9 +1108,9 @@ MUTANTS = {
     'm-cfgmainslots': ([('main', "                ['title', 'big', 'pill', 'bar'].forEach(function (k) { if (v && typeof v[k] === 'string' && v[k]) o[k] = v[k]; });\n", "                if (v && typeof v.title === 'string' && v.title) o.title = v.title;\n")], ['L-cauth-keptAsPref', 'L-cauth-drawnPicks'], ['cauth']),
     'm-cfgdefault': ([('cards', "        if (sizeOk(z)) o.size = z; else delete o.size;\n", "        delete o.size;\n")], ['L-cauth-makeDefault', 'L-csize-formSize'], ['cauth', 'csize']),   # (re-anchored, cfix: the size shown is saved)
     'm-cfgclearmine': ([('cards', "        if (canEdit() && hostApi()) {\n            try { H.layoutSet(null); } catch (e) { }\n", "        if (canEdit() && hostApi()) {\n")], ['L-cauth-defaultClearsMine', 'L-cauthB-reedit', 'L-cfix-savedDropsMine'], ['cauth', 'cauthB', 'cfix']),   # (re-anchored, cfix: savedToReport)
-    'm-cfgremove': ([('cards', "        report = null;\n        defaultPending = true;", "        defaultPending = true;")], ['L-cauth-removeDefault'], ['cauth']),
-    'm-cfgsize': ([('cards', "        size = null; sizePicked = false;   // the default's size went with it: standard\n", "")], ['L-cauth-removeDefault'], ['cauth']),   # (re-anchored, cfix)
-    'm-cfgpending': ([('cards', "        if (!(formWins && defaultPending)) { report = clean(cfg); defaultPending = false; }", "        { report = clean(cfg); defaultPending = false; }")], ['L-cauthB-pendingKept'], ['cauthB']),
+    'm-cfgremove': ([('cards', '        var o = clean(effective()) || {};\n', '        var o = clean(effective()) || {}; if (report && !Object.keys(o).length) return report;\n')], ['L-cauth-removeDefault'], ['cauth']),   # (2026-12-25, faultfix) no Clear the default any more (cardsweep3): every slot at Automatic saves none, and this saves the old one again
+    'm-cfgsize': ([('cards', '        if (sizeOk(z)) o.size = z; else delete o.size;\n', "        if (sizeOk(z)) o.size = z; else if (base !== 'standard') o.size = base;\n")], ['L-cauth-removeDefault'], ['cauth']),   # (re-anchored, cfix)   # (2026-12-25, faultfix) the old default's size kept in the setup saved over it
+    'm-cfgpending': ([('cards', '        if (!(formWins && defaultPending)) { report = clean(cfg); defaultPending = false; }', '        report = clean(cfg); defaultPending = false; if (formWins && canEdit() && hostApi()) { try { H.layoutSet(null); } catch (e) { } }')], ['L-cauthB-pendingKept'], ['cauthB']),   # (2026-12-25, faultfix) no Clear the default any more (cardsweep3): what a re-run must keep is the editor's own copy of the setup, and this drops it
     'm-cfgeditor': ([('cards', "    function canEdit() { try { return !!penumbra_vars.canEditReport; } catch (e) { return false; } }", "    function canEdit() { return true; }")], ['L-cviewer-viewerWindow'], ['cviewer']),
     # (round N) the switch's rule: shown everywhere; never for a report's setup; never for a viewer's pick there
     'm-swall': ([('cards', "    function switchWanted() { return allowed() && (!!report || asked() || on() || !!(H.prefGet && H.prefGet())); }", "    function switchWanted() { return allowed(); }")], ['L-coff-switchHidden', 'L-coff-offeredHidden', 'L-cauth-switchHidden'], ['coff', 'cauth']),
@@ -1126,12 +1125,12 @@ MUTANTS = {
     # (cardfind) no mirror at all; Find's matches / the search's marks painted on the table, not the cards; the current
     # match revealed in the table; a card not drawn yet never revealed; a group's name not marked; the line's click, the
     # repaint on closing the details, the details' parts, the line's place, the outline's CSS gone
-    'm-nomirror': ([('find', "    function cardsMirror() {\n        if (dlg) { return null; }", "    function cardsMirror() {\n        if (true) { return null; }")],
+    'm-nomirror': ([('find', '    function cardsMirror() {\n        if (dlg || cardScope()) { return null; }', '    function cardsMirror() {\n        if (true) { return null; }')],
                    ['L-cfind-filterOnCards', 'L-cfind-findOnCards', 'L-cfind-findBuriedNamed', 'L-gfind-cellMarked', 'L-gfind-filterMarked'], ['cfind', 'gfind']),   # (re-aimed, cband: a band's name is main.js's own head, marked without the mirror)
-    'm-paintcards': ([('find', "        if (M) { paintCards(M); return; }   // (cardfind)\n", "")], ['L-cfind-findOnCards', 'L-cfind-findCurOutlined', 'L-cfind-findBuriedNamed'], ['cfind']),
+    'm-paintcards': ([('find', '        if (M) { paintCards(M); mapUi(); return; }   // (cardfind)\n', '')], ['L-cfind-findOnCards', 'L-cfind-findCurOutlined', 'L-cfind-findBuriedNamed'], ['cfind']),
     'm-cardmarks': ([('find', "        if (M) { paintCardMarks(M, terms, reg, view); return; }   // (cardfind)\n", "")], ['L-cfind-filterOnCards', 'L-cfind-filterBuriedNamed'], ['cfind']),
-    'm-reveal': ([('find', "        if (Mf && td) { Mf.reveal(hit.tr); } else if", "        if (false) { Mf.reveal(hit.tr); } else if")], ['L-cfind-findScrolled'], ['cfind']),
-    'm-wanted': ([('cards', "        if (!card) { findWanted = tr; return false; }", "        if (!card) { return false; }")], ['L-cfind-findPageTurn', 'L-gfind-foldedRevealed'], ['cfind', 'gfind']),
+    'm-reveal': ([('find', '        if (Mf && td) { Mf.reveal(hit.tr, null, hit.name); } else if', '        if (false) { Mf.reveal(hit.tr, null, hit.name); } else if')], ['L-cfind-findScrolled'], ['cfind']),
+    'm-wanted': ([('cards', '        if (!card) { var fresh = findWanted !== tr,', '        if (!card) return false;\n        if (!card) { var fresh = findWanted !== tr,')], ['L-cfind-findPageTurn', 'L-gfind-foldedRevealed'], ['cfind', 'gfind']),
     'm-band': ([('find', "                if (bl && reg && (rm > 0 || k === cur)) {", "                if (false) {")], ['L-gfind-bandMarked'], ['gfind']),
     'm-foundclick': ([('cards', "        if (fd) { e.preventDefault(); var fc = fd.closest('.pnb-card'); focusAt = cardIndex(fc); roving(); selectOnly(fc); openDetails(fc); return; }\n", "")], ['L-cfind-foundOpensDetails'], ['cfind']),
     'm-detclose': ([('cards', "        if (P.find && typeof P.find.paged === 'function') { try { P.find.paged(); } catch (e) { } }   // (cardfind) its matches named on the card again\n", "")], ['L-cfind-lineBackAfterClose'], ['cfind']),
@@ -1144,8 +1143,8 @@ MUTANTS = {
     # (round J) the card containers out of main.js's filter-link handler; the window left open after one; the Light Sepia
     # link colour / the links' underline / the Light Sepia hover colour gone; Edit on your newest note only
     'm-flinkmain': ([('main', ", #pnbCardsHost a[data-search], #pnbCardDetails a[data-search]', function (e) {", "', function (e) {")], ['L-cflink-cardLink', 'L-cflink-detailsLink'], ['cflink']),
-    'm-flinkclose': ([('cards', "        if (e.target.closest('[data-col] a[data-search]')) { closeDetails(false); return; }\n", "")], ['L-cflink-detailsLink'], ['cflink']),
-    'm-linktheme': ([('cardscss', ".theme-light-sepia #pnbCardsHost [data-col] a, .theme-light-sepia #pnbCardDetails [data-col] a { color: var(--brand-text, #8c6e54); }\n", "")], ['L-cflink-linkThemed'], ['cflink']),
+    'm-flinkclose': ([('cards', "        if (e.target.closest('[data-col] a[data-search]')) { detFilterClose(); return; }", '')], ['L-cflink-detailsLink'], ['cflink']),
+    'm-linktheme': ([('maincss', 'body.theme-light-sepia :is(#pnbCardsHost, #pnbCardDetails) [data-col] a:not(.btn),\n', '')], ['L-cflink-linkThemed'], ['cflink']),   # (2026-12-25, faultfix) main.css decides since themefix (2026-11-29); the line in penumbra_cards.css stands behind it
     'm-linkdeco': ([('cardscss', "#pnbCardsHost [data-col] a, #pnbCardDetails [data-col] a { text-decoration: none; }\n", "")], ['L-cflink-linkThemed'], ['cflink']),
     # (2026-11-29) re-anchored: hovervar 362429c moved Light Sepia's card hover into its main.css variable block (--row-hover)
     'm-hovertheme': ([('maincss', "    --row-hover: #dcd5c9;\n", "")], ['L-cflink-hoverThemed'], ['cflink']),
@@ -1154,7 +1153,7 @@ MUTANTS = {
     # opening a cut card / Consistent Row Height read; the table's flyout / its row item / offered; the pager; "this card";
     # the menu-target mark
     'm-noteline': ([('main', "            if (inline) return inlineItemHtml(n, isReply, author, body, canEdit, canDel, priv ? lock : '', flip, aud);   // (cardnotes 2) a card's\n", "")], ['L-cnote-oneLine'], ['cnote']),   # (2026-11-17) re-anchored: 6a52fad (privnote) added lock, flip, aud
-    'm-noteshape': ([('main', "$panel.find('.journal-rownote-list').html(renderRowNoteList(rowKey, kind, $panel.hasClass('journal-rownote-inline')));\n                        $panel.find('.journal-rownote-railmeta').html(rowNoteRailMetaHtml(rowKey, kind));\n                        if (window.Penumbra.hydrateMentionPills) window.Penumbra.hydrateMentionPills($panel, jReportId());\n                        scheduleApply();\n                        if (isPivot)", "$panel.find('.journal-rownote-list').html(renderRowNoteList(rowKey, kind));\n                        $panel.find('.journal-rownote-railmeta').html(rowNoteRailMetaHtml(rowKey, kind));\n                        if (window.Penumbra.hydrateMentionPills) window.Penumbra.hydrateMentionPills($panel, jReportId());\n                        scheduleApply();\n                        if (isPivot)")], ['L-cnote-postKeepsShape'], ['cnote']),
+    'm-noteshape': ([('main', "                $e.find('.journal-rownote-list').html(renderRowNoteList(rowKey, kind, $e.hasClass('journal-rownote-inline')));\n", "                $e.find('.journal-rownote-list').html(renderRowNoteList(rowKey, kind));\n")], ['L-cnote-postKeepsShape'], ['cnote']),
     'm-notedbl': ([('main', "            $(eb).trigger('click');\n", "")], ['L-cnote-dblEdit'], ['cnote']),
     'm-noteicons': ([('cardscss', "#pnbCardsHost .journal-rownote-inline .journal-rownote-act button,\n#pnbCardDetails .journal-rownote-inline .journal-rownote-act button {\n    display: inline-flex;", "#pnbCardsHost .journal-rownote-inline .journal-rownote-act button-x,\n#pnbCardDetails .journal-rownote-inline .journal-rownote-act button-x {\n    display: inline-flex;")], ['L-cnote-quietIcons'], ['cnote']),
     'm-capnone': ([('cards', "    function paintCap() { var el = hostEl(), cap = capPx(); if (el) el.style.setProperty('--pnb-card-cap', cap ? cap + 'px' : 'none'); return cap; }", "    function paintCap() { var el = hostEl(), cap = capPx(); if (el) el.style.setProperty('--pnb-card-cap', 'none'); return cap; }")], ['L-cnote-capConsistent'], ['cnote']),
@@ -1208,7 +1207,7 @@ MUTANTS = {
     # a card drawn from every page's rows (a search-hidden row also carries display:none, so the page test alone is the one that matters)
     'm-unpaged': ([('cards', "            if (!all && tr.style.display === 'none') continue;\n", "")], ['L-cauto-count', 'L-cpage-pageSize'], ['cauto', 'cpage']),
     # the title read as text and written as HTML (an escaped value becomes a live tag)
-    'm-unescaped': ([('cards', "((td && td.textContent.trim()) ? td.innerHTML : '<span class=\"pnb-card-blank\">(blank)</span>')", "((td && td.textContent.trim()) ? td.textContent : '<span class=\"pnb-card-blank\">(blank)</span>')")],
+    'm-unescaped': ([('cards', '((td && shownText(td).trim()) ? td.innerHTML : \'<span class="pnb-card-blank">(blank)</span>\')', '((td && shownText(td).trim()) ? td.textContent : \'<span class="pnb-card-blank">(blank)</span>\')')],
                     ['L-cesc-noScript', 'L-cesc-tagAsText'], ['cesc']),
     # (the switch shown on every report: m-switchoff became m-swall, round N)
     # the pill ignores the cell's highlight rule (the one helper both the draw and the restyle read)
@@ -1221,7 +1220,7 @@ MUTANTS = {
     # (pvtiles) the pivot shut out again; the big number from the first measure, not the row total; the pivot's changes not followed
     'm-pivotoff': ([('cards', "    function allowed() { return !!(hostApi() && H.loaded() && !H.inComparison()); }", "    function allowed() { return !!(hostApi() && H.loaded() && !H.inPivot() && !H.inComparison()); }")],
                    ['L-pcoff-switchShownInPivot', 'L-pcoff-tilesCount'], ['pcoff']),
-    'm-pvbigfirst': ([('cards', "            if (td.classList.contains('pivot-grand-total') && !td.hasAttribute('data-row-field') &&", "            if (false &&")], ['L-pcoff-tileBig', 'L-pcoff-totalTile'], ['pcoff']),
+    'm-pvbigfirst': ([('cards', "            if (td.classList.contains('pivot-grand-total') && !td.hasAttribute('data-row-field') &&", '            if (false &&'), ('cards', '            if (bt.length) { big = bt[0];', '            if (false) { big = bt[0];')], ['L-pcoff-tileBig', 'L-pcoff-totalTile'], ['pcoff']),   # (2026-12-25, faultfix) since cardsweep 5 (PVC-3) a second look finds the row total too: both away
     'm-pvtextoff': ([('cards', "        if (pvv && hostApi() && H.inPivot() && onText(pvv, clickPt(e))) {", "        if (pvv && hostApi() && H.inPivot()) {")], ['L-pcoff-drillWhiteCard'], ['pcoff']),   # (pvtext) the whole value drills again
     'm-pvnofollow': ([('cards', "                clearTimeout(pvTimer); pvTimer = setTimeout(function () { if (H.inPivot()) { sync(); if (on()) redrawNow(); } }, 60);", "                clearTimeout(pvTimer); pvTimer = setTimeout(function () { }, 60);")], ['L-pcoff-foldFollowed'], ['pcoff']),   # (a sync() left in would still schedule the draw)
     # the viewer's pick never kept
@@ -1231,7 +1230,7 @@ MUTANTS = {
     # a group heading without its count
     # (cband) m-grouphead retired: groupHtml (the copied bands) is gone - a band's count is main.js's own
     # the four-field limit gone
-    'm-fourfields': ([('cards', "            bx[i].disabled = full;", "            bx[i].disabled = false;")], ['L-cauth-fieldLimit', 'L-cfields-windowCount'], ['cauth', 'cfields']),   # (round R: twelve)   # (re-anchored, round N: the window's chips)
+    'm-fourfields': ([('cards', '            var full = !bx[i].checked && n >= MAX_FIELDS;', '            var full = !bx[i].checked && n >= 16;')], ['L-cauth-fieldLimit', 'L-cfields-windowCount'], ['cauth', 'cfields']),   # (round R: twelve)   # (re-anchored, round N: the window's chips)   # (2026-12-25, faultfix) no cap of sixteen fields any more (cardsweep3, 2026-11-23), which the two checks ask for: this brings it back
     # the authored option never written to the state
     'm-nostate': ([('main', "            if (_cardsVo) viewOptions.cards = _cardsVo;\n", "")], ['L-cauth-makeDefault', 'L-cauthB-roundTrip'], ['cauth', 'cauthB']),
     # (no mutant for the post-query path's applyCardsOption: the boot state loader runs for viewers too, so on a
@@ -1260,7 +1259,7 @@ MUTANTS = {
     # (cmenu) the right-click never forwarded to the cell (the card's own items alone) / the card's items gone / a card's empty area with the
     # whole column menu / the keys gone / the focus never named / a band not forwarded / the engine's hook gone / Shift+right-click taken
     'm-menuoff': ([('cards', "            (subCell(target, t) || t.el).dispatchEvent(ev);   // (csw2) a nested table's value: its own sub-cell\n", "")], ['L-cmenu-valueMenu', 'L-cmenu-filterRuns'], ['cmenu']),
-    'm-menuextras': ([('cards', "        out = out.concat(menuExtras(t, out.length > 0));\n", "")], ['L-cmenu-extras'], ['cmenu']),
+    'm-menuextras': ([('cards', '        out = out.concat(menuExtras(t, out.length > 0, out));\n', '')], ['L-cmenu-extras'], ['cmenu']),
     'm-menurow': ([('cards', "        if (t.kind === 'card' && !t.pivot) out = rowItems(out, t);\n", "")], ['L-cmenu-cardRowOnly'], ['cmenu']),
     'm-menukbd': ([('cards', "        if ((tog || inDet || (e.target && e.target.classList && e.target.classList.contains('pnb-card'))) && ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) {", "        if (false) {")], ['L-cmenu-keyboardOpens'], ['cmenu']),   # (cband: a band's head has its own, k-headmenu)   # (re-anchored, cdet)
     'm-menufocus': ([('cards', "        if (cur) { cur.focusEl = t.focus; if (t.kbd) cur.kbd = true; }\n", "")], ['L-cmenu-escRefocus'], ['cmenu']),
@@ -1277,9 +1276,9 @@ MUTANTS = {
     'm-detnoopen': ([('cards', "        openDetails(card);   // (cdet) a click opens the card's details\n", "")], ['L-cdet-clickOpens'], ['cdet']),
     'm-detmenu': ([('cards', "        var box = t.closest('#pnbCardDetails');\n        if (box) {", "        var box = null;\n        if (box) {")], ['L-cdet-menuInside'], ['cdet']),
     'm-detdrill': ([('cards', "        closeDetails(false);\n        cell.click();\n        return true;", "        closeDetails(false);\n        return true;")], ['L-pdet-breakdownButton'], ['pdet']),
-    'm-detsheet': ([('cardscss', "    #pnbCardDetails .pnb-cdet-box { width: 100vw; max-width: 100vw; height: 100%; max-height: 100%; border-radius: 0; border: 0; margin: 0; }\n", "")], ['L-cdetph-sheet'], ['cdetph']),
+    'm-detsheet': ([('cardscss', '    #pnbCardDetails .pnb-cdet-box { width: 100% !important; max-width: 100% !important; height: 100%; max-height: 100%; border-radius: 0; border: 0; margin: 0; }', '')], ['L-cdetph-sheet'], ['cdetph']),
     # (cardword) the grid-only items kept in a card's menu / the wording left as the table's / the card wording applied to the table too
-    'm-wordhide': ([('menu', "    var CARD_HIDE = { width: 1, rowHeight: 1, freeze: 1, unfreeze: 1, pvFreeze: 1, pvHighlight: 1, bdWidth: 1 };", "    var CARD_HIDE = {};")], ['L-cmword-gridOnlyHidden'], ['cmword']),
+    'm-wordhide': ([('menu', '    var CARD_HIDE = { width: 1, rowHeight: 1, freeze: 1, unfreeze: 1, pvFreeze: 1, pvHighlight: 1, bdWidth: 1, pvWidth: 1, selRow: 1, selColumn: 1, copyColumn: 1, selCopyCols: 1 };', '    var CARD_HIDE = {};')], ['L-cmword-gridOnlyHidden'], ['cmword']),
     'm-wordlabel': ([('menu', "        return String(s).replace(/\\bColumns\\b/g, 'Fields')", "        return String(s); String(s).replace(/\\bColumns\\b/g, 'Fields')")], ['L-cmword-noColumnWord', 'L-cmword-subNoColumn'], ['cmword']),
     'm-wordtable': ([('menu', "        if (fromCard) { items = cardContext(items); }   // (cardword)", "        items = cardContext(items);   // (cardword)")], ['L-cmword-tableUnchanged'], ['cmword']),
     # (cardword) the toast kept the table's words on a card
@@ -1640,7 +1639,7 @@ MUTANTS.update({
     'mf3-print': ([('cards', "        var pb = t.inDetails && det.open ? document.querySelector('#pnbCardDetails .pnb-cdet-print') : null;", "        var pb = null;")], ['L-cfld3-detPrint', 'L-cfld3-detHideTable'], ['cfld3']),
 })
 MUTANTS.update({
-    'mf2-pill': ([('cards', "        if (ctl && !ctl.classList.contains('pnb-card-more')) return null;", "        if (ctl) return null;")], ['L-cmore2-pillMenu'], ['cmore2']),
+    'mf2-pill': ([('cards', "        if (ctl && !jctl && !ctl.classList.contains('pnb-card-more')) return null;", '        if (ctl && !jctl) return null;')], ['L-cmore2-pillMenu'], ['cmore2']),
     'mf2-allopen': ([('cards', "            if (open && c.classList.contains('is-clipped')) { c.classList.add('is-open'); openCards[k] = 1; }", "            if (false) { c.classList.add('is-open'); openCards[k] = 1; }")], ['L-cmore2-allOpens', 'L-cmore2-trimOffered'], ['cmore2']),
     'mf2-alloffer': ([('cards', "            if (anyCards('is-clipped')) out.push({ act: 'cardsAllOpen',", "            if (false) out.push({ act: 'cardsAllOpen',")], ['L-cmore2-allOffered', 'L-cmore2-allOpens'], ['cmore2']),
     'mf2-sortword': ([('cards', "label: 'Sort by ' + e.label + ': ascending',", "label: 'Sort ascending',")], ['L-pfsort-valueMenuSorts', 'L-pfsort-titleMenuSorts'], ['pfsort']),
@@ -1649,7 +1648,7 @@ MUTANTS.update({
 MUTANTS.update({
     'mf-gap': ([('cards', "        if (!t) { gapMenu(e); return; }", "        if (!t) return;")], ['L-cgapm-gapMenu', 'L-cgapm-gapSizes', 'L-cgapm-gapTable'], ['cgapm']),
     'mf-gapitems': ([('cards', "        CM.openItems('Cards', menuExtras({ kind: 'gap', card: null, pivot: false }, false), e.clientX, e.clientY, { kbd: kbd });", "        CM.openItems('Cards', [], e.clientX, e.clientY, { kbd: kbd });")], ['L-cgapm-gapMenu', 'L-cgapm-gapSizes'], ['cgapm']),
-    'mf-boardword': ([('cards', "        if (bd && !inWin) out.push({ act: 'cardsStacked', label: 'Show as table',", "        if (bd && !inWin) out.push({ act: 'cardsStacked', label: 'Switch to Stacked view',")], ['L-gboard-cardTableWord'], ['gboard']),
+    'mf-boardword': ([('menu', "{ act: 'gStacked', label: 'Switch to Stacked view',", "{ act: 'gStacked', label: 'Show as table',")], ['L-gboard-cardTableWord'], ['gboard']),   # (2026-12-25, faultfix) the way out of a board is the grouped menus' own item since menugaps, worded there
     'mf-laneclear': ([('menu', "        if (!c && cur && !cur.bd && !cur.cmp && !cur.noClear) { c = clearItem(); }", "        if (false) { c = clearItem(); }")], ['L-gboard-laneClear', 'L-cgapm-gapMenu'], ['gboard', 'cgapm']),   # (2026-11-17) re-anchored: 10970ef (menufix4) added noClear
 })
 
@@ -1677,10 +1676,9 @@ MUTANTS.update({
     'gt-fallback': ([('cards', "    function pvAi(td) { return parseInt(td.getAttribute('data-pv-ai') || td.getAttribute('data-agg-idx') || '0', 10); }",
                       "    function pvAi(td) { return parseInt(td.getAttribute('data-pv-ai') || '0', 10); }")],
                     ['L-pvgt-gtLabels', 'L-pvgtB-gtPicked', 'L-pvgtB-gtLabelsCol', 'L-pvgtB-gtFound', 'S-pvgt'], ['pvgt', 'pvgtB']),
-    'gt-tileai': ([('cards', "                var ai = pvAi(tc);   // (pvgt) the Grand Total row's cells: their data-agg-idx",
-                    "                var ai = parseInt(tc.getAttribute('data-pv-ai') || '0', 10);")],
+    'gt-tileai': ([('cards', "                var ai = pvAi(kc);   // (pvgt) the Grand Total row's cells: their data-agg-idx", "                var ai = parseInt(kc.getAttribute('data-pv-ai') || '0', 10);")],
                   ['L-pvgt-gtLabels', 'L-pvgtB-gtPicked', 'L-pvgtB-gtLabelsCol', 'S-pvgt'], ['pvgt', 'pvgtB']),
-    'gt-findai': ([('cards', ", ai = pvAi(td);   // (pvgt) a Grand Total cell's own measure", ", ai = parseInt(td.getAttribute('data-pv-ai') || '0', 10);")],
+    'gt-findai': ([('cards', ", ai = pvAi(kc);   // (pvgt) a Grand Total cell's own measure", ", ai = parseInt(kc.getAttribute('data-pv-ai') || '0', 10);")],
                   ['L-pvgtB-gtFound', 'S-pvgt'], ['pvgtB']),
 })
 
@@ -1706,17 +1704,17 @@ MUTANTS.update({
     # (pvgt2) the big number by its column alone; Find's old key test (a key of "" = a label); the hidden value by its place;
     # the Grand Total row's keyless totals without their heading's body cell
     'gt2-biglabel': ([('cards', "big = ci; bigLabel = pvFieldLabel(bk, measures); break;", "big = ci; bigLabel = keyPath(pvColKey(bk)); break;")],
-                     ['L-pvgtD-bigLabel', 'L-pvgtC-bigKeyless', 'S-pvgt2'], ['pvgtD', 'pvgtC']),
+                     ['L-pvgtD-bigLabel', 'S-pvgt2'], ['pvgtD']),   # (2026-12-25, faultfix) without a breakdown (pvgtC) the big number is the row total since cardsweep 5: gt2-bigtotal
     'gt2-findkey': ([('cards', "            var lab = td.hasAttribute('data-row-field') || !(pvKeyCell(td) || td.classList.contains('pivot-grand-total'));",
                       "            var lab = td.hasAttribute('data-row-field') || !(td.getAttribute('data-col-key') || td.getAttribute('data-pv-ck') || td.classList.contains('pivot-grand-total'));")],
                     ['L-pvgtD-findValue', 'L-pvgtD-findNamed', 'L-pvgtC-findKeyless'], ['pvgtD', 'pvgtC']),
     'gt2-findname': ([('cards', "        if (!ck) return (ms.length > 1 && ms[ai]) || key;", "        if (!ck) return key;")], ['L-pvgtD-findNamed', 'S-pvgt2'], ['pvgtD']),
     'gt2-footref': ([('cards', "        if (!T || td.hasAttribute('colspan') || td.hasAttribute('data-row-field-span-from')", "        if (true || td.hasAttribute('colspan') || td.hasAttribute('data-row-field-span-from')")],
-                    ['L-pvgtC-gtKeyless', 'L-pvgtC-bigKeyless', 'L-pvgtC-findKeyless'], ['pvgtC']),
+                    ['L-pvgtC-gtKeyless', 'L-pvgtC-findKeyless'], ['pvgtC']),
+    # (2026-12-25, faultfix) cardsweep 5's rule by itself: a row total without keys is the big number
+    'gt2-bigtotal': ([('cards', "            if (bt.length) { big = bt[0];", "            if (false) { big = bt[0];")], ['L-pvgtC-bigKeyless'], ['pvgtC']),
 })
 # (pvgt2) pvgt's call-site mutants re-anchored on the key cell (kc)
-MUTANTS['gt-tileai'] = ([('cards', "                var ai = pvAi(kc);   // (pvgt) the Grand Total row's cells: their data-agg-idx", "                var ai = parseInt(kc.getAttribute('data-pv-ai') || '0', 10);")], MUTANTS['gt-tileai'][1], MUTANTS['gt-tileai'][2])
-MUTANTS['gt-findai'] = ([('cards', ", ai = pvAi(kc);   // (pvgt) a Grand Total cell's own measure", ", ai = parseInt(kc.getAttribute('data-pv-ai') || '0', 10);")], MUTANTS['gt-findai'][1], MUTANTS['gt-findai'][2])
 
 # (2026-11-03, bdj, the user) a % change tile's value opens its breakdown: the tile clicks the pivot's derived cell too
 # (data-pv-drv: no drill keys of its own), and the pivot's own drill (brk, b573316) opens the cells it is computed from
@@ -1822,8 +1820,8 @@ MUTANTS.update({
     'cc-noteback': ([('main', "$('#copyHtmlLabel').text(cards ? 'Copy Cards As-Is (HTML)' : 'Copy Table As-Is (HTML)');", "if (cards) $('#copyHtmlLabel').text('Copy Cards As-Is (HTML)');")], ['L-ccopy-tableWords'], ['ccopy']),
     'cc-words': ([('cards', "(opts.copy ? (left === 1 ? ' was' : ' were')", "(false ? (left === 1 ? ' was' : ' were')")], ['L-ccopy-cutWords'], ['ccopy']),
     'cc-toast': ([('main', "Copied ${n.toLocaleString()} card${n === 1 ? '' : 's'} to the clipboard.", "Copied table to clipboard.")], ['L-ccopy-toastCards', 'L-gcopy-grpToast'], ['ccopy', 'gcopy']),
-    'cc-heads': ([('cards', "                heads++;\n", "")], ['L-gcopy-allFolded'], ['gcopy']),
-    'cc-empty': ([('main', "if (!m.total && !m.heads) {", "if (false) {")], ['L-ccopy-emptyNotice'], ['ccopy']),
+    'cc-heads': ([('cards', '            if (sec.name !== null) { heads++; out += hd;', '            if (sec.name !== null) { out += hd;')], ['L-gcopy-allFolded'], ['gcopy']),
+    'cc-empty': ([('main', 'if (!m.total && !m.heads) {', 'if (false) {'), ('main', '        if (!_pnbQuick && $(\'#copyActionsLightbox\').is(\':visible\') && $(\'input[name="copyFormat"]:checked\').prop(\'disabled\')) {', '        if (false) {')], ['L-ccopy-emptyNotice'], ['ccopy']),   # (2026-12-25, faultfix) since apibatch5 (2026-11-24) the dialog refuses an empty copy first: both away
     # (2026-11-29) apibatch5 #36: a greyed row format confirmed in the open dialog is refused (emptyNotice's other path)
     'cc-greyok': ([('main', "if (!_pnbQuick && $('#copyActionsLightbox').is(':visible') && $('input[name=\"copyFormat\"]:checked').prop('disabled')) {", "if (false) {")], ['L-ccopy-emptyNotice'], ['ccopy']),
     'cc-fill': ([('cards', "        try { H.fillRows(all); } catch (e) { }", "        void 0;")], ['L-ccopy-offPageFilled'], ['ccopy']),
@@ -1856,7 +1854,7 @@ MUTANTS.update({
                    "        if (foot) { pvRows.push({ tr: foot }); out += pvTile(foot, 0, measures, compact, true, ps0); count++; foot = null; }\n        var trs = T.tBodies.length ? T.tBodies[0].rows : [];\n        for (i = 0; i < trs.length; i++) {\n            var tr = trs[i];\n            if (tr.style.display === 'none') continue;")],
                  ['L-pcoff-totalLast', 'L-pcoff-totalTile', 'L-pcoff-tileTitle'], ['pcoff']),
     # (the sweep) the total's details window left at the old index / Next from the total stepping past the first new row
-    'gt-follow': ([('cards', "        if (was.det) det.at = gi;\n", "")], ['L-pcoff-totalFollows'], ['pcoff']),
+    'gt-follow': ([('cards', '        if (was.det) det.at = gi;\n', ''), ('cards', '        if (det.ptr && !det.tbl && hostApi() && H.inPivot()) {   // (cardsweep 19)', '        if (false) {   // (cardsweep 19)')], ['L-pcoff-totalFollows'], ['pcoff']),   # (2026-12-25, faultfix) since cardsweep 19 the window finds its tile again by itself too: both away
     'gt-next': ([('cards', "            if (gtFrom >= 0 && det.open && gtFrom < detCount()) { det.at = gtFrom - 1; return detGo(1); }\n", "")], ['L-pw2next-pivotNextOn'], ['pw2next']),
     'gt-held': ([('cards', "        if (foot) { var gi = pvRows.length; pvRows.push({ tr: foot });", "        if (foot && !drawn.more) { var gi = pvRows.length; pvRows.push({ tr: foot });")], ['L-pw2next-gtFirstStep'], ['pw2next']),
 })
@@ -2024,9 +2022,6 @@ NEW_WCAGSER = ({'L-gwcag-%s' % c for c in CHK['gwcag']} | {'L-gmenu-bandKeyboard
 NEW = NEW | NEW_WCAGSER   # (wcagser) add, never replace
 # the head's own Enter is gone (main.js's name folds it): k-headkey has nothing to revert; k-head (no mark on the head) now
 # loses Shift+F10 on the name; k-menutag re-anchored (Escape back to the name)
-del MUTANTS['k-headkey']
-MUTANTS['k-head'] = (MUTANTS['k-head'][0], ['L-gwcag-nameMenu', 'L-gmenu-bandKeyboard'], ['gwcag', 'gmenu'])
-MUTANTS['k-menutag'] = ([('cards', "        if (rh) { if (!e.pnbCardMenu) e.pnbCardMenu = { kind: 'band', el: rh, focus: rh.querySelector('.group-name') || rh, card: null }; return; }", "        if (rh) { return; }")], MUTANTS['k-menutag'][1], MUTANTS['k-menutag'][2])
 MUTANTS.update({
     # (wcagser) the head a button again (the fix reverted at one point): a button holding the name and X buttons, two tab stops
     'ws-head': ([('cards', "        if (!hd.classList.contains('pnb-cards-bandhead')) hd.classList.add('pnb-cards-bandhead');\n    }\n",
@@ -2288,7 +2283,10 @@ try:
     scns = scn_only.split(',') if scn_only else SCN
     if all_mutants or one_mutant:
         okc = bad = 0
-        for m in ([one_mutant] if one_mutant else list(MUTANTS)):
+        # (2026-12-25, faultfix) --mutant a,b,m-* : several in one call
+        pickm = [m for m in MUTANTS if any(m == x or (x.endswith('*') and m.startswith(x[:-1])) for x in one_mutant.split(','))] if one_mutant else list(MUTANTS)
+        if not pickm: raise SystemExit('no such mutant: %s' % one_mutant)
+        for m in pickm:
             edits, must, ms = MUTANTS[m]
             t = mutate(texts, m); write_stage(t)
             res = run_browser(ms) + static_checks(t)

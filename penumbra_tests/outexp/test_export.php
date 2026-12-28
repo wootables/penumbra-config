@@ -10,7 +10,7 @@ foreach ($argv as $a) {
     if (strpos($a, '--page=') === 0)   $PAGE = substr($a, 7);
     if ($a === '--mutant') $MUT = true;
 }
-$TMP = __DIR__ . '/tmp'; @unlink("$TMP/penumbra_outages.json"); @unlink("$TMP/penumbra_monitor_mutes.json");
+$TMP = __DIR__ . '/tmp'; @mkdir($TMP); @unlink("$TMP/penumbra_outages.json"); @unlink("$TMP/penumbra_monitor_mutes.json");
 $src = str_replace("\r\n", "\n", file_get_contents($HEALTH));
 $s = strpos($src, "/* =====================================================================\n * OUTAGE HISTORY");
 $e = strpos($src, "/**\n * Compose the whole picture.");

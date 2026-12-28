@@ -305,7 +305,7 @@ function Invoke-Cases($s) {
   New-Item -ItemType Directory -Force "$run\css", "$run\js" | Out-Null
   if (-not $Keep) { & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID }      # should this script stop on the way, the folder goes all the same (_lib\README.md)
   foreach ($f in @('jquery-ui.css', 'penumbra_tiles.css', 'density.css', 'search_builder.css', 'penumbra_presets.css', 'penumbra_colwidths.css')) { Copy-Item "$app\css\$f" "$run\css\$f" -Force }
-  foreach ($f in @('jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js')) { Copy-Item "$app\js\$f" "$run\js\$f" -Force }
+  foreach ($f in @('jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'penumbra_daybox.js')) { Copy-Item "$app\js\$f" "$run\js\$f" -Force }
   [IO.File]::WriteAllText("$run\main.css", $s.css, $utf8)
   [IO.File]::WriteAllText("$run\main.js", $s.js, $utf8)
   [IO.File]::WriteAllText("$run\index.php", $s.idx, $utf8)

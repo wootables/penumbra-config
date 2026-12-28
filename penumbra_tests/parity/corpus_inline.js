@@ -13,7 +13,13 @@ window.__CORPUS = {
         "TERM",
         "ENT",
         "JS",
-        "CODE"
+        "CODE",
+        "BAL",
+        "COST (K)",
+        "DEAN'S PICK",
+        "PAID, NET",
+        "PI",
+        "ODD"
     ],
     "rows": [
         {
@@ -30,7 +36,13 @@ window.__CORPUS = {
             "TERM": "Fall term",
             "ENT": "O&apos;Kane",
             "JS": "@@JSON[]",
-            "CODE": "&#65601;"
+            "CODE": "&#65601;",
+            "BAL": "$1,250.50",
+            "COST (K)": "5",
+            "DEAN'S PICK": "yes",
+            "PAID, NET": "3",
+            "PI": "O&#039;Brien",
+            "ODD": "Lee (Bo"
         },
         {
             "NAME": "Beta",
@@ -46,7 +58,13 @@ window.__CORPUS = {
             "TERM": "Spring",
             "ENT": "Caf&eacute;",
             "JS": "y\u00a0",
-            "CODE": "&#X41;"
+            "CODE": "&#X41;",
+            "BAL": "($500.00)",
+            "COST (K)": "7",
+            "DEAN'S PICK": "no",
+            "PAID, NET": "4",
+            "PI": "Smith, Ann",
+            "ODD": "6&quot; pipe"
         },
         {
             "NAME": "Alpha",
@@ -62,7 +80,13 @@ window.__CORPUS = {
             "TERM": "Fall",
             "ENT": "&lt;b&gt;Bold&lt;/b&gt;",
             "JS": "\u3000z",
-            "CODE": "&#55357;&#56832;"
+            "CODE": "&#55357;&#56832;",
+            "BAL": "$75.25",
+            "COST (K)": "9",
+            "DEAN'S PICK": "yes",
+            "PAID, NET": "5",
+            "PI": "Lee (Bo)",
+            "ODD": "a, b (c"
         },
         {
             "NAME": "",
@@ -78,7 +102,13 @@ window.__CORPUS = {
             "TERM": "Summer",
             "ENT": "<1% done",
             "JS": "",
-            "CODE": "&#10000000000000067;"
+            "CODE": "&#10000000000000067;",
+            "BAL": "",
+            "COST (K)": "1",
+            "DEAN'S PICK": "",
+            "PAID, NET": "6",
+            "PI": "O&#039;Neil",
+            "ODD": "it&#039;s"
         },
         {
             "NAME": "  ",
@@ -94,7 +124,13 @@ window.__CORPUS = {
             "TERM": "Spring",
             "ENT": "x&nbsp;",
             "JS": "",
-            "CODE": ""
+            "CODE": "",
+            "BAL": "$3,000.00",
+            "COST (K)": "2",
+            "DEAN'S PICK": "no",
+            "PAID, NET": "1",
+            "PI": "Smith, Ann",
+            "ODD": ""
         },
         {
             "NAME": "Gamma ",
@@ -110,7 +146,13 @@ window.__CORPUS = {
             "TERM": "Winter",
             "ENT": "Crop &amp; Soil",
             "JS": "",
-            "CODE": ""
+            "CODE": "",
+            "BAL": "$10.00",
+            "COST (K)": "3",
+            "DEAN'S PICK": "yes",
+            "PAID, NET": "2",
+            "PI": "R&amp;D",
+            "ODD": "x)"
         }
     ],
     "cases": [
@@ -846,6 +888,406 @@ window.__CORPUS = {
             "id": "hash_lookup",
             "snippet": "lookup(NAME, # = 2)",
             "expect": "Beta"
+        },
+        {
+            "id": "nest_round_max",
+            "snippet": "round(max(BAL), 0)",
+            "expect": "3,000"
+        },
+        {
+            "id": "nest_abs_min",
+            "snippet": "abs(min(BAL))",
+            "expect": "500"
+        },
+        {
+            "id": "nest_calc_max",
+            "snippet": "calc(max(BAL) * 2)",
+            "expect": "6,000"
+        },
+        {
+            "id": "nest_calc_minus_neg",
+            "snippet": "calc(5-min(BAL))",
+            "expect": "505"
+        },
+        {
+            "id": "nest_calc_minus_neg_sp",
+            "snippet": "calc(5 - min(BAL))",
+            "expect": "505"
+        },
+        {
+            "id": "nest_count_eq_max",
+            "snippet": "count(BAL = max(BAL))",
+            "expect": "1"
+        },
+        {
+            "id": "nest_count_lt_max",
+            "snippet": "count(BAL < max(BAL))",
+            "expect": "4"
+        },
+        {
+            "id": "nest_calc_lookup",
+            "snippet": "calc(lookup(BAL, N = 1) * 2)",
+            "expect": "2,501"
+        },
+        {
+            "id": "nest_round_lookup",
+            "snippet": "round(lookup(BAL, N = 1), 0)",
+            "expect": "1,251"
+        },
+        {
+            "id": "nest_round_lookup_neg",
+            "snippet": "round(lookup(BAL, N = 2), 0)",
+            "expect": "-500"
+        },
+        {
+            "id": "nest_case_max_gt",
+            "snippet": "case(max(BAL) > 2000, 'big', 'small')",
+            "expect": "big"
+        },
+        {
+            "id": "nest_case_lookup_eq",
+            "snippet": "case(lookup(BAL, N = 1) = 1250.5, 'same', 'other')",
+            "expect": "same"
+        },
+        {
+            "id": "nest_case_min_neg",
+            "snippet": "case(min(BAL) < 0, 'over', 'fine')",
+            "expect": "over"
+        },
+        {
+            "id": "nest_fixed_max",
+            "snippet": "fixed(max(BAL), 1)",
+            "expect": "3,000.0"
+        },
+        {
+            "id": "nest_mod_max",
+            "snippet": "mod(max(BAL), 7)",
+            "expect": "4"
+        },
+        {
+            "id": "nest_round_avg",
+            "snippet": "round(avg(BAL), 2)",
+            "expect": "767.15"
+        },
+        {
+            "id": "nest_calc_sum_max",
+            "snippet": "calc(sum(BAL) - max(BAL))",
+            "expect": "835.75"
+        },
+        {
+            "id": "nest_calc_paren",
+            "snippet": "calc((max(BAL) - min(BAL)) / 2)",
+            "expect": "1,750"
+        },
+        {
+            "id": "nest_calc_rank",
+            "snippet": "calc(rank(2, BAL) + 1)",
+            "expect": "1,251.5"
+        },
+        {
+            "id": "nest_calc_in_text",
+            "snippet": "Half of it (all of it) is calc(max(BAL) / 2).",
+            "expect": "Half of it (all of it) is 1,500."
+        },
+        {
+            "id": "nest_case_text_comma",
+            "snippet": "case(1 = 1, lookup(PI, N = 2), 'none')",
+            "expect": "Smith, Ann"
+        },
+        {
+            "id": "nest_upper_text_comma",
+            "snippet": "string(uppercase, lookup(PI, N = 2))",
+            "expect": "SMITH, ANN"
+        },
+        {
+            "id": "nest_case_mode_comma",
+            "snippet": "case(mode(PI) = 'Smith, Ann', 'Ann leads', 'other')",
+            "expect": "Ann leads"
+        },
+        {
+            "id": "nest_case_text_paren",
+            "snippet": "case(1 = 1, lookup(PI, N = 3), 'none')",
+            "expect": "Lee (Bo)"
+        },
+        {
+            "id": "nest_upper_case_comma",
+            "snippet": "string(uppercase, case(1 = 1, 'Smith, Ann', 0))",
+            "expect": "SMITH, ANN"
+        },
+        {
+            "id": "nest_case_case_comma",
+            "snippet": "case(1 = 2, 0, case(1 = 1, 'a, b (c)', 0))",
+            "expect": "a, b (c)"
+        },
+        {
+            "id": "quoted_call",
+            "snippet": "\"count()\" rows",
+            "expect": "\"6\" rows"
+        },
+        {
+            "id": "quoted_call_single",
+            "snippet": "The 'count()' rows",
+            "expect": "The '6' rows"
+        },
+        {
+            "id": "quoted_call_cond",
+            "snippet": "There are \"count(DEAN'S PICK = yes)\" of them",
+            "expect": "There are \"3\" of them"
+        },
+        {
+            "id": "quoted_call_sum",
+            "snippet": "\"sum({COST (K)})\" and \"count()\"",
+            "expect": "\"27\" and \"6\""
+        },
+        {
+            "id": "quoted_words",
+            "snippet": "\"Total 1000\" of sum(COST (K))",
+            "expect": "\"Total 1,000\" of 27"
+        },
+        {
+            "id": "inch_then_call",
+            "snippet": "5\" pipe, count() rows",
+            "expect": "5\" pipe, 6 rows"
+        },
+        {
+            "id": "quote_unclosed_prose",
+            "snippet": "a \"quote never closed count()",
+            "expect": "a \"quote never closed 6"
+        },
+        {
+            "id": "quoted_case",
+            "snippet": "\"case(1 = 1, 'yes (all)', 'no')\"",
+            "expect": "\"yes (all)\""
+        },
+        {
+            "id": "brace_sum",
+            "snippet": "sum({COST (K)})",
+            "expect": "27"
+        },
+        {
+            "id": "brace_sum_cond",
+            "snippet": "sum({COST (K)}, {Dean's pick} = yes, all)",
+            "expect": "17"
+        },
+        {
+            "id": "brace_sum_comma",
+            "snippet": "sum({PAID, NET})",
+            "expect": "21"
+        },
+        {
+            "id": "brace_count_comma",
+            "snippet": "count({PAID, NET} > 3)",
+            "expect": "3"
+        },
+        {
+            "id": "brace_avg",
+            "snippet": "avg({cost (k)}, {PAID, NET} <= 2)",
+            "expect": "2.5"
+        },
+        {
+            "id": "brace_max",
+            "snippet": "max({ COST (K) })",
+            "expect": "9"
+        },
+        {
+            "id": "brace_median",
+            "snippet": "median({COST (K)})",
+            "expect": "4"
+        },
+        {
+            "id": "brace_distinct",
+            "snippet": "distinct({Dean's pick})",
+            "expect": "2"
+        },
+        {
+            "id": "brace_mode",
+            "snippet": "mode({Dean's pick})",
+            "expect": "yes"
+        },
+        {
+            "id": "brace_rank",
+            "snippet": "rank(1, {COST (K)})",
+            "expect": "9"
+        },
+        {
+            "id": "brace_percentile",
+            "snippet": "percentile(50, {COST (K)})",
+            "expect": "4"
+        },
+        {
+            "id": "brace_lookup",
+            "snippet": "lookup({Dean's pick}, N = 2)",
+            "expect": "no"
+        },
+        {
+            "id": "brace_nested",
+            "snippet": "calc(sum({COST (K)}) / count())",
+            "expect": "4.5"
+        },
+        {
+            "id": "brace_regex_count",
+            "snippet": "count(N = /^\\d{1,2}$/)",
+            "expect": "6"
+        },
+        {
+            "id": "brace_text_kept",
+            "snippet": "case(1 = 1, 'a {b, c} d', 0)",
+            "expect": "a {b, c} d"
+        },
+        {
+            "id": "brace_unknown",
+            "snippet": "sum({No such column})",
+            "expect": "NaN"
+        },
+        {
+            "id": "apos_scope",
+            "snippet": "count({Dean's pick} = yes, all)",
+            "expect": "3"
+        },
+        {
+            "id": "apos_two_calls",
+            "snippet": "count({Dean's pick} = yes) and count({Dean's pick} = no)",
+            "expect": "3 and 2"
+        },
+        {
+            "id": "apos_two_values",
+            "snippet": "count(PI = O'Brien) and count(PI = O'Neil)",
+            "expect": "1 and 1"
+        },
+        {
+            "id": "apos_prose_and_call",
+            "snippet": "The dean's count({Dean's pick} = yes) isn't count({Dean's pick} = no)",
+            "expect": "The dean's 3 isn't 2"
+        },
+        {
+            "id": "apos_escaped_text",
+            "snippet": "case(count({Dean's pick} = yes) > 1, 'it\\'s many', 'few') of count()",
+            "expect": "it's many of 6"
+        },
+        {
+            "id": "apos_bare",
+            "snippet": "count(Dean's pick = yes, all)",
+            "expect": "3"
+        },
+        {
+            "id": "nest_case_case_number",
+            "snippet": "case(1 = 1, case(1 = 1, 'Total 5000, done', 0), 0)",
+            "expect": "Total 5,000, done"
+        },
+        {
+            "id": "nest_case_plain_number",
+            "snippet": "case(1 = 1, 'Total 5000, done', 0)",
+            "expect": "Total 5,000, done"
+        },
+        {
+            "id": "nest_odd_paren",
+            "snippet": "case(1 = 1, lookup(ODD, N = 1), 'none')",
+            "expect": "Lee (Bo"
+        },
+        {
+            "id": "nest_odd_inch",
+            "snippet": "case(lookup(ODD, N = 2) != 'none', 'a pipe', 'none') of count()",
+            "expect": "a pipe of 6"
+        },
+        {
+            "id": "nest_odd_comma",
+            "snippet": "case(1 = 1, lookup(ODD, N = 3), 'none')",
+            "expect": "a, b (c"
+        },
+        {
+            "id": "nest_odd_upper",
+            "snippet": "string(uppercase, lookup(ODD, N = 3))",
+            "expect": "A, B (C"
+        },
+        {
+            "id": "nest_odd_cond",
+            "snippet": "case(lookup(ODD, N = 1) = 'Lee (Bo' and 1 = 1, 'yes', 'no')",
+            "expect": "yes"
+        },
+        {
+            "id": "nest_odd_in_parens",
+            "snippet": "case((lookup(ODD, N = 3) = 'x') or 1 = 1, 'yes', 'no')",
+            "expect": "yes"
+        },
+        {
+            "id": "apos_format_rule",
+            "snippet": "format(cell, PI, PI = O'Brien, color:red) tail count()",
+            "expect": "tail 6"
+        },
+        {
+            "id": "apos_rewrite_rule",
+            "snippet": "rewrite(PI, It's (the) one {PI}) tail count()",
+            "expect": "tail 6"
+        },
+        {
+            "id": "apos_attr_args",
+            "snippet": "case(1 = 2, 'Open <b title='red'>now</b> (a), b', 'none') of count()",
+            "expect": "none of 6"
+        },
+        {
+            "id": "apos_attr_count",
+            "snippet": "case(1 = 2, '<i title='a b'>We can't (count()), or won't</i> ', 'none') of count()",
+            "expect": "none of 6"
+        },
+        {
+            "id": "apos_text_one",
+            "snippet": "case(1 = 1, 'The dean's list (all), here', 0) of count()",
+            "expect": "The dean's list (all), here of 6"
+        },
+        {
+            "id": "apos_text_two",
+            "snippet": "case(1 = 1, 'It's the dean's, (a)', 0) of count()",
+            "expect": "It's the dean's, (a) of 6"
+        },
+        {
+            "id": "apos_text_call",
+            "snippet": "case(1 = 1, 'It's (count()) of them', 0)",
+            "expect": "It's (6) of them"
+        },
+        {
+            "id": "apos_upper",
+            "snippet": "string(uppercase, 'dean's, all')",
+            "expect": "DEAN'S, ALL"
+        },
+        {
+            "id": "apos_end_of_word",
+            "snippet": "case(1 = 1, 'the sponsors', 'x') count()",
+            "expect": "the sponsors 6"
+        },
+        {
+            "id": "apos_odd_close",
+            "snippet": "case(1 = 1, 'The dean's 1) list', 0) of count()",
+            "expect": "The dean's 1) list of 6"
+        },
+        {
+            "id": "apos_odd_open",
+            "snippet": "case(1 = 1, 'The dean's (a list', 0) of count()",
+            "expect": "The dean's (a list of 6"
+        },
+        {
+            "id": "apos_attr_odd",
+            "snippet": "case(1 = 2, '<b title='red'>1) x</b>', 'none') of count()",
+            "expect": "none of 6"
+        },
+        {
+            "id": "apos_len",
+            "snippet": "case(string(length, 'It's count() a') = 14, 'yes', 'no')",
+            "expect": "yes"
+        },
+        {
+            "id": "apos_len_two",
+            "snippet": "case(string(length, 'It's count() of the dean's') = 26, 'yes', 'no')",
+            "expect": "yes"
+        },
+        {
+            "id": "apos_text_in_text",
+            "snippet": "case(1 = 1, \"case(2 = 2, 'The dean's 1) list', 0)\", 0) of count()",
+            "expect": "The dean's 1) list of 6"
+        },
+        {
+            "id": "apos_attr_in_text",
+            "snippet": "case(1 = 1, \"case(2 = 3, '<b title='red'>1) x</b>', 'none')\", 0) of count()",
+            "expect": "none of 6"
         }
     ],
     "promptValues": [

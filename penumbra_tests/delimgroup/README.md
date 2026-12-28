@@ -33,6 +33,9 @@ arguments, a colon starts a bucket, and white space is trimmed off every token.
   card it gives the email) counts each row once (..\grplist `nmergesplit`), and the browser's XLSX outline writes a band's share
   apart from its figure (`B-xlsxshare`: "Sum of AMT: 37,907.32   27.3% of total"), as the Board's lane headings do now (..\cards
   `gboardagg`). Sort groups by count ranks a band by its rows since ntsweep (774b7ea); `N-countsort` keeps it.
+- **(bandall, 2026-12-26) The outline's last line**, the All groups bar, is written as a band's line is (`B-xlsxall`:
+  "All groups   (60)   Sum of AMT: ..."; ..\xlsx section 5 too). It held the bar's whole text, "All groups60Sum of AMT: ...",
+  and B-xlsx here asked for exactly that: a check can hold a bug's text.
 - **Runner:** `pivot_parse_field_token` returns `delim`; `penumbra_group_level_spec`'s label
   returns an ARRAY for a split level and `penumbra_group_rows_nested` files the row under each.
   A split level tags each row with `PENUMBRA_GROUP_ROWID` until the (Other) rollup and the row
@@ -103,11 +106,11 @@ the ground truth from the FIXTURE with its own copy of the split rule.
 ```
 py -3 run.py                        # live js\main.js + js\penumbra_colmenu.js + schedule_runner.php + js\penumbra_tiles.js
 py -3 run.py --stage DIR            # DIR\main.js + DIR\penumbra_colmenu.js + DIR\schedule_runner.php + DIR\penumbra_tiles.js
-py -3 run.py --control              # the build before the LATEST round (bandonce): EXACTLY CONTROL_RED_LATEST fail
-                                    # (6; explained beside it in run.py); after its deploy CONTROL_REV from git
-py -3 run.py --stage DIR --mutants  # 113 mutants, each one fix site put back -> exactly its asserts red
+py -3 run.py --control              # the build before the LATEST round (bandall): EXACTLY CONTROL_RED_LATEST fail
+                                    # (1; explained beside it in run.py); after its deploy CONTROL_REV from git
+py -3 run.py --stage DIR --mutants  # 118 mutants, each one fix site put back -> exactly its asserts red
 ```
-A clean run is 181 asserts (2026-12-24, bandonce; 114 when the split round went live). Earlier rounds' controls were run at their deploys: the split round (e69cea1^, exact),
+A clean run is 184 asserts (2026-12-26, bandall; 181 with bandonce, 114 when the split round went live). Earlier rounds' controls were run at their deploys: the split round (e69cea1^, exact),
 jsontot (881c6b5^, exactly its 9 checks), grpbucket (815d7ac^, exactly its 35: CONTROL_RED_GRPBUCKET); --control now
 runs the latest round's only. The chart scenario loads the chart libraries main.js asks for from the app's js\. Run from a LOCAL cwd copy or `cd` into this folder first. One headless
 suite at a time on this workstation.

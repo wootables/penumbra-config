@@ -46,8 +46,8 @@ MUTANTS = {
     'keyorder': ([("            for (var u = 0; u < use.length; u++) row[keyOf[use[u].def.name]] = '';\n", "")], ['forward-ref-order']),
     'editmoves': ([("            if (editing && x.name === editing) { list.push(r.def); placed = true; return; }",
                     "            if (editing && x.name === editing) return;")], ['edit-keeps-order', 'edit-col-order']),
-    'norename': ([("        var fix = function (x) { return renamed ? renameRefs(x, editing, r.def.name) : x; };",
-                   "        var fix = function (x) { return x; };")], ['rename-dep']),
+    'norename': ([('        var fix = function (x) { if (renamed) x = renameRefs(x, editing, r.def.name); return valRen ? renameInputRefs(x, valRen[0], valRen[1]) : x; };',
+                   '        var fix = function (x) { return valRen ? renameInputRefs(x, valRen[0], valRen[1]) : x; };')], ['rename-dep']),   # (2026-12-26, faultfix2) calcr2: the same function carries a renamed adjustable value
     # (2026-11-26) re-anchored on the formula path's own lookup: cgroups (889f605, 2026-11-25) gave the groups kind a loop check of its
     # own with the same words, so the bare line was found twice and stopped --mutants there
     'noloopcheck': ([("        var loop = loopThrough(name || editing, cc.refs);\n        if (loop) return { error: 'That would make a loop: '", "        var loop = loopThrough(name || editing, cc.refs);\n        if (false) return { error: 'That would make a loop: '")],

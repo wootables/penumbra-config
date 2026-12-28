@@ -57,8 +57,9 @@ LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js
 
 # The last penumbra_search.php before this round (96ae478, live at 4247670).
 CONTROL_REV = '96ae478'
-# What that build gets wrong, each one a reading rule this round adds (see corpus.json).
-CONTROL_RED = ['N-nested-row', 'N-nested-virt', 'Q-astral', 'Q-athtml', 'Q-bigtag', 'Q-bom', 'Q-comment', 'Q-containamp', 'Q-dollar', 'Q-entitygone', 'Q-eqamp', 'Q-exactamp', 'Q-ff', 'Q-ideo', 'Q-link', 'Q-linkglobal', 'Q-lonelt', 'Q-ltgtempty', 'Q-nbsp160', 'Q-nbspmid', 'Q-nbspraw', 'Q-nesthtml', 'Q-nestnbsp', 'Q-nul', 'Q-onepass', 'Q-padded', 'Q-pair', 'Q-pct', 'Q-phamp', 'Q-quotedgt', 'Q-quotes', 'Q-regexamp', 'Q-rowhtml', 'Q-unknown', 'R-amp', 'R-astral', 'R-athtml', 'R-bigtag', 'R-bom', 'R-comment', 'R-dollar', 'R-ff', 'R-hexround', 'R-hugedec', 'R-ideo', 'R-link', 'R-lone', 'R-lonelt', 'R-ltgt', 'R-nbsp160', 'R-nbspent', 'R-nbspmid', 'R-nbspraw', 'R-nested', 'R-nul', 'R-onepass', 'R-pair', 'R-pathob', 'R-pct', 'R-quotedgt', 'R-quotes', 'R-rawamp', 'R-unknown']
+# What that build gets wrong, each one a reading rule this round adds (see corpus.json). (2026-12-25, faultfix) No Q-ff and R-ff:
+# PHP 8.6's trim() takes a form feed as well.
+CONTROL_RED = ['N-nested-row', 'N-nested-virt', 'Q-astral', 'Q-athtml', 'Q-bigtag', 'Q-bom', 'Q-comment', 'Q-containamp', 'Q-dollar', 'Q-entitygone', 'Q-eqamp', 'Q-exactamp', 'Q-ideo', 'Q-link', 'Q-linkglobal', 'Q-lonelt', 'Q-ltgtempty', 'Q-nbsp160', 'Q-nbspmid', 'Q-nbspraw', 'Q-nesthtml', 'Q-nestnbsp', 'Q-nul', 'Q-onepass', 'Q-padded', 'Q-pair', 'Q-pct', 'Q-phamp', 'Q-quotedgt', 'Q-quotes', 'Q-regexamp', 'Q-rowhtml', 'Q-unknown', 'R-amp', 'R-astral', 'R-athtml', 'R-bigtag', 'R-bom', 'R-comment', 'R-dollar', 'R-hexround', 'R-hugedec', 'R-ideo', 'R-link', 'R-lone', 'R-lonelt', 'R-ltgt', 'R-nbsp160', 'R-nbspent', 'R-nbspmid', 'R-nbspraw', 'R-nested', 'R-nul', 'R-onepass', 'R-pair', 'R-pathob', 'R-pct', 'R-quotedgt', 'R-quotes', 'R-rawamp', 'R-unknown']
 
 # name: (old, new, the asserts that MUST go red - exactly). Lines join with \n here;
 # they are matched as CRLF in a CRLF file. Each old must occur exactly once.
@@ -67,10 +68,10 @@ MUTANTS = {
                    r"    $raw = isset($rowUpper[$key]) ? (string)$rowUpper[$key] : '';", ['Q-astral', 'Q-athtml', 'Q-bigtag', 'Q-containamp', 'Q-dollar', 'Q-entitygone', 'Q-eqamp', 'Q-exactamp', 'Q-link', 'Q-linkglobal', 'Q-lonelt', 'Q-ltgtempty', 'Q-nbsp160', 'Q-nbspmid', 'Q-onepass', 'Q-padded', 'Q-pair', 'Q-phamp', 'Q-quotes', 'Q-regexamp', 'Q-unknown', 'R-amp', 'R-astral', 'R-athtml', 'R-bigtag', 'R-dollar', 'R-hexround', 'R-hugedec', 'R-link', 'R-lone', 'R-lonelt', 'R-ltgt', 'R-nbsp160', 'R-nbspent', 'R-nbspmid', 'R-nested', 'R-onepass', 'R-pair', 'R-pathob', 'R-quotes', 'R-rawamp', 'R-unknown']),
     'named':      (r"'/&(amp|lt|gt|quot|apos|nbsp|#(\d+)|#x([0-9a-fA-F]+));/'", r"'/&(amp|lt|gt|quot|apos|nbsp);/'", ['Q-astral', 'Q-athtml', 'Q-dollar', 'Q-nbsp160', 'Q-pair', 'Q-unknown', 'R-astral', 'R-athtml', 'R-dollar', 'R-hexround', 'R-hugedec', 'R-lone', 'R-nbsp160', 'R-pair', 'R-unknown']),
     'htmldecode': (r"    $out = preg_replace_callback('/&(amp|lt|gt|quot|apos|nbsp|#(\d+)|#x([0-9a-fA-F]+));/', '_search_decode_entity', $s);",
-                   r"    $out = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');", ['Q-astral', 'Q-nbspmid', 'Q-pair', 'Q-unknown', 'R-astral', 'R-hexround', 'R-hugedec', 'R-lone', 'R-nbspmid', 'R-pair', 'R-unknown']),
+                   r"    $out = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');", ['Q-astral', 'Q-pair', 'Q-unknown', 'R-astral', 'R-hexround', 'R-hugedec', 'R-lone', 'R-nbspmid', 'R-pair', 'R-unknown']),   # (2026-12-25, faultfix) no Q-nbspmid here and in nbspchar: a typed space finds any white space since apibatch6
     'twopass':    (r"_search_decode_entities(isset($rowUpper[$key]) ? (string)$rowUpper[$key] : '')",
                    r"_search_decode_entities(_search_decode_entities(isset($rowUpper[$key]) ? (string)$rowUpper[$key] : ''))", ['Q-onepass', 'R-onepass']),
-    'nbspchar':   (r"'nbsp' => ' ');", r"'nbsp' => " + '"' + r"\xC2\xA0" + '"' + ");", ['Q-nbspmid', 'R-nbspmid']),
+    'nbspchar':   (r"'nbsp' => ' ');", r"'nbsp' => " + '"' + r"\xC2\xA0" + '"' + ");", ['R-nbspmid']),
     'mask16':     (r"if (strlen($digits) <= 15) return (int)$digits & 0xFFFF;", r"if (strlen($digits) <= 15) return (int)$digits;", ['Q-astral', 'R-astral', 'R-utf8']),
     'hugedec':    (r"return is_finite($f) ? (int)fmod($f, 65536.0) : 0;", r"return (int)$digits & 0xFFFF;", ['R-hugedec']),
     'hextrunc':   (r"if ($rest[0] === '1' && (($m & 1) || strpos($rest, '1', 1) !== false)) $m++;", r"", ['R-hexround']),
@@ -82,7 +83,7 @@ MUTANTS = {
     'lonedrop':   (r"        $out = preg_replace('/\xED[\xA0-\xBF][\x80-\xBF]/', " + '"' + r"\xEF\xBF\xBD" + '"' + ", $out);",
                    r"        $out = preg_replace('/\xED[\xA0-\xBF][\x80-\xBF]/', '', $out);", ['Q-lone', 'R-lone']),
     'striptags':  (r"        if (!isset($kinds[$key])) $raw = preg_replace('/<[^>]*>/', '', $raw);", r"        if (!isset($kinds[$key])) $raw = strip_tags($raw);", ['Q-bigtag', 'Q-comment', 'Q-pct', 'Q-quotedgt', 'R-bigtag', 'R-comment', 'R-nested', 'R-pct', 'R-quotedgt']),
-    'phptrim':    (r"    return _search_js_trim($raw);", r"    return trim($raw);", ['Q-bom', 'Q-ff', 'Q-ideo', 'Q-nbsp160', 'Q-nbspraw', 'Q-nul', 'R-bom', 'R-ff', 'R-hugedec', 'R-ideo', 'R-nbsp160', 'R-nbspraw', 'R-nul']),
+    'phptrim':    (r"    return _search_js_trim($raw);", r"    return trim($raw);", ['Q-bom', 'Q-ideo', 'Q-nbsp160', 'Q-nbspraw', 'Q-nul', 'R-bom', 'R-hugedec', 'R-ideo', 'R-nbsp160', 'R-nbspraw', 'R-nul']),   # (2026-12-25, faultfix) no Q-ff and R-ff: PHP 8.6's trim() takes a form feed as well
     'trimnul':    (r'    $s = trim($s, " \t\n\r\x0B\x0C");', r'    $s = trim($s, " \t\n\r\x0B\x0C\0");', ['Q-nul', 'R-hugedec', 'R-nul']),
     'prefilter':  (r"    if ($s === '' || (ord($s[0]) < 0xC2 && ord(substr($s, -1)) < 0x80)) {",
                    r"    if ($s === '' || ord($s[0]) < 0xC2 || ord(substr($s, -1)) < 0x80) {", ['Q-bom', 'R-bom']),
@@ -93,7 +94,7 @@ MUTANTS = {
                    "    // Strip @@HTML prefix\n    if (strpos($raw, '@@HTML') === 0) {\n        $raw = substr($raw, 6);\n    }\n"
                    "    $raw = _search_decode_entities($raw);", ['Q-athtml', 'R-athtml']),
     'nestraw':    (r"    return _search_js_trim(preg_replace('/<[^>]*>/', '', substr($s, 6)));", r"    return $s;", ['N-nested-row', 'N-nested-virt', 'Q-nesthtml', 'Q-nestnbsp', 'Q-rowhtml']),
-    'nestdecode': (r"    $s = ($val === null) ? '' : (string)$val;", r"    $s = _search_decode_entities(($val === null) ? '' : (string)$val);", ['N-nested-row', 'N-nested-virt', 'Q-nesthtml', 'Q-nestnbsp', 'Q-nestnodec', 'Q-nestraw', 'Q-rowhtml']),
+    'nestdecode': (r"    $s = ($val === null) ? '' : (is_string($val) ? $val : _search_js_string($val));", r"    $s = _search_decode_entities(($val === null) ? '' : (is_string($val) ? $val : _search_js_string($val)));", ['N-nested-row', 'N-nested-virt', 'Q-nesthtml', 'Q-nestnbsp', 'Q-nestnodec', 'Q-nestraw', 'Q-rowhtml']),
     'nesttrim':   ("    if (strpos($s, '@@HTML') !== 0) {\n        return $s;", "    if (strpos($s, '@@HTML') !== 0) {\n        return trim($s);", ['N-nested-row', 'N-nested-virt', 'Q-nestspaced']),
     'nestvirt':   (r"                $virtualCols[$upperKey][] = _search_nested_value(isset($jsonRow[$key]) ? $jsonRow[$key] : '');",
                    "                $val = isset($jsonRow[$key]) ? $jsonRow[$key] : '';\n"
@@ -109,8 +110,12 @@ def log(s):
 
 
 def other_headless_edge():
+    # (2026-12-25, faultfix) whole browsers only: a browser's helper process (--type=) left over from a test of days ago held this up for
+    # 20 minutes; an hour-old browser is a hung leftover too. PNB_EDGE_WAIT=0: no wait (_lib\wholebuild\run_suites.py counts its suites itself)
+    if os.environ.get('PNB_EDGE_WAIT') == '0': return 0
     ps = ("Get-CimInstance Win32_Process -Filter \"name='msedge.exe'\" | "
-          "Where-Object { $_.CommandLine -match '--headless' -and $_.CommandLine -notmatch 'pnb_srchent_' } | "
+          "Where-Object { $_.CommandLine -match '--headless' -and $_.CommandLine -notmatch '--type=' -and $_.CommandLine -notmatch 'pnb_srchent_' -and "
+          "$_.CreationDate -gt (Get-Date).AddMinutes(-60) } | "
           "Measure-Object | ForEach-Object { $_.Count }")
     try:
         out = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True, timeout=60).stdout

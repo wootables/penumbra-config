@@ -58,8 +58,8 @@ MUTANTS = {
     'sc-noheader': ([('ms', "                header('X-Penumbra-Report-Version: '", "                if (0) header('X-Penumbra-Report-Version: '")], ['P-M2', 'P-M4'], []),
     'sc-headeronmiss': ([('ms', "        if ($stmt->rowCount() === 1) {\n", "        if (true) {\n")], ['P-M3'], []),
     # jsaveas (2026-10-10): an explored table saved under another id leaves the journal out
-    'js-nostrip': ([('main', "        if (window._penumbraJournalExploring && stateObject.viewOptions\r\n", "        if (false && stateObject.viewOptions\r\n")], ['L-jsaveas-otherIdDropped'], ['jsaveas']),
-    'js-anyid': ([('main', "                && shortId !== String((window.Penumbra && window.Penumbra.journalReportId) || '')) {\r\n", "                && true) {\r\n")], ['L-jsaveas-sameIdKept'], ['jsaveas']),
+    'js-nostrip': ([('main', '        if (_jFromBoot && stateObject.viewOptions && shortId !== _jOwnId) {', '        if (false && stateObject.viewOptions && shortId !== _jOwnId) {')], ['L-jsaveas-otherIdDropped'], ['jsaveas']),   # (2026-12-26, faultfix2) a journal shown from another report's link goes the same way (js-anyid too)
+    'js-anyid': ([('main', '        if (_jFromBoot && stateObject.viewOptions && shortId !== _jOwnId) {', '        if (_jFromBoot && stateObject.viewOptions) {')], ['L-jsaveas-sameIdKept'], ['jsaveas']),
     # main.js
     'nobase': ([('main', "                    base_updated_at: _pnbBase,\r\n", "")], ['L-base-sentBase'], ['base']),
     'noversionmove': ([('main', "                penumbra_vars.reportVersion = { id: response.new_id || shortId, at: response.updated_at };\r\n", "")],

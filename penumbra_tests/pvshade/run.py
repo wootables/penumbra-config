@@ -58,11 +58,11 @@ MUTANTS = {
     # pvsum 2026-10-11 - group subtotal rows, each level on its own domain
     'j-sumheat': ([('main', "                                var _sHeat = _heatStyleFor(_sumGroupKey, colKey, idx, v, false, _sumLevel);\r\n",
                     "                                var _sHeat = '';\r\n")], ['L-pvsum-sumFills', 'L-pvsum-sumBars'], ['pvsum']),
-    'j-sumdom': ([('main', "                if (sumLevel != null) pk = 'L' + sumLevel + '␟' + pk;\r\n", "")], ['L-pvsum-sumSpread'], ['pvsum']),
+    'j-sumdom': ([('main', "                else if (sumLevel != null) pk = 'L' + sumLevel + '␟' + pk;\r\n", '')], ['L-pvsum-sumSpread'], ['pvsum']),
     'j-sumlvl': ([('main', "_heatAddDomains(rule, ruleIdx, aggIdx, lb, 'L' + lvl + '␟'); });\r\n", "_heatAddDomains(rule, ruleIdx, aggIdx, lb, 'L0␟'); });\r\n")],
                  ['L-pvsum-sumSpread'], ['pvsum']),
-    'c-important': ([('css', ".pivot-group-summary-row td:not(.pnb-heat-fill) {\r\n", ".pivot-group-summary-row td {\r\n")], ['L-pvsum-sumShown'], ['pvsum']),
-    'j-class': ([('main', "(_sHeat.indexOf('background-color') !== -1 ? ' class=\"pnb-heat-fill\"' : '')", "''")], ['L-pvsum-sumFills', 'L-pvsum-sumShown'], ['pvsum']),
+    'c-important': ([('css', '.pivot-group-summary-row td:not(.pnb-heat-fill) {\n', '.pivot-group-summary-row td {\n')], ['L-pvsum-sumShown'], ['pvsum']),   # (2026-12-26, faultfix2) main.css has LF line ends since e65935d
+    'j-class': ([('main', '((_sHeat + _sHl).indexOf(\'background-color\') !== -1 ? \' class="pnb-heat-fill"\' : \'\')', "''")], ['L-pvsum-sumFills', 'L-pvsum-sumShown'], ['pvsum']),   # (2026-12-26, faultfix2) a highlight's fill counts too
     'j-rep4': ([('main', "reg.restyle(rep[0], rep[1], rep[2], rep[3], rep[4]);", "reg.restyle(rep[0], rep[1], rep[2], rep[3]);")], ['L-pvsum-recolorKeeps'], ['pvsum']),
     'j-reg4': ([('main', "_heatReg.seen.set(css, [rowKey, colKey, aggIdx, val, sumLevel]);", "_heatReg.seen.set(css, [rowKey, colKey, aggIdx, val]);")], ['L-pvsum-recolorKeeps'], ['pvsum']),
     # ...lopsided values by rank, $0 at the floor
@@ -71,7 +71,9 @@ MUTANTS = {
     'j-thresh': ([('main', "            return med < 0.2 || med > 0.8;\r\n", "            return med < 0.25 || med > 0.8;\r\n")], ['L-pvlop-vecWant', 'X-V-edge20'], ['pvlop']),
     'p-lop': ([('sr', "    return $med < 0.2 || $med > 0.8;\r\n", "    return false;\r\n")], ['P-E9', 'X-V-skew'], ['pvlop']),
     'p-floor': ([('sr', "    if ($k > 1) $dom['sorted'] = array_merge(array($s[0]), array_slice($s, $k));\r\n", "")], ['P-E10', 'X-V-floor'], ['pvlop']),
-    'p-curve': ([('sr', "                    $pivotHeatRules[$_hri]['curve'] = 'rank';\r\n", "")], ['P-E9'], []),
+    'p-curve': ([('sr',
+                  "                    && pivot_shade_lopsided($pivotHeatColorizers, $_doms)) {\r\n                    $pivotHeatRules[$_hri]['curve'] = 'rank';\r\n",
+                  '                    && pivot_shade_lopsided($pivotHeatColorizers, $_doms)) {\r\n')], ['P-E9'], []),   # (2026-12-26, faultfix2) the scale with a middle (pvfix) has the same line: the test before it tells them apart
     'p-thresh': ([('sr', "    return $med < 0.2 || $med > 0.8;\r\n", "    return $med < 0.25 || $med > 0.8;\r\n")], ['X-V-edge20'], ['pvlop']),
     # ...a formula is one-sided
     'j-signed': ([('main', "'diff', 'diff:down', 'yoy', 'yoy:down'];\r\n", "'diff', 'diff:down', 'yoy', 'yoy:down', 'formula'];\r\n")], ['L-pvform-formBars'], ['pvform']),

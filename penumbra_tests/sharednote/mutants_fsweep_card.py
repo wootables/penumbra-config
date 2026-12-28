@@ -13,13 +13,13 @@ if '--app' in args:
 LANES = 1
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
-# name: (old, new, scenario, the check that must be red[, 'css']); two texts to change: both as tuples
+# name: (old, new, scenario, the check that must be red[, 'css' or 'day': js/penumbra_daybox.js]); two texts to change: both as tuples
 M = {
     # ---- (2026-12-24, daybox) a file's dates typed as on paper, with real keys
-    'db-box-the-browsers-own': ("<input type=\"text\" class=\"pnb-day-in ' + cls + '\"", "<input type=\"date\" class=\"pnb-day-in ' + cls + '\"", 'dbkeys', 'DB-keys'),
+    'db-box-the-browsers-own': ("<input type=\"text\" class=\"pnb-day-in' + (cls", "<input type=\"date\" class=\"pnb-day-in' + (cls", 'dbkeys', 'DB-keys', 'day'),
     'db-refused-adds': ("window.Penumbra.dayBox.enter(_pgBad.el);", "_pgBad.el.focus();", 'dbkeys', 'DB-keys-over'),
     'db-field-adds': ("window.Penumbra.dayBox.enter(_pjE);", "_pjE.focus();", 'dbkeys', 'DB-keys-field'),
-    'db-short-year-taken': ("return guessed(s, day) ? '' : day; }", "return day; }", 'dbkeys', 'DB-keys-short-year'),
+    'db-short-year-taken': ("return guessed(s, d) ? '' : d; }", "return d; }", 'dbkeys', 'DB-keys-short-year', 'day'),
     'db-sent-as-typed': ("var dd = window.Penumbra.dayBox.get(row.querySelector('.journal-doc-date')), ex = window.Penumbra.dayBox.get(row.querySelector('.journal-doc-exp'));",
                          "var dd = (row.querySelector('.journal-doc-date') || {}).value || '', ex = (row.querySelector('.journal-doc-exp') || {}).value || '';", 'dbkeys', 'DB-keys-sent'),
     'db-draft-date-lost': ("            if (d) window.Penumbra.dayBox.set(d, doc.date);\n", "", 'fsdraft', 'FS-draft-doc'),
@@ -126,6 +126,36 @@ M = {
     'sh-del-also-kept': ("                    sharedAlsoGone(box, key, resp.also_deleted);\n", "", 'fsdel', 'FS-sh-del-also'),
     'sh-long-name-out': (".pnb-sharednote-file { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }", ".pnb-sharednote-file { display: inline-flex; align-items: center; }", 'fsdel', 'FS-sh-long', 'css'),
     'sh-x-not-greyed': ("                var bar = canDel ? window.Penumbra.journalDeleteBar(_sfAll, x) : '';", "                var bar = '';", 'fsdelx', 'FS-sh-x-grey'),
+    # ---- (2026-12-27, ftidy) what was said of a file goes with it: a row's note box, a Shared note's
+    'ft-stays-by-another': ("        $(document).on('change', '.journal-rownote-panel .journal-attach-input', noteFileSaidGone);\n", "", 'ftsaid', 'FT-said-goes'),
+    'ft-stays-without-it': ("        $(document).on('click', '.journal-rownote-panel .journal-attach-clear', noteFileSaidGone);\n", "", 'ftsaid', 'FT-said-goes'),
+    'ft-after-the-x-is-gone': (("        $(document).on('click', '.journal-rownote-panel .journal-attach-clear', noteFileSaidGone);\n", "            $wrap.find('.journal-attach-selected').empty();\n"),
+                               ("", "            $wrap.find('.journal-attach-selected').empty(); noteFileSaidGone.call(this);\n"), 'ftsaid', 'FT-said-goes'),
+    'ft-since-goes': ("            if (was && $st.text() === was) $st", "            if (was) $st", 'ftsaid', 'FT-said-since-stays'),
+    'ft-line-kept-red': ("$st.removeAttr('data-kind').text('');\n            $p.removeData('fileSaid');", "$st.text('');\n            $p.removeData('fileSaid');", 'ftsaid', 'FT-said-goes'),
+    'ft-ours-stays': ("                if (_pgNo || _pgBad) $panel.data('fileSaid', _pgNo ? '\"' + file.name + '\" ' + _pgNo : _pgBad.message);", "                if (_pgNo) $panel.data('fileSaid', '\"' + file.name + '\" ' + _pgNo);", 'ftsaid', 'FT-said-goes'),
+    'ft-no-file-stays': ("                if (_pgNo || _pgBad) $panel.data('fileSaid', _pgNo ? '\"' + file.name + '\" ' + _pgNo : _pgBad.message);", "                if (!_pgNo && _pgBad) $panel.data('fileSaid', _pgBad.message);", 'ftsaid', 'FT-said-goes'),
+    'ft-cancelled-stays': ("                    $panel.data('fileSaid', $status.text());\n                    return;\n", "                    return;\n", 'ftsaid', 'FT-said-cancelled-goes'),
+    'ft-refused-stays': ("                if (file && window.Penumbra.journalFileRefused && window.Penumbra.journalFileRefused(xhr)) $panel.data('fileSaid', $status.text());   // (2026-12-27, ftidy)\n", "", 'ftsaid', 'FT-said-goes'),
+    'ft-of-the-note-goes': ("return c === 'file' || c === 'upload' || c === 'doc_type' || (!c && (s === 400 || s === 413));", "return true;", 'ftsaid', 'FT-said-of-the-note-stays'),
+    'ft-changed-since-stays': ("return c === 'file' || c === 'upload' ||", "return c === 'upload' ||", 'ftsaid', 'FT-said-changed-since'),
+    'ft-sh-stays': ("            else sharedSaidGone(box, f);\n", "", 'ftsaidsh', 'FT-sh-goes-with-the-last'),
+    'ft-sh-of-another-goes': ("(f ? sd.files.indexOf(f) < 0 : sd.files.length > 0)", "(!f && sd.files.length > 0)", 'ftsaidsh', 'FT-sh-of-another-stays'),
+    'ft-sh-with-the-first': ("            if (!sd.files.length) sharedStatus(box, sd.rest[0], sd.rest[1]);", "            sharedStatus(box, sd.rest[0], sd.rest[1]);", 'ftsaidsh', 'FT-sh-goes-with-the-last'),
+    'ft-sh-saved-unsaid': ("failed.map(function (x) { return x.f; }), [null, saved]);", "failed.map(function (x) { return x.f; }));", 'ftsaidsh', 'FT-sh-goes-with-the-last'),
+    'ft-sh-text-wiped': ("            else sharedSaidGone(box);\n", "            else sharedStatus(box, null, '');\n", 'ftsaidask', 'FT-sh-of-the-text-stays'),
+    'ft-sh-ask-unsaid-by-a-refusal': ("if (ask) { text = (text ? text + ' ' : '') + ask; kind = kind || 'warn'; }", "if (ask && !text) { text = ask; kind = kind || 'warn'; }", 'ftsaidask', 'FT-sh-ask-stays'),
+    'ft-sh-ask-unsaid-by-the-rest': ("ask = (box._snAsk || {}).say;\n            if (!st) return;", "ask = kind === 'error' && !(box._snFiles || []).length ? '' : (box._snAsk || {}).say;\n            if (!st) return;", 'ftsaidask', 'FT-sh-ask-behind-the-rest'),
+    'ft-sh-ask-not-as-a-warning': ("+ ask; kind = kind || 'warn'; }", "+ ask; }", 'ftsaidask', 'FT-sh-ask-stays'),
+    'ft-sh-ask-not-kept': ("if (box._snAsk) { box._snAsk.say = ask; ask = ''; }", "", 'ftsaidask', 'FT-sh-ask-stays'),
+    'ft-sh-ask-twice': ("{ box._snAsk.say = ask; ask = ''; }", "{ box._snAsk.say = ask; }", 'ftsaidask', 'FT-sh-ask-stays'),
+    'ft-sh-ask-lost-by-a-close': ("                var ask = box._snAsk || { base:", "                var ask = (!box.isConnected && box._snAsk) || { base:", 'ftsaidask', 'FT-sh-ask-again-after-a-close'),
+    'ft-sh-mentions-go': ("['warn', add + (men ? ' ' + men : '')]);", "['warn', add]);", 'ftsaidask', 'FT-sh-mentions-stay'),
+    'ft-sh-last-word-stays': ("                $(box).children('.journal-rownote-status').remove();   // (2026-12-27, ftidy)", "                // (2026-12-27, ftidy)", 'ftsaidask', 'FT-sh-the-last-word-goes'),
+    'ft-sh-refused-stays': ("            else sharedSaidGone(box);\n", "", 'ftsaidask', 'FT-sh-ask-stays'),
+    'ft-sh-by-its-name': ("sd.files = sd.files.filter(function (x) { return x !== f; });", "sd.files = (box._snFiles || []).filter(function (x) { return sd.files.some(function (y) { return y.name === x.name; }); });", 'ftsaidask', 'FT-sh-picked-again'),
+    'ft-sh-whatever-it-says': ("!sd || st.textContent !== sd.text || ", "!sd || ", 'ftsaidask', 'FT-sh-of-the-text-stays'),
+    'ft-sh-more-unsaid': ("(mt ? ' ' + mt : ''), [], ['warn', add + (men ? ' ' + men : '')]);", "(mt ? ' ' + mt : ''), []);", 'ftsaidask', 'FT-sh-more-to-save-stays'),
     # ---- what failed, and a card opened again meanwhile
     'edit-into-draft': ("else if ($any || other) { where = cardPutBeside(", "else if (other) { where = cardPutBeside(", 'fsagain', 'FS-again-edit-posted'),
     'post-into-draft': ("            if (!$p && cardBoxOpen(dk, kind, key, true)) return cardPutBeside(dk, back);\n", "", 'fsagain', 'FS-again-post-posted'),
@@ -163,7 +193,7 @@ M = {
     'words-edit-not-gone': ("if (!n) { _seGone = true; return ''; }", "if (!n) return 'the note reads as it did';", 'fswordsed', 'FS-words-edit-gone'),
 }
 want = [a for a in args if not a.startswith('--')] or list(M)
-FILES = {'js': 'js/main.js', 'css': 'css/main.css'}
+FILES = {'js': 'js/main.js', 'css': 'css/main.css', 'day': 'js/penumbra_daybox.js'}
 def edits(n):
     old, new = M[n][0], M[n][1]
     return list(zip(old, new)) if isinstance(old, tuple) else [(old, new)]

@@ -113,7 +113,7 @@ m('p3-wide', 'p2-view-wide.fine', (".filter(function (n) { return !/^PIVOT:/i.te
 
 # ---- 2. charts in a file that a link makes --------------------------------------------------------------------------------------------------------
 m('f3-redraw', 'f2-button.not drawn again, f2-copy.not drawn again', ("if (/^(?:download|copy)_/.test(cmd)) _skipPostRender = true;", ""))
-m('f3-finish', 'f2-pdf.whole', ("if (live && Chart.animator.running(live)) { live.stop(); live.update('none'); }", ""))
+m('f3-finish', 'f2-pdf.whole, f2-xls.whole', ("if (live && Chart.animator.running(live)) { live.stop(); live.update('none'); }", ""))
 
 # ---- 7. a download link whose snapshot is gone ------------------------------------------------------------------------------------------------------
 m('g3-off', 'g2-99.said, g2-word.said, g2-none.said, g2-local.said, g2-local-bad.said, g2-500.said, g2-unread.said', ("function _pnbDlNoSnap(why, again, title) {\n        if (!_penumbraUrlOverrides.download) return false;", "function _pnbDlNoSnap(why, again, title) {\n        if (!title) return false;"))
@@ -124,7 +124,7 @@ m('g3-error', 'g2-99.said, g2-500.said', ("if (_pnbDlNoSnap(snapWhy(String(msg).
 m('g3-why', 'g2-99.said', ("return /^Snapshot not found/.test(msg) ? ", "return false ? "))
 m('g3-again', 'g2-500.ways', ("xhr.status !== 404)) return;", "false)) return;"))
 m('g3-ways', 'g2-99.ways, g2-word.ways', ("_pnbDlWays([_PNB_SNAP_PARTS], \"Download today's rows\", [_PNB_SNAP_PARTS, _PNB_FILE_PARTS], 'open the report as it is today', again));", "'');"))
-m('g3-parts', 'g2-99.ways', ("_PNB_SNAP_PARTS = /^(?:snap|snapview|asof)$/i", "_PNB_SNAP_PARTS = /^(?:snap|asof)$/i"))
+m('g3-parts', 'g2-99.ways', ("_PNB_SNAP_PARTS = /^(?:snap|snapview|snaplay|asof)$/i", "_PNB_SNAP_PARTS = /^(?:snap|snaplay|asof)$/i"))   # (2026-12-26, faultfix2) snaplay= joined the list
 m('g3-rest', 'g2-rest.ways', ("return '<a href=\"' + escapeHtml(window.location.pathname + _pnbLinkQs(u)) + '\" style=\"color:' + col", "return '<a href=\"' + escapeHtml(window.location.pathname + '?id=' + u.get('id')) + '\" style=\"color:' + col"))
 m('g3-asof', 'g2-asof.said, g2-asof.ways', ("if (penumbra_vars.asOfError) { _pnbDlNoSnap(", "if (false) { _pnbDlNoSnap("))
 m('g3-norun', 'g2-format-live.no run', ("if (_penumbraUrlOverrides.download && _pnbDlPoll === null) { isStateLoading = false; return; }", ""))
@@ -212,8 +212,8 @@ m('a4-seed', 'a3-mine.my width', ("if (Object.keys(e0).length) _pnbViewSessEntry
 # a4-seed-cols (the seed keeping the reader's column order) dropped 2026-12-09: no table of an earlier version's page reads that order (asoflayout), so nothing can turn red; the delete stays as a safeguard for the calculated columns' anchor and the empty-layout path
 m('a4-says', 'a3-says.says, a3-says-view.says', (": _pnbSessKey()   // (2026-12-08, linkfix3 #14) a shared view, an earlier version", ": false"))
 m('a4-note', 'a3-format.says', ("_pnbAsOfActive() ? 'For this page only (an earlier version of the report).' : 'Yours, in this browser.'", "'Yours, in this browser.'"))
-m('a4-restore', 'a3-restore.mine', ("if (!_pnbAsOfActive()) return !!loadColumnLayoutPrefs();", "return !!loadColumnLayoutPrefs();"))
-m('a4-drop', 'a3-restore.dropped', ("var disk = _pnbAsOfActive(), p = disk ? _pnbColPrefsDisk() : _spPrefMap('penumbra_column_prefs'), e = p[", "var disk = false, p = _spPrefMap('penumbra_column_prefs'), e = p["))
+m('a4-restore', 'a3-restore.mine', ("if (!_pnbPreviewActive()) return !!loadColumnLayoutPrefs();", "return !!loadColumnLayoutPrefs();"))   # (2026-12-26, faultfix2) the test is _pnbPreviewActive now: ?asof= and Version History's preview (these four)
+m('a4-drop', 'a3-restore.dropped, a3-restore.kept, a3-restore.none left', ("var disk = _pnbPreviewActive(), p = disk ? _pnbColPrefsDisk() : _spPrefMap('penumbra_column_prefs'), e = p[", "var disk = false, p = _spPrefMap('penumbra_column_prefs'), e = p["))
 m('a4-calc', 'a3-calc.kept nowhere, a3-calc.as it was', (C, "if (previewVisit(key)) { previewDefs = list; return true; }", ""))
 m('a4-calc-seen', 'a3-calc.seen', (C, "if (previewDefs && previewVisit(key)) return previewDefs.slice();", ""))
 
@@ -262,7 +262,7 @@ m('w4-other', 'w3-other.link', ("var out = [['id', (snap && snap.report) || new 
 m('w4-hidden', 'w3-hid-file.dialog, w3-hid-file.link, w3-hidq-file.dialog', ("if (parsed.hidden && !_given) return;", "if (parsed.hidden) return;"))
 m('w4-blank', 'w3-none-file.dialog, w3-none-file.link, w3-blank-file.dialog', ("var hasCur = p.current !== null && !isReserved;", "var hasCur = p.current !== null && p.current !== '' && !isReserved;"))
 m('w4-blank-link', 'w3-none-file.link, w3-blank-file.link', ("if (v !== null && typeof v !== 'undefined') {\n                link +=", "if (v !== null && v !== '' && typeof v !== 'undefined') {\n                link +="))
-m('w4-follow', 'w3-follow.file, w3-follow.full screen, w3-follow-cmp.link', ("if (asked.size && !asked.has(n)) return;", ""))
+m('w4-follow', 'w3-follow.dialog, w3-follow.file, w3-follow.full screen, w3-follow.quiet, w3-follow-cmp.link', ("if (asked.size && !asked.has(n)) return;\n                if (ok(n) && !has(n)", "if (ok(n) && !has(n)"))   # (2026-12-26, faultfix2) the connection string (apisnip2) has the same line: the one after it tells them apart
 m('w4-follow-dialog', 'w3-follow.dialog', ("if (!_given && has(stored, parsed.name) && (!asked.size || asked.has(parsed.name))) _cur", "if (!_given && has(stored, parsed.name)) _cur"))
 m('w4-forced', 'w3-forced.link', ("var embedChecked = hasCur && (!p.forced || p.given);", "var embedChecked = hasCur && !p.forced;"))
 m('w4-local', 'w3-local.dialog, w3-local.said', ("if (s && !s.id) return '<b>Not this snapshot.</b>", "if (false) return '<b>Not this snapshot.</b>"))
@@ -339,7 +339,7 @@ m('a4-adjust', 'a3-adjust.kept nowhere, a3-adjust.as it was', (C, "if (!stored &
 m('a4-adjust-seen', 'a3-adjust.seen', (C, "if (previewInputs && previewVisit(key)) return previewInputs;", ""))
 
 # ---- what the review of the build brought up --------------------------------------------------------------------------------------------------------------
-m('p3-snap-tab', 'p2-snap-tab.its own', ("Array.from(url.searchParams.keys()).forEach(function (k) { if (/^(?:view|vh|calc)$/i.test(k) || _PNB_CMP_PARTS.test(k)) url.searchParams.delete(k); });", ""))
+m('p3-snap-tab', 'p2-snap-tab.its own', ("Array.from(url.searchParams.keys()).forEach(function (k) { if (/^(?:view|vh|calc|snaplay)$/i.test(k) || _PNB_CMP_PARTS.test(k)) url.searchParams.delete(k); });", ""))   # (2026-12-26, faultfix2) snaplay= is left out too
 m('u4-snap-sort', 'u3-snap-sort.stays', ("if (typeof _pnbLinkLaid !== 'undefined' && _pnbLinkLaid) _pnbLinkLaid.s = null;", ""))
 m('k4-step', 'k2-pick.drawn', (GC, "if (cmpStep && comparing()) { return cmpStep; }", ""))
 m('k4-pick', 'k2-pick.500, k2-pick-ab.picked', (GC, "if (comparing()) { cmpStep = t.value === 'all' ? Infinity : Math.max(FLOOR, parseInt(t.value, 10) || DEFAULT); sync(); return; }", ""))
@@ -352,7 +352,8 @@ m('c4-run', 'c2-run.run', ("if (!_pendingSnapshotCompare && typeof _pnbCmpLeaveL
 m('c4-tear', 'c2-load.loaded, c2-group.grouped', ("if (typeof _pnbCmpLeaveLink === 'function') _pnbCmpLeaveLink();   // (2026-12-08, linkfix3 #16) ...and a link's leaves the address", ""))
 m('g3-cmp-name', 'g2-cmp-name.comparison', ("\n            && !(typeof _pnbViewLinkInComparison === 'function' && _pnbViewLinkInComparison())) ? _lazyViewedSnapshot", ") ? _lazyViewedSnapshot"))
 m('g3-other-name', 'g2-other-name.its own', ("&& _pnbSnapFromOtherReport(_snapOn)) baseName = String(_snapOn.reportTitle);", "&& _pnbSnapFromOtherReport(_snapOn)) ;"))
-m('g3-late', 'g2-late.its rows, g2-late.noErrors', (" && !(_penumbraUrlOverrides.snap && !isViewingSnapshot);", ";"))
+# (2026-12-27, faultfix3) no longer g2-late.noErrors: since dlempty the page says in a notice, not in an alert, that there is nothing to download
+m('g3-late', 'g2-late.its rows', (" && !(_penumbraUrlOverrides.snap && !isViewingSnapshot);", ";"))
 m('w4-file-picks', 'w3-file-picks.stay', ("if (v === undefined || this.disabled) return;", "return;"))
 
 # ==== the independent reviews, part "answers" (kit/edits/21) ==============================================================================
@@ -405,8 +406,8 @@ m('e4-held-many', 'e2-code-many.blank', ("if (picks.length && picks.every(p => S
 m('e4-held-sub', 'e2-code.blank', ("_ibTx(_pnbLinkHeld(_rawKey, _usp.get(_rawKey)))", "_ibTx(_usp.get(_rawKey))"))
 
 # ==== ...and part "saves" (kit/edits/22) ==================================================================================================
-m('a5-clear', 'a3-clear.names it', ("var cp = (_pnbAsOfActive() ? _pnbColPrefsDisk() : _spPrefMap('penumbra_column_prefs'))[reportName];", "var cp = _spPrefMap('penumbra_column_prefs')[reportName];"))
-m('a5-reset', 'a3-reset.cleared', ("var disk = _pnbAsOfActive(), p = disk ? _pnbColPrefsDisk() : _spPrefMap('penumbra_column_prefs');\n", "var disk = false, p = _spPrefMap('penumbra_column_prefs');\n"))
+m('a5-clear', 'a3-clear.names it', ("var cp = (_pnbPreviewActive() ? _pnbColPrefsDisk() : _spPrefMap('penumbra_column_prefs'))[reportName];", "var cp = _spPrefMap('penumbra_column_prefs')[reportName];"))
+m('a5-reset', 'a3-reset.cleared, a3-reset.my width', ("var disk = _pnbPreviewActive(), p = disk ? _pnbColPrefsDisk() : _spPrefMap('penumbra_column_prefs');\n", "var disk = false, p = _spPrefMap('penumbra_column_prefs');\n"))
 m('a5-reset-cols', 'a3-reset.cleared', ("if (!disk && (penumbra_vars.isAdmin || !window._penumbraHideColumns)) { delete _e.order;", "if ((penumbra_vars.isAdmin || !window._penumbraHideColumns)) { delete _e.order;"))
 m('a5-reset-lay', 'a3-reset.cleared', ("delete _e.hdr; if (!disk) delete _e.lay;", "delete _e.hdr; delete _e.lay;"))
 m('l5-other', 'l3-import.its columns', ("if (isClearAllAction) return;   // ...for another table", "// ...for another table"))

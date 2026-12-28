@@ -283,8 +283,8 @@ M = {
                    ['H2-export'], ['histplus']),
     'd-js-bom': ([('js/penumbra_journal.js', "        var blob = new Blob(['" + BS + "uFEFF' + lines.join(", "        var blob = new Blob([lines.join(")],
                  ['H2-export'], ['histplus']),
-    'd-js-shown': ([('js/penumbra_journal.js', "        _histShown = events;\n", "")],
-                   ['H2-export'], ['histplus']),
+    'd-js-shown': ([('js/penumbra_journal.js', "        _histShown = events;\n", "")],   # (2026-12-26, jmore) the list is drawn from it too
+                   ['H2-now', 'H2-person', 'H2-latest', 'H2-state', 'H2-export'], ['histplus']),
     # EQUIVALENT by design: without main.js's escapeCsvCell the export's own fallback still
     # guards a leading = (the app's guard is preferred for its plain-number exception).
     'eq-js-csvexport': ([('js/main.js', "    window.Penumbra.escapeCsvCell = escapeCsvCell;\n", "")],

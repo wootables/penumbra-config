@@ -28,8 +28,8 @@
 # (the Apply waiting for its rows), rgpivot (a pivot's sort left behind; the Apply's pivot branch; a throw)) and
 # Remove Grouping (the flat rows in the page's sort, the user's choice 10-23 over dropping it: rgremove, rgremoff (no
 # sort on: the report's own order), rgremlist (List, two levels), rgremsearch (a search typed), rgremguard (a pivot's
-# sort, a throw)). rgsort re-sorts on EVERY Apply, so cmpgsort's "next" flag went: the mutants that edit it
-# (cg-noresort, cg-noask, cg-reentry, cg-noconsume) are reported as superseded on a build without it, and cmpsort's
+# sort, a throw)). rgsort re-sorts on EVERY Apply, so cmpgsort's "next" flag went, and the mutants that edited it
+# (cg-noresort, cg-noask, cg-reentry, cg-noconsume) with it: rg-noapply has their checks (2026-12-26). cmpsort's
 # 'consumed' reads the hook's 'missing' as spent. rgpivot's harness page has an #exitPivotModeBtn (that scenario only).
 # Kit: penumbra_tests\rgsort\stage_20261023.
 #
@@ -131,7 +131,8 @@ CHK = {
     'n3crumb': ['twoNames', 'pointer', 'rootGoes', 'rootOpen', 'rootShown', 'midGoes', 'nameNot', 'clipped', 'bandDom'],
     # glmerge (2026-10-14): a selected branch is one table
     'nmerge': ['clickSelects', 'allLeaves', 'oneHead', 'aligned', 'noFoot', 'oneScroll', 'rowsAll', 'headStays',
-               'stripes', 'foldArrow', 'rowReopens', 'rowFolds', 'keysPass',   # glrefold: rowFolds 'enterSelects', 'backToLeaf', 'stripesBack', 'exitClean',
+               'stripes', 'foldArrow', 'rowReopens', 'rowFolds', 'keysPass',   # glrefold: rowFolds
+               'enterSelects', 'backToLeaf', 'stripesBack', 'exitClean',   # (2026-12-27, faultfix3) these four stood behind that comment since 3 November and were never judged
                'ptotal', 'ptAligned', 'ptPinned', 'ptNotTable', 'ptGone', 'boxKeep',   # gltot
                'hScroll', 'farCols',   # glhs
                'iconsInCells',   # glsweep: sort icons and grips stay in their header cell
@@ -162,7 +163,7 @@ CHK = {
     'narrow': ['stackedNarrow', 'listWide'],
     'kill': ['off', 'rowHidden'],
     # glfit (2026-10-14): sized for the group scrolled into place, not the 425px cap
-    'tallabove': ['boxFits', 'listFits', 'inPlace', 'tinyCap'],
+    'tallabove': ['boxFits', 'listFits', 'inPlace', 'tinyCap', 'listFloor'],
     'broken': ['fellBack', 'staysStacked'],
     'exit': ['onBefore', 'cssGuard', 'gone', 'reset', 'fieldReset'],
     # round 2
@@ -254,10 +255,6 @@ NEW_SETS = [('cmpgsort', 'function _pnbResortGroupedView()', NEW_CMPGSORT), ('rg
             ('bdlay', 'function _groupLayoutNorm(v)', NEW_BDLAY), ('grpcnt', 'function _groupValueCount(col)', NEW_GRPCNT),
             ('glrefold', '(glrefold, 2026-11-03)', NEW_GLREFOLD),   # its marker is in the MODULE (texts['mod'])
             ('bandrest', '(2026-12-25, bandrest) Each row once', ['L-nmergesplit-splitTotal', 'L-nmergesplit-splitMail'])]   # splitRows holds before it too
-# rgsort re-sorts on every Apply, so cmpgsort's "next" flag went with it: these mutants edit the flag and are
-# reported as superseded on a build without it (the marker), not run
-FLAG_MUTANTS = ('cg-noresort', 'cg-noask', 'cg-reentry', 'cg-noconsume')
-FLAG_MARKER = '_pnbGroupResortNext'
 # rgpaths sorts the flat rows as a pivot is left (its exit), so the Apply's pivot branch draws its groups from rows
 # already in the sort: removing that branch's own re-sort changes nothing there - rp-pivotboth removes both
 SUPERSEDED = {'rg-nopivot': ('function _pnbPreCompareGroupingBack(', 'rgpaths sorts the flat rows as the pivot is left (rp-pivotboth removes both)')}
@@ -291,13 +288,13 @@ MUTANTS = {
     'mailapi': ([('mod', "            return { branch: mBranch, tables: mTables.slice() };\n", "            return null;\n")],
                 ['L-nmail-oneCard', 'L-nmail-band', 'L-nmail-foot', 'L-nmail-rows', 'L-n3mail-pathName'], ['nmail', 'n3mail']),
     # the branch's other groups get cards of their own as well
-    'mailskip': ([('main', "                if (_mTables && _mTables[0] !== _ownTable) return;   // drawn in the first group's card\r\n", "")],
-                 ['L-nmail-oneCard'], ['nmail']),
+    'mailskip': ([('main', "                if (_mTables && _mTables[0] !== _ownTable) return null;   // drawn in the first group's card\r\n", '')],
+                 ['L-nmail-oneCard'], ['nmail']),   # (2026-12-26, faultfix2) grpasis: one card a call (mailpath and mailhidden too)
     # the card is titled with its first group's band, not the branch's
     'mailband': ([('main', "const $srcHeader = _mBranch ? $(_mBranch).children('.group-header') : $srcGroup.find('.group-header');", "const $srcHeader = $srcGroup.find('.group-header');")],
                  ['L-nmail-band'], ['nmail']),
     # a card without the groups above it (glpath: every card's, re-anchored)
-    'mailpath': ([('main', "                if (_mPath.length) groupNameText = _mPath.concat([groupNameText]).join(' \\u203A ');\r\n", "")],
+    'mailpath': ([('main', "                if (_mPath.length && !ownName) groupNameText = _mPath.concat([groupNameText]).join(' \\u203A ');   // (grpasis) ownName: nested, no path\r\n", '')],
                  ['L-n3mail-pathName', 'L-n3mail-oneLeaf', 'L-nmail-leafOwn', 'L-npath-listLeafPath', 'L-npath-listAllPaths',
                   'L-npath-stackedPaths', 'L-n3pdf-mailPath3'], ['n3mail', 'nmail', 'npath', 'n3pdf']),
     # ---- glpath: every card titled with its path ----
@@ -329,7 +326,7 @@ MUTANTS = {
     'mailbadge': ([('main', "                            const $tdClone = $('<td>').html(this.innerHTML);\r\n                            $tdClone.find('.pnb-sum-badge').remove();\r\n", "                            const $tdClone = $('<td>').html(this.innerHTML);\r\n")],
                   ['L-nmail-foot'], ['nmail']),
     # the groups inside a middle group the search hid get header-only cards
-    'mailhidden': ([('main', "                if ($srcGroup.parents('.group-wrapper.search-hidden').length) return;\r\n                const _ownTable", "                const _ownTable")],
+    'mailhidden': ([('main', "                if ($srcGroup.parents('.group-wrapper.search-hidden').length) return null;\r\n                const _ownTable", '                const _ownTable')],
                    ['L-n3mail-hiddenMid'], ['n3mail']),
     # a branch down to one group is that group's card
     'mailone': ([('mod', "if (!on || !mBranch || !mTables || !table || mTables.indexOf(table) < 0) { return null; }", "if (!on || !mBranch || !mTables || mTables.length < 2 || !table || mTables.indexOf(table) < 0) { return null; }")],
@@ -363,8 +360,8 @@ MUTANTS = {
     'edgecolor': ([('mod', "            if (ecol && r.style.getPropertyValue('--pnb-gl-edge') !== ecol) { r.style.setProperty('--pnb-gl-edge', ecol); }\n", "")],
                   ['L-boot-darkEdge', 'L-many-edgeColour'], ['boot', 'many']),
     # glgap: the group buttons touch the search box again
-    'nogap': ([('mcss', "    column-gap: 24px;\r\n", "")],   # glsweep: the header grid's gap
-              ['L-fitstacked-btnGap'], ['fitstacked']),
+    'nogap': ([('mcss', '    column-gap: 24px;\n', '')],   # glsweep: the header grid's gap
+              ['L-fitstacked-btnGap'], ['fitstacked']),   # (2026-12-26, faultfix2) main.css has LF line ends since e65935d
     # glhs: the groups under a selected branch clip again (main.css overflow: clip)
     'hsclip': ([('css', "body.pnb-gl-on #groupedResultsContainer .pnb-gl-merge .group-wrapper {\n    overflow: visible;\n}\n", "")],
                ['L-nmerge-hScroll', 'L-nmerge-farCols'], ['nmerge']),
@@ -388,8 +385,13 @@ MUTANTS = {
     'keepscroll': ([('mod', "            if (ke[0].scrollTop !== ke[1]) { ke[0].scrollTop = ke[1]; }\n", "")],
                    ['L-many-listKeep', 'L-nmerge-boxKeep'], ['many', 'nmerge']),
     # glmerge: a click on a branch's row only unfolds it again
-    'mgnosel': ([('mod', "        else if (fromClick) { selPath = path; expanded[path] = true; }\n", "        else if (fromClick) { expanded[path] = true; }\n")],
-                ['L-nmerge-clickSelects'], ['nmerge']),
+    'mgnosel': ([('mod',
+                  '        else if (fromClick) { selPath = path; expanded[path] = true; userFolded = Object.create(null); }\n',
+                  '        else if (fromClick) { expanded[path] = true; userFolded = Object.create(null); }\n')],
+                ['L-nmerge-clickSelects', 'L-nmerge-allLeaves', 'L-nmerge-aligned', 'L-nmerge-noFoot', 'L-nmerge-oneScroll', 'L-nmerge-rowsAll',
+                 'L-nmerge-headStays', 'L-nmerge-stripes', 'L-nmerge-foldArrow', 'L-nmerge-rowReopens', 'L-nmerge-rowFolds', 'L-nmerge-keysPass',
+                 'L-nmerge-ptotal', 'L-nmerge-ptAligned', 'L-nmerge-ptPinned', 'L-nmerge-ptNotTable', 'L-nmerge-boxKeep', 'L-nmerge-hScroll',
+                 'L-nmerge-farCols', 'L-nmerge-iconsInCells', 'L-nmerge-ariaOwns', 'L-nmerge-ptNames'], ['nmerge']),
     # glmerge: every group's header drawn
     # glrefold: a second click on a selected, unfolded branch's row does nothing again
     'refold': ([('mod', "        else if (fromClick && selPath === path && expanded[path]) { expanded[path] = false; }\n", "")],
@@ -508,8 +510,9 @@ MUTANTS = {
     'searchclass': ([('mod', "w.classList.toggle('pnb-gl-off', !k)", "w.classList.toggle('search-hidden', !k)")],
                     ['L-exports-allRows'], ['exports']),
     # no min-width: the selected table is squeezed like today, no sideways scroll
-    'nominwidth': ([('mod', "if (w > 0) { tbl.style.minWidth = w + 'px'; fitted.push([tbl, 'minWidth']); }", "")],
-                   ['L-wide-minWidth', 'L-wide-scrolls'], ['wide']),
+    # (2026-12-26, faultfix2) nor the headings' own px widths (widenHeads), whose sum held the table wide without it: the headings are cut short then
+    'nominwidth': ([('mod', "if (w > 0) { tbl.style.minWidth = w + 'px'; fitted.push([tbl, 'minWidth']); }", ""), ('mod', "            widenHeads(tbl);", "")],
+                   ['L-wide-minWidth', 'L-wide-scrolls', 'L-wide-headsFit'], ['wide']),
     # no fit: the box keeps the stacked 425px cap
     'nofit': ([('mod', "if (room >= MIN_FIT) {", "if (false) {")],
               ['L-boot-fit'], ['boot']),
@@ -555,8 +558,9 @@ MUTANTS = {
     'nopins': ([('mod', "            if (pinned > 0) {", "            if (false) {")],
                ['L-pinnarrow-shrinks', 'L-pinnarrow-noScroll'], ['pinnarrow']),
     # a column asks for its TEXT, not its heading: a long text column scrolls sideways again
-    'textwidth': ([('mod', "var label = String(th.textContent || '')", "var label = String(tbl.textContent || '')")],
-                  ['L-longtext-fits', 'L-longtext-minByHeadings'], ['longtext']),
+    # (2026-12-27, faultfix3) the table from the heading: measuring one is a function of its own since stackfit, which knows no tbl (an error, and the module off)
+    'textwidth': ([('mod', "var label = String(th.textContent || '')", "var label = String((th.closest('table') || th).textContent || '')")],
+                  ['L-longtext-fits', 'L-longtext-minByHeadings', 'L-longtext-tableFills'], ['longtext']),
     # the list keeps its own font size, whatever the density
     'nodensity': ([('mod', "        if (fs && l.style.fontSize !== fs) { l.style.fontSize = fs; }\n", "")],
                   ['L-density-compact', 'L-density-easy'], ['density']),
@@ -579,7 +583,7 @@ MUTANTS = {
     'nostepdone': ([('main', "            penumbraSyncActiveLayout();\r\n            $(document).trigger('penumbra:stepComplete');\r\n            return;\r\n", "            return;\r\n")],
                    ['L-switch-stepDone'], ['switch']),
     # a layout_switch takes the FIRST match again: a plain position beats one naming the layout on screen
-    'firstmatch': ([('main', "                if (s > best) { best = s; hit = i; }", "                if (s > 0 && hit < 0) { hit = i; }")],
+    'firstmatch': ([('main', '                if (s > best) { best = s; hit = i; _pvsw2HTies = [i]; }', '                if (s > 0 && hit < 0) { best = s; hit = i; _pvsw2HTies = [i]; }')],
                    ['L-switch-bestMatch'], ['switch']),
     # a layout_switch position that names a layout matches in either layout
     'anylayout': ([('main', "            if (_tl && _tl !== currentGroupLayout) return false;\r\n", "")],
@@ -606,8 +610,10 @@ MUTANTS = {
     'barcol2': ([('css', "    grid-column: 1;\n    grid-row: 2;\n    align-self: start;", "    grid-column: 2;\n    grid-row: 4;\n    align-self: start;")],
                 ['L-boot-barUnderList', 'L-many-barUnderList'], ['boot', 'many']),
     # the total's one-line width widens the list's column (the table loses that width)
-    'barwide': ([('css', "    contain: inline-size;\n", "")],
-                ['L-boot-barListWidth'], ['boot']),
+    'barwide': ([('css',
+                  '       rather than widening it (its one-line width took ~160px from the table). */\n    contain: inline-size;\n',
+                  '       rather than widening it (its one-line width took ~160px from the table). */\n')],
+                ['L-boot-barListWidth'], ['boot']),   # (2026-12-26, faultfix2) the total's heading has the same line since: the comment before it tells them apart
     # the box still gives up the total's height (glfit: one pass, so one edit)
     'barfit': ([('mod', "            var room = Math.floor(want - base - (cr.top - rTop) - under);", "            var room = Math.floor(want - base - (cr.top - rTop) - under - gtH);")],   # glfit: one pass now
                ['L-boot-fit'], ['boot']),
@@ -616,8 +622,14 @@ MUTANTS = {
                 ['L-boot-listFit'], ['boot']),
     # ---- round 4 (grplist4): one frame ----
     # the container is not the frame: three cards with gaps again
-    'noframe': ([('css', "    border: 1px solid var(--border-color, #d9dce1);\n    border-radius: 8px;\n    overflow: clip;\n    background: var(--bg-surface, #ffffff);\n}", "}")],
-                ['L-boot-frame'], ['boot']),
+    'noframe': ([('css',
+                  '    border: 1px solid var(--border-color, #d9dce1);\n'
+                  '    border-radius: 8px;\n'
+                  '    overflow: clip;\n'
+                  '    background: var(--bg-surface, #ffffff);\n'
+                  "    /* THE LIST'S PANE",
+                  "    /* THE LIST'S PANE")],
+                ['L-boot-frame'], ['boot']),   # (2026-12-26, faultfix2) gltint: the pane's shade stands under it
     # the total floats 8px under the list again
     'gaptotal': ([('css', "    margin-top: 0;\n    top: calc(var(--pnb-grp-base, 0px) + var(--pnb-gl-list-h, 0px));", "    margin-top: 8px;\n    top: calc(var(--pnb-grp-base, 0px) + var(--pnb-gl-list-h, 0px) + 8px);")],
                  ['L-boot-barFlush'], ['boot']),
@@ -684,8 +696,10 @@ MUTANTS = {
     'noimportant': ([('mod', "            plan[j][0].style.setProperty('width', plan[j][1] + 'px', 'important');", "            plan[j][0].style.width = plan[j][1] + 'px';")],
                     ['L-pinhash-headsFit', 'L-pinhash-important'], ['pinhash']),
     # the grouping dialog never wires the ? popover: the Layout tip shows nothing
-    'notipinit': ([('main', "        if (typeof initHelpPopover === 'function') initHelpPopover();\r\n        $('#groupingLightbox').css('display', 'flex').hide().fadeIn();", "        $('#groupingLightbox').css('display', 'flex').hide().fadeIn();")],
-                  ['L-tip-tipShows'], ['tip']),
+    # (2026-12-27, faultfix3) in both places: since helptip the first hover of any ? icon wires them too; no tip at all, so its other three checks are red as well
+    'notipinit': ([('main', "        if (typeof initHelpPopover === 'function') initHelpPopover();\r\n        $('#groupingLightbox').css('display', 'flex').hide().fadeIn();", "        $('#groupingLightbox').css('display', 'flex').hide().fadeIn();"),
+                   ('main', "        if (typeof initHelpPopover !== 'function') return;", "        return;")],
+                  ['L-tip-tipShows', 'L-tip-tipDescribes', 'L-tip-tipEditorSnippet', 'L-tip-tipReaderNoSnippet'], ['tip']),
     # opening the dialog does not repaint the radios: they keep the HTML default (Stacked)
     'nopaint': ([('main', "        _groupLayoutPaint();   // grplist3: the radios show it\r\n", "")],
                 ['L-radio-openShowsList'], ['radio']),
@@ -703,18 +717,8 @@ MUTANTS = {
     # the total's cells lose their column names
     'a11yptname': ([('mod', "                cell.setAttribute('aria-label', colName);\n", "")], ['L-nmerge-ptNames'], ['nmerge']),
     # ---- cmpgsort (2026-10-23): a comparison's Clear hands a sorted grouped view back sorted ----
-    # the Apply's regroup is not re-sorted (the bug)
-    'cg-noresort': ([('main', "                if (_resort) _pnbResortGroupedView();\r\n", "")],
-                    ['L-cmpsort-rowsBack', 'L-cmpsort-marksBack', 'L-cmpsort-repaint', 'L-cmpsort-cmpPutBack'], ['cmpsort']),
-    # the restore does not ask its Apply for the re-sort
-    'cg-noask': ([('main', "        _pnbGroupResortNext = true;\r\n", "")],
-                 ['L-cmpsort-rowsBack', 'L-cmpsortlist-multiBack', 'L-ncmpsort-nestBack'], ['cmpsort', 'cmpsortlist', 'ncmpsort']),
-    # the lazy-row re-entry (a big fill: the Apply waits for its rows, then runs again) drops the request
-    'cg-reentry': ([('main', "_pnbConfirmGrouping.call(_self, e, true, _auto, _resort); });", "_pnbConfirmGrouping.call(_self, e, true, _auto); });")],
-                   ['L-cmpsortprep-prepBack', 'L-cmpsortprep-prepMarks'], ['cmpsortprep']),
-    # the request outlives its Apply: every later Apply would re-sort
-    'cg-noconsume': ([('main', " : _pnbGroupResortNext; _pnbGroupResortNext = false;\r\n", " : _pnbGroupResortNext;\r\n")],
-                     ['L-cmpsort-consumed'], ['cmpsort']),
+    # (2026-12-26, faultfix2) cg-noresort, cg-noask, cg-reentry and cg-noconsume are out: they broke cmpgsort's "next" flag, which went on the day it came
+    # (rgsort re-sorts on every Apply). What they turned red, rg-noapply does, but for L-cmpsort-consumed, which asks after the flag alone.
     # the re-sorted groups keep the cloned headings' (missing) marks
     'cg-nomarks': ([('main', "            // Every group carries its own clone of the thead: this marks all of them.\r\n            updateHeaderIcons();\r\n", "")],
                    ['L-cmpsort-marksBack', 'L-cmpsortlist-multiMarks'], ['cmpsort', 'cmpsortlist']),
@@ -733,9 +737,13 @@ MUTANTS = {
                    ['L-cmpsortpivot-throwContained'], ['cmpsortpivot']),
     # ---- rgsort (2026-10-23): a sort made in the grouped view survives a regular regroup and Remove Grouping ----
     # the Apply's regroup is not re-sorted (the bug - a comparison's Clear is an Apply too)
-    'rg-noapply': ([('main', "                // never orders\r\n                _pnbResortGroupedView();\r\n", "                // never orders\r\n")],
+    'rg-noapply': ([('main', '                // never orders\r\n                _pnbResortGroupedView();\r\n', '                // never orders\r\n')],
                    ['L-rgapply-rowsBack', 'L-rgapply-marksBack', 'L-rgapply-menuSorted', 'L-rgapply-triggerSorted', 'L-rglist-multiBack',
-                    'L-nrgapply-nestBack', 'L-rgprep-prepBack', 'L-cmpsort-rowsBack'], ['rgapply', 'rglist', 'nrgapply', 'rgprep', 'cmpsort']),
+                    'L-nrgapply-nestBack', 'L-rgprep-prepBack', 'L-cmpsort-rowsBack', 'L-cmpsort-marksBack', 'L-cmpsort-repaint',
+                    'L-cmpsort-cmpPutBack', 'L-cmpsortlist-multiBack', 'L-ncmpsort-nestBack', 'L-cmpsortprep-prepBack', 'L-cmpsortprep-prepMarks',
+                    'L-rgapply-stripes', 'L-rgapply-repaint', 'L-rgapply-menuMarks', 'L-rgapply-triggerMarks', 'L-rglist-multiMarks',
+                    'L-rglist-shownSorted', 'L-nrgapply-nestMarks', 'L-rgprep-prepMarks', 'L-cmpsort-stripes', 'L-cmpsortlist-multiMarks',
+                    'L-cmpsortlist-shownSorted', 'L-ncmpsort-nestMarks'], ['rgapply', 'rglist', 'nrgapply', 'rgprep', 'cmpsort', 'cmpsortlist', 'ncmpsort', 'cmpsortprep']),   # (2026-12-26, faultfix2) with the checks of the four faults taken out above
     # the pivot branch (a pivot on screen is left first, then the grouping drawn) is not re-sorted
     'rg-nopivot': ([('main', "                _pnbResortGroupedView();   // (2026-10-23, rgsort) the page's sort on the groups drawn, as below\r\n", "")],
                    ['L-rgpivot-pivotBranch'], ['rgpivot']),
@@ -744,9 +752,12 @@ MUTANTS = {
                     "    function _pnbResortGroupedView() {\r\n        // (2026-10-23, rgpaths) No sort on: the marks only - the rebuild cloned the flat table's\r\n        // headings, which keep a flat sort's marks after the grouped view turned that sort off\r\n        // (repainted only when one shows: most rebuilds clone none).\r\n        if (!sortCriteria || !sortCriteria.length) { if (document.querySelector('#groupedResultsContainer th.sorted')) { try { updateHeaderIcons(); } catch (e) { } } return; }\r\n"), "    function _pnbResortGroupedView() {\r\n")],
                   ['L-rglist-noSortSame'], ['rglist']),
     # Remove Grouping leaves the flat rows as they were (the bug)
-    'rg-noflat': ([('main', "            _pnbResortFlatView();\r\n", "")],
+    'rg-noflat': ([('main',
+                    "            // the group tables only. Before the paging below, so page 1 is the sort's first rows.\r\n            _pnbResortFlatView();\r\n",
+                    "            // the group tables only. Before the paging below, so page 1 is the sort's first rows.\r\n")],
                   ['L-rgremove-flatSorted', 'L-rgremove-flatMarks', 'L-rgremove-pageSorted', 'L-rgremove-staleGone', 'L-rgremoff-offNatural',
-                   'L-rgremoff-offUnmarked', 'L-rgremlist-multiFlat', 'L-rgremsearch-searchSorted'], ['rgremove', 'rgremoff', 'rgremlist', 'rgremsearch']),
+                   'L-rgremoff-offUnmarked', 'L-rgremlist-multiFlat', 'L-rgremsearch-searchSorted', 'L-rgremove-flatRepaint',
+                   'L-rgremlist-multiFlatMarks', 'L-rgremsearch-searchMarks'], ['rgremove', 'rgremoff', 'rgremlist', 'rgremsearch']),   # (2026-12-26, faultfix2) the snapshot's layout has the same line: the comment before it tells them apart (rg-flatlate too)
     # the flat rows sorted, their headings left as they were
     'rg-flatmarks': ([('main', "            penumbraSortTbodyInPlace($tb);\r\n            updateHeaderIcons();\r\n        } catch (e) {\r\n", "            penumbraSortTbodyInPlace($tb);\r\n        } catch (e) {\r\n")],
                      ['L-rgremove-flatMarks', 'L-rgremove-staleGone', 'L-rgremlist-multiFlatMarks', 'L-rgremsearch-searchMarks'], ['rgremove', 'rgremlist', 'rgremsearch']),
@@ -763,9 +774,12 @@ MUTANTS = {
     'rg-flatcatch': ([('main', "            try { console.warn('[rgsort] flat re-sort skipped:', e); } catch (x) { }\r\n", "            throw e;\r\n")],
                      ['L-rgremguard-throwFlat'], ['rgremguard']),
     # the flat re-sort after the paging: page 1 keeps the rows the old order put there
-    'rg-flatlate': ([('main', "            _pnbResortFlatView();\r\n", ""),
-                     ('main', "            updateTableBorders();\r\n            // FORCE containerization when returning to main view\r\n",
-                      "            _pnbResortFlatView();\r\n            updateTableBorders();\r\n            // FORCE containerization when returning to main view\r\n")],
+    'rg-flatlate': ([('main',
+                      "            // the group tables only. Before the paging below, so page 1 is the sort's first rows.\r\n            _pnbResortFlatView();\r\n",
+                      "            // the group tables only. Before the paging below, so page 1 is the sort's first rows.\r\n"),
+                     ('main',
+                      '            updateTableBorders();\r\n            // FORCE containerization when returning to main view\r\n',
+                      '            _pnbResortFlatView();\r\n            updateTableBorders();\r\n            // FORCE containerization when returning to main view\r\n')],
                     ['L-rgremove-pageSorted'], ['rgremove']),
     # ---- rgpaths (2026-10-23): the rest of the paths that redraw a view ----
     # a search cleared in the grouped view: its rebuild not re-sorted (the bug)
@@ -781,10 +795,11 @@ MUTANTS = {
     'rp-nojournal': ([('main', "                // search below only hides rows in place)\r\n                _pnbResortGroupedView();\r\n", "                // search below only hides rows in place)\r\n")],
                      ['L-rpjournal-jrnSorted', 'L-rpjournal-jrnStripes'], ['rpjournal']),
     # a pivot's exit leaves the flat rows as they were (the bug)
-    'rp-noexit': ([('main', "                if (_pnbPivotOn) _pnbResortFlatView(true);\r\n", "")],
-                  ['L-rppivot-exitNatural', 'L-rppivot-exitPage', 'L-rppivot-pivotSortGone', 'L-rppivot-rowFieldKept', 'L-rppivot-exitSearch'], ['rppivot']),
+    'rp-noexit': ([('main', '                if (_pnbPivotOn) {\r\n                    _pnbResortFlatView(true);\r\n', '                if (false) {\r\n                    _pnbResortFlatView(true);\r\n')],
+                  ['L-rppivot-exitNatural', 'L-rppivot-exitPage', 'L-rppivot-pivotSortGone', 'L-rppivot-rowFieldKept', 'L-rppivot-exitSearch',
+                   'L-rppivot-pivotRepaint', 'L-rppivot-pivotShiftClick'], ['rppivot']),   # (2026-12-26, faultfix2) pvsortaside: the sort set aside for the pivot is put back in the same block (the next three too)
     # ...re-sorts them, but keeps the pivot's own sort
-    'rp-exitkeep': ([('main', "                if (_pnbPivotOn) _pnbResortFlatView(true);\r\n", "                if (_pnbPivotOn) _pnbResortFlatView();\r\n")],
+    'rp-exitkeep': ([('main', '                if (_pnbPivotOn) {\r\n                    _pnbResortFlatView(true);\r\n', '                if (_pnbPivotOn) {\r\n                    _pnbResortFlatView();\r\n')],
                     ['L-rppivot-pivotSortGone', 'L-rppivot-pivotRepaint', 'L-rppivot-pivotShiftClick'], ['rppivot']),
     # the flat helper never drops a sort that is not the flat table's
     'rp-nodrop': ([('main', "            if (!ours && dropForeign) { sortCriteria = []; return _pnbResortFlatView(); }\r\n", "")],
@@ -794,14 +809,14 @@ MUTANTS = {
     'rp-droprows': ([('main', "{ sortCriteria = []; return _pnbResortFlatView(); }", "{ sortCriteria = []; return; }")],
                     ['L-rppivot-pivotSortGone'], ['rppivot']),
     # ...drops a sort that is not the flat table's with no pivot on screen too ("View in table" from any view)
-    'rp-exitalways': ([('main', "                if (_pnbPivotOn) _pnbResortFlatView(true);\r\n", "                _pnbResortFlatView(true);\r\n")],
+    'rp-exitalways': ([('main', '                if (_pnbPivotOn) {\r\n                    _pnbResortFlatView(true);\r\n', '                if (true) {\r\n                    _pnbResortFlatView(true);\r\n')],
                       ['L-rppivot-noPivotKeeps'], ['rppivot']),
     # a rebuild with no sort on keeps the marks it cloned from the flat headings
     'rp-nomarksoff': ([('main', "if (!sortCriteria || !sortCriteria.length) { if (document.querySelector('#groupedResultsContainer th.sorted')) { try { updateHeaderIcons(); } catch (e) { } } return; }", "if (!sortCriteria || !sortCriteria.length) return;")],
                       ['L-rpmarksoff-offSearchUnmarked', 'L-rpmarksoff-offApplyUnmarked'], ['rpmarksoff']),
     # the Apply's pivot branch with neither the exit's flat re-sort nor its own: its groups in the flat order
-    'rp-pivotboth': ([('main', "                if (_pnbPivotOn) _pnbResortFlatView(true);\r\n", ""),
-                      ('main', "                _pnbResortGroupedView();   // (2026-10-23, rgsort) the page's sort on the groups drawn, as below\r\n", "")],
+    'rp-pivotboth': ([('main', '                if (_pnbPivotOn) {\r\n                    _pnbResortFlatView(true);\r\n', '                if (false) {\r\n                    _pnbResortFlatView(true);\r\n'),
+                      ('main', "                _pnbResortGroupedView();   // (2026-10-23, rgsort) the page's sort on the groups drawn, as below\r\n", '')],
                      ['L-rgpivot-pivotBranch'], ['rgpivot']),
     # a comparison taking over from a pivot keeps the pivot's sort (compare-to-live; A-vs-B)
     'rp-noentry': ([('main', "                        _pnbResortFlatView(true);\r\n                    }\r\n\r\n                    let decompressed", "                    }\r\n\r\n                    let decompressed")],
@@ -1004,10 +1019,6 @@ try:
             if m in SUPERSEDED and SUPERSEDED[m][0] in texts['main']:
                 gone += 1
                 print('  SKIP  mutant %-15s superseded: %s' % (m, SUPERSEDED[m][1]))
-                continue
-            if m in FLAG_MUTANTS and FLAG_MARKER not in texts['main']:
-                gone += 1
-                print('  SKIP  mutant %-15s superseded: rgsort re-sorts on every Apply (no %s in this build)' % (m, FLAG_MARKER))
                 continue
             edits, must, scns = MUTANTS[m]
             res = evaluate(run_build(mutate(texts, m), scns), scns)

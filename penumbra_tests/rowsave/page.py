@@ -77,7 +77,7 @@ def rig(texts):
         "  var __realAjax = jQuery.ajax;\n  jQuery.ajax = function (a, b) {\n    var opts = (typeof a === 'string') ? jQuery.extend({ url: a }, b || {}) : (a || {});\n    var url = String(opts.url || '');\n"
         "    var mine = window.__myAjax(__realAjax, opts, url); if (mine) return mine;\n")
     # the app's accessibility layer, before main.js as on the site: it gives a new dialog its focus, 30 ms after it opened
-    rep('<script src="main_hc.js"></script>', '<script src="penumbra_a11y.js"></script>\n<script src="main_hc.js"></script>')
+    rep('<script src="main_hc.js"></script>', '<script src="penumbra_a11y.js"></script>\n<script src="penumbra_daybox.js"></script>\n<script src="main_hc.js"></script>')   # (2026-12-25, daybox2) the date boxes' own file
     rep('<script src="driver.js"></script>', '<script src="penumbra_fields.js"></script>\n<script src="penumbra_rowsave.js"></script>\n<script src="page_driver.js"></script>')
     return h
 
@@ -90,7 +90,7 @@ def write_stage(d, texts):
     open(os.path.join(d, 'harness.html'), 'w', encoding='utf-8', newline='\n').write(rig(texts))
     fill(d, texts)
 # the files a planted fault can be in: (the name on the stage, its key in texts, the file in the app)
-FILES = [('main_hc.js', 'main', 'js/main.js'), ('main.css', 'css', 'css/main.css'), ('penumbra_rowsave.js', 'rs', 'js/penumbra_rowsave.js'), ('penumbra_rowsave.css', 'rscss', 'css/penumbra_rowsave.css'),
+FILES = [('main_hc.js', 'main', 'js/main.js'), ('penumbra_daybox.js', 'day', 'js/penumbra_daybox.js'), ('main.css', 'css', 'css/main.css'), ('penumbra_rowsave.js', 'rs', 'js/penumbra_rowsave.js'), ('penumbra_rowsave.css', 'rscss', 'css/penumbra_rowsave.css'),
          ('penumbra_tiles.js', 'tiles', 'js/penumbra_tiles.js'), ('penumbra_bulkset.js', 'bulk', 'js/penumbra_bulkset.js'), ('penumbra_palette.js', 'pal', 'js/penumbra_palette.js'), ('dash_piece.js', 'dash', 'js/penumbra_dashboard.js')]
 def dash_piece(t):   # the dashboard's refresh, which nothing outside that file can reach: its two functions, with the rest of the page made up
     return ('window.__dashTick = function (DASH, refreshed) {\nvar refreshTimer = null, _refreshPaused = false, editMode = false, _tileLastRefresh = {}, cdEndsAt = 0, cdTotal = 0, tick = null;\n'

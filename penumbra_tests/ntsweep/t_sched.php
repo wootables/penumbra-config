@@ -130,9 +130,9 @@ if ($on('o9')) {
     foreach (array('CONNECTTIMEOUT', 'MAXREDIRS', 'PROTOCOLS', 'SSL_VERIFYHOST', 'SSL_VERIFYPEER', 'TIMEOUT', 'USERAGENT', 'FAILONERROR', 'RETURNTRANSFER') as $i => $c) if (!defined('CURLOPT_' . $c)) define('CURLOPT_' . $c, 1000 + $i);
     if (!defined('CURLPROTO_HTTP')) { define('CURLPROTO_HTTP', 1); define('CURLPROTO_HTTPS', 2); define('CURLPROTO_FTP', 4); define('CURLPROTO_FTPS', 8); }
     require_once BUILD . '/plugins/pdf_generator.php';
-    // the e-mail's own grouped PDF lane, its lines lifted from the runner
+    // the e-mail's own grouped PDF lane, its lines lifted from the runner: the first of the three (the other two are a recipient's)
     $src = file(APP . '/schedule_runner.php'); $a = null; $b = null;
-    foreach ($src as $i => $l) { if ($i < 32000 || $i > 34000) continue; if ($a === null && strpos($l, '// Grouped: build array of group chunks for per-page rendering') !== false) $a = $i; if ($a !== null && $b === null && $i > $a && strpos($l, '// Standard: build a single table') !== false) $b = $i; }
+    foreach ($src as $i => $l) { if ($a === null && strpos($l, '// Grouped: build array of group chunks for per-page rendering') !== false) $a = $i; if ($a !== null && $b === null && $i > $a && strpos($l, '// Standard: build a single table') !== false) $b = $i; }
     $lane = implode('', array_slice($src, $a, $b - 1 - $a));   // up to "} else {"
     $OPT = array('orientation' => 'landscape', 'paper_size' => 'letter', 'font_name' => 'dejavusans', 'font_size' => 7, 'header_bg' => '#336699', 'header_font' => '#FFFFFF', 'row_text' => 'Rows: 4');
     $long = 'Waiting on the sponsor: they asked for a revised budget justification, two letters of support and a data plan; Jane will send all of it on Monday and call the program officer the day after to be sure it arrived before the deadline.';
@@ -173,6 +173,10 @@ if ($on('o9')) {
     chk('O9-lengths: every length from 60 to 140 characters', !$bad, json_encode($bad));
     $p = $draw(array(array('label' => $long . ' (12 rows)', 'agg' => '', 'html' => $tbl))); $h = $head($p[0], 'CELLONE');
     chk('O9-nosum: a long name without a summary', $h['ok'] && $h['text'] === $long . ' (12 rows)', json_encode($h));
+    // (2026-12-25, setaside) a name, and a Mode, of several lines: one line, no line break drawn as a character
+    $p = $draw(array(array('label' => "First line\nSecond line (2)", 'agg' => "Mode of T: One\r\n  Two", 'html' => $tbl), array('label' => "A \r\n\r\n B (1)", 'agg' => '', 'html' => $tbl)));
+    $h = array(); foreach ($p as $x) { $y = $head($x, 'CELLONE'); $h[] = array($y['ok'], implode('|', array_map(function ($l) { return $l[2]; }, $y['lines']))); }
+    chk('O9-lines: a name of several lines is one line, and so is a Mode', $h === array(array(true, 'First line Second line (2)|Mode of T: |One Two'), array(true, 'A B (1)')), json_encode($h));
     $p = $draw(array(array('label' => 'Math (3 rows)', 'agg' => 'Mode of NEXT STEP: ' . htmlspecialchars($long . ' R&D'), 'html' => $tbl))); $h = $head($p[0], 'CELLONE');
     chk('O9-longsum: a summary longer than the page (the Mode of a text column)', $h['ok'] && strpos($h['text'], 'Math (3 rows)') === 0 && strpos($h['text'], 'Mode of NEXT STEP: ' . $long . ' R&D') !== false, json_encode($h));
     $p = $draw(array(array('label' => $long . ' (3 rows)', 'agg' => 'Mode of NEXT STEP: ' . $long, 'html' => $tbl)), array('orientation' => 'portrait')); $h = $head($p[0], 'CELLONE', 210.9);

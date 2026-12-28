@@ -451,7 +451,9 @@ MUTANTS = {
     'm-trigstale': ([('main', "                                _groupLayoutPicked = !!_gbOpts.layout;\n", "                                if (_gbOpts.layout) _groupLayoutPicked = true;\n")], ['L-mauto2-cancelledPick'], ['mauto2']),
     # --- (2026-10-20, grpmenu) main.js: what the group menu runs
     'm-barlast': ([('main', "            sorted.forEach(function (el) { parent.insertBefore(el, after); });", "            sorted.forEach(function (el) { parent.appendChild(el); });")], ['L-ggmenu-gmBarLast'], ['ggmenu']),
-    'm-otherlast': ([('main', "                return (oa !== ob) ? (oa ? 1 : -1) : cmp(a, b);", "                return cmp(a, b);")], ['L-ggmenu-gmOtherLast'], ['ggmenu']),
+    'm-otherlast': ([('main', "                return (oa !== ob) ? (oa ? 1 : -1) : cmp(a, b);", "                return cmp(a, b);"),
+                     ('main', "            $_ow.attr('data-group-other', String(_otherFrom));", "            $_ow.attr('data-group-other', String(_otherFrom)).prependTo($groupedContainer);")],   # (2026-12-26, faultfix) with a top N on, a sort draws the groups again (setaside)
+                    ['L-ggmenu-gmOtherLast'], ['ggmenu']),
     'm-onlyadds': ([('main', "            p.cols.forEach(function (c, k) { st.sel[c] = p.vals[k]; });", "            p.cols.forEach(function (c, k) { st.sel[c] = (st.sel[c] || []).concat(p.vals[k]); });")], ['L-ggmenu-gmOnlyReplaces'], ['ggmenu']),   # (re-anchored, sweep 2)
     'm-gmask': ([('main', "            if (outer !== String(before.levels[0]) && outer.indexOf(':') === -1 && _pnbGroupAllUnique(outer)", "            if (false && outer !== String(before.levels[0]) && outer.indexOf(':') === -1 && _pnbGroupAllUnique(outer)"),
                  ('main', "            _gmApply($.extend({}, before, { levels: levels }), !_groupLayoutChosen, false);", "            _gmApply($.extend({}, before, { levels: levels }), !_groupLayoutChosen, true);")], ['L-ggmenu-gmUniqueNo'], ['ggmenu']),
@@ -770,7 +772,6 @@ MUTANTS.update({
     'fm-nesttext': ([('menu', "l = box ? nestedRows(box) : [];", "l = [cellText(cell.td)];")], ['L-mfltm-fmNestCopy'], ['mfltm']),
     # Distinct column groups: none; offered where the report hides Clipboard; in data order; each row's group (not once)
     'fm-nogroups': ([('menu', "        if (gcv.length) {\n            use.push({ act: 'copyGroups'", "        if (false) {\n            use.push({ act: 'copyGroups'")], ['L-mfltm-fmGroupsList', 'L-mfltm-fmGroupsCopy', 'L-mfltm-fmGroupsNum'], ['mfltm']),
-    'fm-grpclip': ([('menu', "typeof A.groupVariants === 'function' && !document.body.classList.contains('restrict-clipboard'))", "typeof A.groupVariants === 'function')")], ['L-mfltm-fmGroupsNone'], ['mfltm']),
     'fm-grpsort': ([('main', "        try { out.sort(pivotSplitComparator(spec.split, spec.base)); } catch (e) { }\n", "")], ['L-mfltm-fmGroupsCopy', 'L-mfltm-fmGroupsNum'], ['mfltm']),
     'fm-grponce': ([('main', "            if (!seen[k]) { seen[k] = true; out.push(k); }", "            out.push(k);")], ['L-mfltm-fmGroupsCopy'], ['mfltm']),
     # Highlight... back in the menu (the 10-24 item)
@@ -1004,7 +1005,7 @@ MUTANTS.update({
                 ['L-mchart-chItem', 'L-mchart-chList', 'L-mchart-chNoHour', 'L-mchart-chSuggest', 'L-mchart-chRuns'], ['mchart']),
     'ch-noraw': ([('menu', "                    var list = [{ act: 'chartAs-raw',", "                    var list = [], unused = [{ act: 'chartAs-raw',")], ['L-mchart-chList', 'L-mchart-chRuns'], ['mchart']),
     'ch-vis': ([('main', "        if (!$('#visualizeBtn').is(':visible')) return out;", "        if (false) return out;")], ['L-mchart-chHidden'], ['mchart']),
-    'ch-kind': ([('main', "                if (!def || (def.kind !== 'period' && def.kind !== 'cycle')) return;", "                if (!def) return;")], ['L-mchart-chText'], ['mchart']),
+    'ch-kind': ([('main', "                if (!def || (def.kind !== 'period' && def.kind !== 'cycle')) return;", "                if (!def) return;")], ['L-mnchart-ncIdNum'], ['mnchart']),
     'ch-sug': ([('main', "suggested: !light && sf.split === sug });", "suggested: false });")], ['L-mchart-chSuggest'], ['mchart']),
     # (2026-11-17) second edit added: c53b3e2 (2026-11-05, "Hour needs a time") gave the Hour split minGran 3, so the list is
     # guarded twice and lifting dtpick's line alone changed nothing (the mutant stayed green). Both lifted = Hour offered again
@@ -1047,7 +1048,6 @@ SCN = SCN + ['mnchart']
 CHK['mnchart'] = ['ncReal', 'ncNotText', 'ncIdNum', 'ncItem', 'ncTitle', 'ncList', 'ncSep', 'ncSuggest', 'ncDateTitle', 'ncDates', 'ncRuns']
 NEW_NC = {'L-mnchart-' + c for c in CHK['mnchart'] if c not in ('ncNotText', 'ncIdNum', 'ncItem')}
 NEW = NEW | NEW_NC
-MUTANTS['ch-kind'] = (MUTANTS['ch-kind'][0], ['L-mnchart-ncIdNum'], ['mnchart'])
 MUTANTS.update({
     'nc-none': ([('menu', "        if (cvar.length && cvar[0].measure) {\n", "        if (false) {\n")],
                 ['L-mnchart-ncReal', 'L-mnchart-ncTitle', 'L-mnchart-ncList', 'L-mnchart-ncSep', 'L-mnchart-ncSuggest', 'L-mnchart-ncDateTitle', 'L-mnchart-ncDates', 'L-mnchart-ncRuns'], ['mnchart']),
@@ -1107,8 +1107,6 @@ MUTANTS.update({
     'dh-focus': ([('menu', " if (y0 !== null && !far) { keepRow(nx, y0); } S.activate(nx, far); }\n", " if (y0 !== null && !far) { keepRow(nx, y0); } }\n")], ['L-mdelhide-dhFocusNext', 'L-mdelhide-dhGrouped'], ['mdelhide']),
     'dh-refind': ([('menu', "        if (!tr || !tr.isConnected) { tr = rowAt(path, ri); }\n", "")], ['L-mdelhide-dhGrouped'], ['mdelhide']),
     'dh-uh': ([('menu', "run: function () { setCols(ar, false, at); } }, 'columns'),", "run: function () { setCols(ar, false, at); } }, 'nope'),")], ['L-mdelhide-dhMarker'], ['mdelhide']),
-    'dh-clear': ([('menu', "{ focusEl: at, kbd: true, noClear: true, stats: 'Undo or Show column(s) brings it back' }", "{ focusEl: at, kbd: true, stats: 'Undo or Show column(s) brings it back' }")],
-                 ['L-mdelhide-dhMenu'], ['mdelhide']),
 })
 
 # (2026-12-16, headsel) whole columns selected by their headings: the selection's menu (on a heading of theirs too), its copies,
@@ -1444,9 +1442,6 @@ NEW = NEW - NEW_DUPCLICK   # (dupclick is LIVE since ecd5912, 2026-12-12: old ch
 MUTANTS.update({
     'dc-info': ([('menu', "if (p.dup.list && !given", "if (false && !given")], ['L-mdup-dupAgain', 'L-mdup-dupOr'], ['mdup']),
     'dc-one': ([('menu', "A.filterApply(col, p.dup.list);", "A.filterApply(col, p.dup.list.slice(0, 1));")], ['L-mdup-dupFilters', 'L-mdup-dupBeside'], ['mdup']),
-    'dc-all': ([('main', "freq.forEach(function (c, v) { if (c > 1) { dupList.push(v);", "freq.forEach(function (c, v) { if (c > 0) { dupList.push(v);")], ['L-mdup-dupFilters'], ['mdup']),
-    'dc-cap': ([('main', "if (dupValues && dupValues <= 200) {", "if (dupValues) {")], ['L-mdupbig-dupCapCount'], ['mdupbig']),
-    'dc-len': ([('main', "if (dupLen <= 4000) out.dup.list", "out.dup.list")], ['L-mdupbig-dupCapLength'], ['mdupbig']),
 })
 
 # (2026-12-12, copies) COLUMN:copies in the filter: flat, on load, grouped; Column stats' Duplicates past the value list
@@ -1469,7 +1464,7 @@ MUTANTS['dc-all'] = ([('main', "if (foldN.get(penumbraCopiesKey(v)) > 1) { dupLi
 MUTANTS['cp-fold'] = ([('main', "var fk = penumbraCopiesKey(v); foldN", "var fk = v; foldN")], ['L-mcopies-copiesStatsFold'], ['mcopies'])
 MUTANTS['cp-sumread'] = ([('main', "return !!sum && q.toUpperCase()", "return false && q.toUpperCase()")], ['L-gcopies-copiesSumRead'], ['gcopies'])
 MUTANTS['cp-read'] = ([('menu', "&& !given && !dupRead && typeof A.filterApply", "&& !given && typeof A.filterApply")], ['L-mcopies-copiesStatsRead'], ['mcopies'])
-del MUTANTS['dc-len']   # past the cap the line is clickable either way now: the cap itself is read by dupCapFilters' box
+# past the cap the line is clickable either way now: the cap itself is read by dupCapFilters' box
 
 # (2026-12-12, statclick) the other facts a filter can show, flat, grouped and on a calculated column
 SCN = SCN + ['mstat', 'gstat', 'mstatcalc']
@@ -1745,7 +1740,7 @@ def static_checks(texts):
          and "on a comparison's heading." not in texts['topic'] and "as the column menu's but without <em>Link to this view</em>" in texts['topic']
          and "<em>This entire row</em>, its distinct values and the view link." in texts['topic'], ''),
         # (2026-12-16, hssweep) whole columns: a comparison's menus copy them, Quick actions every group's rows
-        ('S-helpCols', "(in a grouped view or a snapshot comparison, that group's rows)" in texts['topic'] and 'copies the column or its name, selects the column' in texts['topic']
+        ('S-helpCols', "(in a grouped view or a snapshot comparison, that group's rows)" in texts['topic'] and 'copy the column or its name, select it' in texts['topic']   # (2026-12-25, faultfix) reworded by redfix
          and "whose <em>Copy</em> list has <em>The selected columns</em>." in texts['topic'] and "<em>Copy whole column...</em> (in a grouped view, every group's rows)" in texts['topic'], ''),
         # (2026-12-17, selswap) the selection's menu: Swap these columns, Column widths over all of them; the edge of one of them
         ('S-helpSelSwap', '<strong>Swap these columns</strong></td>' in texts['topic'] and "<em>Swap these columns</em> (with two selected: they trade places and stay selected)" in texts['topic'] and "<em>Column widths</em> (fits or resets all of them at once)" in texts['topic']

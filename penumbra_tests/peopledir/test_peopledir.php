@@ -328,9 +328,9 @@ if ($missing) {
     ok(strpos($r, "penumbra_pr_has_recipient_token((string)\$options['custom_condition_expr'])") !== false, 'runner: a recipient variable in the custom skip condition is detected ($condHasRecipVars)');
     ok(strpos($r, '!$filterHasRecipVars && !$condHasRecipVars && isset($options[\'skip_custom_condition\'])') !== false, 'runner: the broadcast evaluation stands down when the condition needs a recipient');
     ok(strpos($r, 'if (!$usesPerRecipientVars && $condHasRecipVars) {') !== false, 'runner: such a condition promotes the task to individual sends');
-    ok(strpos($r, 'evaluate_custom_condition(_sr_substitute_recipient_vars_sql($customCondExpr, $r), $prCondFlatData') !== false, 'runner: the per-recipient query path resolves the condition for the recipient first');
-    ok(strpos($r, 'evaluate_custom_condition(_sr_substitute_recipient_vars_sql($prfCondExpr, $r), $prfFlatData') !== false, 'runner: the per-recipient filter path too');
-    ok(strpos($r, '$prsCondExpr = _sr_substitute_recipient_vars_sql(trim((string)$options[\'custom_condition_expr\']), $r);') !== false && strpos($r, 'evaluate_custom_condition($prsCondExpr, $snippetFlatData, $snippetColumns') !== false, 'runner: the shared-data path evaluates the resolved condition per recipient against the shared rows');
+    ok(strpos($r, 'evaluate_custom_condition(_sr_condition_recipient_vars($customCondExpr, $r), $prCondFlatData') !== false, 'runner: the per-recipient query path resolves the condition for the recipient first');
+    ok(strpos($r, 'evaluate_custom_condition(_sr_condition_recipient_vars($prfCondExpr, $r), $prfFlatData') !== false, 'runner: the per-recipient filter path too');
+    ok(strpos($r, '$prsCondExpr = _sr_condition_recipient_vars(trim((string)$options[\'custom_condition_expr\']), $r);') !== false && strpos($r, 'evaluate_custom_condition($prsCondExpr, $snippetFlatData, $snippetColumns') !== false, 'runner: the shared-data path evaluates the resolved condition per recipient against the shared rows');
     // Tested NORMALIZED since 2026-09-23 late ("{ PI_ELIGIBLE }" = "{PI_ELIGIBLE}", like the runner; the bracespace suite owns that).
     ok(strpos($src['js/main.js'], "re.test(_pnbCanonBraceTokens($('#schedCustomConditionExpr').val() || ''))") !== false, 'main.js: the form counts a condition with a variable as a per-recipient trigger');
     ok(strpos($src['js/main.js'], 'if (!hasFunction) hasFunction = /') !== false, 'main.js: the condition validator accepts a recipient variable in place of a snippet function');

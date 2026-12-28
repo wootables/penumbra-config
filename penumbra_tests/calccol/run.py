@@ -85,7 +85,8 @@ ENGINE = ['add', 'r2Money', 'r2Tenths', 'r2ZeroIsFalse', 'r2Big', 'r2Thirds', 'r
           # (p2 sweep) the text functions' bug sweep
           'swTargPct', 'swInLink', 'swEqLinkEnt', 'swSigma', 'swSharpS', 'swInSharpS', 'swEntLen', 'swEntUpper', 'swEntOnce', 'swEntNum', 'swEntBogus', 'swNoAtAt', 'swNoAtAtLen',
           'swExpo', 'swPartWs', 'swPartWsEnds', 'swPartKeepsEmpty', 'swMatchSpace', 'swRxRefused', 'swRxAllowed', 'swErrComma',
-          'cfPct', 'cfPctNeg', 'cfPctShown', 'cfHtmlNum', 'cfHtmlDate', 'cfTruthyN', 'cfTruthyNo', 'cfTruthyF', 'cfPassCur', 'cfPassPct', 'cfGrpTrail', 'cfRuleWarn',   # (calcfix) 'swErrOpenQuote', 'swErrQuoteMark', 'swErrSemi',
+          'cfPct', 'cfPctNeg', 'cfPctShown', 'cfHtmlNum', 'cfHtmlDate', 'cfTruthyN', 'cfTruthyNo', 'cfTruthyF', 'cfPassCur', 'cfPassPct', 'cfGrpTrail', 'cfRuleWarn',   # (calcfix)
+          'swErrOpenQuote', 'swErrQuoteMark', 'swErrSemi',   # (2026-12-27, faultfix3) stood behind that comment and were not judged
           'swUrlPipeAt', 'swUrlPipeInput', 'swUrlHandMade', 'labelTextRef',
           # (2026-11-26, calctext) the text functions
           'txLen', 'txLenEmoji', 'txLenBlank', 'txLenEnt', 'txUpper', 'txLower', 'txLowerBlank', 'txTrim', 'txLeft', 'txLeftDefault', 'txLeftHtml', 'txLeftEsc', 'txRight', 'txRightOver', 'txRightNeg', 'txMid', 'txMidStart0', 'txMidEmoji', 'txPart', 'txPartLast', 'txPartPast', 'txPartZero', 'txReplace', 'txReplaceCase', 'txReplaceAll', 'txContains', 'txContainsNo', 'txContainsBlank', 'txContainsEmpty', 'txStarts', 'txStartsSpace', 'txEnds', 'txMatches', 'txMatchesWord', 'txIn', 'txInNo', 'txInNum', 'txInDate', 'txIfs', 'txIfsElse', 'txIfsNone', 'txIfsLazy', 'txTrueFalse', 'txTrueCell', 'txChain', 'txNumber', 'txNested', 'txJson', 'txErrArity', 'txErrMatchCol', 'txErrMatchRx', 'txErrMatchBad', 'txErrTrueCall', 'txRefsArgs', 'txApply']
@@ -134,7 +135,7 @@ MUTANTS = {
     'm-sw-chipquote': ([('main', "            if ((target.value.slice(0, chipAt).split('\"').length - 1) % 2 === 1) chipText = '\" & ' + chipText + ' & \"';\r\n", "")], ['L-txsweep-chipInQuotes'], ['txsweep']),
     'j-sw-raw': ([('calc', "                if (!asText && raw0 && raw0[n] !== undefined) return raw0[n];\n", "")], ['L-txsweep-previewRaw'], ['txsweep']),
     'j-sw-prevtext': ([('calc', "        if (t.indexOf('@@HTML') === 0) return unEnt(t.slice(6).replace(/<[^>]*>/g, ''));\n", "")], ['L-txsweep-previewHtmlText'], ['txsweep']),
-    'j-sw-rename': ([('calc', "        if (renamed) reportDefs.forEach(function (x) {", "        if (false) reportDefs.forEach(function (x) {")], ['L-txsweep-renameCarries'], ['txsweep']),
+    'j-sw-rename': ([('calc', '        if (renamed || valRen) reportDefs.forEach(function (x) {', '        if (false) reportDefs.forEach(function (x) {')], ['L-txsweep-renameCarries'], ['txsweep']),   # (2026-12-26, faultfix2) calcr2: a renamed adjustable value goes the same way
     # --- (2026-11-26, calctext) the text functions' rules, each broken
     'j-tx-unent': ([('calc', "        s = unEnt(s);\n        return s === '' ? null : s;\n", "        return s === '' ? null : s;\n")], ['N-txUpper', 'N-txLeftEsc', 'N-txLenEnt'], []),
     'j-tx-chars': ([('calc', "    function chars(s) { return Array.from(String(s)); }", "    function chars(s) { return String(s).split(''); }")], ['N-txLenEmoji', 'N-txMidEmoji'], []),
@@ -189,7 +190,7 @@ MUTANTS = {
                        "while (isOp(tk[p], '+') || isOp(tk[p], '-')) { var op = tk[p++].v; a = { k: 'bin', op: op, a: a, b: unary() }; }")], ['N-precedence'], []),
     # 2026-10-10 calcsweep: ROUND shifts the DECIMAL text (roundHalfAway); the mutant is the plain float multiply.
     'e-roundnudge': ([('calc', "var r = Math.round(Number(str + 'e' + pl));", "var r = Math.round(a * Math.pow(10, pl));")], ['N-round2'], []),
-    'e-numcmp': ([('calc', '        if (na !== null && nb !== null) return na < nb ? -1 : (na > nb ? 1 : 0);', '        if (false) return na < nb ? -1 : (na > nb ? 1 : 0);')], ['N-numCompare'], []),
+    'e-numcmp': ([('calc', '        if (na !== null && nb !== null) return sameNum(na, nb) ? 0 : (na < nb ? -1 : 1);', '        if (false) return sameNum(na, nb) ? 0 : (na < nb ? -1 : 1);')], ['N-numCompare', 'N-r2Money', 'N-moneyCompare', 'N-txInNum', 'N-txIfs'], []),   # (2026-12-26, faultfix2) calcr2: equal numbers go by sameNum
     'e-case': ([('calc', "        var sa = va === null ? '' : foldCase(String(va)), sb = vb === null ? '' : foldCase(String(vb));", "        var sa = va === null ? '' : String(va), sb = vb === null ? '' : String(vb);")], ['N-ifText'], []),
     'e-atat': ([('calc', "if (s.indexOf('@@') !== -1) throw new CalcError('Text may not contain @@.');", "")], ['N-errAtAt'], []),
     'e-blank': ([('calc', "if (a === null || b === null) return null;\n", "")], ['N-blankIsBlank'], []),
@@ -261,13 +262,13 @@ MUTANTS = {
     'e-popdup': ([('calc', "            if (bd) { e.preventDefault(); closeChipMenu(false); dupCalc(bd.getAttribute('data-calc-dup')); return; }\n", "            if (bd) { e.preventDefault(); return; }\n")], ['L-cadj-chipPop'], ['cadj']),
     'e-kindwide': ([('calc', "        '#pnbCalcOverlay #pnbCalcAdjKind{min-width:0;width:100%;box-sizing:border-box;padding:4px 2px;}' +\n", "")], ['L-cadd-kindNoOverlap'], ['cadd']),
     # round 7: the date knob at a number's width; the error line back inside the scrolling content
-    'e-dateknobnarrow': ([('calc', "        '.pnb-calc-knob .pnb-calc-knob-v.pnb-calc-knob-d{width:138px;min-width:138px;text-align:left;}' +\n", "")], ['N-knobDateWide'], []),
+    'e-dateknobnarrow': ([('calc', "        '.pnb-calc-knob .pnb-calc-knob-v.pnb-calc-knob-d{width:calc(6.5em + 32px);min-width:calc(6.5em + 32px);text-align:left;}' +\n", "")], ['N-knobDateWide'], []),
     'e-errinside': ([('calc', '            \'<div class="pnb-calc-err" id="pnbCalcErr" role="status" aria-live="polite"></div>\' +\n            \'<span style="display:flex; gap:8px; flex:0 0 auto;">', '            \'<span style="display:flex; gap:8px; flex:0 0 auto;">'), ('calc', '            \'<div class="pnb-calc-prev" id="pnbCalcPrev"></div>\' +\n', '            \'<div class="pnb-calc-err" id="pnbCalcErr" role="status" aria-live="polite"></div>\' +\n            \'<div class="pnb-calc-prev" id="pnbCalcPrev"></div>\' +\n')], ['L-cadd-errInFooter'], ['cadd']),
     'e-noreplay': ([('calc', "            if (window.Penumbra && typeof window.Penumbra.replayNextRun === 'function') { try { window.Penumbra.replayNextRun(); } catch (e) { } }\n", "")],
                    ['L-cadj-noQuery'], ['cadj']),
     # ... the cheat sheet's labels as gradient headers again; the box not springing to the bound; a run wiping the typed box; the reset dropping focus
     'e-cheatth': ([('calc', "background:none !important;border:0;cursor:default;height:auto;}' +", "}' +")], ['L-cadd-cheatPlain'], ['cadd']),
-    'e-boxspring': ([('calc', '        Array.prototype.forEach.call(document.querySelectorAll(\'[data-calc-input="\' + name + \'"]\'), function (el) { el.value = showInputValue(inp, inp.value); });\n', '        Array.prototype.forEach.call(document.querySelectorAll(\'[data-calc-input="\' + name + \'"]\'), function (el) { if (el !== document.activeElement) el.value = showInputValue(inp, inp.value); });\n')], ['L-cadj-boxSprings'], ['cadj']),
+    'e-boxspring': ([('calc', '        Array.prototype.forEach.call(document.querySelectorAll(\'[data-calc-input="\' + name + \'"]\'), function (el) { if (isDateInput(inp)) days().set(el, inp.value); else el.value = showInputValue(inp, inp.value); });\n', '        Array.prototype.forEach.call(document.querySelectorAll(\'[data-calc-input="\' + name + \'"]\'), function (el) { if (el !== document.activeElement) el.value = showInputValue(inp, inp.value); });\n')], ['L-cadj-boxSprings'], ['cadj']),
     'e-typedlost': ([('calc', "                if (knobBack.typed !== null && knobBack.attr === 'data-calc-input') kb.value = knobBack.typed;\n", "")], ['L-cadj-typedKept'], ['cadj']),
     'e-resetfocus': ([('calc', "            if (bx0) { try { bx0.focus(); } catch (err) { } }\n", "")], ['L-cadj-resetFocus'], ['cadj']),
     # ... a ticked column's carrier not saved with it; two carriers of one name
@@ -283,7 +284,9 @@ MUTANTS = {
     'e-popdupid': ([('calc', "knobHtml(x, 'pop' + di)", "knobHtml(x, 'pop')")], ['N-popKnobIds'], []),
     'e-popnotoggle': ([('calc', "        if (chipPop && chipPop.anchor === anchor) { closeChipMenu(true); return; }   // (round 8) the chip again: closed\n", "")], ['N-popToggle'], []),
     'e-popstays': ([('calc', "            if (chipPop && chipPop.el === pop && to && !pop.contains(to) && to !== anchor) closeChipMenu(false);\n", "")], ['N-popTabOut'], []),
-    'e-datespring': ([('calc', "            if (t.type === 'date' && t === document.activeElement) { var cur = inputValues()[nm]; if (cur && readInputValue(cur, t.value) === null) return; }\n", "")], ['N-dateTypingKept'], []),
+    # (2026-12-25, daybox2) a date typed as on paper: read as the data has it (1/15/2027 is no date then); what is none taken all the same
+    'e-dateasdata': ([('calc', "        if (isDateInput(inp)) return typedDay(v);\n", "        if (isDateInput(inp)) return /^\\d{4}-/.test(v) ? v : null;\n")], ['N-dateTypedApplies'], []),
+    'e-datespring': ([('calc', "            var sv = function (v) {", "            if (n === null && isDateInput(cur)) return;\n            var sv = function (v) {")], ['N-dateLeaveSprings'], []),
     'e-escboth': ([('calc', "e.stopPropagation(); e.stopImmediatePropagation(); closeChipMenu(true); return; }", "e.stopPropagation(); closeChipMenu(true); return; }")], ['L-cadj-escOneSurface'], ['cadj']),
     'm-armstays': ([('main', "        var _pnbRunArm = _pnbScratchArm; _pnbScratchArm = null;\r\n", "        var _pnbRunArm = _pnbScratchArm;\r\n")], ['L-cadj-armDropped'], ['cadj']),
     'n-adjreal': ([('menu', "var adj = (def && typeof C.inputsFor === 'function'", "var adj = (typeof C.inputsFor === 'function'")], ['L-cadj-realColNoAdjust'], ['cadj']),
@@ -341,7 +344,7 @@ shutil.copyfile(os.path.join(APP, 'js', 'penumbra_tiles.js'), os.path.join(stage
 shutil.copyfile(os.path.join(APP, 'css', 'penumbra_colmenu.css'), os.path.join(stage, 'penumbra_colmenu.css'))
 open(os.path.join(stage, 'help_stub.js'), 'wb').write(b'window.__HELP_STUB = "";\n')
 # (p2 sweep) txsweep: the column formats and penumbra_a11y.js
-for f in ('penumbra_colfmt.js', 'penumbra_a11y.js'): shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
+for f in ('penumbra_colfmt.js', 'penumbra_a11y.js', 'penumbra_daybox.js'): shutil.copyfile(os.path.join(APP, 'js', f), os.path.join(stage, f))
 subprocess.run([sys.executable, os.path.join(HERE, 'mk_harness.py')], check=True, stdout=subprocess.DEVNULL)
 for f in ('harness.html', 'driver.js', 'engine.html', 'engine.js'): shutil.copyfile(os.path.join(HERE, f), os.path.join(stage, f))
 def free_port():

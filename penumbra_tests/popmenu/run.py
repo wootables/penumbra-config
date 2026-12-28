@@ -100,8 +100,8 @@ MUTANTS = {
     'm-keyorder': ([('menu', "        win.addEventListener('keydown', keysIn(doc), true);\n", "        doc.addEventListener('keydown', keysIn(doc), false);\n")],
                    [P + 'escMenuOnly'], ['pwmenu']),
     # the keys read the tab's focus
-    'm-activedoc': ([('menu', "        if (!cur || !inMenu(doc.activeElement)) { return; }\n", "        if (!cur || !inMenu(document.activeElement)) { return; }\n")],
-                    [P + 'keysMove', P + 'keysSub'], ['pwmenu']),
+    'm-activedoc': ([('menu', '        if (!inMenu(doc.activeElement)) {\n', '        if (!inMenu(document.activeElement)) {\n')],
+                    [P + 'keysMove', P + 'keysSub', P + 'keysPanel'], ['pwmenu']),   # (2026-12-26, faultfix2) escfocus: the test leads to a branch of its own now (w-keysdoc too)
     # the panel holding the focus read from the tab
     'm-activepanel': ([('menu', "        var p = panelOf(docOf(cur.el).activeElement);   // (popmenu) the menu's own document\n", "        var p = panelOf(document.activeElement);\n")],
                       [P + 'keysPanel'], ['pwmenu']),
@@ -114,7 +114,7 @@ MUTANTS = {
     'm-sel': ([('menu', "        var sel = selOf(cell);   // (popmenu) its own window's selection\n", "        var sel = window.getSelection ? window.getSelection() : null;\n")],
               [P + 'selKeepsBrowser'], ['pwmenu']),
     # any window's blur closes the menu
-    'm-blur': ([('menu', "        win.addEventListener('blur', function () { if (menuIn(doc)) { close(false); } });\n", "        win.addEventListener('blur', function () { close(false); });\n")],
+    'm-blur': ([('menu', "        win.addEventListener('blur', function () { if (menuIn(doc)) { close(!!(cur && cur.kbd)); } });\n", "        win.addEventListener('blur', function () { close(!!(cur && cur.kbd)); });\n")],
                [P + 'blurOwn'], ['pwmenu']),
     # a press outside the menu in the console window is not heard
     'm-down': ([('menu', "        doc.addEventListener('mousedown', onDown, true);\n", "        if (doc === document) { doc.addEventListener('mousedown', onDown, true); }\n")],
@@ -147,7 +147,7 @@ MUTANTS = {
     'w-hover': ([('ws', "            if (docOf(itemEl) !== document) {   // (popmenu 2) the console window's (document.contains reads the tab)\n", "            if (false) {\n")],
                 [P + 'wsSubHover'], ['pwmenu']),
     # the keys read the tab's focus
-    'w-keysdoc': ([('ws', "        if (!cur || !inMenu(kd.activeElement)) { return; }\n", "        if (!cur || !inMenu(document.activeElement)) { return; }\n")], [P + 'wsKeys'], ['pwmenu']),
+    'w-keysdoc': ([('ws', '        if (!inMenu(kd.activeElement)) {\n', '        if (!inMenu(document.activeElement)) {\n')], [P + 'wsKeys'], ['pwmenu']),
     # the Settings panel, Quick actions and the feedback form offered there too
     'w-leftout': ([('ws', "        if (docOf(spot) !== document) { items = tidy(", "        if (false) { items = tidy(")], [P + 'wsLeftOut'], ['pwmenu']),
     # by id in the tab only: the console's Run gone while it is out

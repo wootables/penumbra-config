@@ -13,7 +13,7 @@ covers (the data-pnb-hit mark, gone after each check).
 
 --app: a stage dir holding js/penumbra_railfade.js and css/penumbra_railfade.css
 (default: the live app). JS side: headless Edge --dump-dom on a file:// harness
-under C:\\Temp\\railfade_<pid> (no spaces in any path), with --virtual-time-budget
+under %TEMP%\\pnb_railfade_* (no spaces in any path), with --virtual-time-budget
 so the module's own timers (MutationObserver -> check) run before the dump. A
 control page proves the dump capture works before anything is judged.
 
@@ -25,7 +25,8 @@ EXPECTED TAIL: "PASS 51   FAIL 0" (fewer passes is a failure too; about 45 s,
 nearly all of it Edge start-ups). raifix (12-20) is live: the live app passes it all
 too (before it, --no-mutants failed exactly "blank part: a click goes through to the page").
 """
-import json, os, re, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # (2026-12-25, faultfix) helps the browser on a busy PC, ends it and deletes its folder (_lib\README.md)
 
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
@@ -35,7 +36,8 @@ for a in sys.argv[1:]:
         APP = a[6:]
 NO_MUT = '--no-mutants' in sys.argv
 CONTROL = '--control' in sys.argv
-WORK = r'C:\Temp\railfade_%d' % os.getpid()
+OWN = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_railfade_'))
+WORK = os.path.join(OWN, 'w')   # new for each run; the browser's profile is in it
 
 PASS = 0
 FAIL = 0
@@ -308,7 +310,7 @@ def main():
 
     if CONTROL:
         ok(False, 'CONTROL: deliberately false (must FAIL)')
-    shutil.rmtree(WORK, ignore_errors=True)
+    pnbserve.end(OWN)
     print('PASS %d   FAIL %d' % (PASS, FAIL))
     if FAILED:
         print('failed: ' + ', '.join(FAILED))

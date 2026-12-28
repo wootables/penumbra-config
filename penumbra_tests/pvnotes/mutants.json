@@ -590,8 +590,8 @@
   "file": "main",
   "edits": [
    [
-    "            if (!replies) return 'Delete this note? A copy is kept in the audit log.';",
-    "            return 'Delete this note? A copy is kept in the audit log.';"
+    "            if (!replies) return 'Delete this note? A copy of its text is kept in the audit log.' + ft;",
+    "            return 'Delete this note? A copy of its text is kept in the audit log.' + ft;"
    ]
   ],
   "must": [

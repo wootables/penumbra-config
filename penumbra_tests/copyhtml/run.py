@@ -69,21 +69,23 @@ EMAILPLUS = 'function penumbraEmailSafeHtml('
 EMAIL_SITE = "                tableHtml = getExportData('html').content;\r\n"
 CRLF = '\r\n'
 MAX_RECALCS = 10
-FLAT_LOOP = "                    processRow($(this), $tbodyClone, !!opts.offPageRows && this.style.display === 'none');\r\n"
+# (2026-12-26, faultfix2) the loop walks a list of rows now (a batch is filled ahead of the reads) and knows an off-page row by _off
+FLAT_LOOP = "                    processRow($(_tr), $tbodyClone, _off);\r\n"
 MUTANTS = {
     # other-page rows are skipped again: the copy is the page on screen
-    'nooffpage': ([(FLAT_LOOP, "                    processRow($(this), $tbodyClone);\r\n")],
-                  ['O-p1', 'O-p2', 'O-rpp25', 'O-search', 'O-fmt', 'N-p1', 'N-p2', 'N-rpp25', 'N-search', 'N-fmt']),
+    'nooffpage': ([(FLAT_LOOP, "                    processRow($(_tr), $tbodyClone);\r\n")],
+                  ['O-p1', 'O-p2', 'O-rpp25', 'O-search', 'O-fmt', 'N-p1', 'N-p2', 'N-rpp25', 'N-search', 'N-fmt', 'O-none', 'N-none', 'C-note', 'C-prefix', 'C-toast']),
     # an off-page row's clone keeps the display:none it was read with - pasted rows would be hidden
     'nodisplayfix': ([("            if (offPage) $trClone[0].style.display = 'table-row';   // what it computes once shown\r\n", "")],
                      ['O-p1', 'O-p2', 'O-rpp25', 'O-search', 'O-fmt']),
     # each other-page row SHOWN for its read (and hidden again): same HTML, a layout per row
-    'showread': ([(FLAT_LOOP, "                    { const _sh = !!opts.offPageRows && this.style.display === 'none'; if (_sh) this.style.display = ''; processRow($(this), $tbodyClone, false); if (_sh) this.style.display = 'none'; }\r\n")],
-                 ['L-p1', 'L-p2', 'L-rpp25', 'L-fmt']),
+    'showread': ([(FLAT_LOOP, "                    { if (_off) _tr.style.display = ''; processRow($(_tr), $tbodyClone, false); if (_off) _tr.style.display = 'none'; }\r\n")],
+                 ['L-p1', 'L-p2', 'L-rpp25', 'L-fmt', 'L-search', 'L-none', 'L-cap']),
     # v1: each other-page row shown for its read and LEFT shown until the end (here: left
     # shown for good, so R-* go red too) - the build that took 37 s for 751 rows x 83 columns
-    'showkeep': ([(FLAT_LOOP, "                    { const _sh = !!opts.offPageRows && this.style.display === 'none'; if (_sh) this.style.display = ''; processRow($(this), $tbodyClone, false); }\r\n")],
-                 ['L-p1', 'L-p2', 'L-rpp25', 'L-fmt']),
+    'showkeep': ([(FLAT_LOOP, "                    { if (_off) _tr.style.display = ''; processRow($(_tr), $tbodyClone, false); }\r\n")],
+                 ['L-p1', 'L-p2', 'L-rpp25', 'L-fmt', 'L-search', 'L-none', 'L-cap', 'R-p1', 'R-p2', 'R-rpp25', 'R-search', 'R-fmt', 'R-none',
+                  'R-cap', 'M-p1', 'M-p2', 'M-rpp25', 'M-search', 'M-fmt', 'M-none']),
     # restore() puts nothing back
     'norestore': ([("                    if (s[2] === null) s[0].removeAttribute(s[1]);\r\n                    else s[0].setAttribute(s[1], s[2]);\r\n", "")],
                   ['R-p1', 'R-rpp25', 'R-search', 'R-none']),    # on the LAST page there is nothing visible to undo
@@ -100,8 +102,11 @@ MUTANTS = {
     # belt and braces - redundant by design, must stay GREEN
     'eq-forward': ([("                for (let i = saved.length - 1; i >= 0; i--) {\r\n",
                      "                for (let i = 0; i < saved.length; i++) {\r\n")], []),
-    # no tfoot swap: a copy from any page but the last carries the link row, not the totals
-    'nofoot': ([("                    $(this).toggle($(this).hasClass('total-row-data'));\r\n", "")],
+    # no tfoot swap: a copy from any page but the last has no totals. (2026-12-27, faultfix3) In both places: since mailfoot (14 Nov) the copy
+    # takes the totals row itself where the pager's link stands in for it
+    'nofoot': ([("                    $(this).toggle($(this).hasClass('total-row-data'));\r\n", ""),
+                ("                        if ($srcTr.css('display') === 'none' && !(_mfLinkUp && $srcTr.hasClass('total-row-data'))) return;\r\n",
+                 "                        if ($srcTr.css('display') === 'none') return;\r\n")],
                ['O-p1', 'O-rpp25', 'O-search']),
     # the Copy path without its cap
     'nobudget': ([("{ allPages: true, budget: PENUMBRA_COPY_HTML_MAX_BYTES, notice: 'copy' }", "{ allPages: true, notice: 'copy' }")],

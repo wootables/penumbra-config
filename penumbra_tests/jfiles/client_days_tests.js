@@ -1,5 +1,5 @@
 // (2026-12-24, daybox) A file's dates typed as on paper: Dated, Expires and Kept until in the Files tab's Edit details and New version forms, with
-// main.js's boxes (Penumbra.dayBox) and its own date reader, in the whole panel. In the browser's own date box a slash counts for nothing: 1/15/2027
+// the app's date boxes (js/penumbra_daybox.js, Penumbra.dayBox) and main.js's own date reader, in the whole panel. In the browser's own date box a slash counts for nothing: 1/15/2027
 // typed there was November 5, 2027. client_panel_base.js: S the fake server, T what was sent and said. The note box's row: client_send_tests.js, client_forms_tests.js.
 //   py -3 client_panel.py --tests client_days_tests.js [--app <app dir>]
 var P = window.Penumbra, D = P.dayBox, CAL = null;   // CAL: the box the browser's calendar was asked of (a headless page shows none)
@@ -88,8 +88,8 @@ async function runReads() {
     put(el, '1/15/27'); var tip = el.title; hand(el, '1'); var r = [bad(el), el.title === el.getAttribute('data-tip') && el.title !== tip];
     put(el, 'soon'); put(el, ''); r.push(bad(el), D.get(el) === '' && D.half(el) === '');
     ok('DB-ring-eases', r.join() === 'false,true,false,true', r.join());
-    // only the window was left: the box is typed in on (jQuery hears blur for focusout)
-    hand(el, '1/1'); el.dispatchEvent(new FocusEvent('blur')); r = [el.value, bad(el)]; hand(el, '1/15/2027'); el.dispatchEvent(new FocusEvent('blur')); r.push(el.value); el.blur(); r.push(el.value);
+    // only the window was left: the box is typed in on (a browser sends focusout then too, and the box is still the document's own)
+    var away = function () { el.dispatchEvent(new FocusEvent('blur')); el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }; hand(el, '1/1'); away(); r = [el.value, bad(el)]; hand(el, '1/15/2027'); away(); r.push(el.value); el.blur(); r.push(el.value);
     ok('DB-window-left', r.join('|') === '1/1|false|1/15/2027|01/15/2027', r.join('|'));
 }
 async function runSaved() {

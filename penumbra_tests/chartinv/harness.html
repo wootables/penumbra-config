@@ -38,6 +38,7 @@
 <script src="purify.min.js"></script>
 <script src="penumbra_template.js"></script>
 <script src="penumbra_a11y.js"></script>
+<script src="penumbra_daybox.js"></script><!-- (2026-12-25, daybox2) its date is typed as on paper -->
 <script>
   // (2026-11-15) index.php defines this inline (themes_config.php); main.js's theme apply calls it.
   window.penumbraResolveTheme = window.penumbraResolveTheme || function (t) { return t; };
@@ -1146,8 +1147,8 @@
       // the calendar choice: the field shows, prefilled with today
       setv('#vizGanttEnd', '@date');
       // the element's own display, not :visible - the harness keeps the lightbox hidden
-      assert('E A fixed date: the calendar field shows, prefilled', $('#vizGanttEndDate').css('display') !== 'none' && /^\d{4}-\d{2}-\d{2}$/.test($('#vizGanttEndDate').val() || ''), $('#vizGanttEndDate').css('display') + ' / ' + $('#vizGanttEndDate').val());
-      setv('#vizGanttEndDate', '2031-12-31');
+      assert('E A fixed date: the date field shows, prefilled as on paper', $('#vizGanttEndDay').css('display') !== 'none' && /^\d{2}\/\d{2}\/\d{4}$/.test($('#vizGanttEndDate').val() || ''), $('#vizGanttEndDay').css('display') + ' / ' + $('#vizGanttEndDate').val());
+      setv('#vizGanttEndDate', '12/31/2031');
       var ch2 = Chart.getChart('vizChart');
       var wantMs = new Date(2031, 11, 31, 23, 59, 59, 999).getTime();
       assert('E a picked date: every bar ends on it', !!ch2 && ch2.data._ganttBars.every(function (b) { return b.end === wantMs; }), ch2 && JSON.stringify((ch2.data._ganttBars || []).slice(0, 2)));
@@ -1158,12 +1159,12 @@
       var parsed = F.enumVis();
       openBuilder();
       if (parsed.length) F.restore(parsed[0].config);
-      assert('E reopening restores the calendar choice and its date', parsed.length === 1 && $('#vizGanttEnd').val() === '@date' && $('#vizGanttEndDate').val() === '2031-12-31' && $('#vizGanttEndDate').css('display') !== 'none', $('#vizGanttEnd').val() + ' / ' + $('#vizGanttEndDate').val() + ' / ' + $('#vizGanttEndDate').css('display'));
+      assert('E reopening restores the calendar choice and its date', parsed.length === 1 && $('#vizGanttEnd').val() === '@date' && $('#vizGanttEndDate').val() === '12/31/2031' && $('#vizGanttEndDay').css('display') !== 'none', $('#vizGanttEnd').val() + ' / ' + $('#vizGanttEndDate').val() + ' / ' + $('#vizGanttEndDay').css('display'));
       F.setSnippet(codeToday);
       var p2 = F.enumVis();
       openBuilder();
       if (p2.length) F.restore(p2[0].config);
-      assert('E reopening a Today chart lands on Today, calendar hidden', p2.length === 1 && $('#vizGanttEnd').val() === '@today' && $('#vizGanttEndDate').css('display') === 'none', $('#vizGanttEnd').val() + ' / ' + $('#vizGanttEndDate').css('display'));
+      assert('E reopening a Today chart lands on Today, calendar hidden', p2.length === 1 && $('#vizGanttEnd').val() === '@today' && $('#vizGanttEndDay').css('display') === 'none', $('#vizGanttEnd').val() + ' / ' + $('#vizGanttEndDay').css('display'));
       // the report page renders the Today chart too
       var rr = await renderReport(codeToday);
       assert('E the report draws the Today chart', !!rr.chart, rr.text || '');

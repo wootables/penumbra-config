@@ -17,7 +17,7 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_daybox.js', 'manage_journal.php')
 SUITE = {'big': ['client_big.py', '--page', 'big'], 'doc': ['client_doc.py']}   # (2026-12-23, fsweep) the second page's breaks: mutants_fsweep_sendfile.py
 M = [
     # journalSend: which file goes in pieces
@@ -99,8 +99,8 @@ M = [
     # the chip
     ('chip-never-parts', MJ, "var inParts = bigSize > JOURNAL_PARTS_OVER &&", "var inParts = false &&", 'big'),
     ('chip-small-parts', MJ, "var inParts = bigSize > JOURNAL_PARTS_OVER &&", "var inParts = bigSize > 0 &&", 'big'),
-    ('chip-size-kept', MJ, "if (inParts && szEl) szEl.textContent = szWas;", "", 'big'),
-    ('chip-count-unsaid', MJ, "function (got, all) { if (szEl) szEl.textContent = _journalFmtSize(got) + ' of ' + _journalFmtSize(all); }", "function (got, all) { }", 'big'),
+    ('chip-size-kept', MJ, "if (c.sz) c.sz.textContent = c.was;", "", 'big'),
+    ('chip-count-unsaid', MJ, "function (got, all) { g.got = got; g.all = all; _jGetsPaint(); }", "function (got, all) { }", 'big'),
     # every form's cap, and how it sends
     # (2026-12-23, fsweep) the picker, the drop, journalSend, a note's card and the Shared note all ask journalAttachRefusal: one cap for the five
     ('cap-refusal-25', MJ, "if (+file.size > JOURNAL_ATTACH_BIG_MAX_BYTES) return", "if (+file.size > JOURNAL_ATTACH_MAX_BYTES) return", 'big'),

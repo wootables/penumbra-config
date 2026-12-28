@@ -15,7 +15,7 @@
     function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     async function until(f, ms) { var end = Date.now() + (ms || 8000), v; while (Date.now() < end) { v = f(); if (v) { return v; } await sleep(20); } return null; }
     async function flag(n, v) { await fetch('/__flag?n=' + n + (v === undefined ? '' : '&v=' + encodeURIComponent(v))); }
-    function set(el, v) { el.value = v; el.dispatchEvent(new Event(el.tagName === 'SELECT' || el.type === 'date' ? 'change' : 'input', { bubbles: true })); }
+    function set(el, v) { el.value = v; el.dispatchEvent(new Event(el.tagName === 'SELECT' || el.classList.contains('pnb-day-in') ? 'change' : 'input', { bubbles: true })); }
     function key(el, k) { var e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; }
     /** True when the page took it; false: it is left to the browser, which a made-up event does not move. */
     function paste(el, t) { var d = new DataTransfer(), e; d.setData('text', t); el.focus(); e = new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; }
@@ -206,12 +206,12 @@
             set($('.ne-who'), 'visited');
             set($('.ne-of'), 'any');
             set($('.ne-win'), 'custom');
-            same('between two dates: two boxes, filled in', [2, true], [all('input[type=date]').length, all('input[type=date]').every(function (x) { return /^\d{4}-\d\d-\d\d$/.test(x.value); })]);
-            set($('input[type=date]'), '');
+            same('between two dates: two boxes, filled in', [2, true], [all('.pnb-day-in').length, all('.pnb-day-in').every(function (x) { return /^\d\d\/\d\d\/\d{4}$/.test(x.value); })]);
+            set($('.pnb-day-in'), '');
             await settled();
             same('one left empty', ['Pick both days.', 'Nobody yet.'], [note(0), sum()]);
-            set($('input[type=date]'), '2026-06-11');
-            set(all('input[type=date]')[1], '2026-06-12');
+            set($('.pnb-day-in'), '6/11/2026');   // (2026-12-25, daybox2) typed as on paper
+            set(all('.pnb-day-in')[1], '6/12/2026');
             await settled();
             ok('...and both', /^\d+ people$/.test(count(0)) && rows().some(function (r) { return r[1] === 'jdoe'; }), count(0));
             list([{ who: 'people', vals: ['jdoe', 'bob', 'cat', 'ext@duke.edu', 'nobody_here'] }, { 'do': 'drop', who: 'people', vals: ['cat'] }]);
@@ -234,8 +234,8 @@
             ok('...and nothing goes until it is right', !$('#neDlg').open && focused() === 'neLink');
             set($('#neLink'), 'budget');
             await until(function () { return /Open the report/.test($('#nePv').srcdoc); });
-            var pv = $('#nePv').contentDocument;
-            await until(function () { pv = $('#nePv').contentDocument; return pv && /Hello all/.test(pv.body.textContent) && /Open the report/.test(pv.body.textContent); });
+            var pv = $('#nePv').contentDocument;   // (2026-12-28, faultfix3) no body for a moment while the frame is written anew: the test stopped there on a busy PC
+            await until(function () { pv = $('#nePv').contentDocument; return pv && pv.body && /Hello all/.test(pv.body.textContent) && /Open the report/.test(pv.body.textContent); });
             ok('the preview is the message', /Down Friday/.test(pv.body.textContent) && $('strong', pv) && $('strong', pv).textContent === 'all' && $('#nePvHead').textContent === 'From: Ada Min via Penumbra <no-reply@ncsu.edu> · Subject: [Penumbra] Down Friday', $('#nePvHead').textContent);
             same('...and what was wrong is no longer said', '', say());
             next(function () { location.reload(); });

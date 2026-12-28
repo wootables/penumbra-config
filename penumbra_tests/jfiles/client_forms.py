@@ -28,6 +28,7 @@ mainpart = ('(function () {\nvar escapeHtml = window.Penumbra.escapeHtml, curren
                               'journalKeepPrivText', 'journalDeleteFilesText', 'journalDeleteConfirmText', 'journalRepliesOf', 'journalAttachAllowed', 'journalAttachRefusal'))
     + 'window.Penumbra.journalFailText = journalFailText; window.Penumbra.journalPrivate = { isPrivate: noteIsPrivate, rootId: noteRootId, lock: "", unlock: "", ready: function () { return true; }, setReady: function () { }, join: function (a) { return a.join(", "); }, mentions: function () { return []; }, audience: function () { return []; }, words: function () { return []; }, question: function () { return "?"; }, pref: function () { return false; }, setPref: function () { } };\n'
     + part('        window.Penumbra.journalNoAnswer = function', '        // (2026-11-18) ...and the refusal')
+    + (part('        window.Penumbra.journalFileRefused = function', '        // Shared by BOTH composers') if 'window.Penumbra.journalFileRefused = ' in mj else '')   # (2026-12-27, ftidy)
     + part('        // (2026-12-19, jfpanel) A file on its way up', '        var _$attPop = null, _attHideTimer = null')
     + part("        var JOURNAL_ATTACH_ACCEPT = '", '        // ---- Drop a file on a note = Attach (2026-10-02)')
     + part('        window.Penumbra.journalDeleteBar = ', "        $(document).on('click', '.journal-rownote-del'") + '\n})();\n')

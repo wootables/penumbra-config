@@ -9,7 +9,7 @@ the app's own URL parameters).
 
 --app: a stage dir holding the candidate files (default: the live app; a file the
 stage lacks is read from live). JS side: headless Edge --dump-dom on a file://
-harness under C:\\Temp\\groupcap_<pid> (no spaces in any path) that builds a
+harness under %TEMP%\\pnb_groupcap_* (no spaces in any path) that builds a
 grouped view the way main.js does (wrappers, boxes, tables), loads the module and
 its stylesheet, drives it and prints a RESULT object. The page has the table's Rows list
 (#rowsPerPageSelector, 500 picked unless ?rows= says otherwise), the grouped toolbar
@@ -23,7 +23,8 @@ not exist. --control adds one false assertion (must FAIL).
 EXPECTED TAIL: "PASS 157   FAIL 0" (fewer passes is a failure too; about 3 minutes,
 nearly all of it Edge start-ups).
 """
-import json, os, re, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
+sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # (2026-12-25, faultfix) helps the browser on a busy PC, ends it and deletes its folder (_lib\README.md)
 
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
@@ -33,7 +34,8 @@ for a in sys.argv[1:]:
         APP = a[6:]
 NO_MUT = '--no-mutants' in sys.argv
 CONTROL = '--control' in sys.argv
-WORK = r'C:\Temp\groupcap_%d' % os.getpid()
+OWN = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_groupcap_'))
+WORK = os.path.join(OWN, 'w')   # new for each run; the browser's profile is in it
 
 PASS = 0
 FAIL = 0
@@ -571,7 +573,7 @@ def main():
 
     if CONTROL:
         ok(False, 'CONTROL: deliberately false (must FAIL)')
-    shutil.rmtree(WORK, ignore_errors=True)
+    pnbserve.end(OWN)
     print('PASS %d   FAIL %d' % (PASS, FAIL))
     if FAILED:
         print('failed: ' + ', '.join(FAILED))

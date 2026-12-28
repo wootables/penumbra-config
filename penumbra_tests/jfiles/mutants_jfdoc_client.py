@@ -12,7 +12,7 @@ LANES = 2
 if '--lanes' in args:
     i = args.index('--lanes'); LANES = int(args[i + 1]); del args[i:i + 2]
 PJ, MJ = 'js/penumbra_journal.js', 'js/main.js'
-COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'manage_journal.php')
+COPY = (PJ, MJ, 'js/jquery-3.7.1.min.js', 'js/moment.min.js', 'js/penumbra_daybox.js', 'manage_journal.php')
 M = [
     # main.js: the month count, the type picker, the note box's row
     ('c-months-no-cap', MJ, "('0' + Math.min(+m[3], last)).slice(-2);", "('0' + (+m[3])).slice(-2);"),
@@ -44,7 +44,7 @@ M = [
     ('c-show-notype', PJ, "return want === '' ? !(m && m.t) :", "return want === '' ? true :"),
     ('c-show-stale-pick', PJ, "        if (cur && !$s.find('option').filter(function () { return this.value === cur; }).length) cur = _fl.show = '';", ""),
     ('c-sort-exp-nodate-first', PJ, "if (!ea) return 1; if (!eb) return -1;", "if (!ea) return -1; if (!eb) return 1;"),
-    ('c-tab-types', PJ, "        if ((f.types && f.types.length) || (f.settings && f.settings.notify && f.settings.notify.length)) return true;", ""),
+    ('c-tab-types', PJ, "function filesTabWanted() { return installedState !== false; }", "function filesTabWanted() { return installedState !== false && flRows().length > 0; }"),   # (2026-12-26, addfiles) the tab always shows
     # Edit details, New version
     ('c-det-bad-dates-sent', PJ, "        if (dd && ex && ex < dd) {", "        if (false) {"),
     ('c-det-body-group', PJ, "doc_group: t ? t.group : ''", "doc_group: ''"),

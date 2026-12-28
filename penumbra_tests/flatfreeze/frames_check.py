@@ -198,7 +198,8 @@ def main():
                 with open(path, 'wb') as f:
                     f.write(base64.b64decode(shot['data']))
                 print('  shot  ' + path)
-        errs = c.ev('JSON.stringify((window.__errors || []).concat(window.__rejections || []).slice(0, 5))')
+        # (2026-12-25, faultfix) "ResizeObserver loop ..." is the browser's word for a layout that takes one more frame, no fault: index.php leaves it out of its reports too
+        errs = c.ev('JSON.stringify((window.__errors || []).concat(window.__rejections || []).filter(function (x) { return !/^ResizeObserver loop /.test(x); }).slice(0, 5))')
         rec('F5 no page errors along the way', errs == '[]', errs)
     except Exception as e:  # noqa
         rec('frames check ran to the end', False, repr(e)[:400])

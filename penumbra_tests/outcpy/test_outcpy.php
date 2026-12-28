@@ -27,7 +27,9 @@ foreach ($argv as $a) {
     if ($a === '--control') $CONTROL = true;
 }
 if (!$HEALTH || !$PAGE) { fwrite(STDERR, "usage: --health=<file> --page=<file> [--control] [--mutant]\n"); exit(2); }
-$TMP = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'outcpy_' . getmypid(); @mkdir($TMP);
+$TMP = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pnb_outcpy_' . getmypid(); @mkdir($TMP);
+// (2026-12-25, faultfix) helps the browser on a busy PC, ends it and deletes this folder when the run is over (_lib\README.md)
+proc_close(proc_open('py -3 -I "' . dirname(__DIR__) . '\\_lib\\pnbserve.py" for "' . $TMP . '" ' . getmypid(), array(), $guardPipes, sys_get_temp_dir()));   // a line for the shell: PHP puts each argument of an array in quotes, and the py launcher does not know "-3" in quotes
 $src = str_replace("\r\n", "\n", file_get_contents($HEALTH));
 $s = strpos($src, "/* =====================================================================\n * OUTAGE HISTORY");
 $e = strpos($src, "/**\n * Compose the whole picture.");

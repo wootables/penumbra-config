@@ -2,7 +2,7 @@
  "notext": {
   "edits": [
    [
-    "if (!txt && journalAttachPasted(el, cd)) return;",
+    "if ((!txt || $el.closest('.jf-add').length) && journalAttachPasted(el, cd)) return;",
     "if (journalAttachPasted(el, cd)) return;"
    ]
   ],
@@ -18,7 +18,7 @@
  "norename": {
   "edits": [
    [
-    "if (/^image\\.(png|jpe?g|gif|webp)$/i.test(f.name || '') || !f.name) {",
+    "if (/^image\\.(png|jpe?g|gif|webp|tiff?|hei[cf])$/i.test(f.name || '') || !f.name) {",
     "if (false) {"
    ]
   ],
@@ -35,8 +35,8 @@
  "jpegext": {
   "edits": [
    [
-    ".toLowerCase().replace('jpeg', 'jpg');",
-    ".toLowerCase();"
+    ".toLowerCase().replace('jpeg', 'jpg').replace('tiff', 'tif');",
+    ".toLowerCase().replace('tiff', 'tif');"
    ]
   ],
   "must": [

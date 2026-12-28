@@ -21,12 +21,19 @@ def stat(i, rep, **k): return dict({'id': i, 'type': 'stat', 'report': rep, 'lab
 def frame(i, rep, **k): return dict({'id': i, 'type': 'embed', 'report': rep, 'label': 'Report ' + i, 'show': 'both', 'w': 12, 'h': 6}, **k)
 NOTE = {'id': 'n1', 'type': 'note', 'label': 'About', 'text': 'A note', 'w': 4, 'h': 1}
 CASES, ORDER = {}, []
-def case(name, qs, steps, tiles, title='Awards', more=None, fast=False, **k):      # fast: a minute of its timers takes six seconds
+def case(name, qs, steps, tiles, title='Awards', more=None, fast=False, **k):      # fast: a display that goes round turns when the test says so (TURN), not by the clock
     assert name not in CASES, name
     ORDER.append(name)
     state = dict({'version': 1, 'theme': 'theme-default', 'refreshSeconds': 0, 'tiles': tiles}, **k)
     CASES[name] = {'qs': 'id=dash-a&' + qs if qs else 'id=dash-a', 'steps': steps, 'cfg': {}, 'fast': fast, 'dash': dict({'dash-a': {'title': title, 'state': state}}, **(more or {}))}
 
+# One turn of the display: its timer runs, and may do its work once for each __turn(), which comes back when the next dashboard shows.
+# (2026-12-28, faultfix3) By the clock, however slow, a busy PC was on the next dashboard before a check had read this one
+TURN = r'''<script>(function () { var si = window.setInterval, left = 0, z = function (n) { return new Promise(function (r) { setTimeout(r, n); }); };
+  window.setInterval = function (f, ms) { return ms < 15000 ? si.apply(window, arguments) : si.call(window, function () { if (left > 0) { left--; f(); } }, ms / 100); };
+  window.__turn = async function () { var was = location.search, t = Date.now(); left = 1;
+    while (location.search === was && Date.now() - t < 25000) await z(50);
+    do { await z(300); } while (!(%s) && Date.now() - t < 25000); }; })();</script>'''
 def asks_of(app, php, here, tiles):
     # a report's SQL as its maker would write it: one condition a question
     def sql(a): return 'select * from t where 1=1' + ''.join(' and %s = [PROMPT; name=%s; %s%s]' % (c, n, how, '' if d is None else '; default=' + d) for n, (c, d, how) in a.items())
@@ -38,7 +45,7 @@ def page(name, qs, head, asks):
          'shibboleth': {'name': 'Ada', 'lname': 'Lovelace'}, 'meta': {'short_id': sid, 'title': d['title'], 'owner_id': 'owner', 'authorized': 'public', 'updated_at': '', 'version': '1', 'tags': []},
          'state': d['state'], 'asks': asks, 'builderAssets': {'css': [], 'js': []}, 'themes': [{'id': 'theme-default', 'label': 'Default Light', 'isDark': False, 'modern': False}], 'themeAliases': {}}
     return ('<!DOCTYPE html><html lang="en"><head>' + head + '<meta charset="UTF-8"><title>' + html.escape(d['title']) + '</title>' + ''.join('<link rel="stylesheet" href="%s">' % f for f in FILES['css'])
-            + ('<script>(function () { var si = window.setInterval; window.setInterval = function (f, ms) { return si.call(window, f, ms >= 15000 ? ms / 10 : ms); }; })();</script>' if CASES[name].get('fast') else '')
+            + (TURN % READY if CASES[name].get('fast') else '')
             + '<script>window.__err = []; window.onerror = function (m, s, l) { window.__err.push(m + " @" + String(s).split("/").pop() + ":" + l); };</script>'
             + ''.join('<script src="%s"></script>' % f for f in FILES['js'][:2]) + '<script>const penumbra_dash_vars = ' + json.dumps(v).replace('</', '<\\/') + ';</script></head>'
             + '<body class="pnb-dash theme-default" data-theme="theme-default"><div id="dashApp" class="dash-app"><header class="dash-head" id="dashHead"><div class="dash-head-title" id="dashHeadTitle"></div>'
@@ -121,9 +128,8 @@ case('y3-quiet', 'utm_source=mail&t=1796701478389&via=mail&search=&theme=', [('q
 # a display that goes round: the next dashboard's reports are asked about too
 HOP = {'dash-b': {'title': 'Years', 'state': {'version': 1, 'theme': 'theme-default', 'refreshSeconds': 0, 'tiles': [stat('b1', 'year'), stat('b2', 'awards')]}}}
 case('y3-kiosk', 'kiosk=1&Fiscal_Year=2026&FY=2025', [('a', False, None, {'tiles': ['233']}),
-     ('b', N, '(async () => { const t = Date.now(); while (!/dash-b/.test(location.search) && Date.now() - t < 25000) await new Promise(r => setTimeout(r, 200)); await new Promise(r => setTimeout(r, 1500)); })()',
-      {'tiles': ['2,330', '233'], 'title': 'Years', 'addr': '?id=dash-b&kiosk=1&Fiscal_Year=2026&FY=2025'})], [T], more=HOP, cycle={'ids': ['dash-b'], 'seconds': 40}, fast=True)
+     ('b', N, '__turn()', {'tiles': ['2,330', '233'], 'title': 'Years', 'addr': '?id=dash-b&kiosk=1&Fiscal_Year=2026&FY=2025'})], [T], more=HOP, cycle={'ids': ['dash-b'], 'seconds': 40}, fast=True)
 # ...once: the next round has them already
-ROUND = '''(async () => { const t = Date.now(), n = () => performance.getEntriesByType('resource').filter(e => /manage_dashboard/.test(e.name) && /action=get/.test(e.name)).map(e => /asks=1/.test(e.name) ? 'asks' : 'no');
-  while (n().length < 3 && Date.now() - t < 25000) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 900)); return n().slice(0, 3).join(' '); })()'''
-case('y3-kiosk-round', 'kiosk=1&Fiscal_Year=2026', [('asked', N, ('value', ROUND), 'asks no no'), ('used', N, None, {'title': 'Years', 'tiles': ['2,330', '233']})], [T], more=HOP, cycle={'ids': ['dash-b'], 'seconds': 15}, fast=True)
+ROUND = '''(async () => { for (let i = 0; i < 3; i++) await __turn();
+  return performance.getEntriesByType('resource').filter(e => /manage_dashboard/.test(e.name) && /action=get/.test(e.name)).map(e => /asks=1/.test(e.name) ? 'asks' : 'no').join(' '); })()'''
+case('y3-kiosk-round', 'kiosk=1&Fiscal_Year=2026', [('asked', N, ('value', ROUND), 'asks no no'), ('used', N, None, {'title': 'Years', 'tiles': ['2,330', '233']})], [T], more=HOP, cycle={'ids': ['dash-b'], 'seconds': 40}, fast=True)

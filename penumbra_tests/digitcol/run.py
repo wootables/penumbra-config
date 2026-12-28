@@ -78,8 +78,7 @@ MUTANTS = {
                              "                const name = String(raw);   // (2026-10-25) a name in digits (2021) is a number to data()"),
                            L("                const name = $(this).data('colname');",
                              "                if (!name) return;"))]),
-    'cfmeta': ('main', [("                    const _cn = $(this).data('colname'), colName = _cn ? String(_cn) : _cn;   " + D + NL + "                    const colId = $(this).data('column');" + NL + "                    if (colName) {" + NL + "                        colMapping.push(",
-                         "                    const colName = $(this).data('colname');" + NL + "                    const colId = $(this).data('column');" + NL + "                    if (colName) {" + NL + "                        colMapping.push(")]),
+    'cfmeta': ('main', [("                    const _cn = bdTable ? this.getAttribute('data-pnb-bd-col') : $(this).data('colname'), colName = _cn ? String(_cn) : _cn;   // a name in digits (2021) is a number to data()", "                    const colName = bdTable ? this.getAttribute('data-pnb-bd-col') : $(this).data('colname');")]),
     'rwmeta': ('main', [("                const _cn = $(this).data('colname'), colName = _cn ? String(_cn) : _cn;   " + D + NL + "                const colId = $(this).data('column');" + NL + "                if (colName) {" + NL + "                    colNameToId[",
                          "                const colName = $(this).data('colname');" + NL + "                const colId = $(this).data('column');" + NL + "                if (colName) {" + NL + "                    colNameToId[")]),
     'coltotal': ('main', [("                    if (nm) nm = String(nm);   " + D + NL, "")]),
@@ -89,8 +88,7 @@ MUTANTS = {
                               "            visibleColumns = $sourceHeaders.map((_, th) => $(th).data('colname')).get().filter(Boolean);")]),
     'cmdgroup': ('main', [("                                    const _cn = $(this).data('colname'), name = _cn ? String(_cn) : _cn;   " + D + NL + "                                    if (name && name.toLowerCase() === _gcBase",
                            "                                    const name = $(this).data('colname');" + NL + "                                    if (name && name.toLowerCase() === _gcBase")]),
-    'cmddistinct': ('main', [("                                    if (String($(this).data('colname') || '').toLowerCase() === distCol) {   " + D,
-                              "                                    if (($(this).data('colname') || '').toLowerCase() === distCol) {")]),
+    'cmddistinct': ('main', [('        const same = function (v) { return (ci ? String(v).toLowerCase() : String(v)) === want; };   // a name in digits (2021) is a number to data()', '        const same = function (v) { return (ci ? v.toLowerCase() : String(v)) === want; };')]),   # (2026-12-25, faultfix) the command and the Copy dialog share _pnbCopyColumnHeader since copyfix: ci is the command's way in
     'cmdsort': ('main', [("                                    if (name && String(name).toLowerCase() === want.toLowerCase()) {   " + D,
                           "                                    if (name && name.toLowerCase() === want.toLowerCase()) {")]),
     # the sort| command's identifier made text: no longer what a header click keeps (the fix must not do this)
@@ -102,17 +100,14 @@ MUTANTS = {
                                "return $(this).data('colname') === colParam.toUpperCase(); }).get(0);")]),
     'dlcolsort': ('main', [("                const crit = sortCriteria.find(c => String(c.colIdentifier).toUpperCase() === colParam);   // a header sort keeps data()'s number",
                             "                const crit = sortCriteria.find(c => c.colIdentifier.toUpperCase() === colParam);")]),
-    'apicols': ('main', [(L("                    .filter(function (n) { return n && n !== '#'; })",
-                            "                    .map(String);   " + D + ": row[\"2021\"], not row[2021]"),
-                          "                    .filter(function (n) { return n && n !== '#'; });")]),
+    'apicols': ('main', [('                byPlace[+place] = key;\r\n', "                byPlace[+place] = $(th).data('colname');\r\n")]),
     'chartdrill': ('main', [("            return String($(this).data('colname'));   " + D + "; the rows are keyed by text",
                              "            return $(this).data('colname');")]),
     'schedcols': ('main', [("            if (name) name = String(name);   " + D + NL + "            if (!name || name === '#') return;",
                             "            if (!name || name === '#') return;")]),
     'cmdpivot': ('main', [("                                const _cn = $(this).data('colname'), name = _cn ? String(_cn) : _cn;   " + D + NL + "                                if (name && name.toLowerCase() === pVal",
                            "                                const name = $(this).data('colname');" + NL + "                                if (name && name.toLowerCase() === pVal")]),
-    'copydistinct': ('main', [("                            if (String(dc) === selectedColumn) return true;   " + D,
-                               "                            if (dc === selectedColumn) return true;")]),
+    'copydistinct': ('main', [('        const same = function (v) { return (ci ? String(v).toLowerCase() : String(v)) === want; };   // a name in digits (2021) is a number to data()', '        const same = function (v) { return (ci ? String(v).toLowerCase() : v) === want; };')]),   # (2026-12-25, faultfix) ...and this one the dialog's
     # (2026-11-17) the numeric bucket gate (0c5903e, 2026-11-15), not a digitcol fix site: the two plainsb bucket
     # asserts state its rule, so each side of the rule gets a mutant. numgate: the gate lets every number column
     # through (a plain column offers bins again). numgatesum: a numeric summary no longer qualifies a column.
@@ -135,11 +130,12 @@ MUTANT_RED = {
     'numgatesum': ['G-plainsb-buckets'],
     'grpfallback': ['G-dlg-open', 'G-dlg-list', 'G-dlg-by2021', 'E-dlg'],
     'sbfallback': ['U-sbfallback'],
-    'cfmeta': ['F-cf', 'U-snippetdom', 'K-distinct', 'K-sort', 'K-group', 'E-sweep'],
-    'rwmeta': ['F-cf', 'F-rw', 'U-snippetdom', 'K-distinct', 'K-sort', 'K-group', 'E-sweep'],
+    # (2026-12-25, faultfix) K-distinct is out of cfmeta, rwmeta and snippetcols: copy_distinct finds its column by itself since copyfix (_pnbCopyColumnHeader)
+    'cfmeta': ['F-cf', 'U-snippetdom', 'K-sort', 'K-group', 'E-sweep'],
+    'rwmeta': ['F-cf', 'F-rw', 'U-snippetdom', 'K-sort', 'K-group', 'E-sweep'],
     'coltotal': ['U-coltotal'],
     'rulesig': ['U-rulesfirst'],
-    'snippetcols': ['F-cf', 'F-rw', 'U-snippetdom', 'K-distinct', 'K-sort', 'E-sweep'],
+    'snippetcols': ['F-cf', 'F-rw', 'U-snippetdom', 'K-sort', 'E-sweep'],
     'cmdgroup': ['K-group'],
     'cmddistinct': ['K-distinct'],
     'cmdsort': ['K-sort', 'U-colsort'],

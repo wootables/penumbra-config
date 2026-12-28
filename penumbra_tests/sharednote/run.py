@@ -30,18 +30,18 @@ PHP = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 LIBS = ['jquery-3.7.1.min.js', 'jquery-ui.min.js', 'moment.min.js', 'pako.min.js', 'codemirror.min.js', 'sql.min.js',
         'show-hint.js', 'foldcode.js', 'foldgutter.js', 'brace-fold.js', 'comment-fold.js', 'placeholder.js',
-        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js']
+        'penumbra_snippet_help.js', 'purify.min.js', 'penumbra_template.js', 'penumbra_userseg.js', 'penumbra_people.js', 'penumbra_daybox.js']
 SCN = ['cell', 'card', 'cancel', 'blank', 'mention', 'files', 'filesonly', 'paste', 'layout', 'smallcard', 'conflict', 'clear', 'export', 'setup', 'restore', 'inline', 'discussion',
        'held', 'heldtext', 'unsent', 'heldfail', 'again', 'againclose', 'rounds', 'badshut', 'refpick', 'filesdraft', 'waitout', 'heldclose', 'againshut', 'stuck', 'stuckdraft', 'firstid', 'cleared', 'deleted', 'gonebetween', 'gonelookup', 'lookuperr', 'lost', 'lostgone', 'newer', 'twodrafts', 'twolost', 'laterin', 'laterbad', 'outback', 'nextlost', 'reopened', 'copied', 'copytyped', 'copykept', 'copylands', 'copycard', 'sameid', 'hidden', 'thread',   # (2026-12-23, ntsweep)
        'fsdraft', 'fspost', 'fsedit', 'fsx', 'fswipe', 'fssend', 'fslost', 'fsdel', 'fsdelx',   # (2026-12-23, fsweep) files in the card and in the Shared note
-       'fsagain', 'fsagaintwo', 'fsagainpriv', 'fscaret', 'fsagainsh', 'fswords', 'fswordsed', 'fslock', 'fsnotice', 'fsedtyped', 'fsedtwo', 'dbkeys',   # ...what failed comes back to a card opened again
+       'fsagain', 'fsagaintwo', 'fsagainpriv', 'fscaret', 'fsagainsh', 'fswords', 'fswordsed', 'fslock', 'fsnotice', 'fsedtyped', 'fsedtwo', 'dbkeys', 'ftsaid', 'ftsaidsh', 'ftsaidask',   # ...what failed comes back to a card opened again
        'copyjoin', 'copyopen', 'idlands', 'blankabove', 'mailword', 'panelreads']   # (2026-12-24, ntsweep)
 SH = '&mode=shared'
 QS = {'cell': SH, 'card': SH + '&me=kim', 'cancel': SH + '&me=kim', 'blank': SH + '&me=kim', 'mention': SH + '&me=kim', 'files': SH + '&me=kim', 'filesonly': SH + '&me=kim', 'paste': SH + '&me=kim', 'layout': '&me=kim', 'smallcard': SH + '&me=kim', 'conflict': SH + '&me=kim', 'clear': SH + '&me=kim',
       'held': SH + '&me=kim', 'heldtext': SH + '&me=kim', 'unsent': SH + '&me=kim', 'heldfail': SH + '&me=kim', 'again': SH + '&me=kim', 'againclose': SH + '&me=kim', 'rounds': SH + '&me=kim', 'badshut': SH + '&me=kim', 'refpick': SH + '&me=kim', 'filesdraft': SH + '&me=kim', 'waitout': SH + '&me=kim', 'heldclose': SH + '&me=kim', 'againshut': SH + '&me=kim', 'stuck': SH + '&me=kim', 'stuckdraft': SH + '&me=kim', 'firstid': SH + '&me=kim', 'cleared': SH + '&me=kim', 'deleted': SH + '&me=kim', 'gonebetween': SH + '&me=kim', 'gonelookup': SH + '&me=kim', 'lookuperr': SH + '&me=kim', 'lost': SH + '&me=kim', 'lostgone': SH + '&me=kim', 'newer': SH + '&me=kim', 'twodrafts': SH + '&me=kim', 'twolost': SH + '&me=kim', 'laterin': SH + '&me=kim', 'laterbad': SH + '&me=kim', 'outback': SH + '&me=kim', 'nextlost': SH + '&me=kim', 'reopened': SH + '&me=kim', 'copied': SH + '&me=kim', 'copytyped': SH + '&me=kim', 'copykept': SH + '&me=kim', 'copylands': SH + '&me=kim', 'copycard': SH + '&me=kim', 'sameid': SH + '&me=kim', 'hidden': SH + '&me=kim', 'thread': SH + '&me=kim',
       'export': SH + '&nx=1', 'setup': '', 'restore': SH, 'inline': SH + '&me=kim', 'discussion': '',
       'fsdraft': '&me=kim', 'fspost': '&me=kim', 'fsedit': '&me=kim', 'fsx': '&me=kim&ed=0', 'fswipe': '&me=kim', 'fssend': SH + '&me=kim', 'fslost': SH + '&me=kim', 'fsdel': SH + '&me=kim', 'fsdelx': SH + '&me=kim&ed=0',
-      'fsagain': '&me=kim', 'fsagaintwo': '&me=kim', 'fsagainpriv': '&me=kim', 'fscaret': '&me=kim', 'fsagainsh': SH + '&me=kim', 'fswords': SH + '&me=kim', 'fswordsed': '&me=kim', 'fslock': '&me=kim', 'dbkeys': '&me=kim', 'fsnotice': SH + '&me=kim', 'fsedtyped': '&me=kim', 'fsedtwo': '&me=kim'}
+      'fsagain': '&me=kim', 'fsagaintwo': '&me=kim', 'fsagainpriv': '&me=kim', 'fscaret': '&me=kim', 'fsagainsh': SH + '&me=kim', 'fswords': SH + '&me=kim', 'fswordsed': '&me=kim', 'fslock': '&me=kim', 'dbkeys': '&me=kim', 'fsnotice': SH + '&me=kim', 'ftsaid': '&me=kim', 'ftsaidask': SH + '&me=kim', 'ftsaidsh': SH + '&me=kim', 'fsedtyped': '&me=kim', 'fsedtwo': '&me=kim'}
 QS.update({s: SH + '&me=kim' for s in ('copyjoin', 'copyopen', 'idlands', 'blankabove', 'mailword', 'panelreads')})
 EXPECT = {
     'cell': ['L-preview', 'L-nocount', 'L-tip', 'L-empty'],
@@ -124,6 +124,7 @@ EXPECT = {
     'fsedtwo': ['FS-edit-two', 'FS-edit-two-open', 'FS-edit-two-hand'],
     'fslock': ['FS-lock', 'FS-lock-next', 'FS-edit-notice', 'FS-mention-warn'],
     'fsnotice': ['FS-sh-notice'],
+    'ftsaidask': ['FT-sh-ask-stays', 'FT-sh-ask-answered', 'FT-sh-picked-again', 'FT-sh-of-the-text-stays', 'FT-sh-more-to-save-stays', 'FT-sh-ask-behind-the-rest', 'FT-sh-ask-again-after-a-close', 'FT-sh-mentions-stay', 'FT-sh-the-last-word-goes'], 'ftsaid': ['FT-said-changed-since', 'FT-said-cancelled-goes', 'FT-said-goes', 'FT-said-of-the-note-stays', 'FT-said-since-stays', 'FT-said-saved-stays'], 'ftsaidsh': ['FT-sh-of-another-stays', 'FT-sh-goes-with-the-last'],   # (2026-12-27, ftidy) what was said of a file goes with it
 }
 # The build before the change (frozen from its first control run): every Shared-note assert fails; the
 # Discussion rows (C-*) pass - the fixture and the read-out are not the change.
@@ -228,6 +229,8 @@ for _jf, _jdst in (('js/penumbra_journal.js', 'penumbra_journal_nc.js'), ('css/p
 journal_text = read_b(os.path.join(stage, 'penumbra_journal_nc.js'))   # (2026-10-29) a mutant may take the journal panel's file too ('journal')
 shutil.copyfile(_csel if os.path.exists(_csel) else os.path.join(APP, 'js', 'penumbra_cellsel.js'), os.path.join(stage, 'penumbra_cellsel.js'))
 css_text = read_b(os.path.join(app_dir, 'css', 'main.css'))
+daybox_text = read_b(os.path.join(app_dir, 'js', 'penumbra_daybox.js'))   # (2026-12-25, daybox2) the date boxes; a mutant may take it ('day')
+open(os.path.join(stage, 'penumbra_daybox.js'), 'wb').write(daybox_text.encode('utf-8', 'surrogateescape'))
 cards_css_text = read_b(os.path.join(app_dir, 'css', 'penumbra_cards.css'))   # (sharedfiles) the cards' notes panel; a mutant may take it ('cardscss')
 open(os.path.join(stage, 'penumbra_cards.css'), 'wb').write(cards_css_text.encode('utf-8', 'surrogateescape'))
 open(os.path.join(stage, 'main.css'), 'wb').write(css_text.encode('utf-8', 'surrogateescape'))
@@ -340,6 +343,7 @@ try:
             open(os.path.join(stage, 'main.css'), 'wb').write(mutate(css_text, m, 'css').encode('utf-8', 'surrogateescape'))
             open(os.path.join(stage, 'penumbra_cards.css'), 'wb').write(mutate(cards_css_text, m, 'cardscss').encode('utf-8', 'surrogateescape'))
             open(os.path.join(stage, 'penumbra_journal_nc.js'), 'wb').write(mutate(journal_text, m, 'journal').encode('utf-8', 'surrogateescape'))
+            open(os.path.join(stage, 'penumbra_daybox.js'), 'wb').write(mutate(daybox_text, m, 'day').encode('utf-8', 'surrogateescape'))
             res = evaluate(run_build(mutate(cand_text, m), index_text, sc), sc)
             red = [a for a, p, _ in res if not p]
             if must is None:

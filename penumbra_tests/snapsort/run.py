@@ -133,8 +133,10 @@ MUTANTS = {
     's-live': ([("        _pnbSnapPutBackReportSort(false);\n        _pnbResortFlatView(true);\n        if (_pnbCmpReportSort !== null)",
                  "        if (_pnbCmpReportSort !== null)")], ['V7', 'V9'], ['ovlive', 'ovcmp']),
     # ...and a comparison opened on the view gives the view's sort back at its Clear
-    's-cmp': ([("        if (_pnbCmpReportSort !== null) _pnbCmpReportSort = sortCriteria.map(function (c) { return Object.assign({}, c); });\n        return true;\n", "        return true;\n")],
-              ['V8'], ['ovcmp']),
+    's-cmp': ([('        if (_pnbCmpReportSort !== null) _pnbCmpReportSort = sortCriteria.map(function (c) { return Object.assign({}, c); });\n'
+                '        // (snaplazy) the rows past the first page are EMPTY',
+                '        // (snaplazy) the rows past the first page are EMPTY')],
+              ['V8', 'V9', 'V13'], ['ovcmp']),   # (2026-12-26, faultfix2) snaplazy pages the table between the two
     # a table opened from the console during a view gets the report's sort
     's-console': ([("        _pnbSnapReportSort = null;   // (snapsort) ...the report's a snapshot view kept too\n", "")], ['C1'], ['ovcon']),
     # a capture made during a view writes the view's sort (the snapshot's numbering)

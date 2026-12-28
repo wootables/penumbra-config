@@ -132,6 +132,11 @@ async function sending() {
     }
     ok('FS-send-refuses', !bad.length, bad.join(' | '));
 
+    // (2026-12-27, ftidy) a large file that is refused before a byte of it is sent: a report that is full by its own code, as a small file's note is refused; else as one of the file
+    var FULL = 'This report has reached the maximum of 500 journal notes. Delete old notes first.', cs = [];
+    for (var cj of [{ code: 'cap', message: FULL }, { code: 'disk', message: 'Short of disk space.' }, { message: 'Not on.' }]) { r = await ended(go(BIG, { what: function (q) { return q.kind === 'upload_start' ? { status: 400, json: $.extend({ status: 'error' }, cj) } : null; } })); cs.push(code(r) + ' ' + (msg(r) === cj.message) + ' ' + r.args[0].status + ' ' + of('upload_start').length); }
+    ok('FT-full-by-its-code', cs.join() === 'cap true 0 1,upload true 0 1,upload true 0 1', cs.join());
+
     // the sign-in ran out before a large file was begun: the sign-in server's page, or a dropped connection. A request the page-wide
     // net hears goes out, with no upload to name
     r = await ended(go(BIG, { what: function (q) { return q.kind === 'upload_start' ? { status: 0, st: 'error' } : null; } }));
@@ -207,7 +212,7 @@ async function sending() {
 // ---- the chip: fetch
 var ASK = [], GIVE = null;
 window.fetch = function (href, init) {
-    var q = { href: href, range: ((init && init.headers) || {})['Range'] || null };
+    var q = { href: href, range: ((init && init.headers) || {})['Range'] || null, signal: (init && init.signal) || null };
     ASK.push(q);
     return Promise.resolve(GIVE ? GIVE(q) : null).then(function (r) {
         if (r) return r;
@@ -559,6 +564,72 @@ function helpers() {
         && s[14] === 'Other people added files or replies to this row\'s note, so only the report\'s owner or editors can delete it.', s.join(' | '));   // neither text nor file
 }
 
+// <stops.js>
+// (2026-12-27, ftidy) a download that lasts can be cancelled, beside its chip; a chip drawn anew meanwhile shows it too; cancelled, nothing is saved or said.
+// (This page's clock leaps while a file is read: a time can be too long here, never too short. How soon: client_tidy_tests.js.)
+async function stops() {
+    var c, at0, held = [], html = function (id, name, size, sha) { return P.journalAttachmentChipHtml(id, name, 'application/pdf', size, sha || ''); };
+    var stop = function (x) { var n = (x || c).nextElementSibling; return n && n.classList.contains('journal-attach-stop') ? n : null; };
+    var look = function (x) { x = x || c; return [x.getAttribute('aria-busy') || '-', x.classList.contains('is-loading') ? 'loading' : '-', x.classList.contains('is-counted') ? 'counted' : '-', x.querySelector('.journal-attach-size').textContent, stop(x) ? stop(x).textContent : '-'].join(' '); };
+    var hold = function (q) { return new Promise(function (res, rej) { held.push(res); if (q.signal) q.signal.addEventListener('abort', function () { q.aborted = true; rej(new DOMException('aborted', 'AbortError')); }); }); };
+    var file = function (s) { return new Response(new Blob([s || 'x']), { status: 200 }); }, reset = function () { ASK = []; held = []; T.said = []; T.saves = []; T.clicks = []; };
+    var cancel = function (x) { return until(function () { return !!stop(x); }); };
+    // one request: after two seconds, not before
+    GIVE = hold; reset(); c = chip(11, 'slow "a".pdf', 'application/pdf', 5000);
+    var was = look(), t0 = Date.now(), t1, t2; c.click(); await until(function () { return look() !== 'true - - 4.9 KB -'; }); t1 = Date.now() - t0; var early = look(); await until(function () { return look() !== early; }); t2 = Date.now() - t0; var later = look(), b = stop();
+    ok('FT-stop-after-a-while', was === '- - - 4.9 KB -' && early === 'true loading - 4.9 KB -' && t1 >= 300 && later === 'true loading - 4.9 KB Cancel' && t2 >= 2000 && b.type === 'button' && b.getAttribute('aria-label') === 'Cancel the download of slow "a".pdf', [was, early, t1, later, t2, b && b.outerHTML].join(' / '));
+    b.focus(); b.click(); await wait(400);
+    ok('FT-stop', ASK.length === 1 && ASK[0].aborted && look() === was && !T.said.length && !T.clicks.length && document.activeElement === c, [ASK.length, ASK[0].aborted, look(), T.said, T.clicks.length].join(' / '));
+    GIVE = null; await load(c); await wait(20);
+    ok('FT-stop-then-again', T.clicks.length === 1 && look() === was && !T.said.length, T.clicks.length + ' ' + look());
+    // ...or at once: what was cancelled does not end the one that runs
+    GIVE = hold; reset(); c.click(); await cancel(); stop().click(); c.click(); await until(function () { return look() !== 'true - - 4.9 KB -'; }); at0 = look(); held[1](file()); await until(function () { return !c.getAttribute('aria-busy'); }); await wait(20);
+    ok('FT-stop-then-at-once', ASK.length === 2 && ASK[0].aborted && !ASK[1].aborted && at0 === 'true loading - 4.9 KB -' && T.clicks.length === 1 && look() === was && !T.said.length, [ASK.length, at0, T.clicks.length, look()].join(' / '));
+    // in parts: how much is in stands where the size does, no "Opening…" beside it; Cancel sooner; nothing more is asked for after it
+    SIZE = 20 * MB; GIVE = function (q) { return /^bytes=0-/.test(q.range) ? null : hold(q); }; reset();
+    c = chip(12, 'big.pdf', 'application/pdf', SIZE); was = look(); t0 = Date.now(); c.click(); await until(function () { return ASK.length === 2; });
+    await until(function () { return look().indexOf('counted') > 0; }); early = look(); await cancel(); t1 = Date.now() - t0; later = look(); var after = getComputedStyle(c, '::after').content;
+    ok('FT-stop-parts-after-a-while', /^true (loading|-) counted 8\.0 MB of 20\.0 MB -$/.test(early) && later === 'true loading counted 8.0 MB of 20.0 MB Cancel' && t1 >= 600 && after === 'none', [early, later, t1, after].join(' / '));
+    stop().click(); await wait(9000);
+    ok('FT-stop-parts', ASK.length === 2 && ASK[1].aborted && look() === was && !T.said.length && !T.clicks.length, [ASK.length, look(), T.said, T.clicks.length].join(' / '));
+    // ...also while a part that failed waits to be asked for again
+    reset(); c = chip(13, 'big.pdf', 'application/pdf', SIZE); c.click(); await until(function () { return ASK.length === 2 && !!stop(); }); held[0](new Response('', { status: 502 })); await wait(0); await wait(0); var n = ASK.length; stop().click(); await wait(9000);
+    ok('FT-stop-between-two-tries', n === 2 && ASK.length === 2 && look() === '- - - 20.0 MB -' && !T.said.length, [n, ASK.length, look(), T.said].join(' / '));
+    // the list drawn anew meanwhile: the new chip shows it, and both are as before once it is there
+    GIVE = hold; reset(); c = chip(14, 'x.pdf', 'application/pdf', 5000); var c1 = c; c.click(); await cancel();
+    c = chip(14, 'x.pdf', 'application/pdf', 5000); var fresh = look(); P.journalGetsPaint(); var at = look(); c.click();
+    ok('FT-get-drawn-anew', fresh === '- - - 4.9 KB -' && at === 'true loading - 4.9 KB Cancel' && ASK.length === 1, [fresh, at, ASK.length].join(' / '));
+    stop().focus(); held[0](file()); await until(function () { return !c.getAttribute('aria-busy'); });
+    ok('FT-get-ends-everywhere', look() === '- - - 4.9 KB -' && look(c1) === '- - - 4.9 KB -' && T.clicks.length === 1 && document.activeElement === c, [look(), look(c1), T.clicks.length].join(' / '));
+    // ...a chip nobody told of: looked for while the download runs
+    reset(); c = chip(14, 'x.pdf', 'application/pdf', 5000); c.click(); await cancel(); c = chip(14, 'x.pdf', 'application/pdf', 5000); await cancel(); at = look(); held[0](file()); await until(function () { return !c.getAttribute('aria-busy'); });
+    ok('FT-get-found-by-itself', at === 'true loading - 4.9 KB Cancel' && look() === '- - - 4.9 KB -', at + ' / ' + look());
+    // two at a time; one file shown twice
+    reset(); CHIPS.innerHTML = '<p>' + html(15, 'a.pdf', 5000) + '</p><p>' + html(16, 'b.pdf', 5000) + '</p><p>' + html(16, 'b.pdf', 5000) + '</p>';
+    var a = CHIPS.querySelectorAll('.journal-attach-chip'); a[0].click(); a[1].click(); a[2].click(); await until(function () { return a.length === 3 && !!stop(a[0]) && !!stop(a[1]) && !!stop(a[2]); });
+    var both = [look(a[0]), look(a[1]), look(a[2])].join(); stop(a[2]).click(); await wait(50); var left = [look(a[0]), look(a[1]), look(a[2])].join(); held[0](file()); await until(function () { return !a[0].getAttribute('aria-busy'); });
+    ok('FT-stop-one-of-two', ASK.length === 2 && both === 'true loading - 4.9 KB Cancel,true loading - 4.9 KB Cancel,true loading - 4.9 KB Cancel' && left === 'true loading - 4.9 KB Cancel,- - - 4.9 KB -,- - - 4.9 KB -'
+        && look(a[0]) === '- - - 4.9 KB -' && T.clicks.join() === 'a.pdf' && !T.said.length, [ASK.length, both, left, T.clicks, T.said].join(' / '));
+    // cancelled while it is looked at (its checksum): not saved after all
+    var dig = crypto.subtle.digest, go = null, sha = Array.prototype.map.call(new Uint8Array(await dig.call(crypto.subtle, 'SHA-256', new TextEncoder().encode('xyz'))), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    for (var off of [false, true]) {
+        reset(); go = null; GIVE = hold; crypto.subtle.digest = function (k, d) { return d.byteLength !== 3 ? dig.call(crypto.subtle, k, d) : new Promise(function (r) { go = r; }).then(function () { return dig.call(crypto.subtle, k, d); }); };
+        CHIPS.innerHTML = html(17, 'sum.pdf', 3, sha); c = CHIPS.firstChild; c.click(); await cancel(); held[0](new Response(new Blob(['xyz']), { status: 200, headers: { 'X-Penumbra-Sha256': sha } })); await until(function () { return !!go; });
+        if (off) { stop().click(); await wait(50); }
+        go(); await wait(60); await until(function () { return !c.getAttribute('aria-busy'); }); await wait(60); crypto.subtle.digest = dig;
+        ok('FT-stop-as-it-is-checked-' + (off ? 'off' : 'on'), T.clicks.length === (off ? 0 : 1) && look() === '- - - 3 B -' && !T.said.length, [T.clicks.length, look(), T.said].join(' / '));
+    }
+    // a browser that cannot cancel: none offered, the file comes
+    var AC = window.AbortController; window.AbortController = undefined; reset(); GIVE = hold; c = chip(18, 'old.pdf', 'application/pdf', 5000); c.click(); await wait(2600); at = look(); held[0](file()); await until(function () { return !c.getAttribute('aria-busy'); }); window.AbortController = AC;
+    ok('FT-stop-not-offered', at === 'true loading - 4.9 KB -' && T.clicks.length === 1, at + ' / ' + T.clicks.length);
+    // a failure is still said, and takes Cancel with it; its look: small, on one line, beside the chip
+    reset(); c = chip(19, 'gone.pdf', 'application/pdf', 5000); c.click(); await cancel(); var r = stop().getBoundingClientRect(), rc = c.getBoundingClientRect(), mid = Math.abs((r.top + r.bottom) / 2 - (rc.top + rc.bottom) / 2);
+    ok('FT-stop-look', r.left >= rc.right + 3 && r.left <= rc.right + 9 && r.height >= 16 && r.height <= 24 && mid <= 2, JSON.stringify([r.left - rc.right, r.height, mid]));
+    held[0](new Response('{"message":"Not there."}', { status: 404, headers: { 'Content-Type': 'application/json' } })); await until(function () { return !c.getAttribute('aria-busy'); });
+    ok('FT-get-fails', T.said.join() === 'FILE NOT OPENED: Not there.' && look() === '- - - 4.9 KB -', T.said + ' / ' + look());
+    GIVE = null; CHIPS.innerHTML = '';
+}
+// </stops.js>
 function finish() {
     clearInterval(HB);
     document.getElementById('out').textContent = OUT.join('\n') + '\nTOTAL pass=' + NPASS + ' fail=' + NFAIL;
@@ -566,7 +637,7 @@ function finish() {
 window.addEventListener('error', function (e) { if (e.message) ok('E-page-error', false, e.message + ' @' + e.lineno); });
 window.addEventListener('unhandledrejection', function (e) { ok('E-unhandled', false, String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
 (async function () {
-    for (var part of [sending, chips, preview, picking, signIn, helpers]) {
+    for (var part of [sending, chips, stops, preview, picking, signIn, helpers]) {
         if (window._PART && window._PART !== part.name) continue;   // (client_big.py --part)
         try { await part(); } catch (e) { ok('E-' + part.name, false, e && (e.stack || e.message)); }
     }

@@ -272,7 +272,8 @@ async function runLocks() {   // a form on its way stays as it was sent, and is 
     item(1).find('.jf-nv-btn').trigger('click'); await wait(20);
     var dt = new DataTransfer(), el = item(1).find('.jf-nv-file')[0]; dt.items.add(new File(['%PDF-1.4 x'], 'c.pdf', { type: 'application/pdf' })); el.files = dt.files; el.dispatchEvent(new Event('change', { bubbles: true })); await wait(20);
     typeIn(item(1).find('.jf-nvform .journal-doc-exp'), '2027-02-02'); t = [off('.jf-nvform')];
-    item(1).find('.jf-nv-go').trigger('click'); await wait(50); t.push(off('.jf-nvform')); await wait(1100); t.push(off('.jf-nvform'), item(1).find('.jf-nvform .journal-doc-exp').day());
+    item(1).find('.jf-nv-go').trigger('click'); await wait(50); t.push(off('.jf-nvform')); await until(function () { return off('.jf-nvform') === '00'; }, 9000);   // (addfiles) its file is read for real first: no fixed wait
+    t.push(off('.jf-nvform'), item(1).find('.jf-nvform .journal-doc-exp').day());
     ok('FS-nv-locked', t.join() === '00,11,00,2027-02-02', t);
     // the settings: nothing in the box can be reached; given back when refused, and when the server asks first
     var reach = function (sel) { var e = $(sel)[0]; if (!e) return 'none'; e.scrollIntoView({ block: 'center' }); var r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e; };

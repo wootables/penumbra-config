@@ -92,6 +92,16 @@ ok('LT-random', !LB.length && LC > 200, LB.length ? LB.length + ': ' + LB.slice(
 ok('LT-untouched', _pnbLentText("T = 'a'  AND  AMOUNT>5") === "T = 'a'  AND  AMOUNT>5"); ok('LT-name', _pnbLentText('STATUS = Active') === '{ACTIVE.STATUS} = Active', _pnbLentText('STATUS = Active')); ok('LT-word', _pnbLentText('(Active) and STATUS = Closed') === '(Active) and {ACTIVE.STATUS} = Closed' && chart('(Active) and STATUS = Closed') === search(_pnbLentText('(Active) and STATUS = Closed')), _pnbLentText('(Active) and STATUS = Closed')); ok('LT-longer name', _pnbLentText('AWARD STATUS = Active') === 'AWARD STATUS = Active', _pnbLentText('AWARD STATUS = Active'));
 print((FAIL ? 'RED' : 'GREEN') + ' pass ' + PASS + ' fail ' + FAIL);
 ''', 't4')
+# (2026-12-25, setaside) SL  a combo or butterfly chart's series label: {COLUMN} is any column's name as it is written, brackets, points and signs too
+rt = core.make(b)
+rt.run(fn('_vizSeriesLabelTokens'), 'sl')
+rt.run(r'''if (typeof decodeHtmlEntities === 'undefined') decodeHtmlEntities = function (x) { return String(x).replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); };
+setRows([{ ID: 'R1', 'PROTOCOL NO.': 'P-1', 'R&D': 'Smith &amp; Co', 'RATE (%)': '26', "DEAN'S PICK": 'O&#039;Brien', FY: 'FY25' }, { ID: 'R2', 'PROTOCOL NO.': 'P-2', 'R&D': 'x', 'RATE (%)': '30', "DEAN'S PICK": 'y', FY: 'FY26' }]);
+var rowDataMaps = masterRowData, NM = Array.from(masterRowData[0].keys());
+[['{FY}', 'FY25'], ['{fy} total', 'FY25 total'], ['{PROTOCOL NO.}', 'P-1'], ['{R&D} / {RATE (%)}', 'Smith & Co / 26'], ["{Dean's pick}", "O'Brien"], ['{NO SUCH}', '{NO SUCH}'], ['plain', 'plain'], ['{}', '{}']]
+  .forEach(function (c) { var g = _vizSeriesLabelTokens(c[0], null, NM); ok('SL ' + c[0], g === c[1], g); });
+var g2 = _vizSeriesLabelTokens('{PROTOCOL NO.}', parseAdvancedQuery('FY = FY26', NM), NM); ok('SL with the series own filter', g2 === 'P-2', g2);
+print((FAIL ? 'RED' : 'GREEN') + ' pass ' + PASS + ' fail ' + FAIL);''', 't6')
 # QN off since the page opened: a page of its own
 rt = core.make(b)
 rt.run(r'''window._penumbraJournalHidden = true; setRows([['R1', 'Closed'], ['R2', 'Active'], ['R3', 'Active']].map(function (r) { return { ID: r[0], ACTIVE: '@@JSON[{"STATUS":"' + r[1] + '"}]' }; }));

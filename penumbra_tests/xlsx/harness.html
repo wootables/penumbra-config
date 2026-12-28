@@ -213,7 +213,8 @@
       ], null));
       $b.append($bc);
       $g.append($b);
-      $g.append('<div class="group-grand-total">Grand Total   3 rows   Sum of AMOUNT: $50,000.00</div>');
+      // the All groups bar as _groupRenderGrandTotal builds it (2026-12-26, bandall): its parts are spans that only margins part
+      $g.append('<div class="group-grand-total"><div class="group-header ggt-header"><span class="group-name">All groups</span><span class="group-count">3</span><span class="group-agg-summary"><span class="group-agg-label">Sum of AMOUNT: </span><span class="group-agg-value">$50,000.00</span></span></div></div>');
     }
   }
   function leaf(key, name, rows, foot) {
@@ -476,7 +477,7 @@
       var leafBand = findRow(ws, 'CSC');
       ok(ws.getRow(leafBand).outlineLevel === 1, 'nested/header: leaf band at level 1', ws.getRow(leafBand).outlineLevel);
       ok(ws.getRow(leafBand + 1).outlineLevel === 2, 'nested/header: leaf data at level 2', ws.getRow(leafBand + 1).outlineLevel);
-      ok(findRow(ws, 'Grand Total') === ws.rowCount, 'nested/header: grand total is the last row');
+      ok(findRow(ws, 'All groups   (3)   Sum of AMOUNT: $50,000.00') === ws.rowCount, 'nested/header: the All groups line is the last row, its parts apart', ws.getCell('A' + ws.rowCount).value);
       w = widths(ws);
       ok(w[0] < 30 && w[1] < 30, 'nested/header: band merges do not inflate column widths', JSON.stringify(w));
       ok(!ws.views[0] || !ws.views[0].ySplit, 'nested/header: chart makes the block exceed 300pt -> no row freeze', JSON.stringify(ws.views));

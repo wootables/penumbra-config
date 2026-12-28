@@ -404,7 +404,8 @@
    ]
   ],
   "must": [
-   "H-first"
+   "H-first",
+   "H-snap"
   ],
   "scn": [
    "filesonly"
@@ -737,8 +738,8 @@
  "nt-x132": {
   "edits": [
    [
-    "\n            sharedStagedPaint(box);\n            if (sharedRun(box)) sharedRun(box).no = refused.join(' ');   // (2026-12-24, ntsweep) said again once that save is over (sharedSaved)\n            sharedStatus(box, refused.length ? 'error' : null, refused.length ? refused.join(' ')\n",
-    "\n            sharedStagedPaint(box);\n            sharedStatus(box, refused.length ? 'error' : null, refused.length ? refused.join(' ')\n"
+    "            if (sharedRun(box)) sharedRun(box).no = refused.join(' ');   // (2026-12-24, ntsweep) said again once that save is over (sharedSaved)\n",
+    ""
    ]
   ],
   "must": [
@@ -780,8 +781,8 @@
  "nt-x135": {
   "edits": [
    [
-    "\n                sharedStatus(box, 'error', (run.textIn ? (run.noteGone ? 'Your text was saved, but the note was deleted since. ' : 'Your text is saved. ') : '') + why + (gone",
-    "\n                sharedStatus(box, 'error', (run.textIn ? 'Your text is saved. ' : '') + why + (gone"
+    "run.textIn ? (run.noteGone ? 'Your text was saved, but the note was deleted since.' : 'Your text is saved.') : '';",
+    "run.textIn ? 'Your text is saved.' : '';"
    ]
   ],
   "must": [

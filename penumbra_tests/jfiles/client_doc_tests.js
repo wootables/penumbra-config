@@ -574,7 +574,7 @@ function runMisc() {
     _filesInfo = { kept_days: 30, deleted: 0, types: [], settings: { can_edit: true, notify: ['kim'] } };
     ok('K-tab-notify', filesTabWanted() === true);
     _filesInfo = { kept_days: 30, deleted: 0, types: [], settings: { can_edit: true, notify: [] } };
-    ok('K-tab-none', filesTabWanted() === false);
+    ok('K-tab-always', filesTabWanted() === true);   // (2026-12-26, addfiles) nothing to show yet: the first file is added there
     return Promise.resolve();
 }
 // (2026-12-21, jfbig) sendWithFile hands a request with its file to main.js's journalSend (a file over 25 MB goes in
@@ -897,9 +897,12 @@ async function runFsSettings() {
     await open(); T.reply = function () { return { ok: $.extend({}, GET, { rev: 'r5', message: 'Saved.' }) }; };
     $('#jfSetWrap .jf-set-save').trigger('click'); _fl = flFresh(); paint(); await wait(30);
     ok('FS-set-reopened-saved', lastStatus().join(' ') === 'success ' + about + 'Saved.', lastStatus().join(' '));
-    // the words: a rename takes its files; a file on a note is not deleted when its keep period ends
+    // the words: (2026-12-27, ftidy) what one has to know to fill it in, in a line or two; the rest is in the help
     await open();
-    ok('FS-set-words', /given another name here takes its files with it/.test($('#jfSetWrap').text()) && /a file on a note is not deleted: it is marked keep period ended, the people below are told once/.test($('#jfSetWrap').text()) && /never before its 30 days there/.test($('#jfSetWrap').text()));
+    var intros = $('#jfSetWrap .jf-intro').map(function () { return $(this).text(); }).get();
+    ok('FS-set-words', intros.length === 2 && intros[0] === 'People pick one of these types for a file. Valid for fills in the day the file expires. Kept for is how long it must be kept: deleted before that, it stays in Deleted files. A file on a note is never deleted by itself.'
+        && intros[1] === 'They get an email 30 days before a file expires, on the day, and once when its keep period is over. Each hears only of files they can open.', intros);
+    ok('FT-set-off-list', $('#jfSetWrap .jf-t-rm').first().attr('title') === 'Take this type off the list: the files that have it keep it', $('#jfSetWrap .jf-t-rm').first().attr('title'));
 }
 // Escape and a file dropped, as main.js asks
 async function runFsPanel() {
@@ -932,13 +935,15 @@ async function runFsPanel() {
     ok('FS-esc-signin', esc1() === false && item(3).find('.jf-nvform').length === 1, 'the sign-in dialog over it has the key');
     $sso.remove();
     ok('FS-esc-nv', esc1() === true && !item(3).find('.jf-nvform').length && more(3));
-    // a file dropped on the panel
+    // a file dropped on the panel, the Notes tab open; (2026-12-26, addfiles) on the Files tab it is a file to add (client_add_tests.js has the rest)
+    var $ft = $('<div id="journalTabFiles" hidden></div>').appendTo('body');
     var drop = P.journalPanelDropInput, $c = $('<div id="journalComposer"><input type="file" class="journal-attach-input"></div>').appendTo('#journalLightbox'), into = $c.find('input')[0];
     T.tabs = [];
     ok('FS-drop-peek', drop(true) === into && !T.tabs.length);
     ok('FS-drop-note', drop() === into && T.tabs.join() === 'notes', T.tabs.join());
     editTarget = { id: '1' }; ok('FS-drop-edit', drop(true) === null); editTarget = null;
     $c.css('display', 'none'); ok('FS-drop-no-box', drop(true) === null); $c.css('display', '');
+    $ft.prop('hidden', false); T.tabs = []; ok('FS-drop-adds', !!$('#jfAddFile')[0] && drop(true) === $('#jfAddFile')[0] && drop() === $('#jfAddFile')[0] && !T.tabs.length, T.tabs.join());
     item(3).find('.jf-nv-btn').trigger('click');
     T.tabs = [];
     ok('FS-drop-version', drop() === item(3).find('.jf-nv-file')[0] && !T.tabs.length);
@@ -946,9 +951,9 @@ async function runFsPanel() {
     ok('FS-drop-version-mine', drop(true) === item(2).find('.jf-nv-file')[0], 'the form the reader is in');
     _fl.nv['2'].busy = true; _fl.nv['2'].fresh = 1; paint();
     var one = drop(true) === item(3).find('.jf-nv-file')[0];
-    _fl.nv['2'].busy = false; _fl.nv['3'].busy = true; _fl.nv['2'].fresh = _fl.nv['3'].fresh = 1; document.activeElement.blur(); paint();
+    _fl.nv['2'].busy = false; _fl.nv['3'].busy = true; _fl.nv['2'].fresh = _fl.nv['3'].fresh = 1; paint(); document.activeElement.blur();   // (2026-12-25, faultfix) after the paint, which puts the reader back in the form they were in
     ok('FS-drop-busy', one && drop(true) === item(2).find('.jf-nv-file')[0], 'never the form whose version is on its way');
-    $c.remove(); T.admin = false;
+    $c.remove(); $ft.remove(); T.admin = false;
 }
 function finish() {
     var el = document.getElementById('out');

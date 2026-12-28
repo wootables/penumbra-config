@@ -72,7 +72,8 @@ $ms = src('manage_snapshots.php');
 $sr = src('schedule_runner.php');
 // Round T (2026-10-09): the condition helpers _snippet_filter_rows / lookup() call, lifted up front for every mode that
 // cuts those two out of the runner by name (a build without them lifts nothing).
-foreach (array('_snippet_tree_reads_journal', '_snippet_tree_reads_names') as $tfn) {
+// (2026-12-25, setaside) ...and those that prepare_rewrite_rules and the group summary's filter call.
+foreach (array('_snippet_tree_reads_journal', '_snippet_tree_reads_names', '_cf_rewrite_placeholders', '_cf_group_agg_rows') as $tfn) {
     if (!function_exists($tfn) && strpos($sr, "\nfunction " . $tfn . '(') !== false) defineLifted($sr, $tfn);
 }
 // (2026-11-28, pubany 9ccdc94) The build's access tests ask db_connection.php's penumbraAuthListIsPublic whether a
@@ -1187,6 +1188,8 @@ if (!function_exists('penumbra_compute_summary')) {
     }
 }
 if (!function_exists('penumbra_is_toggle_column')) { function penumbra_is_toggle_column($n) { return strtoupper((string)$n) === 'COMPLETE'; } }
+// (2026-12-25, faultfix) Every round in one run (no mode given): Round E loaded the runner's own rule, which knows the toggle columns the runner named to it.
+if (function_exists('penumbra_sched_toggle_cols')) penumbra_sched_toggle_cols(array('COMPLETE'));
 // _snippet_rownum_row (2026-11-11): the runner's (hashc) # helper, which _snippet_filter_rows and lookup() now call
 // (a build before it lifts nothing).
 foreach (array('_snippet_journal_toggles', '_snippet_merge_journal_cols', '_snippet_normalize_toggle_tree', '_snippet_toggle_eval_row',
@@ -1785,6 +1788,8 @@ function nQuery($sql, $binds) {
                                'ATTACH_MIME' => isset($r['ATTACH_MIME']) ? $r['ATTACH_MIME'] : null, 'ATTACH_SIZE' => '3'));
         return array();
     }
+    // (2026-12-26, jmore) the notes list asks which notes are new to the reader: nobody here has opened the window before, so none is
+    if (strpos($s, 'SELECT j.ID FROM PENUMBRA_JOURNAL j JOIN PENUMBRA_JOURNAL_SEEN s') === 0) return array();
     $GLOBALS['NUNKNOWNQ'][] = $s;
     return null;
 }
@@ -3160,11 +3165,13 @@ if ($qOk) {
     $s2 = $sw ? journalStripWhoCols(array('A' => $wRows), array('journalToggleResolver' => $resW)) : null;
     $s3 = $sw ? journalStripWhoCols(array(array('rows' => $wRows)), $resW) : null;
     $s4 = $sw ? journalStripWhoCols($wRows, $resK) : null;
-    $sites = substr_count($sr, 'journalStripWhoCols(');
+    $sites = array('email_sig_rows' => 1, 'prData' => 1, 'prFilteredData' => 1, 'sig_rows' => 1, 'drop_sig_rows' => 1);   // (2026-12-25, faultfix) each place that signs or analyses rows, by its rows: a count of 5 or more did not see one of six go
+    foreach ($sites as $sk => $sn) $sites[$sk] = substr_count($sr, 'journalStripWhoCols($' . $sk . ',') >= $sn;
+    if (strpos($sr, 'penumbra_signature_rows($drop_sig_rows') !== false) $sites['drop_sig_rows'] = false;   // (a file drop signs in two places: neither takes the rows as they are)
     rec('SQ-who-sig', $sw && array_keys($s1[0]) === array('ID', 'DONE') && array_keys($s2['A'][1]) === array('ID', 'DONE')
-        && array_keys($s3[0]['rows'][0]) === array('ID', 'DONE') && $s4 === $wRows && $sites >= 5,
+        && array_keys($s3[0]['rows'][0]) === array('ID', 'DONE') && $s4 === $wRows && !in_array(false, $sites, true),
         'flat ' . $qJ($s1 ? array_keys($s1[0]) : null) . ' | grouped ' . $qJ($s2 ? array_keys($s2['A'][1]) : null) . ' | {rows} ' . $qJ($s3 ? array_keys($s3[0]['rows'][0]) : null)
-        . ' | no who columns: ' . ($s4 === $wRows ? 'unchanged' : 'CHANGED') . ' | the runner\'s signature / analysis sites ' . $sites);
+        . ' | no who columns: ' . ($s4 === $wRows ? 'unchanged' : 'CHANGED') . ' | the runner\'s signature / analysis sites ' . $qJ($sites));
     // ---- C6: the saved sort
     $crit = array(array('colIdentifier' => '__JOURNAL_TOGGLE__done', 'colIndex' => '__JOURNAL_TOGGLE__done', 'direction' => 'desc'),
                   array('colIdentifier' => '__JOURNAL_ON__done', 'colIndex' => '__JOURNAL_ON__done', 'direction' => 'asc'),

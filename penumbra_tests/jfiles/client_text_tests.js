@@ -186,7 +186,7 @@ function runSearch() {
     tbase({ '205': 'n' });
     T.reply = searchReply({ 'quick fox': { ok: HITS['quick fox'] }, 'board quick': { ok: HITS['board quick'] } });
     paint();
-    ok('S-placeholder', $('#jfFilter').attr('placeholder') === 'Search names, notes and words inside' && /^Finds a file by its name, type or note, the person, the row, or words inside the file\. .*"annual report"/.test($('#jfFilterTip').attr('title')) && !$('#jfFilter').attr('title'), $('#jfFilter').attr('placeholder') + ' / ' + $('#jfFilterTip').attr('title'));
+    ok('S-placeholder', $('#jfFilter').attr('placeholder') === 'Search names, notes, words inside' && /^Finds a file by its name, type or note, the person, the row, or words inside the file\. .*"annual report"/.test($('#jfFilterTip').attr('title')) && !$('#jfFilter').attr('title'), $('#jfFilter').attr('placeholder') + ' / ' + $('#jfFilterTip').attr('title'));
     ok('S-no-unread', !T.ajax.length, sentText());
     typeIn('quick fox');
     return wait(200).then(function () {

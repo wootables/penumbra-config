@@ -36,6 +36,8 @@ set_error_handler(function ($no, $msg, $file, $line) use (&$WARN, $MIR, $CARDS) 
 });
 if (is_file($CALC)) require_once $CALC;
 if (is_file($SRCH) && !function_exists('_search_decode_entities')) require_once $SRCH;
+$API = dirname($SRCH) . '/penumbra_api.php';   // (2026-12-26, grpnum) it lies beside the runner, which takes the order of the groups' names from it
+if (is_file($API)) require_once $API;
 require $MIR;
 if (is_file($THM)) require_once $THM;
 if (is_file($CARDS)) require_once $CARDS;
@@ -181,7 +183,7 @@ $xe2 = $xl($grouped('STATUS,LINK'));
 $ss = isset($xe2['xl/sharedStrings.xml']) ? $xe2['xl/sharedStrings.xml'] : '';
 preg_match_all('#<t[^>]*>([^<]*)</t>#', $ss, $sm); $sst = array_map(function ($x) { return html_entity_decode($x, ENT_QUOTES | ENT_XML1, 'UTF-8'); }, $sm[1]);
 $xb = array_values(array_filter($sst, function ($x) { return strpos($x, '   (') !== false; }));
-ok('L-linkBands', $xb === array('Closed   (3)', 'AT&T   (1)', 'AT&amp;T   (1)', '[Blank]   (1)', 'Open   (2)', 'Alpha   (2)', 'Pending   (1)', 'Beta   (1)'), J($xb));
+ok('L-linkBands', $xb === array('Closed   (3)', '[Blank]   (1)', 'AT&amp;T   (1)', 'AT&T   (1)', 'Open   (2)', 'Alpha   (2)', 'Pending   (1)', 'Beta   (1)'), J($xb));
 // the card email's sections
 if (function_exists('penumbra_cards_email_html') && function_exists('penumbra_cards_email_cfg')) {
     $cfgC = penumbra_cards_email_cfg(array('viewOptions' => array('cards' => array('open' => 1, 'sent' => array('title' => 'ID')))));
