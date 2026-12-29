@@ -2219,6 +2219,8 @@
       var q = copyEvent(), s2 = said.slice(-1)[0];
       R.info.sample = { count: count(), said: s2 };
       R.chk.pxSample = count() === 10 && q.text.split('\r\n').length === 6 && s2 === 'Copied 2 columns with their headings: 5 rows';
+      // (2026-12-28, faultfix4) the module looks again over the frames after a drag: let them pass, or one of them sees the table go and the watch on its size (hg-size) is not needed
+      await frames(8);
       d.remove(); await sleep(60);
       R.chk.pxSampleGone = count() === 0 && !segShown();
       window.show_text = st0;

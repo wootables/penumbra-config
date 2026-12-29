@@ -218,8 +218,8 @@ MUTANTS = {
     'variants': ('main', [("        if (kind !== 'date') {" + NL + '            // A text column whose cells list several values', '        if (false) {' + NL + '            // A text column whose cells list several values')]),
     'label': ('main', [("        if (sf.delim) return sf.base + ' (split by ' + groupDelimDef(sf.delim).sym + ')';   // delimgroup" + NL, '')]),
     # js/penumbra_colmenu.js
-    'menulist': ('colmenu', [("            if (!gvar.length) { return { act: 'groupBy', label: label, run: function () { window.Penumbra.groupByColumn(col); } }; }",
-                              "            return { act: 'groupBy', label: label, run: function () { window.Penumbra.groupByColumn(col); } };")]),
+    'menulist': ('colmenu', [("            if (!gvar.length) { return { act: 'groupBy', label: label, run: function () { window.Penumbra.groupByColumn(gname); } }; }",
+                              "            return { act: 'groupBy', label: label, run: function () { window.Penumbra.groupByColumn(gname); } };")]),
     'tick': ('colmenu', [('var on = grouped && gcol === v.token;', 'var on = false;')]),
     'pipe': ('colmenu', [("['pipe', 'A pipe', '|'], ", '')]),
     # schedule_runner.php

@@ -45,7 +45,7 @@ $MUTANTS = array(
                         array('X-strip', 'X-strip-grouped', 'X-strip-notesonly')),
     'withwho'  => array('journal_export.php', "if (\$withWho && !empty(\$resolver['notesName'])) {", "if (!empty(\$resolver['notesName'])) {",
                         array('X-decorate', 'X-rowvalues-nowho')),
-    'keepcols' => array('journal_export.php', "if (!empty(\$resolver['notesName'])) \$out['whoNames'][] = \$resolver['notesName'];", "",
+    'keepcols' => array('journal_export.php', "array(\$resolver['notesName']), \$nw);", "\$nw);",   // (2026-12-28, whowhen) re-anchored
                         array('X-keepcols', 'S-on-names', 'S-with-toggles', 'J-fixture')),
     'parked'   => array('journal_export.php', "if (\$rk === '' || (defined('JOURNAL_PARK_OPEN') && strpos(\$rk, JOURNAL_PARK_OPEN) === 0)) continue;", "if (\$rk === '') continue;",
                         array('S-parked')),

@@ -67,11 +67,11 @@ _activeSnapFilter='server';renderUnifiedTable();ok('pill still filters',keys()==
 var o=_unifiedSnapshots[1],s=_unifiedSnapshots[2],l=_unifiedSnapshots[3],t;
 ok('own report: here',_snapCompareTarget(s).where==='here',_snapCompareTarget(s));
 t=_snapCompareTarget(o);ok('another report: elsewhere',t.where==='elsewhere'&&t.rid==='abc'&&!t.leavesView,t);
-answer=false;ok('asks, and No stops',_pnbSnapCmpLeaveOk(t)===false&&asked.indexOf('abc title [abc]')>0,asked);
-_pnbReportDirty=true;answer=true;ok('names unsaved work',_pnbSnapCmpLeaveOk(t)===true&&asked.indexOf('Unsaved changes')>0,asked);_pnbReportDirty=false;
+answer=false;ok('asks, and No stops',_pnbSnapCmpLeaveOk(t)===false&&String(asked).indexOf('abc title [abc]')>0,asked);
+_pnbReportDirty=true;answer=true;ok('names unsaved work',_pnbSnapCmpLeaveOk(t)===true&&String(asked).indexOf('Unsaved changes')>0,asked);_pnbReportDirty=false;
 isViewingSnapshot=true;t=_snapCompareTarget(o);ok('in a snapshot view, another report: goes',t.where==='elsewhere'&&!t.leavesView,t);
 t=_snapCompareTarget(s);ok('in a snapshot view, own report: goes to live',t.where==='elsewhere'&&t.rid==='here'&&t.leavesView,t);
-_pnbSnapCmpLeaveOk(t);ok('...and says why',asked.indexOf('viewing a snapshot')>0,asked);isViewingSnapshot=false;
+_pnbSnapCmpLeaveOk(t);ok('...and says why',String(asked).indexOf('viewing a snapshot')>0,asked);isViewingSnapshot=false;
 _snapshotReportIdOverride='other';t=_snapCompareTarget(s);ok('list opened for another report: that report',t.where==='elsewhere'&&t.rid==='other',t);_snapshotReportIdOverride=null;
 history.replaceState(0,'',location.pathname);masterRowData=[];asked=null;ok('home page: nothing to ask',_pnbSnapCmpLeaveOk({rid:'abc'})===true&&asked===null,asked);
 ok('no tooltip beside the toggle popover',!$('#snapBrowseAllBtn').attr('title')&&$('#snapBrowseAllBtn .bld-help-icon').length===1,0);
@@ -98,17 +98,17 @@ res = run(SRC)
 for n, ok, x in res: print('  %s  %s %s' % ('PASS' if ok else 'FAIL', n, x))
 bad = [r for r in res if not r[1]]
 print('TOTAL pass=%d fail=%d' % (len(res)-len(bad), len(bad)))
-if '--mutants' in a:
-    MUT = {'noreselect': (".addClass('selected').find('.snap-row-cb').prop('checked', true);\n        });\n        if (kept", ";\n        });\n        if (kept"),
-           'nullsfirst': ('return x === null ? 1 : -1; }', 'return x === null ? -1 : 1; }'),
-           'nodrop': ('if (kept !== n) _updateUnifiedSnapSelection();', 'if (false) _updateUnifiedSnapSelection();'),
-           'alphanum': ("else r = String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });", "else r = String(x).localeCompare(String(y));"),
-           'viewblocked': ("return { where: 'elsewhere', rid: rid || here, title: title, leavesView: !rid || rid === here };", "return { where: 'unknown' };"),
-           'noask': ('return confirm(msg);', 'return true;'),
-           'override': ("if (!rid && snap && snap.kind === 'server' && _snapshotReportIdOverride) {", 'if (false) {')}
-    for k, (o, n) in MUT.items():
+if '--mutants' in a:   # what breaks: (old, new, the check that must be red (2026-12-28, faultfix4): before, any red was enough)
+    MUT = {'noreselect': (".addClass('selected').find('.snap-row-cb').prop('checked', true);\n        });\n        if (kept", ";\n        });\n        if (kept", 'sort keeps the selection'),
+           'nullsfirst': ('return x === null ? 1 : -1; }', 'return x === null ? -1 : 1; }', 'rows: most first, none last'),
+           'nodrop': ('if (kept !== n) _updateUnifiedSnapSelection();', 'if (false) _updateUnifiedSnapSelection();', 'hidden row leaves the selection'),
+           'alphanum': ("else r = String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });", "else r = String(x).localeCompare(String(y));", 'name a-z, numbers in order'),
+           'viewblocked': ("return { where: 'elsewhere', rid: rid || here, title: title, leavesView: !rid || rid === here };", "return { where: 'unknown' };", 'in a snapshot view, another report: goes'),
+           'noask': ('return confirm(msg);', 'return true;', 'asks, and No stops'),
+           'override': ("if (!rid && snap && snap.kind === 'server' && _snapshotReportIdOverride) {", 'if (false) {', 'list opened for another report: that report')}
+    for k, (o, n, want) in MUT.items():
         if SRC.count(o) != 1: print('  MUTANT %s: anchor x%d' % (k, SRC.count(o))); bad.append(k); continue
         red = [r[0] for r in run(SRC.replace(o, n)) if not r[1]]
-        print('  MUTANT %-12s %s' % (k, 'bites: '+red[0] if red else 'SURVIVED'))
-        if not red: bad.append(k)
+        print('  MUTANT %-12s %s' % (k, 'bites: '+want if want in red else 'NOT SEEN by "%s"; red: %s' % (want, ' | '.join(red) or 'nothing')))
+        if want not in red: bad.append(k)
 print('RESULT: ' + ('RED' if bad else 'GREEN')); sys.exit(1 if bad else 0)

@@ -50,10 +50,11 @@
         p = fetch0.apply(this, arguments);
         if (LOSE[k] > 0) { LOSE[k]--; return p.then(function () { throw new TypeError('Failed to fetch'); }); }
         if (st) { p = p.then(function (r) { return r.json(); }).then(function (d) { st(d); return new Response(JSON.stringify(d), { status: 200 }); }); }
-        if (g) { g.n++; p = p.then(function (r) { return g.open.then(function () { return r; }); }); }
+        if (g) { g.n++; p = p.then(function (r) { return r.text().then(function (t) { g.got++; return g.open.then(function () { return new Response(t, { status: r.status, headers: r.headers }); }); }); }); }
         return p;
     };
-    function gate(k) { var g = { n: 0 }; g.open = new Promise(function (y) { g.go = function () { delete GATE[k]; y(); }; }); GATE[k] = g; return g; }
+    /** g.n: asked for. await g.here(): the answer has come and only waits for g.go(). (2026-12-28, faultfix4) */
+    function gate(k) { var g = { n: 0, got: 0, here: function () { return until(function () { return g.got; }); } }; g.open = new Promise(function (y) { g.go = function () { delete GATE[k]; y(); }; }); GATE[k] = g; return g; }
     /** A send put on file and left there, as by a tab that was closed. */
     async function filed(c, people, subject) {
         var r = await fetch('notice_email.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body: 'csrf=' + window.PNB_NOTICE_EMAIL.csrf + '&do=start&j=' + encodeURIComponent(JSON.stringify({
@@ -390,7 +391,7 @@
 
             var g = gate('find'), b, t, h;
             $('.pnb-pill[data-v="cat"] .pnb-pill-x').click();
-            await until(function () { return g.n; });
+            await g.here();
             $('[data-do="drop"]').click();   // the administrators: the steps change again before the answer is there
             g.go();
             await sleep(150);
@@ -587,6 +588,7 @@
             $('[data-use]', row('Three steps')).click();
             await until(function () { return g.n; });
             b.click();
+            await g.here();
             g.go();
             await sleep(150);
             same('an earlier send that arrives while the question is open changes nothing', ['Better words', 'Better words', 1], [$('#neAsk dd').textContent, $('#neSubject').value, $('#neSteps').children.length]);
@@ -602,6 +604,7 @@
             await until(function () { return g.n; });
             b.click();
             button('Cancel', dlg).click();
+            await g.here();
             g.go();
             await sleep(150);
             same('...and one asked for before Send was pressed no longer comes', ['Other words', 1], [$('#neSubject').value, $('#neSteps').children.length]);

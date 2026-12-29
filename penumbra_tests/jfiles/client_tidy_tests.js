@@ -76,7 +76,9 @@ async function runStart() {
     // another order, a search, Show from the pinned toolbar: the list begins right under it - not when it is only read again, nor where the toolbar is not pinned
     user('admin'); await fresh(60, 2); S.types = [{ name: 'Cert', group: '', months: null }]; S.meta = {}; for (var i = 1; i <= 50; i++) S.meta[100 + i] = { v: 1, t: 'Cert', g: '' }; await reload(); await box();
     var b = bd(), s = []; to(1200); $('#jfSort').val('name').trigger('change'); s.push(start()); to(1200); $('#jfShow').val($('#jfShow option').filter(function () { return /^Cert/.test($(this).text()); }).val()).trigger('change'); s.push(start(), $('#jfLiveList .jf-item').length);
-    to(1200); type('Doc'); await wait(400); s.push(start()); ok('FT-start', s.join() === '0,0,50,0' && pins() === '11 00', s.join() + ' ' + b.scrollTop + ' ' + pins());
+    to(1200); type('Doc'); await wait(400); s.push(start());
+    for (var fr = 0; fr < 10 && pins() !== '11 00'; fr++) await Promise.race([wait(500), new Promise(function (r) { requestAnimationFrame(r); })]);   // (2026-12-28, jbtn) the line under the toolbar goes with the page's next frame, on a busy PC a late one
+    ok('FT-start', s.join() === '0,0,50,0' && pins() === '11 00', s.join() + ' ' + b.scrollTop + ' ' + pins());
     S.hold = { at: '2026-12-23 09:00:00', by: 'me', reason: 'an audit' }; await reload(); var high = R($('#jfHoldTop')[0]).height; to(1200); $('#jfSort').val('size').trigger('change'); s = [start(), b.scrollTop]; S.hold = null; await reload();
     ok('FT-start-under-what-is-above', high > 20 && Math.abs(s[0]) <= 0.5 && s[1] >= high - 1, high + ' ' + s);
     // ...at a note to the list, when it has one; and with the panel emptied since the last key, nothing at all

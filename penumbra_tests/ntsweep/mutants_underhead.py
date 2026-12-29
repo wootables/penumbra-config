@@ -4,6 +4,9 @@ J = 'js/main.js'
 KEYS = "/^(Tab|Home|End|Arrow(Up|Down|Left|Right))$/"
 SKIP = "if (!host || el === host || el.matches('td, th, .group-content, .pnb-cards-grid')\n                || el.closest('thead, #pnbGroupList, .pnb-gcap-bar, .pnb-gl-ptotal')) return;"
 KEEP = "held = !!a && a !== td && td.contains(a) && !(d && d.contains(a));"
+# (2026-12-28, faultfix4) Since rowlinks (css/main.css) a pinned label or text has 4px of room of its own, and nothing in it stands within 2px of the heading: uh-pinstay, uh-pinlabel
+# and uh-pintext turned nothing red any more. They take both away: the rule's piece, and that room as the focus comes.
+ROOM = "p.style.cssText += '; margin: 0; padding: 0; --pnb-room: 0px';"
 STAY = "if (held && (!td.moveBefore || a.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;"
 MUTANTS = [
     # ---- which focus it looks after ----
@@ -24,11 +27,11 @@ MUTANTS = [
     ('uh-totalbtn', J, "el.closest('thead, #pnbGroupList, .pnb-gcap-bar, .pnb-gl-ptotal')", "el.closest('thead, #pnbGroupList, .pnb-gcap-bar')", ['UH-still-total'], ['textuhlistnest']),
     ('uh-cards', J, "(el.closest('#pnbCardsHost') || el.closest('#groupedResultsContainer, #results-wrapper'))", "el.closest('#groupedResultsContainer, #results-wrapper')", ['UH-cards-up', 'UH-cards-boxes'], ['textcardsuhflat']),
     # what is pinned itself: a pivot's row label, the text of a row taller than the view
-    ('uh-pinstay', J, "if (pin && seen(b.top + 1) && seen(b.bottom - 1)) return;", "", ['UH-still-label', 'UH-still-pinned'], ['textuhpivot', 'textuhstackpin']),
+    ('uh-pinstay', J, "if (pin && seen(b.top + 1) && seen(b.bottom - 1)) return;", "(function (p) { if (p) " + ROOM + " })(pin);", ['UH-still-label', 'UH-still-pinned'], ['textuhpivot', 'textuhstackpin']),
     ('uh-pinnever', J, "if (pin && seen(b.top + 1) && seen(b.bottom - 1)) return;", "if (pin) return;", ['UH-pivot-up', 'UH-pivot-near'], ['textuhpivot']),
     ('uh-pinhalf', J, "if (pin && seen(b.top + 1) && seen(b.bottom - 1)) return;", "if (pin && seen(b.bottom - 1)) return;", ['UH-pivot-half'], ['textuhpivot']),
-    ('uh-pinlabel', J, "el.closest('.pivot-row-sticky-text, .pnb-stick-cell')", "el.closest('.pnb-stick-cell')", ['UH-still-label'], ['textuhpivot']),
-    ('uh-pintext', J, "el.closest('.pivot-row-sticky-text, .pnb-stick-cell')", "el.closest('.pivot-row-sticky-text')", ['UH-still-pinned'], ['textuhstackpin']),
+    ('uh-pinlabel', J, "el.closest('.pivot-row-sticky-text, .pnb-stick-cell')", "(function (p) { if (p) " + ROOM + " return el.closest('.pnb-stick-cell'); })(el.closest('.pivot-row-sticky-text'))", ['UH-still-label'], ['textuhpivot']),
+    ('uh-pintext', J, "el.closest('.pivot-row-sticky-text, .pnb-stick-cell')", "(function (p) { if (p) " + ROOM + " return el.closest('.pivot-row-sticky-text'); })(el.closest('.pnb-stick-cell'))", ['UH-still-pinned'], ['textuhstackpin']),
     ('uh-pinrow', J, "var row = pin ? null : el.closest('tr')", "var row = el.closest('tr')", ['UH-pivot-near'], ['textuhpivot']),
     # ---- how much of it is shown ----
     ('uh-row', J, "whole ? Math.max(b.top - q.top, 2) : 8,", "8,", ['UH-flat-row'], ['textuhflat']),

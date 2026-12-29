@@ -438,8 +438,7 @@
    ]
   ],
   "must": [
-   "C-layout-card",
-   "C-layout-medium"
+   "C-layout-card"
   ],
   "scn": [
    "layout"

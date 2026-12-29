@@ -1450,15 +1450,17 @@
   S.whooff = async function () {
     if (window.Penumbra.syncJournalRowConfigUI) window.Penumbra.syncJournalRowConfigUI();
     await sleep(200);
-    var sw = document.getElementById('journalToggleWhoEnable');
-    var before = whoHeads().join(','), checked0 = sw ? sw.checked : null;
-    if (sw) { sw.checked = false; $(sw).trigger('change'); }
+    // (2026-12-28, whowhen) a Who and a When on each toggle's line
+    var sws = document.querySelectorAll('#journalToggleList .journal-who-cb'), sw = sws.length === 2;
+    var flip = function (on) { Array.prototype.forEach.call(sws, function (b) { b.checked = on; $(b).trigger('change'); }); };
+    var before = whoHeads().join(','), checked0 = sw ? sws[0].checked && sws[1].checked : null;
+    if (sw) flip(false);
     await sleep(600);
     var off = whoHeads().join(','), offCells = tb().querySelectorAll('td[data-column^="__JOURNAL_BY__"], td[data-column^="__JOURNAL_ON__"]').length;
     var names = (window.Penumbra.journalMergeCols ? window.Penumbra.journalMergeCols([]) : []).join('|');
     var st = JR.buildStateObject ? JR.buildStateObject() : {};
     var saved = !!(st && st.viewOptions && st.viewOptions.journalToggleWho);
-    if (sw) { sw.checked = true; $(sw).trigger('change'); }
+    if (sw) flip(true);
     await sleep(600);
     var on = whoHeads().join(',');
     rec('I-who-off', checked0 === true && /__JOURNAL_BY__toggle1/.test(before) && off === '__JOURNAL_TOGGLE__toggle1,__JOURNAL_NOTES' && offCells === 0

@@ -576,7 +576,12 @@ async function stops() {
     var cancel = function (x) { return until(function () { return !!stop(x); }); };
     // one request: after two seconds, not before
     GIVE = hold; reset(); c = chip(11, 'slow "a".pdf', 'application/pdf', 5000);
-    var was = look(), t0 = Date.now(), t1, t2; c.click(); await until(function () { return look() !== 'true - - 4.9 KB -'; }); t1 = Date.now() - t0; var early = look(); await until(function () { return look() !== early; }); t2 = Date.now() - t0; var later = look(), b = stop();
+    var was = look(), t0 = Date.now(), t1, t2; c.click(); await until(function () { return look() !== 'true - - 4.9 KB -'; }); t1 = Date.now() - t0; var early = look();
+    for (var again = 0; again < 4 && t1 >= 2000; again++) {   // (2026-12-28, jbtn) the clock leapt over both moments at once: once more
+        if (stop()) { stop().click(); await wait(400); }
+        reset(); c = chip(11, 'slow "a".pdf', 'application/pdf', 5000); was = look(); t0 = Date.now(); c.click(); await until(function () { return look() !== 'true - - 4.9 KB -'; }); t1 = Date.now() - t0; early = look();
+    }
+    await until(function () { return look() !== early; }); t2 = Date.now() - t0; var later = look(), b = stop();
     ok('FT-stop-after-a-while', was === '- - - 4.9 KB -' && early === 'true loading - 4.9 KB -' && t1 >= 300 && later === 'true loading - 4.9 KB Cancel' && t2 >= 2000 && b.type === 'button' && b.getAttribute('aria-label') === 'Cancel the download of slow "a".pdf', [was, early, t1, later, t2, b && b.outerHTML].join(' / '));
     b.focus(); b.click(); await wait(400);
     ok('FT-stop', ASK.length === 1 && ASK[0].aborted && look() === was && !T.said.length && !T.clicks.length && document.activeElement === c, [ASK.length, ASK[0].aborted, look(), T.said, T.clicks.length].join(' / '));

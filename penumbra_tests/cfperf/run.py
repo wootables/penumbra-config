@@ -74,14 +74,14 @@ MUTANTS = {
     # (2026-11-17) pp-noblock / pp-noline re-anchored: the line-comment regex now also keeps `backtick` strings
     'pp-noblock': ([('main',
                      "            snippetText = snippetText.replace(/\\/\\*[\\s\\S]*?\\*\\//g, '');\n"
-                     '            snippetText = snippetText.replace(/((?:`[^`]+`|\'[^\']*\'|"[^"]*"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : \'\');\n'
+                     '            snippetText = penumbraStripLineComments(snippetText);\n'
                      '            snippetText = penumbraSnippetOddQuotes(snippetText);   // (callscan) as the render\n'
                      '            if (/\\[\\s*PROMPT/i',
-                     '            snippetText = snippetText.replace(/((?:`[^`]+`|\'[^\']*\'|"[^"]*"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : \'\');\n'
+                     '            snippetText = penumbraStripLineComments(snippetText);\n'
                      '            snippetText = penumbraSnippetOddQuotes(snippetText);   // (callscan) as the render\n'
-                     '            if (/\\[\\s*PROMPT/i')], ['L-pcf-pvOneBuild', 'L-pcf-pvGenOneBuild'], ['pcf']),   # (2026-12-26, faultfix2) callscan: the odd quote marks are read before the prompts (pp-noline too)
+                     '            if (/\\[\\s*PROMPT/i')], ['L-pcf-pvOneBuild', 'L-pcf-pvGenOneBuild'], ['pcf']),   # (2026-12-26, faultfix2) callscan: the odd quote marks are read before the prompts (pp-noline too). quotefix: one function cuts the // comments for every reader
     'pp-noline': ([('main',
-                    '            snippetText = snippetText.replace(/((?:`[^`]+`|\'[^\']*\'|"[^"]*"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : \'\');\n'
+                    '            snippetText = penumbraStripLineComments(snippetText);\n'
                     '            snippetText = penumbraSnippetOddQuotes(snippetText);   // (callscan) as the render\n'
                     '            if (/\\[\\s*PROMPT/i',
                     '            snippetText = penumbraSnippetOddQuotes(snippetText);   // (callscan) as the render\n            if (/\\[\\s*PROMPT/i')], ['L-pcf-pvOneBuild', 'L-pcf-pvGenOneBuild'], ['pcf']),

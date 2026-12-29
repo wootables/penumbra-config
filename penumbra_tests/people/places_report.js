@@ -76,6 +76,10 @@ finish(async function () {
     const open = function (b) { return $(widget(b)).is(':visible'); };
     for (const k of ['to', 'sched', 'access']) {
         const b = B[k];
+        clear(); window.__lag = 300;   // (2026-12-28, faultfix4) the answer comes 600 ms after the typing, the box is read again 300 ms after the last key: at 650 only the first has been
+        typeIn(b.inp, 'kim'); await sleep(400); typeIn(b.inp, ''); await sleep(250);
+        const early = open(b); window.__lag = 20; await sleep(300);
+        ok(k + ': nor does one that comes when the name is deleted', !early && !open(b), [early, open(b)]);
         clear(); typeIn(b.inp, 'doe'); await sleep(500);
         const was = open(b); typeIn(b.inp, 'do'); await sleep(500);
         ok(k + ': the name is deleted, and its suggestions go', was && !open(b), [was, open(b)]);

@@ -109,7 +109,7 @@ $MUTANTS = array(
                            array('R-parked')),
     'readfail'    => array('journal_export.php', 'if (!is_array($fr)) $fieldDefs = array();', 'if (!is_array($fr)) $fr = array();',
                            array('R-readfail')),
-    'who'         => array('journal_export.php', "            if (\$who) {\n                foreach (\$fSfx as \$fkind => \$fsfx) {", "            if (true) {\n                foreach (\$fSfx as \$fkind => \$fsfx) {",   // (2026-11-12) re-anchored
+    'who'         => array('journal_export.php', "\$fieldWho[\$fk] = array_values(array_filter(array('by', 'on'), function (\$k) use (\$vo, \$fd) { return journalWhoOn(\$vo, \$fd, \$k); }));", "\$fieldWho[\$fk] = array('by', 'on');",   // (2026-11-12) re-anchored
                            array('R-nowho', 'R-alone', 'D-alone', 'TX-alone', 'LK-alone')),
     'clean-tk'    => array('journal_export.php', '|| isset($fTk[$fk]) ||', '||',
                            array('R-clean')),

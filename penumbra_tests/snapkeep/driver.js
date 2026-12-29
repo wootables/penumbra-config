@@ -122,6 +122,8 @@
       await boot();
       var TS = 1790000000009, C = window.PenumbraCalc;
       var ask = function () { return document.getElementById('pnbImportAsk'); }, ed = function () { return document.getElementById('pnbCalcOverlay'); };
+      // (2026-12-28, faultfix4) no question: nothing to press, and the checks say so (the scene ended here before)
+      var press = function (what) { var b = ask() && ask().querySelector(what); if (b) b.click(); };
       var band = function () { var p = panel(); return !!p && p.offsetHeight > 0; };
       var has = function (n) { return !!th(n); };
       C.openDialog(null, {}); await sleep(200);
@@ -136,28 +138,28 @@
       R.info.ask = ask() && ask().textContent.replace(/\s+/g, ' ').slice(0, 400);
       R.chk.addAsks = !!ask() && !ed() && band() && bodyRows() === 40;
       R.chk.noFalseLoss = !!ask() && ask().textContent.indexOf('will be lost') === -1;
-      ask().querySelector('.modal-btn-secondary').click(); await sleep(900);
+      press('.modal-btn-secondary'); await sleep(900);
       R.chk.cancelStays = !ask() && !ed() && band() && bodyRows() === 40;
       await sortBy('V_NAME');
       var defs = JSON.stringify(C.active());
       C.remove('ZZ_CALC'); await sleep(200);
       R.chk.removeAsks = !!ask() && JSON.stringify(C.active()) === defs && band();
       R.chk.saysLoss = !!ask() && ask().textContent.indexOf('will be lost') > -1;
-      ask().querySelector('.modal-btn-secondary').click(); await sleep(300);
+      press('.modal-btn-secondary'); await sleep(300);
       var stayed = 0;
       C.openDialog(null, { onCancel: function () { stayed++; } }); await sleep(200);
-      if (ask()) ask().querySelector('.modal-btn-secondary').click();
+      press('.modal-btn-secondary');
       await sleep(200);
       R.chk.callerTold = stayed === 1;
       C.openDialog(null, { seed: '{V_NAME}' }); await sleep(200);
-      ask().querySelector('#pnbImportAskOk').click();
+      press('#pnbImportAskOk');
       await until(ed, 30000);
       R.info.after = { ed: !!ed(), rows: bodyRows(), band: band(), f: $('#pnbCalcFormula').val() };
       R.chk.goOpensOnLive = !!ed() && bodyRows() === R.info.live && !band() && $('#pnbCalcFormula').val() === '{V_NAME}';
       $('#pnbCalcOverlay').remove();
       await open(rec(TS));
       C.remove('ZZ_CALC'); await sleep(200);
-      ask().querySelector('#pnbImportAskOk').click();
+      press('#pnbImportAskOk');
       await until(function () { return bodyRows() === R.info.live && !has('ZZ_CALC'); }, 30000); await sleep(500);
       R.info.removed = { has: has('ZZ_CALC'), rows: bodyRows(), defs: C.active().length };
       R.chk.goRemoves = !has('ZZ_CALC') && bodyRows() === R.info.live && !C.active().some(function (d) { return d.name === 'ZZ_CALC'; });
@@ -193,7 +195,8 @@
       R.info.reopen = { grouped: grouped(), pill: pill(), chip: chip() };
       R.chk.reopenGrouped = grouped() && pill() === false && chip() === true;
       // a kept grouping on a column the snapshot lacks: the table, no error
-      var list = JSON.parse(localStorage.getItem(KEY)); list[0].view.grp.levels = ['NOT_A_COLUMN']; localStorage.setItem(KEY, JSON.stringify(list));
+      // (2026-12-28, faultfix4) none was kept: the check above says so; the scene goes on, or it would only count as one that died
+      var list = JSON.parse(localStorage.getItem(KEY)); if (list[0].view.grp) list[0].view.grp.levels = ['NOT_A_COLUMN']; localStorage.setItem(KEY, JSON.stringify(list));
       hides = window.__HC_HIDES;
       $('#snapshotCautionIcon').trigger('click');
       await until(function () { return window.__HC_HIDES > hides && !panel(); }, 60000); await sleep(1200);

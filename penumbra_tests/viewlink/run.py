@@ -198,7 +198,9 @@ MUTANTS = {
     # a forced default (maybe me()) carried to the recipient
     'm-forced': ([('main', "if (source !== 'url' && source !== 'stored' && source !== 'interactive')", "if (false)")], ['L-vprompt-forcedHiddenSkipped'], ['vprompt']),
     # (sweep) text that opens an HTML tag let through again
-    'm-tagrule': ([('main', "if (t === 'string') return /<[A-Za-z!\/?]/.test(x) ? undefined : (x.length <= 4000 ? x : x.slice(0, 4000));", "if (t === 'string') return x.length <= 4000 ? x : x.slice(0, 4000);")],
+    # (2026-12-28, faultfix4) and the escape on the loading screen ("Re-grouping by ..."), which ntsweep put in on 2026-12-23: with it the grouping stayed safe without the rule
+    'm-tagrule': ([('main', "if (t === 'string') return /<[A-Za-z!\/?]/.test(x) ? undefined : (x.length <= 4000 ? x : x.slice(0, 4000));", "if (t === 'string') return x.length <= 4000 ? x : x.slice(0, 4000);"),
+                   ('main', "escapeHtml(penumbraGroupLevelsOf(_pendGroupCol).map(_pnbGroupLevelName).join(', '))", "penumbraGroupLevelsOf(_pendGroupCol).map(_pnbGroupLevelName).join(', ')")],
                   ['L-vbadgrp2-noScript', 'L-vbad-tagTextRefused'], ['vbad', 'vbadpiv', 'vbadgrp2']),   # (10-23: the pivot renderer escapes its labels itself since a04f658, so vbadpiv stays safe without the rule - defence in depth)
     # (sweep) the link's formats laid into the REPORT's layer again (an editor's save writes them)
     'm-fmreport': ([('main', "        _pnbViewSessEntry = _pnbViewLinkColOpts(st, v);\n", "        slot('columnFormats', v.fm);\n        slot('columnHighlights', v.hl);\n")], ['L-vfmsave-savedReportFormats'], ['vfmsave']),

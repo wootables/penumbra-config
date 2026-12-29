@@ -9,7 +9,7 @@ sys.stdout.reconfigure(errors='replace')   # a red line may hold a sign the cons
 MOD, AN = 'js/penumbra_versions.js', 'analytics_all.php'
 MUTANTS = {   # name: (file, text, replacement, a word of a check that must go red)
     'ctrl': (AN, '|| e.button !== 0 || e.ctrlKey || e.metaKey', '|| e.button !== 0 || e.metaKey', 'Ctrl+click'),
-    'noretry': (AN, 'loading.catch(function () { loading = null; });', 'loading.catch(function () { });', ''),
+    'noretry': (AN, 'loading.catch(function () { loading = null; });', 'loading.catch(function () { });', 'the dialog is open, once'),   # (2026-12-28, faultfix4) named; until then any red check counted
     'nofallback': (AN, "if (!window.open(a.href, '_blank')) window.location.href = a.href;", '', 'a failed load'),
     'nocsrf': (MOD, "$.ajaxSetup({ headers: { 'X-Penumbra-Csrf': '1' } });", '', 'CSRF'),
     'latediff': (MOD, "            if ($b.data('vhTurn') !== tok) return;\n", '', 'slow version'),

@@ -38,6 +38,9 @@ def src():
          "var TOGGLE_COL_PREFIX = '__JOURNAL_TOGGLE__', WHO_BY_PREFIX = '__JOURNAL_BY__', WHO_ON_PREFIX = '__JOURNAL_ON__', FIELD_COL_PREFIX = '__JOURNAL_FIELD__', NOTES_COL = '__JOURNAL_NOTES', KEY_SEP = '\\u241F', MAX_OLD_LABELS = 10, _jSavedLabels = {};",
          'function toggleActive() { return true; }']
     j.append(h.lift(['whoText', 'fieldsMod', 'activeFields', 'hasFields', 'keyCols', 'cleanKeyValue', 'rowKeyFromMap', 'mapIsPasted', 'ownMeta', 'oldLabelsOf']))
+    if 'function whoKinds(' in h.text('js/main.js'):   # (2026-12-28, whowhen) each column's who and when, and the row notes' two
+        j.append("var NOTES_WHO_KEY = '__notes', NOTES_WHO_NAME = { by: 'Last note by', on: 'Last note on' }; if (typeof rowNotesOf === 'undefined') { var rowNotesOf = function (k) { return (window._penumbraRowNotes || {})[k] || []; }; }")
+        j.append(h.lift(['whoKinds', 'notesWhoKinds', 'whoCol', 'notesWhoMeta', 'noteIsPrivate', 'threadIsPrivate', 'noteRootId']))
     j.append(h.lines(149796, 150136))
     j.append('window.JT = { cols: journalSearchCols };')
     j.append('})();')

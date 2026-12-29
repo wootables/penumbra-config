@@ -110,7 +110,7 @@ store(array('rev' => array('R1' => 'yes', 'R2' => 'no'), 'lead' => array('R1' =>
 $say = function ($x) use ($r) { return trim(strip_tags(str_replace("\x02", '', execute_email_snippet($x, $r['data'], array_keys($r['data'][0]), 'standard')))); };
 foreach (array("count({Dean's pick} = yes) rows" => '1 rows', "Don't: count(DEPT = A) rows" => "Don't: 2 rows", "The dean's count(DEPT = A) and the PI's count(DEPT = B)" => "The dean's 2 and the PI's 1", "sum(AMT, {Dean's pick} = yes) in all" => '1 in all',
     "count({PI'S NOTE} = x) of count(DEPT = A)" => '2 of 2', "case(count({Dean's pick} = yes) > 0, 'some, or all', none)" => 'some, or all', "count(DEPT = 'A') and count(DEPT = 'B')" => '2 and 1', "case(DEPT='A', 'x (1)', 'y')" => 'x (1)', "count({Lead (2025)} = ann)" => '2',
-    "count({Dean's pick} = yes) yes, count({Dean's pick} = no) no" => '1 yes, 1 no', "(count({Dean's pick} = 'yes') of the deans' rows)" => "(1 of the deans' rows)", "sum(AMT, {Dean's pick} = yes), sum(AMT, {PI'S NOTE} = 'x')" => '1, 101') as $q => $w) ck('AP text ' . $q, $say($q), $w);
+    "count({Dean's pick} = yes) yes, count({Dean's pick} = no) no" => '1 yes, 1 no', "(count({Dean's pick} = 'yes') of the deans' rows)" => "(1 of the deans' rows)", "count({Dean's pick} = 'yes') for the deans' team :)" => "1 for the deans' team :)", "sum(AMT, {Dean's pick} = yes), sum(AMT, {PI'S NOTE} = 'x')" => '1, 101') as $q => $w) ck('AP text ' . $q, $say($q), $w);
 $skips = function ($id, $R, $S, $list) {   // a line: T, F or - (no answer: the mail goes, and the log says so), and the condition
     foreach (explode("\n", $list) as $l) if (strlen($l) > 2) ck($id . ' ' . substr($l, 2), skip_($R, $S, substr($l, 2)), $l[0] === 'T' ? true : ($l[0] === 'F' ? false : null));
 };

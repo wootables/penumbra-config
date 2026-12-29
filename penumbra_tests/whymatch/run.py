@@ -29,7 +29,8 @@ MUT = [   # (what is broken, from, to), all in get_server_reports.php
  ('a non-admin told of the owner', "    if (!$open) return $why;\n", ""),
  ('a non-admin\'s rows read in full', "    if ($open) {\n        // (2026-12-16, homefast4)", "    if (true) {\n        // (2026-12-16, homefast4)"),
  ('a long list of recipients cut short', "foreach (penumbraClobTextRows($mail, 'PENUMBRA_SCHEDULED_TASKS', array('RECIPIENTS')) as $x)", "foreach ($mail as $x)"),
- ('the recipients of another report', "$f[intval($x['RID'])]['RECIPIENTS'][]", "$f[intval($x['ID'])]['RECIPIENTS'][]"),
+ # (2026-12-28, faultfix4) it was the task's own number, which is no report here: the run ended in an error before any check ("RUN")
+ ('the recipients of another report', "$f[intval($x['RID'])]['RECIPIENTS'][]", "$f[min(array_keys($f))]['RECIPIENTS'][]"),
  ('the access list left out', "                $f[$id]['AUTHORIZED'] = (string)$x['AUTHORIZED'];\n", ""),
  ('the settings left out', "                $f[$id]['STATE_DATA'] = (string)$x['STATE_DATA'];\n", ""),
  ('the first tag only', "if (penumbraWhyWord($t, $term) !== null) $tags[] = $t; }", "if (!$tags && penumbraWhyWord($t, $term) !== null) $tags[] = $t; }"),

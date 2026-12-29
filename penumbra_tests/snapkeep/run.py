@@ -53,8 +53,9 @@ MUTANTS = {
     # column, so the table stays either way; the check guards the outcome, whichever of the two holds it)
     # rows per page is not part of what is kept
     'm-norows': ([("        if (!_pnbPagerClosed()) out.rows = String(_pnbRowsHere());", "")], ['L-krow-pillOnRows', 'L-krow-keepWritesRows'], ['krow']),
-    # kept rows are not applied on opening
-    'm-norowsapply': ([("        $s.val(r).trigger('change');\n    }\n    function _pnbSnapKeepRowsOk", "    }\n    function _pnbSnapKeepRowsOk")], ['L-krow-reopenRows', 'L-krow-discardBack'], ['krow']),
+    # kept rows are not applied on opening. (2026-12-28, faultfix4) since snaplazy2 (12-15) they are set before the table is built as well: both places are taken out
+    'm-norowsapply': ([("        $s.val(r).trigger('change');\n    }\n    function _pnbSnapKeepRowsOk", "    }\n    function _pnbSnapKeepRowsOk"),
+                       ("        if (own && _pnbRowsHere() !== r) { $s.val(r); _pnbRowsCap = null; }\n", "")], ['L-krow-reopenRows', 'L-krow-discardBack'], ['krow']),
     # a pick on a snapshot is written as the report's
     'm-rowspref': ([(" && !_pgShut && !_pnbSnapReportRows) {", " && !_pgShut) {")], ['L-krow-notTheReports'], ['krow']),
     # the snapshot's rows stay on the live table

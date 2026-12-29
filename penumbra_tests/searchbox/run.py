@@ -68,7 +68,7 @@ FILES = {'index': 'index.php', 'css': r'css\main.css', 'density': r'css\density.
          'sb': r'js\search_builder.js', 'help': r'help\topics\searchHelpLightbox.php'}
 CR = '\r\n'
 
-# name: (file, old, new, asserts that MUST go red). Each old must occur exactly once in the FEATURE build.
+# name: (file, old, new, asserts that MUST go red[, more edits of the same fault: (file, old, new)]). Each old must occur exactly once in the FEATURE build.
 MUTANTS = {
     'segabs':    ('css', '.pnb-sbox > .pnb-sbox-seg {' + CR + '    position: absolute;', '.pnb-sbox > .pnb-sbox-seg {' + CR + '    position: static;', ['K2', 'K4']),
     'segheight': ('css', '    bottom: 1px;                 /* the field\'s full height, inside its 1px border */' + CR, '', ['K2']),
@@ -105,7 +105,9 @@ MUTANTS = {
     'inkglyph':  ('css', '.theme-wolfpack-dark .prompt-ic,' + CR + '.theme-wolfpack-dark .pnb-sbox > .pnb-sbox-seg.pnb-sbox-sb,' + CR, '.theme-wolfpack-dark .prompt-ic,' + CR, ['K10']),
     'inkhover':  ('css', ':is(.theme-wolfpack, .theme-wolfpack-dark) .pnb-sbox > .pnb-sbox-seg.pnb-sbox-sb:hover {' + CR + '    background: color-mix(in srgb, var(--pnb-tint-ink) 32%, transparent);',
                   ':is(.theme-wolfpack, .theme-wolfpack-dark) .pnb-sbox > .pnb-sbox-seg.pnb-sbox-sb:hover {' + CR + '    background: color-mix(in srgb, var(--pnb-tint-ink) 26%, transparent);', ['K8']),
-    'nospace':   ('sb', "                if (!/\\s$/.test(text)) { text += ' '; $input.val(text); }" + CR, '', ['V1', 'V2']),
+    # (2026-12-28, faultfix4) V2 stayed green: since setaside (2026-12-26) a picked value puts the space in itself (_pickHead). Both places are broken now
+    'nospace':   ('sb', "                if (!/\\s$/.test(text)) { text += ' '; $input.val(text); }" + CR, '', ['V1', 'V2', 'V3'],
+                  [('sb', "var _headTxt = $self.data('sb-val-asked') ? _pickHead(this.value, $self.data('sb-val-col')) : null;", 'var _headTxt = null;')]),
     'selrepl':   ('sb', '            if (selS != null && selE != null && selS !== selE) {', '            if (false) {', ['V4']),
     'casefold':  ('sb', ".replace(/^(['\"])(.*)\\1$/, '$2').toUpperCase();", ".replace(/^(['\"])(.*)\\1$/, '$2');", ['V3']),
     'needvals':  ('sb', "                if (!vals || !vals.length) found = '';", "                if (false) found = '';", ['V5']),
@@ -204,6 +206,8 @@ class Browser:
         pnbserve.end(self.prof, self.srv)
 
 # --------------------------------------------------------------------- staging
+def edits(m): return [m[:3]] + (m[4] if len(m) > 4 else [])
+
 def stage(files_src, mutant):
     run = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_sbx_'))
     os.makedirs(os.path.join(run, 'v'))
@@ -214,11 +218,11 @@ def stage(files_src, mutant):
     if 'themes' not in out.stdout: raise RuntimeError('gen.php: ' + out.stdout + out.stderr)
     text = {k: read(p) for k, p in files_src.items()}
     if mutant:
-        fk, old, new, _red = MUTANTS[mutant]
-        old, new = eol_pair(text[fk], old, new)
-        n = text[fk].count(old)
-        if n != 1: raise RuntimeError("mutant '%s' anchor found %d times (needs the FEATURE build): %s" % (mutant, n, old[:80]))
-        text[fk] = text[fk].replace(old, new)
+        for fk, old, new in edits(MUTANTS[mutant]):
+            old, new = eol_pair(text[fk], old, new)
+            n = text[fk].count(old)
+            if n != 1: raise RuntimeError("mutant '%s' anchor found %d times (needs the FEATURE build): %s" % (mutant, n, old[:80]))
+            text[fk] = text[fk].replace(old, new)
     names = {'index': 'index.php', 'css': 'main.css', 'density': 'density.css', 'sbcss': 'search_builder.css', 'sb': 'search_builder.js'}
     for k, n in names.items():
         with open(os.path.join(run, 'v', n), 'wb') as f: f.write(text[k].encode('utf-8'))
@@ -570,7 +574,7 @@ def main():
     print('files: ' + ('CONTROL ' if a.control else '') + json.dumps({k: v for k, v in files.items()})[:600])
     if a.mutants:
         text = {k: read(p) for k, p in files.items()}
-        bad = [n for n, m in MUTANTS.items() if text[m[0]].count(eol_pair(text[m[0]], m[1], m[2])[0]) != 1]
+        bad = [n for n, m in MUTANTS.items() if any(text[f].count(eol_pair(text[f], o, w)[0]) != 1 for f, o, w in edits(m))]
         if bad: print('ANCHORS missing / repeated: ' + ', '.join(bad)); print('RESULT: RED'); return
         print('ANCHORS all %d mutants apply exactly once' % len(MUTANTS))
         ok = 0

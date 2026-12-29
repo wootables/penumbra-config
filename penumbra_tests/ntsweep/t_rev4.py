@@ -19,6 +19,8 @@ rt = core.make(b)
 i = T.index('var PENUMBRA_PIVOT_SPLITS = '); rt.run(T[i:T.index('\n    })();\n', i)] + '\n    })();', 'splits')
 for n in ('_stripSnapTypeClauses', 'penumbraTakeSrcModifier', 'penumbraFlatSearchColumns', 'penumbraQueryLeaves', 'penumbraSearchNamesJournal', '_pnbLentParts') + (('_pnbFilterName',) if has('_pnbFilterName') else ()) + ('_pnbLentText', 'safeParseFilter',
           '_pnbWithVirtualCols', '_pnbNestLent', '_pnbCondColSide', 'expandVirtualRowMaps', '_pnbExpandedCols', '_pnbFsCellText', '_pnbVlPadLt'): rt.run(fn(n), n)
+# (2026-12-27, condquote) both ask penumbraConditionQuotes, whose patterns chakra cannot read. It gives these filters back as they are (60,000 tried, O'Neil too); one it would change belongs in t_quote.py
+if has('penumbraConditionQuotes'): rt.run(r'function penumbraConditionQuotes(s) { var r = s.replace(/(^|[^A-Za-z0-9\u0080-\uffff])(?:"[^"]*"|\x27[^\x27]*\x27(?![A-Za-z0-9\u0080-\uffff]))/g, "$1").replace(/[A-Za-z0-9\u0080-\uffff]\x27(?=[A-Za-z0-9\u0080-\uffff])/g, ""); if (/\\["\x27]|["\x27]/.test(r)) throw new Error("quote marks: " + s); return s; }', 'cq')
 rt.run(between('    function _pnbVlRxNested(b) {', '    // (cgroups sweep S2) A custom groups definition a view link may carry'), 'vl')
 rt.run(r'''
 if (typeof rowFeaturesBlocked === 'undefined') rowFeaturesBlocked = function () { return ''; }; if (typeof mapIsPasted === 'undefined') mapIsPasted = function () { return false; };

@@ -2273,11 +2273,13 @@
     await moveTo(hx, hy);
     await sleep(400);
     if (!b.matches(':hover')) { rec('V-ct-hover', false, 'the pointer is over ' + (under ? under.tagName + '.' + String(under.className && under.className.baseVal !== undefined ? under.className.baseVal : under.className) : 'nothing') + ', not the button'); }
-    // the designed hover (the pivot icon's): a faint wash, the icon in the notes' red - not the theme's solid fill
+    // the designed hover (the pivot icon's): the theme's surface, the icon in the notes' red - not the theme's solid fill. (2026-12-28, jbtn: a
+    // faint wash until then, which let what lies behind the button through: the red could not be read on it on the dark themes)
     var s = getComputedStyle(b), red = hexRgb(getComputedStyle(document.body).getPropertyValue('--accent-danger').trim()) || [204, 0, 0];
-    var wash = alpha(s.backgroundColor) > 0 && alpha(s.backgroundColor) < 0.5;   // the faint wash, not transparent (its own hover rule lost) nor a theme's fill
-    if (b.matches(':hover')) rec('V-ct-hover', wash && JSON.stringify(rgbOf(s.color)) === JSON.stringify(red),
-        'hovered ' + b.matches(':hover') + ': background ' + s.backgroundColor + ', icon ' + s.color + ' (the notes red ' + JSON.stringify(red) + ')');
+    var own = hexRgb(getComputedStyle(document.body).getPropertyValue('--bg-surface').trim()) || [255, 255, 255];
+    var ground = alpha(s.backgroundColor) === 1 && JSON.stringify(rgbOf(s.backgroundColor)) === JSON.stringify(own);   // not transparent (its own hover rule lost) nor a theme's fill
+    if (b.matches(':hover')) rec('V-ct-hover', ground && JSON.stringify(rgbOf(s.color)) === JSON.stringify(red),
+        'hovered ' + b.matches(':hover') + ': background ' + s.backgroundColor + ' (the surface ' + JSON.stringify(own) + '), icon ' + s.color + ' (the notes red ' + JSON.stringify(red) + ')');
     // a dark theme, the pointer away: no theme box at rest; a marker on the theme's surface
     var cls = Array.prototype.slice.call(document.body.classList).filter(function (c) { return /^theme-/.test(c); });
     cls.forEach(function (c) { document.body.classList.remove(c); });

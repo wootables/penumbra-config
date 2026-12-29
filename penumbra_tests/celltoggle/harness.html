@@ -203,7 +203,10 @@
     var leafCell = tbl.querySelector('tbody td[data-row-field="1"]');
     assert('H2 a label cell WITHOUT a chevron keeps its normal cursor', getComputedStyle(leafCell).cursor !== 'pointer', getComputedStyle(leafCell).cursor);
     hover([]);
-    eq('H3 at rest the chevron is dim with no chip', look(), [0.5, 0]);
+    // (2026-12-28, hidex) how dim it is belongs to the style sheet (0.5 to 0.7, by the theme) and whether it can be seen to the suite jbtn; here: dim at all,
+    // and a link under the pointer leaves it just so
+    var dim = look();
+    assert('H3 at rest the chevron is dim with no chip', dim[0] >= 0.4 && dim[0] <= 0.8 && dim[1] === 0, JSON.stringify(dim));
     var restBg = getComputedStyle(cell).backgroundColor;
     hover([row, cell]);
     var cellLook = look();
@@ -224,7 +227,7 @@
     var tgLook = look();
     assert('H6 hovering the chevron itself strengthens the chip a notch', tgLook[0] === 1 && tgLook[1] > cellLook[1], JSON.stringify(cellLook) + ' -> ' + JSON.stringify(tgLook));
     hover([row, cell, link]);
-    eq('H7 hovering a LINK in the label leaves the chevron at rest', look(), [0.5, 0]);
+    eq('H7 hovering a LINK in the label leaves the chevron at rest', look(), dim);
     hover([]);
     host.innerHTML = '';
 

@@ -238,11 +238,12 @@ $r = ask('people twin1,twin2');
 same('two people, one mailbox: one message', array('twin1' => 'shared@ncsu.edu'), array_map(function ($p) { return $p['mail']; }, $r['people']));
 $W->exec("UPDATE PENUMBRA_PEOPLE SET ACTIVE = 0 WHERE UNITY_ID = 'twin1'");
 $r = ask('people twin1,twin2', 'add people twin1');
-same('...under the one who is still here: somebody active is never unticked for a record that is not', array('twin2', '', array(0, 1)), array(implode(' ', array_keys($r['people'])), $r['people']['twin2']['out'], $r['people']['twin2']['by']));
+$p = function ($k, $f) use (&$r) { return isset($r['people'][$k]) ? $r['people'][$k][$f] : "no $k"; };   // (2026-12-28, faultfix4) somebody else on the list is a red check, not the end of the test
+same('...under the one who is still here: somebody active is never unticked for a record that is not', array('twin2', '', array(0, 1)), array(implode(' ', array_keys($r['people'])), $p('twin2', 'out'), $p('twin2', 'by')));
 $W->exec("UPDATE PENUMBRA_PEOPLE SET ACTIVE = 0 WHERE UNITY_ID = 'twin2'");
 $W->exec("INSERT INTO PENUMBRA_AUDIT VALUES ('twin2', 'OPEN', " . w_ago(5) . ", 1, NULL)");
 $r = ask('people twin1,twin2');
-same('...and if neither is, what either did counts', array('twin1', '', '2026-06-10'), array(implode(' ', array_keys($r['people'])), $r['people']['twin1']['out'], $r['people']['twin1']['last']));
+same('...and if neither is, what either did counts', array('twin1', '', '2026-06-10'), array(implode(' ', array_keys($r['people'])), $p('twin1', 'out'), $p('twin1', 'last')));
 $W->exec("DELETE FROM PENUMBRA_AUDIT WHERE USER_ID = 'twin2'");
 $W->exec("UPDATE PENUMBRA_PEOPLE SET ACTIVE = 1 WHERE UNITY_ID IN ('twin1', 'twin2')");
 $r = ask('dir ouc 14', 'add people zz9');
@@ -463,7 +464,7 @@ same('...and who that is, is said', array(1, array(array('u0@ncsu.edu', 'Failed 
 $GOT = array(); $SAY = $all(9, 'DIE');
 $new('3', 9);
 for ($i = 0; $i < 2; $i++) { try { $go('3'); } catch (Throwable $x) { } }
-$s = $go('3');
+try { $s = $go('3'); } catch (Throwable $x) { $s = array('down' => $x->getMessage()) + penumbraNoticeMailState(penumbraNoticeMailJob($id('3'))); }   // (2026-12-28, faultfix4) one that tries a third is a red check, not the end of the test
 same('two requests in a row that died: it pauses, before it has tried everybody that way', array(2, 2, 7, 'no answer'), array(count($GOT), count($s['lost']), $s['left'], $s['down']));
 // its record: never taken for an empty one
 $SAY = array(); $GOT = array();

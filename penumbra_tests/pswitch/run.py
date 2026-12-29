@@ -229,7 +229,7 @@ def source_checks(app, main, css, runner):
     a = main.find('_penumbraSlideRegistry.length = 0;')
     chk('S3', a > 0 and '_pnbPswReset();' in main[a:a + 200], 'the registry is emptied with slide()\'s at each render')
     a = main.find('function resolveInfoboxSnippet(')
-    chk('S4', a > 0 and 'let result = _pnbPswStack(text);' in main[a:a + 8000], 'engine B stacks before anything else')
+    f = main[a:]; chk('S4', a > 0 and 0 < f.find('let result = _pnbPswStack(text);') == f.find('let result = '), 'engine B stacks before anything else')   # (2026-12-28, quotefix) the first one, wherever it stands
     chk('S5', all(("'" + x + "'") in main[main.find("ADD_ATTR: ['style', 'class', 'target', 'data-action-name'"):][:1500] for x in ['data-ps-key', 'data-ps-index', 'aria-selected', 'tabindex']), 'the sanitizer keeps the control\'s attributes')
     a = main.find('function _pnbMailControls(root) {')
     chk('S6', a > 0 and '_pnbPswMail(root, swap, txt);' in main[a:a + 3000], 'exports: the panel on show')

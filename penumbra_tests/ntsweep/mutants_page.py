@@ -65,7 +65,7 @@ if not base_only:
     for k, (f, o, n, scn, must) in M.items():
         t, why = changed(texts[f], o, n, k)
         if why: probs.append(why)
-        else: muts[k] = (f, t)
+        else: muts[k] = f   # (2026-12-28, faultfix4) its text is made again when its folder is written: 150 copies of main.js at once are more than a 32-bit Python holds (MemoryError)
 if probs:
     print('\n'.join(probs)); raise SystemExit('RESULT: RED (%d anchors)' % len(probs))
 print('%d mutants, every anchor found once' % len(muts), flush=True)
@@ -147,7 +147,7 @@ try:
         jobs = []
         for k in M:
             d = os.path.join(stage, 'm_' + k); os.mkdir(d)
-            f, t = muts[k]; name = FILES[f][1]
+            f = muts[k]; t, name = changed(texts[f], M[k][1], M[k][2], k)[0], FILES[f][1]
             for x in plain:
                 if x != name: os.link(os.path.join(stage, x), os.path.join(d, x))
             if f == 'main': t = R['hook'](t)

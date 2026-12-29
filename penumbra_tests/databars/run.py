@@ -792,7 +792,7 @@ MUTANTS = collections.OrderedDict([
                   ['B-amber-flat', 'B-amber-grouped', 'B-amber-pivot'])),
     ('hoverflat', (re.compile(r'#resultsTable tbody tr:hover:not\(\.hover-disabled\) td\[style\*="background-image"\][^{]*\{[^}]*\}\n'), '',
                    ['H-midnight', 'H-default', 'H-blueprint', 'H-terminal', 'H-grouped', 'H-big'])),
-    ('hoverpivot', (re.compile(r'#pivotResultTable tbody tr:hover:not\(\.hover-disabled\) td\[style\*="background-image"\][^{]*\{\n    background-color: var\(--row-hover, #FFFACD\);\n\}\n'), '', ['H-pivot'])),
+    ('hoverpivot', (re.compile(r'#pivotResultTable tbody tr:hover:not\(\.hover-disabled\) td\[style\*="background-image"\][^{]*\{\n    background-color: var\(--row-hover, #FFFACD\);\n[^}]*\}\n'), '', ['H-pivot'])),   # (2026-12-28, faultfix4) whatever else the rule says (rowlinks gave it a second line); its colour tells it from the one of Graphite & Brass
     ('brass', (re.compile(r'\.theme-graphite-brass :is\(#resultsTable, #groupedResultsContainer\) tbody tr:hover[^{]*\{[^}]*\}\n'), '', ['H-graphite-brass', 'H-pivot-brass'])),
     ('amberwash', (re.compile(r'body\.theme-terminal :is\([^)]*\) tbody :is\(tr\.pnb-scratch-row > td, td\[data-pnb-scratch\]\):where[^{]*\{[^}]*\}\n'), '',
                    ['P-amber-flat', 'P-amber-grouped', 'P-amber-pivot', 'P-amber-big'])),

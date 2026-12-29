@@ -108,8 +108,9 @@ MUTANTS = {
     'js-bdval': ('js', M, "                    if (bdNested[col]) {\n                        sortVal = String(penumbraNestedRowCount(rowMap.get(col)));\n                    } else if (ds.numeric[col]) {\n",
                  "                    if (ds.numeric[col]) {\n", 2, ['L-breakdown-bdDesc', 'L-breakdown-bdAsc']),
     'js-bdmark': ('js', M, "(bdNested[col] ? ' data-pnb-nested=\"1\"' : '')", "''", 2, ['L-breakdown-bdMarked', 'L-breakdown-bdLabels']),
-    'cm-labels': ('js', CM, "        var up = nested ? 'fewest rows first' : 'ascending', down = nested ? 'most rows first' : 'descending';\n",
-                  "        var up = 'ascending', down = 'descending';\n", 1,
+    # (2026-12-28, faultfix4) the menu of a comparison's columns has the same line, further in: the line break in front says which is meant
+    'cm-labels': ('js', CM, "\n        var up = nested ? 'fewest rows first' : 'ascending', down = nested ? 'most rows first' : 'descending';\n",
+                  "\n        var up = 'ascending', down = 'descending';\n", 1,
                   ['L-menu-menuLabels', 'L-menu-menuThenLabels', 'L-menu-menuLate', 'L-grouped-groupedMenuLabels']),
     'cm-bdlabels': ('js', CM, "        var up = nest ? 'fewest rows first' : 'ascending', down = nest ? 'most rows first' : 'descending';\n",
                     "        var up = 'ascending', down = 'descending';\n", 1, ['L-breakdown-bdLabels']),

@@ -114,7 +114,10 @@ $thrower = function ($n) { throw new Exception('boom'); };
 ok(pnb_layout_state_here($st1, array('A', 'B'), array(), $thrower) === $st1 && pnb_layout_by_name($st1, array('A', 'B'), $thrower) === null,
    'P-net anything failing in the map: read by place (the state as it came)');
 $h = pnb_layout_state_here($st1, array('J1', 'A', 'B'), array('J1'));
-ok($h['columnOrder'] === array(1, 2) && $h['visibleColumns'] === array('#', 1), 'P-skip a key the page never had is left out of the map, its place still counted', enc($h));
+// (2026-12-28, faultfix4) and a column with a new name: it keeps its place only when J1 is not counted. Without this the fault t-skipkeys left P-skip green
+$r = pnb_layout_state_here(array('layoutColumnNames' => array('B', 'OLD')) + $st0, array('J1', 'B', 'A'), array('J1'));
+ok($h['columnOrder'] === array(1, 2) && $h['visibleColumns'] === array('#', 1) && $r['columnOrder'] === array(2, 1) && $r['visibleColumns'] === array('#', 2),
+   'P-skip a key the page never had is left out of the map, its place still counted', enc($h) . ' ' . enc($r));
 ok($LIBREAL !== false && !$LIBWARN, 'P-S3-clean the twin raised no warning, notice or deprecation over the corpus',
    $LIBREAL === false ? 'the twin\'s path does not resolve: nothing could be recorded' : implode(' ; ', array_slice($LIBWARN, 0, 5)));
 done();

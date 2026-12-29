@@ -175,7 +175,7 @@ MUTANTS = {
     'j-cg-cancel': ([('calc', "        if (t.closest('#pnbCalcOverlay .pnb-calc-cancel')) { e.preventDefault(); closeDialog(true); return; }",
                      "        if (t.closest('#pnbCalcOverlay .pnb-calc-cancel')) { e.preventDefault(); closeDialog(); return; }")], ['L-cgrp-cancelCalled'], ['cgrp']),
     'm-cg-snap': ([('main', "            var s = snap ? $.extend({}, snap) : { v: 1, levels: _groupLevelsFromDialog() };\r\n", "            var s = { v: 1, levels: _groupLevelsFromDialog() };\r\n")], ['L-cgrp-dlgNewKeepsForm'], ['cgrp']),
-    'n-cg-menu': ([('menu', "        var cgi = canGroup ? customGroupsItem(col, gcol, grouped) : null;", "        var cgi = null;")], ['L-cgrp-menuItem'], ['cgrp']),
+    'n-cg-menu': ([('menu', "        var cgi = (canGroup && !isJournal(col)) ? customGroupsItem(col, gcol, grouped) : null;", "        var cgi = null;")], ['L-cgrp-menuItem'], ['cgrp']),
     # --- (2026-10-22) the label: never kept; dropped by plain(); the row keyed by the upper-case name; a reference
     # not following the label; the dialog and Remove matching a name exactly
     'l-nolabel': ([('calc', "        if (lb !== name) out.label = lb;\n", "")], ['N-labelDef', 'N-labelRowKey', 'L-cadd-added'], ['cadd']),

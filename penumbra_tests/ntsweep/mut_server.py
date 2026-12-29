@@ -3,7 +3,7 @@
 import os, re, shutil, subprocess, sys, threading, queue
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('NT_OUT') or __import__('tempfile').mkdtemp(prefix='pnb_nt_'); sys.stdout.reconfigure(encoding='utf-8')
 PHPD = (os.environ.get('NT_PHP') or r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra')
-PHP = [os.path.join(PHPD, 'php.exe'), '-n', '-d', 'extension_dir=' + os.path.join(PHPD, 'ext'), '-d', 'extension=mbstring']
+PHP = [os.path.join(PHPD, 'php.exe'), '-n', '-d', 'extension_dir=' + os.path.join(PHPD, 'ext').replace('\\', '/'), '-d', 'extension=mbstring']
 a = [x for x in sys.argv[1:] if not x.startswith('--')]; show = '--show' in sys.argv
 build = os.path.abspath(a[0]); only = a[1].split(',') if len(a) > 1 else None
 R, J, S, X, P, G, L = 'restore_server_report.php', 'manage_journal.php', 'schedule_runner.php', 'journal_export.php', 'penumbra_search.php', 'get_autofill_values.php', 'shared_logic.php'

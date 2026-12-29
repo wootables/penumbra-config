@@ -2046,7 +2046,9 @@ NEW_WCAGMOD = {'L-%s-%s' % (sc, c) for sc in ('cwmkbd', 'cwmmail', 'cwmmail2', '
 NEW_WCAGMOD |= {'L-cnote-quietIcons'}   # (wcag mod, M3) the note icons at full opacity at rest: red on live (faint there)
 NEW = NEW | NEW_WCAGMOD   # (wcag mod) add, never replace
 MUTANTS.update({
-    'wm-opacity': ([('cardscss', "gap: 0; opacity: 1; position: static;", "gap: 0; opacity: 0.35; position: static;")], ['L-cwmkbd-restOpacity', 'L-cnote-quietIcons'], ['cwmkbd', 'cnote']),
+    'wm-opacity': ([('cardscss', "gap: 0; opacity: 1; position: static;", "gap: 0; opacity: 0.35; position: static;"),
+                    ('cardscss', "@media (hover: none) { .journal-rownote-inline .journal-rownote-act { opacity: 1; } }\n", "")],   # (2026-12-28, jbtn) this Edge has no mouse: the touch screens' rule hid it
+                   ['L-cwmkbd-restOpacity', 'L-cnote-quietIcons'], ['cwmkbd', 'cnote']),
     'wm-total': ([('cardscss', ".pnb-card-pv.is-total .pnb-card-title { color: var(--brand-text, var(--brand-primary, #336699)); }", ".pnb-card-pv.is-total .pnb-card-title { color: var(--brand-primary, #336699); }")], ['L-cwmkbd-totalTitle'], ['cwmkbd']),
     'wm-hover': ([('cardscss', ".pnb-cards-grptoggle:hover { color: var(--brand-text, var(--brand-primary, #336699)); }", ".pnb-cards-grptoggle:hover { color: var(--brand-primary, #336699); }")], ['L-cwmkbd-hoverTokens'], ['cwmkbd']),
     'wm-fields': ([('cards', "if (t.kbd && t.kind === 'card' && t.card && !t.pivot && !t.inDetails) { var fm", "if (false) { var fm")],
@@ -2137,6 +2139,8 @@ hp, dp = free_port(), free_port()
 srv = pnbserve.start(hp, stage)
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-sync',
                          '--disable-extensions', '--user-data-dir=' + os.path.join(stage, 'p'), '--window-size=1500,900',
+                         # (2026-12-28, faultfix4) a mouse: on a remote desktop Edge says it has none, the rules for touch screens apply, and wm-opacity stayed green
+                         '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
                          '--remote-debugging-port=%d' % dp, '--remote-allow-origins=*', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def jget(p, m='GET'):
     return json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d%s' % (dp, p), method=m), timeout=15).read().decode())

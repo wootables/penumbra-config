@@ -18,7 +18,7 @@ MUTANTS = {
     'lower': ('main.js', 'var _PNB_BIG_CELLS = 3000,', 'var _PNB_BIG_CELLS = 2900,', ['N-below']),
     'pins': ('main.js', '_PNB_LONG_PINS = 2000;', '_PNB_LONG_PINS = 2400;', ['N-more', 'N-frozen2']),
     'fewerpins': ('main.js', '_PNB_LONG_PINS = 2000;', '_PNB_LONG_PINS = 1990;', ['N-most']),
-    'stripes': ('main.js', '        try { _pnbBigTableSync(shownRows); } catch (eBt) { }\n', '', ['N-bigpivot', 'W-groups', 'W-list']),           # the striping pass counts no more
+    'stripes': ('main.js', '        try { _pnbBigTableSync(shownRows); } catch (eBt) { }\n', '', ['N-midpivot', 'W-groups', 'W-list']),           # the striping pass counts no more
     'flat': ('main.js', _FLAT, 'updateFilteredResultCount(allRows);\n', ['K-rows']),                                                      # only the striping after it: too late
     'late': ('main.js', _FLAT, _FLAT.split('\n')[1].strip() + '\n        ' + _FLAT.split('\n')[0] + '\n', ['K-load', 'K-rows']),           # ...one line too late
     'none': ('main.js', '            try { _pnbBigTableSync(); } catch (eBt) { }   // (bigtab) the rows left displayed keep their boxes\n', '', ['W-none']),

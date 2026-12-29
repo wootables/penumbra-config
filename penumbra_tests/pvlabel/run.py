@@ -73,14 +73,15 @@ MUTANTS = {
     'n-gt': ([('main', "                    gtSubLabelsNested.forEach(function (label) {\n                        html += `" + GT + "${escapeHtml(label)}</span>",
                "                    gtSubLabelsNested.forEach(function (label) {\n                        html += `" + GT + "${label}</span>")],
              ['L-plnest-gtText', 'L-plnest-noScript'], ['plnest']),
-    # the value field's heading through formatCellContent again (multi, then single)
-    'v-multi': ([('main', '<span class="pivot-header-text">${escapeHtml(headerText)}</span></div></th>`;', '<span class="pivot-header-text">${formatCellContent(headerText)}</span></div></th>`;')],
+    # the value field's heading as it is, not as text (multi, then single). (2026-12-28, faultfix4) It went through formatCellContent until then, as before the fix; since
+    # snapsweep (11-17) that cleans markup itself, so no script ran and noScript stayed green under these three
+    'v-multi': ([('main', '<span class="pivot-header-text">${escapeHtml(headerText)}</span></div></th>`;', '<span class="pivot-header-text">${headerText}</span></div></th>`;')],
                 ['L-plval-valHead', 'L-plval-noTags', 'L-plval-noScript'], ['plval']),
     'v-single': ([('main', '                    html += `<th><div class="pivot-header-flex-wrapper"><span class="pivot-header-text">${escapeHtml(headerText)}</span>',
-                   '                    html += `<th><div class="pivot-header-flex-wrapper"><span class="pivot-header-text">${formatCellContent(headerText)}</span>')],
+                   '                    html += `<th><div class="pivot-header-flex-wrapper"><span class="pivot-header-text">${headerText}</span>')],
                  ['L-plval1-valHead', 'L-plval1-noTags', 'L-plval1-noScript'], ['plval1']),
     'v-span': ([('main', '                    html += `<th rowspan="2"><div class="pivot-header-flex-wrapper"><span class="pivot-header-text">${escapeHtml(headerText)}</span>',
-                 '                    html += `<th rowspan="2"><div class="pivot-header-flex-wrapper"><span class="pivot-header-text">${formatCellContent(headerText)}</span>')],
+                 '                    html += `<th rowspan="2"><div class="pivot-header-flex-wrapper"><span class="pivot-header-text">${headerText}</span>')],
                ['L-plval2-valHead', 'L-plval2-noTags', 'L-plval2-noScript'], ['plval2']),
     # (review round) the readers of the headings, one at a time back to raw
     'c-sel': ([('main', "                $selector.append(`<option value=\"${escapeHtml(header)}\">${escapeHtml(header)}</option>`);",

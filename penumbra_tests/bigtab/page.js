@@ -57,7 +57,8 @@
   function watch(over) {
     if (!seen) {
       ['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft', 'offsetParent', 'innerText'].forEach(function (k) { hook(HTMLElement.prototype, k); });
-      ['clientWidth', 'clientHeight', 'scrollWidth', 'scrollHeight', 'scrollTop', 'scrollLeft', 'getBoundingClientRect', 'getClientRects'].forEach(function (k) { hook(Element.prototype, k); });
+      ['clientWidth', 'clientHeight', 'scrollWidth', 'scrollHeight', 'scrollTop', 'scrollLeft', 'getBoundingClientRect', 'getClientRects',
+        'checkVisibility'].forEach(function (k) { hook(Element.prototype, k); });   // (2026-12-28, faultfix4) :visible asks this way since uifast: it works out every cell's style, so the class has to be there before it too
       window.getComputedStyle = function () { ask('getComputedStyle'); return styles.apply(window, arguments); };
     }
     seen = { over: over, n: 0, ms: 0, late: [], own: [], busy: false };

@@ -27,12 +27,13 @@ M = {
                  'datesetup', ['V-caps']),
     'keptload': (MJ, "                window._penumbraJournalFieldsKept = penumbraKeptJournalFields(", "                window._penumbraJournalFieldsKeptX = penumbraKeptJournalFields(",
                  'datesetup', ['V-render', 'V-save']),
-    'savetype': (MJ, "                if (f.type === 'date') {\r\n                    var dd = { key: f.key, type: 'date', label: f.label || 'Due' };",
-                 "                if (false) {\r\n                    var dd = { key: f.key, type: 'date', label: f.label || 'Due' };", 'datesetup', ['V-save']),
+    # (2026-12-28, faultfix4) dateopts (c99c29e) rewrote the line: its limits and quick picks are saved with it
+    'savetype': (MJ, "                if (f.type === 'date') {\r\n                    var dd = penumbraDateFieldOpts({ key: f.key, type: 'date', label: f.label || 'Due' }, f);",
+                 "                if (false) {\r\n                    var dd = penumbraDateFieldOpts({ key: f.key, type: 'date', label: f.label || 'Due' }, f);", 'datesetup', ['V-save']),
     'keptsave': (MJ, "            }).concat(_pnbJfKept);", "            });", 'datesetup', ['V-save']),
     'hlkind': (MJ, "((jk === 'on' || jDate) ? 'date' : 'text')", "(jk === 'on' ? 'date' : 'text')", 'date', ['T-hlkind']),
     'setby': (MJ, "var fset = (fdefs[fi].type === 'date' || fdefs[fi].type === 'text' || fdefs[fi].type === 'lookup') ? ' set' : '';", "var fset = (fdefs[fi].type === 'text' || fdefs[fi].type === 'lookup') ? ' set' : '';", 'datewho', ['W2-search']),
-    'sethead': (MJ, "paintWhoHead(fwth, fields[i].label, fwh ? 'on' : 'by', fields[i].type === 'date' || fields[i].type === 'text' || fields[i].type === 'lookup');", "paintWhoHead(fwth, fields[i].label, fwh ? 'on' : 'by', fields[i].type === 'text' || fields[i].type === 'lookup');",
+    'sethead': (MJ, "paintWhoHead(fwth, fields[i].label, fwk[fwh], fields[i].type === 'date' || fields[i].type === 'text' || fields[i].type === 'lookup');", "paintWhoHead(fwth, fields[i].label, fwk[fwh], fields[i].type === 'text' || fields[i].type === 'lookup');",
                 'datewho', ['W2-heads']),
     'granular': (MJ, "if (!p || !p.date || !p.date.isValid() || (p.granularity !== 'day' && p.granularity !== 'second')) return null;",
                  "if (!p || !p.date || !p.date.isValid()) return null;", 'date', ['T-resolve']),
@@ -47,9 +48,11 @@ M = {
     'items': (PF, "return isDate(defOf(fk)) ? dateItems(fk, rk, anchor) : pickItems(fk, rk);", "return pickItems(fk, rk);",
               'date', ['T-menu', 'T-save', 'T-shows', 'T-checked', 'T-clear', 'T-rowmenu', 'E-date']),   # pickItems on a date column throws
     'fixphrase': (PF, "saveBox(b, v ? b.iso : null);", "saveBox(b, v ? v : null);", 'datebox', ['X-save']),   # (2026-12-20, sweepfix FU2) through saveBox
-    'nopreview': (PF, "_box.$el.find('.pnb-datebox-save').prop('disabled', !!v && !iso);", "_box.$el.find('.pnb-datebox-save').prop('disabled', false);",
+    # (2026-12-28, faultfix4) dateopts (c99c29e) rewrote the line: a day outside the column's limits is off too
+    'nopreview': (PF, "_box.$el.find('.pnb-datebox-save').prop('disabled', !!v && (!iso || !!out));", "_box.$el.find('.pnb-datebox-save').prop('disabled', false);",
                   'datebox', ['X-bad']),
-    'constrain': (PF, "showOn: 'button', buttonText: 'Calendar',\n                                 constrainInput: false,", "showOn: 'button', buttonText: 'Calendar',\n                                 ", 'datebox', ['X-keys']),
+    # (2026-12-28, faultfix4) dateopts (c99c29e) rewrote the line: the limits stand between the two now
+    'constrain': (PF, "                                 constrainInput: false,", "                                 ", 'datebox', ['X-keys']),
     'escape': (PF, "            else closeDateBox(true, 'cancel');\n            return;\n        }\n        if (!cal || e.target !== _box.$in[0]) return;", "            return;\n        }\n        if (!cal || e.target !== _box.$in[0]) return;",
                'datebox', ['X-escape']),
     'focusback': (PF, "        if (t) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }\n    }\n    // (2026-12-23, ntsweep) The sign-in dialog came up",

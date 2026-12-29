@@ -107,7 +107,7 @@ M.update({
     'tghistagain': (J, "if (typeof _histCache[hk] !== 'undefined' && _histCache[hk] !== false) return;", "if (typeof _histCache[hk] !== 'undefined') return;", 'text_tghist', ['NT-tghist-again']),
     'whowarn': (J, "            if (whoOn()) {\n                var plain = Object.create(null)", "            if (false) {\n                var plain = Object.create(null)", 'textsetup_who', ['NS-who-warn']),
     'whowarnnow': (J, "            refreshToggleWarn();   // (2026-12-23, ntsweep) their names may be taken\n", "", 'textsetup_who', ['NS-who-warn']),
-    'whosays': (J, "'Each of these columns now has two more beside it: who set the row", "'Each toggle column now has a by and an on column beside it: who set the row", 'textsetup_who', ['NS-who-status']),
+    'whosays': (J, "setToggleStatus(on ? 'The table now has a column ' + nm + ': '", "setToggleStatus(on ? 'Each toggle column now has a by and an on column beside it: '", 'textsetup_who', ['NS-who-status']),
     # ---- N1: a plain word reads the text and lookup columns ----
     'n1word': (J, "                if (_pTexts && _pTexts.some(function (t) { return testCondition(condition.op, condition.value, t); })) return true;\n", "", 'text_plain,lookup_plain', ['N1-word', 'N1-and', 'N1-lookup']),
     'n1not': (J, "                    if (_nTexts && _nTexts.some(function (t) { return testCondition(positiveOp, condition.value, t); })) return false;\n", "", 'text_plain', ['N1-not']),

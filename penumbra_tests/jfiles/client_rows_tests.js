@@ -445,6 +445,9 @@ async function runRows() {
     var sr5 = $h('.jf-filter'), pk5 = $h('.jf-pickall'), zb5 = $h('#jfZipBtn'), pr5 = $h('#jfPrintBtn'), tb5 = $h('.jf-toolbar'); ok('FR-phone-toolbar', Math.abs(mid(sr5) - mid(pk5)) <= 3 && pk5.right <= sr5.left && tb5.right - sr5.right < 2 && sr5.bottom <= $h('#jfShow').top && $h('#jfShow').bottom <= zb5.top && Math.abs(mid(zb5) - mid(pr5)) < 1 && zb5.right <= pr5.left && pr5.width === 32 && Math.abs(tb5.right - pr5.right) < 2, JSON.stringify([sr5, pk5, zb5, pr5, tb5].map(function (r) { return [r.left, r.top, r.right, r.bottom].map(Math.round).join(); })));
     $(doc).find('#jfSum').html(total5); await size(320); var body5 = $(doc).find('#journalFilesBody')[0];
     ok('FR-phone-small', $h('#jfShow').top === $h('#jfSort').top && $h('#jfSort').right <= $h('.jf-toolbar').right + 1 && Math.abs(mid($h('#jfSum')) - mid($h('#jfAddBtn'))) <= 3 && $h('#jfAddBtn').right <= $h('.jf-toolbar').right + 1 && $h('#jfAddBtn').bottom <= $h('.jf-toolbar').top && body5.scrollWidth <= body5.clientWidth, JSON.stringify([$h('#jfShow').top, $h('#jfSort').top, $h('#jfSort').right, $h('.jf-toolbar').right, body5.scrollWidth, body5.clientWidth]));
+    // (2026-12-28, faultfix4) a large phone has room at the end of the last tabs' line: there the total and Add files do stand on it (at 375 they go on the next)
+    await size(430); var last5 = $h('.jf-view[data-view="hold"]');
+    ok('FR-phone-end-beside-the-tabs', Math.abs(mid($h('#jfAddBtn')) - mid(last5)) <= 3 && $h('#jfSum').left >= last5.right && $h('#jfAddBtn').right <= $h('.jf-toolbar').right + 1, JSON.stringify([mid($h('#jfAddBtn')), mid(last5), $h('#jfSum').left, last5.right]));
     $('.jf-sel-clear').trigger('click');
     $(f).remove();
 }

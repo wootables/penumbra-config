@@ -95,7 +95,8 @@ $r = $deep(12); $r2 = $deep(60);
 A('E-parts-in-parts', $r['state'] === 'ok' && $r['flat'] === $mh . 'deep words' && $r2['state'] === 'cut' && $r2['flat'] === trim($mh), said($r) . ' / ' . said($r2));
 $n = 1500000; $bad = array();
 foreach (array('quotes closed far off' => "<p x='a>", 'comments never closed' => '<!-- a ', 'styles never closed' => '<style>a') as $k => $x) { $r = E("$MH\nContent-Type: text/html", '<p>first dugong</p>' . str_repeat($x, intdiv($n, strlen($x))) . "'", array('raw' => 1, 'sec' => 12)); if ($r['state'] === 'later' || $r['ms'] > 9000 || strpos($r['flat'], 'first dugong') === false) $bad[] = $k . ' ' . said($r); }
-$r = E("$MH\nContent-Type: multipart/mixed; boundary=zz", str_repeat("--zz\nContent-Type: multipart/mixed; boundary=qq\n\nab\n", 25000), array('sec' => 12)); if ($r['state'] === 'later' || $r['ms'] > 9000) $bad[] = 'parts ' . said($r);
+// (2026-12-28, faultfix4) 100,000 parts, 25,000 until then: half a second as it should be; each part looked through to the mail's end took 4.6 s with 25,000, and passed
+$r = E("$MH\nContent-Type: multipart/mixed; boundary=zz", str_repeat("--zz\nContent-Type: multipart/mixed; boundary=qq\n\nab\n", 100000), array('sec' => 12)); if ($r['state'] === 'later' || $r['ms'] > 9000) $bad[] = 'parts ' . said($r);
 A('E-slow-files-quick', !$bad, implode(' | ', $bad));
 // a large file attached is passed over, not copied: 40 MB within 64 MB more
 $b = "$MH\nContent-Type: multipart/mixed; boundary=zz\n\n--zz\n\nfirst words\n--zz\n{$pdf}filename=scan.pdf\n\n" . str_repeat("QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ejAxMjM0\n", 520000) . "--zz--\n"; if (function_exists('memory_reset_peak_usage')) memory_reset_peak_usage(); $m0 = memory_get_usage();

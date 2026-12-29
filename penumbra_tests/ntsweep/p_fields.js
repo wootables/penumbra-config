@@ -811,15 +811,15 @@
     var JH = window.Penumbra.journalHost, W = function () { var w = document.getElementById('journalToggleWarn'); return w ? w.textContent : ''; };
     var fld = function (k) { return window._penumbraJournalFields.filter(function (f) { return f.key === k; })[0]; };
     await openSetup();
-    var cb = document.getElementById('journalToggleWhoEnable'), l0 = fld('nextstep').label;
+    var whos = function (on) { Array.prototype.forEach.call(document.querySelectorAll('#journalRowConfig .jrc-row .journal-who-cb'), function (b) { if (b.checked !== on) { b.checked = on; $(b).trigger('change'); } }); }, l0 = fld('nextstep').label;   // (2026-12-28, whowhen) each column's own two
     fld('nextstep').label = 'Reviewed by'; JH.nameWarn(); var off = W();
-    cb.checked = true; $(cb).trigger('change'); await sleep(150);
+    whos(true); await sleep(150);
     var on = W(), st = document.getElementById('journalToggleStatus').textContent;
-    cb.checked = false; $(cb).trigger('change'); await sleep(150);
+    whos(false); await sleep(150);
     var off2 = W(), st2 = document.getElementById('journalToggleStatus').textContent;
     fld('nextstep').label = l0;
     rec('NS-who-warn', !/who and when column beside/.test(off) && /Reviewed by.*who and when column beside.*Reviewed/.test(on) && !/who and when column beside/.test(off2), JSON.stringify([off, on, off2]));
-    rec('NS-who-status', /two more beside it/.test(st) && /Due set by/.test(st) && /Every mark and value/.test(st2), JSON.stringify([st, st2]));
+    rec('NS-who-status', /The table now has a column .+ set on: the day each row was set\./.test(st) && /^The column .+ set on is off\. The day each row was set is still kept: hover its cell\.$/.test(st2.trim()), JSON.stringify([st, st2]));
     var t0 = window._penumbraJournalToggles[0], tl = t0.label;
     t0.label = 'Next step'; JH.nameWarn(); var w1 = W();
     clickEl(defRow('nextstep').querySelector('.journal-field-def-remove')); await sleep(200);
@@ -1094,9 +1094,9 @@
     rec('NR-datacol', /A data column is already named .Protocol Type. - rename this text column\./.test(w1) && !/already named/.test(w2) && /already named .Protocol Type/.test(w3), JSON.stringify([w1, w2, w3]));
     // two columns whose who and when columns would share a name: refused; one from before is warned about while they are shown
     var tw = await nameIt('status', 'Next step set');
-    var cb = document.getElementById('journalToggleWhoEnable'); cb.checked = true; $(cb).trigger('change'); await sleep(120);
+    var whos = function (on) { Array.prototype.forEach.call(document.querySelectorAll('#journalRowConfig .jrc-row .journal-who-cb'), function (b) { if (b.checked !== on) { b.checked = on; $(b).trigger('change'); } }); }; whos(true); await sleep(120);   // (whowhen)
     fld('status').label = 'Next step set'; JH.nameWarn(); var w4 = W(); fld('status').label = p0; JH.nameWarn(); var w5 = W();
-    cb.checked = false; $(cb).trigger('change'); await sleep(120);
+    whos(false); await sleep(120);
     rec('NR-who-twins', tw[0] === p0 && tw[1].indexOf('Its who and when column would be \u201CNext step set by\u201D, as the one beside \u201CNext step\u201D: pick another name.') === 0
       && /Next step set by. is the who and when column beside both .Next step set. and .Next step. - rename one of them/.test(w4) && !/beside both/.test(w5), JSON.stringify([tw, w4, w5]));
     // a column kept from another version; the comma's reason

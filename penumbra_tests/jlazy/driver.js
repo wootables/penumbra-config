@@ -187,6 +187,12 @@
     clickEl(document.querySelector('#' + id + ' .pcs-selected'));
     clickEl(hit);
   }
+  // Who and When on every column, off and on: the panel's boxes are not on this page (2026-12-28, whowhen)
+  function whoAll(on) {
+    var H = window.Penumbra.journalHost, plain = function (d) { d = $.extend({}, d); delete d.who; delete d.when; return d; };
+    window._penumbraJournalToggleWho = on; window._penumbraJournalToggles = (window._penumbraJournalToggles || []).map(plain); window._penumbraJournalFields = (window._penumbraJournalFields || []).map(plain);
+    H.resetSearchCols(); H.apply(); H.derived();
+  }
   async function groupVia(opener, want) {
     var before = hides();
     clickEl(document.getElementById(opener));
@@ -347,9 +353,8 @@
     groupwho: async function () {
       await page(3);
       await groupVia('groupTableBtn', ['Progress', F1]); snapG('g');
-      var cb = document.getElementById('journalToggleWhoEnable');
-      cb.checked = false; $(cb).trigger('change'); await sleep(1200); snapG('off');
-      cb.checked = true; $(cb).trigger('change'); await sleep(1200); snapG('on');
+      whoAll(false); await sleep(1200); snapG('off');
+      whoAll(true); await sleep(1200); snapG('on');
       await ungroup(); snap('flat');
       await page(5); snap('flat5');
     },
@@ -408,9 +413,8 @@
       await page(5); snap('sort5');
     },
     whoflip: async function () {
-      var cb = document.getElementById('journalToggleWhoEnable');
-      cb.checked = false; $(cb).trigger('change'); await sleep(1000); snap('off');
-      cb.checked = true; $(cb).trigger('change'); await sleep(1000); snap('on');
+      whoAll(false); await sleep(1000); snap('off');
+      whoAll(true); await sleep(1000); snap('on');
       await page(2); snap('on2');
       await page(6); snap('on6');
     },

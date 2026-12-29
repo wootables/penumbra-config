@@ -55,7 +55,7 @@ $MUTANTS = array(
     't-decode'     => array('manage_journal.php', "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'text' && \$fd['type'] !== 'lookup')) continue;\n                        if (!isset(\$fd['key'])",
                             "(\$fd['type'] !== 'pick' && \$fd['type'] !== 'date' && \$fd['type'] !== 'lookup')) continue;\n                        if (!isset(\$fd['key'])",
                             array('TX-fields', 'TX-label-default', 'TX-write-reader', 'TX-write-long', 'TX-write-unit', 'TX-set', 'TX-set-long', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'TX-bulk-long', 'LK-write-shape', 'SW-set', 'SW-undo')),
-    't-shape'      => array('manage_journal.php', "    return \$v;\n}\n\n// May the caller WRITE the field \$fieldKey", "    return false;\n}\n\n// May the caller WRITE the field \$fieldKey",   // (sweepfix: after SJ3's block)
+    't-shape'      => array('manage_journal.php', "    return \$v;\n}\n\n// (2026-12-28, dateopts) A date column", "    return false;\n}\n\n// (2026-12-28, dateopts) A date column",   // (sweepfix: after SJ3's block)
                             array('V-values', 'D-values', 'D-set', 'D-set-bad', 'D-conflict', 'D-bulk', 'TX-values', 'TX-set', 'TX-set-long', 'TX-conflict', 'TX-unchanged', 'TX-bulk', 'TX-bulk-long', 'S-bad-option', 'B-bad-option', 'LK-values', 'LK-set', 'LK-twin', 'LK-set-long', 'LK-conflict', 'LK-unchanged', 'LK-bulk', 'LK-bulk-long', 'SW-values', 'SW-held', 'SW-set', 'SW-undo')),
     't-bytes'      => array('manage_journal.php', "strlen(\$v) > 1000 || !preg_match('//u', \$v)", "!preg_match('//u', \$v)",
                             array('TX-values', 'LK-values')),

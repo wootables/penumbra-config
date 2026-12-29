@@ -20,14 +20,15 @@ PARTS = ['send', 'recip', 'est', 'safe', 'php', 'look']
 MAIN, SHARE, GUARD = 'js/main.js', 'share.php', 'share_guard.php'
 
 # (part, file, what breaks, old text (once), new text, a pattern one failing check's name must match)
+# (2026-12-28, faultfix4) nine of them had the pattern '.', so any red check counted; each names its own now
 MUTANTS = [
     ('send', MAIN, 'the dialog coming back still runs its old animation', "const box = $('#emailLightbox').stop(true, true).css('display', 'flex')[0];",
-     "const box = $('#emailLightbox').fadeIn()[0];", r'.'),
+     "const box = $('#emailLightbox').fadeIn()[0];", r'^U5: copy went, dialog back'),
     ('send', MAIN, 'a stop notice no longer follows the draft', "_pnbEmailNotes.send = { kind: 'warn', html: escapeHtml(text), stop: true };",
-     "_pnbEmailNotes.send = { kind: 'warn', html: escapeHtml(text) };", r'.'),
-    ('send', MAIN, 'the send id forgets who it goes to', "_pnbEmailHash(list.slice().sort().join(',') + '|' +", "_pnbEmailHash('' + '|' +", r'.'),
+     "_pnbEmailNotes.send = { kind: 'warn', html: escapeHtml(text) };", r'^a stop about too many counts down'),
+    ('send', MAIN, 'the send id forgets who it goes to', "_pnbEmailHash(list.slice().sort().join(',') + '|' +", "_pnbEmailHash('' + '|' +", r'^at the limit, the same email after a lost answer'),
     ('send', MAIN, 'the hourly limit stops a repeat whose answer was lost', 'if (_quota && _quota.used >= _quota.limit && _sendId !== _pnbEmailUnsure) {',
-     'if (_quota && _quota.used >= _quota.limit) {', r'.'),
+     'if (_quota && _quota.used >= _quota.limit) {', r'^at the limit, the same email after a lost answer'),
     ('send', MAIN, 'a try of another day is told without its day', "return c + ' on ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });", 'return c;', r'^U2: 409 unknown, a try of another day'),
     ('send', MAIN, 'a try of today is told with its day', 'if (!c || d.toDateString() === new Date().toDateString()) return c;', 'if (!c) return c;', r'^U2: 409 (sending|unknown)$'),
     ('php', SHARE, 'old claims stay', 'if ($mt && $mt < $old) @unlink($f);', 'if (false) @unlink($f);', r'^claims more than two days old go'),
@@ -62,11 +63,11 @@ MUTANTS = [
     ('est', MAIN, 'ticking a file leaves the notices as they were', "$(document).on('change', '#emailAttachCSV, #emailAttachPDF, #emailAttachXLS', updateEmailWarnings);", '', r'^notice: ticking any'),
     ('est', MAIN, 'cards have no PDF to weigh', 'const n = _pnbEmailPdfCells(true);', 'const n = _pnbEmailPdfCells();', r'^(cards on screen|the test run)'),
     ('est', MAIN, 'the check before Send weighs a PDF of cards as a table', "if (!roughly && window.Penumbra && window.Penumbra.cards && window.Penumbra.cards.on && window.Penumbra.cards.on()) return null;", '', r'^cards on screen'),
-    ('safe', MAIN, 'the pass runs over a body with its own styles', 'if (_pnbEshStyled(doc)) { st.styled = 1;', 'if (false) { st.styled = 1;', r'.'),
-    ('safe', MAIN, 'a solid colour goes behind a data bar', 'return fills ? first : null;', 'return first;', r'.'),
-    ('safe', MAIN, 'text on a gradient is judged by its first colour', 'const bgVaries = bgImg ? true :', 'const bgVaries = bgImg ? false :', r'.'),
-    ('safe', MAIN, 'a hidden value is brought back', 'if (ratio < need && !(col && ratio < 1.2 && (ownBg || ctx.bgKind))) {', 'if (ratio < need) {', r'.'),
-    ('safe', MAIN, 'text with no colour of its own counts as hidden', 'if (ratio < need && !(col && ratio < 1.2 && (ownBg || ctx.bgKind))) {', 'if (ratio < need && !(ratio < 1.2 && (ownBg || ctx.bgKind))) {', r'.'),
+    ('safe', MAIN, 'the pass runs over a body with its own styles', 'if (_pnbEshStyled(doc)) { st.styled = 1;', 'if (false) { st.styled = 1;', r'^styleThatMatches'),
+    ('safe', MAIN, 'a solid colour goes behind a data bar', 'return fills ? first : null;', 'return first;', r'^bar(KeepsItsLength|StaysDrawn)'),
+    ('safe', MAIN, 'text on a gradient is judged by its first colour', 'const bgVaries = bgImg ? true :', 'const bgVaries = bgImg ? false :', r'^textOnAGradientStays'),
+    ('safe', MAIN, 'a hidden value is brought back', 'if (ratio < need && !(col && ratio < 1.2 && (ownBg || ctx.bgKind))) {', 'if (ratio < need) {', r'^hiddenStays'),
+    ('safe', MAIN, 'text with no colour of its own counts as hidden', 'if (ratio < need && !(col && ratio < 1.2 && (ownBg || ctx.bgKind))) {', 'if (ratio < need && !(ratio < 1.2 && (ownBg || ctx.bgKind))) {', r'^e4NoColour'),
     ('safe', MAIN, 'what is kept forgets what an attribute says', r"key += nm + '\0' + at[nm] + '\0';", r"key += nm + '\0';", r'^onceSameAsEach'),
     ('safe', MAIN, 'what is kept forgets whether there is text', "key = (own ? '1' : any ? '2' : '0') + ", "key = ", r'^onceSameAsEach'),
     ('safe', MAIN, 'every element is worked out anew', 'let r = ctx.memo.get(key);', 'let r = null;', r'^onceBigNested'),

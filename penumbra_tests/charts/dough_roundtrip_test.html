@@ -73,6 +73,7 @@ try {
   var parserSrc = grab('function stripWrappingQuotePair(') + '\n' +
                   grab('function parseFunctionArgs(') + '\n' +
                   (code.indexOf('function penumbraColIdFor(') !== -1 ? grab('function penumbraColIdFor(') + '\n' : '') +
+                  ['penumbraCallEnd', 'penumbraOddQuotesBack'].map(function (f) { return code.indexOf('function ' + f + '(') !== -1 ? grab('function ' + f + '(') + '\n' : ''; }).join('') +   // (2026-12-27, quotefix)
                   grab('function _parseVisCallFromSnippet(');
 
   // cfg.isCurrency is NOT a vis() argument - the parser derives it from the

@@ -170,6 +170,9 @@
         edit: function (st) { st.sortCriteria[0].colIndex = ' 6'; st.sortCriteria[1].colIndex = [2]; } },
       { id: 'weird2', saved: BASE, now: renamed(BASE, 'V_NAME', 'V_FULLNAME'), sort: [['V_NAME', 'asc']], kind: 'GUARD',
         edit: function (st) { st.sortCriteria[0].colIndex = '01'; } },
+      // (2026-12-28, faultfix4) ...and where the place decides, both names being gone: [1] is one, ' 4' is none
+      { id: 'weirdren', saved: BASE, now: renamed(renamed(BASE, 'V_NAME', 'V_FULLNAME'), 'V_CODE', 'V_CODE2'), sort: [['V_CODE', 'asc'], ['V_NAME', 'desc']], kind: 'NEW',
+        edit: function (st) { st.sortCriteria[0].colIndex = ' 4'; st.sortCriteria[1].colIndex = [1]; } },
       { id: 'dirupper', saved: BASE, now: BASE, sort: [['V_NAME', 'asc']], kind: 'NEW', edit: function (st) { st.sortCriteria[0].direction = 'DESC'; } },
       { id: 'dirnone', saved: BASE, now: ['V_NEW'].concat(BASE), sort: [['V_NAME', 'asc']], kind: 'NEW', edit: function (st) { delete st.sortCriteria[0].direction; } },
       // ---- names of every kind

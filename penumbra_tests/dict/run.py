@@ -157,7 +157,8 @@ MUTANTS = {
     'w-multikeep': ([('dict', "        for (i = bl.length - 1; i >= 1; i--) {", "        for (i = bl.length - 1; i >= 99; i--) {")], ['L-dunit-multiReplace'], ['dunit']),
     'w-nocomments': ([('dict', "            if (!lit && line.charAt(0) === '#') { sec.comments.push(line); return; }", "            if (!lit && line.charAt(0) === '#') { return; }")], ['L-dunit-commentsKept'], ['dunit']),
     'w-noescape': ([('dict', "    function literal(t) { return (/^[#\\\\]/.test(t) || MARKER.test(t)) ? '\\\\' + t : t; }", "    function literal(t) { return t; }")], ['L-dunit-litEscapes'], ['dunit']),
-    'w-stripjs': ([('main', "        snippetText = snippetText.replace(/((?:`[^`]+`|'[^']*'|\"[^\"]*\"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : '');\r\n\r\n",
+    'w-stripjs': ([('main', "        snippetText = penumbraStripLineComments(snippetText);\r\n\r\n",   # (2026-12-26, quotefix) one function for every reader
+                   
                     "        snippetText = snippetText.replace(/((?:'[^']*'|\"[^\"]*\"|\\/\\/[^\\/\\n]*\\/\\/))|\\/\\/.*$/gm, (match, quoted) => quoted ? quoted : '');\r\n\r\n")], ['L-dlink-commentStripped'], ['dlink']),
     'w-noreadd': ([('dui', "            } else if (there.classList.contains('is-removed')) {", "            } else if (false) {")], ['L-desc-reAddRemoved'], ['desc']),
     'w-genclose': ([('dui', "        q('[data-dg=\"cancel\"]').addEventListener('click', userClose);", "        q('[data-dg=\"cancel\"]').addEventListener('click', close);")], ['L-dgen2-genAsks'], ['dgen2']),

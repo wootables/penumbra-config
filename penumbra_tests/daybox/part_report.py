@@ -22,8 +22,8 @@ def strip(site, which):
         p.fill(lo, '1/1/2021', leave='Tab'); f = p.focus(); t.ok('strip: Tab goes to the box\'s own calendar button or the other end', 'pnb-day-cal' in f or f == 'max', f)
         # what a filter that was written by hand shows
         p.fill('#tableSearch', 'V_DATE >= 2022-05-06', leave='Enter'); p.until('document.querySelector(%s).value === "05/06/2022"' % json.dumps(lo), 5, 'x'); t.same('strip: a filter written elsewhere shows its day', ['05/06/2022', ''], [p.val(lo), p.val(hi)])
-        # Clear takes the half date and its ring with it
-        p.fill(hi, '3/4', leave=None); p.key('Enter'); time.sleep(0.2); bad = p.ring(hi); p.click('#reportSnippetOutput .pnb-fs-clear'); time.sleep(0.4); t.same('strip: Clear takes a refused date and its ring away', [True, '', False, None, 200], [bad, p.val(hi), p.ring(hi), note(), rows()])
+        # Clear takes the half date and its ring with it (2026-12-28, jbtn: once the last change of the filter is through - before that, Enter gets a notice and nothing else)
+        p.until('!__HC.ev("_pnbMotionBusy()")', 10, 'x'); p.fill(hi, '3/4', leave=None); p.key('Enter'); time.sleep(0.2); bad = p.ring(hi); p.click('#reportSnippetOutput .pnb-fs-clear'); time.sleep(0.4); t.same('strip: Clear takes a refused date and its ring away', [True, '', False, None, 200], [bad, p.val(hi), p.ring(hi), note(), rows()])
         p.into(lo); p.type('/'); t.same('strip: a slash is typed, not taken by the page\'s shortcuts', '/', p.val(lo)); p.key('Escape')
         t.same('strip: in every theme the whole date is seen', [], p.cut(site, lo, hi)); t.same('strip: a press that comes straight from the box is not lost', [], p.lost(lo, 'table')); t.same('strip: no error in the page', [], p.errs() + p.ev('__errors') + p.ev('__rejections'))
     finally: p.close()

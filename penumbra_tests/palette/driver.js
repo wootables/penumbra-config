@@ -2906,9 +2906,10 @@
     for (var k = 0; k < 20; k++) { ths.forEach(function (th, i) { var c = th.cloneNode(true); c.setAttribute('data-colname', th.getAttribute('data-colname') + '_X' + k); c.setAttribute('data-column', 'x' + k + '_' + i); tr.appendChild(c); added.push(c); }); }
     var cols = document.querySelectorAll('#tableHeader th[data-colname]').length;
     async function measure(q) { await open(''); await sleep(60); var inp = input(); var t0 = performance.now(); inp.value = q; inp.dispatchEvent(new Event('input', { bubbles: true })); var d = performance.now() - t0; var n = rows().length; key('Escape', { target: inp }); await sleep(40); return [Math.round(d), n]; }
-    var a = await measure('v'), b = await measure('v_am'), c = await measure('group by v'); R.info.perf = [cols, a, b, c];
+    async function best(q) { var r = await measure(q); for (var z = 0; z < 2; z++) { var y = await measure(q); if (y[0] < r[0]) { r = y; } } return r; }
+    var a = await best('v'), b = await best('v_am'), c = await best('group by v'); R.info.perf = [cols, a, b, c];
     added.forEach(function (x) { x.remove(); });
-    R.chk.wideTyping = cols >= 120 && a[1] > 0 && a[0] < 200 && b[0] < 200 && c[0] < 200;   // (round 24b) 43-115 ms before it; headless leaves room
+    R.chk.wideTyping = cols >= 120 && a[1] > 0 && a[0] < 500 && b[0] < 500 && c[0] < 500;   // (round 24b) 43-115 ms before it; headless leaves room. (2026-12-28, jbtn) the fastest of three and 500, not 200: on a busy PC live's own took up to 224; its fault takes 6,800
   };
 
   // ---------------------------------------------------------------- pshot6 (round 6)

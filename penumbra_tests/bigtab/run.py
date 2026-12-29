@@ -55,6 +55,7 @@ CHALK, AMBER = 'theme-blueprint', 'theme-terminal'
 STACKED, LIST = {'groupBy': 'V_STATUS', 'groupLayout': 'stacked', 'groupStartDepth': 3}, {'groupBy': 'V_STATUS', 'groupLayout': 'list'}
 MANY = {'groupBy': 'V_NAME', 'groupLayout': 'stacked', 'groupStartDepth': 3}
 PIVOT = lambda *rows_: {'pivot': {'v': 2, 'rows': list(rows_), 'cols': ['X_COL07'], 'vals': 'V_AMOUNT', 'agg': ['sum'], 'stickyColCount': len(rows_)}}
+MIDPIVOT = {'pivot': {'v': 2, 'rows': ['V_NAME'], 'cols': ['V_STATUS'], 'vals': 'V_AMOUNT', 'agg': ['sum'], 'stickyColCount': 1}}
 SMALLPIVOT = {'pivot': {'v': 2, 'rows': ['V_STATUS'], 'cols': ['V_DATE:month'], 'vals': 'V_AMOUNT', 'agg': ['sum'], 'stickyColCount': 1}}
 CHECKS = collections.OrderedDict()      # name: what it does with a Rig; it returns what is wrong ('' = nothing) and what it saw
 def check(name):
@@ -85,6 +86,7 @@ VIEWS = collections.OrderedDict([
     ('manygroups', (dict(n=760, cols=19, state=MANY), 'big+long', 0)),
     ('list', (dict(n=760, cols=19, state=LIST), 'big', 0)),
     ('smallpivot', (dict(n=760, cols=8, state=SMALLPIVOT), '-', 0)),
+    ('midpivot', (dict(n=760, cols=8, state=MIDPIVOT), 'big+long', 0)),         # (2026-12-28, faultfix4) small enough to come to an end when nothing is counted
     ('bigpivot', (dict(n=760, cols=8, state=PIVOT('V_STATUS', 'V_NAME')), 'big+long', 0)),
 ])
 def number(kw, cls, frozen):

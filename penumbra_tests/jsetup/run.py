@@ -71,7 +71,20 @@ MUTANTS = {
     'l-locked': (FJ, ".not('.journal-field-def-more').prop('disabled', lock)", ".prop('disabled', lock)", ['lines'], ['LN-locked']),
     'l-from': (FJ, "(p ? 'from the ' : 'copied from the ')", "'from the '", ['lines'], ['LN-from']),
     'l-save': (CSS, "#saveScriptsConfig :is(.journal-rowcfg-desc, .journal-rowcfg-foot, .journal-rowcfg-status) {", "#saveScriptsConfigX :is(.journal-rowcfg-desc, .journal-rowcfg-foot, .journal-rowcfg-status) {", ['lines'], ['LK-save']),
-    'l-place': (CSS, "#journalRowConfig .jrc-row:not(.jrc-who) > .jrc-facts { grid-area: 1 / 3; }\n", "", ['lines'], ['LN-icon']),
+    # (2026-12-28, whowhen) Who and When, each column's own, and the row notes'
+    'w-old': (M, "def = $.extend({}, d);\n                    if (on) def[prop]", "def = $.extend({}, d); if (!on) { delete def.who; delete def.when; }\n                    if (on) def[prop]", ['who'], ['WH-one', 'WH-back', 'WH-cells', 'WH-new', 'WH-undo', 'WH-undo-old', 'WH-rename', 'WH-saved']),
+    'w-expand': (FJ, "        whoExpand();\n        var fk = $(this).closest", "        var fk = $(this).closest", ['who'], ['WH-undo-old']),
+    'w-fields': (FJ, "        if (f.who) c.who = true;\n        if (f.when) c.when = true;\n        return c;", "        return c;", ['who'], ['WH-undo', 'WH-undo-old', 'WH-rename', 'WH-saved']),
+    'w-save': (M, "|| _pnbWhoCols.every(function (d) { return !!(d && d.who && d.when); }));", ");", ['who'], ['WH-back']),
+    'w-read': (M, "                        if (t.who) d.who = true;   // (2026-12-28, whowhen)\n", "", ['who'], ['WH-read', 'WH-names']),
+    'w-names': (M, "            whoBoxNames($(this).closest('.journal-toggle-def'), defByKey(key));   // (whowhen)\n", "", ['who'], ['WH-rename']),
+    'w-notes': (M, "if (!x || noteIsPrivate(x) || threadIsPrivate(notes, noteRootId(x))) continue;", "if (!x || noteIsPrivate(x)) continue;", ['whonotes'], ['NW-private', 'NW-bands', 'NW-filter', 'NW-find', 'NW-sums']),
+    'w-says': (M, "        vb = whoOut(vb); va = whoOut(va);\n", "", ['who'], ['WH-says']),
+    'w-find': (M, "            if (d.k === 'wn') return whoText(notesWhoMeta(rk), d.kind);   // (2026-12-28, whowhen)\n", "", ['whonotes'], ['NW-find']),
+    'w-sums': (M, "            if (d.k === 'wn') return whoText(pasted ? null : notesWhoMeta(rk), d.kind);   // (2026-12-28, whowhen)\n", "", ['whonotes'], ['NW-sums']),
+    'w-state': (M, "        if (m[2] === '__notes' && (kind === 'BY' || kind === 'ON')) return", "        if (false) return", ['whonotes'], ['NW-state']),
+    'w-taken': (FJ, "out.push('Notes', 'Last note by', 'Last note on');", "out.push('Notes');", ['whonotes'], ['NW-taken']),
+    'l-place': (CSS, "#journalRowConfig .jrc-row > .jrc-facts { grid-area: 1 / 3; }\n", "", ['lines'], ['LN-icon']),
     'l-marks': (FJ, "' name\"' + NOPM + '>'", "' name\">'", ['lines'], ['LN-keepout']),
     'l-shut': (FJ, ", def + '.journal-field-opt-add', def + '.journal-field-def-more');", ", def + '.journal-field-opt-add');", ['move'], ['MV-shut']),
     'l-under': (FJ, "            if (a && list.contains(a) && /^(?:INPUT|SELECT)$/.test(a.tagName)) { renderSoon(); return; }", "            ", ['move'], ['MV-typing']),
@@ -81,7 +94,7 @@ MUTANTS = {
     'q-moved': (PAL, " || f.closest('label') || target) : target);", " || target) : target);", ['palette'], ['PA-moved']),
     'q-open': (PAL, "if (more) { click(more); }", "", ['palette'], ['PA-opens', 'PA-moved']),
     'q-words': (PAL, "'report journal', lab, cb,", "'journal row features', lab, cb,", ['palette'], ['PA-rows']),
-    'v-line': (CSS, "grid-template-columns: 15px clamp(110px, 33%, 320px) minmax(0, 1fr) auto;", "grid-template-columns: 15px 560px minmax(0, 1fr) auto;", ['fit'], ['LK-lines', 'LK-fit']),
+    'v-line': (CSS, "grid-template-columns: 15px clamp(110px, 33%, 320px) minmax(0, 1fr) auto auto;", "grid-template-columns: 15px 560px minmax(0, 1fr) auto auto;", ['fit'], ['LK-lines', 'LK-fit']),
     'v-muted': (CSS, "#journalRowConfig .jrc-row:focus-within > .jrc-facts { color: color-mix(in srgb, var(--text-main, #333) 25%, var(--text-muted, #666)); }", "#journalRowConfig .jrc-row:focus-within > .jrc-facts { }", ['colours'], ['LK-contrast']),
     'v-touch': (CSS, "@media (hover: hover) {\n    #journalRowConfig .jrc-row:not(:hover, :focus-within) .jrc-in", "@media all {\n    #journalRowConfig .jrc-row:not(:hover, :focus-within) .jrc-in", ['touch'], ['LK-touch']),
 }
@@ -167,7 +180,7 @@ class Lab:
         g = builder(); self.stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_js_')); st = self.stage
         jobs = [('js/' + x, x) for x in g['LIBS'] + ['penumbra_fields.js', 'penumbra_a11y.js', 'penumbra_cards.js', 'penumbra_palette.js']] + [('css/' + x, x) for x in CSS1 + CSS2]
         with ThreadPoolExecutor(12) as ex: list(ex.map(lambda j: shutil.copyfile(f(j[0]), os.path.join(st, j[1])), jobs))
-        g_hook = lambda s: g['hook'](s).replace('"penumbraKeptJournalFields"', '"penumbraKeptJournalFields","applyTheme","popOutAdminWindow"', 1)
+        g_hook = lambda s: g['hook'](s).replace('"penumbraKeptJournalFields"', '"penumbraKeptJournalFields","_pnbStateColName","_pnbScRows","applyTheme","popOutAdminWindow"', 1)
         main = g['read_b'](f(M)); open(os.path.join(st, 'main_jr.js'), 'wb').write(g_hook(main).encode('utf-8', 'surrogateescape'))
         ix = g['read_b'](f('index.php'))
         th = subprocess.run([PHP, '-n', '-r', 'require $argv[1]; penumbra_emit_theme_css(); echo "<script>"; penumbra_emit_themes_js(); echo "</script>";', f('themes_config.php')], capture_output=True, text=True, encoding='utf-8').stdout
@@ -542,8 +555,8 @@ def s_palette(r):
     if not p.until('window.__palOn && window.PenumbraPalette && window.PenumbraPalette.open', 8): r.rec('PA-rows', False, 'no palette: ' + str(p.ev('JSON.stringify([window.__palOn, typeof window.PenumbraPalette, window.__errors])'))[:300]); return
     p.ev('window.penumbra_vars.canEditReport = true; window.PenumbraPalette.open("report journal"); 1'); time.sleep(0.5)
     rows = lambda: json.loads(p.ev('JSON.stringify(window.PenumbraPalette.rows().map(function (x) { return x.text; }))'))
-    a = rows(); want = ['Who and when columns', 'Row notes', 'Include notes in downloads and emails', 'Only values from the list: Reviewer']
-    r.rec('PA-rows', all(any('View Options: ' + w in x for x in a) for w in want) and not any('PROTOCOL' in x for x in a), a[:14])
+    a = rows(); want = ['Who: a column Done by', 'Row notes', 'Include notes in downloads and emails', 'Only values from the list: Reviewer']
+    r.rec('PA-rows', all(any('View Options: ' + w in x for x in a) for w in want) and not any('PROTOCOL' in x or 'In a week' in x for x in a), a[:14])
     p.ev('window.PenumbraPalette.close(); window.PenumbraPalette.open("only values"); 1'); time.sleep(0.5); a = rows(); n = next((i for i, x in enumerate(a) if 'Only values from the list: Reviewer' in x), -1)
     closed = not p.ev('SEEN(".journal-lookup-strict-in")')
     if n >= 0: p.ev('window.PenumbraPalette.select(%d); 1' % n); time.sleep(0.1); p.key('Enter'); time.sleep(0.8)
@@ -555,14 +568,14 @@ def s_palette(r):
 
 FIT = r"""(function (w) { document.getElementById("admWrapper").style.width = w + "px"; var o = [], b = document.getElementById("journalRowConfig"), r = b.getBoundingClientRect();
   [].forEach.call(b.querySelectorAll("*"), function (e) { var x = e.getBoundingClientRect(); if (x.width && (x.right > r.right - 1 || x.left < r.left + 1)) o.push("out: " + e.tagName + "." + e.className + " " + Math.round(x.right - r.right)); });
-  [].forEach.call(b.querySelectorAll(".jrc-row, .journal-field-opt, .jrc-part, .journal-lookup-row, .jrc-facts, .jrc-acts, .journal-keycol-box"), function (row) { var k = [].filter.call(row.children, function (c) { return c.getClientRects().length; }), i, j;
+  [].forEach.call(b.querySelectorAll(".jrc-row, .journal-field-opt, .jrc-part, .journal-lookup-row, .journal-date-row, .journal-date-picks > div, .jrc-facts, .jrc-acts, .journal-keycol-box"), function (row) { var k = [].filter.call(row.children, function (c) { return c.getClientRects().length; }), i, j;
     for (i = 0; i < k.length; i++) for (j = i + 1; j < k.length; j++) { var A = k[i].getBoundingClientRect(), B = k[j].getBoundingClientRect(); if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 1 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 1) o.push("over: " + k[i].className + " / " + k[j].className); } });
   [].forEach.call(b.querySelectorAll(".jrc-btn, .jrc-name, .jrc-type, .pnb-pick-pill, .jrc-rowname, .journal-keycol-chip"), function (e) { if (e.getClientRects().length && e.scrollWidth > e.clientWidth + 1) o.push("cut: " + e.className + " " + e.textContent.slice(0, 20)); });
   return JSON.stringify(o.slice(0, 4)); })(%d)"""
 def s_fit(r):
     p = r.open(w=1700, h=1500)
     h = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig .jrc-row"), function (e) { return Math.round(e.getBoundingClientRect().height); }))')); tall = p.ev('Math.round(Q("#journalRowConfig").getBoundingClientRect().height)')
-    r.rec('LK-lines', len(h) == 6 and max(h) <= 34 and tall <= 460, [h, tall]); time.sleep(0.1); p.shot('lines')
+    r.rec('LK-lines', len(h) == 5 and [h[0], h[2], h[3]] == [min(h)] * 3 and max(h) <= 50 and tall <= 460, [h, tall])   # (whowhen) Who and When took room: a pick list's options and a lookup's source may take a second line; time.sleep(0.1); p.shot('lines')
     # with everything open, the key's chips and a warning under them too; terminal has the widest letters of the 22 themes
     p.ev('document.querySelectorAll(".journal-field-def-more").forEach(function (b) { b.click(); }); Q("#journalKeyChangeBtn").click(); Q("#journalKeyColumnsBox input[value=TITLE]").click(); 1'); time.sleep(0.2)
     bad = {} if p.ev('SEEN("#journalKeyColumnsBox") && SEEN(".journal-rowcfg-keywarn")') else {'the key': 'its chips and the warning are not on screen'}
@@ -605,8 +618,103 @@ def s_touch(r):
     s = json.loads(p.ev('JSON.stringify([].filter.call(document.querySelectorAll("#journalRowConfig button, #journalRowConfig input:not([type=checkbox]):not([type=radio]), #journalRowConfig select"), function (e) { var r = e.getBoundingClientRect(); return r.width && Math.min(r.width, r.height) < 24; }).map(function (e) { return e.className; }))'))
     r.rec('LK-taps', not s, s); p.shot('touch')
 
-SCENARIOS = {'key': s_key, 'run': s_run, 'menu': s_menu, 'add': s_add, 'lines': s_lines, 'move': s_move, 'undo': s_undo, 'notes': s_notes, 'pop': s_pop, 'palette': s_palette, 'fit': s_fit, 'colours': s_colours, 'forced': s_forced, 'touch': s_touch}
-EXPECT = 63
+# ---- (2026-12-28, whowhen) Who and When on each column's line, and the row notes' two
+WHO = r'''(function () {
+  window.HEADS = function () { return [].map.call(document.querySelectorAll('#tableHeader th[data-column^="__JOURNAL"]'), function (h) { return h.getAttribute('data-column').replace('__JOURNAL_', ''); }); };
+  window.WHOS = function () { return HEADS().filter(function (h) { return /^(BY|ON)__/.test(h); }); };
+  window.WB = function (name, k) { return LINE(name).querySelector('.journal-who-cb[data-kind="' + k + '"]'); };
+  window.TICKS = function () { var o = {}; NAMES().forEach(function (n) { if (WB(n, 'by')) o[n] = (WB(n, 'by').checked ? 'w' : '') + (WB(n, 'on').checked ? 'n' : ''); }); return o; };
+  window.VO = function () { var v = (window.__JR.buildStateObject() || {}).viewOptions || {}, o = { all: v.journalToggleWho === undefined ? null : v.journalToggleWho };
+    (v.journalToggles || []).concat(v.journalFields || []).forEach(function (d) { o[d.key] = (d.who ? 'w' : '') + (d.when ? 'n' : ''); }); o.notes = (v.journalNotesWho ? 'w' : '') + (v.journalNotesWhen ? 'n' : ''); return o; };
+  window.CELL = function (key, col) { var i = window.__rowsFixture.map(window.__keyOf).indexOf(key), t = document.querySelector('#resultsTable > tbody > tr[data-row-index="' + i + '"]') || document.querySelectorAll('#resultsTable > tbody > tr')[i]; var c = t && t.querySelector('td[data-column="__JOURNAL_' + col + '"]'); return c ? c.textContent.trim() : null; };
+  window.SEENROWS = function () { return [].filter.call(document.querySelectorAll('#resultsTable > tbody > tr'), function (t) { return t.getClientRects().length && !t.classList.contains('search-hidden'); }).length; };
+  return 1; })()'''
+OFF = dict(ALL, journalToggleWho=False)
+def s_who(r):
+    p = r.open(); p.ev(WHO); g = lambda js: json.loads(p.ev('JSON.stringify(%s)' % js)); wait = lambda: time.sleep(0.45)
+    both = {n: 'wn' for n in ('Done', 'Status', 'Due', 'Next step', 'Reviewer')}
+    a = [g('TICKS()'), g('WHOS()'), g('VO()'), p.ev('Q("#journalNotesWhoEnable").checked || Q("#journalNotesWhenEnable").checked')]
+    p.ev('window.VOSTART = JSON.parse(JSON.stringify(__JR.buildStateObject())); 1')
+    r.rec('WH-old', a[0] == both and len(a[1]) == 10 and a[2]['all'] is True and a[2]['toggle1'] == '' and a[2]['due'] == '' and a[3] is False, a)
+    p.click('(WB("Done", "by"))'); wait(); a = [g('TICKS()'), g('WHOS()'), g('VO()'), p.ev('document.activeElement === WB("Done", "by")'), p.ev('FOOT()')]
+    r.rec('WH-one', a[0] == dict(both, Done='n') and len(a[1]) == 9 and 'BY__toggle1' not in a[1] and 'ON__toggle1' in a[1] and a[2]['all'] is None and a[2]['toggle1'] == 'n' and a[2]['status'] == 'wn', a[:3])
+    s = g('''(function () { var o = window.VOSTART, n = __JR.buildStateObject(), f = function (a, b) { return __JR._pnbScRows({ state: a, authorized: 'public', tags: [], enc: false }, b, 'public', [], false).filter(function (x) { return /^viewOptions[.]journal/.test(x.key); }).map(function (x) { return x.k + ': ' + x.v; }); };
+      return [f(o, n), f(n, o), f(o, o)]; })()'''); w = ['View Options: Journal row toggles: changes Done']; r.rec('WH-says', s == [w, w, []], s)
+    r.rec('WH-stays', a[3] and a[4] == ['The column Done by is off. Who set each row is still kept: hover its cell.'], a[3:])
+    p.key('Tab'); r.rec('WH-tab', p.ev('document.activeElement === WB("Done", "on")'), p.ev('AT()'))
+    p.click('(WB("Done", "by"))'); wait(); a = [g('VO()'), g('WHOS()'), p.ev('CELL(__MARKED[0], "BY__toggle1")'), p.ev('CELL(__MARKED[0], "ON__toggle1")'), p.ev('FOOT()')]
+    r.rec('WH-back', a[0]['all'] is True and a[0]['toggle1'] == '' and a[0]['due'] == '' and len(a[1]) == 10, a[:2]); r.rec('WH-cells', a[2:4] == ['pat', '2026-10-01'] and a[4] == ['The table now has a column Done by: who set each row.'], a[2:])
+    p.ev('$("#journalAddDateBtn").trigger("click"); 1'); p.until('NAMES().indexOf("Due 2") >= 0'); wait(); a = [g('TICKS()'), g('VO()'), len(g('WHOS()'))]
+    r.rec('WH-new', a[0] == dict(both, **{'Due 2': ''}) and a[1]['all'] is None and a[1]['due'] == 'wn' and a[2] == 10, a)
+    p.click('(WB("Due", "on"))'); wait(); p.click('(LINE("Due").querySelector(".jrc-x"))'); p.until('Q(".journal-field-undo")'); time.sleep(0.1); p.key('Enter'); p.until('NAMES().indexOf("Due") >= 0'); wait()
+    p.click('(LINE("Done").querySelector(".jrc-x"))'); p.until('Q(".journal-toggle-undo")'); b = g('WHOS()'); p.key('Enter'); p.until('NAMES().indexOf("Done") >= 0'); wait(); a = [g('TICKS()'), g('WHOS()')]
+    r.rec('WH-undo', a[0]['Due'] == 'w' and a[0]['Done'] == 'wn' and 'BY__due' in a[1] and 'ON__due' not in a[1] and 'BY__toggle1' not in b and 'BY__toggle1' in a[1], [a, b])
+    for old, new in (('Done', 'Checked'), ('Due', 'Deadline')): p.click('(LINE("%s").querySelector(".jrc-in"))' % old, 3); p.type(new); p.key('Enter'); wait()
+    a = [g('[WB("Checked", "by"), WB("Deadline", "on")].map(function (b) { return [b.getAttribute("aria-label"), b.closest("label").title]; })'), g('TICKS()')]
+    r.rec('WH-rename', a[0][0][0] == 'Who: a column Checked by' and 'Checked by' in a[0][0][1] and a[0][1][0] == 'When: a column Deadline set on' and 'Deadline set on' in a[0][1][1] and a[1]['Checked'] == 'wn' and a[1]['Deadline'] == 'w', a)
+    p.ev('window.Penumbra.journalMarkLoadedKey(); 1'); a = g('TICKS()'); r.rec('WH-saved', a['Checked'] == 'wn' and a['Deadline'] == 'w', a)
+    # from the old one switch: a column taken away, another one's box changed, and the first put back with both
+    p = r.open(); p.ev(WHO); p.click('(LINE("Due").querySelector(".jrc-x"))'); p.until('Q(".journal-field-undo")'); p.click('(WB("Next step", "on"))'); wait()
+    p.click('.journal-field-undo'); p.until('NAMES().indexOf("Due") >= 0'); wait(); a = g('TICKS()'); r.rec('WH-undo-old', a == dict(both, **{'Next step': 'w'}), a)
+    # a report saved since: each column's own, read back as it was written
+    vo = dict(OFF, journalToggles=[dict(T1[0], who=True)], journalFields=[dict(STATUS, when=True), dict(DUE, who=True), NEXT, dict(REV, who=True, when=True)]); vo.pop('journalToggleWho')
+    p = r.open(vo); p.ev(WHO); a = [json.loads(p.ev('JSON.stringify([TICKS(), WHOS(), VO()])'))]
+    r.rec('WH-read', a[0][0] == {'Done': 'w', 'Status': 'n', 'Due': 'w', 'Next step': '', 'Reviewer': 'wn'} and a[0][1] == ['BY__toggle1', 'ON__status', 'BY__due', 'BY__reviewer', 'ON__reviewer'] and a[0][2]['status'] == 'n' and a[0][2]['nextstep'] == '' and a[0][2]['all'] is None, a)
+    a = p.ev('window.Penumbra.journalMergeCols ? window.Penumbra.journalMergeCols([]) : []'); r.rec('WH-names', all(x in a for x in ('Done by', 'Status on', 'Due set by')) and not any(x in a for x in ('Done on', 'Status by', 'Due set on')), a)
+
+def s_whonotes(r):
+    p = r.open(OFF); p.ev(WHO); g = lambda js: json.loads(p.ev('JSON.stringify(%s)' % js)); wait = lambda: time.sleep(0.5)
+    # the second marked row: lee's note, then a private thread of pat's with a public reply under it; a third row: a private one alone
+    p.ev('''(function () { var J = window.__J, K = window.__MARKED[1], Z = window.__keyOf(window.__rowsFixture[7]), n = function (id, k, by, at, par, pv) { return { ID: id, REPORT_ID: 7, SCOPE: 'row', ROW_KEY: k, NOTE_TEXT: 'n' + id, CREATED_BY: by, AUTHOR_NAME: by, CREATED_AT: at, PARENT_ID: par, IS_PRIVATE: pv }; };
+      window.ZK = Z; J.notes[K] = [n(911, K, 'lee', '2026-10-05 08:00:00', null, 0), n(912, K, 'pat', '2026-10-06 08:00:00', null, 1), n(913, K, 'kim', '2026-10-07 08:00:00', 912, 0)]; J.counts[K] = 3;
+      J.notes[Z] = [n(914, Z, 'pat', '2026-10-08 08:00:00', null, 1)]; J.counts[Z] = 1; window.Penumbra.loadJournalRowNotes(); return 1; })()'''); wait()
+    r.rec('NW-off', g('WHOS()') == [] and g('VO()')['notes'] == '', [g('WHOS()'), g('VO()')])
+    p.click('#journalNotesWhoEnable'); wait(); p.click('#journalNotesWhenEnable'); wait(); a = [g('HEADS().slice(-3)'), g('VO()'), p.ev('FOOT()'), g('[].slice.call(document.querySelectorAll("#tableHeader th")).filter(function (h) { return /____notes/.test(h.getAttribute("data-column") || ""); }).map(function (h) { return h.textContent.trim(); })')]
+    r.rec('NW-on', a[0] == ['NOTES', 'BY____notes', 'ON____notes'] and a[1]['notes'] == 'wn' and a[1]['all'] is None and a[1]['toggle1'] == '' and a[2] == ['The table now has a column Last note on: the day of the newest note on each row. Private notes are left out.'], a[:3])
+    r.rec('NW-heads', len(a[3]) == 2 and a[3][0].startswith('Last note by') and a[3][1].startswith('Last note on'), a[3])
+    c = g('[__MARKED[0], __MARKED[1], ZK].map(function (k) { return [CELL(k, "BY____notes"), CELL(k, "ON____notes")]; })'); r.rec('NW-private', c == [['lee', '2026-10-01'], ['lee', '2026-10-05'], ['', '']], c)
+    # what Find and the footer read in a cell not drawn yet: never the note's text
+    c = g('''[2, 22, 7].map(function (i) { var P = window.Penumbra, m = __JR.master(); return ["BY", "ON"].map(function (k) { return P.journalCellText("__JOURNAL_" + k + "____notes", m[i]); }); })''')
+    r.rec('NW-find', c == [['lee', '2026-10-01'], ['lee', '2026-10-05'], ['', '']], c)
+    c = g('''(function () { var o = []; [].forEach.call(document.querySelectorAll("#resultsTable > tbody > tr"), function (t) { var b = t.querySelector('td[data-column="__JOURNAL_BY____notes"]'), d = t.querySelector('td[data-column="__JOURNAL_ON____notes"]'); if (!b || !d) return;
+      var x = window.Penumbra.journalSumText("__JOURNAL_BY____notes", t), y = window.Penumbra.journalSumText("__JOURNAL_ON____notes", t); if (x || y) o.push([x, y]); }); return o; })()''')
+    r.rec('NW-sums', sorted(c) == [['lee', '2026-10-01'], ['lee', '2026-10-05']], c)
+    c = g('["__JOURNAL_BY____notes", "__JOURNAL_ON____notes:yyyy", "__JOURNAL_BY__gone"].map(function (n) { return __JR._pnbStateColName(__JR.buildStateObject(), n); })'); r.rec('NW-state', c == ['Last note by', 'Last note on:yyyy', 'a removed column'], c)
+    lab = g('["Last note by", "Last note on"].map(function (n) { var f = window.Penumbra.journalToggleGroupLabel(n.toUpperCase()), m = __JR.master(); return f ? [f(m[2]), f(m[22]), f(m[7])] : null; })'); r.rec('NW-bands', lab == [['lee', 'lee', '[Blank]'], ['2026-10-01', '2026-10-05', '[Blank]']], lab)
+    n = []
+    for q in ('Last note by = lee', '"Last note by" = pat', 'Last note on = 2026-10-05', ''): p.ev('$("#tableSearch").val(%s); __JR.runTableSearch(); 1' % json.dumps(q)); time.sleep(0.6); n.append(p.ev('SEENROWS()'))
+    r.rec('NW-filter', n[:3] == [2, 0, 1] and n[3] > 20, n)
+    # a note written since: the cells follow
+    p.ev('''(function () { var J = window.__J, K = window.__MARKED[0]; J.notes[K].push({ ID: 950, REPORT_ID: 7, SCOPE: 'row', ROW_KEY: K, NOTE_TEXT: 'more', CREATED_BY: 'kim', CREATED_AT: '2026-10-09 08:00:00', PARENT_ID: 901, IS_PRIVATE: 0 }); J.counts[K]++; window.Penumbra.loadJournalRowNotes(); return 1; })()'''); wait()
+    c = g('[CELL(__MARKED[0], "BY____notes"), CELL(__MARKED[0], "ON____notes")]'); r.rec('NW-follows', c == ['kim', '2026-10-09'], c)
+    p.ev('window.Penumbra.fields && $("#journalToggleList .jrc-x").first().trigger("click"); 1'); wait(); r.rec('NW-kept', g('WHOS()') == ['BY____notes', 'ON____notes'], g('WHOS()'))
+    p.click('#journalRowNotesEnable'); wait(); a = [g('HEADS()'), p.ev('SEEN("#journalNotesWhoEnable")'), g('VO()')['notes']]; p.click('#journalRowNotesEnable'); wait(); a.append(g('WHOS()')); a.append(p.ev('Q("#journalNotesWhoEnable").checked'))
+    r.rec('NW-notes-off', not any('____' in h or h == 'NOTES' for h in a[0]) and a[1] is False and a[2] == '' and a[3] == ['BY____notes', 'ON____notes'] and a[4], a)
+    # a name of ours on another column: refused for a new one, said for one that has it
+    p.click('(LINE("Due").querySelector(".jrc-in"))', 3); p.type('Last note by'); p.key('Enter'); wait(); a = [p.ev('NAMES()'), p.ev('FOOT()')]; r.rec('NW-taken', 'Due' in a[0] and 'Last note by' not in a[0], a)
+    p.ev('$("#journalAddToggleBtn").trigger("click"); 1'); wait(); p.type('Last note by'); p.key('Enter'); wait(); a = p.ev('TXT("#journalToggleWarn")'); r.rec('NW-warned', a and 'Last note by' in a and 'another column has that name too' in a, a)
+
+def s_dateopts(r):   # (2026-12-28, dateopts) a date column's Options with a real mouse and keys: its limits, its quick picks
+    p = r.open(h=900); D = 'Q("#journalFieldList .journal-field-def[data-key=due]")'; F = 'window._penumbraJournalFields.filter(function (f) { return f.key === "due"; })[0]'
+    lim = lambda w: '(%s.querySelector("[data-limit=%s]"))' % (D, w); says = lambda w: p.ev('%s.parentNode.querySelector(".journal-date-says").textContent' % lim(w))
+    p.click('(%s.querySelector(".journal-field-def-more"))' % D)
+    r.rec('DO-opens', p.ev('SEEN("[data-limit=min]") && %s.querySelectorAll(".journal-date-pick:checked").length === 3' % D) and says('min') == says('max') == 'Any day', [says('min')])
+    p.click(lim('min')); p.type('today'); a = says('min'); p.key('Tab'); time.sleep(0.15)
+    r.rec('DO-tab', p.ev(F + '.min') == 'TODAY' and a.startswith('Today that is ') and p.ev('document.activeElement === %s' % lim('max')), [p.ev(F + '.min'), a, p.ev('AT()')])
+    p.type('TODAY-1'); p.key('Enter'); time.sleep(0.15)
+    r.rec('DO-crossed', p.ev(F + '.max === undefined') and 'before the earliest day' in says('max') and p.ev('%s.value' % lim('max')) == 'TODAY-1' and p.ev('document.activeElement === %s' % lim('max')), [says('max')])
+    p.ev(lim('max') + '.select(); 1'); p.type('TODAY+90'); p.key('Enter'); time.sleep(0.15)
+    r.rec('DO-max', p.ev(F + '.max') == 'TODAY+90' and p.ev(D + '.querySelector(".jrc-facts").textContent').endswith('from TODAY to TODAY+90') and 'latest day' in p.ev('Q("#journalFieldStatus").textContent'), [p.ev('JSON.stringify(%s)' % F), p.ev('Q("#journalFieldStatus").textContent')])
+    p.click('(%s.querySelector(".journal-date-pick[value=days30]"))' % D); time.sleep(0.15)
+    r.rec('DO-pick', p.ev(F + '.picks.join()') == 'today,tomorrow,week,days30' and p.ev('document.activeElement === %s.querySelector(".journal-date-pick[value=days30]")' % D), p.ev('JSON.stringify(%s)' % F)); p.shot('dateopts')
+    p.key(' ' if False else 'Tab'); r.rec('DO-named', p.ev('[].every.call(%s.querySelectorAll(".journal-date-limit"), function (i) { return i.labels.length === 1 && !!document.getElementById(i.getAttribute("aria-describedby").split(" ")[1]); })' % D), '')
+    # with no key the panel can be looked at and not changed
+    p2 = r.open(vo=dict(ALL, journalKeyColumns=None)); p2.ev(D + '.querySelector(".journal-field-def-more").click(); 1'); time.sleep(0.1)
+    r.rec('DO-locked', p2.ev('SEEN("[data-limit=min]") && [].every.call(%s.querySelectorAll(".journal-date-limit, .journal-date-pick"), function (e) { return e.disabled; })' % D), '')
+    for t in ('dark', 'terminal'): p.ev('__JR.applyTheme("theme-%s")' % t); time.sleep(0.3); p.shot('dateopts-' + t)
+
+SCENARIOS = {'dateopts': s_dateopts, 'who': s_who, 'whonotes': s_whonotes, 'key': s_key, 'run': s_run, 'menu': s_menu, 'add': s_add, 'lines': s_lines, 'move': s_move, 'undo': s_undo, 'notes': s_notes, 'pop': s_pop, 'palette': s_palette, 'fit': s_fit, 'colours': s_colours, 'forced': s_forced, 'touch': s_touch}
+EXPECT = 98
 
 def main():
     names = SCN.split(',') if SCN else list(SCENARIOS); muts = ONE.split(',') if ONE else list(MUTANTS) if ALLM else []

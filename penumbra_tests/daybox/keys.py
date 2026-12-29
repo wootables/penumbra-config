@@ -76,8 +76,13 @@ class Firefox:
             try: self.b = bidi_ws.Bidi(self.port); break
             except Exception:
                 time.sleep(0.2)
-                if i == 149: raise
-        self.b.ctx = self.b.cmd('browsingContext.create', {'type': 'window'})['context']; time.sleep(0.5)   # headless Firefox never gives its first window the focus: no focus events, no click for Enter
+                if i == 149: self.close(); raise
+        for i in range(8):   # headless Firefox never gives its first window the focus: no focus events, no click for Enter
+            try: self.b.ctx = self.b.cmd('browsingContext.create', {'type': 'window'})['context']; break
+            except RuntimeError:   # (2026-12-28, jbtn) still starting, it can drop the new window at once: again, and never leave a browser and its folder behind
+                if i == 7: self.close(); raise
+                time.sleep(0.5)
+        time.sleep(0.5)
         self.b.cmd('browsingContext.setViewport', {'context': self.b.ctx, 'viewport': {'width': w, 'height': h}}); self.b.nav(url)
     def ev(self, js):
         r = self.b.ev('Promise.resolve((' + js + ')).then(function (x) { return JSON.stringify(x === undefined ? null : x); })')
@@ -114,12 +119,14 @@ class Firefox:
         self.act([{'type': 'key', 'id': 'kb', 'actions': a}])
     def shot(self, p): self.b.shot(p)
     def close(self):
-        self.b.close(); subprocess.run(['taskkill', '/F', '/T', '/PID', str(self.p.pid)], capture_output=True); time.sleep(0.5); gone(self.prof)
+        if getattr(self, 'b', None): self.b.close()
+        subprocess.run(['taskkill', '/F', '/T', '/PID', str(self.p.pid)], capture_output=True); time.sleep(0.5); gone(self.prof)
 def gone(d):
-    for _ in range(20):
+    for _ in range(60):   # (2026-12-28, jbtn) on a busy PC a browser that ends holds its files longer than ten seconds
         shutil.rmtree(d, ignore_errors=True)
         if not os.path.exists(d): return
         time.sleep(0.5)
+    print('  (left behind: %s)' % d, flush=True)
 def open_browser(which, url, w=1364, h=860, motion=None):
     if which == 'firefox': return Firefox(url, w, h, () if motion is None else (('ui.prefersReducedMotion', '0' if motion else '1'),))
     return Edge(url, w, h, motion=motion)

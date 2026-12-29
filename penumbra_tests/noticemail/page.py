@@ -273,7 +273,8 @@ def http_part(lab):
     lab.flag('NOLOG', None)
     a = start('d')
     same('...the same press again writes it', (True, 2, [began]), (a.get('ok'), a['job']['left'], [x[4] for x in lab.audit()]))
-    os.remove(kept('d', 'told'))
+    if os.path.exists(kept('d', 'told')):   # (2026-12-28, faultfix4) when it was not written, that is a red check, not the end of the test
+        os.remove(kept('d', 'told'))
     a = lab.do('step', {'id': new('d')})['job']
     same('...and so does carrying it on, first', (2, True, [began, ended]), (a['sent'], a['done'], [x[4] for x in lab.audit()]))
     with open(kept('d', 'log'), 'w', newline='') as f:   # it broke off after the last message, and that one was put off

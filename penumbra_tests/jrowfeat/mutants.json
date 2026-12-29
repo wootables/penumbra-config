@@ -404,7 +404,7 @@
  "grp-nocheck": {
   "edits": [
    [
-    "            if (toggles.length || (fields && fields.length)) checkToggleBands();",
+    "            if (toggles.length || (fields && fields.length) || (notesOn && notesWhoKinds().length)) checkToggleBands();",
     "            void 0;"
    ]
   ],

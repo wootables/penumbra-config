@@ -46,13 +46,14 @@ MUTANTS = [
     ('helper', PP, 'a saved list is read out', "if (src === 'typed' || src === 'picked') { tell('added'", "if (src) { tell('added'", r'saved: a list of 66|an access list counts nothing|"Did you mean"'),
     ('helper', PP, 'the marks of a saved list are read out', "if (p.getAttribute('data-pnb-src') !== 'saved') {", 'if (true) {', r'saved: a list of 68'),
     ('helper', PP, 'read out though nobody sees the box', 'if (!live || !onScreen()) { return; }', 'if (!live) { return; }', r'nothing is said while'),
-    ('helper', PP, 'the x does not say what is wrong', "if (rm) { rm.setAttribute('aria-describedby', sr.id); }", '', r'a mark: amber|the test run'),
+    ('helper', PP, 'the x does not say what is wrong', "if (rm) { rm.setAttribute('aria-describedby', sr.id); }", '', r'a mark: amber'),   # (2026-12-28, faultfix4) it was 'a mark: amber|the test run': the test ended there
     ('helper', PP, '"Did you mean" works inside the click', 'setTimeout(function () { if (el.contains(p)) { fixIt(p); } }, 0);', 'fixIt(p);', r'after the click is over'),
     ('helper', PP, '"Did you mean" makes a second one', 'if (!pills().some(function (p) { return p !== old && addrOf(p) === to; })) { fresh = o.add(to, old); }', 'fresh = o.add(to, old);', r'onto someone already there'),
     ('helper', PP, 'a second copy of the script starts again', 'if (w.PenumbraPeople) { return; }', '', r'loaded twice'),
     # ---- the boxes of the report page
     ('places', MAIN, 'a mouse pick leaves a code as text', 'commitAccessInput(true);   // ...and an address or an OUC code among it is a pill too', '', r'access: a pick keeps what stands before the comma'),
-    ('places', MAIN, 'a late answer opens a list under the empty box', "done(extractLastTerm(String($input.val() || '')) ? people : []);", 'done(people);', r'a late answer opens no list'),
+    # (2026-12-28, faultfix4) a pill that is made closes the widget, which then drops a late answer by itself: a name that is deleted has this line alone
+    ('places', MAIN, 'a late answer opens a list under the empty box', "done(extractLastTerm(String($input.val() || '')) ? people : []);", 'done(people);', r'nor does one that comes when the name is deleted'),
     ('places', MAIN, 'a recipient is added, and the suggestions stay', "if ($(inputSel).data('ui-autocomplete')) $(inputSel).autocomplete('close');   // the suggestions for", '// the suggestions for', r'(to|sched): the suggestions go as an address'),
     ('places', MAIN, 'a recipient is there already, and the suggestions stay', "if ($(inputSel).data('ui-autocomplete')) $(inputSel).autocomplete('close');   // and the suggestions for what it held", '', r'(to|sched): the suggestions go as an address'),
     ('places', MAIN, 'an entry of the Access List ends, and the suggestions stay', "if ($input.data('ui-autocomplete')) $input.autocomplete('close');   // a pick from", '// a pick from', r'access: (a comma, a paste|the suggestions go as)'),

@@ -492,7 +492,7 @@ MUTANTS = {
     'm-askstale': ([('main', "        var _askNext = _pnbGroupAskNext; _pnbGroupAskNext = false;   // (round 8) taken here, before any early return\r\n", "        var _askNext = _pnbGroupAskNext;\r\n"),
                     ('main', "        var _askUnique = !_pnbPrepared && (!!e.originalEvent || _askNext);\r\n", "        var _askUnique = !_pnbPrepared && (!!e.originalEvent || _askNext);\r\n        _pnbGroupAskNext = false;\r\n")],
                    ['L-mgroupby-stalePickQuiet'], ['mgroupby']),
-    'n-journalgroup': ([('menu', "canGroup = !isNum && !isJournal(col) && typeof", "canGroup = !isNum && typeof")], ['L-mjournal-jrnNoGroup'], ['mjournal']),
+    'n-journalgroup': ([('menu', "canGroup = !isNum && gname !== null && typeof", "canGroup = !isNum && typeof")], ['L-mjournal-jrnNoGroup'], ['mjournal']),
     # (2026-10-19, grpunique) main.js (CRLF): the all-different column no longer asks
     'm-grpunique': ([('main', "            if (!window.confirm('Every row has a different ' + selectedColumn + ', so grouping by it makes one group per row and summarises nothing.\\n\\nGroup by it anyway?')) return;\r\n", "")],
                     ['L-mgroupby-uniqueAsks'], ['mgroupby']),
@@ -652,7 +652,7 @@ MUTANTS = {
     'n-link': ([('menu', "        if (!onNotes && !onNestLink && target.closest('a, button", "        if (!onNotes && target.closest('a, button")], ['L-mnest-nestLinkOpens'], ['mnest']),
     'n-linkval': ([('main', "        nestedCellQuery: function (td, target) { return _nestedCellFilterQuery(td, target, true); },", "        nestedCellQuery: function (td, target) { return _nestedCellFilterQuery(td, target, false); },")], ['L-mnest-nestLinkOpens', 'L-mnest-nestLinkFilter'], ['mnest']),
     # --- (round 23) nested-table columns
-    'n-filter': ([('menu', "if (!isJournal(col) && !isNum && !nested && typeof A.filterInfo === 'function'", "if (!isJournal(col) && !isNum && typeof A.filterInfo === 'function'")], ['L-mnest-nestNoFilter'], ['mnest']),
+    'n-filter': ([('menu', "if ((!isJournal(col) || (jf && jf.kind !== 'notes')) && !isNum && !nested && typeof A.filterInfo === 'function'", "if ((!isJournal(col) || (jf && jf.kind !== 'notes')) && !isNum && typeof A.filterInfo === 'function'")], ['L-mnest-nestNoFilter'], ['mnest']),
     'n-top': ([('main', "            if (!jv && rawV != null && String(rawV).indexOf('@@JSON') === 0) {", "            if (false) {")], ['L-mnest-nestStats'], ['mnest']),
     'n-sub': ([('menu', "        if (cell && cell.nested && typeof A.nestedCellQuery === 'function') {", "        if (false) {")], ['L-mnest-nestSubOpens', 'L-mnest-nestSubFilter'], ['mnest']),
     # --- (round 21) Column stats, the notes button, Remove calculated column
@@ -747,7 +747,7 @@ MUTANTS = {k: v for k, v in MUTANTS.items() if 'mhl' not in v[2]}
 MUTANTS.update({
     # the Filter list: never placed; always its first item alone; Filter by value... on a cell's top level; the bounds before
     # Filter by value...; no separator before Click to filter
-    'fm-noslot': ([('menu', "                }\n            }\n            items.push(fltSlot);\n", "                }\n            }\n")], ['L-mfltm-fmCell', 'L-mfltm-fmList', 'L-mcell-cellOpens'], ['mfltm', 'mcell']),
+    'fm-noslot': ([('menu', "            items.push(fltSlot);\n", "")], ['L-mfltm-fmCell', 'L-mfltm-fmList', 'L-mcell-cellOpens'], ['mfltm', 'mcell']),
     'fm-alone': ([('menu', "            else if (fl.length === 1) { fillSlot(fltSlot, fl[0]); }", "            else if (true) { fillSlot(fltSlot, fl[0]); }")], ['L-mfltm-fmCell', 'L-mfltm-fmList', 'L-mfltm-fmNumList'], ['mfltm']),
     'fm-bytop': ([('menu', "            if (items.indexOf(fltSlot) >= 0) { fltBy = fbv; } else { look.push(fbv); }", "            look.push(fbv);")], ['L-mfltm-fmList', 'L-mfltm-fmNumList'], ['mfltm']),
     'fm-order': ([('menu', "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp)", "            var fl = flt.concat(fltCmp, fltBy ? [fltBy] : [])")], ['L-mfltm-fmNumList'], ['mfltm']),
@@ -808,11 +808,11 @@ MUTANTS.update({
     'sl-dupes': ([('menu', "                if (e.low[v.toLowerCase()]) { continue; }\n", "")], ['L-msel-selOne'], ['msel']),
     # (the review) read again on every build; read to the end past 100 values; a double-click's second click adding; a Mac's
     # Ctrl+click adding a cell
-    'sl-nomemo': ([('menu', "        var base = (selMemo && ver !== null && selMemo.ver === ver) ? selMemo.base : null;", "        var base = null;")], ['L-msel-selMemo'], ['msel']),
+    'sl-nomemo': ([('menu', "        var base = (selMemo && ver !== null && selMemo.ver === ver && (!selMemo.base.jrn || Date.now() - selMemo.at < 300)) ? selMemo.base : null;", "        var base = null;")], ['L-msel-selMemo'], ['msel']),
     'sl-nostop': ([('menu', "                if (pairs.length > SEL_MAX) { over = true; }\n", "")], ['L-msel-selCap', 'L-msel-capStops'], ['msel']),
-    'sl-altdbl': ([('menu', "        if (e.detail > 1) { return; }\n", "")], ['L-msel-altDouble'], ['msel']),
+    'sl-altdbl': ([('menu', "        if (e.detail > 1) { return; }\n        close(false);\n", "        close(false);\n")], ['L-msel-altDouble'], ['msel']),
     'sl-macctrl': ([('csel', "        if (e.ctrlKey && !e.metaKey && window.PenumbraKeys && window.PenumbraKeys.isMac()) { return; }\n", "")], ['L-msel-macCtrl'], ['msel']),
-    'sl-nocap': ([('menu', "        var many = sel.n > SEL_MAX,", "        var many = false,")], ['L-msel-selCap'], ['msel']),
+    'sl-nocap': ([('menu', "        var many = sel.n > SEL_MAX || sel.wait,", "        var many = sel.wait,")], ['L-msel-selCap'], ['msel']),
     'sl-exclude': ([('menu', "run: function () { A.filterAddMany(sel.pairs, true); } }", "run: function () { A.filterAddMany(sel.pairs, false); } }")], ['L-msel-selExcludeRuns'], ['msel']),
     'sl-valcopy': ([('menu', "            if ((!sel || wc) && !isNum && !isJournal(col)) { var cvt", "            if (!isNum && !isJournal(col)) { var cvt")], ['L-msel-selCopyList'], ['msel']),
     # (2026-12-06: likewise, the selection's own menu and the Copy list of the column's)
@@ -845,7 +845,7 @@ MUTANTS.update({
     # Alt+click: none; heard after the page's click-to-filter (the box replaced first); '#' taken too
     'sl-noalt': ([('menu', "        if (!e.altKey || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) { return; }", "        return;")], ['L-msel-altAdds'], ['msel']),
     'sl-altlate': ([('menu', "        A.filterAdd(col, v, false);\n    }, true);", "        A.filterAdd(col, v, false);\n    }, false);")], ['L-msel-altAdds'], ['msel']),
-    'sl-althash': ([('menu', "        if (!c || c.nested || !col || col === '#' || isJournal(col) || !A ||", "        if (!c || c.nested || !col || isJournal(col) || !A ||")], ['L-msel-altLinkNum'], ['msel']),
+    'sl-althash': ([('menu', "        if (!c || c.nested || !col || col === '#' || !A ||", "        if (!c || c.nested || !col || !A ||")], ['L-msel-altLinkNum'], ['msel']),
 })
 
 # (2026-11-02, cfsplit 2; the user: "Yes, add it") a list column's Split by ; in the cell menu's Filter list, under Click to

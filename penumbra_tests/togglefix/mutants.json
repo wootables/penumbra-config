@@ -2871,8 +2871,8 @@
   "edits": [
    [
     "js/main.js",
-    "                    if (jWho) {\n                        out.push({ name: lbl + ' by', kind: 'by'",
-    "                    if (false) {\n                        out.push({ name: lbl + ' by', kind: 'by'"
+    "                    whoKinds(defs[i]).forEach(function (wk) { out.push({ name: lbl",
+    "                    [].forEach(function (wk) { out.push({ name: lbl"
    ]
   ],
   "must": [
@@ -2934,8 +2934,8 @@
   "edits": [
    [
     "js/main.js",
-    "                if (!whoOn()) continue;\n                for (var wh = 0; wh < 2; wh++) {\n",
-    "                continue;\n                for (var wh = 0; wh < 2; wh++) {\n"
+    "                for (var wh = 0; wh < twk.length; wh++) {\n",
+    "                for (var wh = 0; false; wh++) {\n"
    ]
   ],
   "must": [
@@ -2954,8 +2954,8 @@
   "edits": [
    [
     "js/main.js",
-    "                        if (!who) continue;\n                        for (var wr = 0; wr < 2; wr++) {\n",
-    "                        continue;\n                        for (var wr = 0; wr < 2; wr++) {\n"
+    "                        for (var wr = 0; wr < tWho[j].length; wr++) {\n",
+    "                        for (var wr = 0; false; wr++) {\n"
    ]
   ],
   "must": [
@@ -2974,8 +2974,8 @@
   "edits": [
    [
     "js/main.js",
-    "            var keepWho = whoOn() ? (keepKeys || []) : [];\n",
-    "            var keepWho = keepKeys || [];\n"
+    "if (keepKeys && keepKeys.indexOf(d.key) !== -1) keepOf(d.key, whoKinds(d)); });\n",
+    "if (keepKeys && keepKeys.indexOf(d.key) !== -1) keepOf(d.key, ['by', 'on']); });\n"
    ]
   ],
   "must": [
@@ -3019,8 +3019,8 @@
   "edits": [
    [
     "js/main.js",
-    "                if (ci.indexOf(TOGGLE_COL_PREFIX) === 0 || ci.indexOf(WHO_BY_PREFIX) === 0 || ci.indexOf(WHO_ON_PREFIX) === 0) _jsNeedTg = true;\n",
-    "                if (ci.indexOf(TOGGLE_COL_PREFIX) === 0) _jsNeedTg = true;\n"
+    "                else if (ci.indexOf(TOGGLE_COL_PREFIX) === 0 || ci.indexOf(WHO_BY_PREFIX) === 0 || ci.indexOf(WHO_ON_PREFIX) === 0) _jsNeedTg = true;\n",
+    "                else if (ci.indexOf(TOGGLE_COL_PREFIX) === 0) _jsNeedTg = true;\n"
    ]
   ],
   "must": [
@@ -3049,7 +3049,7 @@
   "edits": [
    [
     "js/main.js",
-    "            if (window._penumbraJournalToggleWho) viewOptions.journalToggleWho = true;\n",
+    "            // The who and when columns beside every one of them (2026-10-08).\n            if (_pnbWhoAll) viewOptions.journalToggleWho = true;\n",
     ""
    ]
   ],
@@ -3090,7 +3090,7 @@
   "edits": [
    [
     "js/main.js",
-    "            window._penumbraJournalToggleWho = this.checked;\n",
+    "                    if (on) def[prop] = true; else delete def[prop];\n",
     ""
    ]
   ],
@@ -3441,8 +3441,8 @@
   "edits": [
    [
     "js/main.js",
-    "                return toggleDef(d.key, d.label, s.oldLabels);\n",
-    "                return toggleDef(d.key, d.label, d.oldLabels);\n"
+    "                return toggleDef(d.key, d.label, s.oldLabels, d);\n",
+    "                return toggleDef(d.key, d.label, d.oldLabels, d);\n"
    ]
   ],
   "must": [
@@ -3471,7 +3471,7 @@
   "edits": [
    [
     "js/main.js",
-    "toggleDef(d.key, label, d.oldLabels) : d; });\n",
+    "toggleDef(d.key, label, d.oldLabels, d) : d; });\n",
     "toggleDef(d.key, label) : d; });\n"
    ]
   ],
@@ -3486,7 +3486,7 @@
   "edits": [
    [
     "js/main.js",
-    "toggleDef(d.key, label, d.oldLabels) : d; });\n",
+    "toggleDef(d.key, label, d.oldLabels, d) : d; });\n",
     "toggleDef(d.key, label, (d.oldLabels || []).concat([d.label])) : d; });\n"
    ]
   ],
@@ -3504,7 +3504,7 @@
   "edits": [
    [
     "js/main.js",
-    "            _jUndo = { def: toggleDef(removed.key, removed.label, removed.oldLabels), index: idx };\n",
+    "            _jUndo = { def: toggleDef(removed.key, removed.label, removed.oldLabels, removed), index: idx };\n",
     "            _jUndo = { def: toggleDef(removed.key, removed.label), index: idx };\n"
    ]
   ],
@@ -3519,7 +3519,7 @@
   "edits": [
    [
     "js/main.js",
-    "            next.splice(Math.min(u.index, next.length), 0, toggleDef(u.def.key, u.def.label, u.def.oldLabels));\n",
+    "            next.splice(Math.min(u.index, next.length), 0, toggleDef(u.def.key, u.def.label, u.def.oldLabels, u.def));\n",
     "            next.splice(Math.min(u.index, next.length), 0, toggleDef(u.def.key, u.def.label));\n"
    ]
   ],

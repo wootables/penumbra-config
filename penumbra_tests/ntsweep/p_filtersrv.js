@@ -127,7 +127,7 @@
   }
   S.nestvals = async function () { await valuesIn();
     var L = [['distinct(STATUS)', '3'], ['mode(STATUS)', 'Awarded'], ['sum(PCT)', '45'], ['avg(PCT)', '15'], ['max(PCT)', '30'], ['min(PCT)', '5'], ['median(PCT)', '10'], ['rank(1, PCT)', '30'], ['percentile(50, PCT)', '10'], ['lookup(STATUS, ID = P-3)', 'Done'],
-      ['sum(PCT, PCT > 9)', '40'], ['sum(PCT, PT_ID = 1)', '10'], ['sum(PCT, DEPT = B)', '30'], ['sum(PCT, STATUS = Done)', '15'], ['sum(AMT, STATUS = Done)', '11'], ['count(STATUS = Done)', '2'], ['count(PT_ID = 1)', '1'], ['sum(ACTIVE.PCT)', '45'], ['count(ACTIVE.STATUS = Done)', '1']], bad = [], i, g;
+      ['sum(PCT, PCT > 9)', '40'], ['sum(PCT, PT_ID = 1)', '10'], ['sum(PCT, DEPT = B)', '30'], ['sum(PCT, STATUS = Done)', '15'], ['sum(AMT, STATUS = Done)', '11'], ['count(STATUS = Done)', '2'], ['count(PT_ID = 1)', '1'], ['sum(ACTIVE.PCT)', '45'], ['count(ACTIVE.STATUS = Done)', '1'], ["sum(PCT, 'PCT > 9')", '40'], ["sum(AMT, 'STATUS = Done')", '11'], ["sum(AMT, 'PT_ID = 2')", '100'], ["sum(AMT, 'ACTIVE.STATUS = Done')", '100']], bad = [], i, g;   // the last four: (2026-12-27, condquote)
 
     for (i = 0; i < L.length; i++) { g = await body('is ' + L[i][0] + ' so'); if (g !== 'is ' + L[i][1] + ' so') bad.push(L[i][0] + ' -> ' + g); }
     rec('PD1-body', !bad.length, bad.length ? bad.join('  ') : L.length + ' values in the report text');
@@ -214,6 +214,7 @@
     await search('');
     var cl = ['count(Done = unchecked)', 'count(Done = checked)', 'count(Notes contains budget)', 'count(Notes > 0)', 'count(Notes = empty)'], cs = counts(cl);
     rec('PX2-count', cs === '5 1 1 1 5', cl.join('  ') + ' -> ' + cs);
+    cs = counts(["sum(N, 'Next step = mail')", "sum(N, \"Next step = 'mail'\")", "sum(N, 'Next step mail')"]); rec('PX2-sum', cs === '3 3 0', 'a whole condition in quotes: ' + cs);   // (2026-12-27, condquote)
     // a snapshot shows no journal column: a plain word reads neither its texts nor the notes there
     G('isViewingSnapshot = true'); var w = [await kept('mail'), await kept('budget')]; G('isViewingSnapshot = false'); w.push(await kept('mail'));
     rec('PX2-snapshotword', w.join('|') === '||A2/3', 'in a snapshot: mail -> ' + w[0] + ', budget -> ' + w[1] + '; live again: mail -> ' + w[2]);

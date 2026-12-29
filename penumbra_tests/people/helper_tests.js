@@ -142,7 +142,7 @@
     await sleep(700);
     ok('typed: said at once with how many there are; asked when the typing has stopped; then marked, said again', said1 === 'Added nope1@ncsu.edu. 1 recipient.' && asked1 === 0 && window.__ask.length === 1 && flagOf(p1) === 'notfound' && A.live() === 'nope1@ncsu.edu was not found in the campus directory: check the spelling.', [said1, asked1, window.__ask, flagOf(p1), A.live()]);
     const rm1 = p1.querySelector('.pnb-pill-x');
-    ok('a mark: amber, a sign, words for a screen reader that its x has too, the tooltip', p1.classList.contains('is-flagged') && t(p1, '.pnb-pill-ico[aria-hidden="true"]') === '⚠' && document.getElementById(rm1.getAttribute('aria-describedby')).textContent === '(not found in the campus directory)' && /^nope1@ncsu\.edu\nNot found in the campus directory: check the spelling\. \(A mailing list/.test(p1.title), p1.outerHTML);
+    ok('a mark: amber, a sign, words for a screen reader that its x has too, the tooltip', p1.classList.contains('is-flagged') && t(p1, '.pnb-pill-ico[aria-hidden="true"]') === '⚠' && (document.getElementById(rm1.getAttribute('aria-describedby')) || {}).textContent === '(not found in the campus directory)' && /^nope1@ncsu\.edu\nNot found in the campus directory: check the spelling\. \(A mailing list/.test(p1.title), p1.outerHTML);
     window.__ask.length = 0;
     const p2 = A.put('Jane Doe <jdoe@ncsu.edu>', 'picked'), p3 = A.put('Zed Gone <zed@ncsu.edu>', 'picked');
     await sleep(900);

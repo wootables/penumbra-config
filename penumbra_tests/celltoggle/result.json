@@ -76,7 +76,7 @@
                     {
                         "name":  "H3 at rest the chevron is dim with no chip",
                         "pass":  true,
-                        "detail":  "expected [0.5,0] got [0.5,0]"
+                        "detail":  "[0.6,0]"
                     },
                     {
                         "name":  "H4 hovering the cell lifts the chevron to full opacity on a soft chip",
@@ -106,7 +106,7 @@
                     {
                         "name":  "H7 hovering a LINK in the label leaves the chevron at rest",
                         "pass":  true,
-                        "detail":  "expected [0.5,0] got [0.5,0]"
+                        "detail":  "expected [0.6,0] got [0.6,0]"
                     }
                 ]
 }

@@ -81,6 +81,45 @@
       st.pivot = { rows: ['PROTOCOL TYPE', 'STATUS'], cols: [], vals: 'AMOUNT', agg: ['count'], aggFilters: [''] };
       st.reportSnippet = "(FY '24) rewrite(STATUS, zz {val} (6\" pipe))";
     }
+    // (2026-12-26, quotefix) a ) that closes nothing; \' in web(), noweb(), slide() and the table's rules; a comment behind an odd quote mark, with a rule in
+    // it; and such marks in the calls of a subtitle and an info box, which are read by another engine
+    if (S === 'textlone') {
+      rows.forEach(function (r, i) { r['TITLE'] = i % 4 ? 'Smith' : 'O&#039;Brien'; });
+      st.visibleColumns = [0, 1, 2, 3]; st.columnOrder = [0, 1, 2, 3, 4, 5, 6];
+      st.reportSnippet = "<p id=\"la\">1) first count() don't\n// it's format(cell, STATUS, STATUS != '', color: rgb(9, 9, 9)) a note\n</p><p id=\"lb\">a smile :) case(1 = 1, Awards (FY '24), no) Don't worry\n// it's format(cell, STATUS, STATUS != '', color: rgb(9, 9, 9)) a note\n</p>"
+        + "<p id=\"lc\">web(<b>case(1 = 1, 'it\\'s many', 'few')</b>) one</p><p id=\"ld\">noweb(<i>case(1 = 1, 'it\\'s (x', 'few')</i>) two</p><div id=\"le\">slide(<p>case(1 = 1, 'it\\'s many', 'few')</p>, true) three</div>"
+        + "<p id=\"lg\">action(infobox, Tubes (6\" wide), 'raw|<p>Don\\'t worry\n// it\\'s a note\ncase(1 = 1, Awards (FY \\'24), no) and count(), 1) here, me(The club (6\" wide))</p>') five</p>"
+        + "<p id=\"lh\">action(infobox, web(Boxed), \"raw|web(case(1 = 1, 'it\\'s many', 'few')) noweb('it\\'s') and web(hello) end\") chain(Both, 'sort|TITLE', \"subtitle|web('it\\'s')\") <a href=\"https://x.y/?q=web(1)\" title=\"web('it\\'s')\">six</a></p>"
+        + "format(cell, TITLE, TITLE = 'O\\'Brien', color: rgb(1, 2, 3))rewrite(STATUS, TITLE = 'O\\'Brien', it's {val})<p id=\"lf\">count() four</p>";
+      st.reportSubtitle = "web(<b>case(1 = 1, Tubes (6\" wide), 0)</b>) and case(1 = 1, \"a) b\", count()) of case(1 = 1, case(1 = 1, Tubes (7\" wide), 0), no) panel_switch('A', (FY '24) count() rows, 'B', two) https://x.y/z 1) format(cell, TITLE, TITLE = 'O\\'Brien', color: rgb(1, 2, 3))string(length, (FY '24)) now(YYYY, ('YY)) the end";
+    }
+    // a prompt answered O'Brien or 5" pipe, in the words of a call and where a call reads it
+    if (S === 'textanswer') {
+      var A1 = "[PROMPT;type=text;name=x;forcedefault=O'Brien]", A2 = '[PROMPT;type=text;name=y;forcedefault=5" pipe]';
+      rows.forEach(function (r, i) { r['TITLE'] = i % 4 ? 'Smith' : 'O&#039;Brien'; });
+      st.visibleColumns = [0, 1, 2, 3]; st.columnOrder = [0, 1, 2, 3, 4, 5, 6];
+      st.reportSnippet = "<p id=\"pa\">case(1 = 1, the " + A1 + " list, no) one</p><p id=\"pb\">string(uppercase, (the " + A2 + " list)) two</p><p id=\"pc\">web(Dear " + A1 + ", <i title=" + A2 + ">x</i>) web(" + A1 + ") three</p>"
+        + "<p id=\"pd\">action(trigger, Awards of " + A1 + ", 'sort|TITLE') four</p><p id=\"pe\">case(1 = 1, " + A1 + ", no) case(1 = 1, 'the " + A2 + "', no) case(" + A1 + " = 'O\\'Brien', yes, no) five</p>"
+        + "<p id=\"pf\">vis(bar, STATUS, none, none, count, 5, Awards of " + A1 + ", true, false, 400, 200)</p><div id=\"pg\">panel_switch(" + A1 + ", count(), 'Two', the " + A1 + " list)</div>"
+        + "<p id=\"ph\">web(<b>for [PROMPT;type=multi-select;name=m;options=O'Brien,5\" pipe,Smith;forcedefault=O'Brien,5\" pipe]</b>) six</p><p id=\"ps\">action(search, Find " + A1 + ", N > 0 and " + A1 + ") seven</p><p id=\"pt\">chain(Step, search|N > 0 and " + A1 + ") eight</p>"
+        + "format(cell, TITLE, TITLE = " + A1 + ", color: rgb(1, 2, 3))rewrite(STATUS, TITLE = " + A1 + ", for " + A1 + ": {val})<p id=\"pz\">count() end</p>";
+    }
+    // (2026-12-27, condquote) a prompt answered with a name that has quote marks in it, in conditions
+    if (S === 'textask' || S === 'textrules') {
+      var AV = ["O'Brien", '5" pipe', "5\" of O'Brien", "Dogs' bowl"], AP = AV.map(function (v, i) { return '[PROMPT;type=text;name=ask' + i + ';forcedefault=' + v + ']'; });
+      rows.forEach(function (r, i) { r['TITLE'] = i % 6 < 4 ? AV[i % 6].replace(/'/g, '&#039;').replace(/"/g, '&quot;') : i % 6 === 4 ? 'Smith' : 'Dean&#039;s Office'; r['STATUS'] = i % 2 ? 'Open' : 'Closed'; r['AMOUNT'] = String(i); r['TOWN'] = i % 3 ? 'New York' : 'Rome'; r['SHARE \'24'] = String(i % 6); });
+      st.visibleColumns = [0, 1, 2, 3, 4, 5]; st.columnOrder = [0, 1, 2, 3, 4, 5, 6, 7];
+      st.reportSnippet = AP.map(function (p, i) {
+        return '<p id="a' + i + '">count(TITLE = ' + p + ") count(TITLE = '" + p + "') count(TITLE = \"" + p + '")</p><p id="b' + i + '">count(TITLE != ' + p + ") count(TITLE contains '" + p + "')</p>"
+          + '<p id="c' + i + '">sum(AMOUNT, TITLE = ' + p + ") avg(AMOUNT, TITLE = '" + p + "') lookup(STATUS, TITLE = " + p + ") rank(1, AMOUNT, TITLE = '" + p + "') percentile(50, AMOUNT, TITLE = " + p + ')</p>'
+          + (i < 3 ? '<p id="d' + i + '">count("TITLE = \'' + p + "'\") sum(AMOUNT, \"TITLE = '" + p + "'\")" + (i ? '' : " sum(AMOUNT, 'TITLE = " + p + "') count('TITLE = " + p + "')") + '</p>' : '');
+      }).join('') + ["Farmers' Market and NE Growers", "Girls' health and BMI > 30", "FY '24 and '25"].map(function (v, i) { var p = '[PROMPT;type=text;name=long' + i + ';forcedefault=' + v + ']'; return '<p id="e' + i + '">count(TITLE != ' + p + ") count(TITLE != '" + p + "') sum(AMOUNT, TITLE != " + p + ')</p>'; }).join('')
+        + '<p id="s0">action(search, Find, TITLE = ' + AP[0] + ')</p><p id="s1">action(search, Find, "TITLE = \'' + AP[0] + "' and AMOUNT > 0\")</p><p id=\"s2\">action(search, Find, TITLE = '" + AP[3] + "')</p><p id=\"s3\">action(search, Find, TITLE = " + AP[1] + ')</p><p id="s4">action(search, Find, TITLE = ' + AP[2] + ')</p><p id="s5">action(search, Find, "TITLE = \\"Smith\\" or TITLE contains \'24")</p>'
+        + 'format(cell, TITLE, TITLE = ' + AP[2] + ", color: rgb(1, 2, 3))format(cell, TITLE, TITLE = '" + AP[0] + "', color: rgb(1, 2, 3))"
+        + ['TITLE = ' + AP[0], "TITLE = '" + AP[0] + "'", "\"TITLE = '" + AP[0] + "'\"", 'TITLE = ' + AP[2], "''"].map(function (f, i) { return '<p>vis(bar, STATUS, none, none, count, 5, T' + i + ", true, false, 400, 200, top, end, false, false, false, top, value, desc, default, false, '', '', '', false, false, false, false, '', '', '', none, false, true, " + f + ')</p>'; }).join('')
+        + '<p id="n0">sum(AMOUNT, \'# < 4\') sum(AMOUNT, "TITLE != \\"Smith\\"")</p>'
+        + "<p id=\"az\">case(count(TITLE = '" + AP[3] + "') = 6, yes, no) calc(count(TITLE = " + AP[2] + ") * 2) case('" + AP[2] + "' = '" + AP[2] + "' and 1 = 1, yes, no) end</p>";
+    }
 //FIXTURE-END
 
   var G = function (n) { return JR.get(n); }, J1 = function (v) { return JSON.stringify(v); };
@@ -275,6 +314,676 @@
     var c = Array.prototype.map.call(document.querySelectorAll('#pivot-output-container td, #pivot-output-container th'), function (x) { return x.textContent.trim(); }).filter(function (x) { return /^zz /.test(x); });
     rec('QO-pivot: a rule on a pivot', c.length > 3 && c.every(function (x) { return / \(6" pipe\)$/.test(x); }), c.length + ' cells, ' + J1(c.slice(0, 3)));
     var r = G('_pnbPivotRulesFirst')(null); rec('QO-pivot-first: ...which the pivot has before it is drawn the first time', !!r && r.rw.length === 1 && r.rw[0].newTemplate === 'zz {val} (6" pipe)', J1(r && r.rw));
+  };
+  // ---- (2026-12-26, quotefix) Before, the page printed none of this Custom Code: 1) and :) were taken for code that is not finished
+  S.textlone = async function () {
+    var T = function (id) { var e = document.getElementById(id); return e ? e.textContent.replace(/\s+/g, ' ').trim() : 'none'; }, is = function (id, got, want) { rec(id, J1(got) === J1(want), J1(got) + (J1(got) === J1(want) ? '' : ' wanted ' + J1(want))); };
+    var has = function (q) { return !!document.querySelector(q); }, td = function (i, name) { var h = document.querySelector('#tableHeader th[data-colname="' + name + '"]'), k = h ? Array.prototype.indexOf.call(h.parentNode.children, h) : -1; return (document.querySelectorAll('#resultsTable tbody tr')[i] || { cells: [] }).cells[k]; };
+    await until(function () { return document.getElementById('lf'); }, 6000); await sleep(300);
+    is('LO-words: 1) first and a smile :) print as typed', [T('la'), T('lf')], ["1) first 36 don't", '36 four']);
+    var o = document.getElementById('reportSnippetOutput').cloneNode(true); $(o).find('p, div').remove(); is('LO-rest: and nothing is left of the calls', o.textContent.trim(), '');
+    is('LO-comment: one behind an odd quote mark is not printed', T('lb'), "a smile :) Awards (FY '24) Don't worry");
+    is("LO-web: \\' in web() and noweb()", [T('lc'), has('#lc .penumbra-web-only b'), T('ld'), has('#ld .penumbra-export-only i')], ["it's many one", true, "it's (x two", true]);
+    var f = document.querySelector('#le .penumbra-slide-frame'); is('LO-slide', [f && f.getAttribute('data-slide-inline'), f && f.textContent.trim(), / three$/.test(T('le'))], ['true', "it's many", true]);
+    var c = function (i, n) { var e = td(i, n); return e ? [getComputedStyle(e).color === 'rgb(1, 2, 3)', getComputedStyle(e).color === 'rgb(9, 9, 9)', e.textContent.trim().replace(/^(it's )?.*$/, '$1')] : 'no cell'; };
+    is("LO-rules: format() and rewrite() with \\' in a name", [c(0, 'TITLE'), c(1, 'TITLE'), c(0, 'STATUS')[2], c(1, 'STATUS')[2]], [[true, false, ''], [false, false, ''], "it's ", '']);
+    is('LO-comment-rule: a rule in that comment is none', [c(0, 'STATUS')[1], c(1, 'STATUS')[1]], [false, false]);
+    var su = document.getElementById('mainReportSubtitle'); is('LO-subtitle: another engine', su ? su.textContent.replace(/\s+/g, ' ').trim() : 'none', "Tubes (6\" wide) and a) b of Tubes (7\" wide) A (FY '24) 36 rows B two https://x.y/z 1) 8 " + new Date().getFullYear() + ', (' + String(new Date().getFullYear()).slice(2) + ') the end');
+    var a = document.querySelector('#lg .snippet-action'); if (a) clickEl(a); await until(function () { return document.querySelector('.infobox-overlay .infobox-body'); }, 4000); await sleep(250);
+    var b = document.querySelector('.infobox-overlay .infobox-body'); is('LO-box: ...and in an info box', [a && a.textContent, b && b.textContent.replace(/\s+/g, ' ').trim()], ['Tubes (6" wide)', "Don't worry Awards (FY '24) and 36, 1) here, The club (6\" wide)"]);
+    var x = document.querySelector('.infobox-overlay .close-lightbox'); if (x) clickEl(x); await until(function () { return !document.querySelector('.infobox-overlay'); }, 3000);
+    // a web() that is no output: what a link does, an address, a title. The page keeps those as they are typed; it printed __WEB_START_0__ there, or broke the tag
+    var K = document.querySelectorAll('#lh .snippet-action'), ad = document.querySelector('#lh a[href^="https"]'), ch = K[1] && G('_chainRegistry')[K[1].getAttribute('data-action-value')];
+    is("LO-kept: web() in an address, a title and a chain's step", [K[0] && K[0].innerHTML, ad && ad.getAttribute('href'), ad && ad.title, ch], ['<span class="penumbra-web-only">Boxed</span>', 'https://x.y/?q=web(1)', "web('it\\'s')", ['sort|TITLE', "subtitle|web('it\\'s')"]]);
+    if (K[0]) clickEl(K[0]); await until(function () { return document.querySelector('.infobox-overlay .infobox-body'); }, 4000); await sleep(250);
+    b = document.querySelector('.infobox-overlay .infobox-body'); is('LO-kept-box: ...and in the text of an info box', [b && b.textContent.replace(/\s+/g, ' ').trim(), b && b.querySelectorAll('.penumbra-web-only').length, b && b.querySelectorAll('.penumbra-export-only').length], ["it's many it's and hello end", 2, 1]);
+    x = document.querySelector('.infobox-overlay .close-lightbox'); if (x) clickEl(x); await until(function () { return !document.querySelector('.infobox-overlay'); }, 3000);
+    var r = G('_pnbPivotRulesFirst')(null); is('LO-pivot-first: the rules a pivot has before it is drawn the first time', r && [r.cf.length, r.rw.length], [1, 1]);
+    var ed = G('snippetEditor'); async function typed(id, text, want) { ed.setValue(text); await until(function () { return /live$/.test($('#reportSnippetOutput').text().trim()); }, 6000); is(id, $('#reportSnippetOutput').text().replace(/\s+/g, ' ').trim(), want); $('#reportSnippetOutput').empty(); }
+    await typed('LO-typed: typed into the editor, it is drawn at once', '1) second count() live', '1) second 36 live');
+    await typed('LO-typed-comment: ...with a ( in a comment behind an odd quote mark', "Don't\n// it's (a note\ncount() live", "Don't 36 live");
+  };
+  // ---- a prompt answered O'Brien: the call's words had it as code has it, the 'O\'Brien' list
+  S.textanswer = async function () {
+    var T = function (id) { var e = document.getElementById(id); return e ? e.textContent.replace(/\s+/g, ' ').trim() : 'none'; }, is = function (id, got, want) { rec(id, J1(got) === J1(want), J1(got) + (J1(got) === J1(want) ? '' : ' wanted ' + J1(want))); };
+    var td = function (i, name) { var h = document.querySelector('#tableHeader th[data-colname="' + name + '"]'), k = h ? Array.prototype.indexOf.call(h.parentNode.children, h) : -1; return (document.querySelectorAll('#resultsTable tbody tr')[i] || { cells: [] }).cells[k]; };
+    await until(function () { return document.getElementById('pz'); }, 6000); await sleep(300);
+    is("AN-words: in a call's words", [T('pa'), T('pb')], ["the O'Brien list one", '(THE 5" PIPE LIST) two']);
+    var i = document.querySelector('#pc i'); is('AN-web: in web(), and as an attribute', [T('pc'), i && i.title], ["Dear O'Brien, x O'Brien three", '5" pipe']);
+    is("AN-link: a link's label", T('pd'), "Awards of O'Brien four");
+    is('AN-call: where the call reads it, as before', T('pe'), "O'Brien the 5\" pipe yes five");
+    is("AN-panel: a panel's label, and its words", [Array.prototype.map.call(document.querySelectorAll('#pg .pnb-ps-opt'), function (b) { return b.textContent.trim(); }), /the O'Brien list/.test(T('pg'))], [["O'Brien", 'Two'], true]);
+    var l = document.querySelector('#ps [data-action-name=search]'); is('AN-search: the label of a search link, and its text', [T('ps'), l && l.getAttribute('data-action-value')], ["Find O'Brien seven", 'N > 0 and "O\'Brien"']);
+    // (2026-12-28, faultfix4) a step's text too: action(search, ...) mends its own since condquote, a chain's step does not (qf-ans-search)
+    l = document.querySelector('#pt .snippet-action'); is('AN-search-step: ...and the text of a search as a step', [T('pt'), l && G('_chainRegistry')[l.getAttribute('data-action-value')]], ['Step eight', ['search|N > 0 and "O\'Brien"']]);
+    is('AN-many: more than one picked', T('ph'), "for O'Brien, 5\" pipe six");
+    var a = td(0, 'TITLE'), s = td(0, 'STATUS'); is('AN-rules: format() and rewrite()', [T('pz'), a && getComputedStyle(a).color, getComputedStyle(td(1, 'TITLE')).color === 'rgb(1, 2, 3)', s && s.textContent.trim().slice(0, 13), /^for/.test(td(1, 'STATUS').textContent.trim())], ['36 end', 'rgb(1, 2, 3)', false, "for O'Brien: ", false]);
+    // (this page has no chart library: the list of its charts is what is looked at)
+    G("loadScript = penumbraLoadChartModule = function () { return Promise.resolve(); }"); G("_pnbChartMinOrdinals = function (t) { window.__TASKS = t.map(function (x) { return [x.config.title, x.config.titleRaw]; }); return new Map(); }");
+    await G('renderReportSnippet')(); await until(function () { return window.__TASKS; }, 6000);
+    is('AN-chart: its title, and the name its minimized state is kept by, which stays', window.__TASKS || 'none', [["Awards of O'Brien", "Awards of 'O\\'Brien'"]]);
+  };
+  // ---- texts one by one, as Custom Code (a) and as a subtitle (b) print them: what an outside review and random texts found on 2026-12-26 (quotefix). %n: the
+  // number of rows; {..} only the web shows, [..] only an export; one alone names those behind it. The mail (c) is held to the same list: t_mailsum.php
+  var QTL = [
+    ["a quoted text in a quoted text"],
+    ["case(1 = 1, 'x', 'web(<b style=\\'color:red\\'>x</b>) y') end", "x end"],
+    ["case(1 = 2, 'x', 'noweb(<b style=\\'color:red\\'>y</b>) z') end", {"ab": "[y] z end", "c": "y z end"}],
+    ["case(count() > 2, 'count(X = \\'Smith\\') of count()', 'few') end", "0 of %n end"],
+    ["case(1 = 1, 'Awards (FY '24)', no) end", "Awards (FY '24) end"],
+    ["string(uppercase, 'awards (fy '24)') end", "AWARDS (FY '24) end"],
+    ["case(1 = 1, \"Pipes (6\" wide)\", no) end", "Pipes (6\" wide) end"],
+    ["case(1 = 1, 'a (b' c) d', no) end", "a (b' c) d end"],
+    ["a quoted text in a quoted text in a call: one backslash more for each"],
+    ["case(1 = 1, 'case(1 = 1, \\'it\\\\'s\\', no)', no) end", "it's end"],
+    ["case(1 = 2, 'few', 'string(uppercase, \\'O\\\\'Brien\\')') and case(1 = 1, 'x', no) end", "O'BRIEN and x end"],
+    ["case(1 = 1, 'see case(1 = 1, \\'the dogs\\\\' bowl (a), b\\', no) (all)', no) end", "see the dogs' bowl (a), b (all) end"],
+    ["case(1 = 1, 'case(1 = 1, \\'case(1 = 1, \\\\'a, b\\\\', no)\\', no)', no) end", "a, b end"],
+    ["noweb(<b>case(1 = 1, 'case(1 = 1, \\'(a) it\\\\'s\\', no)', no)</b>) end", {"ab": "[(a) it's] end", "c": "(a) it's end"}],
+    ["web(case('it\\'s' = 'x', no, 'it\\'s case(1 = 1, case(1 = 1, \\'1) a\\', no), no)')) end", {"ab": "{it's 1) a} end", "c": "end"}],
+    ["case(1 = 1, 'case(\\'it\\\\'s\\' = \\'x\\', no, case(1 = 1, \\'it\\\\'s\\', no))', no) end", "it's end"],
+    ["case(1 = 1, 'case(1 = 2, \\'it\\\\'s\\', case(1 = 1, \"(FY \\'24)\", no))', no) end", "(FY '24) end"],
+    ["web(case('it\\'s' = 'x', no, 'case(1 = 1, \\'(FY \\\\'24)\\', no)')) end", {"ab": "{(FY '24)} end", "c": "end"}],
+    ["a mark two quoted texts deep, in a text in the other quote marks and beside other texts"],
+    ["case(1 = 1, 'it\\'s case(1 = 1, \\'(FY \\\\'24)\\', no)', no) end", "it's (FY '24) end"],
+    ["case(1 = 1, 'case(1 = 1, \\'case(1 = 1, \"the dogs\\\\' bowl\", no)\\', no)', no) end", "the dogs' bowl end"],
+    ["case(1 = 1, 'case(1 = 1, \\'case(1 = 1, \"it\\\\'s count()\", no) and more\\', no) and more', no) end", "it's %n and more and more end"],
+    ["string(uppercase, 'case(1 = 1, \\'case(1 = 1, \"the dogs\\\\' bowl\", no) (all)\\', no) (all)') end", {"bc": "THE DOGS' BOWL (ALL) (ALL) end"}],
+    ["case(1 = 2, 'x', 'case(1 = 2, no, \\'case(1 = 1, \\\\'see count()\\\\', no)\\')') end", "see %n end"],
+    ["case(1 = 1, case(1 = 1, 'string(uppercase, \\'(FY \\\\'24)\\') and more', no) and case(1 = 1, '<i>case(\\'it\\\\'s\\' = \\'x\\', no, \\':) x\\')</i>', no), no) end", "(FY '24) and more and :) x end"],
+    ["case(1 = 1, string(uppercase, 'the dogs\\' bowl'), no) and case(1 = 1, 'see string(uppercase, \\'it\\\\'s\\')', no) end", "THE DOGS' BOWL and see IT'S end"],
+    ["case(1 = 1, 'say \\'C:\\\\', no) and case(1 = 1, 'x', no) end", {"bc": "say \\'C:\\\\ and x end"}],
+    ["case(1 = 1, case(1 = 1, case(1 = 1, 'case(1 = 2, \\'no (x\\', case(1 = 1, \\'the dogs\\\\' bowl\\', no)) and more', no) and case(1 = 1, case('it\\'s' = 'x', no, 'the PIs\\' list (all)'), no), no), no) end", "the dogs' bowl and more and the PIs' list (all) end"],
+    ["a call in a quoted text beside another call: it waits for the call round that text, and its quote marks are none of the text's"],
+    ["case(1 = 1, 'see string(uppercase, \\'x y\\')', count()) end", "see X Y end"],
+    ["case(1 = 1, 'see string(uppercase, \\'fixed(5, 2) and more\\')', string(uppercase, 'x')) end", {"ac": "see 5.00 AND MORE end", "b": "see 5 AND MORE end"}],
+    ["case(1 = 1, 'see case(1 = 1, \\'a, b\\', no)', string(uppercase, 'x')) end", "see a, b end"],
+    ["case(count() > 2, 'x string(uppercase, \\'many\\')', 'few') and case(count() > 200, no, 'x string(uppercase, \\'few\\')') end", "x MANY and x FEW end"],
+    ["case(count(ITEM = 'x') > 200, no, 'of case(count(ITEM = \\'x\\') > 200, \\'a, b\\', \\'c, d\\')') end", "of c, d end"],
+    ["case(1 = 1, 'see (string(uppercase, \\'x (y\\'))', count()) end", "see (X (Y) end"],
+    ["case(1 = 1, 'see string(uppercase, \\'x y\\')', count((a (b)))) end", {"ab": "case(1 = 1, 'see \\'X Y\\'', count((a (b)))) end", "c": "case(1 = 1, 'see string(uppercase, \\'x y\\')', count((a (b)))) end"}],
+    ["case(1 = 2, 'few', case(1 = 2, 'few', 'see case(1 = 2, \\'x\\', the PIs\\' list)')) end", "see the PIs' list end"],
+    ["me(count() 'x string(uppercase, \\'y\\')') end", {"ab": "%n 'x \\'Y\\'' end", "c": "%n 'x \\'Y\\' end"}],
+    ["a number in an answer that goes on into another call"],
+    ["case(1 = 1, case(1 = 1, 'see string(uppercase, fixed(5, 2))', no), no) end", "see 5.00 end"],
+    ["case(1 = 1, case(1 = 1, 'it\\'s fixed(5, 2)', no), string(uppercase, string(uppercase, 'x'))) end", "it's 5.00 end"],
+    ["case(1 = 1, case(1 = 1, 'string(uppercase, round(1234.5, 0))', no), no) end", "1,235 end"],
+    ["case(1 = 1, case(1 = 1, 'see case(1 = 1, string(uppercase, \\'round(1234.5, 0)\\'), no)', no), no) end", {"c": "see 1,235 end"}],
+    ["case(1 = 1, case(1 = 1, 'it is fixed(5, 2)', no), no) end", "it is 5.00 end"],
+    ["case(1 = 1, case(1 = 1, 'it\\'s calc(1000 + 234)', no), no) end", {"a": "it's 1,234 end", "bc": "it's 1234 end"}],
+    ["case(1 = 1, case(1 = 1, 'in date_format(\\'2026-05-04\\', \\'YYYY\\'), all', no), no) end", {"bc": "in 2026, all end"}],
+    ["case(1 = 1, case(1 = 1, 'case(1 = 1, \\'it\\\\'s fixed(5, 2)\\', no)', no), no) end", "it's 5.00 end"],
+    ["parentheses parted between an answer and the text"],
+    ["case(1 = 2, no, '(many') rows) and (the dogs') bowl end", "(many rows) and (the dogs') bowl end"],
+    ["the case(1 = 1, '(many', no) rows) and case(1 = 1, The dogs' bowl, no) end", "the (many rows) and The dogs' bowl end"],
+    ["case(1 = 1, '(many', no) rows) (of case(1 = 1, 'five)', no) end", {"bc": "(many rows) (of five) end"}],
+    ["noweb(Fall '24 case(1 = 1, '(many', no) and case(1 = 1, 'all of 5)', no)) end", {"ab": "[Fall '24 (many and all of 5)] end", "c": "Fall '24 (many and all of 5) end"}],
+    ["such parentheses in web(): the subtitle reads the answers first"],
+    ["web(case(count() > 2, ':(', 'few')) b) next case(1 = 1, web(O'Brien case(1 = 1, \"(many\", no) 1,250) string(lowercase, ':(')), no) end", {"b": "{:(} b) next {O'Brien (many 1,250) :(} end"}],
+    ["web(noweb((1,250 case(1 = 1, 'a, b)', no))) case(1 = 1, web(case(count() > 2, 'b) next', 'few')), no) end", {"b": "{[(1,250 a, b)]} {b) next} end"}],
+    ["web(case(1 = 2, no, '(the dogs\\' bowl') 1,250) case(1 = 1, \"(Fall '24\", no)) end", {"b": "{(the dogs' bowl 1,250) (Fall '24} end"}],
+    ["web((O'Brien case(1 = 1, case(1 = 1, 'Fall \\'24)', no), no) case(count() > 2, \"(all of 5\", 'few') (Fall '24 case(1 = 1, case(1 = 1, 'the rows)', no), no)) end", {"b": "{(O'Brien Fall '24) (all of 5 (Fall '24 the rows)} end"}],
+    ["web(noweb(case(count() > 2, '(all of 5', 'few'))) web(<b>case(1 = 1, \"(O'Brien\", no) it's)</b>) end", {"b": "{[(all of 5]} {(O'Brien it's)} end"}],
+    ["web(case('it\\'s' = 'x', no, 'see case(1 = 1, The dogs\\' bowl, \\'a (b) c\\')')) case(1 = 1, 'x', no) end", {"ab": "{see The dogs' bowl} x end", "c": "x end"}],
+    ["web(string(uppercase, '\\'90s') case(count() = 0, none, x)) Fall '24 a smile :) end", {"ab": "{'90S x} Fall '24 a smile :) end", "c": "Fall '24 a smile :) end"}],
+    ["web(<b>(1,250 case(1 = 1, 'FY 24)', no) string(lowercase, '(1,250') (50% case(1 = 1, case(1 = 1, 'the dogs\\' bowl)', no), no)</b>) end", {"b": "{(1,250 FY 24) (1,250 (50% the dogs' bowl)} end"}],
+    ["case(1 = 1, web(case(1 = 1, '(it\\'s', no) case(1 = 1, 'the dogs\\' bowl', no) case(count() > 2, '(Fall \\'24', 'few') 1,250)), no) 1) first see 2) too end", {"b": "{(it's the dogs' bowl (Fall '24 1,250)} 1) first see 2) too end"}],
+    ["noweb(case(1 = 1, 'FY 24', no) string(lowercase, '(5\" pipe') the dogs' bowl)) noweb((5\" pipe case(count() > 2, 'it\\'s)', 'few')) end", {"b": "[FY 24 (5\" pipe the dogs' bowl)] [(5\" pipe it's)] end"}],
+    ["web(noweb((all of 5 case(1 = 2, no, 'the dogs\\' bowl)') the dogs' bowl)) noweb(case(1 = 1, case(1 = 1, '(5\" pipe', no), no) FY 24) case(count() > 2, '(FY 24', 'few')) end", {"b": "{[(all of 5 the dogs' bowl) the dogs' bowl]} [(5\" pipe FY 24] (FY 24) end"}],
+    ["web(Total case(count() > 2, '(many', '(few') rows)) end", {"b": "{Total (many rows)} end"}],
+    ["web(Total (of case(count() > 2, 'many)', 'few)')) end", {"b": "{Total (of many)} end"}],
+    ["web(case(1 = 1, '(many', no) rows) (of case(1 = 1, 'five)', no)) end", {"b": "{(many rows) (of five)} end"}],
+    ["web(case(1 = 1, '1) one', no) (see case(1 = 1, 'b) two', no)) end", {"b": "{1) one (see b) two} end"}],
+    ["web(noweb(case(1 = 1, '1) first', no)) (see case(1 = 1, 'b) two', no)) end", {"b": "{[1) first] (see b) two} end"}],
+    ["web(case(1 = 1, '(x', no) case(1 = 1, case(1 = 1, 'y)', no), no)) more) end", {"b": "{(x y)} more) end"}],
+    ["case(1 = 1, web(case(1 = 1, ':(', no)), no) end", {"ab": "{:(} end", "c": "end"}],
+    ["web(case(1 = 1, case(1 = 1, '(Fall \\'24', no), no) 5\" pipe) 5\" pipe case(count() > 2, '50%', 'few')) end", {"ab": "{(Fall '24 5\" pipe) 5\" pipe 50%} end", "c": "end"}],
+    ["web(case(1 = 1, '(Fall \\'24', no)) string(lowercase, \"see 2) too\") (O'Brien case(1 = 1, case(1 = 1, 'the dogs\\' bowl)', no), no)) end", {"b": "{(Fall '24) see 2) too (O'Brien the dogs' bowl)} end"}],
+    ["web((Fall '24 case(1 = 2, no, 'O\\'Brien)') (1,250 case(1 = 1, 'FY 24', no) a, b)) web(many) end", {"ab": "{(Fall '24 O'Brien) (1,250 FY 24 a, b)} {many} end", "c": "end"}],
+    ["web(<b>case(1 = 1, case(1 = 1, \"(Fall '24\", no), no) Fall '24) case(1 = 2, no, \"(the dogs' bowl\"))</b>) it's end", {"b": "{(Fall '24 Fall '24) (the dogs' bowl)} it's end", "c": "(the dogs' bowl)) it's end"}],
+    ["case(1 = 1, web(case(1 = 1, '(1,250', no) the rows) case(1 = 1, '(O\\'Brien', no)), no) (50% 50%) end", {"b": "{(1,250 the rows) (O'Brien} (50% 50%) end"}],
+    ["web(case(1 = 1, '(all of 5', no) a, b) case(1 = 1, ':(', no) case(1 = 2, no, 'so :)')) x end", {"b": "{(all of 5 a, b) :( so :)} x end"}],
+    ["web(case(1 = 1, case(1 = 1, case(1 = 1, '(x', no), no), no)) 1) first end", {"ab": "{(x} 1) first end", "c": "1) first end"}],
+    ["web(noweb(case(1 = 1, '50%', no) case(1 = 1, case(1 = 1, '(a, b', no), no))) see 2) too end", {"ab": "{[50% (a, b]} see 2) too end", "c": "see 2) too end"}],
+    ["web(case(1 = 1, '1) a', no)) end", {"ab": "{1) a} end", "c": "end"}],
+    ["web(case(1 = 1, 'a smile :(', no)) and more) end", {"ab": "{a smile :(} and more) end", "c": "and more) end"}],
+    ["web(the dogs' bowl (5\" pipe) case(1 = 1, '(Fall \\'24', no) x)) y", {"b": "{the dogs' bowl (5\" pipe) (Fall '24 x)} y"}],
+    ["web(case(1 = 1, '(FY 24', no)) and case(1 = 1, 'a)', no)) end", {"b": "{(FY 24) and a)} end"}],
+    ["a call in a text that goes on into another call"],
+    ["case(1 = 1, case(1 = 1, 'see string(uppercase, \\'a, b\\')', no), no) end", {"bc": "see A, B end"}],
+    ["case(1 = 1, case(1 = 1, 'see case(string(uppercase, \\'a, b\\') = \\'A, B\\', yes, no)', no), no) end", "see yes end"],
+    ["case(1 = 1, case(1 = 1, '(FY \\'24)', no), no) and case(1 = 1, case(1 = 2, no, 'it\\'s string(uppercase, \\'a, b\\')'), no) end", "(FY '24) and it's A, B end"],
+    ["case(1 = 1, case(1 = 1, 'round(1234.5, 0) awards (a)', no), no) end", "1,235 awards (a) end"],
+    ["web(string(uppercase, 'the dogs\\' bowl') case(count() = 0, none, x)) a smile :) Fall '24 1) end", {"ab": "{THE DOGS' BOWL x} a smile :) Fall '24 1) end", "c": "a smile :) Fall '24 1) end"}],
+    ["an odd mark in one argument, and one with a backslash in a quoted text behind it"],
+    ["case(1 = 1, The dogs' bowl, 'it\\'s') end", "The dogs' bowl end"],
+    ["case(1 = 2, 5\" pipe, \"6\\\" pipe\") end", "6\\\" pipe end"],
+    ["case(1 = 2, Fall '24, 'it\\'s') end", "it's end"],
+    ["case(1 = 2, The dogs' bowl, 'a \\'b (c)\\'') end", "a 'b (c)' end"],
+    ["case(1 = 1, 'a b', case(1 = 1, The dogs' bowl, 'the dogs\\' bowl')) end", "a b end"],
+    ["string(uppercase, 'see case(1 = 1, The dogs\\' bowl, \\'it\\\\'s\\')') end", {"bc": "SEE THE DOGS' BOWL end"}],
+    ["case(1 = 1, Awards, string(uppercase, 'see case(1 = 1, The dogs\\' bowl, no) and case(1 = 1, \\':) x\\', no)')) end", "Awards end"],
+    ["string(uppercase, 'see case(1 = 1, Fall \\'24, no) and case(1 = 1, \\'it\\\\'s\\', no)') end", {"bc": "SEE FALL '24 AND IT'S end"}],
+    ["case(1 = 1, The dogs' bowl, '1) a') end", "The dogs' bowl end"],
+    ["web(case(1 = 1, The dogs' bowl, '1) a')) it's end", {"ab": "{The dogs' bowl} it's end", "c": "it's end"}],
+    ["string(concat, The PIs' list, ': 1) first') end", "The PIs' list: 1) first end"],
+    ["a quotation in a quoted text"],
+    ["case(1 = 1, \"see (a) the list (under \"Hidden Columns\") and (b)\", no) end", {"ac": "\"see (a) the list (under \"Hidden Columns\") and (b)\" end", "b": "see (a) the list (under \"Hidden Columns\") and (b) end"}],
+    ["case(1 = 1, \"1) see \"Search\", 2) go\", no) end", {"ac": "\"1) see \"Search\", 2) go\" end", "b": "1) see \"Search\", 2) go end"}],
+    ["case(1 = 1, 'x', no) case(count() > 2, \"<b style=\"color:red\">1) Many (x)</b>\", few) end", {"ac": "x \"1) Many (x)\" end", "b": "x 1) Many (x) end"}],
+    ["string(uppercase, 'see 'Find' (or 'Search')') end", "'SEE 'FIND' (OR 'SEARCH')' end"],
+    ["case(count() = 0, none, \"a (b) \"c\" d\") and case(1 = 1, The dogs' bowl, no) or case(1 = 1, 'x', no)", {"ac": "\"a (b) \"c\" d\" and The dogs' bowl or x", "b": "a (b) \"c\" d and The dogs' bowl or x"}],
+    ["action(infobox, 'Things to Know', raw|\"To subset (for example: by year): <li>1) Click on \"Search\" (or press \"/\" twice)</li> <li>2) Select (under \"Hidden Columns\")</li>\") end", {"ab": "Things to Know end"}],
+    ["an odd mark right in a call"],
+    ["case(1 = 1, case(1 = 1, a ('net), 0), no) and case(1 = 1, case(1 = 1, y, 0), 'x')", "a ('net) and y"],
+    ["case(1 = 1, case(1 = 1, <b>a</b> ('b), 0), no) case(1 = 1, case(1 = 1, <b>c</b> ('d), 0), no) case(1 = 1, case(1 = 1, <b>e</b> ('f), 0), no) end", "a ('b) c ('d) e ('f) end"],
+    ["case(1 = 1, see 'the list, no) and count() end", {"bc": "see 'the list and %n end"}],
+    ["case(1 = 1, \"the list (a) b, no) and count() end", {"bc": "\"the list (a) b and %n end"}],
+    ["case(1 = 1, The dogs' bowl, no) and case(1 = 1, 'x', no) end", "The dogs' bowl and x end"],
+    ["case(1 = 1, FY '24, no) and case(1 = 1, 'x', no) end", "FY '24 and x end"],
+    ["case(1 = 1, 5\" pipe, no) and case(1 = 1, \"x\", no) end", "5\" pipe and x end"],
+    ["case(1 = 1, 'The dogs' bowl', no) end", "The dogs' bowl end"],
+    ["case(1 = 1, 'C:\\', no) end", {"bc": "C:\\ end"}],
+    ["case(count() = 0, No awards, The sponsors' awards, by year) end", "The sponsors' awards, by year end"],
+    ["string(uppercase, the dogs' bowl, big and small) end", "THE DOGS' BOWL, BIG AND SMALL end"],
+    ["case(1 = 2, no 'x', string(uppercase, The sponsors' awards, by year)) end", "THE SPONSORS' AWARDS, BY YEAR end"],
+    ["case(count() = 0, none, The sponsors' awards, by year) 1) first web(case(1 = 1, '(x', no)) end", {"ab": "The sponsors' awards, by year 1) first {(x} end", "c": "The sponsors' awards, by year 1) first end"}],
+    ["case(1 = 1, The PIs' list, 'no') end", "The PIs' list end"],
+    ["string(concat, The PIs' list, ': ', count()) end", "The PIs' list: %n end"],
+    ["case(1 = 1, The dogs' bowl, no)\ncase(1 = 1, The cats' dish, no)\nend", "The dogs' bowl The cats' dish end"],
+    ["case(1 = 1, The dogs' bowl, no) Awards (FY '24) end", "The dogs' bowl Awards (FY '24) end"],
+    ["case(1 = 1, The dogs' and cats' bowls, no) end", "The dogs' and cats' bowls end"],
+    ["string(uppercase, the PIs' (and sponsors') list) end", "THE PIS' (AND SPONSORS') LIST end"],
+    ["case(1 = 1, The dogs' and cats' and 'x, no) end", "The dogs' and cats' and 'x end"],
+    ["case(1 = 1, The PIs' (the \"best), no) end", "The PIs' (the \"best) end"],
+    ["case(1 = 1, The PIs' '24 awards': new, no) end", "The PIs' '24 awards': new end"],
+    ["string(concat, count(), ' ', The PIs' list) end", "%n The PIs' list end"],
+    ["case(1 = 1, The dogs', 'it\\'s x', no) end", "The dogs', 'it\\'s x' end"],
+    ["case(1 = 1, '24 a) (gross', no) end", "24 a) (gross end"],
+    ["case(1 = 2, 'Yes', 1 = 1, case(1 = 1, Yes, FY '24), the PIs' list) end", "Yes end"],
+    ["case(1 = 1, The PIs' list from '24, 'til now) end", "The PIs' list from '24 end"],
+    ["case(1 = 1, work 'til 5, 'a, b') end", "work 'til 5 end"],
+    ["case(1 = 1, see 'the list, no) end", {"bc": "see 'the list end"}],
+    ["case(1 = 1, FY '24 and '25, 'round the clock) end", "FY '24 and '25 end"],
+    ["case(1 = 2, the dogs' list, 1 = 1, The PIs' bowl for FY '23, Totals (FY '24) too) end", "The PIs' bowl for FY '23 end"],
+    ["case(1 = 1, The PIs' list, all ', no) end", "The PIs' list, all ' end"],
+    ["string(concat, 'award', 's', in FY '24) end", "awardsin FY '24 end"],
+    ["case(1 = 1, FY '24, no) and case(1 = 1, The PIs' list, no) end", "FY '24 and The PIs' list end"],
+    ["case(1 = 1, FY '24, no) the PIs' list end", "FY '24 the PIs' list end"],
+    ["case(1 = 1, see '24 awards) net' x, no) case(1 = 1, '24: a) net, b) (gross', no) end", "see '24 awards) net' x 24: a) net, b) (gross end"],
+    ["case(count() = 0, No data, FY '24 awards: action(search, 'Open', 'STATUS = Open', count() > 1)) end", {"ab": "FY '24 awards: Open end", "c": "FY '24 awards: end"}],
+    ["action(search, The PIs' list, 'STATUS = Open') end", {"ab": "The PIs' list end", "c": "end"}],
+    ["a // and a lone ) in a quoted text in noweb() and slide()"],
+    ["noweb('1) Fall // Spring') count()", {"a": "['1) Fall // Spring'] %n", "b": "[1) Fall // Spring] %n", "c": "'1) Fall // Spring' %n"}],
+    ["noweb('1) Fall // Spring' and more) count()", {"ab": "['1) Fall // Spring' and more] %n", "c": "'1) Fall // Spring' and more %n"}],
+    ["noweb('1) one\n// two') count()", {"a": "['1) one // two'] %n", "b": "[1) one // two] %n", "c": "'1) one // two' %n"}],
+    ["noweb('24 awards // a note\nfor the PIs' list) end", {"a": "['24 awards for the PIs' list] end", "c": "'24 awards for the PIs' list end"}],
+    ["slide('<p>1) one // two</p>', true) count()", {"a": "{'1) one // two'} %n", "b": "slide('1) one // two', true) %n", "c": "%n"}],
+    ["Don't paste an http(s):// address (FY '24)", "Don't paste an http(s):// address (FY '24)"],
+    ["web and noweb"],
+    ["web(the PIs' list) Awards (FY '24) end", {"ab": "{the PIs' list} Awards (FY '24) end", "c": "Awards (FY '24) end"}],
+    ["action(trigger, fullscreen, web(View Dashboard), 'Annual Report') end", {"a": "{View Dashboard} end", "c": "end"}],
+    ["action(infobox, Box, raw|web(Awards (FY 24))) end", {"ab": "Box end", "c": "end"}],
+    ["chain(Go, search|web(a (b))) end", {"ab": "Go end", "c": "end"}],
+    ["web(<b>case(1 = 1, Awards (FY '24), no)</b>) end", {"ab": "{Awards (FY '24)} end", "c": "end"}],
+    ["noweb(<b>case(1 = 1, 'it\\'s (many', no)</b>) end", {"ab": "[it's (many] end", "c": "it's (many end"}],
+    ["web(<b>case(1 = 1, '(x', no)</b>) end", {"ab": "{(x} end", "c": "end"}],
+    ["web(<a title='C:\\temp\\'>x</a>) and web(<a title='C:\\temp\\'>y</a>) count()", {"c": "and %n"}],
+    ["web(<p>The dogs' 1,250 bowls</p>) end", {"ab": "{The dogs' 1,250 bowls} end", "c": "end"}],
+    ["noweb(5\" pipes, 1,250 in all) end", {"ab": "[5\" pipes, 1,250 in all] end", "c": "5\" pipes, 1,250 in all end"}],
+    ["noweb(Totals (FY '24): 1,250 of 3,000) end", {"ab": "[Totals (FY '24): 1,250 of 3,000] end", "c": "Totals (FY '24): 1,250 of 3,000 end"}],
+    ["a mark written \\\""],
+    ["string(uppercase, \"5\\\" pipes\") and string(uppercase, \"5\\\" pipes\") end", {"ab": "5\\\" PIPES and 5\\\" PIPES end"}],
+    ["web(case(1 = 1, \"5\\\" pipes\", \"few\")) and web(case(1 = 1, \"5\\\" pipes\", \"few\")) end", {"ab": "{5\\\" pipes} and {5\\\" pipes} end"}],
+    ["case(1 = 2, no 'x', case(1 = 2, no 'x', case(1 = 2, no, \"noweb(<b class=\\\"c\\\">x</b>) y\"))) end", {"ab": "[x] y end"}],
+    ["three odd marks and more in one call"],
+    ["case(count() > 2, FY '23 and FY '24, the sponsors' list) end", "FY '23 and FY '24 end"],
+    ["case(count() = 0, No awards for the PIs' list in FY '24, The PIs' awards) (count())", "The PIs' awards (%n)"],
+    ["string(concat, The PIs' awards of FY '24, for the sponsors' list) end", "The PIs' awards of FY '24for the sponsors' list end"],
+    ["web(FY '24 and '25 (the PIs' list) here) count()", {"ab": "{FY '24 and '25 (the PIs' list) here} %n", "c": "%n"}],
+    ["case(count() > 2, The PIs' list FY '23-'24, none) end", "The PIs' list FY '23-'24 end"],
+    ["case(count() > 2, the colleges' awards, // see (this\n'a, b') (count())", {"ac": "the colleges' awards (%n)"}],
+    ["the 's behind another character than a letter"],
+    ["case(count() > 2, Acme Inc.'s awards, 'none') end", "Acme Inc.'s awards end"],
+    ["case(count() > 2, NC State (NCSU)'s awards, 'none') end", "NC State (NCSU)'s awards end"],
+    ["case(count() > 2, <b>Smith</b>'s awards, 'none') end", "Smith's awards end"],
+    ["case(1 = 1, {PI}'s awards, 'none') end", "{PI}'s awards end"],
+    ["case(1 = 1, <b>'s'</b>, 'no') end", "'s' end"],
+    ["an odd mark as it is typed in a quoted text"],
+    ["case(count() > 2, 'Awards FY '24', 'No awards') end", "Awards FY '24 end"],
+    ["case(count() = 0, 'No awards', 'The PIs' list (all)') end", "The PIs' list (all) end"],
+    ["case(count() > 2, 'the dogs' and cats' dish', 'The PIs' list (all)') end", "the dogs' and cats' dish end"],
+    ["case(count() > 100, 'Many', count() > 2, case(count() > 2, 'Awards', 'Awards FY '24'), 'None') end", "Awards end"],
+    ["case(count() > 2, 'Many', case(count() > 1, 'The PIs' list isn\\'t long', 'none')) end", "Many end"],
+    ["case(1 = 1, the list isn\\'t long, no) end", "the list isn\\'t long end"],
+    ["a call's name in a quoted text"],
+    ["case(1 = 1, 'Type web( and close it', 'no') end", "Type web( and close it end"],
+    ["case(1 = 1, 'see format(', 'no') count() rows (all)", "see format( %n rows (all)"],
+    ["an odd mark beside parentheses two deep: as typed"],
+    ["case(1 = 2, case(1 = 1, NC State (NCSU)'s totals (NC State (NCSU)'s totals of FY '23) too, 'The PIs' list'), 'the dogs' and cats' dish') end", {"ab": "the dogs' and cats' dish end"}],
+    ["FY '24 case(1 = 2, '(many', NC State (NCSU)'s rows (NC State (NCSU)'s rows)) end", "FY '24 NC State (NCSU)'s rows (NC State (NCSU)'s rows) end"],
+    ["a quoted text that is only a parenthesis, beside an odd mark"],
+    ["string(concat, the PIs' list, ' (', count(), ')') end", "the PIs' list (%n) end"],
+    ["(FY '24) string(concat, 'list', ' (', count(), ')') end", "(FY '24) list (%n) end"],
+    ["string(concat, FY '24, ' - ', the dogs' bowl, ' (', count(), ' rows)') end", "FY '24 - the dogs' bowl (%n rows) end"],
+    ["string(concat, 5\" pipe, \" (\", count(), \") and more\") end", "5\" pipe (%n) and more end"],
+    ["case(1 = 2, 'x (', 1 = 1, FY '24 (all), 'y)') end", "FY '24 (all) end"],
+    ["a call that is never read (parentheses two deep) keeps its words as they are typed"],
+    ["case(1 = 1, (see (x)), 'Awards (FY '24)') end", "case(1 = 1, (see (x)), 'Awards (FY '24)') end"],
+    ["calc((1 + (2)), 'Awards (FY '24)') end", "calc((1 + (2)), 'Awards (FY '24)') end"],
+    ["case(1 = 1, (see (x)), FY '24, 'Awards (FY '24)') end", "case(1 = 1, (see (x)), FY '24, 'Awards (FY '24)') end"],
+    ["an answer that goes on into another call, between two odd marks in plain parentheses"],
+    ["(FY '24) string(uppercase, case(1 = 1, 'a, b', no)) (FY '24) end", "(FY '24) A, B (FY '24) end"],
+    ["(5\" pipe) case(1 = 2, x, string(concat, \"a, b\", ' c')) (6\" pipe) end", "(5\" pipe) a, b c (6\" pipe) end"],
+    ["(FY '24) case(1 = 1, x, string(concat, FY '23 and FY '24, '24')) (FY '24) end", "(FY '24) x (FY '24) end"],
+    ["case(1 = 1, string(concat, '(FY \\'24) string(uppercase, string(lowercase, \"a, b\"))', ' x'), no) end", {"bc": "(FY '24) A, B x end"}],
+    ["// is no comment"],
+    ["It's here: sftp://files.ncsu.edu/a count()", "It's here: sftp://files.ncsu.edu/a %n"],
+    ["Fall '24 // Spring '25 count() awards", "Fall '24 // Spring '25 %n awards"],
+    ["('24 // '25) count()", "('24 // '25) %n"],
+    ["FY '24: case(count() > 2, open // closed, none) and FY '25: count()", "FY '24: open // closed and FY '25: %n"],
+    ["Pipes: 5\" // 6\" count()", "Pipes: 5\" // 6\" %n"],
+    ["FY'24 // FY'25 count()", "FY'24 // FY'25 %n"],
+    ["https://x.y/z ('24 // '25) count()", "https://x.y/z ('24 // '25) %n"],
+    ["It says \"x\n// a note\ny\" of count()", "It says \"x // a note y\" of %n"],
+    ["<!-- it's // open --> count()", {"a": "%n", "b": "%n", "c": "%n"}],
+    ["'a\n// b\nc' count() end", {"ac": "'a // b c' %n end"}],
+    ["1) case(1 = 1, (a ' b), no) (c // d' e), x) end", "1) (a ' b), no) (c // d' e) end"],
+    ["case(1 = 1, (a ' b\\'s\nx // c'\n d' e), no) (FY '24) end", "(a ' b\\'s x // c' d' e) (FY '24) end"],
+    ["case(1 = 1, 'see 'Find'\n// (or dogs' x, no) end", "'see 'Find' // (or dogs' x end"],
+    ["// is a comment"],
+    ["'24\n// '25\ncount() end", "'24 %n end"],
+    ["FY '24 awards\n// see the dogs' count()\nend", "FY '24 awards end"],
+    ["case(1 = 1, see (the \"best), no)\n// a \"note) x) (FY '24)\nend", "see (the \"best) end"],
+    ["case(1 = 1, see (the \"best), no)\n// a \"note) x) (b\nend", "see (the \"best) end"],
+    ["1) case(1 = 1, see (the \"best), no)\n// a \"note) x)\nend", "1) see (the \"best) end"],
+    ["note://hidden count()", {"ac": "note:"}],
+    ["total://all rows count()", {"ac": "total:"}],
+    ["case(1 = 1, The dogs' bowl, no)\n//format(row, PI = 'Smith', 'color:red')\ncount() end", "The dogs' bowl %n end"],
+    ["case(1 = 1, Awards (FY '24), no)\n// 1) note\ncase(1 = 1, Awards (FY '24), no)\n// 1) note\nend", "Awards (FY '24) Awards (FY '24) end"],
+    ["Don't worry\n// it's a note\ncount()", "Don't worry %n"],
+    ["Fall '24 // Spring '25 // Don't\ncount()", {"ac": "Fall '24 // Spring '25 %n"}],
+    ["the '90s it's fine // the dogs' bowl\ncount()", {"ac": "the '90s it's fine %n"}],
+    ["the dogs' bowl\n// FY '24)\ncount()", "the dogs' bowl %n"],
+    ["string(uppercase, the dogs' bowl, big and small) end\n// FY '24\ncount()", "THE DOGS' BOWL, BIG AND SMALL end %n"],
+    ["an odd mark in a call where the text itself stays unfinished: a ( in the prose, or one that an answer closes"],
+    ["web((the dogs' bowl case(1 = 1, 'FY 24)', no)) end", {"b": "{(the dogs' bowl FY 24)} end", "c": "end"}],
+    ["web((Fall '24 case(1 = 1, 'the rows)', no)) end", {"b": "{(Fall '24 the rows)} end", "c": "end"}],
+    ["('24 case(1 = 1, the dogs' bowl and noweb(work 'til 5), no) end", {"b": "('24 the dogs' bowl and [work 'til 5] end", "c": "('24 the dogs' bowl and work 'til 5 end"}],
+    [":( string(uppercase, Spring '25 and FY '24 work 'til 5) (FY '24) end", {"b": ":( SPRING '25 AND FY '24 WORK 'TIL 5 (FY '24) end"}],
+    [":( string(uppercase, 'til now) (FY '24) end", {"b": ":( 'TIL NOW (FY '24) end"}],
+    ["web((')') or string(uppercase, 'round) end", {"b": "{(')'} or 'ROUND end", "c": "or 'ROUND end"}],
+    ["web((see case(1 = 1, FY '24 (all), no)) c) end", {"ab": "{(see FY '24 (all)) c} end", "c": "end"}],
+    ["web('x\\')' or case(1 = 1, 'x\\')', no) b) end", {"ab": "{'x\\')' or x') b} end", "c": "end"}],
+    ["(the PIs' web((a case(1 = 1, 'x)', no) for FY '24) end", {"b": "(the PIs' {(a x) for FY '24} end"}],
+    ["rewrite(PI, '<b title=\"The PIs' list\">{val}</b>') count() end", {"bc": "%n end"}],
+    ["(FY '24) string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, string(lowercase, X))))))))))))))))))))))))))))))))))))))))))))))))) end", {"ac": "(FY '24) x end"}],
+    ["a call in a quoted text that waits for the calls around it"],
+    ["case(1 = 1, 'see string(lowercase, string(uppercase, \\'X Y\\'))', count()) end", "see x y end"],
+    ["web(count(), 'string(lowercase, string(concat, \\'A, b\\', string(uppercase, x)))') end", {"b": "{%n, a, bx} end", "c": "end"}],
+    ["string(uppercase, count() 'see string(lowercase, \\'A B\\')') end", {"ab": "%n 'SEE \\'A B\\'' end"}],
+    ["noweb(('see web(the PIs\\' list)')) end", {"ab": "[('see {the PIs\\' list}')] end", "c": "('see ') end"}],
+    ["a subtitle"],
+    ["case(1 = 2, ('best' ones), Awards (see (FY '24))) end", {"ab": "Awards (see (FY '24)) end"}],
+    ["case(1 = 2, \"a 'b\", Awards (NC State (NCSU)'s bowl)) end", {"ab": "Awards (NC State (NCSU)'s bowl) end"}],
+    ["string(concat, \"FY '24, \", Awards (NC State (NCSU)'s bowl)) end", {"ab": "FY '24, Awards (NC State (NCSU)'s bowl) end"}],
+    ["web(count() of 1,250) end", {"ab": "{%n of 1,250} end"}],
+    ["format(cell, PI, PI = Dogs', color:red) 12", "12"],
+    ["format(cell, PI, PI = 5\" pipe, color:red) rewrite(PI, PI = 'Smith', The PIs' {val}) 12", "12"],
+    ["<pre>a\n// b\nc</pre> end", {"b": "a // b c end"}]];
+  S.textboth = async function () {
+    var ed = G('snippetEditor'), cols = Object.keys(FX[0]), out = $('#reportSnippetOutput'), head = '', n = 0;
+    var say = function (html) {
+      var d = $('<div>').html(html); d.find('.penumbra-web-only').each(function () { $(this).prepend('{').append('}'); }); d.find('.penumbra-export-only').each(function () { $(this).prepend('[').append(']'); });
+      return d.text().replace(/\s+/g, ' ').trim();
+    };
+    var read = { a: async function (t) { ed.setValue(t); out.empty(); await G('renderReportSnippet')(null, true); return say(out.html()); }, b: async function (t) { return say(G('resolveInfoboxSnippet')(t, FX, cols).html); } };
+    await sleep(700);   // (what the page draws by itself is done)
+    for (var x of QTL) {
+      if (x.length === 1) { head = x[0]; continue; }
+      for (var e of ['a', 'b']) {
+        var k = typeof x[1] === 'string' ? '' : Object.keys(x[1]).filter(function (k) { return k.indexOf(e) !== -1; })[0]; if (k === undefined) continue;
+        var want = (k ? x[1][k] : x[1]).replace(/%n/g, '36'), got; try { got = await read[e](x[0]); } catch (err) { got = 'ERROR ' + err.message; } n++; rec('TB-' + e + ' ' + head + ': ' + x[0].replace(/\n/g, ' / '), got === want, J1(got) + (got === want ? '' : ' wanted ' + J1(want)));
+      }
+    }
+    var deep = await read.b("(FY '25) " + Array(32).join('case(1 = 1, ') + "Awards (FY '24)" + Array(32).join(', no)')); rec('TB-b deep: 31 calls in one another, a subtitle works out 30 of them', /^\(FY '25\) .*Awards \(FY '24\)/.test(deep) && !/[\x02-\x04]/.test(deep), J1(deep));
+    var link = "action(search, count() rows, 'ITEM = case(1 = 1, \\'a, b\\', no)')", kept = function (h) { return $('<div>').html(h).find('.snippet-action').attr('data-action-value'); };
+    await read.a(link); var got = [kept(out.html()), kept(G('resolveInfoboxSnippet')(link, FX, cols).html)]; rec('TB-link: the value a link keeps, with a quoted answer in it', J1(got) === J1(["ITEM = 'a, b'", "ITEM = 'a, b'"]), J1(got));
+    var does = function (t) { var r = G('resolveInfoboxSnippet')(t, FX, cols), v = kept(r.html); return v ? G('_chainRegistry')[v] || (G('_infoboxContentRegistry')[v] || {}).snippet : r.vizTasks.map(function (x) { return x.config.titleRaw || x.config.title; }); };
+    got = ["web(chain('Go', case(1 = 1, 'search|the PIs\\' list', 'x')))", "web(action(infobox, Box, case(1 = 1, 'raw|the PIs\\' list', 'x')))", "web(vis(bar, STATUS, none, none, count, 10, case(1 = 1, 'the PIs\\' list', no), true))"].map(does);
+    rec("TB-does: what a link in web() does, and a chart's title there, from another call", J1(got) === J1([["search|the PIs' list"], "the PIs' list", ["the PIs' list"]]), J1(got));
+    ed.setValue(''); rec('TB-all', n > 75, n + ' prints');
+  };
+  // ---- (2026-12-27, condquote) a condition with \' in it: count(PI = 'O\'Brien') was 0 in Custom Code (a), in a subtitle or an info box (b) and in a mail (c), which
+  // t_mailsum.php holds to this list. The seven rows are the list's own
+  var CQ = {"rows": [
+    {"WHO": "O&#039;Brien", "ITEM": "5&quot; pipe", "QTY": "1", "ST": "Open", "DEAN'S SHARE": "1", "FY": "&#039;24"},
+    {"WHO": "Smith", "ITEM": "5&quot; of O&#039;Brien", "QTY": "2", "ST": "Closed", "DEAN'S SHARE": "2", "FY": "FY &#039;24"},
+    {"WHO": "O&#039;Brien", "ITEM": "Dogs&#039; bowl", "QTY": "3", "ST": "Closed", "DEAN'S SHARE": "3", "FY": "&#039;25"},
+    {"WHO": "Lee", "ITEM": "rock &#039;n&#039; roll", "QTY": "4", "ST": "Open", "DEAN'S SHARE": "4", "FY": "&#039;24"},
+    {"WHO": "Smith", "ITEM": "Smith, Ann", "QTY": "6", "ST": "Open", "DEAN'S SHARE": "6", "FY": "Dogs&#039;"},
+    {"WHO": "O&#039;Brien", "ITEM": "&quot;Best&quot; co", "QTY": "5", "ST": "Open", "DEAN'S SHARE": "5", "FY": "&#039;25"},
+    {"WHO": "Lee", "ITEM": "PO # 7", "QTY": "7", "ST": "Closed", "DEAN'S SHARE": "7", "FY": "5&quot;"}],
+  "texts": [
+    ["a name with an apostrophe"],
+    ["count(WHO = 'O\\'Brien')", "3"],
+    ["count(WHO != 'O\\'Brien')", "4"],
+    ["count(WHO contains 'o\\'b')", "3"],
+    ["count(WHO <> 'O\\'Brien')", "4"],
+    ["count({WHO} = 'O\\'Brien' and ST = 'Open')", "2"],
+    ["count((WHO = 'O\\'Brien' or WHO = Lee) and QTY > 3)", "3"],
+    ["count('O\\'Brien' and ST = Open)", "2"],
+    ["sum(QTY, WHO = 'O\\'Brien')", "9"],
+    ["avg(QTY, WHO = 'O\\'Brien')", "3"],
+    ["min(QTY, WHO = 'O\\'Brien')", "1"],
+    ["max(QTY, WHO = 'O\\'Brien')", "5"],
+    ["distinct(ST, WHO = 'O\\'Brien')", "2"],
+    ["median(QTY, WHO = 'O\\'Brien')", "3"],
+    ["mode(ST, WHO = 'O\\'Brien')", "Open"],
+    ["stddev(QTY, WHO = 'O\\'Brien')", "2"],
+    ["rank(1, QTY, WHO = 'O\\'Brien')", "5"],
+    ["percentile(50, QTY, WHO = 'O\\'Brien')", "3"],
+    ["lookup(QTY, WHO = 'O\\'Brien')", "1"],
+    ["lookup(ST, WHO != 'O\\'Brien')", "Closed"],
+    ["right before, and still"],
+    ["count(WHO = \"O'Brien\")", "3"],
+    ["count(WHO = O'Brien)", "3"],
+    ["count('WHO = O\\'Brien')", "3"],
+    ["lookup(QTY, 'WHO = O\\'Brien')", "1"],
+    ["rank(1, QTY, 'WHO = O\\'Brien')", "5"],
+    ["count(WHO = 'Smith' and ST = \"Open\")", "1"],
+    ["count(ITEM = '5\" pipe')", "1"],
+    ["count(ITEM = \"Dogs' bowl\")", "1"],
+    ["as an answered prompt leaves it in a quoted condition"],
+    ["count(WHO = 'O'Brien')", "3"],
+    ["count(\"WHO = 'O'Brien'\")", "3"],
+    ["count(\"WHO = 'O\\'Brien'\")", "3"],
+    ["sum(QTY, \"WHO = 'O'Brien'\")", "9"],
+    ["lookup(QTY, \"WHO = 'O'Brien'\")", "1"],
+    ["other marks in a value"],
+    ["count(ITEM = 'Dogs\\' bowl')", "1"],
+    ["sum(QTY, ITEM = 'rock \\'n\\' roll')", "4"],
+    ["count(ITEM = \"5\\\" pipe\")", "1"],
+    ["count(ITEM != \"\\\"Best\\\" co\")", "6"],
+    ["both kinds in one value"],
+    ["count(ITEM = '5\" of O\\'Brien')", "1"],
+    ["count(ITEM != '5\" of O\\'Brien')", "6"],
+    ["sum(QTY, ITEM = \"5\\\" of O'Brien\")", "2"],
+    ["lookup(WHO, ITEM contains '\\\" of O\\'B' or ITEM = '5\" of O\\'Brien')", "Smith"],
+    ["rank(1, QTY, ITEM != '5\" of O\\'Brien' and WHO = 'Smith')", "6"],
+    ["a \\ that is no escape"],
+    ["count(WHO = 'Smith\\')", {"bc": "2"}],
+    ["count(WHO != 'x\\' and WHO = 'Smith')", {"bc": "2"}],
+    ["sum(QTY, WHO = 'x\\' or WHO = 'Smith')", {"bc": "8"}],
+    ["count(WHO = 'Smith'and ST = 'Open')", {"bc": "1"}],
+    ["count(WHO = 'C:\\' or WHO = 'O\\'Brien')", "3"],
+    ["count(WHO != 'C:\\' and ITEM contains Dogs')", "1"],
+    ["count(ITEM != \"Dogs\\' bowl\")", "7"],
+    ["count(ITEM contains '5\\\" pipe')", "0"],
+    ["and / or typed against a closing mark"],
+    ["count(ST='Closed'and ITEM=//Dogs' bowl//)", "1"],
+    ["count(WHO='Smith'or ITEM contains Dogs')", "3"],
+    ["sum(QTY, WHO='Smith'or ITEM=/s' b/)", "11"],
+    ["count(WHO=\"O'Brien\"or ITEM=\"Dogs' bowl\")", "3"],
+    ["count(ST = 'Open'and WHO = 'O\\'Brien')", "2"],
+    ["count(ITEM = \"5\\\" pipe\"or WHO = 'x')", "1"],
+    ["count(WHO = 'O\\'Brien'and ST = 'Open')", {"bc": "2"}],
+    ["a no-break space"],
+    ["count(WHO = 'Smith'\u00a0or ITEM contains Dogs')", {"ab": "3"}],
+    ["count(WHO\u00a0= 'O\\'Brien')", {"ab": "3"}],
+    ["a whole condition in quotes"],
+    ["sum(QTY, 'WHO = O\\'Brien')", "9"],
+    ["sum(QTY, 'WHO = Smith')", "8"],
+    ["avg(QTY, \"WHO = Smith\")", "4"],
+    ["max(QTY, 'QTY < 6 and ST = Open')", "5"],
+    ["sum(QTY, 'ITEM contains pipe')", "1"],
+    ["sum(QTY, 'WHO != \\'O\\\\'Brien\\'')", "19"],
+    ["distinct(ST, '(WHO = Lee or WHO = Smith)')", "2"],
+    ["sum(QTY, '# < 3')", {"c": "3"}],
+    ["sum(QTY, \"WHO != \\\"Smith\\\"\")", "20"],
+    ["count(\"WHO != \\\"O'Brien\\\"\")", "4"],
+    ["count(\"ITEM contains \\\"rock\\\"\")", "1"],
+    ["count('WHO = \\'O\\\\\\'Brien\\'')", "3"],
+    ["sum(QTY, 'WHO != \\'O\\\\\\'Brien\\'')", "19"],
+    ["sum(QTY, \"ITEM = '5\\\" pipe'\")", "1"],
+    ["sum(QTY, \"ITEM != '5\\\" pipe'\")", "27"],
+    ["sum(QTY, \"ITEM contains 5\\\"\")", "3"],
+    ["sum(QTY, \"ITEM contains 5\\\" and ST = 'Closed'\")", "2"],
+    ["max(QTY, \"ITEM contains 5\\\"\")", "2"],
+    ["sum(QTY, \"WHO contains Smith\\\"\")", "0"],
+    ["sum(QTY, \"ITEM contains \\\"\")", "8"],
+    ["sum(QTY, \"ITEM contains 5\\\" or WHO = \\\"Smith\\\"\")", "9"],
+    ["sum(QTY, \"ITEM = \\\"Smith, Ann\\\"\")", "6"],
+    ["sum(QTY, \"WHO = O'Brien\\\"\")", "9"],
+    ["sum(QTY, \"ITEM contains 1/5\\\"\")", "0"],
+    ["...with a \\ at the marks of both kinds"],
+    ["sum(QTY, \"WHO != \\\"O\\'Brien\\\"\")", "19"],
+    ["sum(QTY, 'FY contains \\\"FY \\'24\\\"')", "2"],
+    ["count('WHO != \\\"Smith\\\"')", "5"],
+    ["sum(QTY, 'WHO != \\\"Smith\\\"')", "20"],
+    ["sum(QTY, \"WHO != \\'Smith\\' and ITEM != \\\"Dogs' bowl\\\"\")", "17"],
+    ["sum(QTY, 'WHO != \\\"Smith\\\" and FY != \\'24')", "15"],
+    ["count(WHO = 'x\\' and ST = 'y\\' or WHO = 'O\\'Brien')", "3"],
+    ["sum(QTY, WHO = 'x\\' or ST = 'y\\' or WHO = 'O\\'Brien')", "9"],
+    ["count(WHO='Smith'ST='Open')", {"bc": "1"}],
+    ["count((FY contains \\'24) and WHO = 'O\\'Brien')", "1"],
+    ["count(FY contains \\'5\\\")", "0"],
+    ["a column with an apostrophe in its name"],
+    ["sum(DEAN'S SHARE, \"WHO = Smith and ITEM contains 5\\\"\")", "2"],
+    ["sum(DEAN'S SHARE, WHO = 'O\\'Brien')", "9"],
+    ["count(DEAN'S SHARE > 3 and WHO = 'O\\'Brien')", "1"],
+    ["sum(DEAN'S SHARE, 'WHO = Smith')", "8"],
+    ["sum(DEAN'S SHARE, \"ITEM != '5\\\" pipe'\")", "27"],
+    ["a mark with no \\ is read as ever: a mail drops one at the end of a bare value"],
+    ["count(ITEM contains 5\")", "2"],
+    ["count(ITEM contains Smith\")", {"ab": "0", "c": "1"}],
+    ["count(WHO contains Smith')", {"ab": "0", "c": "2"}],
+    ["count('WHO contains Smith\\'')", {"ab": "0", "c": "2"}],
+    ["count(WHO != Smith')", {"ab": "7", "c": "5"}],
+    ["sum(QTY, WHO contains Smith')", {"ab": "0", "c": "8"}],
+    ["lookup(QTY, WHO contains Smith')", {"ab": "N/A", "c": "2"}],
+    ["count(ITEM contains 'Dogs\\'')", "1"],
+    ["count(WHO contains 'Smith\\'')", "0"],
+    ["...and words in quotes, which are looked for as they stand"],
+    ["sum(QTY, 'Smith, Ann')", "6"],
+    ["sum(QTY, 'Smith')", "8"],
+    ["sum(QTY, 'O\\'Brien')", "11"],
+    ["sum(QTY, 'rock and roll')", {"ab": "0", "c": "4"}],
+    ["sum(QTY, 'WHO Smith')", {"ab": "0", "c": "8"}],
+    ["sum(QTY, 'a = b')", "0"],
+    ["sum(QTY, 'PO # 7')", {"ab": "7"}],
+    ["sum(QTY, \"5\\\" pipe\")", {"ab": "1"}],
+    ["sum(QTY, ITEM = 'Smith, Ann')", "6"],
+    ["a value with a mark at one end beside a text in quotes: found when the mark has its \\, else as ever"],
+    ["count(FY != '24 and ST = 'Open')", {"ab": "0", "c": "4"}],
+    ["count(FY = '24 or WHO = 'O\\'Brien')", "4"],
+    ["count(FY contains '24 and ST = 'Closed')", "0"],
+    ["count((FY contains '24) and WHO = 'O\\'Brien')", "1"],
+    ["count(\"FY = \\'24 or WHO = \\'Lee\\'\")", "3"],
+    ["count('FY = \\'24 or WHO = \\'Lee\\'')", "0"],
+    ["count(\"FY = \\'24 or WHO = 'O\\'Brien'\")", "4"],
+    ["sum(QTY, 'FY = \\'24 or WHO = \"O\\'Brien\"')", "13"],
+    ["sum(QTY, FY != \\'24 and WHO = 'O\\'Brien')", "8"],
+    ["lookup(QTY, FY contains '24 and WHO = 'Smith')", "N/A"],
+    ["count(\"FY = \\'24 or FY = Dogs\\'\")", "3"],
+    ["count('FY = \\'25 and ITEM = \"Dogs\\' bowl\"')", "0"],
+    ["count(ITEM contains Dogs\\' and WHO = 'O\\'Brien')", "1"],
+    ["count(ITEM contains 5\\\" and WHO = 'O\\'Brien')", "1"],
+    ["count(\"ITEM contains 5\\\" and ST = \\\"Open\\\"\")", "1"],
+    ["count(FY contains 'FY '24')", {"ab": "0", "c": "1"}],
+    ["count(ITEM contains 5\" or ITEM='Dogs\\' bowl')", "3"],
+    ["count(ITEM contains 5\" or ITEM=\"Smith, Ann\")", "2"],
+    ["count(ITEM contains 5'' or ITEM='Smith, Ann')", "0"],
+    ["count(\"FY = \\\"5\\\"\\\" or WHO = \\\"Lee\\\"\")", "2"],
+    ["...and with a mark that has no \\, where another one has"],
+    ["count(FY = '24 or ITEM = 5\" or ITEM = \"5\\\" pipe\")", "2"],
+    ["count(FY = '24 and WHO = 'O\\'Brien' or ST = 'Open')", "4"],
+    ["count(ITEM = \"Best and ITEM = \"5\\\" pipe\" or ST = \"Open\")", "4"],
+    ["lookup(QTY, 'ITEM = 'Nobody\\'s' or WHO = Smith')", "2"],
+    ["count(FY = '24 and WHO = 'O\\'Neil' or ITEM = \"Dogs' bowl\")", "1"],
+    ["count(ITEM = \"Best and WHO = 'O\\'Brien' or ST = \"Open\")", {"bc": "4"}],
+    ["count(FY = ''24' or WHO = 'O\\'Brien')", "4"],
+    ["count(FY contains 'FY '24' or WHO = 'O\\'Brien')", "4"],
+    ["count(FY contains '24 and WHO contains 'O\\'Brien')", "1"],
+    ["count(FY != '24 and WHO = 'O\\'Brien')", "2"],
+    ["count(WHO = 'O\\'Brien' and FY != '24)", "2"],
+    ["count(FY ne '24 and WHO eq 'O\\'Brien')", "2"],
+    ["count(FY eq '24 or WHO eq 'O\\'Brien' or QTY gt 6)", "5"],
+    ["sum(QTY, FY = '24 and WHO = 'O\\'Brien' or ST = 'Closed')", "13"],
+    ["lookup(ST, FY = '24 and WHO = 'O\\'Brien' or QTY = '7')", "Open"],
+    ["count(FY = '24 and WHO != '' and WHO = 'O\\'Brien')", "1"],
+    ["count(FY contains '24 and ITEM != '' or WHO = 'O\\'Brien')", "5"],
+    ["count(FY = '24 and ITEM = '\"Best\" co' or WHO = 'O\\'Brien')", "3"],
+    ["count(ITEM contains ',' and WHO != 'O\\'Brien')", "1"],
+    ["count(ITEM != 'rock and roll,' and WHO = 'O\\'Brien')", "3"],
+    ["count((ITEM != 'a and b = ') and WHO = 'O\\'Brien')", "3"],
+    ["count(FY = \"24 and WHO != \"\" and ITEM = \"5\\\" pipe\")", "1"],
+    ["count(ITEM != \"5\\\" pipe\" and WHO != \"\")", "6"],
+    ["an and / or with a sign behind it in a value"],
+    ["count(WHO != 'Farmers\\' Market and NE Growers')", "7"],
+    ["count(ITEM = 'Dogs\\' bowl' or ITEM = 'Girls\\' health and BMI > 30')", "1"],
+    ["sum(QTY, WHO = 'O\\'Brien' and ITEM != 'Dogs\\' and NE Cats')", "9"],
+    ["count(WHO != \"5\\\" pipe or LT care\")", "7"],
+    ["lookup(QTY, ITEM != 'Cote d\\'Or and N > 5' and WHO = 'Smith')", "2"],
+    ["count(\"WHO != 'Dogs\\' and NE Cats'\")", "7"],
+    ["sum(QTY, 'WHO != \\'R and N = 5\\'')", "28"],
+    ["sum(QTY, 'FY = \\'24 or WHO = \\'Lee\\'')", "12"],
+    ["sum(QTY, \"ITEM = '5\\\" pipe or LT care' or WHO = \\\"Lee\\\"\")", "11"],
+    ["a whole condition in quotes with others of their kind in it"],
+    ["sum(QTY, 'WHO = 'O\\'Brien'')", "9"],
+    ["count('WHO != 'N\\' Sync'')", "7"],
+    ["lookup(QTY, 'WHO = 'O\\'Brien'')", "1"],
+    ["sum(QTY, \"ITEM != \"5\\\" pipe\" or ST = 'Closed'\")", "27"],
+    ["count('WHO = 'O\\'Brien' or FY = '\\'24'')", "4"],
+    ["a name right behind a text, a text right behind a name in braces, a path in quotes"],
+    ["count(WHO=\"Smith\"ST=\"Open\")", "1"],
+    ["count({ITEM}'Smith, Ann')", "1"],
+    ["count({ITEM}'Dogs\\' bowl')", "1"],
+    ["count(WHO != 'C:\\temp\\' and WHO = 'O\\'Brien')", "3"],
+    ["count(WHO = '\\\\srv\\dogs\\' or WHO = 'O\\'Brien')", "3"],
+    ["count(WHO = \"C:\\\" or ITEM = \"5\\\" pipe\")", "1"],
+    ["a number with its unit"],
+    ["count(QTY > 5\")", {"ab": "0", "c": "2"}],
+    ["count(QTY <= 3')", {"ab": "0", "c": "3"}],
+    ["count(QTY > 5\" and ITEM != 'Dogs\\' bowl')", {"ab": "0", "c": "2"}],
+    ["count(QTY > 5\" or WHO = 'O\\'Brien')", {"ab": "3", "c": "5"}],
+    ["count(QTY <= 3' and WHO != 'C:\\')", {"ab": "0", "c": "3"}],
+    ["count(QTY gt 5\" and WHO != 'O\\'Neil')", {"ab": "0", "c": "2"}],
+    ["count(QTY < 5' and WHO != O\\'Neil)", {"ab": "0", "c": "4"}],
+    ["count(QTY >= 5\" and WHO != 'C:\\')", {"ab": "0", "c": "3"}],
+    ["a year, an inch or foot mark"],
+    ["count(FY = 'FY \\'24' and WHO = 'Smith')", "1"],
+    ["count(FY contains \\'24)", "3"],
+    ["sum(QTY, 'FY = \\'24 or FY = \\'25')", "13"],
+    ["sum(QTY, '24 and O\\'Brien)", "3"],
+    ["count(\"ITEM = \\\"\\\\\\\"Best\\\\\\\" co\\\"\")", "1"],
+    ["count(FY = '24 or WHO =  'O\\'Brien')", "4"],
+    ["count(FY = '24 or WHO =\n  'O\\'Brien')", "4"],
+    ["count(ITEM contains \"x\\\" or FY = 5\")", "1"],
+    ["count(FY !=  5\" and WHO != 'O\\'Brien')", "3"],
+    ["count(FY = '24 or ('WHO' = 'O\\'Brien'))", "4"],
+    ["count('24 and WHO = O'Brien or ITEM contains '\\x\\')", {"bc": "0"}],
+    ["count(FY contains Dogs\\')", "1"],
+    ["count(FY contains 5\\\")", "1"],
+    ["sum(QTY, \"ITEM contains \\\"5\\\"\\\"\")", "3"],
+    ["sum(QTY, \"FY = \\\"5\\\"\\\"\")", "7"],
+    ["sum(QTY, 'FY = \\\"Dogs\\'\\\"')", "6"],
+    ["count(WHO = 'O\\'Brien' or FY = '24)", "4"],
+    ["count(WHO = 'O\\'Brien' and FY contains '24)", "1"],
+    ["a bare word loses its mark in a mail, as it always has: the inner one of such a value finds it there"],
+    ["count(ITEM contains \"5\" pipe\")", {"ab": "0", "c": "1"}],
+    ["count(ITEM contains 'Dogs' bowl')", {"ab": "0", "c": "1"}],
+    ["count(Smith')", {"ab": "0", "c": "2"}],
+    ["count(5 != 5\")", {"ab": "7", "c": "0"}],
+    ["count(''Smith'')", "0"],
+    ["...and so does a stray one in front of a pattern or a column"],
+    ["count(WHO = '/smi/)", {"b": "0", "c": "2"}],
+    ["count(QTY = '{QTY})", {"c": "7"}],
+    ["count(WHO = '/smi/')", "2"],
+    ["case()"],
+    ["case(count(WHO = 'O\\'Brien') = 3, 'it\\'s three', no)", "it's three"],
+    ["case('O\\'Brien' = 'O\\'Brien' and 1 = 1, yes, no)", "yes"],
+    ["case(1 = 2 or 'x' != 'O\\'Brien', yes, no)", "yes"],
+    ["case('O\\'Brien' = 'Smith' or 1 = 2, yes, no)", "no"],
+    ["case('5\" of O\\'Brien' = '5\" of O\\'Brien' and 1 = 1, yes, no)", "yes"],
+    ["case('O'Brien' = 'O'Brien' and 1 = 1, yes, no)", "no"],
+    ["case(WHO = 'O\\'Brien' and 1 = 1, yes, no)", "no"],
+    ["case('O\\'Brien' = 'O\\'Brien', yes, no)", "yes"],
+    ["case(\"5\\\" pipe\" = '5\" pipe', yes, no)", "no"],
+    ["case(count() != \\'7\\', yes, no)", {"bc": "yes"}],
+    ["case('O\\'Brien' != 'O\\'Brien' and 1 = 1, yes, no)", "no"],
+    ["case('Smith' != 'Smith' and 'O\\'Brien' = 'O\\'Brien', yes, no)", "no"],
+    ["case('O\\'Brien' = 'O\\'Brien' or 1 = 1 and 1 = 2, yes, no)", "yes"],
+    ["case(count() = '7' and 'O\\'Brien' = 'O\\'Brien', yes, no)", "yes"],
+    ["case('07' = 7 and 'O\\'Brien' = 'O\\'Brien', yes, no)", "no"],
+    ["case('$1,250' != '1250' and 'O\\'Brien' = 'O\\'Brien', yes, no)", "no"],
+    ["case('O\\'Brien' != empty and 1 = 1, yes, no)", "yes"],
+    ["case('O\\'Brien' = /^o/ and 1 = 1, yes, no)", "yes"],
+    ["case('Smith' < empty and 'O\\'Brien' = 'O\\'Brien', yes, no)", "no"],
+    ["case(WHO != 'O\\'Brien' and 1 = 1, yes, no)", "yes"],
+    ["case(ITEM != \"5\\\"\" and ST != 'Closed', yes, no)", "yes"],
+    ["case(ST != Open' and 1 = 1, yes, no)", {"ab": "yes", "c": "no"}],
+    ["case(WHO = 'Smith' and 'a\\'b' = 'a\\'b' and 1 = 1, yes, no)", "no"],
+    ["in another call, or its words"],
+    ["case(1 = 1, \"count(WHO != 'O\\'Brien')\", no)", "4"],
+    ["case(1 = 1, 'count(WHO != \\'O\\'Brien\\')', no)", "4"],
+    ["calc(sum(QTY, WHO = 'O\\'Brien') * 2)", "18"],
+    ["string(uppercase, \"It's count(WHO = 'O\\'Brien') of \") count()", {"bc": "IT'S 3 OF 7"}],
+    ["(FY '24) count(WHO = 'O\\'Brien') and it's", "(FY '24) 3 and it's"]]};
+  S.textcond = async function () {
+    var ed = G('snippetEditor'), out = $('#reportSnippetOutput'), cols = Object.keys(CQ.rows[0]), head = '', n = 0, maps = CQ.rows.map(function (r) { var m = new Map(); cols.forEach(function (c) { m.set(c, r[c]); }); return m; });
+    var say = function (html) { return $('<div>').html(html).text().replace(/\s+/g, ' ').trim(); };
+    var read = { a: async function (t) { ed.setValue(t); out.empty(); await G('renderReportSnippet')(maps, true); return say(out.html()); }, b: async function (t) { return say(G('resolveInfoboxSnippet')(t, maps, cols).html); } };
+    await sleep(700);
+    for (var x of CQ.texts) {
+      if (x.length === 1) { head = x[0]; continue; }
+      for (var e of ['a', 'b']) {
+        var k = typeof x[1] === 'string' ? '' : Object.keys(x[1]).filter(function (k) { return k.indexOf(e) !== -1; })[0]; if (k === undefined) continue;
+        var want = k ? x[1][k] : x[1], got = await read[e](x[0]); n++; rec('CQ-' + e + ' ' + head + ': ' + x[0], got === want, J1(got) + (got === want ? '' : ' wanted ' + J1(want)));
+      }
+    }
+    ed.setValue(''); rec('CQ-all', n > 170, n + ' prints');
+  };
+  // ---- ...and a prompt answered with such a name, wherever a condition takes the answer: the counts, a rule of the table, a chart's rows, a search link and what it finds
+  S.textask = async function () {
+    var T = function (id) { var e = document.getElementById(id); return e ? e.textContent.replace(/\s+/g, ' ').trim() : 'none'; }, is = function (id, got, want) { rec(id, J1(got) === J1(want), J1(got) + (J1(got) === J1(want) ? '' : ' wanted ' + J1(want))); };
+    var td = function (i, name) { var h = document.querySelector('#tableHeader th[data-colname="' + name + '"]'), k = h ? Array.prototype.indexOf.call(h.parentNode.children, h) : -1; return (document.querySelectorAll('#resultsTable tbody tr')[i] || { cells: [] }).cells[k]; };
+    await until(function () { return document.getElementById('az'); }, 6000); await sleep(300);
+    is("AK-count: count(), bare, in ' and in \"", ['a0', 'a1', 'a2', 'a3'].map(T), ['6 6 6', '6 6 6', '6 6 6', '6 6 6']);
+    is('AK-long: an answer with an and and a sign in it', ['e0', 'e1', 'e2'].map(T), ['36 36 630', '36 36 630', '36 36 630']);
+    is('AK-not: != and contains', ['b0', 'b1', 'b2', 'b3'].map(T), ['30 12', '30 6', '30 6', '30 6']);
+    is('AK-sum: sum(), avg(), lookup(), rank(), percentile()', ['c0', 'c1', 'c2', 'c3'].map(T), ['90 15 Closed 30 15', '96 16 Open 31 16', '102 17 Closed 32 17', '108 18 Open 33 18']);
+    is('AK-quoted: in a condition that stands in quotes', ['d0', 'd1', 'd2'].map(T), ['6 90 90 6', '6 96', '6 102']);
+    is('AK-number: ...by the row number, and with its own marks escaped', T('n0'), '3 516');
+    is('AK-case: in a call within another', T('az'), 'yes 12 yes end');
+    var on = function (i) { var c = td(i, 'TITLE'); return !!c && getComputedStyle(c).color === 'rgb(1, 2, 3)'; }; is('AK-rule: format() with a value that has both kinds, and one with the first', [on(0), on(1), on(2), on(3)], [true, false, true, false]);
+    var links = [0, 1, 2, 3].map(function (i) { return (document.querySelector('#s' + i + ' [data-action-name=search]') || document.body).getAttribute('data-action-value'); });
+    is('AK-link: the text of a search link; the search box knows no \\\'', links, ['TITLE = "O\'Brien"', 'TITLE = "O\'Brien" and AMOUNT > 0', 'TITLE = "Dogs\' bowl"', "TITLE = '5\" pipe'"]);
+    is('AK-link-year: ...a year', (document.querySelector('#s5 [data-action-name=search]') || document.body).getAttribute('data-action-value'), 'TITLE = "Smith" or TITLE contains "\'24"');
+    is('AK-link-both: ...with both kinds', (document.querySelector('#s4 [data-action-name=search]') || document.body).getAttribute('data-action-value'), 'TITLE = //5" of O\'Brien//');
+    var l = document.querySelector('#s0 [data-action-name=search]'); if (l) clickEl(l); await sleep(900);
+    is('AK-link-click: ...and the rows it finds', [document.querySelectorAll('#resultsTable tbody tr:not(.search-hidden)').length, on(0)], [6, true]);
+    l = document.querySelector('#s4 [data-action-name=search]'); if (l) clickEl(l); await sleep(900); var hh = document.querySelector('#tableHeader th[data-colname="TITLE"]'), kk = Array.prototype.indexOf.call(hh.parentNode.children, hh), found = {};
+    document.querySelectorAll('#resultsTable tbody tr:not(.search-hidden)').forEach(function (r) { var t = ((r.cells[kk] || {}).textContent || '').trim(); found[t] = (found[t] || 0) + 1; }); is('AK-link-both-click: ...and the rows it finds', found, { '5" of O\'Brien': 6 });
+    $('#tableSearch').val(''); JR.runTableSearch(); await sleep(500);
+    var b = $('<div>').html(G('resolveInfoboxSnippet')("action(search, Find, TITLE = 'O\\'Brien') and action(search, Find, 'TITLE = //Smith//')", [], ['TITLE']).html).find('[data-action-name=search]').map(function () { return this.getAttribute('data-action-value'); }).get(); is('AK-link-box: a link in an info box', b, ['TITLE = "O\'Brien"', 'TITLE = //Smith//']);
+    // (this page has no chart library: what is looked at is the rows each chart is given)
+    G("loadScript = penumbraLoadChartModule = function () { return Promise.resolve(); }"); G("_pnbChartMinOrdinals = function (t) { window.__TASKS = t.map(function (x) { return x.data.length; }); return new Map(); }");
+    await G('renderReportSnippet')(); await until(function () { return window.__TASKS; }, 6000);
+    is('AK-chart: the rows a chart with a filter is drawn from', window.__TASKS || 'none', [6, 6, 6, 6, 36]);
+    is('AK-chart-box: ...in an info box', G('resolveInfoboxSnippet')(["TITLE = 'O\\'Brien'", "TITLE != '5\" of O\\'Brien'", "''", 'TITLE = "5\\" pipe"', '"TITLE != \\"Smith\\""', "'TITLE != \"Smith\" and TITLE contains 5\\\"'", "\"TITLE != '5\\\" pipe'\""].map(function (f) { return "vis(bar, STATUS, none, none, count, 5, T, true, false, 400, 200, top, end, false, false, false, top, value, desc, default, false, '', '', '', false, false, false, false, '', '', '', none, false, true, " + f + ')'; }).join(' '), G('masterRowData'), Array.from(G('masterRowData')[0].keys())).vizTasks.map(function (t) { return t.data.length; }), [6, 30, 36, 6, 30, 12, 30]);
+    is('AK-chart-table: what its "View in table" hands to the search box', ["TITLE = 'O\\'Brien'", "TITLE = 'O'Brien'", "TITLE = 'Smith'", 'TITLE = "O\'Brien"', "TITLE = '5\" of O\\'Brien'"].map(function (t) { return G('_pnbLentText')(t); }), ['TITLE = "O\'Brien"', 'TITLE = "O\'Brien"', "TITLE = 'Smith'", 'TITLE = "O\'Brien"', 'TITLE = //5" of O\'Brien//']);
+  };
+  // ---- ...and a call in the condition of a table rule, which both sides work out apart from the text's calls. t_mailsum.php holds the mail to this list, over the same rows.
+  // page: holds here and in no mail, as it did
+  var RQ = {"yes": ["count(TITLE = 'O\\'Brien') = 6", "count(TITLE = 'O'Brien') = 6", "count(\"TITLE = 'O\\'Brien'\") = 6", "count(\"TITLE = 'O'Brien'\") = 6", "count('TITLE != O\\'Brien') = 30", "count(TITLE = O'Brien) = 6", "count(TITLE = 'Smith') = 6", "count() = 36", "count(TITLE != '5\" of O\\'Brien') = 30", "count(TITLE = \"5\\\" pipe\") = 6", "count(TITLE = 'Dogs\\' bowl' and STATUS = 'Open') = 6", "sum(AMOUNT, TITLE = 'O\\'Brien') = 90", "sum(AMOUNT, 'TITLE = O\\'Brien') = 90", "sum(AMOUNT, 'TITLE = Smith') = 114", "avg(AMOUNT, \"TITLE = 'Dogs\\' bowl'\") = 18", "count('TITLE = Smith', all) = 6", "count(\"TITLE = 'O\\'Brien'\", all) = 6", "count(TOWN = 'New York') = 24", "sum(AMOUNT, TOWN != 'New York') = 198", "count(STATUS = 'Open' and TOWN = 'New York') = 12", "count('Smith' and STATUS = 'Closed') = 6", "sum('AMOUNT', TITLE = 'Smith') = 114", "sum(\"AMOUNT, TITLE = Smith\") = 114", "sum('AMOUNT') = 630", "count(\"'York New'\") = 0", "count(\"'New York'\", all) = 24", "count(\"'Smith or Rome'\") = 0", "count(\"TITLE = 'Smith' or TOWN = 'Rome'\") = 18", "count(\"TITLE = 'Smith' or TOWN = 'Rome'\", all) = 18", "count('TITLE = 'Smith'') = 6", "count('TITLE = 'Smith' and STATUS = 'Closed'') = 6", "count('TOWN = 'New York'') = 24", "count(\"TITLE = \"Smith\"\") = 6", "count('TITLE = 'Smith'', all) = 6", "sum('AMOUNT, STATUS = 'Open'') = 324", "sum(AMOUNT, 'TITLE = 'Smith'') = 114", "count('TITLE' = 'Smith') = 6", "sum(AMOUNT, 'TITLE' = 'Smith') = 114", "count('TITLE = \"Dean's Office\"') = 6", "count('TITLE = \"Dean's Office\" and STATUS = Open') = 6", "count('TITLE != \"Dean's Office\"') = 30", "sum(AMOUNT, 'TITLE = \"Dean's Office\"') = 120", "count(\"TITLE = \\\"Smith\\\" and STATUS = \\\"Closed\\\"\") = 6", "count('TITLE = \\'Smith\\' and STATUS = \\'Closed\\'') = 6", "count(\"TITLE = '5\\\" pipe'\") = 6", "count('TITLE = \"Dean's Office\"') = count(TITLE = 'O\\'Brien')", "count(\"TITLE = 'Dean\\'s Office'\") = 6", "sum(AMOUNT, \"TITLE contains 5\\\"\") = 198", "sum(AMOUNT, \"TITLE != '5\\\" pipe'\") = 534", "count('TITLE' = 'O\\'Brien') = 6", "count('Smith' or 'O\\'Brien') = 18", "count(\"TITLE contains '5\" of O'Brien' or TITLE = '5\" pipe'\") = 12", "count(\"TITLE contains 5\\\"\") = 12", "count(\"TITLE contains Smith\\\"\") = 0", "sum(AMOUNT, \"TITLE contains Smith\\\"\") = 0", "count(\"York New\", all) = 0", "count('Office Dean\\'s', all) = 0", "sum(AMOUNT, 'Office Dean\\'s') = 0", "sum(AMOUNT, \"York New\") = 0", "sum(AMOUNT, 'York New', all) = 0", "count('York New') = 24", "sum(AMOUNT, \"TITLE\" contains 5\") = 198", "count('TITLE' contains Dogs', all) = 6", "count('TITLE' contains Dogs') = 6", "sum(AMOUNT, \"'New York'\") = 432", "sum(AMOUNT, '\"New York\"') = 432", "count(\"\\\"Smith\\\"\") = 6", "count('\\'New York\\'', all) = 24", "sum(AMOUNT, \"\\\"Smith\\\"\") = 114", "count('TITLE = \\'24 or TITLE = \"O\\'Brien\"') = 6", "count(TITLE != \\'24 and STATUS = 'Open') = 18", "TITLE = '24 or TITLE = 'Dogs\\' bowl'", "count(\"TITLE = \\\"5\\\"\\\" or STATUS = \\\"Open\\\"\") = 18", "sum(AMOUNT, 'TITLE = \\'24 or TOWN = \"Rome\"') = 198", "TITLE = \\'24 or TITLE = 'Dogs\\' bowl'", "count('TITLE = \\'24 and STATUS = \"Dogs\\'\"') = 0", "count(TITLE contains 5\\\" or TITLE=\"Smith\") = 18", "count(\"TITLE contains 5\\\" or TITLE='Dogs\\' bowl'\", all) = 18", "count('TITLE != \\'R and N = 5\\'') = 36", "count('TITLE != \"R and N = 5\"') = 36", "count('TITLE != \"R and N = 5\"', all) = 36", "sum('AMOUNT, TITLE != \\'R and N = 5\\' and STATUS = Open') = 324", "count('TITLE = \\'24 or TOWN = Rome\\'') = 12", "count(\"TITLE != '5\\\" pipe or LT care' and STATUS = \\\"Open\\\"\") = 18", "count('TITLE contains 5\" or TITLE = \"Lab = A\"', all) = 12", "sum('AMOUNT, AMOUNT contains 5\"', all) = 0", "sum(\"AMOUNT, AMOUNT contains 5'\", all) = 0", "sum('SHARE \\'24') = 90", "sum('SHARE \\'24', TITLE = Smith) = 24", "sum(SHARE '24, TITLE = 'O\\'Brien' or TITLE = 'Dogs\\' bowl') = 18"], "no": ["count(TITLE != 'Smith') = 36", "count(TITLE = 'O\\'Brien') = 0", "sum(AMOUNT, 'TITLE = Smith') = 0"], "page": ["sum(AMOUNT, 'Smith and Closed') = 0", "sum(AMOUNT, 'Smith = Smith') = 0", "count('York New', all) = 0"]};
+  S.textrules = async function () {
+    var ed = G('snippetEditor'), h = document.querySelector('#tableHeader th[data-colname="TITLE"]'), k = Array.prototype.indexOf.call(h.parentNode.children, h), n = 0; await sleep(500);
+    for (var w of ['yes', 'no', 'page']) for (var c of RQ[w]) {
+      n++; ed.setValue('x format(cell, TITLE, ' + c + ', color: rgb(1, 2, ' + n + '))'); await G('renderReportSnippet')(null, false); G('applyConditionalFormatting')(true); await sleep(20);
+      var on = getComputedStyle(document.querySelectorAll('#resultsTable tbody tr')[3].cells[k]).color === 'rgb(1, 2, ' + n + ')'; rec('RQ ' + (w !== 'no' ? 'holds: ' : 'does not hold: ') + c, on === (w !== 'no'), on ? 'coloured' : 'not coloured');
+    }
+    ed.setValue('');
   };
   // ---- a call that never closes, or with an odd quote mark in it, and quoted attributes behind it: the tab hung (21 of them: 36 s, each one more doubled
   // it). A few first, so that a build with the old pattern is told after a second or two, and only then many

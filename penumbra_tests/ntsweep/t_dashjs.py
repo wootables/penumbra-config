@@ -291,7 +291,7 @@ function box(id, aria, words, on) {
     var lab = { textContent: words, hidden: false, style: {}, parentElement: null };
     return { id: id, checked: on, getAttribute: function (a) { return a === 'aria-label' ? aria : null; }, closest: function (s) { return s === 'label' ? lab : null; } };
 }
-var L60 = 'Reviewer of the budget, the scope and every subaward we send', BOXES = [box('journalToggleWhoEnable', null, ' Who and when columns', true),
+var L60 = 'Reviewer of the budget, the scope and every subaward we send', BOXES = [box('jrcWhodone-by', 'Who: a column Done by', ' Who', true),
     box('journalStrict_reviewer', 'Only values from the list: Reviewer', ' Only values from the list', true), box('journalStrict_pi', 'Only values from the list: PI', ' Only values from the list', false),
     box('journalStrict_l1', 'Only values from the list: ' + L60 + ' (1)', ' Only values from the list', false), box('journalStrict_l2', 'Only values from the list: ' + L60 + ' (2)', ' Only values from the list', false)];
 var tab = { querySelectorAll: function (s) { return s.indexOf('#journalRowConfig') === 0 ? BOXES : []; }, querySelector: function () { return null; } };
@@ -300,7 +300,7 @@ var out = voEntries(), names = out.map(function (x) { return x.label; });
 eq('D10-palTwoRows', names.slice(1, 3), ['View Options: Only values from the list: Reviewer', 'View Options: Only values from the list: PI']);
 eq('D10-palIds', out.slice(1, 3).map(function (x) { return x.id; }), ['vo:journalStrict_reviewer', 'vo:journalStrict_pi']);
 rec('D10-palLongNames', names[3] !== names[4], names[3]);
-eq('D10-palOther', names[0], 'View Options: Who and when columns');
+eq('D10-palOther', names[0], 'View Options: Who: a column Done by');
 eq('D10-palState', out[1].sub(), 'on; report journal');   // (2026-12-24, jopts) the box's name now
 """)
 import shutil; shutil.rmtree(TMP, ignore_errors=True)

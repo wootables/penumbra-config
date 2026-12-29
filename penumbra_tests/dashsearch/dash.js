@@ -343,10 +343,27 @@
     // on every tile (Chemistry grant), as both search engines read it.
     // (2026-12-23, ntsweep) A name by a period (AWARD_DATE:FY) goes out whole - a column may really be called that - and
     // is looked up, and named, without it (fragColName).
+    // (2026-12-25, setaside) Open = {STATUS} is a value and the column it is compared with, unless a tile has a column Open or
+    // the word is written like a column's name (OPEN_DATE, COLLEGE); it was a column OPEN, which no report had. Next step = waiting
+    // names NEXT STEP once a tile has it (T.searchNames).
     function fragCol(f) {
+        var u = colsUnion(), n = (f.text.charAt(0) === '(') ? '' : (T.searchNames(f.text, u)[0] || '');
+        if (f.right && !n && !T.nameLike(f.text)) { return f.right; }
         if (f.col || f.bucket) { return f.col || f.bucket; }
-        if (f.lead && colsUnion()[T.bucketBase(f.lead)]) { return f.lead; }
-        return (f.lead && colsUnion()[f.lead]) ? f.lead : '';
+        if (f.lead && u[T.bucketBase(f.lead)]) { return f.lead; }
+        return n || ((f.lead && u[f.lead]) ? f.lead : '');
+    }
+    // (2026-12-25, setaside) What goes with a piece that has no column of its own: the columns a group names that the tile's side cannot
+    // tell by itself; [] for a condition whose name no tile has shown, which that side reads as it reads a group; null = nothing to say.
+    function fragNames(f) {
+        if (f.text.charAt(0) !== '(') { return f.cond ? [] : null; }
+        var n = T.searchNames(f.text, colsUnion(), true);
+        return n.length ? n : null;
+    }
+    // Every column a piece names, as the line under the box and a second sending ask for them.
+    function fragCols(f) {
+        var c = fragCol(f);
+        return c ? [c] : (f.text.charAt(0) === '(' ? T.searchNames(f.text, colsUnion()) : []);
     }
     function fragColName(c, upper) { return (c in upper) ? c : (T.bucketBase(c) || c); }
     // A short form goes out as a global term until a tile that has its column
@@ -362,7 +379,7 @@
         if (!URL_SEARCH) { return; }
         var dash = dashSearchParts();
         if (!dash || dash.or) { return; }
-        var leads = dash.fragments.filter(function (f) { return !f.col && f.lead; });
+        var leads = dash.fragments.filter(function (f) { return f.right || (!f.col && (f.lead || f.cond || f.text.charAt(0) === '(')); });
         if (!leads.length) { return; }
         var moved = false;
         for (var i = 0; i < DASH.tiles.length; i++) {
@@ -374,8 +391,12 @@
             if (!$t.length) { continue; }
             var tc = tileBuilderCols(tl), same = !!tc;
             for (var j = 0; same && j < leads.length; j++) {
-                var c = fragColName(fragCol(leads[j]), tc.upper);
-                if (c && !(c in tc.upper)) { same = false; }
+                var cs = fragCols(leads[j]).concat(leads[j].right || []);
+                for (var ci = 0; ci < cs.length; ci++) {
+                    var c = fragColName(cs[ci], tc.upper);
+                    // (setaside) ...but for one the tile has named as missing already: it left the piece out then, as it would now
+                    if (c && !(c in tc.upper) && (_tileSearchSkipped[tl.id] || []).indexOf(c) === -1) { same = false; }
+                }
             }
             if (same) {
                 _tileSearchSent[tl.id] = key;
@@ -431,7 +452,10 @@
             }
             f.push(own.charAt(0) === '(' ? ['', own, 1] : ['', own]);   // (2026-12-23, ntsweep) 1: the tile's own, never left out
         }
-        for (var i = 0; i < dash.fragments.length; i++) { f.push([fragCol(dash.fragments[i]), dash.fragments[i].text]); }
+        for (var i = 0; i < dash.fragments.length; i++) {
+            var c = fragCol(dash.fragments[i]), nm = c ? null : fragNames(dash.fragments[i]);
+            f.push(nm ? [c, dash.fragments[i].text, 0, nm] : [c, dash.fragments[i].text]);
+        }
         return { search: '', dsearch: JSON.stringify({ p: dash.prefix || '', f: f }), note: '' };
     }
     function tileSearchKey(tile) {
@@ -1307,7 +1331,7 @@
         return true;
     }
     function drillKey(e) { return !!(e && (e.ctrlKey || e.metaKey)); }
-    var DRILL_WORD = /Mac|iPhone|iPad/.test(String(navigator.platform || '')) ? 'Cmd+click' : 'Ctrl+click';
+    var DRILL_WORD = window.PenumbraKeys ? window.PenumbraKeys.text('Ctrl+click') : 'Ctrl+click';
     // (2026-12-18, dashclick) "(blank)", "(other)" and "Other (n)" are buckets, not values to filter on.
     function xfBucketLabel(label) {
         return label == null || label === '(blank)' || label === '(other)' || /^Other \(\d+\)$/.test(String(label));
@@ -1612,6 +1636,8 @@
         if (act === 'clear') { st.sel[col] = []; st.range[col] = { min: '', max: '' }; }
         else if (act === 'clearall') { st.sel = {}; st.range = {}; }
         else { return; }
+        // (daybox2) ...and what was typed there and refused, "3/4": its pair counted as being typed in, and was not drawn again
+        $(this).closest(act === 'clear' ? '.pnb-fs-group' : '.pnb-fstrip').find('.pnb-fs-bound').each(function () { this.defaultValue = this.value; });
         controlsApply(T.strip.compose(st, spec.fields));
     });
     // A list field's find box (the list option, 2026-10-01): typing filters the
@@ -1645,7 +1671,7 @@
         var col = String($(grp).attr('data-fs-col') || '').toUpperCase(), kind = $(grp).attr('data-fs-kind') || '';
         var rg = { min: '', max: '' }, bad = false;
         $(grp).find('.pnb-fs-bound').each(function () {
-            var b = T.strip.bound($(this).val(), kind);
+            var b = T.strip.typed(this.value, kind);
             if (b === null) { bad = true; $(this).attr('aria-invalid', 'true'); return; }
             $(this).removeAttr('aria-invalid');
             rg[$(this).attr('data-fs-bound')] = b;
@@ -2112,8 +2138,10 @@
                 if (!tc) { waiting++; continue; }
                 var sk = [];
                 for (var j = 0; j < dash.fragments.length; j++) {
-                    var c = fragColName(fragCol(dash.fragments[j]), tc.upper);
-                    if (c && !(c in tc.upper) && sk.indexOf(c) === -1) { sk.push(c); }
+                    fragCols(dash.fragments[j]).forEach(function (n) {
+                        var c = fragColName(n, tc.upper);
+                        if (c && !(c in tc.upper) && sk.indexOf(c) === -1) { sk.push(c); }
+                    });
                 }
                 if (sk.length) { why = 'its report has no ' + sk.join(', ') + (sk.length > 1 ? ' columns' : ' column'); }
             }
