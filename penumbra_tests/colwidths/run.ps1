@@ -93,6 +93,7 @@
 param([string]$MainJs = '', [string]$MainCss = '', [string]$IndexPhp = '', [string]$HelpPhp = '',
       [string]$ModuleJs = '', [string]$ModuleCss = '', [string]$Here = '',
       [string]$Mutant = '', [switch]$Mutants, [switch]$CheckMutants, [string]$Only = '', [switch]$Control, [switch]$NoModule, [switch]$Real, [switch]$Keep)
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = if ($Here) { $Here } elseif ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\colwidths' }
 $app  = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -152,14 +153,14 @@ $mutantDefs = [ordered]@{
   'pagespare'   = @{ file = 'module'; edits = @(,@("            big.forEach(function (q) { w[q] += bsum > 0 ? spare * w[q] / bsum : spare / big.length; });", "")); red = @('F3') }
   'pageprop'    = @{ file = 'module'; edits = @(,@("            w = lo.map(function (x, q) { return x + (hi[q] - x) * f; });", "            w = lo.map(function (x, q) { return x + (room - sumLo) / n; });")); red = @('F2', 'F5') }
   'pagefloor'   = @{ file = 'module'; edits = @(,@("        } else if (sumFl < room && sumLo > sumFl) {", "        } else if (false) {")); red = @('F3') }
-  'pagemin'     = @{ file = 'module'; edits = @(,@("            mins.push(minWidth(s.c));", "            mins.push(minFor(s.c));")); red = @('F5') }
+  'pagemin'     = @{ file = 'module'; edits = @(,@("            mins.push(minWidth(s.c, o));", "            minWidth(s.c, o); mins.push(minFor(s.c));")); red = @('F5') }
   'pagenoundo'  = @{ file = 'module'; edits = @(,@("                else { host.setUser(k, before[k]); }", "                else { }")); red = @('F11') }
   'nodouble'    = @{ file = 'module'; edits = @(,@("if (lastPress && lastPress.key === c.key && t - lastPress.t < DOUBLE_MS) {", "if (false) {")); red = @('D6') }
   # (2026-10-18) the double press back to a reset of every width: D6 red
   'dblreset'    = @{ file = 'module'; edits = @(,@("if (c.view !== 'pivot') { if (e.shiftKey) { fitAll(c); } else { fitOne(c); } } else { resetAll(c); }", "resetAll(c);")); red = @('D6') }
   # (2026-10-18, round 22) a breakdown's double press back to the reset of every width; Shift on a breakdown ignored
   'drillreset'  = @{ file = 'module'; edits = @(,@("if (c.view !== 'pivot') { if (e.shiftKey) { fitAll(c); } else { fitOne(c); } } else { resetAll(c); }", "if (c.view === 'flat' || c.view === 'group') { if (e.shiftKey) { fitAll(c); } else { fitOne(c); } } else { resetAll(c); }")); red = @('E4') }
-  'drillshift'  = @{ file = 'module'; edits = @(,@("        if (c.view === 'drill') { return fitAllDrill(c); }", "")); red = @('E4c') }
+  'drillshift'  = @{ file = 'module'; edits = @(,@("        var drill = c.view === 'drill', row = drill ? c.th.parentNode : ", "        var drill = false, row = drill ? c.th.parentNode : ")); red = @('E4c') }   # (2026-12-29, faultfix5) one fitAll() for a breakdown and the table since selswap
   # (2026-10-18) the fit without its Undo; Shift ignored on the double press
   'nofitundo'   = @{ file = 'module'; edits = @(,@("            if (drill) { setWidth(c, had === null ? 'auto' : had); } else { host.setUser(c.key, had); apply(); }", "")); red = @('D6c') }
   'noshift'     = @{ file = 'module'; edits = @(,@("if (e.shiftKey) { fitAll(c); } else { fitOne(c); }", "fitOne(c);")); red = @('D6d') }
@@ -207,7 +208,7 @@ $mutantDefs = [ordered]@{
   'pillrowname' = @{ file = 'main'; edits = @(,@('                else label = pivotFieldDisplayLabel(k.slice(6));', '                else label = k;')); red = @('L2') }
   'pillgrid'    = @{ file = 'main'; edits = @(,@('                    if (leaf) label = (leaf.row ? _ccHeadText(leaf.group.th) + '' '' : '''') + _ccHeadText(leaf.th);', '                    if (false) label = '''';')); red = @('L4') }
   'pillplaces'  = @{ file = 'main'; edits = @(,@('            if (places) out.push(places === 1 ? ''1 value column'' : places + '' value columns'');', '')); red = @('L5') }
-  'pillgt'      = @{ file = 'main'; edits = @(,@('                if (k.indexOf(''PIVOT:TOTAL='') === 0 || (m && m[2].charAt(0) === ''T'')) label = ''Grand Total'';', '                if (false) label = ''Grand Total'';')); red = @('L3','L5') }
+  'pillgt'      = @{ file = 'main'; edits = @(,@('                else if (k.indexOf(''PIVOT:TOTAL='') === 0 || (m && m[2].charAt(0) === ''T'')) label = ''Grand Total'';', '                else if (false) label = ''Grand Total'';')); red = @('L3','L5') }
   # 2026-10-01 - breakdown tables (phase E, W5). Single-quoted where the anchor holds a $.
   'drillstore'  = @{ file = 'module'; edits = @(,@('            if (v === ''auto'') { delete drillW[c.name]; } else { drillW[c.name] = v; }', '            host.setUser(c.key, v);')); red = @('E1') }
   'drillname'   = @{ file = 'module'; edits = @(,@('        for (var n = th.firstChild; n; n = n.nextSibling) { if (n.nodeType === 3) { s += n.nodeValue; } }', '        s = th.textContent;')); red = @('E1','E3b') }

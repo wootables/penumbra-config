@@ -67,7 +67,7 @@ try:
     ev("""(function(){var i=document.querySelector('#journalToggleList .journal-toggle-def:last-child .journal-toggle-def-label');
       i.value='Reviewed'; $(i).trigger('input');
       i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:13,bubbles:true,cancelable:true})); return true;})()"""); time.sleep(0.6)
-    ev("(function(){var r=document.getElementById('journalRowNotesEnable'); r.checked=true; $(r).trigger('change'); return true;})()"); time.sleep(0.8)
+    ev("document.getElementById('journalAddNotesBtn').click(); true"); time.sleep(0.8)
     ev("(function(){var i=document.querySelector('#journalToggleList .journal-toggle-def:last-child .journal-toggle-def-label'); i.value='Reviewed'; $(i).trigger('input'); i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:13,bubbles:true,cancelable:true})); return true;})()"); time.sleep(0.5)
     shot('4_named.png')
     ev("document.querySelector('#journalToggleList .journal-toggle-def-remove').click(); true"); time.sleep(0.6)

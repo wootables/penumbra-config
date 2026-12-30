@@ -60,7 +60,7 @@ M = [   # name, file, old, new, scenario (None: the server's), the checks that g
     ('alt-wait', C, "            if (jn) {   // not loaded", "            if (false) {   // not loaded", SEL, ['JS-alt-still']),
     ('order-both', F, "{ commitLimit(also); f = defOf(fk); }", "{ }", DE, ['E-order-both']),
     ('fiscal', F, "!/\\d/.test(v) || /\\b(?:today|now|sysdate|yesterday|tomorrow|this|last|next|ago|ahead|from|days?|weeks?|months?|quarters?|years?|fiscal)", "/\\b(?:today|now|sysdate|yesterday|tomorrow|this|last|next|ago|ahead)", DE, ['E-fiscal']),
-    ('srv-notes', 'penumbra_search.php', "if ($notesSearch !== null) $aliasCols['__JOURNAL_NOTES'] = strtoupper($notesSearch);", "", 'srv', ['JS-21', 'JS-22']),
+    ('srv-notes', 'penumbra_search.php', "if ($notesSearch !== null) $aliasCols = _search_notes_alias($toggleResolver) + $aliasCols;", "", 'srv', ['JS-21', 'JS-22']),
     ('srv-keys', S, "if (isset($fd[$lk]) && is_string($fd[$lk]) && trim($fd[$lk]) !== '' && strlen($fd[$lk]) <= 60) ", "", None, ['BROKE']),   # an odd shape stops it
 ]
 def rd(p): return open(p, encoding='utf-8', newline='').read()

@@ -24,6 +24,7 @@ def fn(name):
 def part(a, b): return between(mj, a, b)
 panel = re.sub(r'<\?php.*?\?>', '', between(ix, '<div id="journalLightbox"', '<!-- ================== VERSION HISTORY'), flags=re.S)
 mainpart = ('(function () {\nvar escapeHtml = window.Penumbra.escapeHtml, currentReportIsEncrypted = false, _jFilesKept = 30, JK_FOREVER = "9999-12-31";\nfunction sharedOn() { return !!T.shared; }\n'
+    + 'function notesColBy() { return { key: "", shared: sharedOn() }; }\n'   # (2026-12-28, ncols) the one Notes column these notes stand in
     + ''.join(fn(n) for n in ('_journalFmtSize', 'journalFailText', 'noteRootId', 'noteIsPrivate', 'threadIsPrivate', 'meUid', 'journalKeepSpan', 'journalLaterDay', 'journalDayFrom', 'journalKeepDayName',
                               'journalKeepPrivText', 'journalDeleteFilesText', 'journalDeleteConfirmText', 'journalRepliesOf', 'journalAttachAllowed', 'journalAttachRefusal'))
     + 'window.Penumbra.journalFailText = journalFailText; window.Penumbra.journalPrivate = { isPrivate: noteIsPrivate, rootId: noteRootId, lock: "", unlock: "", ready: function () { return true; }, setReady: function () { }, join: function (a) { return a.join(", "); }, mentions: function () { return []; }, audience: function () { return []; }, words: function () { return []; }, question: function () { return "?"; }, pref: function () { return false; }, setPref: function () { } };\n'

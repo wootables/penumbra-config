@@ -63,10 +63,17 @@
     if (!C()) { finish('penumbra_cards.js did not load'); return; }
     // (csw2) the big pass: 1,001 rows and format() in the snippet - the Table / Cards pick re-renders data(cards)
     if (/[?&]big=1/.test(location.search)) {
-      var cv0 = txt('cv'), pz0 = /Large Dataset Detected/.test(document.body.textContent);
+      // (2026-12-29, faultfix5) what a pause shows is a greyed chart (its notice went to the editor's strip, 2026-12-18): the chart must stay live
+      var OUT = '#reportSnippetOutput';
+      var live = function () { return document.querySelectorAll(OUT + ' canvas').length > 0; };
+      var pz = function () { return document.querySelectorAll(OUT + ' img[title^="Live updates paused"]').length > 0 || $(OUT).text().indexOf('(Chart Paused)') >= 0; };
+      for (var w = 0; w < 200 && !live(); w++) await sleep(50);
+      var cv0 = txt('cv'), lv0 = live(), pz0 = pz();
       C().set('cards'); await idle(); await sleep(600);
-      var pz1 = /Large Dataset Detected/.test(document.body.textContent);
-      rec('V1 big report: the card view picked, data(cards)=true, no live-edit pause notice', on() === true && cv0 === 'false' && txt('cv') === 'true' && !pz0 && !pz1, 'cv0=' + cv0 + ' paused=' + pz0 + '/' + pz1 + ' ' + state());
+      for (w = 0; w < 100 && !live() && !pz(); w++) await sleep(50);
+      var lv1 = live(), pz1 = pz();
+      rec('V1 big report: the card view picked, data(cards)=true, the chart stays live: no live-edit pause', on() === true && cv0 === 'false' && txt('cv') === 'true' && lv0 && lv1 && !pz0 && !pz1,
+        'cv0=' + cv0 + ' chart live=' + lv0 + '/' + lv1 + ' paused=' + pz0 + '/' + pz1 + ' ' + state());
       rec('V0 no page errors (big)', errs().length === 0, errs().slice(0, 4).join(' | '));
       finish(); return;
     }

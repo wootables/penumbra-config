@@ -99,8 +99,8 @@ if ($on('amounts')) {
         'count(BAL = min(BAL))' => '1', 'case(max(BAL) > 1000, max(BAL), none)' => '$1,250.50', 'case(min(BAL) < 0, yes, no)' => 'yes', 'round(rank(1, BAL), 1)' => '1,250.5', "calc(lookup(BAL, ID = P-1) * 2)" => '2,501', "round(lookup(BAL, ID = P-1), 0)" => '1,251',
         "case(mode(STATUS) = 'Open', most are open, 0)" => 'most are open', "case(mode(STATUS) = 'OPEN', 1, 0)" => '1', "case(lookup(PI, ID = P-1) = 'Smith, Ann', Ann, somebody)" => 'Ann', "case(mode(PI) != 'Lee (Bo', 1, 2)" => '2', "string(uppercase, case(1 = 1, 'Smith, Ann', 0))" => 'SMITH, ANN',
         "case(1 = 1, case(1 = 1, 'a, b (c)', 0), 0)" => 'a, b (c)', "case(1 = 1, string(uppercase, 'x (y'), 0) end" => 'X (Y end', 'max(BAL) of sum(BAL)' => '$1,250.50 of 840.5', 'calc(round(sum(BAL), 0) * 2)' => '1,682', "case('07' = '7', same, other)" => 'other', "case(max(BAL, STATUS = Nobody) = empty, none, some)" => null,
-        'sum(AMT, AMT < max(AMT))' => '250', 'case(count(AMT = max(AMT)) = 1, one, many)' => 'one', "calc(case(1 = 1, max(BAL), 0) + 1)" => '1,251.5', "string(length, max(BAL))" => '9', 'calc(lookup(BAL, ID = P-3) + 1)' => '-499', 'calc(5-lookup(AMT, ID = P-3))' => '55', 'calc(max(MON) + 1)' => '10', 'calc(lookup(CODE, ID = P-1) + 1)' => '11', "case(1 = 1, string(uppercase, 'total 5000, x'), 0)" => 'TOTAL 5,000, X',
-        "string(uppercase, 'total 5000, x')" => 'TOTAL 5,000, X') as $s => $w) {
+        'sum(AMT, AMT < max(AMT))' => '250', 'case(count(AMT = max(AMT)) = 1, one, many)' => 'one', "calc(case(1 = 1, max(BAL), 0) + 1)" => '1,251.5', "string(length, max(BAL))" => '9', 'calc(lookup(BAL, ID = P-3) + 1)' => '-499', 'calc(5-lookup(AMT, ID = P-3))' => '55', 'calc(max(MON) + 1)' => '10', 'calc(lookup(CODE, ID = P-1) + 1)' => '11', "case(1 = 1, string(uppercase, 'total 5000, x'), 0)" => 'TOTAL 5000, X',
+        "string(uppercase, 'total 5000, x')" => 'TOTAL 5000, X') as $s => $w) {
         if ($w === null) continue; $g = $say($s); chk('MA ' . $s, $g === $w, $g); }
 }
 
@@ -198,10 +198,42 @@ if ($on('quotes')) {
         $g = $gap(html_entity_decode(execute_email_snippet($x[0], $CQ['rows'], array_keys($CQ['rows'][0]), 'flat'), ENT_QUOTES, 'UTF-8')); $cn++; chk('MQ cond, ' . $head . ': ' . $x[0], $g === $w, $g . ($g === $w ? '' : ' wanted ' . $w));
     }
     chk('MQ cond, all', $cn > 90, $cn . ' prints');
+    // (2026-12-28, linknum) ...a number that somebody typed in string() stays as typed (p_aside.js LN, textlinks); and what a call over many rows prints (LNF) is what it prints in there
+    preg_match('~var LN = (\{.*?\n?\});\r?\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m); $LN = json_decode($m[1] ?? '', true) ?: array('rows' => array(), 'texts' => array()); $head = ''; $cn = 0;
+    foreach ($LN['texts'] as $x) {
+        if (count($x) === 1) { $head = $x[0]; continue; }
+        $w = is_string($x[1]) ? $x[1] : null; if ($w === null) foreach ($x[1] as $k => $v) if (strpos($k, 'c') !== false) $w = $v;
+        if ($w === null) continue;
+        $h = execute_email_snippet($x[0], $LN['rows'], array_keys($LN['rows'][0]), 'flat'); $g = $gap(html_entity_decode($h, ENT_QUOTES, 'UTF-8')); $w = str_replace('%y', date('Y'), $w); $cn++;
+        chk('MQ number, ' . $head . ': ' . $x[0], $g === $w && !preg_match('/\xEF\xB7[\x90\x91]/', $h), $g . ($g === $w ? '' : ' wanted ' . $w));
+    }
+    preg_match('~var LNF = (\[.*?\]);\r?\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m); $many = array(); for ($i = 1; $i <= 1200; $i++) $many[] = array('ID' => (string)$i, 'AMT' => '$' . (1000 + $i) . '.55', 'DAY' => '2025-07-0' . (1 + $i % 9));
+    foreach (json_decode($m[1] ?? '', true) ?: array() as $f) {
+        if (preg_match('/^(?:lookup|mode|date_diff|data)\(/', $f)) continue;
+        $g = array(); foreach (array('%s', 'string(concat, %s)', "string(concat, 'So ', %s)", "string(concat, '%s')", "case(1 = 1, string(concat, %s), x)") as $t) $g[] = preg_replace('/^So /', '', $gap(html_entity_decode(execute_email_snippet(str_replace('%s', $f, $t), $many, array('ID', 'AMT', 'DAY'), 'flat'), ENT_QUOTES, 'UTF-8')));
+        $cn++; chk('MQ number, in string() as alone: ' . $f, $g[0] !== '' && count(array_unique($g)) === 1, $J(array_unique($g)));
+    }
+    foreach (array("\u{FDD0}<b>1234</b> x", "<b>1\u{FDD1}234</b> x", '<b>1500</b>') as $v) foreach (array('data(search)', 'string(uppercase, data(prompt1))', 'case(1 = 1, string(concat, data(search), 2025), x)', "case(1 = 1, date_diff('2000-01-01', '2026-01-01', data(prompt1)), x)") as $t) {   // a value from outside is known by how it was written: its tag does not get through
+        $h = execute_email_snippet($t, $LN['rows'], array_keys($LN['rows'][0]), 'flat', array($v), array('searchFilter' => $v)); $cn++; chk('MQ number, from outside: ' . $t . ' of ' . rawurlencode($v), !preg_match('/<b>/i', $h) && preg_match('/&lt;b&gt;/i', $h), rawurlencode($h));
+    }
+    // a prompt may have a name that begins with a word of data(): last-fy
+    foreach (array("string(concat, data(last-fy), ' in 2025')" => '2025 in 2025', "case(1 = 1, data(last-b), x)" => '&lt;b&gt;1500&lt;/b&gt;') as $t => $w) { $h = $gap(execute_email_snippet($t, $LN['rows'], array_keys($LN['rows'][0]), 'flat', array('last-fy' => '2025', 'last-b' => '<b>1500</b>'))); $cn++; chk('MQ number, a prompt by its name: ' . $t, $h === $w, $h); }
+    $h = $gap(execute_email_snippet("string(concat, data(count), ' in 2025')", $many, array('ID', 'AMT', 'DAY'), 'flat')); chk('MQ number, what data() counted, in string()', $h === '1,200 in 2025', $h);
+    $h = $gap(execute_email_snippet("string(concat, lookup(REF, WHO = Lee), ' in 2025')", $LN['rows'], array_keys($LN['rows'][0]), 'flat')); chk('MQ number, a cell with the character of a mark', $h === '1234 b in 2025', $h);
+    chk('MQ number, all', $cn >= 103, $cn . ' prints');
+    // (2026-12-28, lastquote) ...and what another call takes of lookup() and mode() (p_aside.js LQ, textanswers): a cell's text, not the page's codes in it. A tag made of a cell would be gone here
+    preg_match('~var LQ = (\{.*?\n?\});\r?\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m); $LQ = json_decode($m[1] ?? '', true) ?: array('rows' => array(array()), 'texts' => array()); $head = ''; $cn = 0;
+    foreach (array_merge($LQ['texts'], $LQ['asked'] ?? array()) as $x) {
+        if (count($x) === 1) { $head = $x[0]; continue; }
+        $w = is_string($x[1]) ? $x[1] : null; if ($w === null) foreach ($x[1] as $k => $v) if (strpos($k, 'c') !== false) $w = $v;
+        if ($w === null) continue;
+        $g = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(execute_email_snippet($x[0], $LQ['rows'], array_keys($LQ['rows'][0]), 'flat', $LQ['answers'] ?? array())), ENT_QUOTES, 'UTF-8'))); $cn++; chk('MQ answer, ' . $head . ': ' . $x[0], $g === $w, $g . ($g === $w ? '' : ' wanted ' . $w));
+    }
+    chk('MQ answer, all', $cn > 105, $cn . ' prints');
     $t0 = microtime(true); $cn = 0; foreach (array("'O\\'Brien' and ", "\\'", "'a\\' ", "O'B", '"\\"', "/x' ", '{a ', "//a' ", '//=', "'=", " 'a'or ") as $x) $cn += strlen(_snippet_condition_text("PI = 'O\\'Brien' " . str_repeat($x, (int)ceil(100000 / strlen($x))))) > 80000 ? 1 : 0;
     foreach (array(str_repeat("\\'a", 27), str_repeat(" 'a", 1200), str_repeat('\\"a b" ', 800)) as $x) $cn += strlen(_snippet_condition_text("A = '" . $x)) > 0 ? 1 : 0;
     $cn += strlen(_snippet_condition_text("PI = 'O\\'Brien' and A = 'C:\\' and" . str_repeat(' ', 100000))) > 100000 ? 0 : 1; $ms = (microtime(true) - $t0) * 1000; chk('MQ cond, long texts at once', $cn === 14 && $ms < 3000, $cn . ' texts, ' . round($ms) . ' ms');   // 0.2 s; 8 s without the limits in its pattern
-    // ...a rule of the table with such a value; and a skip condition, whose reader has rules of its own: it still does not answer one with \', so the mail is sent
+    // ...a rule of the table with such a value; and a skip condition, whose reader has rules of its own (t_ints.php SK marks)
     foreach (array("format(cell, ITEM, ITEM = '5\" of O\\'Brien', 'color: red') format(cell, WHO, WHO = 'O\\'Brien', 'color: red') format(cell, FY, FY = \\'24 or WHO = 'O\\'Brien', 'color: red')", "format(cell, ST, WHO contains Smith', 'color: red')") as $k => $t) {
         $f = prepare_format_rules(parse_format_rules($t), array_keys($CQ['rows'][0]), $CQ['rows'], 'theme-default'); $g = array();
         foreach ($CQ['rows'] as $i => $r) { $x = evaluate_row_formatting($r, $i, $f['row'], $f['cell']); $g[] = implode('+', array_keys($x['cell'] ?? $x['cells'] ?? array())); }
@@ -214,7 +246,7 @@ if ($on('quotes')) {
     }
     chk("MQ cond, format() of a column with a mark in its name, and by one", $g === array('10', '10', '10', '01', '11', '01', '01', '01'), $J($g));
     $g = array(); foreach (array("count(WHO = 'O\\'Brien') = 0", "count(WHO = \"O'Brien\") = 0", "count(WHO = 'Smith') = 2") as $c) $g[] = evaluate_custom_condition($c, $CQ['rows'], array_keys($CQ['rows'][0]), 'standard');
-    chk("MQ cond, a skip condition is read as before", $g === array(null, false, true), $J($g));
+    chk("MQ cond, a skip condition with a \\ in it is answered as the one without", $g === array(false, false, true), $J($g));   // (2026-12-28, lastquote) no answer before
     // ...a call in a table rule's condition (p_aside.js RQ, textrules), over the rows that page has
     preg_match('~var RQ = (\\{.*?\\});\\r?\\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m); $RQ = json_decode($m[1] ?? '', true) ?: array(); $rn = 0; $rr = array(); $av = array('O&#039;Brien', '5&quot; pipe', '5&quot; of O&#039;Brien', 'Dogs&#039; bowl', 'Smith', 'Dean&#039;s Office');
     for ($i = 0; $i < 36; $i++) $rr[] = array('TITLE' => $av[$i % 6], 'STATUS' => $i % 2 ? 'Open' : 'Closed', 'AMOUNT' => (string)$i, 'TOWN' => $i % 3 ? 'New York' : 'Rome', 'SHARE \'24' => (string)($i % 6));

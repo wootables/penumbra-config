@@ -722,7 +722,7 @@ MUTANTS = {
     'w2-sub': ([('cards', "            (subCell(target, t) || t.el).dispatchEvent(ev);", "            t.el.dispatchEvent(ev);")], ['L-cw2nest-subFilter'], ['cw2nest']),
     'w2-row': ([('cards', "        if (on()) return showAs(null, tr) === true;", "        if (on()) { showAs(null, tr); return det.open; }")], ['L-cw2more-rowNotDrawn'], ['cw2more']),
     'w2-more': ([('cards', "            if (mf && mat > 0) {", "            if (false) {")], ['L-cw2more-moreFocus'], ['cw2more']),
-    'w2-pdf': ([('cards', "var sn = items.length ? null : box.querySelector('.pnb-sharednote-text')", "var sn = null")], ['L-cw2pdf-pdfShared'], ['cw2pdf']),
+    'w2-pdf': ([('cards', "var sn = part.querySelector('.pnb-sharednote-text')", "var sn = null")], ['L-cw2pdf-pdfShared'], ['cw2pdf']),
     'w2-band': ([('cards', "        if (best === null) {   // (csw2)", "        if (false) {   // (csw2)")], ['L-gw2band-bandDown'], ['gw2band']),
     'w2-regroup': ([('cards', "        if (lastDraw && lastDraw.gsig !== gsig) laneMore = Object.create(null);\n", "")], ['L-gw2band-regroupResets'], ['gw2band']),
     'w2-fold': ([('cards', "if (cut && !cells.length && sec.rows.length) continue;", "if (cut && !cells.length) continue;")], ['L-gw2mail-foldedHeadKept'], ['gw2mail']),
@@ -748,7 +748,7 @@ MUTANTS = {
     'cf-notemenu': ([('cards', "        if (inNotes && t.closest(NOTE_OWN)) return null;\n", "        if (inNotes) return null;\n")], ['L-cnote-notesMenu'], ['cnote']),
     # (2026-12-25, notebtns) the buttons go under the box because the composer is a row that wraps, not a grid any more: without that the three stand beside it again
     'cf-medium': ([('cardscss', "#pnbCardsHost:not(.is-large):not(.is-xl) .journal-rownote-inline .journal-rownote-compose { display: flex; flex-flow: row wrap; align-items: center; justify-content: flex-end; gap: 5px 4px; }\n", "")], ['L-cnote-btnsUnder'], ['cnote']),
-    'cf-sharedlbl': ([('cards', "var lb = window._penumbraJournalNotesMode === 'shared' ? 'Edit note...' :", "var lb = false ? 'Edit note...' :")], ['L-cnote-sharedEditLabel'], ['cnote']),
+    'cf-sharedlbl': ([('cards', "var lb = it.shared ? 'Edit note' + (it.say || '') + '...' :", "var lb = false ? 'Edit note...' :")], ['L-cnote-sharedEditLabel'], ['cnote']),
     'cf-sizelbl': ([('cards', "var SIZE_LABELS = { compact: 'Small', standard: 'Medium',", "var SIZE_LABELS = { compact: 'Compact', standard: 'Standard',")], ['L-cnote-sizeWords'], ['cnote']),
     'cf-cardboard': ([('cards', "        if (bd && !inWin) {\n            var CMv = P.colMenu,", "        if (!bd && !t.pivot) out.push({ act: 'cardsBoard', label: 'Show as a board', run: function () { showBoard(); } });\n        if (bd && !inWin) {\n            var CMv = P.colMenu,")], ['L-cboard-menuNoBoard'], ['cboard']),   # (menugaps: re-anchored)
     'cm-optback': ([('main', "        if (longS) delete v.s;\n", "        if (longS) delete v.s;\n        if (opts && opts.cards) { v.cv = 1; v.cz = opts.size; }\n")], ['L-cshare-optGone'], ['cshare']),
@@ -1180,18 +1180,18 @@ MUTANTS = {
     # click opens the window; a card menu's Add a note to the note card; the window's button; Quick actions' card never
     # found; main.js: the card view not redrawn with the column, the panels not refreshed, Post / Reply / Edit / x not
     # taught the inline panel, the composer left open after a post
-    'm-notebutton': ([('cards', "        return J ? J.html(nb.getAttribute('data-row-key') || '', notesLbl) : nb.outerHTML;", "        return nb.outerHTML;")], ['L-cnote-autoDraw', 'L-cnote-addOpens'], ['cnote']),
-    'm-notehidden': ([('cards', "        notesOn = !!th && th.style.display !== 'none';", "        notesOn = !!th;")], ['L-cnote-hiddenNone'], ['cnote']),
+    'm-notebutton': ([('cards', "        return J ? J.html(n.btn.getAttribute('data-row-key') || '', n.col.label) : n.btn.outerHTML;", "        return n.btn.outerHTML;")], ['L-cnote-autoDraw', 'L-cnote-addOpens'], ['cnote']),
+    'm-notehidden': ([('cards', "th[data-column^=\"__JOURNAL_NOTES\"]'), function (th) { return th.style.display !== 'none'; })", "th[data-column^=\"__JOURNAL_NOTES\"]'), function (th) { return true; })")], ['L-cnote-hiddenNone'], ['cnote']),
     'm-notelift': ([('cards', "        var out = [], ps = root ? root.querySelectorAll('.journal-rownote-inline.is-composing') : [];", "        var out = [], ps = [];")], ['L-cnote-carried'], ['cnote']),
     'm-noteesc': ([('cards', "            if (esc && !e.defaultPrevented && P.journalInlineNotes && P.journalInlineNotes.escape(e.target)) { e.preventDefault(); e.stopPropagation(); return; }\n", "")], ['L-cnote-escKeeps', 'L-cnotedet-escComposerFirst'], ['cnote', 'cnotedet']),
     'm-noteclick': ([('cards', "        var np = e.target.closest('.journal-rownote-inline');\n        if (np) {\n", "        var np = e.target.closest('.journal-rownote-inline');\n        if (np) return;\n        if (np) {\n")], ['L-cnote-textClickOpens', 'L-cnote-labelAdds'], ['cnote']),   # (cfb8: re-anchored; the notes' click inert again)
-    'm-notemenu': ([('cards', "title: it.title, run: function () { if (!addNoteIn(t.card, !!t.inDetails)) it.run(); } };", "title: it.title, run: function () { it.run(); } };")], ['L-cnote-menuAddNote', 'L-cnotedet-compactViaDetails'], ['cnote', 'cnotedet']),   # (re-anchored, round I: the label line changed)
+    'm-notemenu': ([('cards', "title: it.title, run: function () { if (!addNoteIn(t.card, !!t.inDetails, '', it.noteKey)) it.run(); } };", "title: it.title, run: function () { it.run(); } };")], ['L-cnote-menuAddNote', 'L-cnotedet-compactViaDetails'], ['cnote', 'cnotedet']),   # (re-anchored, round I: the label line changed)
     # (2026-12-23, fsweep) a note box open in the window as it closes, or in a card as the table is picked
     'fs-winhides': ([('cards', "        if (el && J && J.close) Array.prototype.forEach.call(", "        if (false) Array.prototype.forEach.call(")], ['L-cnotedet-closeKeepsNote', 'L-cnotedet-closeSaysLost'], ['cnotedet']),
     'fs-winedit': ([('cards', "            if (!(b && !b.disabled && p.classList.contains('is-editing'))) J.close(p, false);", "            J.close(p, false);")], ['L-cnotedet-closeKeepsEdit'], ['cnotedet']),
     'fs-totable': ([('cards', "            if (el && !el.hidden) liftNotes(el).forEach(function (x) { if (J && J.close) J.close(x.p, false); });\n", "")], ['L-cnote-tableKeeps', 'L-cnotedet-tableKeepsNote'], ['cnote', 'cnotedet']),   # (2026-12-24, ntsweep: the line moved, for a group's band too)
-    'm-notedet': ([('cards', "        var nb = notesOn ? tr.querySelector('.journal-notes-btn') : null;\n        if (nb) h += '<div class=\"pnb-cdet-notes\">'", "        var nb = notesOn ? tr.querySelector('.journal-notes-btn') : null;\n        if (nb) h += nb.outerHTML; if (false) h += '<div class=\"pnb-cdet-notes\">'")], ['L-cnotedet-inDetails'], ['cnotedet']),
-    'm-notepal': ([('cards', "        if (!nb || nb.disabled) return null;\n        return { card: card,", "        return null;\n        return { card: card,")], ['L-cnote-paletteNote'], ['cnote']),
+    'm-notedet': ([('cards', "        notesOf(tr).forEach(function (n) { if (n.btn) h += '<div class=\"pnb-cdet-notes\">'", "        notesOf(tr).forEach(function (n) { if (n.btn) h += n.btn.outerHTML; if (false) h += '<div class=\"pnb-cdet-notes\">'")], ['L-cnotedet-inDetails'], ['cnotedet']),
+    'm-notepal': ([('cards', "        if (!ks.length) return null;\n        return { card: card, keys: ks,", "        return null;\n        return { card: card, keys: ks,")], ['L-cnote-paletteNote'], ['cnote']),
     'm-jredraw': ([('main', "                try { if (window.Penumbra.cards && window.Penumbra.cards.redraw) window.Penumbra.cards.redraw(); } catch (e) { }   // (cardnotes) the cards' Notes too\n", "")], ['L-cnote-autoDraw'], ['cnote']),
     'm-jrefresh': ([('main', "            refreshInlineNotes();   // (cardnotes) the notes drawn in the cards follow the notes as read now\n", "")], ['L-cnote-refreshFollows'], ['cnote']),
     'm-jpost': ([('main', "            var $card = $(this).closest('.journal-pvnote-card, .journal-rownote-inline');   // (cardnotes) or a card's own notes\n            if (!$card.length) return;\n            postRowNote(", "            var $card = $(this).closest('.journal-pvnote-card');\n            if (!$card.length) return;\n            postRowNote(")], ['L-cnote-post', 'L-cnotedet-postInDetails'], ['cnote', 'cnotedet']),
@@ -1395,7 +1395,7 @@ def static_checks(t):
                 and 'function inlineCompose(panel)' in main and 'function liftNotes(root)' in cards and 'P.journalInlineNotes' in cards and '.journal-rownote-inline' in css, 'main.js draws a row\'s notes in a card; post / edit / delete read the inline panel; the module and css use it'))
     out.append(('S-noteHelp', 'The Notes column shows on the card like any long column' in t['topic'] and 'Notes (cardnotes, 2026-10-29)' in t['readme'] and 'journalInlineNotes' in t['readme'], 'help + README name the notes in the card'))
     out.append(('S-listHelp', 'Grouped with the <strong>List</strong> layout' in t['topic'] and 'The List layout (cardlist, 2026-10-29' in t['readme'] and 'function park(box)' in cards and 'is-list' not in css, 'help + README name the List layout in cards; glist\'s band picker gone'))
-    out.append(('S-noteRow', "'Add a note to this card'" in pal and 'C.addNote(text)' in pal and 'C.noteCard()' in pal, 'Quick actions: add a note on the selected card'))
+    out.append(('S-noteRow', "'Add a note to this card'" in pal and 'C.addNote(text, nk)' in pal and 'C.noteCard()' in pal, 'Quick actions: add a note on the selected card'))
     # (round I) the help + README name the round; the engine asks the module for the table's items; main.js draws a card's note line
     out.append(('S-roundI', 'Show all' in t['topic'] and 'Show as cards' in t['topic'] and 'row-hover colour' in t['topic'] and '<strong>Cards:</strong>' in t['topic']
                 and 'Round I (2026-10-29' in t['readme'] and 'window.Penumbra.cards.tableItems(cur)' in t['menu'] and 'function inlineItemHtml(' in main and 'tableItems: tableItems' in cards and '.pnb-card-more' in css,
@@ -1923,7 +1923,7 @@ _static_checks_before_csweep3 = static_checks
 def static_checks(t):
     out = _static_checks_before_csweep3(t)
     cd, m, ix = t['cards'], t['main'], t['index']
-    ok = ('function notesOutOk() { return !!(P.journalNotesOut && P.journalNotesOut()); }' in cd and '(notesOn && !compact && notesOutOk())' in cd
+    ok = ('function notesOutOk(col) { return !!(P.journalNotesOut && P.journalNotesOut(col.id)); }' in cd and "if (!compact) notesOf(tr).forEach(function (n) {" in cd and 'var nH = notesOutOk(n.col) ? ' in cd   # (2026-12-28, ncols) each Notes column by its own Include
           and 'if (H.inGroup() && boardOn()) {' in cd and "a.style.display === 'none' || a.classList.contains('pnb-gl-off')" in cd
           and '_prepC' not in m and m.count('if (_pnbCopyCards()) break;') == 1
           and "querySelectorAll('.pnb-card:not(.is-total)')" in cd and 'laid out as an emailed report shows them' in ix and 'csweep3 (2026-11-05' in t['readme'])
@@ -1931,7 +1931,7 @@ def static_checks(t):
     return out
 MUTANTS.update({
     # (csweep3) the notes always / a Board as its leaf groups again / the List's hidden groups copied
-    'w3-notes': ([('cards', "(notesOn && !compact && notesOutOk())", "(notesOn && !compact)")], ['L-cnote-mailNotesOff', 'S-csweep3'], ['cnote']),
+    'w3-notes': ([('cards', "var nH = notesOutOk(n.col) ? ", "var nH = true ? ")], ['L-cnote-mailNotesOff', 'S-csweep3'], ['cnote']),
     'w3-board': ([('cards', "        if (H.inGroup() && boardOn()) {", "        if (false) {")], ['L-gbcopy-laneCards', 'L-gbcopy-laneToast', 'S-csweep3'], ['gbcopy']),
     'w3-more': ([('cards', "mc = mw ? mw.querySelectorAll('.pnb-card:not(.is-total)') : []", "mc = mw ? mw.querySelectorAll('.pnb-card') : []")], ['L-pw5more-moreFocusRow'], ['pw5more']),
     'w3-list': ([('cards', " || a.classList.contains('pnb-gl-off')) { gone = true; break; }", ") { gone = true; break; }")], ['L-ggcopy-listOnly', 'S-csweep3'], ['ggcopy']),

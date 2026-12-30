@@ -177,7 +177,7 @@ M = [
     ('edit-notice-unescaped', PJ, "            if (resp.mail_notice) msg += ' ' + esc(String(resp.mail_notice));   // (2026-12-23, fsweep)", "            if (resp.mail_notice) msg += ' ' + String(resp.mail_notice);   // ", 'forms'),
     ('edit-notice-as-done', PJ, "sayLate(msg, (unauth || offj || resp.mail_notice) ? 'warn' : 'success', rid);", "sayLate(msg, (unauth || offj) ? 'warn' : 'success', rid);", 'forms'),
     ('bar-clear-older', MJ, "+ (txt && !older ? ' You can clear", "+ (txt ? ' You can clear", 'forms'),
-    ('bar-older-any-row', MJ, " || String(x.SCOPE || '') !== 'row' || String(x.ROW_KEY || '') !== String(n.ROW_KEY || '')) return false;", " || String(x.SCOPE || '') !== 'row') return false;", 'forms'),
+    ('bar-older-any-row', MJ, " || String(x.SCOPE || '') !== 'row' || String(x.ROW_KEY || '') !== String(n.ROW_KEY || '') || (x.NOTE_COL || '') !== (n.NOTE_COL || '')) return false;", " || String(x.SCOPE || '') !== 'row') return false;", 'forms'),
     ('bar-older-an-answer', MJ, "String(x.ID) === id || noteRootId(x) !== String(x.ID) || noteIsPrivate(x) || String(x.SCOPE", "String(x.ID) === id || noteIsPrivate(x) || String(x.SCOPE", 'forms'),
     ('bar-older-a-private', MJ, "noteRootId(x) !== String(x.ID) || noteIsPrivate(x) || String(x.SCOPE", "noteRootId(x) !== String(x.ID) || String(x.SCOPE", 'forms'),
     ('bar-older-same-second', MJ, "return a > b || (a === b && +x.ID > +n.ID);", "return a > b;", 'forms'),

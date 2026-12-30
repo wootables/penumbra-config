@@ -939,7 +939,13 @@
         cfg: { n: 300, order: [8, 4, 5], layout: 'nested', rankN: 3, rankScope: 'LEAD_COLLEGE', seed: 233, lazyMin: 0 },
         steps: [['click', 0, true, null], ['click', 0, true, null], ['click', 0, true, null], ['click', 0, true, null], ['click', 1, true, null],
           ['click', 1, true, null, 1], ['sortData'], ['click', 1, false, null], ['sortField', 1], ['dbl', 1, true, null], ['sortData'],
-          ['collapseRestore'], ['expandAll'], ['sortData'], ['collapseAll']] }
+          ['collapseRestore'], ['expandAll'], ['sortData'], ['collapseAll']] },
+      // (2026-12-29, faultfix5) Since pvsweep2 #23 the column arrow closes groups again by their keys only in a pivot that starts expanded;
+      // the three above start collapsed, so -KeyMutant colsort turned nothing red.
+      { name: 'starts expanded, column arrow with closed groups',
+        cfg: { n: 240, order: [4, 8, 5], cols: ['COLLAB_TYPE'], layout: 'nested', ksExtra: true, expanded: true, seed: 5150, lazyMin: 1000000000 },
+        steps: [['click', 0, false, '_'], ['click', 0, false, '_12'], ['click', 0, false, "'_"], ['click', 0, false, '~L'], ['click', 1, false, null],
+          ['colSort'], ['click', 0, true, '_12'], ['colSort'], ['click', 0, true, '~L']] }
     ].forEach(function (t) {
       var label = 'key-safe chevrons: ' + t.name;
       guarded(label, function () {

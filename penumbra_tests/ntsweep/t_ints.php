@@ -559,6 +559,113 @@ $F = array(array('key' => 'rev', 'type' => 'text', 'label' => "Dean's pick", 'ol
 $RE = $enc(array(array('ID' => 'P-1', 'PROJ' => 'P24-000001', 'STATUS' => 'Open', 'PI' => "O'Brien", 'DEPT' => 'R&D', 'NICK' => 'Bo "Al" Cy', 'AMT' => '$1,250.50', 'PCT' => '45%', 'DUE' => '24-DEC-26', 'QTY' => '3', 'GPA' => '0.1', 'CODE' => '007', 'MIX' => '5', 'LAST' => '2026-12-24 15:30:00', 'STATUS DATE' => '1/5/2026', 'VOID' => '', 'BOTH' => '5', 'PMIX' => '45%', 'LONGNO' => '12345678901234567', 'MONTH' => 'Dec 2026', 'KIND' => 'Pre-Award', 'HTML' => '@@HTML<b>Open</b>', 'NEAR' => date('m/d/Y', strtotime('today +10 days'))),
     array('ID' => 'P-2', 'PROJ' => 'P24-000002', 'STATUS' => 'Closed', 'PI' => "O'Brien", 'DEPT' => "Dean's Office", 'NICK' => 'N/A', 'AMT' => '($500.00)', 'PCT' => '5%', 'DUE' => '2020-01-05', 'QTY' => '', 'GPA' => '0.2', 'CODE' => '12', 'MIX' => '$ 1,250.50', 'LAST' => '2026-12-23 09:00:00', 'STATUS DATE' => '', 'VOID' => '', 'BOTH' => '2026-01-05', 'PMIX' => '5', 'LONGNO' => '5', 'MONTH' => 'Jan 2027', 'KIND' => 'In Review', 'HTML' => '', 'NEAR' => date('m/d/Y', strtotime('today -10 days'))),
     array('ID' => 'P-3', 'PROJ' => '2024-0001', 'STATUS' => 'open', 'PI' => "Jos\xc3\xa9 N\xc3\xba\xc3\xb1ez", 'DEPT' => '', 'NICK' => 'empty', 'AMT' => '75', 'PCT' => '', 'DUE' => '', 'QTY' => '10', 'GPA' => '', 'CODE' => '3', 'MIX' => 'TBD', 'LAST' => '', 'STATUS DATE' => '', 'VOID' => '', 'BOTH' => '', 'PMIX' => '', 'LONGNO' => '', 'MONTH' => '', 'KIND' => '', 'HTML' => '', 'NEAR' => '')));
+// ...with a \ at a quote mark, as the calls in a report are typed (_custcond_quotes, 2026-12-28, lastquote): no answer before, and the mail went out. What has one is what stands in the rows,
+// and what can be read two ways has none still
+$RM = $enc(array(array('ID' => '1', 'PI' => "O'Brien", 'ITEM' => '5" pipe', 'DIR' => 'C:\\', "DEAN'S SHARE" => '5', 'N' => '1'), array('ID' => '2', 'PI' => "O'Brien", 'ITEM' => '5" of O\'Brien', 'DIR' => 'D:\\it', "DEAN'S SHARE" => '10', 'N' => '2'),
+    array('ID' => '3', 'PI' => 'Smith', 'ITEM' => "Dogs' and cats", 'DIR' => 'C:\\', "DEAN'S SHARE" => '20', 'N' => '4'), array('ID' => '4', 'PI' => 'Lee', 'ITEM' => "Dogs' bowl", 'DIR' => 'x', "DEAN'S SHARE" => '20', 'N' => '8')));
+$SM = st(array(), array());
+$skips('SK marks', $RM, $SM, <<<'LIST'
+T count(PI = 'O\'Brien') = 2
+F count(PI = 'O\'Brien') = 0
+T count(PI != 'O\'Brien') = 2
+T count(PI = "O\'Brien") = 2
+T count(PI = O\'Brien) = 2
+T count(PI contains 'O\'B') = 2
+T count(PI = /^O\'Br/) = 2
+T count(PI = 'O\'Hara') = 0
+T count(ITEM = "5\" pipe") = 1
+T count(ITEM = '5\" pipe') = 1
+T count(ITEM = '5" of O\'Brien') = 1
+T count(ITEM = "5\" of O'Brien") = 1
+T count(ITEM = "5\" of O\'Brien") = 1
+F count(ITEM != '5" of O\'Brien') = 4
+T count(ITEM contains '" of O\'B') = 1
+T count(ITEM = '5" of O''Brien') = 1
+T count(ITEM = 'Dogs\' and cats') = 1
+T count(ITEM = 'Dogs\' and cats' or N > 5) = 2
+T count(ITEM = 'Dogs\' bowl' or ITEM contains 'Dogs\' and') = 2
+T count(PI = 'O\'Brien' and 'DEAN\'S SHARE' > 5) = 1
+T count("DEAN'S SHARE" > 5 and PI = 'O\'Brien') = 1
+T sum(N, PI = 'O\'Brien') = 3
+T sum(N, 'PI = O\'Brien') = 3
+T sum(N, "PI = 'O\'Brien'") = 3
+T sum(N, 'PI = "O\'Brien"') = 3
+T sum(N, "PI = \"O'Brien\"") = 3
+T sum(N, 'ITEM = "5\" pipe"') = 1
+T sum(N, 'PI = O\'Brien or PI = "Lee"') = 11
+T count('PI = ''Smith''') = 1
+T sum(N, "'DEAN\'S SHARE' > 5") = 14
+T sum('DEAN\'S SHARE') = 55
+T lookup(N, PI = 'O\'Brien') = 1
+T mode(PI) = 'O\'Brien'
+T max(N, PI = 'O\'Brien') = 2
+T string(uppercase, 'O\'Brien') = 'O\'BRIEN'
+T 'O\'Brien' = "O'Brien"
+F 'O\'Brien' != "O'Brien"
+T case(count(PI = 'O\'Brien') = 2, 'it\'s', no) = "it's"
+T case(count(PI = 'O\'Hara') = 2, 'it\'s', no) = no
+T count(DIR = 'C:\') = 2
+T count(DIR = 'C:\' and PI = 'Smith') = 1
+T count(DIR = 'C:\' or PI = 'Lee') = 3
+T count(DIR = 'C:\' and ITEM != ', x') = 2
+T count(DIR = 'C:\' and PI = 'O\'Brien') = 1
+T count(DIR = 'C:\' and DEAN'S SHARE > 1 and PI = 'O\'Brien') = 1
+T count(DIR = 'C:\' and {"N"} = 1 and PI = 'O\'Brien') = 1
+T count(DIR = 'C:\' and ITEM contains 'pipe' and PI = 'O\'Brien') = 1
+T count(DIR = 'C:\' or ITEM contains '(x)' or PI = 'O\'Brien') = 3
+T count(DIR = 'C:\' or "ITEM" = '(x)' or PI = 'O\'Brien') = 3
+T count(DIR = 'C:\' and 'DEAN\'S SHARE' > 1 and PI = 'O\'Brien') = 1
+T count(PI = 'O\'Brien' and DEAN'S SHARE > 5) = 1
+T count(PI = 'O\'Brien' or {"N"} > 4) = 3
+T count(PI = `O'Brien`) = 2
+- count(PI = `O\'Brien`) = 0
+- count(PI = 'O'Brien') = 0
+- count(PI = 'O\\'Brien') = 0
+- count('PI = \'O\'Brien\'') = 0
+- count(PI != 'x\' and PI = 'Smith') = 1
+- count(PI = 'x\', 'y') = 0
+- count(PI = 'O\'Brien and N = 5) = 0
+- count(PI = 'O\'Brien' and N = '5) = 0
+- count(PI = /^'O\'Br'/) = 0
+- count(ITEM = /"5\" pipe"/) = 0
+- count(PI in ('O\'Brien', Lee)) = 0
+LIST
+);
+// ...a name whose mark has a sign or a word behind it (- , ( / or): one reading, though the text might end there
+$RT = array(); foreach (array("Trustees' - Endowed", "Veterans' (old)", "Dogs', cats", '5" (PVC)', '5"/6"', "Dogs' or not", 'x') as $i => $v) $RT[] = array('ID' => (string)($i + 1), 'T' => $v);
+$skips('SK marks, a sign behind', $enc($RT), $SM, <<<'LIST'
+T count(T = 'Trustees\' - Endowed') = 1
+F count(T = 'Trustees\' - Endowed') = 0
+T count(T = 'Veterans\' (old)' or T = x) = 2
+T count(T = 'Dogs\', cats') = 1
+T count(T = "5\" (PVC)") = 1
+T count(T = "5\"/6\"") = 1
+T count(T = 'Dogs\' or not') = 1
+T count("T = 'Trustees\' - Endowed'") = 1
+T count('T = "5\" (PVC)"') = 1
+LIST
+);
+// ...cells that hold the \ themselves: what has an answer as it is typed keeps it
+$RB = $enc(array(array('ID' => '1', 'PI' => "O\\'Brien", 'ITEM' => '5\\" pipe', 'DIR' => 'D:\\it\\', "DEAN'S SHARE" => '5', 'N' => '2'), array('ID' => '2', 'PI' => 'Smith', 'ITEM' => '(x)', 'DIR' => 'D:\\it', "DEAN'S SHARE" => '9', 'N' => '7'),
+    array('ID' => '3', 'PI' => 'Lee', 'ITEM' => 'y', 'DIR' => 'C:\\', "DEAN'S SHARE" => '0', 'N' => '1'), array('ID' => '4', 'PI' => 'x', 'ITEM' => 'z', 'DIR' => 'data', "DEAN'S SHARE" => '3', 'N' => '4')));
+$skips('SK marks in cells', $RB, $SM, <<<'LIST'
+T count(PI = //O\'Brien//) = 1
+F count(PI = //O\'Brien//) = 0
+T count(PI != "O\'Brien") = 3
+F count(ITEM contains '5\"') = 0
+T lookup(PI, ID = 1) = "O\'Brien"
+T count("PI != O\'Brien") = 3
+T count(DIR contains 'it\'and {"N"} > 1) = 1
+F count(DIR contains 'it\'and DEAN'S SHARE > 1) = 2
+T count(DIR = 'C:\' or {"ITEM"} = '(x)') = 2
+T count(PI = //O\'Brien// or ITEM = 'O\'Hara') = 1
+- count(DIR = 'data\'and N > 1) = 1
+LIST
+);
+// ...for a recipient, whose own values go in as well
+foreach (array("count(PI = 'O\\'Brien' and DEAN'S SHARE > 5 and PI = {LNAME}) = 1" => true, "count(PI = 'O\\'Brien' and {\"N\"} > 1 and PI = '{LNAME}') = 1" => true, "count(PI = 'O\\'Brien' and PI = {LNAME} and {\"DEAN'S SHARE\"} < 10) = 1" => true,
+    "count(PI = 'O\\'Brien' and PI = '{LNAME}') = 2" => true, "count(ITEM = \"5\\\" pipe\" and PI = \"{LNAME}\") = 1" => true, "count(ITEM = 'Dogs\\'' or PI = '{LNAME}') = 2" => true, "count(PI = 'O\\'Brien' and PI != '{LNAME}') = 0" => true,
+    "count(PI = 'O\\'Hara' or PI = '{LNAME}') = 0" => false, "count(PI = `O'Brien` or PI = '{LNAME}') = 2" => true, "count(PI = `O\\'Brien` or PI = '{LNAME}') = 2" => null) as $q => $w) ck('SK marks, a recipient: ' . $q, skip_($RM, $SM, _sr_condition_recipient_vars($q, $who)), $w);
 clean(); store(array('rev' => array('P-1' => 'yes', 'P-2' => "it's in"), 'lead' => array('P-1' => "17\x1fAnn Lee", 'P-3' => "O'Hara & Co"), 'due' => array('P-1' => '2027-05-01', 'P-2' => '2020-05-01'))); marks(array('done' => array('P-2'))); notes(array('P-1' => 'budget (late)', 'P-2' => "O'Hara's"));
 $SJ = st($F, array('journalToggles' => array(array('key' => 'done', 'label' => 'Done')), 'journalToggleWho' => true, 'journalRowNotes' => true, 'journalNotesExport' => true));
 $skips('SK encoded', $RE, $SJ, <<<'LIST'
@@ -1034,7 +1141,11 @@ T count((STATUS = Late) or STATUS = Open) = 2
 LIST
 );
 foreach (array('count((PI = "O\'Brien" or B = 2) and AMT > 5) = 0' => true, '(sum(AMT, (A = 1 or B = 2) and C = 3)) = 0' => true, '(distinct(PI)) > 0' => false, "count(DEPT = Dean's Office) = 0" => true, '(count() = 0)' => true, '(count())' => false, 'calc(count() + 1) = 1' => true, '(max(AMT)) < 5' => null, '(avg(AMT) = 0)' => null,
-    'count(STATUS in (Open, Closed)) = 0' => true, 'count(STATUS = Open) = 0' => true, 'case(not (count() > 3), 1, 0) = 0' => null) as $q => $w) ck('SK no rows: ' . $q, evaluate_custom_condition($q, array(), array(), 'standard', array()), $w);
+    'count(STATUS in (Open, Closed)) = 0' => true, 'count(STATUS = Open) = 0' => true, 'case(not (count() > 3), 1, 0) = 0' => null,
+    // (2026-12-28, lastquote) a text with a quote mark or a bracket in it, in single quotes: read, too
+    "count(PI = 'O\\'Brien') = 0" => true, 'count(ITEM = "5\\" pipe") = 0' => true, "count(ITEM = '5\" of O\\'Brien') = 0" => true, "count(ITEM = '5\" pipe') = 0" => true, "count(ITEM = 'a) b') > 0" => false,
+    "count(\"STATUS = 'New :)' or PI = \\\"Smith\\\"\") = 0" => true, "calc(count(FY contains '24) + 5 + count(ITEM contains Dogs')) = 0" => false, "calc(count(FY contains '24) + 5 + count(ITEM contains Dogs') + count(T = '5\"')) = 0" => false,
+    "calc(count(ITEM = '5\" pipe') + count(ITEM = /^6\"/)) = 0" => true, "count(PI = 'a) = 0" => true, "count(PI = 'O\\'Brien) = 0" => true, "count(PI = 'a) b' and N = 5) = 0" => true, "count(PI = 'a) b's) = 0" => null, "count(PI = 'a) > 0 and count(PI = b') = 0" => null) as $q => $w) ck('SK no rows: ' . $q, evaluate_custom_condition($q, array(), array(), 'standard', array()), $w);
 
 // ---- SC: every skip condition is read so, not only one with parentheses or an apostrophe (_custcond_read; 2026-12-25, setaside). Before, a call's answer was put back into the text and read
 // again: what is F here, or has no answer, was true whatever the rows held, and the mail stayed behind ----

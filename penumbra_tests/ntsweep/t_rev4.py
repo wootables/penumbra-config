@@ -27,7 +27,7 @@ if (typeof rowFeaturesBlocked === 'undefined') rowFeaturesBlocked = function () 
 if (typeof keyIsShared === 'undefined') keyIsShared = function () { return false; }; if (typeof journalSearchCols === 'undefined') var journalSearchCols = window.JT.cols;
 window._penumbraJournalRowNotes = false;
 function js(x) { return JSON.stringify(x); }
-function waits(q) { var k = $; $ = function () { return { data: function () { return { ID: 0, T: 1, COLLEGE: 2 }; } }; }; try { return !!penumbraSearchNamesJournal(q); } finally { $ = k; } }
+function waits(q) { var k = $; $ = function () { return { data: function () { return { ID: 0, T: 1, COLLEGE: 2 }; } }; }; $.extend = k.extend; try { return !!penumbraSearchNamesJournal(q); } finally { $ = k; } }
 // WJ  which filters are run again when the journal's values arrive after the rows
 setRows([{ ID: 'R1', T: 'a', COLLEGE: 'Ag' }, { ID: 'R2', T: 'b', COLLEGE: 'Eng' }]);
 var DEFS = [{ key: 'ns', type: 'text', label: 'Next step' }, { key: 'rv', type: 'lookup', label: 'Reviewer' }, { key: 'due', type: 'date', label: 'Due' }];
@@ -66,7 +66,7 @@ ok('VL-lt', _pnbVlPadLt("T = O'Brien and U <b and V = '<c'") === "T = O'Brien an
 rt.run(r'''
 var CXN = ['DIVISION AND DEPT', 'A<B', 'PI', 'DEPT AND', 'OR CODE', 'X (A) Y', 'SIZE 6"', "PI'S DEPT", '% IS NULL', 'AWARD TYPE'];
 setRows(['x', 'y', 'z'].map(function (v, i) { var o = { ID: 'R' + (i + 1) }; CXN.forEach(function (n) { o[n] = v; }); return o; })); setJournal([], {}, false);
-function band(hideCol) { var k = $; $ = function () { return { data: function () { var o = {}; Array.from(masterRowData[0].keys()).forEach(function (c, i) { o[c] = i; }); return o; } }; };
+function band(hideCol) { var k = $; $ = function () { return { data: function () { var o = {}; Array.from(masterRowData[0].keys()).forEach(function (c, i) { o[c] = i; }); return o; } }; }; $.extend = k.extend;   // (2026-12-28, ncols) the journal's names are asked for through it
   try { XLINE } finally { $ = k; } return hideCol; }
 CXN.forEach(function (c) { var n = band(c), f = PenumbraTiles.strip.add(n + " != 'x'", n + " != 'y'"), g = search(f); ok('CX ' + c, g === 'R3', f + ' ' + g); });
 ok('CX plain', band('PI') === 'PI' && band('AWARD TYPE') === 'AWARD TYPE' && band('{X AND Y}') === '{X AND Y}' && band('DIVISION AND DEPT') === '{DIVISION AND DEPT}', [band('PI'), band('DIVISION AND DEPT')].join(' '));

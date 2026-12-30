@@ -71,26 +71,30 @@
  *   the feed over every kind of row its detail and family rules branch on,
  *   3 scopes x the tier x six ?feed= values x the database down.
  *
- * --mutant (each MUST turn red):
+ * (2026-12-29, faultfix5) The before / after sections proved each move when it was made. The
+ * pages have changed on purpose since, so against today's build they are red or
+ * stop ("block new all_home: start found 0 times"): run it without --orig /
+ * --bak. What those sections watched, section 16 checks on its own.
+ *
+ * --mutant (each MUST turn red, without --orig / --bak):
  *   increment 1: order (monthly loses ORDER BY), prior (daily overlay reads the
  *     main window), dst (a missing hour drawn as 0), heatday (Sunday dropped),
- *     walkback (daily axis walks back from now), scope (report trend loses its
- *     exclusion seam)
+ *     walkback (daily axis walks back from now), scope (the engine's trend loses
+ *     its exclusion)
  *   increment 2: cntprior ('views_prior' reads the main window), cnterr
  *     ('errors' counts the bare action set), cntsched ('sched_runs_all'
  *     windowed), cntdash (dashboard pulls lose their detector), cntscope
  *     (Platform's system counters lose the weekday/hour scope), cntalias (the
- *     report page asks for EMAIL_FAIL_COUNT where it reads EMAILFAIL_COUNT)
- *   increment 3: deptcap (the report page caps its viewers), deptalso
- *     (Platform stops looking up its users table's names), deptlooked (Top
- *     viewers decorated when nobody viewed), deptscope (the report page's
- *     departments lose the exclusion seam), deptrank (colleges ranked 10
+ *     report's cards ask for EMAIL_FAIL_COUNT where they read EMAILFAIL_COUNT)
+ *   increment 3: deptcap (the engine stops capping its viewers at 1,000),
+ *     deptalso (it stops looking up its users table's names), deptscope (its
+ *     departments lose the exclusion), deptrank (colleges ranked 10
  *     deep), deptcase (the Department column stops lower-casing the id)
  *   increment 4: mixneg (Views loses its floor at 0), mixorder (two channels
  *     swap places - the donut's palette is index-matched), mixempty (an
  *     all-zero mix draws a donut), heatcap (the heatmap caption unescaped),
  *     deptesc (a department label unescaped), collpill (an unknown college
- *     loses its code pill), rowcut (the report page renders 10 departments)
+ *     loses its code pill), rowcut (the page renders 10 departments)
  *   increment 5 (the one engine, E2a - the report's own cards): e5start (the
  *     24h new-viewers start drops the "-1"), e5ipkey (a BADPASS row's old 'ip'
  *     key is no longer read), e5sparkcut (the spark time cut keeps its "AND"),
@@ -104,9 +108,9 @@
  *   increment 6 (E3a - Top viewers, Top IPs, the activity feed): e6famack
  *     (AUDIT_ACK leaves the Errors chip), e6clip (the detail clip counts
  *     bytes), e6flag (a BADPASS address is no longer flagged), e6vspark (a
- *     viewer's spark looks up a lower-cased id), e6feedscope (the page's feed
- *     loses its user / department / IP scope), e6gate (the feed is queried for
- *     a viewer who may not see people), e6size (?feed= clamps at 10, not 50)
+ *     viewer's spark looks up a lower-cased id), e6size (?feed= clamps at 10,
+ *     not 50). Its feed's scope and gate left with the old report page: the
+ *     engine's own are e3b2scope and e3b2gate
  *   E3b-1 (section 8 - the Users tab at report scope): e3bspark (a person's
  *     spark looks up a lower-cased id), e3bchunk (IN-lists of 2000 - past
  *     Oracle's 1000), e3bgate (the people panels queried for every viewer),
@@ -208,23 +212,24 @@ $tvKey = (strpos($src['s_sh'], 'function penumbra_an_report_top_viewers(') !== f
 if ($tvKey === 'fx_tv') echo "Top viewers builder: gone from analytics_shared.php - the frozen fixture_top_viewers.php stands in\n";
 
 $mutants = array(
-    'order'    => array('s_sh', "\$count(\"TRUNC(TIMESTAMP, 'MM'), 'YYYY-MM'\", \"TRUNC(TIMESTAMP, 'MM')\", \$w['timeFilter'], true)", "\$count(\"TRUNC(TIMESTAMP, 'MM'), 'YYYY-MM'\", \"TRUNC(TIMESTAMP, 'MM')\", \$w['timeFilter'], false)"),
+    'order'    => array('s_sh', "\$count(\"TRUNC(TIMESTAMP, 'MM'), 'YYYY-MM'\", \"TRUNC(TIMESTAMP, 'MM')\", \$w['timeFilter'], true)", "\$count(\"TRUNC(TIMESTAMP, 'MM'), 'YYYY-MM'\", \"TRUNC(TIMESTAMP, 'MM')\", \$w['timeFilter'], false)",
+                        's_sh', "\$mKeys  = array_keys(\$by); sort(\$mKeys);", "\$mKeys  = array_keys(\$by);"),   // (2026-12-29, faultfix5) the months are sorted here as well since 2026-11-17
     'prior'    => array('s_sh', "\$count(\"TRUNC(TIMESTAMP), 'YYYY-MM-DD'\", 'TRUNC(TIMESTAMP)', \$w['priorFilter'], false), \$wd, \$w);", "\$count(\"TRUNC(TIMESTAMP), 'YYYY-MM-DD'\", 'TRUNC(TIMESTAMP)', \$w['timeFilter'], false), \$wd, \$w);"),
     'dst'      => array('s_sh', "\$prior[]  = (\$hb['prior'] === null) ? null", "\$prior[]  = (\$hb['prior'] === null) ? 0"),
     'heatday'  => array('s_sh', ", 'SUN' => 6);", ");"),
     'walkback' => array('s_sh', "\$ts = strtotime(\"-\$i days\", \$w['trendEndTs']);", "\$ts = strtotime(\"-\$i days\", strtotime(date('Y-m-d') . ' 12:00:00'));"),
-    'scope'    => array('s_an', "\$run, \"REPORT_ID = :rid AND ACTION='OPEN' \$whenFilter \$exclSql\",", "\$run, \"REPORT_ID = :rid AND ACTION='OPEN' \$whenFilter\","),
+    // (2026-12-29, faultfix5) scope, deptcap, deptscope and rowcut stood in the report page of before the switch: the engine's own calls now
+    'scope'    => array('s_all', '"1=1 $whenFilter $actionFilter $sysSql $trendExclSql $userFilter $reportFilter",', '"1=1 $whenFilter $actionFilter $sysSql $userFilter $reportFilter",'),
     'cntprior' => array('s_sh', "case 'views_prior':          return \"COUNT(CASE WHEN ACTION='OPEN' \$p THEN 1 END)\";", "case 'views_prior':          return \"COUNT(CASE WHEN ACTION='OPEN' \$t THEN 1 END)\";"),
     'cnterr'   => array('s_sh', "case 'errors':               return \"COUNT(CASE WHEN \" . penumbraErrorCondSql() . \" \$t THEN 1 END)\";", "case 'errors':               return \"COUNT(CASE WHEN ACTION IN (\" . penumbraErrorActionsSql() . \") \$t THEN 1 END)\";"),
     'cntsched' => array('s_sh', "case 'sched_runs_all':       return \"COUNT(CASE WHEN ACTION IN (\$schedRun) THEN 1 END)\";", "case 'sched_runs_all':       return \"COUNT(CASE WHEN ACTION IN (\$schedRun) \$t THEN 1 END)\";"),
     'cntdash'  => array('s_sh', "case 'dash_views':           return \"COUNT(CASE WHEN ACTION='OPEN' \$t AND \" . penumbra_an_dash_like() . \" THEN 1 END)\";", "case 'dash_views':           return \"COUNT(CASE WHEN ACTION='OPEN' \$t THEN 1 END)\";"),
     'cntscope' => array('s_all', "penumbra_an_counts(\$run, \"1=1 \$whenFilter \$userFilter \$reportFilter\", \$commonBinds", "penumbra_an_counts(\$run, \"1=1 \$userFilter \$reportFilter\", \$commonBinds"),
-    // (the alias map lives in penumbra_an_report_system() once increment 5 moved it)
-    'cntalias' => array(strpos($src['s_an'], 'penumbra_an_report_system(') !== false ? 's_sh' : 's_an', "'EMAILFAIL_COUNT'  => 'email_fails',", "'EMAIL_FAIL_COUNT' => 'email_fails',"),
-    'deptcap'    => array('s_an',  'array_merge($ridBinds, $exclBinds));' . "\n" . '    $top_depts    = $deptRes[', 'array_merge($ridBinds, $exclBinds), array(), 1000);' . "\n" . '    $top_depts    = $deptRes['),
+    // (the alias map lives in penumbra_an_report_system() once increment 5 moved it; the whole report's counts, not those under a filter)
+    'cntalias' => array('s_sh', "'EMAILFAIL_COUNT'  => 'email_fails',\n            'SCHED_OK_COUNT'", "'EMAIL_FAIL_COUNT' => 'email_fails',\n            'SCHED_OK_COUNT'"),
+    'deptcap'    => array('s_all', '$usersNames, $DEPT_USER_CAP, $DEPT_RANK_MAX);', '$usersNames, 0, $DEPT_RANK_MAX);'),
     'deptalso'   => array('s_all', 'array_merge($exclBinds, $commonBinds), $usersNames, $DEPT_USER_CAP, $DEPT_RANK_MAX);', 'array_merge($exclBinds, $commonBinds), array(), $DEPT_USER_CAP, $DEPT_RANK_MAX);'),
-    'deptlooked' => array('s_an',  'if ($deptRes[\'looked\']) $top_viewers = penumbra_an_dept_decorate(', '$top_viewers = penumbra_an_dept_decorate('),
-    'deptscope'  => array('s_an',  'penumbra_an_departments($run, $oracleConn, "REPORT_ID = :rid $timeFilter $whenFilter $exclSql",', 'penumbra_an_departments($run, $oracleConn, "REPORT_ID = :rid $timeFilter $whenFilter",'),
+    'deptscope'  => array('s_all', 'penumbra_an_departments($run, $oracleConn, "1=1 $sysSql $anNoDashSql $exclSql $timeFilter', 'penumbra_an_departments($run, $oracleConn, "1=1 $sysSql $anNoDashSql $timeFilter'),
     'deptrank'   => array('s_sh',  '$out[\'colleges\'] = penumbraRankColleges($viewsByUser, $out[\'map\'], $rankMax);', '$out[\'colleges\'] = penumbraRankColleges($viewsByUser, $out[\'map\'], 10);'),
     'deptcase'   => array('s_sh',  '$key = strtolower(trim((string)$row[\'user\']));', '$key = trim((string)$row[\'user\']);'),
     'mixneg'     => array('s_sh',  "'Views'      => max(0, (int)\$views - (int)\$dash),", "'Views'      => (int)\$views - (int)\$dash,"),
@@ -233,7 +238,7 @@ $mutants = array(
     'heatcap'    => array('s_sh',  '<caption><?php echo htmlspecialchars($caption); ?></caption>', '<caption><?php echo $caption; ?></caption>'),
     'deptesc'    => array('s_sh',  '<?php echo htmlspecialchars($d[\'label\']); ?></button>', '<?php echo $d[\'label\']; ?></button>'),
     'collpill'   => array('s_sh',  '<?php if ($c[\'code\'] !== \'\'): ?><span class="pill">', '<?php if (false): ?><span class="pill">'),
-    'rowcut'     => array('s_an',  'penumbra_an_dept_rows($top_depts);', 'penumbra_an_dept_rows(array_slice($top_depts, 0, 10));'),
+    'rowcut'     => array('s_all', 'penumbra_an_dept_rows($depts);', 'penumbra_an_dept_rows(array_slice($depts, 0, 10));'),
     'e5start'    => array('s_sh',  "(\$w['trendHourly'] ? 'SYSDATE-1'", "(\$w['trendHourly'] ? 'SYSDATE'"),
     'e5ipkey'    => array('s_sh',  ": (isset(\$sd['ip']) ? \$sd['ip'] : null);", ": null;"),
     'e5sparkcut' => array('s_sh',  "\$sparkTimeCut    = (\$sparkHourly || \$sparkDaily) ? substr(\$timeFilter, 4)", "\$sparkTimeCut    = (\$sparkHourly || \$sparkDaily) ? substr(\$timeFilter, 0)"),
@@ -246,14 +251,12 @@ $mutants = array(
     'e6clip'     => array('s_sh',  "            return (mb_strlen(\$s) > \$max) ? mb_substr(\$s, 0, \$max) . '\u{2026}' : \$s;", "            return (strlen(\$s) > \$max) ? substr(\$s, 0, \$max) . '\u{2026}' : \$s;"),
     'e6flag'     => array('s_sh',  "            if (isset(\$bpIps[\$ip])) {", "            if (false) {"),
     'e6vspark'   => array($tvKey,  "\$tv['spark'][\$idx] = isset(\$byUser[\$tv['user']][\$kk]) ? \$byUser[\$tv['user']][\$kk] : 0;", "\$tv['spark'][\$idx] = isset(\$byUser[strtolower(\$tv['user'])][\$kk]) ? \$byUser[strtolower(\$tv['user'])][\$kk] : 0;"),
-    'e6feedscope'=> array('s_an',  "penumbra_an_report_feed(\$run, \$report_id_num, \$scopeSql, \$scopeBinds,", "penumbra_an_report_feed(\$run, \$report_id_num, '', array(),"),
-    'e6gate'     => array('s_an',  "\$feed = \$can_see_people\n", "\$feed = true\n"),
     'e6size'     => array('s_sh',  "        if (\$FEED_FETCH < 50)        \$FEED_FETCH = 50;", "        if (\$FEED_FETCH < 10)        \$FEED_FETCH = 10;"),
     'e3bspark'   => array('s_sh',  "                if (isset(\$byUser[\$u][\$kk])) \$out[\$u][\$idx] = \$byUser[\$u][\$kk];", "                if (isset(\$byUser[strtolower(\$u)][\$kk])) \$out[\$u][\$idx] = \$byUser[strtolower(\$u)][\$kk];"),
     'e3bchunk'   => array('s_sh',  "array_chunk(array_keys(\$out), 900)", "array_chunk(array_keys(\$out), 2000)"),
     'e3bgate'    => array('s_all', "if (\$anReportScope && \$anCanSeePeople) {\n    \$anUserIds", "if (\$anReportScope) {\n    \$anUserIds"),
     'e3bseam'    => array('s_all', "penumbra_an_report_top_ips(\$run, \$anRid, \$anWin, \$anRepSeamCount, \$anRepBinds,", "penumbra_an_report_top_ips(\$run, \$anRid, \$anWin, '', array(),"),   // re-anchored 2026-11-29 (the counting seam)
-    'e3b2gate'   => array('s_all', "if (!\$anCalMode && \$anCanSeePeople) {\n    if (\$anReportScope) {\n        \$anFeed = penumbra_an_report_feed(", "if (!\$anCalMode) {\n    if (\$anReportScope) {\n        \$anFeed = penumbra_an_report_feed("),   // re-anchored 2026-11-29 (the feed at both scopes since 2026-10-03)
+    'e3b2gate'   => array('s_all', "if (!\$anCalMode && \$anCanSeePeople) {\n    // Views: report opens", "if (!\$anCalMode) {\n    // Views: report opens"),   // re-anchored 2026-11-29 (the feed at both scopes since 2026-10-03)
     'e3b2scope'  => array('s_all', "penumbra_an_report_feed(\$run, \$anRid, (\$anRepSeam === '' ? '' : ' ' . \$anRepSeam) . \" \$timeFilter \$whenFilter\$anFeedPreset\", \$anRepBinds,", "penumbra_an_report_feed(\$run, \$anRid, \" \$timeFilter \$whenFilter\$anFeedPreset\", array(),"),   // re-anchored 2026-11-29 (the feed runs on the cards' seam since 2026-10-03)
     'e3b2target' => array('s_all', "'feed:view'      => array('feed:view',", "'feed:view'      => array('#card-feed',"),
     'e4ipgate'   => array('s_all', "\$ipSearch = (\$anReportScope && \$anCanSeePeople && isset(\$_GET['ip']))", "\$ipSearch = (\$anReportScope && isset(\$_GET['ip']))"),
@@ -275,10 +278,11 @@ $mutants = array(
 );
 if ($MUTANT !== '') {
     if (!isset($mutants[$MUTANT])) { fwrite(STDERR, "unknown mutant\n"); exit(2); }
-    list($k, $from, $to) = $mutants[$MUTANT];
-    $n = substr_count($src[$k], $from);
-    if ($n !== 1) { fwrite(STDERR, "mutant anchor found $n times\n"); exit(2); }
-    $src[$k] = str_replace($from, $to, $src[$k]);
+    foreach (array_chunk($mutants[$MUTANT], 3) as list($k, $from, $to)) {   // (2026-12-29, faultfix5) a fault may need more than one edit
+        $n = substr_count($src[$k], $from);
+        if ($n !== 1) { fwrite(STDERR, "mutant anchor found $n times\n"); exit(2); }
+        $src[$k] = str_replace($from, $to, $src[$k]);
+    }
     echo "MUTANT: $MUTANT applied\n";
 }
 
@@ -313,7 +317,14 @@ eval(lift($src['db'], $dbFns));
 foreach ($dbFns as $f) t_ok(function_exists($f), "lifted $f from db_connection.php");
 $GLOBALS['__hasMetrics'] = true;
 function penumbraAuditHasMetrics() { return $GLOBALS['__hasMetrics']; }
-if (isset($src['b5_an'])) {
+// (2026-12-29, faultfix5) In single-tree mode too: section 5 checks the departments and the mix only "if (function_exists(...))", so without the
+// old pages those checks were skipped without a word, and section 16 needs all of them. No extension is asked for there: the
+// feed's two mb_ functions, for valid UTF-8.
+if ($SINGLE && !function_exists('mb_strlen')) {
+    function mb_strlen($s) { return (int)preg_match_all('/./us', (string)$s); }
+    function mb_substr($s, $a, $n = null) { return implode('', array_slice(preg_split('//u', (string)$s, -1, PREG_SPLIT_NO_EMPTY), $a, $n)); }
+}
+if ($SINGLE || isset($src['b5_an'])) {
     // Increment 5 (the one engine, E2a): the report page's own card builders.
     $inc5Fns = array('penumbra_an_window_start_lit', 'penumbra_an_report_counters', 'penumbra_an_report_system',
                      'penumbra_an_report_sparks', 'penumbra_an_report_kpis');
@@ -324,7 +335,7 @@ if (isset($src['b6_an']) && !function_exists('mb_strlen')) {
     // The feed clips its detail with mb_strlen()/mb_substr(); php.exe -n loads no extension.
     fwrite(STDERR, "increment 6 needs mbstring: add -d extension_dir=//oitras.oit.ncsu.edu/d\$/Utilities/PHP_penumbra/ext -d extension=mbstring (forward slashes)\n"); exit(2);
 }
-if (isset($src['b6_an'])) {
+if ($SINGLE || isset($src['b6_an'])) {
     // Increment 6 (the one engine, E3a): the person-level builders - Top
     // viewers, Top IPs, the activity feed (+ its family rule and fetch size).
     // The feed's family rule asks db_connection.php's benign-abort predicate.
@@ -333,12 +344,13 @@ if (isset($src['b6_an'])) {
     eval(lift($src['s_sh'], array_values(array_diff($inc6Fns, array('penumbra_an_report_top_viewers')))));
     eval(lift($src[$tvKey], array('penumbra_an_report_top_viewers')));
     foreach ($inc6Fns as $f) t_ok(function_exists($f), "lifted $f");
+    eval(lift($src['s_sh'], array('penumbra_an_hand_import_actions')));   // (2026-12-29, faultfix5) the family rule asks it since 2026-12-16
     eval(lift($src['db'], array('penumbraClientErrorIsBenign')));
     t_ok(function_exists('penumbraClientErrorIsBenign'), 'lifted penumbraClientErrorIsBenign from db_connection.php');
     // penumbra_an_report_sparks() gives the viewer sparks their axis
     if (!function_exists('penumbra_an_report_sparks')) eval(lift($src['s_sh'], array('penumbra_an_window_start_lit', 'penumbra_an_report_sparks')));
 }
-if (isset($src['b4_an'])) {
+if ($SINGLE || isset($src['b4_an'])) {
     // Increment 4's mix builder and panel-body renderers (the renderers carry
     // inline HTML - lift() keeps the close/open-tag tokens, eval() runs them as
     // written).
@@ -346,7 +358,7 @@ if (isset($src['b4_an'])) {
     eval(lift($src['s_sh'], $inc4Fns));
     foreach ($inc4Fns as $f) t_ok(function_exists($f), "lifted $f");
 }
-if (isset($src['b3_an'])) {
+if ($SINGLE || isset($src['b3_an'])) {
     // Increment 3's builders, and the REAL directory resolvers both the old
     // inline blocks and the builders call - lifted from the app's
     // penumbra_directory.php (which this increment does not change) and run
@@ -1609,6 +1621,114 @@ if (strpos($src['s_sh'], 'function penumbra_an_report_scope(') !== false) {
     t_eq(penumbra_an_report_scope($scopeConn15($rowPriv), '  ', false, 'own1', '', $cfg15)['status'], 400, 'scope gate: no id = 400');
     t_eq(penumbra_an_report_scope($scopeConn15(false), 'zz', false, 'own1', '', $cfg15)['status'], 404, 'scope gate: no such report = 404');
     t_eq(substr_count($src['s_all'], "\$isAdmin, \$currentUserKey, \$user_ouc, \$config, empty(\$noadm));"), 1, 'the engine passes empty($noadm) as the roles flag');
+}
+// =========================================================================================
+// 16. the shared builders and the engine's calls of them, on their own (2026-12-29, faultfix5). Sections 1 to 5,
+// 7 and 11 compare with pages of October 2026 and are skipped in single-tree mode, so 34 of the
+// 62 faults above turned nothing red any more, or had lost their line with the old report page.
+// What they broke has its check here, against the build under test and written out: every
+// filter of the engine's calls is a marker (WHEN16, USER16 ...), so a query shows which it kept.
+// =========================================================================================
+if ($SINGLE) {
+    section('16. the shared builders and the engine\'s calls, on their own');
+    if (!function_exists('penumbra_an_report_subscribers')) eval(lift($src['s_sh'], array('penumbra_an_report_subscribers')));
+    $clock16 = strtotime('2026-10-01 14:37:12'); $sql16 = array();
+    $say16  = function ($rowsOf) use (&$sql16) { return function ($sql, $binds) use ($rowsOf, &$sql16) { $sql16[] = array(norm_sql($sql), $binds); return $rowsOf($sql, count($sql16) - 1); }; };
+    $none16 = function () { return array(); };
+    $mark16 = function ($i) use (&$sql16) { preg_match_all('/\b([A-Z]+)16\b/', isset($sql16[$i]) ? $sql16[$i][0] : '', $m); $o = array_values(array_unique($m[1])); sort($o); return implode(' ', $o); };
+
+    // the trend
+    list($s, $p, $l) = penumbra_an_trend_series($say16(function ($sql) {
+        $m = array('2026-07' => 7, '2026-05' => 5, '2026-08' => 8); $o = array();
+        if (strpos($sql, 'ORDER BY 1') !== false) ksort($m);
+        foreach ($m as $k => $c) $o[] = array('BUCKET' => $k, 'CNT' => (string)$c);
+        return $o;
+    }), 'X = 1', array(), window_env(array('range' => 'all'), $clock16), array(), 't');
+    t_eq(array(array_slice($l, 0, 5), array_slice($s, 0, 5)), array(array('2026-05', '2026-06', '2026-07', '2026-08', '2026-09'), array(5, 0, 7, 8, 0)), 'the monthly trend: every month from the first on, in order, an empty one as 0');
+    $sql16 = array(); $w = window_env(array('range' => 'custom', 'from' => '2026-08-01', 'to' => '2026-08-15'), $clock16);
+    list($s, $p, $l) = penumbra_an_trend_series($say16(function ($sql, $i) {
+        $o = array(); for ($d = strtotime('2026-07-01 12:00:00'); $d < strtotime('2026-09-01'); $d = strtotime('+1 day', $d)) $o[] = array('BUCKET' => date('Y-m-d', $d), 'CNT' => date('j', $d));
+        return $o;
+    }), 'X = 1', array(), $w, array(), 't');
+    t_eq(array($l[0], $l[count($l) - 1], $s), array('Aug 1', 'Aug 15', range(1, 15)), 'a custom range in the past draws its own days, not the last ones');
+    t_ok(count($sql16) === 2 && strpos($sql16[0][0], norm_sql($w['timeFilter'])) !== false && strpos($sql16[1][0], norm_sql($w['priorFilter'])) !== false && norm_sql($w['timeFilter']) !== norm_sql($w['priorFilter']),
+         'the bars read the window, the dashed line the window before it');
+
+    // the counters
+    $w30 = window_env(array('range' => '30'), $clock16);
+    foreach (array('dash_views' => 'timeFilter', 'dash_views_prior' => 'priorFilter') as $n16 => $f16)
+        t_ok(strpos(penumbra_an_counter_sql($n16, $w30), penumbra_an_dash_like()) !== false && strpos(penumbra_an_counter_sql($n16, $w30), $w30[$f16]) !== false, "'$n16' counts only what came through a dashboard");
+    $cards16 = function ($sql) {   // each figure asked for is 3; the last save, the last run and the failed passwords have rows of their own
+        if (strpos($sql, 'ROWNUM') !== false) return array(array('USER_ID' => 'jdoe', 'ACTION' => 'SCHEDULE_RUN_OK', 'TS' => '2026-09-30 11:00'));
+        if (preg_match('/ AS SD\b/', $sql)) return array(array('SD' => '{"ip_address":"10.0.0.1"}'), array('SD' => '{"ip":"10.0.0.2"}'), array('SD' => '{"ip_address":"10.0.0.1"}'), array('SD' => 'not json'), array('SD' => null));
+        preg_match_all('/ AS ([A-Z_]+)/', $sql, $m);
+        return array(array_fill_keys($m[1], '3'));
+    };
+    $GLOBALS['__hasMetrics'] = true;
+    list($sys16, $bp16) = penumbra_an_report_system($say16($cards16), 42, $w30, 't', 'AND USER16 = :u', array(':u' => 'jdoe'));
+    list($sys16d) = penumbra_an_report_system(function () { throw new Exception('fake DB down'); }, 42, $w30, 't');
+    t_eq(array_values(array_diff(array_keys($sys16), array_keys($sys16d))), array(), 'the report\'s cards: no figure comes back under a name the page does not read');
+    t_eq(array(array_keys($bp16), $sys16['BADPASS_IP_COUNT']), array(array('10.0.0.1', '10.0.0.2'), 2), 'the addresses of failed passwords: each once, under the old key "ip" too');
+    $start16 = array();
+    foreach (array(array('range' => '24h'), array('range' => '30'), array('range' => 'custom', 'from' => '2026-08-01', 'to' => '2026-08-15'), array('range' => 'all')) as $g16) $start16[] = penumbra_an_window_start_lit(window_env($g16, $clock16));
+    t_eq($start16, array('SYSDATE-1', 'TRUNC(SYSDATE)-29', "TO_DATE('2026-08-01','YYYY-MM-DD')", "TO_DATE('0001-01-01','YYYY-MM-DD')"), '"new" viewers are new since the moment the window opens');
+    $sql16 = array(); $sp16 = penumbra_an_report_sparks($say16($none16), 42, $w30, array(), 'AND EXCL16 = 1', array(), 't');
+    t_ok(isset($sql16[0]) && strpos($sql16[0][0], 'AND AND') === false && strpos($sql16[0][0], norm_sql($w30['timeFilter'])) !== false, 'the cards\' sparks: the window\'s own filter, with one AND');
+    $mo16 = array(); foreach ($sql16 as $i => $q16) if (strpos($q16[0], "ADD_MONTHS(TRUNC(SYSDATE,'MM'), -23)") !== false) $mo16[] = $mark16($i);
+    t_eq($mo16, array('EXCL'), 'Total Views\' own months leave out what its number leaves out');
+    $k16 = penumbra_an_report_counters($say16($cards16), 42, $w30, '', array(), 't');
+    $named16 = array(); foreach (array(true, false) as $people16) $named16[] = strpos(json_encode(penumbra_an_report_kpis($k16, $sys16, $sp16, $w30, $people16, 3)), 'jdoe') !== false;
+    t_eq($named16, array(true, false), 'who saved last is named to those who may see people, to nobody else');
+
+    // departments and colleges
+    $crowd16 = array(); for ($i = 0; $i < 1300; $i++) $crowd16[] = array('USER_ID' => ($i % 7 === 3) ? ' U' . $i . ' ' : 'u' . $i, 'VIEWS' => '2');
+    $dep16 = penumbra_an_departments(function () use ($crowd16) { return $crowd16; }, new FakeDirConn(false), 'X = 1', array());
+    t_ok(count($dep16['colleges']) > 10 && count($dep16['depts']) > 10, 'every college is ranked, not the first ten');
+    $known16 = function ($u) { $f = fake_person(strtolower(trim($u))); return $f && $f['OUC'] !== '' && $f['DEPT_NAME'] !== ''; };
+    $who16 = ''; foreach ($crowd16 as $c16) if ($c16['USER_ID'][0] === ' ' && $known16($c16['USER_ID'])) { $who16 = $c16['USER_ID']; break; }
+    $dec16 = penumbra_an_dept_decorate(array(array('user' => $who16)), $dep16['map']);
+    t_ok($who16 !== '' && $dec16[0]['dept'] !== '' && $dec16[0]['ouc'] !== '', 'an id written with capitals or spaces still finds its Department');
+    ob_start();
+    penumbra_an_dept_rows(array(array('known' => true, 'ouc' => '140101', 'label' => 'R&D <b>"x"</b>', 'dept' => 'R&D', 'views' => 3, 'users' => 1)));
+    penumbra_an_college_rows(array(array('known' => false, 'code' => '99', 'label' => '<i>Unknown</i>', 'views' => 2, 'users' => 1), array('known' => false, 'code' => '', 'label' => '(not in directory)', 'views' => 1, 'users' => 1)));
+    $h16 = ob_get_clean();
+    t_ok(strpos($h16, 'R&amp;D &lt;b&gt;') !== false && strpos($h16, '&lt;i&gt;') !== false && !preg_match('/<[bi]>/', $h16), 'department and college names are escaped');
+    t_eq(array(substr_count($h16, '<span class="pill">99</span>'), substr_count($h16, 'class="pill"')), array(1, 2), 'an unknown college shows its code; the bucket without one shows none');
+
+    // the feed, the addresses, the subscribers
+    t_eq(array(penumbra_an_feed_family('AUDIT_ACK'), penumbra_an_feed_family('BADPASS'), penumbra_an_feed_family('OPEN')), array('bad', 'bad', 'view'), 'an acknowledged error is found under Errors');
+    t_eq(array(penumbra_an_feed_fetch_size(array('feed' => '10')), penumbra_an_feed_fetch_size(array('feed' => '99999')), penumbra_an_feed_fetch_size(array())), array(array(50, 2000), array(2000, 2000), array(200, 2000)), 'the feed fetches 50 to 2,000 rows, 200 if nobody asks');
+    $e16 = "\xC3\xA9"; $msg16 = array(str_repeat($e16, 150) . str_repeat('x', 100), str_repeat($e16, 200));
+    $feed16 = penumbra_an_report_feed(function () use ($msg16) { $o = array(); foreach ($msg16 as $m) $o[] = array('TS' => '2026-10-01 10:00:00', 'USER_ID' => 'amy', 'ACTION' => 'QUERY_TIMEOUT', 'SD' => json_encode(array('message' => $m))); return $o; }, 42, '', array(), 200, 't');
+    t_eq(array_map(function ($r) { return $r['meta']; }, $feed16), array(str_repeat($e16, 150) . str_repeat('x', 50) . "\u{2026}", $msg16[1]), 'a long message is cut after 200 characters, not bytes');
+    $ips16 = penumbra_an_report_top_ips(function () { return array(array('IP' => '10.0.0.1', 'HITS' => '5', 'USERS' => '1'), array('IP' => '10.0.0.9', 'HITS' => '4', 'USERS' => '1')); }, 42, $w30, '', array(), array('10.0.0.1' => true), 100, 't');
+    t_eq(array($ips16[0]['tag'], $ips16[1]['tag']), array('flagged', 'campus'), 'an address with a failed password is flagged, from whatever network');
+    $con16 = new FakeSubConn(array(array('OPTIONS' => '{"subscriptions_enabled":true,"subscribers":["a","b"]}'), array('OPTIONS' => '{"subscriptions_enabled":true,"_test_run_transient":true,"subscribers":["c"]}')), null);
+    t_eq(penumbra_an_report_subscribers($con16, 'rpt   '), array('tasks' => 1, 'subs' => 2), 'a schedule\'s test run is not a second schedule');
+    t_ok(in_array('bind :sid="rpt"', $con16->log, true), 'the short id is looked up without its padding');
+
+    // the engine's own calls: cut from the page, run as written
+    $env16 = array('anWin' => $w30, 'hourAxis' => array(), 'k' => array(), 'oracleConn' => new FakeDirConn(false),
+        'whenFilter' => 'AND WHEN16 = 1', 'timeFilter' => 'AND TIME16 = 1', 'actionFilter' => 'AND ACTION16 = 1', 'sysSql' => 'AND SYS16 = 1', 'anNoDashSql' => 'AND NODASH16 = 1',
+        'exclSql' => 'AND EXCL16 = :ex0', 'trendExclSql' => 'AND EXCL16 = :ex0', 'exclBinds' => array(':ex0' => 'adm'), 'trendExclBinds' => array(':ex0' => 'adm'),
+        'userFilter' => 'AND USER16 = :us', 'reportFilter' => 'AND REP16 = :rs', 'commonBinds' => array(':us' => 'jdoe', ':rs' => 'abc'));
+    $sql16 = array(); run_new(callOf($src['s_all'], 'penumbra_an_trend_series', 'the engine\'s trend'), array('run' => $say16($none16)) + $env16, array());
+    t_eq(array($mark16(0), $mark16(1)), array_fill(0, 2, 'ACTION EXCL REP SYS USER WHEN'), 'engine: the trend keeps every filter of the page, the exclusion with them');
+    $sql16 = array();
+    run_new("try {\n" . cut($src['s_all'], '    $k = array_merge($k, penumbra_an_counts($run, "1=1 $sysSql $whenFilter $userFilter $reportFilter"', 'system-KPI query failed: " . $e->getMessage()); }', 'the engine\'s system counters'),
+            array('run' => $say16($cards16)) + $env16, array());
+    t_eq(array($mark16(0), $mark16(1), count($sql16)), array('REP SYS USER WHEN', 'REP USER WHEN', 2), 'engine: saves and system figures keep the weekday / hour, the person and the report, and never the Hide boxes');
+    foreach (array(200, 0) as $n16) {   // viewers, then nobody: a users table with one who only saved
+        $upd16 = ''; for ($i = 0; $upd16 === ''; $i++) if ($known16('saver' . $i)) $upd16 = 'saver' . $i;
+        $sql16 = array();
+        list($deps16, $users16) = run_new(cut($src['s_all'], '$depts     = array();', 'departments query failed: " . $e->getMessage()); }', 'the engine\'s departments'),
+            array('run' => $say16(function () use ($crowd16, $n16) { return array_slice($crowd16, 0, $n16); }), 'users' => array(array('user' => $upd16))) + $env16, array('depts', 'users'));
+        t_eq(array($mark16(0), $sql16[0][1]), array('EXCL NODASH REP SYS TIME USER WHEN', array(':ex0' => 'adm', ':us' => 'jdoe', ':rs' => 'abc')), 'engine: the departments keep every filter of the page, with exactly its binds');
+        t_ok(strpos($sql16[0][0], 'FETCH FIRST 1000 ROWS ONLY') !== false, 'engine: the 1,000 heaviest viewers are looked up, no more');
+        t_ok(!empty($users16[0]['dept']) && ($n16 === 0 || count($deps16) > 10), "engine: one who only saved has a Department too ($n16 viewers)");
+    }
+    t_eq(substr_count($src['s_all'], '<?php penumbra_an_dept_rows($depts); ?>'), 1, 'engine: the page gets every ranked department (Show more opens them in steps)');
+    read_log($tmpLog);
 }
 @unlink($tmpLog);
 

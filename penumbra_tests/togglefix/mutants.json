@@ -70,8 +70,8 @@
   "edits": [
    [
     "js/main.js",
-    "                $('#journalRowNotesEnable').prop('checked', !!window._penumbraJournalRowNotes);\n",
-    ""
+    "                populateKeyPicker(); renderToggleDefs(); renderNotesDefs(); syncConfigFromUI();",
+    "                window._penumbraJournalRowNotes = false; populateKeyPicker(); renderToggleDefs(); renderNotesDefs(); syncConfigFromUI();"
    ]
   ],
   "must": [
@@ -4182,8 +4182,8 @@
   "edits": [
    [
     "js/main.js",
-    "sig = n + '|' + rowKey + (keyDirty() ? '|d' : '') + '|' + pvw;\n",
-    "sig = n + '|' + rowKey + '|' + pvw;\n"
+    "sig = n + '|' + rowKey + (keyDirty() ? '|d' : '') + '|' + pvw + notesSay(noteKeyCol(rowKey));",
+    "sig = n + '|' + rowKey + '|' + pvw + notesSay(noteKeyCol(rowKey));"
    ]
   ],
   "must": [
@@ -4273,8 +4273,8 @@
   "edits": [
    [
     "js/main.js",
-    "note_text: noteText, row_keys: keys, key_cols: keyCols() }),",
-    "note_text: noteText, row_keys: keys }),"
+    "note_text: noteText, row_keys: keys, note_col: noteCol, key_cols: keyCols() }),",
+    "note_text: noteText, row_keys: keys, note_col: noteCol }),"
    ]
   ],
   "must": [
@@ -4765,8 +4765,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "        // The journal must be on (2026-10-08), as the page only offers bulk notes then.\n        $refusal = journalToggleWriteRefusal($report, null, $currentUserKey, $isAdmin);\n        if ($refusal === null) $refusal = journalWriteKeyRefusal($report, $data);   // the page's key columns (2026-10-08)\n        // (2026-11-17, bulkshared) A Shared-note report keeps one note per row - its newest root: a bulk note became every\n        // shown row's note at once, replacing what each row held (in cells, copies, exports and emails). Refused there.\n        if ($refusal === null && !empty(journalReportStateFlags($report)['shared'])) {\n            $refusal = 'This report\\'s Notes column is a Shared note (one note per row), so a bulk note would replace every row\\'s note. Edit the rows\\' notes in their cells instead.';\n        }\n        if ($refusal !== null) {\n            echo json_encode(array('status' => 'error', 'message' => $refusal));\n            exit;\n        }\n        if (journalEnsureFiledFor($report) === 'error') {\n",
-    "        // The journal must be on (2026-10-08), as the page only offers bulk notes then.\n        $refusal = journalToggleWriteRefusal($report, null, $currentUserKey, $isAdmin);\n        if ($refusal === null) $refusal = journalWriteKeyRefusal($report, $data);   // the page's key columns (2026-10-08)\n        // (2026-11-17, bulkshared) A Shared-note report keeps one note per row - its newest root: a bulk note became every\n        // shown row's note at once, replacing what each row held (in cells, copies, exports and emails). Refused there.\n        if ($refusal === null && !empty(journalReportStateFlags($report)['shared'])) {\n            $refusal = 'This report\\'s Notes column is a Shared note (one note per row), so a bulk note would replace every row\\'s note. Edit the rows\\' notes in their cells instead.';\n        }\n        if ($refusal !== null) {\n            echo json_encode(array('status' => 'error', 'message' => $refusal));\n            exit;\n        }\n        if (false) {\n"
+    " is a Shared note (one note per row), so a bulk note would replace every row\\'s note. Edit the rows\\' notes in their cells instead.';\n        }\n        if ($refusal !== null) {\n            echo json_encode(array('status' => 'error', 'message' => $refusal));\n            exit;\n        }\n        if (journalEnsureFiledFor($report) === 'error') {\n",
+    " is a Shared note (one note per row), so a bulk note would replace every row\\'s note. Edit the rows\\' notes in their cells instead.';\n        }\n        if ($refusal !== null) {\n            echo json_encode(array('status' => 'error', 'message' => $refusal));\n            exit;\n        }\n        if (false) {\n"
    ]
   ],
   "must": [
@@ -5824,8 +5824,8 @@
   "edits": [
    [
     "manage_journal.php",
-    "            $row_line = journalRowRefLine($scope, journalRowRefText($scope, $refKey[0], $ref_snap));\n",
-    "            $row_line = journalRowRefLine($scope, journalRowRefText($scope, $row_key, $ref_snap));\n"
+    "            $row_line = journalRowRefLine($scope, journalRowRefText($scope, $refKey[0], $ref_snap), $scope === 'row' ? ",
+    "            $row_line = journalRowRefLine($scope, journalRowRefText($scope, $row_key, $ref_snap), $scope === 'row' ? "
    ]
   ],
   "must": [

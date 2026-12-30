@@ -15,6 +15,7 @@
 # Writes summary.txt. Exit code 1 when any assertion fails.
 # =============================================================================
 param([string]$Worker = '', [string]$Client = '', [string]$Mutant = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Continue'
 $here = $PSScriptRoot; if (-not $here) { $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\renderworker' }   # empty when run as a scriptblock: never fall back to the caller's cwd
 $phpDir = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra'
@@ -71,7 +72,8 @@ Write-Host "      worker: $Worker"; Write-Host "      client: $Client"
 Write-Host "[2/4] worker up"
 $w1 = StartWorker $wut "$here\worker1.out" @()
 $hb = Join-Path $q 'worker.heartbeat'
-Assert 'worker: heartbeat appears within 10s' (Wait-Until { Test-Path $hb } 10000) ''
+# (2026-12-29) While the CPU is full a new worker needs 4 to 12 s until it is up: each of the three has 60 s (they had 10, 15 and 20). A wait ends as soon as its worker is up, or has ended.
+Assert 'worker: heartbeat appears within 60s' (Wait-Until { Test-Path $hb } 60000) ''
 Assert 'worker: lock file holds its PID' ((Test-Path (Join-Path $q 'worker.lock')) -and ((Get-Content (Join-Path $q 'worker.lock') -Raw).Trim() -eq "$($w1.Id)")) (Get-Content (Join-Path $q 'worker.lock') -Raw -ErrorAction SilentlyContinue)
 
 Write-Host "[3/4] renders"
@@ -108,7 +110,7 @@ Assert 'sweep: files older than the stale window are removed' (Wait-Until { -not
 Assert 'sweep: worker.* files survive the sweep' ((Test-Path "$q\worker.log") -and (Test-Path $hb)) ''
 # single instance
 $w2 = StartWorker $wut "$here\worker2.out" @()
-$w2.WaitForExit(15000) | Out-Null
+$w2.WaitForExit(60000) | Out-Null
 $w2out = Get-Content "$here\worker2.out" -Raw -ErrorAction SilentlyContinue
 Assert 'single instance: a second worker sees the lock and exits' ($w2.HasExited -and $w2out -match 'holds the lock') ($w2out)
 Assert 'single instance: the first worker is still alive' (-not $w1.HasExited) ''
@@ -120,7 +122,7 @@ Write-Host "[4/4] stop + recovery"
 Stop-Process -Id $w1.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1
 Assert 'recovery: a killed worker leaves a stale lock' (Test-Path (Join-Path $q 'worker.lock')) ''
 $w3 = StartWorker $wut "$here\worker3.out" @('-Once')
-$w3.WaitForExit(20000) | Out-Null
+$w3.WaitForExit(60000) | Out-Null
 $w3out = Get-Content "$here\worker3.out" -Raw -ErrorAction SilentlyContinue
 Assert 'recovery: the next worker takes over a stale lock and runs' ($w3out -match 'stale lock' -and $w3out -match 'worker stop') ($w3out)
 Assert 'recovery: -Once removes its lock on exit' (-not (Test-Path (Join-Path $q 'worker.lock'))) ''

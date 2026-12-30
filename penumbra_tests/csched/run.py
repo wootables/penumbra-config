@@ -81,7 +81,7 @@ MUTANTS = {
     'm-pill': ([('inc', "'border:1px solid ' . ($ps !== '' ? 'transparent' : $th['text']) . ';' . ($ps !== '' ? $ps : 'color:' . $th['text'] . ';')", "($ps !== '' ? $ps : 'background-color:' . $th['alt'] . ';color:' . $th['text'] . ';')")], ['P-pillThemed', 'P-pillRuled']),
     # (csz) the size shown at save ignored / no notes on the cards
     'm-sentsize': ([('inc', "(isset($x['size']) && in_array($x['size'],", "(false && in_array($x['size'],")], ['P-cfgSentSize']),
-    'm-notes': ([('inc', "            if ($notes !== '' && _pnb_cm_text($C($notes)['raw']) !== '') $h .= ", "            if (false) $h .= ")], ['P-notes']),
+    'm-notes': ([('inc', "            foreach ($notes as $nn) if (_pnb_cm_text($C($nn)['raw']) !== '') $h .= ", "            foreach ($notes as $nn) if (false) $h .= ")], ['P-notes']),
     'm-pad': ([('inc', "border-radius:8px;padding:' . $ms['pad'] . ';", "border-radius:8px;padding:10px 12px;")], ['P-cardThemed', 'P-large', 'P-xlType']),
     'm-chips': ([('inc', "$id = ($chips && isset($cfg['lists'][$n])) ? $cfg['lists'][$n] : '';", "$id = '';")], ['P-chips']),
     'm-htmlchips': ([('inc', "if ($id === '' || substr($raw, 0, 2) === '@@' || strpos($raw, '<') !== false ||", "if ($id === '' ||")], ['P-chipsHtmlKept']),
@@ -116,7 +116,7 @@ MUTANTS = {
     'pd-cap': ([('inc', "            if ($shown >= $max) break 2;", "            if (false) break 2;")], ['P-pdfCap']),
     'pd-note': ([('inc', "    if ($cut) {\n        $left = $total - $shown;", "    if (false) {\n        $left = $total - $shown;")], ['P-pdfCap']),
     'pd-pill': ([('inc', "($pw ? '<td width=\"' . $pw . '%\" align=\"center\"", "(false ? '<td width=\"' . $pw . '%\" align=\"center\"")], ['P-pdfPill']),
-    'pd-list': ([('inc', "                if ($notes !== '' && strtoupper((string)$col) === $notes) continue;", "                continue;")], ['P-pdfPages']),
+    'pd-list': ([('inc', "                if (in_array(strtoupper((string)$col), $notes, true)) continue;", "                continue;")], ['P-pdfPages']),
     'pd-pivot': ([('inc', "    if ($viewMode === 'pivot') return penumbra_cards_pdf_tiles_for($data, $reportTitle);", "    if (false) return penumbra_cards_pdf_tiles_for($data, $reportTitle);")], ['P-pdfFor', 'P-pvPdfFor']),   # (pvsched: re-aimed at the pivot's route)
     'pd-mode': ([('pdf', "        if (!empty($cardPages)) {", "        if (false) {")], ['P-pdfRender']),
     'pd-land': ([('pdf', "                $pdf->AddPage('P');", "                $pdf->AddPage();")], ['P-pdfRender']),

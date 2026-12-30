@@ -7,10 +7,10 @@
 #                                          # (a file the stage lacks comes from live)
 #   powershell -File run.ps1 -Control      # one deliberately FALSE assertion in
 #                                          # each half; each must report FAIL 1
-#   powershell -File run.ps1 -Mutant       # 59 targeted mutants; each MUST go red
+#   powershell -File run.ps1 -Mutant       # 58 targeted mutants; each MUST go red
 #                                          # with the exact counts named below
 #   powershell -File run.ps1 -Mutant -Only AC   # just those ids (the first character
-#                                          # of each name: A-Z, 0-9, + and a-v;
+#                                          # of each name: A-Z, 0-9, + and b-v;
 #                                          # case-sensitive)
 #
 # WHAT IS UNDER TEST. Three engines turn [PROMPT;...] tags into SQL: js/main.js
@@ -92,6 +92,7 @@ param(
     [string]$Only = ''
 )
 
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; if (-not $here) { $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\promptparity' }   # empty when run as a scriptblock: never fall back to the caller's cwd
 if (-not $here) { $here = Split-Path -Parent $MyInvocation.MyCommand.Path }
@@ -292,11 +293,13 @@ if (-not $Mutant) {
 # counts are exact, per half: a mutant that stays green, or goes red somewhere
 # it was not expected to, means the suite is not pinning what it claims. A
 # mutant with no `builder` count expects the builder half to stay green (0).
-# Ids are the first character of the name and case-sensitive (a-e: the builder).
+# Ids are the first character of the name and case-sensitive (b-e: the builder).
+# (2026-12-29, faultfix5) The numbers follow corpus.txt: a case added there can turn red under a fault here. Eleven had fallen behind it.
+# To move one, read its red cases first (they are printed under WRONG).
 $mutApp = Join-Path $work 'mutapp'
 $mutants = @(
     @{ name = 'A: the browser puts back only "IN (...)" - the column is lost again, and NOT IN runs as IN'
-       file = 'js\main.js'; php = 0; browser = 22
+       file = 'js\main.js'; php = 0; browser = 26
        from = '                                replacement = `${fullColumn} ${operator} (${placeholders.join('', '')})`;'
        to   = '                                replacement = `IN (${placeholders.join('', '')})`;' },
     @{ name = 'B: the browser no longer parenthesises a list straight after IN when the operand cannot be read (c IN ''[tag]'')'
@@ -304,11 +307,11 @@ $mutants = @(
        from = '                            } else if (!parsedPrompt.template && /\bIN\s*$/i.test(finalQuery)) {'
        to   = '                            } else if (false) {' },
     @{ name = "C: PHP - quotes written around a tag are left standing (''01-JUL-22'' again)"
-       file = 'shared_logic.php'; php = 20; browser = 0
+       file = 'shared_logic.php'; php = 30; browser = 0
        from = "    if (!`$noQuote) {`n        `$before = (`$offset > 0)"
        to   = "    if (false) {`n        `$before = (`$offset > 0)" },
     @{ name = 'D: PHP - template="..." keeps its wrapping quotes'
-       file = 'shared_logic.php'; php = 49; browser = 0
+       file = 'shared_logic.php'; php = 87; browser = 0
        from = '            return substr($v, 1, -1);'
        to   = '            return $v;' },
     @{ name = 'E: PHP - a list straight after IN is never given parentheses of its own'
@@ -316,7 +319,7 @@ $mutants = @(
        from = "    return preg_match('/\bIN\s*`$/i', (string)`$sqlBefore) === 1;"
        to   = '    return false;' },
     @{ name = 'F: ?json=1 - no control-prompt exit: a multi-select with template="" emits its list again'
-       file = 'index.php'; php = 1; browser = 0
+       file = 'index.php'; php = 3; browser = 0
        from = '                if ($isControlPrompt) {'
        to   = '                if (false) {' },
     @{ name = 'G: scheduler - the pair around a NOQUOTE tag is consumed too (c = a)'
@@ -344,11 +347,11 @@ $mutants = @(
        from = "            } else if (`$pType === 'multi-select' && penumbraPromptFollowsBareIn(penumbraPromptSqlBefore(`$sql, `$tagOffset, strlen(`$full_tag), false))) {"
        to   = '            } else if (false) {' },
     @{ name = 'K: scheduler - template="..." is not unquoted'
-       file = 'schedule_runner.php'; php = 22; browser = 0
+       file = 'schedule_runner.php'; php = 41; browser = 0
        from = '                $v = penumbraPromptUnquoteTemplate($v);'
        to   = '                $v = $v;' },
     @{ name = 'L: ?json=1 - template="..." is not unquoted (the state of things before 2026-09-21)'
-       file = 'index.php'; php = 22; browser = 0
+       file = 'index.php'; php = 41; browser = 0
        from = "                    `$params['template'] = penumbraPromptUnquoteTemplate(`$params['template']);"
        to   = "                    `$params['template'] = `$params['template'];" },
     # --- 2026-09-29: negated operators, the operand reader, the IS NULL idiom ---
@@ -369,19 +372,19 @@ $mutants = @(
        from = '                                : (parsedPrompt.logic === ''or'' ? '' OR '' : (negated ? '' AND '' : '' OR ''));'
        to   = '                                : (negated ? '' AND '' : '' OR '');' },
     @{ name = 'S: PHP - NOT in front of LIKE is read as the operand again: c (NOT LIKE ''A'' OR NOT LIKE ''B'')'
-       file = 'shared_logic.php'; php = 19; browser = 0
+       file = 'shared_logic.php'; php = 37; browser = 0
        from = '        if ($k < $i && $k >= 3 && strtoupper(substr($s, $k - 3, 3)) === ''NOT'' && !$isWord($k - 4)) {'
        to   = '        if (false) {' },
     @{ name = 'T: browser - NOT in front of LIKE is read as the operand again'
-       file = 'js\main.js'; php = 0; browser = 10
+       file = 'js\main.js'; php = 0; browser = 18
        from = '                if (k < i && k >= 3 && s.substring(k - 3, k).toUpperCase() === ''NOT'' && !isWord(k - 4)) {'
        to   = '                if (false) {' },
     @{ name = 'U: PHP - an expression operand is not read (UPPER(c) = [tag])'
-       file = 'shared_logic.php'; php = 30; browser = 0
+       file = 'shared_logic.php'; php = 32; browser = 0
        from = '    if ($j >= 1 && $s[$j - 1] === '')'') {'
        to   = '    if (false) {' },
     @{ name = 'V: browser - an expression operand is not read'
-       file = 'js\main.js'; php = 0; browser = 11
+       file = 'js\main.js'; php = 0; browser = 12
        from = '            if (j >= 1 && s.charAt(j - 1) === '')'') {'
        to   = '            if (false) {' },
     @{ name = 'W: PHP - "quoted" and [bracketed] names are not read'
@@ -417,7 +420,7 @@ $mutants = @(
        from = '                        const isNullCheck = /^\s*IS\s+(?:NOT\s+)?NULL\b/i.test(afterPrompt);'
        to   = '                        const isNullCheck = /^\s*IS\s+NULL\b/i.test(afterPrompt);' },
     @{ name = '5: browser - the look-ahead does not step past the closing quote of a stripped pair'
-       file = 'js\main.js'; php = 0; browser = 1
+       file = 'js\main.js'; php = 0; browser = 3
        from = '                        const afterPrompt = query.substring(prompt.index + prompt.fullMatch.length + (strippedTrailingQuote ? 1 : 0));'
        to   = '                        const afterPrompt = query.substring(prompt.index + prompt.fullMatch.length);' },
     @{ name = '6: browser - logic= read raw again (logic=AND joined with OR)'
@@ -445,12 +448,10 @@ $mutants = @(
        from = 'strpos($params[''template''], '':val'') !== false && !$isNullSubject) {'
        to   = 'strpos($params[''template''], '':val'') !== false) {' },
     # --- the Tag Generator's Join Logic menu (builder half) ---
-    @{ name = 'a: builder - Generate / Overwrite writes no logic= for OR again (a hand-written logic=or is lost)'
-       file = 'js\main.js'; php = 0; browser = 0; builder = 1
-       from = "        }`n`n        if (type === 'multi-select') {`n            if (`$('#promptLogic').val())   // '' = Automatic: nothing written"
-       to   = "        }`n`n        if (type === 'multi-select') {`n            if (`$('#promptLogic').val() && `$('#promptLogic').val() !== 'or')   // '' = Automatic: nothing written" },
-    @{ name = 'b: builder - the live preview / Test string writes no logic= for OR'
-       file = 'js\main.js'; php = 0; browser = 0; builder = 2
+    # (2026-12-29, faultfix5) a: is gone. Generate / Overwrite wrote the tag with a copy of its own until promptfix2 (2026-11-19, 596ca32); one place
+    # writes it for Generate, the preview and Test now, so b: turns the check of a: red as well.
+    @{ name = 'b: builder - the tag written for Generate, the live preview and Test has no logic= for OR (a hand-written logic=or is lost)'
+       file = 'js\main.js'; php = 0; browser = 0; builder = 3
        from = "            }`n        }`n        if (type === 'multi-select') {`n            if (`$('#promptLogic').val())   // '' = Automatic: nothing written"
        to   = "            }`n        }`n        if (type === 'multi-select') {`n            if (`$('#promptLogic').val() && `$('#promptLogic').val() !== 'or')   // '' = Automatic: nothing written" },
     @{ name = 'c: builder - re-editing a tag maps no logic= to OR again'

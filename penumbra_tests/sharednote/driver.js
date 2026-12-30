@@ -912,9 +912,8 @@
     di.checked = true; di.dispatchEvent(new Event('change', { bubbles: true })); await sleep(400);
     vo = (JR.buildStateObject() || {}).viewOptions || {};
     rec('T-off', !('journalNotesMode' in vo) && count(K3) === '3', 'Discussion is not written: ' + JSON.stringify(vo.journalNotesMode) + ' count ' + count(K3));
-    var rn = document.getElementById('journalRowNotesEnable');
-    rn.checked = false; rn.dispatchEvent(new Event('change', { bubbles: true })); await sleep(300);
-    rec('T-needs-notes', sh.disabled && di.disabled, 'no row notes: the type is not offered');
+    document.querySelector('#journalNotesDefs .journal-notes-def-remove').click(); await sleep(300);   // (2026-12-28, ncols) its line, and the type with it
+    rec('T-needs-notes', !document.getElementById('journalNotesModeShared') && !document.querySelector('#journalNotesDefs .journal-notes-type'), 'no Notes column: the type is not offered');
   };
   S.restore = async function () {
     var sh = document.getElementById('journalNotesModeShared');

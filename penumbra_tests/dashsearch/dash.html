@@ -65,13 +65,17 @@ function routeStub(ds, cols) {
 // made: tiles read only those. Without it the snapshot tile failed, and its error was what the live region announced.
 var SNAPS = [ { ID: 7, CREATED_AT: '2026-06-01 10:00:00', ROW_COUNT: 5, BY_EDITOR: '1' }, { ID: 8, CREATED_AT: '2026-06-15 10:00:00', ROW_COUNT: 8, BY_EDITOR: '1' },
               { ID: 9, CREATED_AT: '2026-07-01 10:00:00', ROW_COUNT: 2, BY_EDITOR: '1' } ];
+var SLOW = '';
 $.getJSON = function (url, params) {
   params = params || {};
   CALLS.push({ url: url, p: $.extend({}, params) });
   var d = $.Deferred();
   var delay = 10;
-  if (url === 'index.php' && params.dsearch && params.dsearch.indexOf('"AMOUNT > 1"') > -1) { delay = 700; }   // the race phase's slow filter
+  // the race phase's slow filter: (2026-12-29, faultfix5) its first read only (the tile d1), as reports are read two at a time: with both places taken the newer filter would wait
+  var slow = url === 'index.php' && params.dsearch && params.dsearch.indexOf('"AMOUNT > 1"') > -1 && !SLOW;
+  if (slow) { SLOW = 'under way'; delay = 1500; }
   setTimeout(function () {
+    if (slow) { SLOW = 'answered'; }
     if (url === 'index.php') {
       var rows = REP[params.id];
       if (!rows) { d.resolve({ data: [{ ERROR: 'Report Not Found (ID: ' + params.id + ')' }] }); return; }
@@ -213,8 +217,9 @@ splitChecks();
 setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 250);
 setTimeout(function () { window.scrollTo(0, 0); }, 600);
 
-until(function () { return ['e1', 'e2', 'e3', 'e4', 'e5'].every(booted) && stat('d1') !== ''; }, 9000).then(function (ready) {
-  ok('every frame and data tile loaded', ready, ['e1', 'e2', 'e3', 'e4', 'e5'].map(function (id) { return id + ':' + booted(id); }).join(' ') + ' d1=' + stat('d1'));
+// (2026-12-29, faultfix5) all three stat tiles the checks below read, not only the first
+until(function () { return ['e1', 'e2', 'e3', 'e4', 'e5'].every(booted) && ['d1', 'd3', 'd4'].every(function (id) { return stat(id) !== ''; }); }, 9000).then(function (ready) {
+  ok('every frame and data tile loaded', ready, ['e1', 'e2', 'e3', 'e4', 'e5'].map(function (id) { return id + ':' + booted(id); }).join(' ') + ' d1=' + stat('d1') + ' d3=' + stat('d3') + ' d4=' + stat('d4'));
   // Ã¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂ A. no dashboard filter Ã¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂ
   ok('the filter box is in the header, between the title and the buttons',
      $('#dashHead > #dashFilter').length === 1 && $('#dashFilter').next().is('#dashHeadActions'), $('#dashHead').children().map(function () { return this.id || this.className; }).get().join(','));
@@ -317,10 +322,16 @@ until(function () { return ['e1', 'e2', 'e3', 'e4', 'e5'].every(booted) && stat(
 
     // Ã¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂ E. a slow response for an older filter never overwrites a newer one Ã¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂ
     enter('AMOUNT > 1');
-    enter('AMOUNT > 100');
-    return wait(1400);
+    // (2026-12-29, faultfix5) one after the other: a fetch still waiting for its turn is dropped when a newer filter comes (dashfix, 2026-12-17)
+    return until(function () { return SLOW === 'under way'; }, 3000);
   }).then(function () {
-    eq('the newest filter wins over a slower, older fetch', stat('d1'), '200');
+    enter('AMOUNT > 100');
+    return until(function () { return stat('d1') === '200'; }, 4000);
+  }).then(function () {
+    eq('the newer filter is drawn while the older fetch is still under way', [stat('d1'), SLOW], ['200', 'under way']);
+    return until(function () { return SLOW === 'answered'; }, 4000);
+  }).then(function () { return wait(400); }).then(function () {
+    eq('the newest filter wins over a slower, older fetch', [stat('d1'), SLOW], ['200', 'answered']);
 
     // Ã¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂ F. clear Ã¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂÃ¢ÂÂ
     NBEFORE = CALLS.length;

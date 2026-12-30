@@ -229,6 +229,7 @@ function pick($r, $cols) { $o = array(); foreach ($cols as $c) $o[$c] = array_ke
 function queryViaOci8($sql, $binds = array()) {
     $GLOBALS['Q'][] = array($sql, $binds);
     $N = $GLOBALS['NOTES'];
+    if (strpos($sql, "AND COLUMN_NAME = 'NOTE_COL'") !== false) return array(array('CNT' => '0'));   // (2026-12-28, ncols) one Notes column
     // (2026-11-17, flaprace) add's re-read of the thread root's flag once the reply is written: 'rootflag' = flipped since
     if (strpos($sql, 'NVL(IS_PRIVATE, 0) AS P FROM PENUMBRA_JOURNAL WHERE ID = :root') !== false) {
         $r = by_id($binds[':root']);

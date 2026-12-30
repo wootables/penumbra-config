@@ -60,7 +60,7 @@ $missing = array(); $code = '';
 foreach (array('penumbraErrorActions', 'penumbraQueryFailDb', 'penumbraQueryFailMessage', 'penumbraAuditQueryFail') as $n) {
     $f = lift_fn($db, $n); if ($f === null) $missing[] = $n; else $code .= $f;
 }
-foreach (array('penumbra_an_counter_sql', 'penumbra_an_feed_family') as $n) {
+foreach (array('penumbra_an_counter_sql', 'penumbra_an_hand_import_actions', 'penumbra_an_feed_family') as $n) {   // (2026-12-29, faultfix5)
     $f = lift_fn($sh, $n); if ($f === null) $missing[] = $n; else $code .= $f;
 }
 // penumbra_an_counter_sql / feed_family reach for these on OTHER names; stubs.

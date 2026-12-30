@@ -293,12 +293,11 @@
   "file": "main",
   "edits": [
    [
-    "            $('#journalRowNotesEnable').prop('disabled', false);",
-    "            $('#journalRowNotesEnable').prop('disabled', !ok);"
+    "            if (on && !(v && v.ok)) { setToggleStatus('A second Notes column needs the row key first.'); return; }",
+    "            if (!(v && v.ok)) { setToggleStatus('A second Notes column needs the row key first.'); return; }"
    ]
   ],
   "must": [
-   "K-off-panel",
    "K-off-on",
    "K-off-counts",
    "K-off-status",
@@ -312,8 +311,8 @@
   "file": "main",
   "edits": [
    [
-    "        if (window._penumbraJournalRowNotes) {\r\n            viewOptions.journalRowNotes = true;",
-    "        if (window._penumbraJournalRowNotes && window._penumbraJournalKeyColumns && window._penumbraJournalKeyColumns.length) {\r\n            viewOptions.journalRowNotes = true;"
+    "        if (window._penumbraJournalRowNotes) viewOptions.journalRowNotes = true;",
+    "        if (window._penumbraJournalRowNotes && window._penumbraJournalKeyColumns && window._penumbraJournalKeyColumns.length) viewOptions.journalRowNotes = true;"
    ]
   ],
   "must": [
@@ -2669,8 +2668,8 @@
   "file": "main",
   "edits": [
    [
-    "            if (!pivotNotesActive()) return warn('Row notes are off for this report",
-    "            if (!pivotNotesActive()) return false && ('Row notes are off for this report"
+    "            if (!pivotNotesActive()) return warn('This report has no Notes column now",
+    "            if (!pivotNotesActive()) return false && ('This report has no Notes column now"
    ]
   ],
   "must": [

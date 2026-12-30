@@ -320,7 +320,7 @@ NEW = NEW - {'L-prow-rowNoSql'}   # (copymenu 2 is LIVE since 0d19cfd, 2026-10-2
 MUTANTS = {
     # --- (2026-10-27, copymenu) no Copy this row from the cell; the Copy list walked as a list of its own (its rows named
     # Copy: ...); the items' own names unread (This value)
-    'pc-rowcopy': ([('pal', "['cellFilter', 'cellExclude', 'cellAtLeast', 'cellAtMost', 'cellCopy', 'copyRow', 'copyNestedTable', 'addNote'].indexOf(it.act) < 0", "['cellFilter', 'cellExclude', 'cellAtLeast', 'cellAtMost', 'cellCopy', 'copyNestedTable', 'addNote'].indexOf(it.act) < 0")], ['L-prow-rowCopyRow'], ['prow']),
+    'pc-rowcopy': ([('pal', "['cellFilter', 'cellExclude', 'cellAtLeast', 'cellAtMost', 'cellCopy', 'copyRow', 'copyNestedTable'].indexOf(it.act) < 0", "['cellFilter', 'cellExclude', 'cellAtLeast', 'cellAtMost', 'cellCopy', 'copyNestedTable'].indexOf(it.act) < 0")], ['L-prow-rowCopyRow'], ['prow']),
     'pc-bundle': ([('pal', "                if (it.bundle && it.sub && typeof it.items === 'function' && !it.disabled) {", "                if (false) {")], ['L-prow-rowItems', 'L-prow-rowCopyRow'], ['prow']),
     'pc-long': ([('pal', "                var own = it.long || it.label;", "                var own = it.label;")], ['L-prow-rowItems', 'L-prow-rowCopyRow'], ['prow']),
     # --- (2026-10-25, nestcopy) the @@JSON column's own Copy distinct values row kept; no rows for its tables' columns; the shown
@@ -453,6 +453,7 @@ MUTANTS = {
                  ['L-pmain-trapTab', 'L-pmain-trapFocusin'], ['pmain']),
     # --- the stub: a failed script load hangs on "Loading..."
     'b-hang': ([('stub', "        s.onerror = fail;\n", "        s.onerror = null;\n")], ['L-pfail-failLine'], ['pfail']),
+    'b-hangagain': ([('stub', "if (state === 'failed') { state = 'idle'; }", "if (state === 'failed') { state = 'loading'; }")], ['L-pfail-noHang'], ['pfail']),   # (listlines) the second press waits for ever
     # the authoring gate removed
     'b-nogate': ([('pal', "    function gated(e) { return (e.gate === 'admin' && !isAdmin()) || (e.gate === 'global' && !isGlobal()); }",
                    "    function gated(e) { return false; }")], ['L-pview-saveHidden', 'L-pview-vhHidden', 'L-pview-saveGreyExact'], ['pview']),
@@ -683,7 +684,7 @@ MUTANTS = {
 }
 # (2026-10-27, fltmenu) phlcol reshaped: Highlight...'s old row mutants have nothing to turn red; the rows' and the keywords'
 MUTANTS = {k: v for k, v in MUTANTS.items() if 'phlcol' not in v[2]}
-MUTANTS['pf-rowbounds'] = ([('pal', "'cellAtLeast', 'cellAtMost', 'cellCopy', 'copyRow', 'copyNestedTable', 'addNote'].indexOf", "'cellCopy', 'copyRow', 'copyNestedTable', 'addNote'].indexOf")], ['L-prow-rowBounds'], ['prow'])
+MUTANTS['pf-rowbounds'] = ([('pal', "'cellAtLeast', 'cellAtMost', 'cellCopy', 'copyRow', 'copyNestedTable'].indexOf", "'cellCopy', 'copyRow', 'copyNestedTable'].indexOf")], ['L-prow-rowBounds'], ['prow'])
 # (2026-12-01) re-anchored: Column options' keywords grew 'sort order custom order fiscal months sequence'; the mutant still drops only the old words (filter split delimiter highlight colour color conditional rule cells rows header)
 MUTANTS['pf-hlkw'] = ([('pal', "kw: 'format summary shading links filter split delimiter highlight colour color conditional rule cells rows header sort order custom order fiscal months sequence', pick: 'column' },", "kw: 'format summary shading links sort order custom order fiscal months sequence', pick: 'column' },")], ['L-phlcol-hlFindsOptions', 'L-phlcol-splitFindsOptions'], ['phlcol'])   # (re-aimed 2026-11-02, cfsplit)
 MUTANTS['pf-hlrow'] = ([('pal', "        { id: 'col:freeze', label: 'Freeze up to this column...',", "        { id: 'col:highlight', label: 'Highlight...', act: 'highlight', icon: { pal: 'highlight' }, kw: 'highlight', pick: 'column' },\n        { id: 'col:freeze', label: 'Freeze up to this column...',")], ['L-phlcol-hlGone'], ['phlcol'])

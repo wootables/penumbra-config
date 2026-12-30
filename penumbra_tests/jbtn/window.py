@@ -3,7 +3,7 @@
 import html, json, os, re, shutil, subprocess, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__)); TESTS = os.path.dirname(HERE)
 for d in ('_lib', 'jfiles'): sys.path.append(os.path.join(TESTS, d))
-import pnbserve, days_lift, rows_lift
+import pnbserve, days_lift, rows_lift, notecols_lift
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 PHP = os.path.join(os.environ.get('PNB_PHP') or r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra', 'php.exe')
 EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
@@ -69,7 +69,7 @@ class Window:
         open(os.path.join(self.d, 'p.html'), 'w', encoding='utf-8').write('<!DOCTYPE html>\n<html lang="en" class="pnb-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
             + L(one) + th + L(two) + '<script>window.Q = new URLSearchParams(location.search); window.ERR = []; window.addEventListener("error", function (e) { ERR.push(e.message + " @" + e.lineno); });</script>\n' + S('jquery-3.7.1.min.js') + S('moment.min.js')
             + '</head>\n<body>\n' + L(body) + '<svg style="display:none">' + sym + '</svg>\n<div id="behind"></div>\n' + dlg + I(STUBS) + S('penumbra_people.js') + I(days_lift.script(app)) + I(own('measure.js')) + I(own('screens.js'))
-            + I(PRE + block + POST) + I(rows_lift.script(app)) + S('penumbra_a11y.js') + S('penumbra_journal.js') + '<script>window.RUN();</script>\n</body></html>')
+            + I(PRE + notecols_lift.js(mj) + block + POST) + I(rows_lift.script(app)) + S('penumbra_a11y.js') + S('penumbra_journal.js') + '<script>window.RUN();</script>\n</body></html>')
     def ask(self, frames, tries=3):
         """frames: <page>?s=<screen>&m=<measure>...; gives {frame: {err, out}}"""
         for i in range(tries):   # an Edge that gives nothing at a busy moment: once more

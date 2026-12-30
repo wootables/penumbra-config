@@ -462,17 +462,16 @@
     rec('V-off-none', !!tbl() && btns().length === 0, 'icons ' + btns().length);
     if (window.Penumbra && window.Penumbra.syncJournalRowConfigUI) window.Penumbra.syncJournalRowConfigUI();
     await sleep(150);
-    var rn = document.getElementById('journalRowNotesEnable');
+    // (2026-12-28, ncols) Notes are had from + Add column and are a line of the box: without a row key too
+    var rn = document.getElementById('journalAddNotesBtn'), line = function () { return document.querySelector('#journalNotesDefs .journal-notes-def'); };
     var lock = $('#journalRowCfgLock').text();
-    var notesBlk = document.querySelector('#journalRowConfig .journal-rowcfg-notes');   // (2026-12-24, jopts) a part of its own
-    rec('K-off-panel', !!rn && !rn.disabled && /row key first/i.test(lock) && $('#journalAddToggleBtn').prop('disabled')
-        && !!notesBlk && getComputedStyle(notesBlk).opacity === '1',
-        'switch disabled ' + (rn && rn.disabled) + ', lock "' + lock + '", notes block opacity ' + (notesBlk && getComputedStyle(notesBlk).opacity));
+    rec('K-off-panel', !!rn && !rn.disabled && rn.getAttribute('aria-disabled') !== 'true' && !$('#journalAddColBtn').prop('disabled') && /row key first/i.test(lock) && $('#journalAddToggleBtn').prop('disabled') && !line(),
+        'Notes disabled ' + (rn && (rn.disabled || rn.getAttribute('aria-disabled'))) + ', + Add column disabled ' + $('#journalAddColBtn').prop('disabled') + ', lock "' + lock + '", a line ' + !!line());
     if (!rn) { fail(['K-off-on', 'K-off-counts', 'K-off-status', 'K-off-noflat', 'K-off-saved', 'K-off-off'], 'no switch'); return; }
-    rn.click();   // a real click: a disabled box ignores it
+    rn.click();   // a real click: a disabled button ignores it
     await until(function () { return btns().length > 0; }, 3000);
     await sleep(500);
-    rec('K-off-on', rn.checked && btns().filter(drawn).length === 12, 'checked ' + rn.checked + ', icons drawn ' + btns().filter(drawn).length);
+    rec('K-off-on', !!line() && getComputedStyle(line()).opacity === '1' && btns().filter(drawn).length === 12, 'its line ' + !!line() + ', icons drawn ' + btns().filter(drawn).length);
     rec('K-off-counts', cnt(findBtn(K.leaf)) === '2' && cnt(findBtn(K.grp)) === '1', 'leaf ' + brief(findBtn(K.leaf)) + ' | group ' + brief(findBtn(K.grp)));
     var st = ($('#journalToggleStatus').text() || '').replace(/\s+/g, ' ');
     rec('K-off-status', /pivot/i.test(st) && /row key/i.test(st), 'status "' + st + '"');
@@ -480,11 +479,11 @@
     var vo = {};
     try { vo = (JR.buildStateObject() || {}).viewOptions || {}; } catch (e) { vo = { err: String(e) }; }
     rec('K-off-saved', vo.journalRowNotes === true && !vo.journalKeyColumns, 'viewOptions ' + JSON.stringify(vo));
-    rn.click();
+    if (line()) line().querySelector('.journal-notes-def-remove').click();
     await until(function () { return btns().length === 0; }, 3000);
     var vo2 = {};
     try { vo2 = (JR.buildStateObject() || {}).viewOptions || {}; } catch (e) { vo2 = { err: String(e) }; }
-    rec('K-off-off', !rn.checked && btns().length === 0 && vo2.journalRowNotes === undefined, 'checked ' + rn.checked + ', icons ' + btns().length + ', saved ' + JSON.stringify(vo2));
+    rec('K-off-off', !line() && btns().length === 0 && vo2.journalRowNotes === undefined, 'its line ' + !!line() + ', icons ' + btns().length + ', saved ' + JSON.stringify(vo2));
   };
 
   // ---- copies and exports carry no icon -----------------------------------
@@ -1471,7 +1470,7 @@
     try { window.Penumbra.revealChartNote(K.plain); } catch (e) { }
     await sleep(300);
     var after2 = ov ? ov.textContent : '';
-    said = after2.length > before.length && /Row notes are off/.test(after2);
+    said = after2.length > before.length && /has no Notes column now/.test(after2);
     window._penumbraJournalRowNotes = true;
     rec('V-cw-warn', said, 'the notice ' + (said ? 'says why' : 'says nothing: "' + after2.slice(-90) + '"'));
     // (round 12 part 3) an identical chart's button moves the card there (it closed it)

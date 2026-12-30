@@ -128,6 +128,7 @@
 # Exit code 1 when any assertion fails.
 # =============================================================================
 param([string]$MainJs = '', [string]$MainCss = '', [string]$TilesJs = '', [string]$Mutant = '', [string]$SearchPhp = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; if (-not $here) { $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\filterstrip' }   # empty when run as a scriptblock: never fall back to the caller's cwd
 $app  = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -204,7 +205,7 @@ $mutants = @{
   'pivotaggcount'  = @('if (pv) { pvRest = st.rest.filter(function (r) { return !_pnbFsFragIsAgg(r, pv.aggNames); }); }', '/* mutant: aggregate conditions counted */', 'main')
   'rangehintgroup' = @('useGrouping: grouped });', 'useGrouping: true });', 'tiles')
   'listparse'      = @('if (m === ''list'') { f.list = true; continue; }', 'if (m === ''list'') { continue; }', 'tiles')
-  'listfold'       = @('if (f.list) hide = !e.on && !!ql && (blank ? ''(blank)'' : String(e.v)).toLowerCase().indexOf(ql) === -1;', '/* mutant: a list folds like chips */', 'tiles')
+  'listfold'       = @('if (f.list) hide = !e.on && !!ql && fsFold(blank ? ''(blank)'' : String(e.v)).indexOf(ql) === -1;', '/* mutant: a list folds like chips */', 'tiles')
   'listpin'        = @('var order = f.list ? grp.values.filter(function (e) { return e.on; }).concat(grp.values.filter(function (e) { return !e.on; })) : grp.values;', 'var order = grp.values;', 'tiles')
   'listfind'       = @('c.classList.toggle(''pnb-fs-hid'', hide);', 'c.classList.toggle(''pnb-fs-hid'', false);', 'tiles')
   'listkeep'       = @('return _pnbFsLib().render(spec, _pnbFsGroups(spec, text), _pnbFsExpanded, { find: _pnbFsFind });', 'return _pnbFsLib().render(spec, _pnbFsGroups(spec, text), _pnbFsExpanded);', 'main')
@@ -233,7 +234,7 @@ $mutants = @{
   'nestreadback'   = @('if (!before && after && !has)', 'if (after && !has)', 'tiles')
   'nestanykw'      = @('anyrow: ''anyrow''   // no look', '_anyrow: ''anyrow''   // no look', 'tiles')
   'nestcols'       = @('Object.keys(_pnbFsNestedSrc()).forEach(function (vc) { if (cols.indexOf(vc) === -1) cols.push(vc); });', '/* mutant: nested names unknown to the parser */', 'main')
-  'nestvals'       = @('var nested = !!_pnbFsNestedSrc()[col];', 'var nested = false;', 'main')
+  'nestvals'       = @('var nested = !f.jrn && !!_pnbFsNestedSrc()[col];', 'var nested = false;', 'main')
   'nestpervalue'   = @('var perVal = nested && rowMatch ? Object.create(null) : null;', 'var perVal = null;', 'main')
   'nestexcount'    = @('? $.extend({}, g, { mode: ''in'' }) : g; }) : null;', '? g : g; }) : null;', 'main')
   'nestanyrow'     = @('if ($strip && $strip.hasClass(''anyrow'')) return out;', '/* mutant: anyrow ignored */', 'main')

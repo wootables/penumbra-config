@@ -88,24 +88,29 @@ $mutants = @{
   'y2restore'    = @('JS', "`$('#vizY2AxisLabel').val(typeof _y2Saved === 'string' ? _y2Saved : '');", "`$('#vizY2AxisLabel').val('');")
   'y2show'       = @('JS', "`$('#vizY2AxisLabelWrap').toggle(on);", '/* MUTANT y2show */')
   'y2parse'      = @('JS', "if (_y2o && typeof _y2o.y2Label === 'string') out._y2Label = _y2o.y2Label.trim();", '/* MUTANT y2parse */')
-  'distinct'     = @('JS', "if (s.agg === 'distinct') { m[xVal].push(yRaw || ''); return; }", '/* MUTANT distinct */')
-  'distinctsort' = @('JS', "if (aggMethod === 'distinct') { agg[xVal].push(yRaw || ''); return; }", '/* MUTANT distinctsort */')
+  'distinct'     = @('JS', "if (_sbD.trim() !== '') m[xVal].push(_sbD);", '/* MUTANT distinct */ m[xVal].push(1);')   # (2026-12-29, faultfix5) every id is a 1 again
+  'distinctsort' = @('JS', "if (_acD.trim() !== '') agg[xVal].push(_acD);", '/* MUTANT distinctsort */ agg[xVal].push(1);')
   'normemit'     = @('JS', "so = 'default'; nm = false;   // Group By stack options never apply to a combo", '/* MUTANT normemit */')
   'stackopts'    = @('JS', "if (isStacked && `$('.viz-type-option.active').data('type') !== 'combo') {", 'if (isStacked) {')
-  'tiporig'      = @('JS', "if (_stTipOrig) `$('#vizStackedWrap .viz-chip').attr('data-tip', _stTipOrig);", '/* MUTANT tiporig */')
+  # (2026-12-29, faultfix5) the head of the type switch puts the tip back too, for every type (since the sweep of 2026-10-13): both go
+  'tiporig'      = @('JS', "if (_stTipOrig) `$('#vizStackedWrap .viz-chip').attr('data-tip', _stTipOrig);", '/* MUTANT tiporig */',
+                           "if (_stTipReset) `$('#vizStackedWrap .viz-chip').attr('data-tip', _stTipReset);", '/* MUTANT tiporig */')
   'css'          = @('CSS', '#vizComboSeriesList.viz-combo-stacked .viz-combo-stack { display: block; }', '/* MUTANT css */')
 }
 if ($Mutant) {
   if (-not $mutants.ContainsKey($Mutant)) { throw "unknown mutant '$Mutant' (known: $(($mutants.Keys | Sort-Object) -join ', '))" }
-  $kind = $mutants[$Mutant][0]; $mOld = $mutants[$Mutant][1]; $mNew = $mutants[$Mutant][2]
-  if ($kind -eq 'CSS') {
-    $n = ([regex]::Matches($cssText, [regex]::Escape($mOld))).Count
-    if ($n -ne 1) { throw "mutant '$Mutant' css anchor found $n times, expected 1" }
-    $cssText = $cssText.Replace($mOld, $mNew)
-  } else {
-    $n = ([regex]::Matches($src, [regex]::Escape($mOld))).Count
-    if ($n -ne 1) { throw "mutant '$Mutant' anchor found $n times, expected 1: $mOld" }
-    $src = $src.Replace($mOld, $mNew)
+  $kind = $mutants[$Mutant][0]
+  for ($mI = 1; $mI -lt $mutants[$Mutant].Count; $mI += 2) {   # old text, new text, and so on
+    $mOld = $mutants[$Mutant][$mI]; $mNew = $mutants[$Mutant][$mI + 1]
+    if ($kind -eq 'CSS') {
+      $n = ([regex]::Matches($cssText, [regex]::Escape($mOld))).Count
+      if ($n -ne 1) { throw "mutant '$Mutant' css anchor found $n times, expected 1" }
+      $cssText = $cssText.Replace($mOld, $mNew)
+    } else {
+      $n = ([regex]::Matches($src, [regex]::Escape($mOld))).Count
+      if ($n -ne 1) { throw "mutant '$Mutant' anchor found $n times, expected 1: $mOld" }
+      $src = $src.Replace($mOld, $mNew)
+    }
   }
   Write-Host "      + MUTANT $Mutant"
 }

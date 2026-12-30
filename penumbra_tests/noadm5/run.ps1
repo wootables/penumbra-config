@@ -33,6 +33,7 @@
 # with `$here = $PSScriptRoot` replaced.
 # =============================================================================
 param([string]$App = '', [string]$Mutant = '', [switch]$Mutants)
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; if (-not $here) { $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\noadm5' }   # empty when run as a scriptblock: never fall back to the caller's cwd
 $php = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
@@ -54,7 +55,7 @@ $mutantDefs = @{
   'helpbelow'  = @('help',    'appear in the bar above the table, beside the', 'appear below the table.', @('H1'))   # "...the search box." or (filterword) "...the filter box."
   'helpglyph'  = @('help',    '<strong>First</strong> (&lt;&lt;)', '<strong>First</strong> (&laquo;)', @('H2'))
   'toastoff'   = @('jrnjs',   "            if (offj) msg += ' <strong>' + offj + '</strong> ' + (offj", "            if (false) msg += ' <strong>' + offj + '</strong> ' + (offj", @('T1'))   # the composer's (editoff: the panel's edit has its own)
-  'toastwarn'  = @('jrnjs',   "status(msg, (unauth || offj || gotPrivate !== sentPrivate) ? 'warn'", "status(msg, (unauth || gotPrivate !== sentPrivate) ? 'warn'", @('T1'))   # (2026-11-28) T1's warn term
+  'toastwarn'  = @('jrnjs',   "sayLate(msg, (unauth || offj || gotPrivate !== sentPrivate || resp.mail_notice) ? 'warn'", "sayLate(msg, (unauth || gotPrivate !== sentPrivate || resp.mail_notice) ? 'warn'", @('T1'))   # (2026-11-28) T1's warn term
   'scopeoff'   = @('an',      '$editorRolesOn && ($out[''is_owner''] || $out[''is_editor''])', '($out[''is_owner''] || $out[''is_editor''])', @('A1'))
   'flagcache'  = @('journal', '    if (!$fresh && isset($cache[$id])) return $cache[$id];', '    if (false) return $cache[$id];', @('G13'))   # (2026-11-28) G13's own mutant
 }

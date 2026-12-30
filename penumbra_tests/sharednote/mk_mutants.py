@@ -6,13 +6,13 @@ must = json.load(open(sys.argv[2], encoding='utf-8')) if len(sys.argv) > 2 else 
 M = {
     'nobase': ("                    body = { action: 'edit', note_id: run.id, note_text: text, base_text: base, mentions: mentions };",   # (2026-12-23, fsweep) the save's own id
                "                    body = { action: 'edit', note_id: run.id, note_text: text, mentions: mentions };", ['card', 'conflict', 'clear']),
-    'render': ("            if (sharedOn() && kind !== 'pivot' && kind !== 'chart') return sharedViewHtml(rowKey);   // (sharednote) the one note\n", "", ['card', 'conflict', 'inline']),
-    'flat': ("            if (sharedOn()) { var sn = sharedNoteIn(notes); return sn ? String(sn.NOTE_TEXT == null ? '' : sn.NOTE_TEXT).replace(/\\r\\n|\\r/g, '\\n').replace(/^[ \\t\\n]+|[ \\t\\n]+$/g, '') : ''; }\n", "", ['export']),
-    'preview': ("            if (sharedOn()) t = t.trim().replace(/\\s*[\\r\\n]+\\s*/g, ' · ');   // (sharednote) its lines apart on the one line\n", "", ['cell', 'card', 'blank']),
+    'render': ("            if (kind !== 'pivot' && kind !== 'chart' && sharedOn(rowKey)) return sharedViewHtml(rowKey);   // (sharednote) the one note\n", "", ['card', 'conflict', 'inline']),
+    'flat': ("            if (sharedOn(nk)) {\n                var sn = sharedNoteIn(notes);\n", "            if (false) {\n                var sn = sharedNoteIn(notes);\n", ['export']),
+    'preview': ("            if (sh) t = t.trim().replace(/\\s*[\\r\\n]+\\s*/g, ' · ');   // (sharednote) its lines apart on the one line\n", "", ['cell', 'card', 'blank']),
     'count': ("(n && !shared ? n : '')", "(n ? n : '')", ['cell', 'setup']),
     'conflict': ("                    box._snBase = cur ? String(cur.NOTE_TEXT == null ? '' : cur.NOTE_TEXT) : null;\n", "", ['conflict']),
     'esc': ("            if (sharedEscape()) return true;   // (sharednote) an edit open in the box: cancelled\n", "", ['cancel']),
-    'savemode': ("            if (window._penumbraJournalNotesMode === 'shared') viewOptions.journalNotesMode = 'shared';\n", "", ['setup']),
+    'savemode': ("        if (window._penumbraJournalNotesMode === 'shared') viewOptions.journalNotesMode = 'shared';\n", "", ['setup']),
     'restoremode': ("                window._penumbraJournalNotesMode = _jvo.journalNotesMode === 'shared' ? 'shared' : '';   // a Shared note (2026-11-01)\n", "",
                     ['cell', 'card', 'cancel', 'blank', 'mention', 'files', 'filesonly', 'paste', 'layout', 'smallcard', 'conflict', 'clear', 'export', 'setup', 'restore', 'inline', 'discussion']),   # (2026-12-23, fsweep) not the fs ones: their checks are mutants_fsweep_card.py's
     'draft': ("            if (keep && ta && (typed || left.length)) {\n", "            if (false) {\n", ['cancel', 'inline']),   # (2026-12-23, fsweep)
@@ -24,8 +24,8 @@ M = {
     'compose': ("                if (panel && panel.classList.contains('pnb-sharednote')) return !!sharedOpen(sharedEditWhere(panel), text || '');   // (sharednote; sharedcard: a small card's in its details)\n", "", ['inline']),
     # (sharedcard, 2026-11-01) a small card's Edit edits in its details window
     'smallcard': ("            if (!/^(compact|standard)$/.test(String(C.size() || 'standard'))) return box;", "            if (!/^$/.test(String(C.size() || 'standard'))) return box;", ['smallcard']),
-    'needsnotes': ("$('#journalNotesModeShared').prop('checked', window._penumbraJournalNotesMode === 'shared').prop('disabled', !window._penumbraJournalRowNotes);",
-                   "$('#journalNotesModeShared').prop('checked', window._penumbraJournalNotesMode === 'shared').prop('disabled', false);", ['setup']),
+    'needsnotes': ("            if (last) { window._penumbraJournalRowNotes = false; window._penumbraJournalNotesFirstOff = false; }",   # (2026-12-28, ncols) x on the last Notes column takes it off the report, and its type with it
+                   "            if (last) window._penumbraJournalNotesFirstOff = false;", ['setup']),
     # (sharedfiles, 2026-11-01) files on a Shared note; the composers' row. A 4th element names the file: 'css' main.css,
     # 'cardscss' penumbra_cards.css (default: main.js)
     'filesdrop': ("            if (zone.input && zone.input.classList.contains('pnb-sharednote-files')) { sharedAddFiles(sharedBox(zone.input), files); return; }\n", "", ['paste']),

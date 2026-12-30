@@ -67,6 +67,7 @@ param(
     [string]$Only = ''          # with -Mutant: just these letters, e.g. -Only GH (for re-measuring after an edit)
 )
 
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; if (-not $here) { $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\daterange' }   # empty when run as a scriptblock: never fall back to the caller's cwd
 if (-not $here) { $here = Split-Path -Parent $MyInvocation.MyCommand.Path }
@@ -264,9 +265,10 @@ if (-not $Mutant) {
 $mutApp = Join-Path $work 'mutapp'
 $mutants = @(
     @{ name = 'A: two-digit years read with the LANGUAGE pivot, not the database (Oracle RR) window'
-       file = 'shared_logic.php'; php = 4; browser = 1; builder = 0
-       from = "        `$d = (int)`$m[1]; `$mo = `$MON[`$monKey]; `$y = (int)`$m[3];`n        if (strlen(`$m[3]) === 2) `$y += (`$y >= 50) ? 1900 : 2000;"
-       to   = "        `$d = (int)`$m[1]; `$mo = `$MON[`$monKey]; `$y = (int)`$m[3];`n        if (strlen(`$m[3]) === 2) `$y += (`$y >= 70) ? 1900 : 2000;" },
+       file = 'shared_logic.php'; php = 5; browser = 1; builder = 0   # 60, 50, 1/1/60, the round trip of 1950, 1960..2026
+       # (2026-12-29, faultfix5) the reader was written anew with linkfix3 (2026-12-08)
+       from = '    if ($to[1] && strlen($m[$to[1]]) === 2) $y += ($y >= 50) ? 1900 : 2000;'
+       to   = '    if ($to[1] && strlen($m[$to[1]]) === 2) $y += ($y >= 70) ? 1900 : 2000;' },
     @{ name = 'B: a reversed range is let through (BETWEEN would return zero rows, silently)'
        file = 'shared_logic.php'; php = 5; browser = 1; builder = 0
        from = '    if ($a > $b) {'

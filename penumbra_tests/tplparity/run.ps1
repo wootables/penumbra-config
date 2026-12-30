@@ -35,6 +35,7 @@
 # Writes nothing to the webroot. Exit 1 on any divergence (or a mutant that survives).
 # =============================================================================
 param([string]$App = '', [string]$Live = '', [string]$Here = '', [switch]$Control, [switch]$Mutants, [switch]$KeepArtifacts, [switch]$Quiet)
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 if (-not $Here) { $Here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\tplparity' }
 if (-not $Live) { $Live = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra' }
@@ -302,7 +303,7 @@ try {
       @{ n = 'silent_bad_op';   f = 'M'; s = 'return ''[Error: Invalid string type: '' . $op . '']'';'; r = 'return $text;'; must = @('bad_op') },
       # the pivot parity pair (2026-10-01): the runner follows the screen - trailing zeros trimmed, the [Blank] key first
       @{ n = 'pivot_fmt_zeros';  f = 'M'; s = '$frac = rtrim($frac, ''0'');'; r = '$frac = $frac;'; must = @('pvk_display') },
-      @{ n = 'pivot_blank_last'; f = 'M'; s = 'if ($aBlank !== $bBlank) $cmp = $aBlank ? -1 : 1;'; r = 'if ($aBlank !== $bBlank) $cmp = $aBlank ? 1 : -1;'; must = @('pvb_blank_sort') }
+      @{ n = 'pivot_blank_last'; f = 'M'; s = 'if ($_pa === $_pb) $cmp = 0;'; r = 'if ($_pa === $_pb) $cmp = 0; else if ($_pa === ''[Blank]'' || $_pb === ''[Blank]'') $cmp = ($_pa === ''[Blank]'') ? 1 : -1;'; must = @('pvb_blank_sort') }   # (2026-12-29, faultfix5)
     )
     $tplSrc = [IO.File]::ReadAllText((Pick 'penumbra_template.php'), $utf8)
     $mirSrc = [IO.File]::ReadAllText("$work\runner_mirror.php", $utf8)

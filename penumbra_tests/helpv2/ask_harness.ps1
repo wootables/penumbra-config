@@ -6,6 +6,7 @@
 # script tag removed), writes it into ask_harness.html beside jQuery and the REAL js/penumbra_help_ask.js from
 # -App, runs Edge headless with --dump-dom and prints the harness results (T1..T6). Prints RESULT: GREEN/RED.
 param([string]$App = '', [string]$Here = '', [string]$Out = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $php  = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
 $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'

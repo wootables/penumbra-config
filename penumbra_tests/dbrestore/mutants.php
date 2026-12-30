@@ -17,10 +17,10 @@ $mutants = array(
     array('committed batch by batch', $J, "\$a, count(\$g['rows'])); \$done['inserted'] += count(\$g['rows']); return; }", "\$a, count(\$g['rows'])); \$done['inserted'] += count(\$g['rows']); \$db->commit(); return; }", 4),
     array('rows with a long text go in one by one', $L, "if (\$f === 'l' && (\$cols[\$i]['type'] !== 'CLOB' || strlen(\$vals[\$i]) > 32000)) return false;", "if (\$f === 'l') return false;", 4),
     array('a text of any length goes in with the others', $L, "strlen(\$vals[\$i]) > 32000", "false", 1),
-    array('a picture goes in with the others', $L, "(\$cols[\$i]['type'] !== 'CLOB' || strlen(\$vals[\$i]) > 32000)", "strlen(\$vals[\$i]) > 32000", 12),
+    array('a picture goes in with the others', $L, "(\$cols[\$i]['type'] !== 'CLOB' || strlen(\$vals[\$i]) > 32000)", "strlen(\$vals[\$i]) > 32000", 14),   // (2026-12-29, faultfix5) with the ncols checks
     array('Oracle does not take long texts in a batch: that is the end of it', $J, "if (strpos(\$way, 'l') === false) throw \$e;", "throw \$e;", 2),
     array('whatever fails is tried again one by one', $J, "if (strpos(\$way, 'l') === false) throw \$e;", "", 4),
-    array('the last rows are forgotten', $J, "foreach (array_keys(\$batch) as \$way) \$flush(\$way);", "", 48),
+    array('the last rows are forgotten', $J, "foreach (array_keys(\$batch) as \$way) \$flush(\$way);", "", 51),   // (2026-12-29, faultfix5) with the ncols checks
     array('what is set is not kept first', $J, "call_user_func(\$undo, \$old, \$cols, \$gap);", '', 3),
     array('an undo set stays after a failure', $J, "if (\$row === false) { @unlink(\$f . '.tmp'); if (!\$u['m']) @rmdir(\$dir); return; }", "if (\$row === false) return;", 1),
     array('a schedule that came due goes back active', $J, "if (!\$o['run_due']) \$w[\$at['IS_ACTIVE']] = '0';", '', 2),
@@ -31,15 +31,15 @@ $mutants = array(
     array('tables in no order', $L, "if (isset(\$in[\$f['table']]) && isset(\$in[\$f['parent']]) && \$f['table'] !== \$f['parent'])", 'if (false)', 15),
     array('a look at all tables forgets what the parents would bring', $J, "\$have = (isset(\$coming[\$t]) &&", "\$have = (false &&", 5),
     array('NULL and an empty text are the same', $L, "(\$v === null) ? \"\\0\\0\\0\\0\\0\\0\\0\\0\" : hash('xxh3', (string)\$v, true)", "hash('xxh3', (string)\$v, true)", 9),
-    array('an empty CLOB goes in as NULL', $L, "return \$v === '' ? 'e' : (strlen(\$v) > 4000 ? 'l' : 's');", "return strlen(\$v) > 4000 ? 'l' : 's';", 20),
-    array('a picture goes in as its base64 text', $J, "\$cols[\$i]['enc'] === 'b64' ? db_restore_bytes(\$set, \$v[\$i]) : \$v[\$i]", "\$v[\$i]", 13),
+    array('an empty CLOB goes in as NULL', $L, "return \$v === '' ? 'e' : (strlen(\$v) > 4000 ? 'l' : 's');", "return strlen(\$v) > 4000 ? 'l' : 's';", 23),   // (2026-12-29, faultfix5) with the ncols checks
+    array('a picture goes in as its base64 text', $J, "\$cols[\$i]['enc'] === 'b64' ? db_restore_bytes(\$set, \$v[\$i]) : \$v[\$i]", "\$v[\$i]", 15),   // (2026-12-29, faultfix5) with the ncols checks
     array('long texts in the order of the columns (ORA-24816)', $L, "if (\$f === 'l') \$b[] = \$i; else \$a[] = \$i;", "\$a[] = \$i;", 21),
     array('a time zone is lost', $L, "if (strpos(\$type, 'WITH TIME ZONE') !== false) return", 'if (false) return', 14),
     array('a table that numbers its own rows is not asked to take some', $J, "\$always = (\$id && \$id['type'] === 'ALWAYS');", "\$always = false;", 31),
     array('... and is left that way', $J, "finally { if (\$always) \$db->plain(db_restore_identity_sql(\$schema, \$target, \$id['column'], 'ALWAYS')); }", 'finally { }', 5),
     array('the numbers do not go on after the highest', $L, "return \$lastNumber !== null &&", "return false && \$lastNumber !== null &&", 2),
     array('without a key one of three equal rows stands for all', $L, "\$seen[\$fp] = isset(\$seen[\$fp]) ? \$seen[\$fp] + 1 : 1;", "\$seen[\$fp] = 1;", 14),
-    array('--where is not looked at', $L, "if (!\$hit) return false;", '', 13),
+    array('--where is not looked at', $L, "if (!\$hit) return false;", '', 14),   // (2026-12-29, faultfix5) with the ncols checks
     array('rows asked for by name are found by reading the whole table', $J, "\$few = (\$where && \$keyAt && count(\$S) <= 500);", "\$few = false;", 1),
     array('a schedule is found by the report\'s number as well', $J, "array(\$c['REPORT_ID'] === 'NUMBER' ? \$r['ID'] : \$r['SHORT_ID'])", "array(\$r['ID'], \$r['SHORT_ID'])", 1),
     array('a copy may name a live table', $L, "throw new Exception('refused: the definition of a copy still names ' . \$m[1]);", ';', 1),
@@ -67,6 +67,7 @@ $mutants = array(
     array('the oldest other set is named, not the newest', $J, "function db_restore_elsewhere(array \$sets, array \$set, \$table, array \$where) {\n        foreach (array_reverse(\$sets) as \$s) {", "function db_restore_elsewhere(array \$sets, array \$set, \$table, array \$where) {\n        foreach (\$sets as \$s) {", 2),
     array('a failed restore is audited like a good one', $J, "(isset(\$stats['error']) ? '_FAIL' : '')", "''", 3),
     array('the message of a failure quotes the row', $J, "throw new Exception('read back, a row is not what the backup holds: '", "throw new Exception(json_encode(\$v) . ' read back, a row is not what the backup holds: '", 4),
+    array('notes of a second Notes column go into a table that cannot tell them apart', $J, "if (\$colAt !== null && (string)\$row[\$colAt] !== '') \$stray++;", '', 2),   // (2026-12-28, ncols)
 );
 $good = 0; $bad = 0;
 foreach ($mutants as $mu) {

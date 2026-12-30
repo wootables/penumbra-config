@@ -390,20 +390,22 @@
     sw.checked = true; $(sw).trigger('change');
     var vo1 = (JR.buildStateObject().viewOptions || {});
     var st = (document.getElementById('journalToggleStatus') || {}).textContent || '';
-    rec('T-on', window._penumbraJournalNotesExport === true && vo1.journalNotesExport === true && /Notes are included/.test(st) && window.Penumbra.journalNotesOut() === true,
+    rec('T-on', window._penumbraJournalNotesExport === true && vo1.journalNotesExport === true && /goes out with the report/.test(st) && window.Penumbra.journalNotesOut() === true,
         'flag ' + window._penumbraJournalNotesExport + ', saved ' + vo1.journalNotesExport + ', status "' + st + '"');
     await sleep(50);
     var csv = JR.getExportData('csv').content;
     rec('T-on-live', csv.split('\n')[0].indexOf('Notes') >= 0, 'a download right away carries it');
-    var rn = document.getElementById('journalRowNotesEnable');
-    rn.checked = false; $(rn).trigger('change');
+    // (2026-12-28, ncols) the Notes column is a line of the box: x takes it off, + Add column > Notes brings it back as it was
+    document.querySelector('#journalNotesDefs .journal-notes-def-remove').click();
     await sleep(200);
     var vo2 = (JR.buildStateObject().viewOptions || {});
-    rec('T-rownotes-off', sw.disabled && sw.checked && !('journalNotesExport' in vo2) && !vo2.journalRowNotes && window.Penumbra.journalNotesOut() === false,
-        'disabled ' + sw.disabled + ' (keeps ' + sw.checked + '), saved ' + JSON.stringify(vo2.journalNotesExport));
-    rn.checked = true; $(rn).trigger('change');
+    // its settings stay with the report, so that it comes back as it was: nothing goes out meanwhile
+    rec('T-rownotes-off', !document.getElementById('journalNotesExportEnable') && vo2.journalNotesExport === true && !vo2.journalRowNotes && window.Penumbra.journalNotesOut() === false && JR.getExportData('csv').content.split('\n')[0].indexOf('Notes') < 0,
+        'its line gone ' + !document.getElementById('journalNotesExportEnable') + ', saved ' + JSON.stringify(vo2.journalNotesExport));
+    document.getElementById('journalAddNotesBtn').click();
     await sleep(200);
-    rec('T-rownotes-back', !sw.disabled && sw.checked && (JR.buildStateObject().viewOptions || {}).journalNotesExport === true, 'back with row notes');
+    sw = document.getElementById('journalNotesExportEnable');
+    rec('T-rownotes-back', !!sw && !sw.disabled && sw.checked && (JR.buildStateObject().viewOptions || {}).journalNotesExport === true, 'back with its line');
     sw.checked = false; $(sw).trigger('change');
     rec('T-off', window._penumbraJournalNotesExport === false && !('journalNotesExport' in (JR.buildStateObject().viewOptions || {})), 'off again: not saved');
   };

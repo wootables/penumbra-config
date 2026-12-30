@@ -99,6 +99,8 @@ for ($gatePass = 0; $gatePass < 4; $gatePass++) {
     if (!$gateMore) break;
     $gateDeps = array_merge($gateDeps, $gateMore);
 }
+// (2026-12-29, faultfix5) fault 5 needs both: penumbra_an_table_refs() cuts ".COLUMN" off, and since grantfix3 (30 November) so does the gate's own reader
+if ($opt['mutant'] === 5) $gateDepSrc = patch_once($gateDepSrc, 'if ($d !== false && $d > 0) $t = substr($t, 0, $d);', '', 'mutant5, the gate');
 eval("?><?php\n" . $gateDepSrc);
 
 $HELPERS = array('penumbra_an_table_refs', 'penumbra_an_tables_cache_file', 'penumbra_an_table_map', 'penumbra_an_tables_rollup', 'penumbra_an_conn_label');

@@ -9,12 +9,13 @@
 import collections, difflib, gzip, hashlib, html, json, os, random, re, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.stdout.reconfigure(encoding='utf-8'); H = os.path.dirname(os.path.abspath(__file__)); SHARE = r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra'
+sys.path.append(os.path.join(SHARE, 'penumbra_tests', '_lib')); import pnbserve   # ends the browsers and deletes their folders (_lib\README.md)
 a = [x for x in sys.argv[1:] if not x.startswith('--')]
 if len(a) != 2: raise SystemExit('py -3 saved_texts.py <old build> <new build> [--today] [--ids]')
 OLD, NEW = (os.path.abspath(x) for x in a); PHPD = os.environ.get('PNB_PHP') or SHARE
 PHP = [os.path.join(PHPD, 'php.exe'), '-n', '-d', 'extension_dir=' + os.path.join(PHPD, 'ext'), '-d', 'extension=mbstring', '-d', 'extension=pdo_sqlite', '-d', 'memory_limit=2G']
 EDGE = [p for p in (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(p)][0]
-ENV = dict(os.environ); ENV.pop('__COMPAT_LAYER', None); T = tempfile.mkdtemp(prefix='pnb_savedtexts_'); LIBS = '''jquery-3.7.1.min.js jquery-ui.min.js moment.min.js pako.min.js codemirror.min.js sql.min.js
+ENV = dict(os.environ); ENV.pop('__COMPAT_LAYER', None); T = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_savedtexts_')); LIBS = '''jquery-3.7.1.min.js jquery-ui.min.js moment.min.js pako.min.js codemirror.min.js sql.min.js
  show-hint.js foldcode.js foldgutter.js brace-fold.js comment-fold.js placeholder.js penumbra_snippet_help.js purify.min.js penumbra_template.js'''.split()
 
 # ---- the texts, from the backup
@@ -93,7 +94,7 @@ def page(corpus, build, e, rules=False):
         while time.time() - t0 < 170:
             time.sleep(0.4); s = open(dom, encoding='utf-8', errors='replace').read()
             if 'RESULTS_JSON:' in s and s.rstrip().endswith('</html>') or p.poll() is not None and time.time() - t0 > 6: break
-        subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    pnbserve.end(d, p)      # comes back when this browser is gone. With taskkill alone up to 27 were there at once while the CPU was full, with 17 GB: the page file filled C: (2026-12-29)
     m = re.search(r'<pre id="out">(.*?)</pre>', s, re.S); t = html.unescape(m.group(1)) if m else ''
     if not t.startswith('RESULTS_JSON:'): raise SystemExit('FATAL: no answer from engine %s of %s: %s' % (e, build, t[:300]))
     return json.loads(t[13:])['cases']
@@ -138,8 +139,4 @@ try:
         if B:
             X, Y = ex.submit(page, mk(B), OLD, 'b'), ex.submit(page, mk(B), NEW, 'b'); n.append(compare('the info boxes\' texts', [x['id'] for x in B], [said(x) for x in X.result()], [said(x) for x in Y.result()]))
     print('READ THE LIST: %d differences' % sum(n) if sum(n) else 'ALL THE SAME')
-finally:
-    for _ in range(5):
-        shutil.rmtree(T, ignore_errors=True)
-        if not os.path.exists(T): break
-        time.sleep(1)
+finally: pnbserve.end(T)

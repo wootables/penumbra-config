@@ -93,7 +93,7 @@ $mutantDefs = [ordered]@{
   'rulesnotempty'= @{ target = 'js';  pass = 'wide';   edits = @(,@("                if (tag === 'style' || tag === 'script' || tag === 'br') continue;", "")); red = @('G11') }
   'nosyncheight' = @{ target = 'js';  pass = 'wide';   edits = @(,@("        // wrapper, and the pane still needs its height there.$NL        penumbraSplitSync();", "        // wrapper, and the pane still needs its height there.")); red = @('G5') }
   'nowrapcap'    = @{ target = 'js';  pass = 'wide';   edits = @(,@("            if (wrapCap > 0) h = wrapCap;", "")); red = @('G5') }
-  'nobarmargin'  = @{ target = 'js';  pass = 'wide';   edits = @(,@("        if (`$rh.length && `$rh.is(':visible')) top += parseFloat(`$rh.css('margin-bottom')) || 0;", "")); red = @('G6') }
+  'nobarmargin'  = @{ target = 'js';  pass = 'wide';   edits = @(,@("        if (!_pfFreeP && `$rh.length && `$rh.is(':visible')) top += parseFloat(`$rh.css('margin-bottom')) || 0;", "")); red = @('G6') }
   'dashbranch'   = @{ target = 'js';  pass = 'wide';   edits = @(,@("        if (mode === 'dashboard') {$NL            `$hdr.addClass('layout-dashboard');", "        if (mode === 'dashboard' || mode === 'split') {$NL            `$hdr.addClass('layout-dashboard');")); red = @('A2','A8') }
   'nopct'        = @{ target = 'css'; pass = 'wide';   edits = @(,@("#reportHeaderContainer.layout-split,$NL#reportHeaderContainer.layout-split.has-pct-snippet {$NL    grid-template-columns: minmax(40%, 1fr) minmax(0, auto) auto;", "#reportHeaderContainer.layout-split {$NL    grid-template-columns: minmax(40%, 1fr) minmax(0, auto) auto;")); red = @('G2b') }
   'deadrows'     = @{ target = 'css'; pass = 'wide';   edits = @(,@("        `"title snippet`"$NL        `"prompts snippet`"", "        `"title snippet`"$NL        `"timestamp snippet`"$NL        `"imports snippet`"$NL        `"prompts snippet`"")); red = @('H1') }
@@ -116,7 +116,11 @@ $mutantDefs = [ordered]@{
   'nocrumbmove'  = @{ target = 'js';  pass = 'wide';   edits = @(,@("        if (mode === 'dashboard' || wantSplit) {", "        if (mode === 'dashboard') {")); red = @('K1') }
   'nocrumbback'  = @{ target = 'js';  pass = 'wide';   edits = @(,@("            `$breadcrumb.removeAttr('id');$NL            `$panel.prepend(`$breadcrumb);", "            `$breadcrumb.removeAttr('id');")); red = @('K2') }
   'crumbleft'    = @{ target = 'css'; pass = 'wide';   edits = @(,@("    justify-self: end;$NL    align-self: start;$NL    margin: 0 0 0 24px !important;", "    justify-self: start;$NL    align-self: end;$NL    margin: 0 0 0 24px !important;")); red = @('K1') }
-  'snapcrumb'    = @{ target = 'css'; pass = 'wide';   edits = @(,@("#reportHeaderContainer.layout-split.has-snap-header #dashboardBreadcrumb {$NL    display: none;$NL}", "")); red = @('B7') }
+  # (2026-12-29, faultfix5) snaphdr3 hides the moved strip a second time, for every layout: both rules go
+  'snapcrumb'    = @{ target = 'css'; pass = 'wide';   edits = @(
+      @("#reportHeaderContainer.layout-split.has-snap-header #dashboardBreadcrumb {$NL    display: none;$NL}", ""),
+      @("#reportHeaderContainer.has-snap-header > #dashboardBreadcrumb {$NL    display: none !important;$NL}", "")
+    ); red = @('B7') }
   'crumbbottom'  = @{ target = 'css'; pass = 'narrow'; edits = @(,@("        grid-template-rows: auto;$NL        grid-template-areas: `"breadcrumb`" `"title`" `"prompts`";$NL        gap: 8px 0;", "        grid-template-rows: auto;$NL        grid-template-areas: `"title`" `"prompts`" `"breadcrumb`";$NL        gap: 8px 0;")); red = @('N6') }
   'stagescroll'  = @{ target = 'css'; pass = 'wide';   edits = @(,@("#pnbSplitStage.is-split {$NL    display: grid;$NL    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);$NL    gap: 0 18px;", "#pnbSplitStage.is-split {$NL    display: grid;$NL    overflow: auto;$NL    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);$NL    gap: 0 18px;")); red = @('G3','S1') }
   'nogutter'     = @{ target = 'css'; pass = 'wide';   edits = @(,@("    overflow: auto;$NL    scrollbar-gutter: stable;", "    overflow: auto;")); red = @('G8') }

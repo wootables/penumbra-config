@@ -49,6 +49,7 @@
 #   & ([scriptblock]::Create([IO.File]::ReadAllText("$d\run.ps1")))
 # =============================================================================
 param([string]$App = '', [string]$Mutant = '', [string]$Here = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = if ($Here) { $Here } elseif ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\pivotsrc' }
 $live = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -70,8 +71,10 @@ $mutants = @{
   # The removed single-aggregate alias put back, in the search and in the preview.
   # (2026-11-17) rewritten: since 2026-10-31 an `else if (_hasUnsafeOr)` branch sits above the old anchor, and the
   # inserted `else if` was a syntax error (the page died and the run crashed instead of turning its 4 checks red).
-  'alias'      = @('main', 'if (_hasUnsafeOr || aggNamesUpper.indexOf(aqPart.column.toUpperCase()) !== -1) {', 'if (_hasUnsafeOr || aggNamesUpper.indexOf(aqPart.column.toUpperCase()) !== -1 || (postFilterAggLabels.length === 1 && settings.vals && aqPart.column.toUpperCase() === settings.vals.toUpperCase())) {')
-  'aliaspreview' = @('main', ('                colToType[lbl] = aggTypes[i]; colToIdx[lbl] = i;' + "`r`n" + '            });'), ('                colToType[lbl] = aggTypes[i]; colToIdx[lbl] = i;' + "`r`n" + '            });' + "`r`n" + '            if (aggLabelsUpper.length === 1 && settings.vals) { colToType[settings.vals.toUpperCase()] = aggTypes[0]; colToIdx[settings.vals.toUpperCase()] = 0; }'))
+  # (2026-12-29, faultfix5) the condition is handed on under the aggregate's own heading: since pvsweep4 (#76) one on any other column is answered
+  # from the source rows, so letting it through alone changed nothing.
+  'alias'      = @('main', 'if (_hasUnsafeOr || aggNamesUpper.indexOf(aqPart.column.toUpperCase()) !== -1) {', 'if (postFilterAggLabels.length === 1 && settings.vals && aqPart.column.toUpperCase() === settings.vals.toUpperCase()) { aggOnlyQuery.push($.extend({}, aqPart, { column: postFilterAggLabels[0] })); } else if (_hasUnsafeOr || aggNamesUpper.indexOf(aqPart.column.toUpperCase()) !== -1) {')
+  'aliaspreview' = @('main', ('every value under the heading' + "`r`n" + '            });'), ('every value under the heading' + "`r`n" + '            });' + "`r`n" + '            if (aggLabelsUpper.length === 1 && settings.vals) { colToType[settings.vals.toUpperCase()] = aggTypes[0]; colToIdx[settings.vals.toUpperCase()] = [0]; }'))
   'note'       = @('main', 'return $(''<span class="sched-filter-pivot-note"></span>'')', 'return false && $(''<span class="sched-filter-pivot-note"></span>'')')
   'hintemail'  = @('main', 'var result = window._penumbraSearchAPI.countMatchingRows(filterText, { email: true });', 'var result = window._penumbraSearchAPI.countMatchingRows(filterText);')
   # (2026-11-17) re-anchored: the line exists twice now; this is the 12-space copy (countMatchingRows), the one the

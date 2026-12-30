@@ -77,6 +77,11 @@ $READFAIL = true; ob_start(); $o = out($both + array('journalToggles' => $T()));
 $t = $T(); $t[0]['label'] = 'Last note'; $t[0]['who'] = true; $o = out($both + array('journalToggles' => $t)); A('WN-twin', $o['cols'] === array('LAST NOTE', 'SEEN', 'LAST NOTE BY', 'LAST NOTE BY_2', 'LAST NOTE ON') && $o['rows'][0]['LAST NOTE BY'] === 'pat' && $o['rows'][1]['LAST NOTE BY_2'] === 'lee', $o['cols']);
 
 // ---- ?json=1&describe: a grouping's words
-$api = str_replace("\r", '', file_get_contents($D . '/penumbra_api.php'));
-A('WA-describe', preg_match('/if \(strcasecmp\(\$m\[2\], \'__notes\'\) === 0\) \{ \$g\[\$i\] = \'Last note \' \. strtolower\(\$kind\)/', $api) === 1);
+require_once $D . '/penumbra_api.php';
+$by = function ($g, $vo) { $r = penumbraApiDescribe('x', array('query' => 'SELECT 1 FROM DUAL', 'reportTitle' => 'T', 'groupBy' => $g, 'viewOptions' => $vo + array('journalRowNotes' => true)), array()); return $r['grouping']['by']; };
+$g = $by('__JOURNAL_BY____notes,__JOURNAL_ON____notes:ym', array()); A('WA-describe', $g === array('Last note by', 'Last note on:ym'), $g);
+if (function_exists('journalNotesColumns')) {   // (2026-12-28, ncols) a second Notes column's two, by its name; the first one's by its own
+    $two = array('journalNotesLabel' => 'PI notes', 'journalNotesMore' => array(array('key' => 'n1a', 'label' => 'Feedback', 'who' => true, 'when' => true)));
+    $g = $by('__JOURNAL_BY____notes__n1a,__JOURNAL_ON____notes__n1a:ym,__JOURNAL_BY____notes', $two); A('WA-describe-more', $g === array('Feedback last by', 'Feedback last on:ym', 'PI notes last by'), $g);
+}
 echo 'TOTAL pass=' . $PASS . ' fail=' . $FAIL . "\n"; exit($FAIL ? 1 : 0);

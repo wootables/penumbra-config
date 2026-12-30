@@ -143,7 +143,7 @@ M = [
     ('find-first-part-words', 'text', J, "'Searched in part: ' + c.c + (c.c === 1 ?", "'Not searched: ' + c.c + (c.c === 1 ?"),
     ('hold-form-over-a-search', 'text', J, "        if (!flNextDue()) flPlaceBack(place);\n", ""),
     # ---- the looks
-    ('chip-in-one-piece', 'panel', J, "+ '<span class=\"journal-note-rowref-t\">&#9783; ' + esc(label) + '</span> <span class=\"journal-note-rowref-go\"", "+ '&#9783; ' + esc(label) + ' <span class=\"journal-note-rowref-go\""),
+    ('chip-in-one-piece', 'panel', J, "+ '<span class=\"journal-note-rowref-t\">&#9783; ' + col + esc(label) + '</span> <span class=\"journal-note-rowref-go\"", "+ '&#9783; ' + col + esc(label) + ' <span class=\"journal-note-rowref-go\""),
     ('chip-too-wide', 'panel', C, ".jf-body .jf-where .journal-note-rowref.journal-note-rowref { max-width: 260px;", ".jf-body .jf-where .journal-note-rowref.journal-note-rowref { max-width: none;"),
     ('chip-no-dots', 'panel', C, ".journal-note-rowref-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }", ".journal-note-rowref-t { min-width: 0; overflow: hidden; }"),
     ('chip-arrow-pushed-out', 'panel', C, ".journal-note-rowref-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }", ".journal-note-rowref-t { flex: 0 0 auto; }"),

@@ -97,6 +97,7 @@
 param([string]$MainCss = '', [string]$MainJs = '', [string]$IndexPhp = '', [string]$LogPhp = '', [string]$AuditPhp = '', [string]$DbPhp = '',
       [string]$App = '', [string]$Here = '',
       [string]$Mutant = '', [switch]$Mutants, [switch]$CheckAnchors, [switch]$Control, [switch]$ControlBn, [switch]$ControlMix, [switch]$Keep)
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = if ($Here) { $Here } elseif ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\auditortab' }
 $app  = if ($App) { $App } else { '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra' }
@@ -155,6 +156,10 @@ $mShared = $mPulse + ',' + $C + $mHealth
 $mAlone  = $mPulse + ' {'
 $mFloor  = $mHealth + $C + '    min-height: 290px;'
 $mFloor270 = $mHealth + $C + '    min-height: 270px;'
+# (2026-12-29, faultfix5) since snipbar3 (2026-12-18) the console itself is at least 355 px tall (310 before), which makes the panel
+# 314 px with or without its own floor of 290: these two faults stayed green. They set the console back to 310 as well.
+$mConsole    = '#editorTabs {' + $C + '    min-height: 355px;'
+$mConsole310 = '#editorTabs {' + $C + '    min-height: 310px;'
 $mBandBg = '    background: linear-gradient(90deg, color-mix(in srgb, var(--brand-primary, #336699) 13%, var(--bg-surface, #fff)), color-mix(in srgb, var(--brand-primary, #336699) 3%, var(--bg-surface, #fff)) 60%);' + $C
 $mAccent = '    border-left: 4px solid var(--brand-primary, #336699);' + $C + '    border-radius: 6px;' + $C + '    background: linear-gradient'
 $mAccent0 = '    border-radius: 6px;' + $C + '    background: linear-gradient'
@@ -239,8 +244,8 @@ $mQfAtt     = "('QUERY_TIMEOUT','QUERY_TOOBIG','QUERY_FAIL') AND TIMESTAMP >= SY
 $mQfAtt0    = "('QUERY_TIMEOUT','QUERY_TOOBIG') AND TIMESTAMP >= SYSDATE - 3"
 $mQfCol     = "                'qerr'    => isset(`$kpiRow['ERR_QERR'])    ? (int)`$kpiRow['ERR_QERR']    : 0," + $L
 $mutantDefs = [ordered]@{
-  'nohealth'     = @{ t = 'css'; edits = @(,@($mShared, $mAlone)); red = @('A1', 'A2', 'A3') }
-  'floor270'     = @{ t = 'css'; edits = @(,@($mFloor, $mFloor270)); red = @('A1', 'A2') }
+  'nohealth'     = @{ t = 'css'; edits = @(@($mConsole, $mConsole310), @($mShared, $mAlone)); red = @('A1', 'A2', 'A3') }
+  'floor270'     = @{ t = 'css'; edits = @(@($mConsole, $mConsole310), @($mFloor, $mFloor270)); red = @('A1', 'A2') }
   'nobandbg'     = @{ t = 'css'; edits = @(,@($mBandBg, '')); red = @('B2') }
   'noaccent'     = @{ t = 'css'; edits = @(,@($mAccent, $mAccent0)); red = @('B2') }
   'smallpills'   = @{ t = 'css'; edits = @(,@($mPillFont, $mPillFont11)); red = @('B3') }

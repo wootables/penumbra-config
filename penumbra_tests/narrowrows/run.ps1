@@ -43,7 +43,7 @@ if (-not (Test-Path -LiteralPath $edge)) { $edge = 'C:\Program Files\Microsoft\E
 function Get-Count([string]$report, [string]$what) { if ($report -match ($what + ':\s+(\d+)')) { return [int]$Matches[1] } return -1 }
 
 $css = [IO.File]::ReadAllText((Join-Path $App 'css\main.css'))
-$nl = "`r`n"
+$nl = if ($css.Contains("`r`n")) { "`r`n" } else { "`n" }   # (2026-12-29, faultfix5) main.css's own: it is LF now
 
 function Invoke-Harness([string]$cssText, [int]$width, [string]$query) {
     $tmp = Join-Path $env:TEMP ('pnbnarrow_' + [guid]::NewGuid().ToString('N').Substring(0, 8))

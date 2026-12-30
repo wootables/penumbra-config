@@ -110,6 +110,7 @@ function queryViaOci8($sql, $binds = array()) {
     if (preg_match('/GROUP BY [^"]*:[a-z]/i', $sql)) throw new Exception('ORA-00979: not a GROUP BY expression');
     foreach ($GLOBALS['HOOKS'] as $re => $fn) { if (preg_match($re, $sql)) return $fn($sql, $binds); }
     $N = $GLOBALS['N']; $T = $GLOBALS['T'];
+    if (strpos($sql, "AND COLUMN_NAME = 'NOTE_COL'") !== false) return array(array('CNT' => '0'));   // (2026-12-28, ncols) one Notes column
     if (strpos($sql, 'ALL_TAB_COLUMNS') !== false) return array(array('CNT' => 1));
     if (strpos($sql, 'PENUMBRA_AUDIT') !== false) return isset($GLOBALS['AUDIT_ROWS']) ? $GLOBALS['AUDIT_ROWS'] : array();
     if (strpos($sql, 'NVL(IS_PRIVATE, 0) AS P FROM PENUMBRA_JOURNAL WHERE ID = :root') !== false) { $r = by_id6($binds[':root']); return $r ? array(array('P' => (int)$r['IS_PRIVATE'])) : array(); }

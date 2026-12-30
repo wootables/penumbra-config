@@ -549,10 +549,12 @@
     // A SHORT band (the three text rows every snapshot has) WITH pills: the
     // buttons under the pills must still end inside the text's height.
     H.renderSnapHeader(snapFixture(true, true), 58, 17);
-    var a3 = box(bandPart('actions')), s3 = box(bandPart('sub'));
-    rec('B4 a short band (three text rows) is no taller for its pills and buttons: the buttons end inside the text\'s height',
-      !bandPart('note') && !bandPart('filter') && a3.bottom <= s3.bottom + 1 && a3.top >= box(bandPart('prompts')).bottom - 1,
-      'buttons=' + r1(a3.top) + '-' + r1(a3.bottom) + ' textBottom=' + r1(s3.bottom));
+    // (2026-12-29, faultfix5) ...and come right under the pills: the text rows are taller than they were, so
+    // buttons that start a row too low still end inside them
+    var a3 = box(bandPart('actions')), s3 = box(bandPart('sub')), pb3 = box(bandPart('prompts')).bottom;
+    rec('B4 a short band (three text rows) is no taller for its pills and buttons: the buttons come right under the pills and end inside the text\'s height',
+      !bandPart('note') && !bandPart('filter') && a3.bottom <= s3.bottom + 1 && a3.top >= pb3 - 1 && a3.top <= pb3 + 14,
+      'pillsBottom=' + r1(pb3) + ' buttons=' + r1(a3.top) + '-' + r1(a3.bottom) + ' textBottom=' + r1(s3.bottom));
     // ...and with NO pills the buttons take the pills' place beside the name,
     // while the text rows stay in the left column (the third one must not slip
     // into the free cell under the buttons).

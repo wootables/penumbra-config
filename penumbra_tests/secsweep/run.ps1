@@ -28,6 +28,7 @@
 # From a UNC path run it as a scriptblock with `$here = $PSScriptRoot` replaced.
 # =============================================================================
 param([string]$App = '', [string]$Mutant = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; if (-not $here) { $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\secsweep' }   # empty when run as a scriptblock: never fall back to the caller's cwd
 $php = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'
@@ -37,12 +38,12 @@ $names = @{ db = 'db_connection.php'; logic = 'shared_logic.php'; runner = 'sche
 
 $mutants = @{
   'csveq'      = @('logic',  'if ($first === ''='' || $first === ''@'' || $first === "\t" || $first === "\r") return "''" . $s;', 'if ($first === ''@'' || $first === "\t" || $first === "\r") return "''" . $s;')
-  'csvminus'   = @('logic',  'if (!preg_match(''/^[+-]?[\d,]*\.?\d+(?:[eE][+-]?\d+)?$/'', trim($s))) return "''" . $s;', 'return "''" . $s;')
-  'runnersite' = @('runner', 'fputcsv($fp, penumbraCsvGuardRow($cleanRow));', 'fputcsv($fp, $cleanRow);')
+  'csvminus'   = @('logic',  'if (!preg_match(''/^[+-]?\$?[\d,]*\.?\d+(?:[eE][+-]?\d+)?%?$/'', trim($s))) return "''" . $s;', 'return "''" . $s;')
+  'runnersite' = @('runner', 'fputcsv($fp, penumbraCsvGuardRow($cleanRow), '','', ''"'', '''');', 'fputcsv($fp, $cleanRow, '','', ''"'', '''');')
   'stubsite'   = @('stub',   'fputcsv(\$df, array_map(''csvGuardCell'', \$row));', 'fputcsv(\$df, \$row);')
   'sessflags'  = @('db',     '''httponly'' => true,', '''httponly'' => false,')
   'sesssecure' = @('db',     '''secure''   => $secure,', '''secure''   => false,')
-  'audience'   = @('db',     'if (is_array($grants) && (!empty($grants[''sql'']) || !empty($grants[''reports'']))) return true;', 'if (false) return true;')
+  'audience'   = @('db',     'if (is_array($grants) && (!empty($grants[''sql'']) || !empty($grants[''reports'']) || !empty($grants[''tags'']))) return true;', 'if (false) return true;')
   'sessbare'   = @('grants', 'penumbraSessionStart();   // session_start() with HttpOnly / Secure / SameSite=Lax set in code (2026-10-01)', 'session_start();')
   'tinfogate'  = @('tinfo',  'if (!penumbraIsConsoleAudience($isAdmin, $userGrants, $currentUserKey)) {', 'if (false) {')
   'cerrgate'   = @('cerr',   '&& userCanAccessReport($cerrConn, (int)$cerrRow[''ID''], $currentUserKey, $user_ouc, $isAdmin)) {', ') {')

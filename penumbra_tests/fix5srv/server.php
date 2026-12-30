@@ -102,6 +102,7 @@ $GLOBALS['N'] = fixture5();
 function queryViaOci8($sql, $binds = array()) {
     $GLOBALS['Q'][] = $sql;
     $N = $GLOBALS['N'];
+    if (strpos($sql, "AND COLUMN_NAME = 'NOTE_COL'") !== false) return array(array('CNT' => '0'));   // (2026-12-28, ncols) one Notes column
     if (strpos($sql, 'ALL_TAB_COLUMNS') !== false) return array(array('CNT' => 1));
     if (strpos($sql, 'NC_REPORTING.PENUMBRA_AUDIT') !== false) {
         if (!empty($GLOBALS['AUDIT_FAIL'])) throw new Exception('ORA-03113: end-of-file on communication channel');

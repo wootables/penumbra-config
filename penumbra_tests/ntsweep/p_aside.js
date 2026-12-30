@@ -120,6 +120,74 @@
         + '<p id="n0">sum(AMOUNT, \'# < 4\') sum(AMOUNT, "TITLE != \\"Smith\\"")</p>'
         + "<p id=\"az\">case(count(TITLE = '" + AP[3] + "') = 6, yes, no) calc(count(TITLE = " + AP[2] + ") * 2) case('" + AP[2] + "' = '" + AP[2] + "' and 1 = 1, yes, no) end</p>";
     }
+    // (2026-12-28, lastquote) search| and filter| in a chain, a toggle, a layout or a strip's button, and a pivot's filters, with a prompt answered O'Brien, 5" pipe or 5" of O'Brien
+    // [id, call, what is clicked, the search box then, rows, on / at / pressed, the same after a second click]
+    if (/^text(?:pv)?cmds$/.test(S)) {
+      var AV = ["O'Brien", '5" pipe', "5\" of O'Brien", "Dogs' bowl"], AP = AV.map(function (v, i) { return '[PROMPT;type=text;name=ask' + i + ';forcedefault=' + v + ']'; }), OB = "TITLE = '" + AP[0] + "'", BX = 'TITLE = "O\'Brien"', DB = 'TITLE = "Dogs\' bowl"', ST = 'STATUS = /^(?:Open|Closed)$/ and ';
+      rows.forEach(function (r, i) { r['TITLE'] = i % 6 < 4 ? AV[i % 6].replace(/'/g, '&#039;').replace(/"/g, '&quot;') : i % 6 === 4 ? 'Smith' : 'Dean&#039;s Office'; r['STATUS'] = i % 2 ? 'Open' : 'Closed'; r['AMOUNT'] = String(i); r['TOWN'] = i % 3 ? 'New York' : 'Rome'; });
+      st.visibleColumns = [0, 1, 2, 3, 4, 5]; st.columnOrder = [0, 1, 2, 3, 4, 5, 6];
+      var chain = function (q, t) { return 'chain(Go, ' + q + t + q + ')'; };
+      if (S === 'textcmds') window.__CMDS = [
+        ['chain: in single quotes', chain('"', 'search|' + OB), 'a', BX, 6], ['chain: typed with a \\', chain('"', "search|TITLE = 'O\\'Brien'"), 'a', BX, 6], ['chain: ...in a step in single quotes', chain("'", "search|TITLE = \\'O\\\\\\'Brien\\'"), 'a', BX, 6],
+        ['chain: both marks', chain('"', "search|TITLE = '" + AP[2] + "'"), 'a', 'TITLE = //5" of O\'Brien//', 6], ['chain: an inch mark, !=', chain('"', "search|TITLE != '" + AP[1] + "'"), 'a', "TITLE != '5\" pipe'", 30],
+        ['chain: an inch mark, contains', chain('"', "search|TITLE contains '" + AP[1] + "'"), 'a', "TITLE contains '5\" pipe'", 6], ['chain: both marks, contains', chain('"', "search|TITLE contains '" + AP[2] + "'"), 'a', "TITLE contains /5\" of O'Brien/", 6],
+        ['chain: a mark that ends a word', chain('"', "search|TITLE = '" + AP[3] + "'"), 'a', DB, 6], ['chain: ...in a step in single quotes', chain("'", "search|TITLE = \\'" + AP[3] + "\\'"), 'a', DB, 6],
+        ['chain: an inch mark in double quotes', chain('"', 'search|TITLE != \\"' + AP[1] + '\\"'), 'a', "TITLE != '5\" pipe'", 30], ['chain: ...in a step in single quotes', chain("'", 'search|TITLE = "' + AP[1] + '"'), 'a', "TITLE = '5\" pipe'", 6],
+        ['a search link', 'action(search, Go, "TITLE = \'' + AP[3] + '\'")', 'a', DB, 6], ['a search link, both marks', 'action(search, "Go, please", "TITLE contains \'' + AP[2] + '\' or TITLE = Smith")', 'a', "TITLE contains /5\" of O'Brien/ or TITLE = Smith", 12],
+        // (a condition with a | in it before the prompt; a name in quotes behind an earlier command, which is no condition; several picks; a column and a text)
+        ['chain: filter| with a | in it', 'chain(Go, "filter|' + ST + "TITLE = '" + AP[3] + '\'")', 'a', ST + DB, 6], ['toggle: ...', 'toggle_switch(Mine, "on|filter|' + ST + "TITLE = '" + AP[3] + '\'")', 't', ST + DB, 6, '1', '', 36, '0'],
+        ['strip: ...', "filter_strip('Who|*', \"+Mine|" + ST + "TITLE = '" + AP[3] + "'\")", 's', ST + DB, 6, 'true', '', 36, 'false'], ['an answer behind a |', 'chain(Go, filter|' + ST + 'TITLE = lookup(TITLE, AMOUNT = 3))', 'a', ST + DB, 6],
+        ['layout: a name behind an earlier position', "layout_switch(\"All|search|\", \"Rows of '" + AP[3] + "'|search|;search|TITLE = '" + AP[3] + "'\")", 'l', DB, 6, undefined, undefined, undefined, undefined, "Rows of 'Dogs' bowl'"],
+        ['strip: a name behind an earlier button', "filter_strip('Who|*', \"+Smith|TITLE = Smith\", \"+Mine '" + AP[3] + "'|TITLE = '" + AP[3] + "'\")", 's', DB, 6, 'true', '', 36, 'false', "Mine 'Dogs' bowl'"],
+        ['a search link, an apostrophe in its name', "action(search, Dean's list, \"TITLE = '" + AP[3] + "'\")", 'a', DB, 6, undefined, undefined, undefined, undefined, "Dean's list"],
+        ['chain: two picks', 'chain(Go, "search|[PROMPT;type=multi-select;name=askm;options=Dogs\' bowl,Smith;template="TITLE = \':val\'";forcedefault=Dogs\' bowl,Smith]")', 'a', '(' + DB + " OR TITLE = 'Smith')", 12],
+        ['chain: a column and a text, both marks', 'chain(Go, "search|TITLE \'' + AP[2] + '\'")', 'a', "TITLE /5\" of O'Brien/", 6],
+        // (their last text is what the box has from before this change, out of a preset, a link or a kept view: the same command)
+        ['toggle: a value in "..."', 'toggle_switch(Mine, "on|filter|TITLE = \\"Smith\\"")', 't', 'TITLE = "Smith"', 6, '1', '', 36, '0', undefined, 'TITLE = \\"Smith\\"'], ['toggle: ...with an inch mark', 'toggle_switch(Mine, "on|filter|TITLE = \'5\\" pipe\'")', 't', "TITLE = '5\" pipe'", 6, '1', '', 36, '0', undefined, "TITLE = '5\\\" pipe'"],
+        ['toggle: ...with search|', 'toggle_switch(Mine, "on|search|TITLE = \\"Smith\\"", "off|search|")', 't', 'TITLE = "Smith"', 6, '1', '', 36, '0', undefined, 'TITLE = \\"Smith\\"'], ['strip: a value in "..."', 'filter_strip(\'Who|*\', "+Mine|TITLE = \\"Smith\\"")', 's', 'TITLE = "Smith"', 6, 'true', '', 36, 'false', undefined, 'TITLE = \\"Smith\\"'],
+        ['stays: a word in quotes that is no condition of a command', 'chain(Go, "search|TITLE = Smith", "toast|\'' + AP[3] + '\'")', 'a', 'TITLE = Smith', 6],
+        ['chain: two conditions', chain('"', 'search|' + OB + " or TITLE = '" + AP[2] + "' or TITLE = 'Smith'"), 'a', BX + " or TITLE = //5\" of O'Brien// or TITLE = 'Smith'", 18],
+        ['chain: filter|, and one more', 'chain(Go, "filter|' + OB + '", "filter|STATUS = Closed")', 'a', BX + ' and STATUS = Closed', 6], ['chain: unfilter|', 'chain(Go, "filter|' + OB + '", "filter|STATUS = Closed", "unfilter|' + OB + '")', 'a', 'STATUS = Closed', 18],
+        ['stays: without quotes', chain('"', 'search|TITLE = ' + AP[0]), 'a', "TITLE = O'Brien", 6], ['stays: a step in single quotes, without', chain("'", 'search|TITLE = ' + AP[0]), 'a', "TITLE = O'Brien", 6], ['stays: in double quotes', chain("'", 'search|TITLE = "' + AP[0] + '"'), 'a', BX, 6],
+        ['stays: a word', chain('"', "search|O'Brien"), 'a', "O'Brien", 12], ['stays: Smith', chain('"', "search|TITLE = 'Smith' and STATUS != 'Open'"), 'a', "TITLE = 'Smith' and STATUS != 'Open'", 6], ['stays: a path that ends with a \\', chain("'", 'search|TITLE = "C:\\" or TITLE = "Smith"'), 'a', 'TITLE = "C:\\" or TITLE = "Smith"', 6],
+        ['toggle: search|', 'toggle_switch(Mine, "on|search|' + OB + "\", 'off|search|')", 't', BX, 6, '1', '', 36, '0'], ['toggle: filter|, which undoes itself', 'toggle_switch(Mine, "on|filter|' + OB + '")', 't', BX, 6, '1', '', 36, '0'],
+        ['toggle: filter| with an or', 'toggle_switch(Mine, "on|filter|' + OB + ' or TITLE = Smith")', 't', '(' + BX + ' or TITLE = Smith)', 12, '1', '', 36, '0'], ['toggle: two filters', 'toggle_switch(Mine, "on|filter|' + OB + '", "on|filter|STATUS = Closed")', 't', BX + ' and STATUS = Closed', 6, '1', '', 36, '0'],
+        ['toggle: a mark that ends a word', 'toggle_switch(Mine, "on|filter|TITLE = \'' + AP[3] + '\'")', 't', DB, 6, '1', '', 36, '0'], ['strip: a mark that ends a word', "filter_strip('Who|*', '+Mine|TITLE = \\'" + AP[3] + "\\'')", 's', DB, 6, 'true', '', 36, 'false'],
+        ['toggle: unfilter|, on at first', 'toggle_switch(Mine, "on|unfilter|' + OB + '", "off|filter|' + OB + '")', 't', BX, 6, '0', '', 36, '1'], ['toggle stays: Smith', "toggle_switch(Mine, \"on|filter|TITLE = 'Smith'\")", 't', "TITLE = 'Smith'", 6, '1', '', 36, '0'],
+        ['layout: search|', "layout_switch('All|search|', \"Mine|search|" + OB + '")', 'l', BX, 6], ['layout: filter|, behind another step', "layout_switch('All|search|', \"Mine|search|;filter|" + OB + '")', 'l', BX, 6],
+        ['strip: a button', "filter_strip('Who|*', \"+Mine|" + OB + '", \'+Smith|TITLE = "Smith"\')', 's', BX, 6, 'true', '', 36, 'false'], ['strip: ...with both marks', "filter_strip('Who|*', \"+Mine|TITLE = '" + AP[2] + "'\")", 's', 'TITLE = //5" of O\'Brien//', 6, 'true', '', 36, 'false'],
+        // (what a lookup() finds, in a command and in the name on it)
+        ['an answer: chain', 'chain(Go, search|TITLE = lookup(TITLE, AMOUNT = 0))', 'a', BX, 6], ['an answer: chain, both marks', 'chain(Go, search|TITLE = lookup(TITLE, AMOUNT = 2))', 'a', 'TITLE = //5" of O\'Brien//', 6],
+        ['an answer: a search link, all of it', 'action(search, Mine lookup(TITLE, AMOUNT = 0), lookup(TITLE, AMOUNT = 0))', 'a', '"O\'Brien"', 12, undefined, undefined, undefined, undefined, "Mine O'Brien"],
+        ['an answer: toggle', 'toggle_switch(Mine lookup(TITLE, AMOUNT = 0), on|filter|TITLE = lookup(TITLE, AMOUNT = 0))', 't', BX, 6, '1', '', 36, '0', "Mine O'Brien"], ['an answer: layout', 'layout_switch(All|search|, Mine lookup(TITLE, AMOUNT = 0)|search|TITLE = lookup(TITLE, AMOUNT = 0))', 'l', BX, 6, undefined, undefined, undefined, undefined, "Mine O'Brien"],
+        ['an answer: strip', "filter_strip('Who|*', +Mine lookup(TITLE, AMOUNT = 0)|TITLE = lookup(TITLE, AMOUNT = 0))", 's', BX, 6, 'true', '', 36, 'false', "Mine O'Brien"],
+        ['stays: an answer that is Smith, chain', 'chain(Go, search|TITLE = lookup(TITLE, AMOUNT = 4))', 'a', 'TITLE = Smith', 6], ['stays: ...toggle', 'toggle_switch(Mine, on|filter|TITLE = lookup(TITLE, AMOUNT = 4))', 't', 'TITLE = Smith', 6, '1', '', 36, '0'],
+        ['stays: ...strip', "filter_strip('Who|*', +Mine lookup(TITLE, AMOUNT = 4)|TITLE = lookup(TITLE, AMOUNT = 4))", 's', 'TITLE = Smith', 6, 'true', '', 36, 'false', 'Mine Smith'],
+        ['strip stays: a pattern of a column', "filter_strip('Title|TITLE', \"+Mine|/^O'B/\")", 's', "TITLE = /(?:^O'B)/", 6, 'true']
+      ];
+      else {
+        document.body.insertAdjacentHTML('beforeend', '<div id="pivotLightbox" style="display:none"><div id="pivot-source-columns"></div><div id="pivot-rows"></div><div id="pivot-cols"></div><div id="pivot-vals"></div>'
+          + '<select id="pivot-aggregation-selector"><option value="">-</option><option value="sum">sum</option></select><table id="pivot-agg-table"><tbody id="pivot-agg-table-body"></tbody></table>'
+          + '<select id="pivot-rows-layout-select"><option value="nested">nested</option><option value="nested-static">nested-static</option><option value="flat">flat</option></select><select id="pivot-cols-layout-select"><option value="nested">nested</option><option value="flat">flat</option></select>'
+          + '<select id="pivot-sort-order"><option value="asc">asc</option><option value="desc">desc</option></select><input id="pivot-sticky-cols" value="3"><input type="checkbox" id="pivot-row-total-override-toggle">'
+          + '<div id="pivot-row-total-override-container" style="display:none"><div id="pivot-row-total-slots"></div><div id="pivot-row-total-tokens"></div></div><select id="pivot-rank-dir"><option value="none">none</option><option value="top">top</option></select>'
+          + '<input id="pivot-rank-n" value="10"><select id="pivot-rank-agg"><option value="sum">sum</option><option value="count">count</option></select><select id="pivot-rank-scope"><option value="">Overall</option></select><input type="checkbox" id="pivot-rank-other" checked><label id="pivot-rank-other-label"></label>'
+          + '<input type="checkbox" id="pivot-no-breakdown"><input type="checkbox" id="pivot-start-expanded"><button id="generatePivotBtn">Generate</button><button id="copyPivotSnippetBtn">Snippet</button></div><button id="exitPivotModeBtn" style="display:none">Exit</button>');
+        var pv = function (agg, flt) { return 'pivot|TOWN|none|AMOUNT|' + agg + '|nested|nested|asc|3|none|none|none|none|none|none|' + flt; }, trig = function (q, t) { return 'action(trigger, Go, ' + q + t + q + ')'; };
+        // [id, call, what is clicked, the pivot's filters then, its rows, at / on]   Rome has O'Brien and Dogs' bowl, New York the others: six rows each
+        window.__CMDS = [
+          ['a link: in single quotes', trig('"', pv('count', OB)), 'a', [BX], 'New York 0, Rome 6'], ['a link: typed with a \\', trig('"', pv('count', "TITLE = 'O\\'Brien'")), 'a', [BX], 'New York 0, Rome 6'], ['a link: ...in single quotes', trig("'", pv('count', "TITLE = \\'O\\\\\\'Brien\\'")), 'a', [BX], 'New York 0, Rome 6'],
+          ['a chain, two filters', 'chain(Go, "' + pv('count,sum', OB + ";;TITLE != '" + AP[1] + "'") + '")', 'a', [BX, "TITLE != '5\" pipe'"], 'New York 0 336, Rome 6 198'], ['a chain, both marks', 'chain(Go, "' + pv('count', "TITLE = '" + AP[2] + "'") + '")', 'a', ['TITLE = //5" of O\'Brien//'], 'New York 6, Rome 0'],
+          ['a link, a mark that ends a word', trig('"', pv('count,count', "TITLE = Smith;;TITLE = '" + AP[3] + "'")), 'a', ['TITLE = Smith', 'TITLE = "Dogs\' bowl"'], 'New York 6 0, Rome 0 6'],
+          ['a toggle', 'toggle_switch(Mine, "on|' + pv('count', OB) + "\", 'off|exit_pivot')", 't', [BX], 'New York 0, Rome 6', '1'], ['a layout beside the same pivot of Smith', "layout_switch(\"Smith|" + pv('count', "TITLE = 'Smith'") + '", "Mine|' + pv('count', OB) + '")', 'l', [BX], 'New York 0, Rome 6', '1'],
+          ['a layout, values in "..."', 'layout_switch("Open|' + pv('count', 'STATUS = \\"Open\\"') + '", "Mine|' + pv('count', 'STATUS = \\"Closed\\"') + '")', 'l', ['STATUS = "Closed"'], 'New York 12, Rome 6', '1'],
+          ['stays: Smith', trig('"', pv('count', "TITLE = 'Smith'")), 'a', ["TITLE = 'Smith'"], 'New York 6, Rome 0'], ['stays: without quotes', trig('"', pv('count', 'TITLE = ' + AP[0])), 'a', ["TITLE = O'Brien"], 'New York 0, Rome 6'], ['stays: in double quotes', trig("'", pv('count', 'TITLE = "O\\\'Brien"')), 'a', [BX], 'New York 0, Rome 6']
+        ];
+        st.reportSubtitle = 'action(trigger, SubGo, "' + pv('count', "TITLE = 'O\\'Brien'") + '")';
+      }
+      st.reportSnippet = window.__CMDS.map(function (x, i) { return '<div id="c' + i + '">' + x[1] + '</div>'; }).join('') + (S === 'textcmds' ? '<div id="cbox">action(infobox, Box, \'raw|chain(InBox, "search|TITLE = \\\'O\\\\\\\'Brien\\\'")\')</div>' : '') + '<p id="az">end</p>';
+      if (S === 'textcmds') st.reportSubtitle = "chain(SubGo, \"search|TITLE = 'O\\'Brien'\")";
+    }
 //FIXTURE-END
 
   var G = function (n) { return JR.get(n); }, J1 = function (v) { return JSON.stringify(v); };
@@ -396,7 +464,7 @@
     ["case(1 = 1, case(1 = 1, case(1 = 1, 'case(1 = 2, \\'no (x\\', case(1 = 1, \\'the dogs\\\\' bowl\\', no)) and more', no) and case(1 = 1, case('it\\'s' = 'x', no, 'the PIs\\' list (all)'), no), no), no) end", "the dogs' bowl and more and the PIs' list (all) end"],
     ["a call in a quoted text beside another call: it waits for the call round that text, and its quote marks are none of the text's"],
     ["case(1 = 1, 'see string(uppercase, \\'x y\\')', count()) end", "see X Y end"],
-    ["case(1 = 1, 'see string(uppercase, \\'fixed(5, 2) and more\\')', string(uppercase, 'x')) end", {"ac": "see 5.00 AND MORE end", "b": "see 5 AND MORE end"}],
+    ["case(1 = 1, 'see string(uppercase, \\'fixed(5, 2) and more\\')', string(uppercase, 'x')) end", "see 5.00 AND MORE end"],
     ["case(1 = 1, 'see case(1 = 1, \\'a, b\\', no)', string(uppercase, 'x')) end", "see a, b end"],
     ["case(count() > 2, 'x string(uppercase, \\'many\\')', 'few') and case(count() > 200, no, 'x string(uppercase, \\'few\\')') end", "x MANY and x FEW end"],
     ["case(count(ITEM = 'x') > 200, no, 'of case(count(ITEM = \\'x\\') > 200, \\'a, b\\', \\'c, d\\')') end", "of c, d end"],
@@ -930,20 +998,291 @@
     ["calc(sum(QTY, WHO = 'O\\'Brien') * 2)", "18"],
     ["string(uppercase, \"It's count(WHO = 'O\\'Brien') of \") count()", {"bc": "IT'S 3 OF 7"}],
     ["(FY '24) count(WHO = 'O\\'Brien') and it's", "(FY '24) 3 and it's"]]};
-  S.textcond = async function () {
-    var ed = G('snippetEditor'), out = $('#reportSnippetOutput'), cols = Object.keys(CQ.rows[0]), head = '', n = 0, maps = CQ.rows.map(function (r) { var m = new Map(); cols.forEach(function (c) { m.set(c, r[c]); }); return m; });
+  async function condTable(Q, tag) {
+    var ed = G('snippetEditor'), out = $('#reportSnippetOutput'), cols = Object.keys(Q.rows[0]), head = '', n = 0, maps = Q.rows.map(function (r) { var m = new Map(); cols.forEach(function (c) { m.set(c, r[c]); }); return m; });
     var say = function (html) { return $('<div>').html(html).text().replace(/\s+/g, ' ').trim(); };
     var read = { a: async function (t) { ed.setValue(t); out.empty(); await G('renderReportSnippet')(maps, true); return say(out.html()); }, b: async function (t) { return say(G('resolveInfoboxSnippet')(t, maps, cols).html); } };
     await sleep(700);
-    for (var x of CQ.texts) {
+    for (var x of Q.texts) {
       if (x.length === 1) { head = x[0]; continue; }
       for (var e of ['a', 'b']) {
         var k = typeof x[1] === 'string' ? '' : Object.keys(x[1]).filter(function (k) { return k.indexOf(e) !== -1; })[0]; if (k === undefined) continue;
-        var want = k ? x[1][k] : x[1], got = await read[e](x[0]); n++; rec('CQ-' + e + ' ' + head + ': ' + x[0], got === want, J1(got) + (got === want ? '' : ' wanted ' + J1(want)));
+        var want = k ? x[1][k] : x[1], got = await read[e](x[0]); n++; rec(tag + '-' + e + ' ' + head + ': ' + x[0], got === want, J1(got) + (got === want ? '' : ' wanted ' + J1(want)));
       }
     }
-    ed.setValue(''); rec('CQ-all', n > 170, n + ' prints');
+    ed.setValue(''); return n;
+  }
+  S.textcond = async function () { var n = await condTable(CQ, 'CQ'); rec('CQ-all', n > 170, n + ' prints'); };
+  // ---- (2026-12-28, lastquote) a cell's value that another call takes, lookup()'s and mode()'s answer: count(PI = lookup(PI, N = 0)) was 0 for O'Brien, whose cell holds the page's code
+  // for the mark. In Custom Code (a), in a subtitle or an info box (b) and in a mail (c), which t_mailsum.php holds to this list. The rows are the list's own
+  var LQ = {"rows": [
+    {"PI": "O&#039;Brien", "T": "R&amp;D", "ST": "Open", "N": "0", "DAY": "3/5/2026", "FY": "2025", "ZIP": "07030", "SZ": "6&quot;", "ICON": "On time", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "O&#039;Brien, Ann", "NUM": "1,250", "YN": "true", "CNT": "&lt;5", "WAY": "Open Award", "TS": "15-MAR-26 10.15.00.000000 AM", "UZ": "3/5/2026 12:00 AM", "NAME": "Ann Smith", "RNG": "3 - 7", "URL": "/research/grants (old)", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=0\">O&#039;Brien</a>"},
+    {"PI": "Smith", "T": "&lt;b&gt;x", "ST": "Closed", "N": "1", "DAY": "", "FY": "2026", "ZIP": "27695", "SZ": "12&quot;", "ICON": "@@HTML&#128308; Late", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "12", "WAY": "Open", "TS": "15-MAR-26 11.30.00.000000 AM  ", "UZ": "", "NAME": "x", "RNG": "5", "URL": "/research/grants", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=1\">Smith</a>"},
+    {"PI": "O&#039;Brien", "T": "AT&amp;amp;T", "ST": "Closed", "N": "2", "DAY": "3/4/2026 10:15 AM", "FY": "2025", "ZIP": "07030", "SZ": "6&quot;", "ICON": "On time", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "&gt;90", "WAY": "Award", "TS": "16-MAR-26 09.00.00.000000 AM", "UZ": "", "NAME": "x", "RNG": "4", "URL": "/research", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=2\">O&#039;Brien</a>"},
+    {"PI": "Smith", "T": "5&quot; of O&#039;Brien", "ST": "Open", "N": "3", "DAY": "3/6/2026", "FY": "2026", "ZIP": "27695", "SZ": "12&quot;", "ICON": "@@HTML&#128308; Late", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "&lt;5", "WAY": "Research and Development", "TS": "15-MAR-26 11.30.00.000000 AM", "UZ": "", "NAME": "x", "RNG": "x", "URL": "x", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=3\">Smith</a>"},
+    {"PI": "Lee", "T": "Smith, Ann", "ST": "Open", "N": "4", "DAY": "3/6/2026", "FY": "2025", "ZIP": "07030", "SZ": "6&quot;", "ICON": "On time", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "7", "WAY": "Open Award", "TS": "17-MAR-26 01.00.00.000000 PM", "UZ": "", "NAME": "x", "RNG": "x", "URL": "x", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=4\">Lee</a>"},
+    {"PI": "O&#039;Brien", "T": "a &lt; b", "ST": "Open", "N": "5", "DAY": "3/7/2026", "FY": "2026", "ZIP": "27695", "SZ": "12&quot;", "ICON": "@@HTML&#128308; Late", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "7", "WAY": "Smith or Lee", "TS": "17-MAR-26 01.00.00.000000 PM", "UZ": "", "NAME": "x", "RNG": "x", "URL": "x", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=5\">O&#039;Brien</a>"},
+    {"PI": "5&quot; pipe", "T": "Dogs&#039; bowl", "ST": "Closed", "N": "6", "DAY": "3/8/2026", "FY": "2025", "ZIP": "07030", "SZ": "6&quot;", "ICON": "On time", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "7", "WAY": "Closed", "TS": "17-MAR-26 01.00.00.000000 PM", "UZ": "", "NAME": "x", "RNG": "x", "URL": "x", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=6\">5&quot; pipe</a>"},
+    {"PI": "Lee", "T": "k = y", "ST": "Open", "N": "7", "DAY": "3/9/2026", "FY": "2026", "ZIP": "27695", "SZ": "12&quot;", "ICON": "@@HTML&#128308; Late", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "7", "WAY": "Closed", "TS": "17-MAR-26 01.00.00.000000 PM", "UZ": "", "NAME": "x", "RNG": "x", "URL": "x", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=7\">Lee</a>"},
+    {"PI": "Kim", "T": "Art &amp; Design", "ST": "Closed", "N": "8", "DAY": "3/10/2026", "FY": "2027", "ZIP": "27695", "SZ": "6&quot;", "ICON": "On time", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "7", "WAY": "Closed", "TS": "17-MAR-26 01.00.00.000000 PM", "UZ": "", "NAME": "x", "RNG": "x", "URL": "x", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=8\">Kim</a>"},
+    {"PI": "Kim", "T": "Phase 1 --&gt; 2", "ST": "Closed", "N": "9", "DAY": "3/11/2026", "FY": "2027", "ZIP": "27695", "SZ": "12&quot;", "ICON": "@@HTML&#x1F534; Late", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "7", "WAY": "Closed", "TS": "17-MAR-26 01.00.00.000000 PM", "UZ": "", "NAME": "x", "RNG": "x", "URL": "x", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=9\">Kim</a>"},
+    {"PI": "Kim", "T": "&lt;/title&gt;z", "ST": "Closed", "N": "10", "DAY": "3/12/2026", "FY": "2027", "ZIP": "27695", "SZ": "6&quot;", "ICON": "On time", "PAD": "A   ", "PATH": "R&amp;D\\", "PATH2": "O\\&#039;Brien", "W": "x, y", "NUM": "1,250", "YN": "true", "CNT": "7", "WAY": "Closed", "TS": "17-MAR-26 01.00.00.000000 PM", "UZ": "", "NAME": "x", "RNG": "x", "URL": "x", "LINK": "@@HTML<a href=\"https://x.edu/?a=1&amp;b=10\">Kim</a>"}],
+  "texts": [
+    ["in the condition of a call"],
+    ["count(PI = lookup(PI, N = 0))", "3"],
+    ["count(PI = lookup(PI, N = 1))", "2"],
+    ["count(PI != lookup(PI, N = 0))", "8"],
+    ["count(PI contains lookup(PI, N = 0))", "3"],
+    ["count(T contains lookup(PI, N = 0))", "1"],
+    ["count({PI} = lookup(PI, N = 0) and ST = Open)", "2"],
+    ["count(ST = Open and PI = lookup(PI, N = 0))", "2"],
+    ["count(PI = lookup(PI, N = 0) or PI = lookup(PI, N = 4))", "5"],
+    ["count((PI = lookup(PI, N = 0) or N = 1) and ST = Closed)", "2"],
+    ["count(PI = //lookup(PI, N = 0)//)", "3"],
+    ["count(PI = lookup(PI, N = 6))", "1"],
+    ["count(PI = mode(PI))", "3"],
+    ["count(PI != mode(PI))", "8"],
+    ["count(T = lookup(T, N = 0))", "1"],
+    ["count(T = lookup(T, N = 1))", "1"],
+    ["count(T = lookup(T, N = 2))", "1"],
+    ["count(T = lookup(T, N = 3))", "1"],
+    ["count(T = lookup(T, N = 4))", "1"],
+    ["count(T = lookup(T, N = 5))", "1"],
+    ["count(T = lookup(T, N = 6))", "1"],
+    ["count(T = lookup(T, N = 7))", "1"],
+    ["count(T != lookup(T, N = 1))", "10"],
+    ["count(T != lookup(T, N = 2))", "10"],
+    ["count(T != lookup(T, N = 3))", "10"],
+    ["count(T != lookup(T, N = 4))", "10"],
+    ["count(T != lookup(T, N = 7))", "10"],
+    ["count(T contains lookup(T, N = 1))", "1"],
+    ["count(T contains lookup(T, N = 3))", "1"],
+    ["count(LINK = lookup(LINK, N = 0))", "3"],
+    ["sum(N, PI = lookup(PI, N = 0))", "7"],
+    ["max(N, PI = lookup(PI, N = 0))", "5"],
+    ["min(N, PI = lookup(PI, N = 0) and N > 0)", "2"],
+    ["distinct(N, PI = lookup(PI, N = 0))", "3"],
+    ["rank(1, N, PI = lookup(PI, N = 0))", "5"],
+    ["percentile(50, N, PI = lookup(PI, N = 0))", "2"],
+    ["mode(ST, PI = lookup(PI, N = 0))", "Open"],
+    ["lookup(N, PI = lookup(PI, N = 0) and N > 0)", "2"],
+    ["count(PI = case(1 = 1, lookup(PI, N = 0), no))", "3"],
+    ["count(PI = string(trim, lookup(PI, N = 1)))", "2"],
+    ["calc(sum(N, PI = lookup(PI, N = 0)) * 2)", "14"],
+    ["several words without a code: only the first was compared"],
+    ["count(WAY = lookup(WAY, N = 0))", "2"],
+    ["count(WAY != lookup(WAY, N = 0))", "9"],
+    ["count(WAY <> lookup(WAY, N = 0))", "9"],
+    ["count(WAY = lookup(WAY, N = 3))", "1"],
+    ["count(WAY = lookup(WAY, N = 5))", "1"],
+    ["lookup(N, WAY = lookup(WAY, N = 4) and N > 0)", "4"],
+    ["count(ST = Open and WAY = mode(WAY, N < 6))", "2"],
+    ["as ever: a day with its time, words behind contains, a range, a path"],
+    ["count(TS = lookup(TS, N = 3))", "2"],
+    ["count(TS = lookup(TS, N = 1))", "2"],
+    ["count(TS = mode(TS))", "7"],
+    ["lookup(N, TS = lookup(TS, N = 3))", "1"],
+    ["sum(N, TS = lookup(TS, N = 3))", "4"],
+    ["count(DAY = lookup(UZ, N = 0))", "1"],
+    ["count(T contains lookup(NAME, N = 0))", "1"],
+    ["count(RNG contains lookup(RNG, N = 0))", "1"],
+    ["count(URL = lookup(URL, N = 0))", "1"],
+    ["in case()"],
+    ["case(lookup(PI, N = 0) = \"O'Brien\", yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = 'O\\'Brien', yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = O'Brien, yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) != \"O'Brien\", yes, no)", "no"],
+    ["case(lookup(PI, N = 0) = Smith, yes, no)", "no"],
+    ["case(lookup(PI, N = 0) != Smith, yes, no)", "yes"],
+    ["case(lookup(PI, N = 1) = Smith, yes, no)", "yes"],
+    ["case(lookup(PI, N = 1) != Smith, yes, no)", {"ab": "no", "c": "yes"}],
+    ["case(\"O'Brien\" = lookup(PI, N = 0), yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = lookup(PI, N = 2), yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = lookup(PI, N = 1), yes, no)", "no"],
+    ["case(lookup(PI, N = 0) = \"O'Brien\" and lookup(PI, N = 1) = Smith, yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = \"O'Brien\" and lookup(PI, N = 1) = Lee, yes, no)", "no"],
+    ["case(lookup(PI, N = 1) = Lee or lookup(PI, N = 0) = \"O'Brien\", yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = /^O'B/, yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = 'R&D', yes, no)", "yes"],
+    ["case(lookup(T, N = 2) = 'AT&amp;T', yes, no)", "yes"],
+    ["case(lookup(T, N = 2) = 'AT&T', yes, no)", "no"],
+    ["case(lookup(T, N = 1) = '<b>x', yes, no)", "yes"],
+    ["case(lookup(T, N = 3) = '5\" of O\\'Brien', yes, no)", "yes"],
+    ["case(lookup(T, N = 4) = 'Smith, Ann', yes, no)", "yes"],
+    ["case(lookup(T, N = 5) = 'a < b', yes, no)", "yes"],
+    ["case(mode(PI) = \"O'Brien\", yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = Smith, one, lookup(PI, N = 0) = \"O'Brien\", two, three)", "two"],
+    ["case(lookup(PI, N = 0) = empty, yes, no)", "no"],
+    ["case(lookup(DAY, N = 1) = empty, yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = \"O'Brien\" and 1 = 1, yes, no)", "yes"],
+    ["case(string(concat, '=', 'x') = '=x', yes, no)", "yes"],
+    ["case(string(concat, '=', 'x') = string(concat, '=', 'x'), yes, no)", "yes"],
+    ["case(string(concat, '=', 'x') = '=x' and 1 = 1, yes, no)", "yes"],
+    ["case(lookup(PI, N = 1) = \"it's = x\" or lookup(PI, N = 1) = Smith, yes, no)", "yes"],
+    ["a small count: beside a sign of order as ever, <5 comes before 10; beside = it is what a person sees"],
+    ["case(lookup(CNT, N = 0) < 10, few, many)", "few"],
+    ["case(10 > lookup(CNT, N = 0), few, many)", "few"],
+    ["case(lookup(CNT, N = 0) >= 10, many, few)", "few"],
+    ["case(lookup(CNT, N = 0) <= 10, few, many)", "few"],
+    ["case(10 <= lookup(CNT, N = 0), many, few)", "few"],
+    ["case(lookup(CNT, N = 0)>10, many, few)", "few"],
+    ["case(lookup(CNT, N = 0) = '<5', yes, no)", "yes"],
+    ["case(lookup(CNT, N = 0) <> '<5', other, five)", "five"],
+    ["case('<5' <> lookup(CNT, N = 0), other, five)", "five"],
+    ["case(lookup(CNT, N = 0) != '<5', other, five)", "five"],
+    ["case(lookup(CNT, N = 2) > 50, many, few)", "many"],
+    ["case(50 < lookup(CNT, N = 2), many, few)", "many"],
+    ["case(lookup(PI, N = 0) >= \"O'Brien\", yes, no)", "yes"],
+    ["count(CNT = lookup(CNT, N = 0))", "2"],
+    ["all of a condition, as ever"],
+    ["case(lookup(T, N = 5), yes, no)", {"ab": "no", "c": "yes"}],
+    ["through a call, as the cell prints alone"],
+    ["case(1 = 1, lookup(PI, N = 0), none)", "O'Brien"],
+    ["case(1 = 1, lookup(T, N = 1), none)", "<b>x"],
+    ["case(1 = 1, lookup(T, N = 2), none)", "AT&amp;T"],
+    ["case(1 = 1, 'Lead: lookup(PI, N = 0)', none)", "Lead: O'Brien"],
+    ["case(1 = 1, case(1 = 1, lookup(T, N = 1), no), none)", "<b>x"],
+    ["case(1 = 1, 'Lead: lookup(T, N = 1)', none)", "Lead: <b>x"],
+    ["case(1 = 1, Lead: lookup(T, N = 1), none)", "Lead: <b>x"],
+    ["case(1 = 2, none, Lead: lookup(T, N = 2))", "Lead: AT&amp;T"],
+    ["lookup(PI, N = 0) lookup(T, N = 1) lookup(T, N = 2) mode(PI)", "O'Brien <b>x AT&amp;T O'Brien"],
+    ["<b>y</b> case(1 = 1, lookup(T, N = 1), none)", "y <b>x"],
+    ["as ever: string() reads the cell with its codes, and what it makes of it stands beside the cell"],
+    ["string(length, lookup(PI, N = 0))", "12"],
+    ["string(uppercase, lookup(PI, N = 0))", "O'BRIEN"],
+    ["string(uppercase, lookup(T, N = 1))", {"ab": "<B>X", "c": "&LT;B&GT;X"}],
+    ["string(replace, lookup(PI, N = 0), '&#039;', '')", "OBrien"],
+    ["string(split, lookup(T, N = 0), ';', 2)", "D"],
+    ["string(uppercase, mode(PI))", "O'BRIEN"],
+    ["string(concat, '<b>', lookup(T, N = 1), '</b>')", "<b>x"],
+    ["string(concat, 'By ', lookup(PI, N = 0))", "By O'Brien"],
+    ["case(string(lowercase, lookup(PI, N = 0)) = lookup(PI, N = 0), yes, no)", "yes"],
+    ["case(string(trim, lookup(T, N = 4)) != lookup(T, N = 4), yes, no)", "no"],
+    ["case(string(lowercase, lookup(T, N = 3)) = lookup(T, N = 3), yes, no)", {"ab": "yes", "c": "no"}],
+    ["case(string(titlecase, lookup(T, N = 8)) = lookup(T, N = 8), yes, no)", {"ab": "yes", "c": "no"}],
+    ["case(string(uppercase, lookup(PI, N = 0)) = lookup(PI, N = 0) and 1 = 1, yes, no)", "yes"],
+    ["case(string(lowercase, lookup(W, N = 0)) = lookup(W, N = 0), yes, no)", "yes"],
+    ["count(W = string(trim, lookup(W, N = 0)))", "0"],
+    ["case(string(lowercase, lookup(W, N = 0)) = 'o\\'brien, ann', yes, no)", "no"],
+    ["count(W = lookup(W, N = 0))", "1"],
+    ["count(string(concat, 'ST = \"', lookup(ST, N = 0), '\"'))", "5"],
+    ["count(string(concat, 'ST = ', lookup(ST, N = 0), ' and N > 3'))", "3"],
+    ["as ever: a figure or a date, here and elsewhere in the text"],
+    ["Year lookup(FY, N = 8): count(FY = max(FY)) in lookup(FY, N = 8)", "Year 2027: 3 in 2027"],
+    ["case(lookup(FY, N = 8) = max(FY), now, then) lookup(FY, N = 8)", {"ab": "then 2027", "c": "now 2027"}],
+    ["ZIP lookup(ZIP, N = 0): count(ZIP = string(trim, lookup(ZIP, N = 0)))", "ZIP 07030: 4"],
+    ["mode(FY) is the busiest year, count(FY = min(FY)) in the first", "2025 is the busiest year, 4 in the first"],
+    ["case(lookup(N, N = 6) > 5, yes, no)", "yes"],
+    ["case(lookup(DAY, N = 0) = 3/5/2026, yes, no)", "yes"],
+    ["as ever: a plain text"],
+    ["case(lookup(PI, N = 1) == 'Smith', yes, no)", "yes"],
+    ["case('Smith' == lookup(PI, N = 1), yes, no)", "yes"],
+    ["case(lookup(PI, N = 1) = 'Smith' and 1 = 1, yes, no)", "yes"],
+    ["case(lookup(PI, N = 1) != '= Smith', yes, no)", "yes"],
+    ["case(lookup(PI, N = 1) = Smith and N = 0, yes, no)", {"ab": "no", "c": "yes"}],
+    ["as ever: its code typed by hand, the way round the old fault"],
+    ["case(lookup(T, N = 0) = 'R&amp;D', yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = 'O&#039;Brien', yes, no)", "yes"],
+    ["case(mode(PI) != \"O&#039;Brien\", yes, no)", "no"],
+    ["case(lookup(PI, N = 0) != 'O&#039;Brien' and 1 = 1, yes, no)", {"ab": "no", "c": "yes"}],
+    ["as ever: in the writer's own quotes beside another call"],
+    ["case('lookup(PI, N = 0)' != '', lookup(PI, N = 0), none)", "O'Brien"],
+    ["case(\"lookup(T, N = 3)\" != \"\", lookup(T, N = 3), none)", "5\" of O'Brien"],
+    ["case('lookup(T, N = 5)' = '', none, lookup(T, N = 5))", "a < b"],
+    ["case('Dr. lookup(PI, N = 0)' != '', lookup(PI, N = 0), none)", "O'Brien"],
+    ["case('lookup(PI, N = 0)' = 'O\\'Brien', lookup(PI, N = 0), none)", {"ab": "O'Brien", "c": "none"}],
+    ["an emoji by its code"],
+    ["case(lookup(ICON, N = 1) = '🔴 Late', yes, no)", "yes"],
+    ["count(ICON = lookup(ICON, N = 1))", "5"],
+    ["lookup(ICON, N = 1)", "🔴 Late"],
+    ["case(lookup(ICON, N = 1) != 🔴 Late, yes, no)", "no"],
+    ["two in one condition, and one beside a figure, a column, an answer"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(T, N = 5) = 'a < b', yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = R&D and lookup(N, N = 6) > 5, yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = R&D and count() = 11, yes, no)", "yes"],
+    ["case(count() = 11 and lookup(T, N = 0) != R&D, yes, no)", "no"],
+    ["case(lookup(T, N = 0) = R&D and count() > 11, yes, no)", "no"],
+    ["case(lookup(SZ, N = 1) = '12\"' and 1 = 1, yes, no)", "yes"],
+    ["case(lookup(SZ, N = 1) != '12\"' and 1 = 1, yes, no)", "no"],
+    ["case(lookup(SZ, N = 1) = '12\"', yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(DAY, N = 0) = 3/5/2026, yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(NUM, N = 0) = 1250, yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(NUM, N = 0) = '1,250', yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(YN, N = 0) = true, yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(PAD, N = 0) = 'A', yes, no)", {"ab": "no", "c": "yes"}],
+    ["case(lookup(PI, N = 1) = 'Smith' and lookup(PAD, N = 0) = 'A', yes, no)", {"ab": "no", "c": "yes"}],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(T, N = 0) = /^R&D$/, yes, no)", "yes"],
+    ["case(lookup(T, N = 1) = R&D or lookup(PI, N = 1) = Smith, yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(PI, N = 0) = empty, yes, no)", "no"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(PI, N = 0) != empty, yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = true, yes, no)", {"ab": "no", "c": "yes"}],
+    ["case(lookup(T, N = 0) != '= x', yes, no)", "yes"],
+    ["case(lookup(T, N = 0) = '= x', yes, no)", "no"],
+    ["case(lookup(T, N = 0) = 'R&D' and lookup(PI, N = 0) != '= x', yes, no)", "yes"],
+    ["case(O'Brien = lookup(PI, N = 0), yes, no)", {"ab": "no", "c": "yes"}],
+    ["case(lookup(ICON, N = 9) = '🔴 Late', yes, no)", "yes"],
+    ["a backslash at a mark, as ever"],
+    ["case(lookup(PATH2, N = 0) != 'x', yes, no)", "yes"],
+    ["case(lookup(PATH2, N = 0) = 'x', yes, no)", "no"],
+    ["case(lookup(PATH2, N = 0) != 'x' and 1 = 1, yes, no)", "yes"],
+    ["case(lookup(PATH, N = 0) != 'x', yes, no)", {"ab": "no", "c": "yes"}],
+    ["case(lookup(PATH, N = 0) != 'x' and 1 = 1, yes, no)", {"ab": "no", "c": "yes"}],
+    ["a cell with a tag in it, as ever"],
+    ["string(length, lookup(LINK, N = 0))", "53"],
+    ["case(lookup(LINK, N = 0) contains Brien, yes, no)", "no"],
+    ["case(lookup(LINK, N = 0) = \"O'Brien\", yes, no)", "no"],
+    ["case(lookup(LINK, N = 0) = /Brien/, yes, no)", "yes"],
+    ["case(lookup(LINK, N = 0) = /O'B/, yes, no)", "no"],
+    ["what is typed stays as it was"],
+    ["count(PI = \"O'Brien\")", "3"],
+    ["count(PI = 'O\\'Brien')", "3"],
+    ["count(T = 'R&D')", "1"],
+    ["count(PI = 'lookup(PI, N = 1)')", "0"],
+    ["count(\"PI = lookup(PI, N = 1)\")", "0"],
+    ["case('lookup(PI, N = 1)' = 'Smith', yes, no)", "no"],
+    ["count(PI = max(PI))", "0"],
+    ["case('a' = 'a', 'R&D', no)", "R&D"]],
+  "answers": ["<i>x", "O'Hara & Co", "Lee"], "asked": [
+    ["beside an answer"],
+    ["case(lookup(PI, N = 0) = \"O'Brien\", data(prompt1), no)", "<i>x"],
+    ["string(concat, data(prompt1), lookup(PI, N = 1))", "<i>xSmith"],
+    ["case(data(prompt3) = lookup(PI, N = 4) and lookup(PI, N = 0) = \"O'Brien\", yes, no)", "yes"],
+    ["case(lookup(PI, N = 0) = \"O'Brien\", lookup(T, N = 1) data(prompt1), no)", "<b>x <i>x"],
+    ["case(lookup(PI, N = 0) = data(prompt1), yes, no)", "no"],
+    ["data(prompt1): count(FY = string(trim, lookup(FY, N = 2)))", "<i>x: 4"],
+    ["count(PI = lookup(PI, N = 0)) data(prompt2)", "3 O'Hara & Co"]]};
+  S.textanswers = async function () {
+    var n = await condTable(LQ, 'LQ'); rec('LQ-all', n > 180, n + ' prints');
+    G('allResolvedPrompts = ' + JSON.stringify(LQ.answers)); try { n = await condTable({ rows: LQ.rows, texts: LQ.asked }, 'LA'); } finally { G('allResolvedPrompts = []'); } rec('LA-all', n > 12, n + ' prints');
   };
+  // ---- ...and what a link, a chain, a chart keep of it: as the reader of each takes it, a text as a text. What is markup there (an info box's text, a subtitle| step) stays as the cell has it
+  S.textkeeps = async function () {
+    var ed = G('snippetEditor'), out = $('#reportSnippetOutput'), cols = Object.keys(LQ.rows[0]), maps = LQ.rows.map(function (r) { var m = new Map(); cols.forEach(function (c) { m.set(c, r[c]); }); return m; }), reg = G('_chainRegistry'), ibx = G('_infoboxContentRegistry');
+    await sleep(700); G("loadScript = penumbraLoadChartModule = function () { return Promise.resolve(); }"); G("_pnbChartMinOrdinals = function (t) { window.__TASKS = t; return new Map(); }");
+    async function read(e, t) {   // [the text on it, what it does] and, of nothing on it, an element made of a cell
+      if (/^action\(toast/.test(t)) { window.__TOAST = 'no toast'; ed.setValue(t); await G('renderReportSnippet')(maps, true); return window.__TOAST; }
+      window.__TASKS = null; var html = '', charts = null; if (e === 'a') { ed.setValue(t); out.empty(); await G('renderReportSnippet')(maps, true); html = out.html(); } else { var r = G('resolveInfoboxSnippet')(t, maps, cols); html = r.html; charts = r.vizTasks; }
+      var d = $('<div>').html(html), l = d.find('.snippet-action').first(), bad = d.find('b, img, script').length; if (/^vis/.test(t)) { if (e === 'a') await until(function () { return window.__TASKS; }, 3000); return (e === 'a' ? window.__TASKS || [] : charts || []).map(function (c) { c = c.config; return c.title + ' / ' + (c.titleRaw === undefined ? 'none' : c.titleRaw.replace(/\d+/, '#')); }).join(' ') + (bad ? ' ELEMENT' : ''); }
+      var o = d.find('[data-ls-trigger]').last(); if (o.length) return o.text() + ' / ' + o.attr('data-ls-trigger').replace(/\x02/g, '') + (bad ? ' ELEMENT' : '');
+      if (!l.length) return 'no link: ' + d.text().slice(0, 100); var v = l.attr('data-action-value') || '', k = l.attr('data-action-name'), f = l.attr('data-fs-title');
+      return [l.text(), k === 'chain' ? reg[v].join(';') : k === 'infobox' ? ibx[v].snippet : f !== undefined ? f + ' ' + l.attr('data-fs-subtitle') : v].join(' / ').replace(/\x02/g, '') + (bad ? ' ELEMENT' : '');
+    }
+    window.__SHOW = G('show_text'); G('show_text = function (h) { window.__TOAST = h; }');
+    for (var x of KEEP) for (var e of ['a', 'b']) { var w = typeof x[1] === 'string' ? x[1] : x[1][e]; if (w === undefined) continue; var g = await read(e, x[0]); rec('LK-' + e + ' ' + x[0], g === w, J1(g) + (g === w ? '' : ' wanted ' + J1(w))); }
+    G('show_text = window.__SHOW'); ed.setValue('');
+  };
+  var KEEP = [
+    ["action(search, lookup(PI, N = 0), PI = lookup(PI, N = 0))", "O'Brien / PI = \"O'Brien\""], ["action(search, lookup(PI, N = 1), PI = lookup(PI, N = 1))", "Smith / PI = Smith"], ["action(search, lookup(T, N = 1), T = lookup(T, N = 1))", "<b>x / T = 'x'"],
+    ["action(search, Go, T = lookup(T, N = 3) or PI = lookup(PI, N = 0))", "Go / T = //5\" of O'Brien// or PI = \"O'Brien\""], ["chain(Go, filter|ST = /^(?:Open|Closed)$/ and T = lookup(T, N = 6))", "Go / filter|ST = /^(?:Open|Closed)$/ and T = 'Dogs\\' bowl'"], ["action(search, Go, lookup(PI, N = 0))", "Go / \"O'Brien\""], ["action(search, Go, lookup(T, N = 3))", "Go / /5\" of O'Brien/"], ["action(search, Go, '5\" of O\\'Brien')", "Go / 5\" of O'Brien"], ["action(search, Go, PI = Smith, lookup(PI, N = 0) = \"O'Brien\")", "Go / PI = Smith"],
+    ["action(trigger, lookup(PI, N = 0), download_csv, lookup(PI, N = 0) = 'O\\'Brien')", "O'Brien / download_csv"], ["action(trigger, Go, copy_template|By lookup(PI, N = 0))", "Go / copy_template|By O&#039;Brien"], ["action(trigger, Go, addnote|lookup(PI, N = 6))", "Go / addnote|5&quot; pipe"], ["action(trigger, Go, sort|lookup(T, N = 1))", "Go / sort|&lt;b&gt;x"], ["action(trigger, Go, prompt|who|lookup(PI, N = 0))", "Go / prompt|who|O'Brien"], ["action(trigger, Go, prompt|who|lookup(T, N = 1))", "Go / prompt|who|<b>x"], ["chain(Go, flat; prompt|who|lookup(PI, N = 6))", "Go / flat; prompt|who|5\" pipe"],
+    ["action(trigger, Go, prompt|who|lookup(T, N = 9))", "Go / prompt|who|Phase 1 --&gt; 2"], ["action(trigger, Go, prompt|who|lookup(T, N = 10))", "Go / prompt|who|&lt;/title&gt;z"], ["action(search, Go, T = lookup(T, N = 9))", "Go / T = Phase 1 --&gt; 2"], ["action(search, lookup(T, N = 9), PI = lookup(PI, N = 0))", "Phase 1 --> 2 / PI = \"O'Brien\""], ["action(search, lookup(ICON, N = 1), N = 1)", "🔴 Late / N = 1"], ["action(search, lookup(LINK, N = 0), N = 0)", {"a": " / N = 0", "b": "<a href=\"https://x.edu/?a=1&amp;b=0\">O&#039;Brien</a> / N = 0"}], ["action(feedback, lookup(LINK, N = 0), Go)", "<a href=\"https://x.edu/?a=1&amp;b=0\">O&#039;Brien</a> / Go"], ["layout_switch(All|flat, Mine|filter|T = lookup(T, N = 4);sort|N)", {"a": "Mine / filter|T = 'Smith, Ann';sort|N"}],
+    ["layout_switch(All|flat, By lookup(PI, N = 0)|search|PI = Smith)", {"a": "By O'Brien / search|PI = Smith"}], ["layout_switch(All|flat, By lookup(T, N = 1)|search|PI = Smith)", {"a": "By <b>x / search|PI = Smith"}],
+    ["action(trigger, Go, subtitle|By lookup(T, N = 1))", "Go / subtitle|By &lt;b&gt;x"], ["layout_switch(All|search|, + New|subtitle|By lookup(T, N = 1))", {"a": "+ New / subtitle|By &lt;b&gt;x"}], ["layout_switch(All|search|, + New|search|PI = lookup(PI, N = 0))", {"a": "+ New / search|PI = 'O\\'Brien'"}], ["action(trigger, fullscreen, lookup(PI, N = 0), lookup(T, N = 1), lookup(PI, N = 0))", {"a": "O'Brien / <b>x O'Brien"}], ["action(feedback, lookup(PI, N = 0), lookup(PI, N = 0))", "O'Brien / O'Brien"],
+    ["action(search, Go, TS = lookup(TS, N = 3))", "Go / TS = 15-MAR-26 11.30.00.000000 AM"], ["chain(Go, filter|TS = lookup(TS, N = 3))", "Go / filter|TS = 15-MAR-26 11.30.00.000000 AM"], ["action(search, Go, WAY = lookup(WAY, N = 0))", "Go / WAY = 'Open Award'"], ["chain(Go, filter|WAY = lookup(WAY, N = 0))", "Go / filter|WAY = 'Open Award'"],
+    ["action(infobox, Go, lookup(CNT, N = 0) < 10, raw|few)", "Go / few"], ["action(trigger, Go, flat, lookup(CNT, N = 0) < 10)", "Go / flat"], ["action(trigger, Go, flat, lookup(CNT, N = 0) > 10)", "no link: "],
+    ["action(infobox, lookup(PI, N = 0), raw|By lookup(T, N = 1))", "O'Brien / By &lt;b&gt;x"], ["action(infobox, L, lookup(PI, N = 0) = \"O'Brien\", raw|x)", "L / x"], ["chain(lookup(PI, N = 0), search|PI = lookup(PI, N = 0))", "O'Brien / search|PI = 'O\\'Brien'"],
+    ["chain(lookup(T, N = 1), search|PI = lookup(PI, N = 1))", "<b>x / search|PI = Smith"], ["vis(bar, ST, none, none, count, 10, lookup(PI, N = 0))", {"a": "O'Brien / __PENUMBRA_STRING_LITERAL_#__", "b": "O'Brien / none"}], ["vis(bar, ST, none, none, count, 10, lookup(PI, N = 1))", {"a": "Smith / __PENUMBRA_STRING_LITERAL_#__", "b": "Smith / none"}],
+    ["action(toast, By lookup(PI, N = 0), lookup(PI, N = 0) = \"O'Brien\")", {"a": "<p id='undo_text'>By O'Brien</p>"}], ["action(toast, Hi, lookup(PI, N = 0) = Smith)", {"a": "no toast"}], ["action(toast, Hi, lookup(PI, N = 0))", {"a": "no toast"}]];
   // ---- ...and a prompt answered with such a name, wherever a condition takes the answer: the counts, a rule of the table, a chart's rows, a search link and what it finds
   S.textask = async function () {
     var T = function (id) { var e = document.getElementById(id); return e ? e.textContent.replace(/\s+/g, ' ').trim() : 'none'; }, is = function (id, got, want) { rec(id, J1(got) === J1(want), J1(got) + (J1(got) === J1(want) ? '' : ' wanted ' + J1(want))); };
@@ -985,6 +1324,73 @@
     }
     ed.setValue('');
   };
+  // ---- (2026-12-28, lastquote) the texts of commands, as the search box and a pivot's filters read them: a real click on each, what stands in the box then, how many rows are left
+  function cmdEl(id, how) { var e = document.getElementById(id); return !e ? null : how === 'a' ? e.querySelector('.snippet-action') : how === 't' ? e.querySelector('.pnb-toggle-btn') : how === 'l' ? e.querySelectorAll('.pnb-ls-opt')[1] : Array.prototype.filter.call(e.querySelectorAll('button'), function (b) { return /^Mine/.test(b.textContent.trim()); })[0]; }
+  function cmdState(id, how) { var e = document.getElementById(id), b = cmdEl(id, how); return how === 't' ? (e.querySelector('.pnb-toggle') || e).getAttribute('data-ts-on') : how === 'l' ? (e.querySelector('.pnb-layout-switch') || e).getAttribute('data-ls-selected') : how === 's' && b ? b.getAttribute('aria-pressed') : null; }
+  S.textcmds = async function () {
+    var left = function () { return document.querySelectorAll('#resultsTable tbody tr:not(.search-hidden)').length; }, said = function (id, how) { return [String($('#tableSearch').val()), left(), cmdState(id, how)]; };
+    async function click(id, how, want) {   // (waits for what is wanted, and a little more, or two seconds)
+      var a = cmdEl(id, how); if (!a) return ['nothing to click: ' + ((document.getElementById(id) || {}).textContent || '').slice(0, 120)];
+      clickEl(a); await until(function () { var s = said(id, how); return (want[0] === undefined || s[0] === want[0]) && (want[1] === null || s[1] === want[1]) && (want[2] === undefined || s[2] === want[2]) && !G('_chainInProgress') && !G('_pnbMotion') && !G('_pnbHold'); }, 1400); await sleep(100); return said(id, how);
+    }
+    var ok = function (g, w) { return g[0] === w[0] && (w[1] === null || g[1] === w[1]) && (w[2] === undefined || g[2] === w[2]); }, L = window.__CMDS;
+    await until(function () { return document.getElementById('az'); }, 9000); await sleep(500);
+    for (var i = 0; i < L.length; i++) {
+      var x = L[i], w = [x[3], x[4], x[5]], g = await click('c' + i, x[2], w); rec('CM ' + x[0], ok(g, w), J1(g) + (ok(g, w) ? '' : ' wanted ' + J1(w)));
+      if (x[9]) { var nm = document.getElementById('c' + i).textContent.replace(/\s+/g, ' '); rec('CM ' + x[0] + ', the name on it', nm.indexOf(x[9]) !== -1 && !/&|#0|lookup/.test(nm), J1(nm)); }
+      if (x[7] !== undefined) { w = [x[6], x[7], x[8]]; g = await click('c' + i, x[2], w); rec('CM ' + x[0] + ', and back', ok(g, w), J1(g) + (ok(g, w) ? '' : ' wanted ' + J1(w))); }
+      if ($('#tableSearch').val()) { $('#tableSearch').val('').trigger('input'); JR.runTableSearch(); await until(function () { return left() === 36; }, 1500); await sleep(200); }
+    }
+    // a condition typed by hand as the command writes it: its toggle is on, the one of another name is not
+    var k = L.map(function (x) { return x[0]; }).indexOf('toggle: filter|, which undoes itself'), sm = L.map(function (x) { return x[0]; }).indexOf('toggle stays: Smith');
+    $('#tableSearch').val('TITLE = "O\'Brien" and AMOUNT > 5').trigger('input'); JR.runTableSearch(); await sleep(900); var on = [cmdState('c' + k, 't'), cmdState('c' + sm, 't'), left()]; rec('CM toggle: typed by hand it is on too', J1(on) === J1(['1', '0', 5]), J1(on));
+    $('#tableSearch').val('').trigger('input'); JR.runTableSearch(); await sleep(400);
+    // ...and so is one that a preset, a link or a kept view has from before, \"Smith\" as the step had it: it is on, one click takes it out
+    for (i = 0; i < L.length; i++) {
+      x = L[i]; if (!x[10]) continue; $('#tableSearch').val(x[10]).trigger('input'); JR.runTableSearch(); await until(function () { return left() === x[4] && cmdState('c' + i, x[2]) === x[5]; }, 1500);
+      var k0 = said('c' + i, x[2]), k1 = await click('c' + i, x[2], [x[6], x[7], x[8]]); rec('CM ' + x[0] + ', kept from before', J1([k0, k1]) === J1([[x[10], x[4], x[5]], [x[6], x[7], x[8]]]), J1([k0, k1]));
+      if ($('#tableSearch').val()) { $('#tableSearch').val('').trigger('input'); JR.runTableSearch(); await sleep(400); }
+    }
+    // ...and a snapshot of then beside the rows of now: the same filter. Another one is not
+    if (!document.getElementById('snapSearchWarning')) $('body').append('<div id="snapSearchWarning"></div>');
+    var snap = function (was, now) {
+      $('#tableSearch').val(now); window.__SN = { kind: 'local', meta: { searchTerm: was } }; G('_updateUnifiedSearchWarning(window.__SN)'); var e = document.getElementById('snapSearchWarning'), p = G('_renderContextPairRows')({ searchTerm: was }, { searchTerm: now });
+      return [e.style.display === 'none' || !e.textContent ? 'same' : 'differs', /\u2260/.test($('<div>').html(p.gridHtml).text()) ? 'differs' : 'same'].join();
+    };
+    var sn = [snap('TITLE = \\"Smith\\"', 'TITLE = "Smith"'), snap('TITLE = "Smith"', 'TITLE = "Smith"'), snap('TITLE = \\"Smith\\"', 'TITLE = "Lee"')]; rec('CM a snapshot kept from before', J1(sn) === J1(['same,same', 'same,same', 'differs,differs']), J1(sn));
+    $('#tableSearch').val('').trigger('input'); JR.runTableSearch(); await sleep(400);
+    // the subtitle and an info box: another engine keeps their steps
+    var sub = document.querySelector('#mainReportSubtitle .snippet-action'); if (sub) clickEl(sub); await until(function () { return left() === 6; }, 2000); await sleep(120); g = said('c0', 'a'); rec('CM a chain in the subtitle', g[0] === 'TITLE = "O\'Brien"' && g[1] === 6, J1(g));
+    $('#tableSearch').val('').trigger('input'); JR.runTableSearch(); await sleep(400);
+    var bx = document.querySelector('#cbox .snippet-action'); if (bx) clickEl(bx); await until(function () { return document.querySelector('.infobox-overlay .infobox-body .snippet-action'); }, 4000); var ib = document.querySelector('.infobox-overlay .infobox-body .snippet-action'); if (ib) clickEl(ib);
+    await until(function () { return left() === 6; }, 2000); await sleep(120); g = said('c0', 'a'); rec('CM a chain in an info box', g[0] === 'TITLE = "O\'Brien"' && g[1] === 6, J1(g) + (ib ? '' : ' no link in the box'));
+    $('#tableSearch').val(''); JR.runTableSearch();
+  };
+  S.textpvcmds = async function () {
+    var L = window.__CMDS, T = function () { return document.getElementById('pivotResultTable'); };
+    var read = function () { return !T() || !$('#pivot-output-container').is(':visible') ? 'no pivot' : Array.prototype.map.call(T().querySelectorAll('tbody tr'), function (r) { return Array.prototype.map.call(r.cells, function (c) { return c.textContent.replace(/\s+/g, ' ').trim(); }); }).filter(function (r) { return /^(?:Rome|New York)/.test(r[0]); }).map(function (r) { return [r[0]].concat(r.slice(1).map(function (v) { return v.replace(/[$,]/g, '').replace(/\.00$/, '') || '0'; }).map(function (v) { return v === '-' ? '0' : v; })).join(' '); }).join(', '); };
+    var flt = function () { return ((G('currentPivotSettings') || {}).aggFilters || []); };
+    async function out() { if ($('#pivot-output-container').is(':visible')) { $('#exitPivotModeBtn').click(); await until(function () { return !$('#pivot-output-container').is(':visible'); }, 2000); await sleep(200); } }
+    async function draw(el) { if (T()) T().remove(); clickEl(el); await until(function () { return read() !== 'no pivot' && read() !== ''; }, 5000); await until(function () { return !G('_pnbMotion') && !G('_pnbHold') && !G('_chainInProgress'); }, 2500); await sleep(250); }
+    await until(function () { return document.getElementById('az'); }, 9000); await sleep(500);
+    for (var i = 0; i < L.length; i++) {
+      var x = L[i], el = cmdEl('c' + i, x[2]); if (!el) { rec('PC ' + x[0], false, 'nothing to click: ' + document.getElementById('c' + i).textContent.slice(0, 200)); continue; }
+      await until(function () { return cmdState('c' + i, x[2]) !== '1'; }, 2500); await draw(el); var g = [flt(), read(), x[5] === undefined ? undefined : cmdState('c' + i, x[2])], w = [x[3], x[4], x[5]]; rec('PC ' + x[0], J1(g) === J1(w), J1(g) + (J1(g) === J1(w) ? '' : ' wanted ' + J1(w)));
+      await out();
+    }
+    var sub = document.querySelector('#mainReportSubtitle .snippet-action'); if (sub) await draw(sub); rec('PC a link in the subtitle', J1([flt(), read()]) === J1([['TITLE = "O\'Brien"'], 'New York 0, Rome 6']), J1([flt(), read()])); await out();
+    // a pivot kept from before this change has its filter as it was typed, \"Closed\": it is the one of its position still, and the command that Update Snippet writes over
+    var ki = L.map(function (x) { return x[0]; }).indexOf('a layout, values in "..."'); await draw(cmdEl('c' + ki, 'l')); window.__RAW = 'STATUS = \\"Closed\\"'; G('currentPivotSettings.aggFilters = [window.__RAW]'); G('penumbraSyncActiveLayout')(); await sleep(250);
+    window.__CALLS = G('penumbraListPivotActionCalls')(L[ki][1]); g = [cmdState('c' + ki, 'l'), window.__CALLS.length, G('_pivotCallMatchingCurrentView(window.__CALLS)')]; rec('PC a layout, values in "...", kept from before', J1(g) === J1(['1', 2, 1]), J1(g)); await out();
+    // the builder's own Filter cell, and what its Snippet button copies: the text as it was typed there
+    var clip = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: function (t) { clip = t; return Promise.resolve(); } } }); } catch (e) { clip = 'no clipboard: ' + e.message; }
+    await draw(cmdEl('c' + L.map(function (x) { return x[0]; }).indexOf('stays: Smith'), 'a'));
+    var cell = document.querySelector('#pivot-agg-table-body .pat-cell-flt'); if (cell) clickEl(cell); await sleep(60); var inp = cell && cell.querySelector('input'); if (inp) { inp.value = "TITLE = 'O\\'Brien'"; $(inp).trigger('blur'); } await sleep(60);
+    $('#copyPivotSnippetBtn').click(); await sleep(100); rec('PC the builder copies a filter as it was typed', /\|TITLE = \\'O\\\\'Brien\\''$/.test(String(clip)), String(clip));
+    document.getElementById('pivotResultTable').remove(); $('#generatePivotBtn').click(); await until(function () { return read() !== 'no pivot' && read() !== ''; }, 5000); await sleep(250); rec("PC the builder's own Filter cell", J1([flt(), read()]) === J1([['TITLE = "O\'Brien"'], 'New York 0, Rome 6']), J1([flt(), read()]) + (inp ? '' : ' no cell to type in'));
+    // the editor loads a command into the builder as it stands there: a prompt in it has no answer yet, and its text is the one the prompt is known by
+    var pr = "TITLE = '[PROMPT;type=text;name=\"it\\'s\";forcedefault=O'Brien]'"; document.querySelector('#pivot-agg-table-body tr').setAttribute('data-agg-filter', pr); var f = G('getAggregationFilters')(); rec('PC a prompt without an answer stays as it is', f && f[0] === pr, J1(f)); await out();
+  };
   // ---- a call that never closes, or with an odd quote mark in it, and quoted attributes behind it: the tab hung (21 of them: 36 s, each one more doubled
   // it). A few first, so that a build with the old pattern is told after a second or two, and only then many
   S.texthang = async function () {
@@ -1005,6 +1411,251 @@
     await quick('HG-box-deep: ...with two levels of parentheses', function (a) { return 'case(1 = 1, ' + a + '((5)), 2) count()'; }, box, /^case\(1 = 1, <i[\s\S]* \(\(5\)\), 2\) 36$/);
     await quick('HG-code: Custom Code, two levels of parentheses', function (a) { return 'case(1 = 1, ' + a + '((5)), 2) count()'; }, code, /^case\(1 = 1, <i[\s\S]* \(\(5\)\), 2\) 36$/);
     await quick('HG-code-odd: ...with an odd quote mark in them', function (a) { return 'case(1 = 1, ' + a + "((FY '24)), 2) count()"; }, code, /^case\(1 = 1, <i[\s\S]* \(\(FY '24\)\), 2\) 36$/);
+  };
+  // ---- linknum (2026-12-28): a number that somebody typed stays as typed in a link and in string(), one that a call worked out keeps its comma. LN is a list as CQ is, over its own rows; a link
+  // reads {what it does|its words}: a chain by its steps, an info box by its text or address, a slideshow by title / subtitle / pages / seconds. %y is this year. LNF: calls over 1,200 rows. What
+  // each prints is what it prints as the words of a link, alone and among others, and in a subtitle in string() (not a cell's, a date's or data(): these print otherwise in there, as they
+  // always did). t_mailsum.php holds the mail to both lists.
+  var LN = {"rows": [{"WHO": "Smith", "AMT": "$1500.00", "QTY": "1000", "DUE": "2025", "PAY": "$1500", "ALN": "93.866", "REF": "\ufdd01234 a", "MIX": "Smith &amp; Sons $1500"}, {"WHO": "Lee", "AMT": "$2500.50", "QTY": "1234", "DUE": "2025", "PAY": "1500.5", "ALN": "93.310", "REF": "\ufdd01234 b", "MIX": "Dean&#039;s fund $2500.50 in 2025"}, {"WHO": "Smith", "AMT": "$10.00", "QTY": "1", "DUE": "2026", "PAY": "9", "ALN": "12.500", "REF": "1234 c", "MIX": "x"}], "texts": [
+    ["a number that somebody typed, in the words of a link and in what it does"],
+    ["action(search, 'FY 2025', \"DUE = 2025\")", {"ab": "{search DUE = 2025|FY 2025}"}],
+    ["action(search, FY 2025, DUE = 2025)", {"ab": "{search DUE = 2025|FY 2025}"}],
+    ["action(search, '1234.50, 07030, -1500 and 2025-07-01', \"QTY > 1234.50 and DUE contains 2025-07-01\")", {"ab": "{search QTY > 1234.50 and DUE contains 2025-07-01|1234.50, 07030, -1500 and 2025-07-01}"}],
+    ["action(trigger, 'FY 2025', \"filter|DUE = 2025\")", {"ab": "{trigger filter|due = 2025|FY 2025}"}],
+    ["action(trigger, 'Year 2025', 'prompt|YEAR|2025')", {"ab": "{trigger prompt|YEAR|2025|Year 2025}"}],
+    ["action(feedback, 'FY 2025', 'Idea 2025')", {"ab": "{feedback Idea 2025|FY 2025}"}],
+    ["action(infobox, 'FY 2025', 'https://x.y/r?fy=2025&n=1234')", {"ab": "{infobox https://x.y/r?fy=2025&n=1234|FY 2025}"}],
+    ["action(infobox, 'FY 2025', 'raw|In 2025: 1234 rows')", {"ab": "{infobox In 2025: 1234 rows|FY 2025}"}],
+    ["action(infobox, 'FY 2025', 'tile|1234|2025')", {"ab": "{infobox 1234|2025|FY 2025}"}],
+    ["action(infobox, 'FY 2025', 'dict|`2025`')", {"ab": "{off |FY 2025}"}],
+    ["chain('FY 2025', \"search|DUE = 2025\", 'subtitle|FY 2025')", {"ab": "{chain search|DUE = 2025 > subtitle|FY 2025|FY 2025}"}],
+    ["action(trigger, fullscreen, 'FY 2025', 'Title 2025', 'Sub 2026', false, true, all, 30)", {"a": "{fullscreen Title 2025 / Sub 2026 / all / 30|FY 2025}"}],
+    ["a number that a call works out keeps its comma in the words"],
+    ["action(search, 'sum(QTY) in 2025', x)", {"ab": "{search x|2,235 in 2025}"}],
+    ["action(search, sum(QTY), x)", {"ab": "{search x|2,235}"}],
+    ["action(search, 'calc(0 - sum(QTY)) of 5000 in sum(QTY)', x)", {"ab": "{search x|-2,235 of 5000 in 2,235}"}],
+    ["action(search, 'sum(QTY) sum(QTY) sum(QTY) sum(QTY) sum(QTY) sum(QTY) in 2025', x)", {"ab": "{search x|2,235 2,235 2,235 2,235 2,235 2,235 in 2025}"}],
+    ["action(trigger, 'sum(QTY) in 2025', 'sort|QTY')", {"ab": "{trigger sort|qty|2,235 in 2025}"}],
+    ["action(trigger, sum(QTY), 'sort|QTY')", {"ab": "{trigger sort|qty|2,235}"}],
+    ["action(feedback, 'sum(QTY) in 2025', x)", {"ab": "{feedback x|2,235 in 2025}"}],
+    ["action(feedback, sum(QTY), x)", {"ab": "{feedback x|2,235}"}],
+    ["action(infobox, 'sum(QTY) in 2025', 'raw|x')", {"ab": "{infobox x|2,235 in 2025}"}],
+    ["action(infobox, sum(QTY), 'raw|x')", {"ab": "{infobox x|2,235}"}],
+    ["chain('sum(QTY) in 2025', 'sort|QTY')", {"ab": "{chain sort|QTY|2,235 in 2025}"}],
+    ["chain(sum(QTY), 'sort|QTY')", {"ab": "{chain sort|QTY|2,235}"}],
+    ["action(trigger, fullscreen, sum(QTY), x)", {"a": "{fullscreen x / / all / 10|2,235}"}],
+    ["action(search, case(1 = 1, sum(QTY), 2025), x)", {"ab": "{search x|2,235}"}],
+    ["action(search, case(1 = 2, 1, sum(QTY)), x)", {"ab": "{search x|2,235}"}],
+    ["action(search, case(1 = 1, 2025, 1), x)", {"ab": "{search x|2025}"}],
+    ["action(search, case(1 = 2, 1, 2025), x)", {"ab": "{search x|2025}"}],
+    ["action(search, 'case(1 = 1, sum(QTY), 1) in 2025', x)", {"ab": "{search x|2,235 in 2025}"}],
+    ["action(infobox, case(1 = 1, sum(QTY), 2025), 'raw|x')", {"ab": "{infobox x|2,235}"}],
+    ["action(search, case(1 = 1, case(1 = 1, sum(QTY) and 2025, x), y), x)", {"ab": "{search x|2,235 and 2025}"}],
+    ["action(search, 'web(sum(QTY)) and noweb(sum(QTY)) in 2025', x)", {"ab": "{search x|2,235 and 2,235 in 2025}"}],
+    ["action(search, round(sum(QTY), 0), x)", {"ab": "{search x|2,235}"}],
+    ["action(search, 'fixed(sum(QTY), 2) in 2025', x)", {"ab": "{search x|2,235.00 in 2025}"}],
+    ["action(search, 'progress_bar(3, 10) in 2025', x)", {"ab": "{search x|30% in 2025}"}],
+    ["action(infobox, string(concat, sum(QTY), ' in 2025'), 'raw|x')", {"ab": "{infobox x|2,235 in 2025}"}],
+    ["action(infobox, string(concat, 'So ', string(concat, sum(QTY), ' in ', 2025)), 'raw|x')", {"ab": "{infobox x|So 2,235 in 2025}"}],
+    ["...one that lookup() or mode() finds in a cell stays as the cell has it; some links in Custom Code print an amount with a comma, as they did"],
+    ["action(search, lookup(DUE, WHO = Lee), x)", {"ab": "{search x|2025}"}],
+    ["action(search, 'FY mode(DUE)', x)", {"ab": "{search x|FY 2025}"}],
+    ["action(search, 'lookup(AMT, WHO = Lee) in 2025', x)", {"ab": "{search x|$2500.50 in 2025}"}],
+    ["action(infobox, lookup(DUE, WHO = Lee), 'raw|x')", {"ab": "{infobox x|2025}"}],
+    ["action(infobox, mode(DUE), 'raw|x')", {"ab": "{infobox x|2025}"}],
+    ["action(infobox, lookup(ALN, WHO = Lee), 'raw|x')", {"ab": "{infobox x|93.310}"}],
+    ["action(infobox, lookup(AMT, WHO = Lee), 'raw|x')", {"a": "{infobox x|$2,500.5}", "b": "{infobox x|$2500.50}"}],
+    ["action(feedback, lookup(AMT, WHO = Lee), x)", {"a": "{feedback x|$2,500.5}", "b": "{feedback x|$2500.50}"}],
+    ["a cell with a code and an amount in it, Smith &amp; Sons $1500: a call that reads it finds it, and a link has it as people see it (lastquote)"],
+    ["count(MIX = lookup(MIX, WHO = Smith))", "1"],
+    ["count(QTY > 1 and MIX = lookup(MIX, WHO = Lee))", "1"],
+    ["sum(QTY, MIX = lookup(MIX, WHO = Lee))", "1,234"],
+    ["lookup(DUE, MIX = lookup(MIX, WHO = Lee))", "2025"],
+    ["count(MIX = mode(MIX, WHO = Lee))", "1"],
+    ["count(MIX = case(1 = 1, lookup(MIX, WHO = Lee), no))", "1"],
+    ["case(lookup(MIX, WHO = Smith) = 'Smith & Sons $1500', yes, no)", "yes"],
+    ["case(lookup(MIX, WHO = Lee) = \"Dean's fund $2500.50 in 2025\", yes, no)", "yes"],
+    ["case(lookup(MIX, WHO = Smith) = 'Smith &amp; Sons $1500', yes, no)", "yes"],
+    ["case(lookup(MIX, WHO = Smith) = string(trim, lookup(MIX, WHO = Smith)), yes, no)", "yes"],
+    ["action(search, lookup(MIX, WHO = Lee), x)", {"ab": "{search x|Dean's fund $2500.50 in 2025}"}],
+    ["chain(lookup(MIX, WHO = Lee), 'sort|QTY')", {"ab": "{chain sort|QTY|Dean's fund $2500.50 in 2025}"}],
+    ["action(feedback, lookup(MIX, WHO = Lee), x)", {"a": "{feedback x|Dean's fund $2,500.5 in 2025}", "b": "{feedback x|Dean's fund $2500.50 in 2025}"}],
+    ["action(feedback, Send, lookup(MIX, WHO = Lee))", {"a": "{feedback Dean's fund $2,500.5 in 2025|Send}", "b": "{feedback Dean's fund $2500.50 in 2025|Send}"}],
+    ["action(infobox, lookup(MIX, WHO = Lee), 'raw|x')", {"a": "{infobox x|Dean's fund $2,500.5 in 2025}", "b": "{infobox x|Dean's fund $2500.50 in 2025}"}],
+    ["action(trigger, fullscreen, lookup(MIX, WHO = Lee), 'See lookup(MIX, WHO = Lee)')", {"a": "{fullscreen See Dean's fund $2,500.5 in 2025 / / all / 10|Dean's fund $2,500.5 in 2025}"}],
+    ["action(search, Open, MIX = lookup(MIX, WHO = Lee))", {"ab": "{search MIX = \"Dean's fund $2500.50 in 2025\"|Open}"}],
+    ["action(trigger, Open, filter|MIX = lookup(MIX, WHO = Lee))", {"ab": "{trigger filter|mix = 'dean\\'s fund $2500.50 in 2025'|Open}"}],
+    ["chain(Open, filter|MIX = lookup(MIX, WHO = Lee))", {"ab": "{chain filter|MIX = 'Dean\\'s fund $2500.50 in 2025'|Open}"}],
+    ["action(trigger, Ask, prompt|WHO|lookup(MIX, WHO = Lee))", {"ab": "{trigger prompt|WHO|Dean's fund $2500.50 in 2025|Ask}"}],
+    ["string(concat, lookup(MIX, WHO = Lee), ' and 2026')", {"a": "Dean's fund $2500.50 in 2025 and 2026", "bc": "Dean's fund $2,500.5 in 2025 and 2026"}],
+    ["what a link does gets the number itself"],
+    ["action(search, Over, 'QTY > sum(QTY)')", {"ab": "{search QTY > 2235|Over}"}],
+    ["action(trigger, Over, 'filter|QTY > sum(QTY)')", {"ab": "{trigger filter|qty > 2235|Over}"}],
+    ["action(infobox, Open, 'https://x.y/r?n=sum(QTY)')", {"ab": "{infobox https://x.y/r?n=2235|Open}"}],
+    ["action(search, Over, string(concat, 'QTY > ', sum(QTY)))", {"ab": "{search QTY > 2235|Over}"}],
+    ["...and a text for people in there keeps the comma in Custom Code, as it had it"],
+    ["action(feedback, Send, 'sum(QTY) in 2025')", {"a": "{feedback 2,235 in 2025|Send}", "b": "{feedback 2235 in 2025|Send}"}],
+    ["action(feedback, Send, sum(QTY))", {"a": "{feedback 2,235|Send}", "b": "{feedback 2235|Send}"}],
+    ["action(trigger, Say, 'subtitle|sum(QTY) in 2025')", {"a": "{trigger subtitle|2,235 in 2025|Say}", "b": "{trigger subtitle|2235 in 2025|Say}"}],
+    ["action(trigger, Say, 'byline|sum(QTY) in 2025')", {"a": "{trigger byline|2,235 in 2025|Say}", "b": "{trigger byline|2235 in 2025|Say}"}],
+    ["action(trigger, Copy, 'copy_template|sum(QTY) in 2025')", {"a": "{trigger copy_template|2,235 in 2025|Copy}", "b": "{trigger copy_template|2235 in 2025|Copy}"}],
+    ["action(trigger, Note, 'addnote|sum(QTY)|sum(QTY) in 2025')", {"a": "{trigger addnote|2235|2,235 in 2025|Note}", "b": "{trigger addnote|2235|2235 in 2025|Note}"}],
+    ["action(trigger, Save, 'snapshot_create|sum(QTY) in 2025')", {"a": "{trigger snapshot_create|2,235 in 2025|Save}", "b": "{trigger snapshot_create|2235 in 2025|Save}"}],
+    ["action(trigger, Save, 'snapshot_create_server|sum(QTY) in 2025|for sum(QTY)')", {"a": "{trigger snapshot_create_server|2,235 in 2025|for 2,235|Save}", "b": "{trigger snapshot_create_server|2235 in 2025|for 2235|Save}"}],
+    ["action(feedback, Send, 'sum(QTY)|Is it [sum(QTY)] or [sum(QTY), 2025]*|Why [sum(QTY), no]')", {"a": "{feedback 2,235|Is it [2,235] or [2235, 2025]*|Why [2235, no]|Send}", "b": "{feedback 2235|Is it [2235] or [2235, 2025]*|Why [2235, no]|Send}"}],
+    ["action(feedback, Send, 'Bug|Why [sum(QTY), no]; Type [sum(QTY)]|Is it')", {"a": "{feedback Bug|Why [2235, no]; Type [2,235]|Is it|Send}", "b": "{feedback Bug|Why [2235, no]; Type [2235]|Is it|Send}"}],
+    ["action(feedback, Send, 'Bug|Why; Type [sum(QTY)]|Is it')", {"a": "{feedback Bug|Why; Type [2,235]|Is it|Send}", "b": "{feedback Bug|Why; Type [2235]|Is it|Send}"}],
+    ["action(trigger, Say, case(1 = 1, 'subtitle|sum(QTY) in 2025', x))", {"a": "{trigger subtitle|2,235 in 2025|Say}"}],
+    ["action(trigger, Say, string(concat, 'subtitle|', sum(QTY), ' in ', 2025))", {"a": "{trigger subtitle|2,235 in 2025|Say}", "b": "{trigger subtitle|2235 in 2025|Say}"}],
+    ["action(feedback, Send, \"Bug|What's right?[sum(QTY), no]\")", {"ab": "{feedback Bug|What's right?[2235, no]|Send}"}],
+    ["action(feedback, Send, 'Bug|R&D > 5?[sum(QTY), no]*; Type [sum(QTY)]|Is it')", {"a": "{feedback Bug|R&D > 5?[2235, no]*; Type [2,235]|Is it|Send}", "b": "{feedback Bug|R&D > 5?[2235, no]*; Type [2235]|Is it|Send}"}],
+    ["action(trigger, Pivot, 'pivot|WHO|none|QTY|sum|nested|nested|asc||||||||QTY < sum(QTY)|Sum / sum(QTY)|Total sum(QTY) in 2025')", {"a": "{trigger pivot|WHO|none|QTY|sum|nested|nested|asc||||||||QTY < 2235|Sum / 2235|Total 2,235 in 2025|Pivot}", "b": "{trigger pivot|WHO|none|QTY|sum|nested|nested|asc||||||||QTY < 2235|Sum / 2235|Total 2235 in 2025|Pivot}"}],
+    ["action(trigger, Pivot, 'create_pivot |WHO|none|QTY|sum|||||||||||||Total sum(QTY)')", {"a": "{trigger create_pivot |WHO|none|QTY|sum|||||||||||||Total 2,235|Pivot}"}],
+    ["action(feedback, Send, string(concat, sum(QTY), ' in ', 2025))", {"a": "{feedback 2,235 in 2025|Send}", "b": "{feedback 2235 in 2025|Send}"}],
+    ["action(trigger, fullscreen, Show, 'sum(QTY) in 2025', sum(QTY))", {"a": "{fullscreen 2,235 in 2025 / 2,235 / all / 10|Show}"}],
+    ["action(trigger, fullscreen, case(1 = 1, 'sum(QTY) in 2025', x), case(1 = 1, sum(QTY), x), case(1 = 1, sum(QTY), x))", {"a": "{fullscreen 2,235 / 2,235 / all / 10|2,235 in 2025}"}],
+    ["the seconds of a slideshow link: the click read 5,000 as 5"],
+    ["action(trigger, fullscreen, Show, T, S, false, true, all, 5000)", {"a": "{fullscreen T / S / all / 5|Show}"}],
+    ["action(trigger, fullscreen, Show, T, S, false, true, '1:5000|2:20|3', 20)", {"a": "{fullscreen T / S / 1:5|2:20|3 / 20|Show}"}],
+    ["beside a link and around it a number prints as ever"],
+    ["2025 action(search, 'FY 2025', x) in 2025", {"ab": "2,025 {search x|FY 2025} in 2,025"}],
+    ["web(action(search, 'FY 2025', x) in 2025) 2026", {"ab": "{search x|FY 2025} in 2,025 2,026"}],
+    ["action(search, 'web(Total) 2025', x) 2026", {"ab": "{search x|Total 2025} 2,026"}],
+    ["1,384.50 and #2025, 7/2025, A2025, 2025.5.1", "1,384.50 and #2025, 7/2025, A2025, 2025.5.1"],
+    ["web(In all 12,calc(sum(QTY) / 7) each)", {"ab": "In all 12,319.2857142857143 each"}],
+    ["noweb(In all 12,calc(sum(QTY) / 7) each)", {"ab": "In all 12,319.2857142857143 each"}],
+    ["...also behind a < that nobody closes"],
+    ["DUE < 5000 action(search, 'FY 2025', x) and <b>5000</b>", {"a": "DUE < 5,000 {search x|FY 2025} and 5,000", "b": "DUE < 5000 {search x|FY 2025} and 5,000"}],
+    ["N < 5 chain('FY 2025', 'sort|QTY') and sum(QTY) in 2025", {"ab": "N < 5 {chain sort|QTY|FY 2025} and 2,235 in 2,025"}],
+    ["DUE < 1500 and sum(QTY)", {"ab": "DUE < 1,500 and 2,235"}],
+    ["action(search, '1,384.50 of sum(QTY)', x)", {"ab": "{search x|1,384.50 of 2,235}"}],
+    ["<a href=\"https://x.y/\">2025</a> action(search, 2025, x) <b>2025</b> sum(QTY)", {"ab": "2,025 {search x|2025} 2,025 2,235"}],
+    ["action(search, '`FY 2025` of 1234', x) `2025`", {"ab": "{search x|FY 2025 of 1234} 2025"}],
+    ["a number typed in string() stays as typed, everywhere"],
+    ["string(concat, 'FY ', 2026)", "FY 2026"],
+    ["string(concat, 2025, ' and ', 07030, ' and ', '1234.50')", "2025 and 07030 and 1234.50"],
+    ["string(replace, '2025-2026', '-', ' to ')", "2025 to 2026"],
+    ["string(uppercase, 'fy 2025')", "FY 2025"],
+    ["string(split, '2025|2026', '|', 2)", "2026"],
+    ["string(padstart, count(), 6, 0)", "000003"],
+    ["string(uppercase, string(concat, 'fy ', 2025))", "FY 2025"],
+    ["case(1 = 1, string(concat, 'FY ', 2025), x)", "FY 2025"],
+    ["string(concat, 'FY ', lookup(DUE, WHO = Lee))", "FY 2025"],
+    ["string(concat, 'FY ', mode(DUE))", "FY 2025"],
+    ["string(concat, 'No ', lookup(ALN, WHO = Lee))", "No 93.310"],
+    ["string(concat, 'FY ', now('YYYY'))", "FY %y"],
+    ["string(concat, 2025, sum(QTY))", "20252235"],
+    ["string(concat, 66, '-1500') 2025", "66-1500 2,025"],
+    ["case(1 = 1, 20, 0)string(concat, 2500)", "202500"],
+    ["string(uppercase, 'see case(1 = 1, Fall \\'24, no) and case(1 = 1, \\'it\\\\'s\\', no)') end", {"bc": "SEE FALL '24 AND IT'S end"}],
+    ["string(concat, \"of case(1 = 1, y, x)\", -1500)", {"bc": "of y-1500"}],
+    ["...one that a call worked out keeps its comma in a subtitle and a mail; Custom Code prints what string() makes as it is"],
+    ["string(concat, sum(QTY), ' in 2025')", {"a": "2235 in 2025", "bc": "2,235 in 2025"}],
+    ["string(concat, 'No ', calc(sum(QTY) * 2))", {"a": "No 4470", "bc": "No 4,470"}],
+    ["string(concat, sum(QTY), 2025)", {"a": "22352025", "bc": "22,352,025"}],
+    ["string(concat, sum(QTY), sum(QTY))", {"a": "22352235", "bc": "22,352,235"}],
+    ["string(concat, count(), calc(0 - sum(QTY)))", {"a": "3-2235", "bc": "3-2,235"}],
+    ["string(concat, sum(QTY), ' and ', 2235)", {"a": "2235 and 2235", "bc": "2,235 and 2235"}],
+    ["string(concat, fixed(1, 1), ' of ', sum(QTY), ' and ', 2235)", {"a": "1.0 of 2235 and 2235", "bc": "1.0 of 2,235 and 2235"}],
+    ["string(concat, fixed(5, 2), ' and ', round(2.5, 2))", "5.00 and 2.50"],
+    ["string(split, sum(AMT), '.', 1)", {"a": "4010", "bc": "4,010"}],
+    ["string(uppercase, fy 4010 has sum(AMT))", {"a": "FY 4010 HAS 4010.5", "bc": "FY 4010 HAS 4,010.5"}],
+    ["string(uppercase, 2235 is sum(QTY))", {"a": "2235 IS 2235", "bc": "2,235 IS 2,235"}],
+    ["string(split, calc(0 - sum(AMT)), '.', 1)", {"a": "-4010", "bc": "-4,010"}],
+    ["string(uppercase, string(concat, sum(QTY), ' in 2025'))", {"a": "2235 IN 2025", "bc": "2,235 IN 2025"}],
+    ["string(concat, lookup(PAY, WHO = Smith), ' in 2025')", {"a": "$1500 in 2025", "bc": "$1,500 in 2025"}],
+    ["string(concat, lookup(PAY, WHO = Lee), ' in 2025')", {"a": "1500.5 in 2025", "bc": "1,500.5 in 2025"}],
+    ["string(concat, lookup(AMT, WHO = Lee), ' in 2025')", {"a": "$2500.50 in 2025", "bc": "$2,500.5 in 2025"}],
+    ["string(concat, 'FY ', mode(AMT))", {"a": "FY $1500.00", "bc": "FY $1,500"}],
+    ["string(concat, date_diff(2020-01-01, 2026-01-01, days), ' to 2025')", {"a": "2193 to 2025", "bc": "2,193 to 2025"}],
+    ["string(length, string(padstart, x, 1200, y))", {"a": "1200", "bc": "1,200"}],
+    ["string(concat, progress_bar(3, 10), 2025)", {"b": "30%2025"}],
+    ["string(concat, 'So ', string(concat, sum(QTY), ' in ', 2025))", {"a": "So 2235 in 2025", "bc": "So 2,235 in 2025"}],
+    ["string(concat, 'So ', case(1 = 1, sum(QTY), 0), ' in 2025')", {"a": "So 2235 in 2025", "bc": "So 2,235 in 2025"}],
+    ["string(uppercase, case(1 = 1, sum(QTY) and 2025, x))", {"a": "2235 AND 2025", "bc": "2,235 AND 2025"}],
+    ["string(uppercase, 'about sum(QTY) in 2025')", {"a": "ABOUT SUM(QTY) IN 2025", "bc": "ABOUT 2,235 IN 2025"}],
+    ["...and what reads it reads the number"],
+    ["calc(string(concat, 1500) * 2)", "3,000"],
+    ["calc(string(concat, '07030') + 1)", {"ac": "7,031"}],
+    ["calc(case(1 = 1, calc(0 - sum(QTY)), 0) * 2)", "-4,470"],
+    ["case(1 = 2, 'Net, all'calc(0 - sum(QTY)), no)", {"bc": "no"}],
+    ["case(1 = 1, The dogs'calc(0 - sum(QTY)), 'no')", {"a": "The dogs'-2,235, 'no'", "bc": "The dogs'-2,235"}],
+    ["calc(string(concat, '-', 1500) * 2)", "-3,000"],
+    ["calc(string(concat, lookup(AMT, WHO = Lee)) * 2)", "5,001"],
+    ["case(string(concat, 1500) = 1500, yes, no)", "yes"],
+    ["case(sum(QTY) = 2235, yes, no)", "yes"],
+    ["count(AMT > avg(AMT))", "2"],
+    ["sum(AMT, AMT = calc(1000 + 500))", "1,500"],
+    ["sum(QTY, QTY > avg(QTY))", "2,234"],
+    ["fixed(string(concat, 1500), 1)", "1,500.0"],
+    ["action(search, string(concat, 'FY ', 2025), x)", {"ab": "{search x|FY 2025}"}],
+    ["action(search, string(concat, sum(QTY), ' in 2025'), x)", {"a": "{search x|2235 in 2025}", "b": "{search x|2,235 in 2025}"}],
+    ["action(search, 'string(concat, 2025, 2026) of 2027', x)", {"ab": "{search x|20252026 of 2027}"}]]};
+  var LNF = ["count()", "sum(ID)", "avg(AMT)", "min(AMT)", "max(AMT)", "distinct(ID)", "median(AMT)", "rank(1, AMT)", "percentile(90, AMT)", "stddev(ID)", "calc(count() / 7)", "abs(calc(0 - count()))", "floor(sum(AMT))", "ceil(sum(AMT))", "mod(sum(ID), 100000)", "round(sum(AMT), 1)", "fixed(count(), 2)", "count(ID != 100)", "sum(AMT, ID != 100)", "lookup(AMT, ID = 700)", "lookup(ID, ID = 1100)", "mode(AMT)", "date_format(2025-07-01, YYYY-MM-DD)", "max(DAY)", "now(YYYY)", "data(vw)", "data(count)", "date_diff(2020-01-01, 2026-01-01, days)", "case(1 = 1, sum(ID), 0)", "case(1 = 2, 0, sum(ID))"];
+  S.textlinks = async function () {
+    var ed = G('snippetEditor'), out = $('#reportSnippetOutput'), head = '', n = 0, y = String(new Date().getFullYear()), mark = /[\uFDD0\uFDD1]/, many = [];
+    var mapsOf = function (rows) { return rows.map(function (r) { var m = new Map(); Object.keys(r).forEach(function (c) { m.set(c, r[c]); }); return m; }); }, maps = mapsOf(LN.rows);
+    var read = { a: async function (t, m, typed) { ed.setValue(t); out.empty(); await G('renderReportSnippet')(m || maps, typed !== false); return out.html(); }, b: async function (t, m) { return G('resolveInfoboxSnippet')(t, m || maps, Array.from((m || maps)[0].keys())).html; } };
+    var does = function (l) {
+      var k = l.attr('data-action-name'), v = l.attr('data-action-value') || '', box = G('_infoboxContentRegistry')[v];
+      return k === 'fullscreen' ? ['title', 'subtitle', 'chartnum', 'interval'].map(function (n) { return l.attr('data-fs-' + n); }).join(' / ') : k === 'chain' ? G('_chainRegistry')[v].join(' > ') : k === 'infobox' && box ? box.snippet : v;
+    };
+    var plain = function (html) { return $('<div>').html(html).text().replace(/\s+/g, ' ').trim(); };
+    var say = function (html) {
+      var d = $('<div>').html(html);
+      d.find('.snippet-action, .snippet-action-disabled').each(function () { var l = $(this); l.text('{' + (l.attr('data-action-name') || 'off') + ' ' + does(l) + '|' + l.text() + '}'); });
+      return d.text().replace(/\s+/g, ' ').trim();
+    };
+    await sleep(700);
+    for (var x of LN.texts) {
+      if (x.length === 1) { head = x[0]; continue; }
+      for (var e of ['a', 'b']) {
+        var k = typeof x[1] === 'string' ? '' : Object.keys(x[1]).filter(function (k) { return k.indexOf(e) !== -1; })[0]; if (k === undefined) continue;
+        var want = (k ? x[1][k] : x[1]).replace('%y', y), h = await read[e](x[0]), got = say(h); n++;
+        rec('LN-' + e + ' ' + head + ': ' + x[0], got === want && !mark.test(h + got), J1(got) + (got === want ? '' : ' wanted ' + J1(want)) + (mark.test(h + got) ? ' WITH A MARK' : ''));
+      }
+    }
+    for (var i = 1; i <= 1200; i++) many.push({ ID: String(i), AMT: '$' + (1000 + i) + '.55', DAY: '2025-07-0' + String(1 + i % 9) });
+    many = mapsOf(many);
+    for (var f of LNF) for (var e of ['a', 'b']) {
+      var alone = plain(await read[e](f, many)), w = [f, "'" + f + "'", "'<b>x</b> " + f + "'"], got = [];
+      for (var t of w) got.push(plain(await read[e]('action(search, ' + t + ', x)', many)).replace(/^(<b>)?x(<\/b>)? /, ''));
+      if (e === 'b' && !/^(?:lookup|mode|date_diff|data)\(/.test(f)) got.push(plain(await read[e]('string(concat, ' + f + ')', many)), plain(await read[e]("string(concat, 'So ', " + f + ')', many)).replace(/^So /, ''));
+      n++; rec('LNF-' + e + ' ' + f, alone !== '' && got.every(function (g) { return g === alone; }), J1(alone) + (got.every(function (g) { return g === alone; }) ? '' : ' in a link and string(): ' + J1(got)));
+    }
+    // what data() measures, with each at 1234 or 1234.567
+    var pos = $('#pageInfo'), posWas = pos.text(); if (!pos.length) pos = $('<span id="pageInfo" style="display:none"></span>').appendTo('body'); pos.text('1 - 1234 of 1234');
+    var rpp = $('#rowsPerPageSelector'), had = [rpp.val(), window.penumbra_vars.lastAccess, G('lastExecutionTime')], size = ['innerWidth', 'innerHeight'].map(function (k) { var d = Object.getOwnPropertyDescriptor(window, k); Object.defineProperty(window, k, { configurable: true, get: function () { return 1234; } }); return [k, d]; });
+    rpp.append('<option value="1234">1234</option>').val('1234'); window.penumbra_vars.lastAccess = 1234; G('lastExecutionTime = 1234.567');
+    for (var d of ['vw', 'vh', 'last', 'lastaccess', 'pagerows', 'pagepos', 'executetime', 'count']) {
+      var big = d === 'count' ? many : maps, v = d === 'count' ? '1,200' : d === 'executetime' ? '1,234.57' : d === 'pagepos' ? '1 - 1,234 of 1,234' : '1,234', g = [say(await read.a('action(infobox, data(' + d + "), 'raw|x')", big)), plain(await read.b('string(concat, data(' + d + "), ' in 2025')", big))];
+      if (d === 'count') g[0] = '';   // Custom Code counts the rows of the page
+      rec('LN-data what data(' + d + ') measured, in the words of a link and in string()', J1(g) === J1([d === 'count' ? '' : '{infobox x|' + v + '}', v + ' in 2025']), J1(g));
+    }
+    size.forEach(function (x) { if (x[1]) Object.defineProperty(window, x[0], x[1]); else delete window[x[0]]; }); rpp.find('option[value="1234"]').last().remove(); rpp.val(had[0]); pos.text(posWas); window.penumbra_vars.lastAccess = had[1]; G('lastExecutionTime = ' + JSON.stringify(had[2]));
+    // what comes from outside brings no marks. A cell's makes no worked-out number; and a value is known by how it was written: a tag or a bar's colour in it does not get through
+    for (var e of ['a', 'b']) { var c = [plain(await read[e]("action(search, 'lookup(REF, WHO = Lee) 2025', x)")), plain(await read[e]("string(concat, lookup(REF, WHO = Lee), ' in 2025')"))].map(function (s) { return s.replace(/\uFDD0/g, ''); }); rec('LN-cell-' + e + ' a cell with the character of a mark', J1(c) === '["1234 b 2025","1234 b in 2025"]', J1(c)); }
+    for (var v of ['\uFDD0<b>1234</b> x', '<b>1\uFDD1234</b> x', '<b>1500</b>']) for (var t of ['data(search)', 'string(uppercase, data(search))', 'case(1 = 1, string(concat, data(search), 2025), x)', "case(1 = 1, date_diff('2000-01-01', '2026-01-01', data(search)), x)"]) for (var e of ['a', 'b']) {
+      $('#tableSearch').val(v); var h = await read[e](t); rec('LN-out-' + e + ' ' + t + ' of a search for ' + escape(v), !/<b>/i.test(h) && /&lt;b&gt;/i.test(h), escape(h));
+    }
+    $('#tableSearch').val('');
+    // a prompt may have a name that begins with a word of data(): last-fy. Its answer is not what data(last) measures, and a tag in it prints as text
+    for (var x of [['a', "action(infobox, data(last-fy), 'raw|x')", '2025', '{infobox x|2025} and 2,025'], ['b', "string(concat, data(last-fy), ' in 2025')", '2025', '2025 in 2025'], ['b', 'case(1 = 1, data(last-fy), x)', '<b>1500</b>', '<b>1500</b>']]) {
+      var ask = '[PROMPT;type=text;name=last-fy;forcedefault=' + x[2] + ']', h; ed.setValue(ask); h = x[0] === 'a' ? await read.a(x[1] + ' and ' + ask, maps, false) : await read.b(x[1]);
+      rec('LN-ask-' + x[0] + ' ' + x[1] + ' of the answer ' + x[2], say(h) === x[3], escape(h));
+    }
+    for (var v of ['', '\uFDD0']) { var h = await read.a("progress_bar(5, 10, '[PROMPT;type=text;name=bar" + v.length + ';forcedefault=' + v + "url(//x.y/z)]')", maps, false); rec('LN-out-a a prompt as the colour of a bar' + (v && ', with the character of a mark'), /50%/.test(h) && h.indexOf('url(') === -1, escape(h)); }
+    // a slideshow that opens by itself takes its title and subtitle as they are, and the seconds that were typed
+    var took = null, was = Object.getOwnPropertyDescriptor(window, '_pendingAutoloadFullscreen');
+    Object.defineProperty(window, '_pendingAutoloadFullscreen', { configurable: true, get: function () { return null; }, set: function (v) { if (v) took = v; } }); window._penumbraAutoloadFired = false;
+    await read.a("action(trigger, fullscreen, '', 'sum(QTY) in 2025', sum(QTY), true, true, all, 5000)");
+    delete window._pendingAutoloadFullscreen; if (was) Object.defineProperty(window, '_pendingAutoloadFullscreen', was);
+    rec('LN-auto a slideshow that opens by itself', !!took && took.title === '2235 in 2025' && took.subtitle === '2235' && took.interval === 5000, J1(took));
+    // a report in a frame opens an embedded one in a new tab: a link of another make
+    document.body.classList.add('embed-view');
+    for (var e of ['a', 'b']) { var l = $('<div>').html(await read[e]("action(infobox, 'sum(QTY) in 2025', 'embed|2025?fy=2026') 2027")), g = l.find('a').text() + l.text().slice(l.find('a').text().length), u = l.find('a').attr('href') || ''; rec('LN-tab-' + e + ' a link that opens a report in a new tab', l.find('a').attr('target') === '_blank' && g === '2,235 in 2025 2,027' && /[=?&]2025\b/.test(u) && /=2026\b/.test(u), J1([g, u])); }
+    document.body.classList.remove('embed-view');
+    ed.setValue(''); rec('LN-all', n >= 370, n + ' prints');
   };
   // ---- grpnum (2026-12-26): the first level's groups by name. GNL: names in the page's order, awkward ones; t_apiorder.php and t_mailsum.php read it and hold
   // ?json=1 and a scheduled send to it

@@ -22,7 +22,7 @@ print('stage: ' + stage)
 def run(app):
     out = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
                           # a UNC .ps1 is refused by policy: run its text as a script block
-                          "& ([scriptblock]::Create((Get-Content -LiteralPath '%s' -Raw))) -App '%s' -Here '%s'" % (os.path.join(HERE, 'ask_harness.ps1'), app, HERE)], capture_output=True, text=True).stdout
+                          "& ([scriptblock]::Create((Get-Content -LiteralPath '%s' -Raw))) -App '%s' -Here '%s'" % (os.path.join(HERE, 'ask_harness.ps1'), app, HERE)], capture_output=True, encoding='utf-8', errors='replace').stdout
     red = [m.group(1).strip() for m in re.finditer(r'^\s+FAIL\s+(.*?)\s+\[', out, re.M)]
     return out, red
 ok = bad = 0

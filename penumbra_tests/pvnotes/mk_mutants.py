@@ -46,10 +46,10 @@ M = {
     # the card never re-finds its icon (a collapse moves a group's icon to its summary row)
     'noreanchor': ('main', [('            if (refind || !cardAnchorBox(c.anchor, c.host)) {', '            if (false) {')], None),
     # the Row notes switch still waits for a key
-    'nokeyunlock': ('main', [("            $('#journalRowNotesEnable').prop('disabled', false);", "            $('#journalRowNotesEnable').prop('disabled', !ok);")], None),
+    'nokeyunlock': ('main', [("            if (on && !(v && v.ok)) { setToggleStatus('A second Notes column needs the row key first.'); return; }", "            if (!(v && v.ok)) { setToggleStatus('A second Notes column needs the row key first.'); return; }")], None),
     # saved only with a key
-    'nosavenokey': ('main', [('        if (window._penumbraJournalRowNotes) {' + CR + '            viewOptions.journalRowNotes = true;',
-                              '        if (window._penumbraJournalRowNotes && window._penumbraJournalKeyColumns && window._penumbraJournalKeyColumns.length) {' + CR + '            viewOptions.journalRowNotes = true;')], None),
+    'nosavenokey': ('main', [('        if (window._penumbraJournalRowNotes) viewOptions.journalRowNotes = true;',
+                              '        if (window._penumbraJournalRowNotes && window._penumbraJournalKeyColumns && window._penumbraJournalKeyColumns.length) viewOptions.journalRowNotes = true;')], None),
     # fetched only with a key: the pivot's counts never land
     'nofetchnokey': ('main', [('            if (!rid || window._penumbraJournalHidden || !window._penumbraJournalRowNotes) {' + CR + '                window._penumbraRowNotes = {}; window._penumbraRowNoteCounts = {};' + CR + '                window._penumbraPivotNotes',
                                '            if (!rid || window._penumbraJournalHidden || !window._penumbraJournalRowNotes || !keyCols()) {' + CR + '                window._penumbraRowNotes = {}; window._penumbraRowNoteCounts = {};' + CR + '                window._penumbraPivotNotes')], None),
@@ -343,7 +343,7 @@ M = {
     # a Save As switch keeps the original's chart notes
     'cs5switch': ('main', [('            window._penumbraChartNotes = {}; window._penumbraChartNoteCounts = {};   // (bug sweep: the original\'s chart notes stayed)', '            void 0;')], ['V-cw-switch']),
     # the jump with Row notes off says nothing
-    'cs5warn': ('main', [("            if (!pivotNotesActive()) return warn('Row notes are off for this report", "            if (!pivotNotesActive()) return false && ('Row notes are off for this report")], ['V-cw-warn']),
+    'cs5warn': ('main', [("            if (!pivotNotesActive()) return warn('This report has no Notes column now", "            if (!pivotNotesActive()) return false && ('This report has no Notes column now")], ['V-cw-warn']),
     # the server: any 5th part
     'cs5srv5': ('manage', [("    if (count($p) === 5 && !preg_match('/^[0-9a-f]{1,64}$/', $p[4])) return false;", '    if (false) return false;')], ['S-cw-key5']),
     # the server: a chart snapshot's fields uncapped

@@ -117,7 +117,9 @@ $mutantDefs = [ordered]@{
   # (fnpop 3) option labels open as fast as an icon
   'hclabeldelay' = @{ file = 'main'; edits = @(,@('}, opts.delay || (opts.asLabel ? 400 : 150));', '}, opts.delay || 150);')); red = @('U3') }   # (2026-11-17) re-anchored: opts.delay (the help tips' hover delay)
   # (fnpop 5) the page's directory answers are not kept
-  'rcnocache'  = @{ file = 'main'; edits = @(,@("            if (em.indexOf('@') > 0) _pnbDirCache[em] = penumbraDirVars(it);", '')); red = @('R2','R4','R7') }
+  # (2026-12-29, faultfix5) the people helper (js/penumbra_people.js) keeps the answers too, and penumbraDirLookup asks it: both memories go
+  'rcnocache'  = @{ file = 'main'; edits = @(@("            if (em.indexOf('@') > 0) _pnbDirCache[em] = penumbraDirVars(it);", ''),
+                                              @("        if (window.PenumbraPeople) PenumbraPeople.saw(items);", '')); red = @('R2','R4','R7') }
   # (fnpop 5) the mapper drops the multi-valued OUCs again (re-anchored 2026-11-27: tagfix X4 reads them through hr())
   'rcmapper'   = @{ file = 'main'; edits = @(,@("            oucs: hr('oucs'), oucs2d: hr('oucs2d'), oucs4d: hr('oucs4d'),", '')); red = @('R1') }
   # (fnpop 5) the pills get no card

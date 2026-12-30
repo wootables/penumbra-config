@@ -24,7 +24,7 @@
  "render": {
   "edits": [
    [
-    "            if (sharedOn() && kind !== 'pivot' && kind !== 'chart') return sharedViewHtml(rowKey);   // (sharednote) the one note\n",
+    "            if (kind !== 'pivot' && kind !== 'chart' && sharedOn(rowKey)) return sharedViewHtml(rowKey);   // (sharednote) the one note\n",
     ""
    ]
   ],
@@ -45,7 +45,7 @@
  "flat": {
   "edits": [
    [
-    "            if (sharedOn()) {\n                var sn = sharedNoteIn(notes);\n",
+    "            if (sharedOn(nk)) {\n                var sn = sharedNoteIn(notes);\n",
     "            if (false) {\n                var sn = sharedNoteIn(notes);\n"
    ]
   ],
@@ -62,7 +62,7 @@
  "preview": {
   "edits": [
    [
-    "            if (sharedOn()) t = t.trim().replace(/\\s*[\\r\\n]+\\s*/g, ' · ');   // (sharednote) its lines apart on the one line\n",
+    "            if (sh) t = t.trim().replace(/\\s*[\\r\\n]+\\s*/g, ' · ');   // (sharednote) its lines apart on the one line\n",
     ""
    ]
   ],
@@ -126,7 +126,7 @@
  "savemode": {
   "edits": [
    [
-    "            if (window._penumbraJournalNotesMode === 'shared') viewOptions.journalNotesMode = 'shared';\n",
+    "        if (window._penumbraJournalNotesMode === 'shared') viewOptions.journalNotesMode = 'shared';\n",
     ""
    ]
   ],
@@ -333,8 +333,8 @@
  "needsnotes": {
   "edits": [
    [
-    "$('#journalNotesModeShared').prop('checked', window._penumbraJournalNotesMode === 'shared').prop('disabled', !window._penumbraJournalRowNotes);",
-    "$('#journalNotesModeShared').prop('checked', window._penumbraJournalNotesMode === 'shared').prop('disabled', false);"
+    "            if (last) { window._penumbraJournalRowNotes = false; window._penumbraJournalNotesFirstOff = false; }",
+    "            if (last) window._penumbraJournalNotesFirstOff = false;"
    ]
   ],
   "must": [

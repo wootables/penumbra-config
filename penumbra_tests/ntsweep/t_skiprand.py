@@ -171,6 +171,10 @@ for k in range(ROUNDS):
         if a[0] == 'null' and len(a[3].split('\n')) != 1: two.append(t + ' | ' + a[3])
         if SHOW and x == 'null' and w != 'null': print('     no answer: %s   %s' % (a[2], a[3]))
     for w in ('TRUE', 'false'): ok('%d: %d conditions, none %s by mistake' % (SEED + k, len(P), w), not wrong[w], '%d: %s' % (len(wrong[w]), ' || '.join(wrong[w][:3])))
+    # (2026-12-28, lastquote) each with a name in it once more, as the calls in a report are typed: 'Dean\'s Office'. The same answer, or none where there was none
+    B_ = lambda t: re.sub(r""""Dean's Office"|'Dean''s Office'""", lambda m: "'Dean" + chr(92) + "'s Office'", t); Q = [(x, y) for x, y in zip(P, R) if B_(y[2]) != y[2]]
+    other = ['%s: %s, not %s' % (z[2], z[0], y[0]) for (x, y), z in zip(Q, ask([(B_(y[2]),) + x[1:] for x, y in Q])) if z[0] != y[0]]
+    ok('%d: %d with a mark behind a %s, as without' % (SEED + k, len(Q), chr(92)), len(Q) * 200 >= N and not other, '%d of %d: %s' % (len(other), len(Q), ' || '.join(other[:3])))
     ok('%d: PHP has nothing to say' % (SEED + k), not php, '; '.join(php[:3])); ok('%d: no answer is one line in the log' % (SEED + k), not two, '; '.join(two[:2]))
     for y in sorted(by):
         n = sum(by[y].values()); ok('%d: %s, %d of %d answered' % (SEED + k, y, n - by[y]['null'], n), n - by[y]['null'] >= FEW.get(y, .75) * n, 'fewer than there were')

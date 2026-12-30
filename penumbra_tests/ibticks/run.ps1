@@ -53,10 +53,10 @@ if (-not $src.Substring(0, 200).Contains($anchor)) { throw "main.js closure anch
 # One single-point change each. The anchor must occur exactly once, or the run
 # throws: a mutant that silently stopped applying would read as a vacuous pass.
 $mutants = @{
-  'unmaskA'   = @('snippet: penumbraUnmaskBackticks(data, protectedStrings, true),', 'snippet: data,')
-  'tileA'     = @('penumbraInfoboxTileLink(mode, penumbraUnmaskBackticks(data, protectedStrings, false), linkText', 'penumbraInfoboxTileLink(mode, data, linkText')
-  'toast'     = @('const cleanMsg = penumbraUnmaskBackticks(stripWrappingQuotePair(decodeHtmlEntities(message)), protectedStrings, false);', 'const cleanMsg = stripWrappingQuotePair(decodeHtmlEntities(message));')
-  'unmaskB'   = @('snippet: penumbraUnmaskBackticks(ibData, protectedStrings, true)', 'snippet: ibData')
+  'unmaskA'   = @('snippet: (mode === ''raw'') ? _snipMarkOut(_snipBtOut(penumbraUnmaskBackticks(data, protectedStrings, true), true))', 'snippet: (mode === ''raw'') ? _snipMarkOut(_snipBtOut(data, true))')   # (2026-12-29, faultfix5) raw|, what the checks store; quoted with the calls round it
+  'tileA'     = @('penumbraInfoboxTileLink(mode, _snipBtOut(penumbraUnmaskBackticks(data, protectedStrings, false), false), linkText', 'penumbraInfoboxTileLink(mode, _snipBtOut(data, false), linkText')
+  'toast'     = @('const cleanMsg = _snipMarkOut(_snipBtOut(penumbraUnmaskBackticks(stripWrappingQuotePair(decodeHtmlEntities(message)), protectedStrings, false), true));', 'const cleanMsg = _snipMarkOut(_snipBtOut(stripWrappingQuotePair(decodeHtmlEntities(message)), true));')
+  'unmaskB'   = @('let _ibSnip = penumbraUnmaskBackticks(ibData, protectedStrings, true);', 'let _ibSnip = ibData;')
   'tileB'     = @('penumbraInfoboxTileLink(ibMode, penumbraUnmaskBackticks(ibData, protectedStrings, false), linkText', 'penumbraInfoboxTileLink(ibMode, ibData, linkText')
   'zerogate'  = @('contentToRender = contentToRender.replace(/`([^`]+)`/g, function (m, c) { return c; });', '/* MUTANT zerogate */')
   'keepticks' = @('return keepBackticks ? ''`'' + protectedStrings[i] + ''`'' : String(protectedStrings[i]);', 'return String(protectedStrings[i]);')

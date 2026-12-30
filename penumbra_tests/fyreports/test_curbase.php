@@ -36,7 +36,7 @@ $src = file_get_contents($runner);
 // The fix undone by exact text; the anchor must occur the stated number of times
 // or the suite refuses to run (a stale anchor reads as GREEN).
 $MUTANTS = array(
-    'curbase' => array("? pivot_find_base_agg_idx(\$aggTypes, \$i) : \$i;", "? \$i : \$i;", 1),
+    'curbase' => array("            ? pivot_find_base_agg_idx(\$aggTypes, \$i) : \$i;", "            ? \$i : \$i;", 1),
 );
 if ($MUTANT !== null) {
     if (!isset($MUTANTS[$MUTANT])) { fwrite(STDERR, "unknown mutant: $MUTANT\n"); exit(2); }

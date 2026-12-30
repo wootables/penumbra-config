@@ -35,6 +35,9 @@
 #                           bin round-trip asserts lose their split again. Control:
 #                           the pre-fix live main.js fails exactly those five, 415/5
 #                           (red since 10cb44d, 2026-10-26).
+#                    420/1  (2026-12-29, faultfix5) since pvsweep (2026-11-21) a pill keeps its
+#                           bins whatever kind was read before; the new check
+#                           "kinds: a new result is read anew" sees the fault.
 #
 # If the UNC execution policy refuses the script ("not digitally signed"), run
 # its body as a scriptblock from the workstation:

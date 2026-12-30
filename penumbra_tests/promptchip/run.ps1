@@ -32,9 +32,12 @@ $mutants = @{
 }
 if ($Mutant) {
   if (-not $mutants.ContainsKey($Mutant)) { throw "unknown mutant '$Mutant'" }
-  $n = ([regex]::Matches($cssText, [regex]::Escape($mutants[$Mutant][0]))).Count
+  # (2026-12-29, faultfix5) the file's own line ends: main.css has LF now, the texts above are written with CRLF
+  $nl = if ($cssText.Contains("`r`n")) { "`r`n" } else { "`n" }
+  $mOld = $mutants[$Mutant][0].Replace("`r`n", $nl); $mNew = $mutants[$Mutant][1].Replace("`r`n", $nl)
+  $n = ([regex]::Matches($cssText, [regex]::Escape($mOld))).Count
   if ($n -ne 1) { throw "mutant '$Mutant' anchor found $n times, expected 1" }
-  $cssText = $cssText.Replace($mutants[$Mutant][0], $mutants[$Mutant][1])
+  $cssText = $cssText.Replace($mOld, $mNew)
   Write-Host "      + MUTANT $Mutant"
 }
 [IO.File]::WriteAllText("$here\main_css_under_test.css", $cssText, $u8)

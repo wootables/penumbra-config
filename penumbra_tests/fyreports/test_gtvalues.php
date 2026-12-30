@@ -48,20 +48,20 @@ $MUTANTS = array(
     'map'     => array("if (\$_gtNoOverride) { \$rowTotalBaseMap = array_keys(\$aggTypes); }",
                        "/* MUTANT map */", 2),
     // the CSV row-total cell's unit + currency index
-    'curcsv'  => array("strip_tags(pivot_format_value(\$totalVal, isset(\$_csvRtFmtType) ? \$_csvRtFmtType : \$at, \$isCurrency, \$sourceMaxDecimals, true, \$_csvRtUnit, \$_csvRtCur))",
-                       "strip_tags(pivot_format_value(\$totalVal, isset(\$_csvRtFmtType) ? \$_csvRtFmtType : \$at, \$isCurrency, \$sourceMaxDecimals, true))", 1),
+    'curcsv'  => array("pivot_format_value(\$totalVal, isset(\$_csvRtFmtType) ? \$_csvRtFmtType : \$at, \$isCurrency, \$sourceMaxDecimals, true, \$_csvRtUnit, \$_csvRtCur,",
+                       "pivot_format_value(\$totalVal, isset(\$_csvRtFmtType) ? \$_csvRtFmtType : \$at, \$isCurrency, \$sourceMaxDecimals, true, null, null,", 1),
     // the XLSX row-total cells' unit + currency index (derived and base)
-    'curxlsx' => array("\$xlsxFormatVal(\$totalVal, \$_xlsRtFmtType, \$_xlsRtUnitIdx, \$_xlsRtCur)",
-                       "\$xlsxFormatVal(\$totalVal, \$_xlsRtFmtType)", 1),
+    'curxlsx' => array("\$xlsxFormatVal(\$totalVal, \$_xlsRtFmtType, \$_xlsRtUnitIdx, \$_xlsRtCur,",
+                       "\$xlsxFormatVal(\$totalVal, \$_xlsRtFmtType, null, null,", 1),
     // the email body's override row-total cell currency
-    'curhtml' => array("pivot_format_value(\$overrideRowTotal, \$_rtFormatType, \$isCurrency, \$sourceMaxDecimals, true, null, \$_rtCurIdx)",
-                       "pivot_format_value(\$overrideRowTotal, \$_rtFormatType, \$isCurrency, \$sourceMaxDecimals, true)", 1),
+    'curhtml' => array("pivot_format_value(\$overrideRowTotal, \$_rtFormatType, \$isCurrency, \$sourceMaxDecimals, true, null, \$_rtCurIdx,",
+                       "pivot_format_value(\$overrideRowTotal, \$_rtFormatType, \$isCurrency, \$sourceMaxDecimals, true, null, null,", 1),
     // the CSV corner's per-slot base (it read a stale or undefined index on derived slots)
     'corner'  => array("\$_csvCrBaseIdx = (isset(\$rowTotalBaseMap[\$rtIdx]) && \$rowTotalBaseMap[\$rtIdx] >= 0) ? \$rowTotalBaseMap[\$rtIdx] : false; // per slot",
                        "\$_csvCrBaseIdx = false;", 1),
     // the email body's column-total override cells (the footer ROW)
-    'curfoot' => array("pivot_format_value(\$overrideVal, \$_ftFmtType, \$isCurrency, \$sourceMaxDecimals, true, null, \$idx)",
-                       "pivot_format_value(\$overrideVal, \$_ftFmtType, \$isCurrency, \$sourceMaxDecimals, true)", 1),
+    'curfoot' => array("pivot_format_value(\$overrideVal, \$_ftFmtType, \$isCurrency, \$sourceMaxDecimals, true, null, \$idx,",
+                       "pivot_format_value(\$overrideVal, \$_ftFmtType, \$isCurrency, \$sourceMaxDecimals, true, null, null,", 1),
     // 2026-09-26: the email body's override corner back on the main bucket
     'cornerov'  => array("\$_crVals = (\$_crBaseIdx === false) ? \$allValuesCorner : \$_cornerBucketValues(\$_crBaseIdx);",
                          "\$_crVals = \$allValuesCorner;", 1),
@@ -69,8 +69,8 @@ $MUTANTS = array(
     'cornercol' => array("if (!pivot_is_derived_agg(\$aggTypes[\$idx])) { \$allValsForPos = \$_cornerBucketValues(\$idx); } else {",
                          "if (false) { } else {", 1),
     // that corner's format back to the override type and the first value's '$'
-    'colcrfmt'  => array("pivot_format_value(\$cornerVal, \$_colCrFmtType, \$isCurrency, \$sourceMaxDecimals, true, null, \$idx)",
-                         "pivot_format_value(\$cornerVal, \$effectiveCornerAgg, \$isCurrency, \$sourceMaxDecimals, true)", 1),
+    'colcrfmt'  => array("pivot_format_value(\$cornerVal, \$_colCrFmtType, \$isCurrency, \$sourceMaxDecimals, true, null, \$idx,",
+                         "pivot_format_value(\$cornerVal, \$effectiveCornerAgg, \$isCurrency, \$sourceMaxDecimals, true, null, null,", 1),
 );
 if ($MUTANT !== null) {
     if (!isset($MUTANTS[$MUTANT])) { fwrite(STDERR, "unknown mutant: $MUTANT\n"); exit(2); }

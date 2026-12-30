@@ -7,6 +7,7 @@
 #   py -3 client_delq.py [--app <app dir>] [--keep]      (no --app: live; reads js/main.js and js/jquery-3.7.1.min.js)
 import html, os, re, subprocess, sys, tempfile
 sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib'); import pnbserve   # ends the browser and deletes its folder (_lib\README.md)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '_lib')); import notecols_lift   # (2026-12-28, ncols) which Notes columns the report has
 try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # (fsweep) whatever it writes to
 except Exception: pass
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,7 +31,7 @@ def fn(name):
     if not m: m = re.search(r'\n        function ' + re.escape(name) + r'\(.*?\n        \}\n', mj, re.S)
     if not m: red(name + ' not found')
     return m.group(0)
-helpers = fn('noteIsPrivate') + fn('threadIsPrivate') + fn('noteRootId') + fn('sharedFilePrivate')
+helpers = notecols_lift.js(mj) + fn('noteIsPrivate') + fn('threadIsPrivate') + fn('noteRootId') + fn('sharedFilePrivate')
 # (2026-12-23, fsweep) ...what the x reads and says before it asks, and what it does with the row's note gone too (also_deleted)
 helpers += fn('meUid') + fn('sharedOn') + fn('sharedStatus') + fn('sharedSay') + fn('sharedAlsoGone')
 helpers += fn('rowNotesSig') + '        window.__rowNotesSig = rowNotesSig;   // (the S checks: a card\'s "did anything change")\n'

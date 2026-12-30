@@ -2,8 +2,8 @@
  "b-output": {
   "edits": [
    [
-    "return journalNotesFlatten(rowNotesOf(rowKey).filter(function (x) { return !noteIsPrivate(x); }));",
-    "return journalNotesFlatten(rowNotesOf(rowKey));"
+    "return journalNotesFlatten(rowNotesOf(rowKey).filter(function (x) { return !noteIsPrivate(x); }), rowKey);",
+    "return journalNotesFlatten(rowNotesOf(rowKey), rowKey);"
    ]
   ],
   "must": [
@@ -798,8 +798,8 @@
  "nt-m023": {
   "edits": [
    [
-    "\n                        : asNew ? ' Your edited text is kept: ' + cardHowBack(where) + ' to post it as a new note.'\n                        : here ? ' Your edit is kept: Edit on that note brings it back.'\n                        : where.behind ?",
-    "\n                        : asNew ? ' Your edited text is kept: ' + cardHowBack(where) + ' to post it as a new note.'\n                        : where.behind ?"
+    "\n                        : asNew ? ' Your edited text is kept: ' + cardHowBack(where, kind, rowKey) + ' to post it as a new note.'\n                        : here ? ' Your edit is kept: Edit on that note brings it back.'\n                        : where.behind ?",
+    "\n                        : asNew ? ' Your edited text is kept: ' + cardHowBack(where, kind, rowKey) + ' to post it as a new note.'\n                        : where.behind ?"
    ]
   ],
   "must": [

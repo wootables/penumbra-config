@@ -70,6 +70,11 @@ open `parse\TAG.html` from a local server (`php -S`); `window.RESULT.bad` must b
 | mobile | 2026-12-25 | the mutants' replace, and --control's question whether live has the pass (the anchors are CRLF, main.css is LF since e65935d) | live green, control 23, mutants 24/24, the same on a build with CRLF files |
 | wcagcss | 2026-12-25 | the mutants' replace (m11, m11ink) | live 161/0, mutants 7/7, the same on a build with CRLF files |
 
+## faults: do the planted faults still turn their checks red? (2026-12-29)
+
+Most suites judge their planted faults themselves (`run.py --mutants`). 45 only play one at a time and print PASS and FAIL lines (`run.ps1 -Mutant NAME`):
+`faults\run_faults.py SUITE` judges those, on live or with `--app <build>`. `faults\README.md` says how; its own check is `selftest\faults_check.py`.
+
 ## pnbserve: the web server of a test page (2026-12-23)
 
 Suites started their page's server with `python -m http.server`. It keeps 5 waiting connections
@@ -202,7 +207,8 @@ beside each new one as `*.bak-20261225-psguard`.
   profile that is used again and again. So: a new profile for each run.
 - **Other folder names in Temp,** because the helper takes only `pnb...`: cfagg, dashhelplinks, helpanchor, helpv2, hubtips, idcard, mapzoom,
   renderworker, sqlfmt, tplparity, vischarts. renderworker and vischarts have a queue of their own in each run, so two runs no longer end each
-  other's browser. vischarts keeps only its module copies with TCPDF in `%TEMP%\penumbra_vischarts` (the `queue` in there is old). Its worker and its
+  other's browser. vischarts keeps only TCPDF in `%LOCALAPPDATA%\Temp\penumbra_vischarts` (the `queue` in there is old); all else of a run is in the run's own folder, and
+  what it wrote is copied beside the suite at the end. Until 2026-12-29 two runs at the same time tested each other's copy of the app. Its worker and its
   PHP half end with the script, through a Windows job in run.ps1: left alone, the PHP half made the deleted folder again and gave the worker
   its next page.
 - **helpv2's three harness scripts gave Edge no profile at all.** Edge then makes one in Temp (`HeadlessEdge` and a number) and leaves it there, at
@@ -235,3 +241,22 @@ and no `pnb` folder of the suite.
   the 67 scripts at least once. Browser and folder were gone after 1.2 seconds (median), 5.3 at most. Six of the old versions for
   comparison: the folder stayed every time, the browser for 2 to 29 seconds.
 - palette leaves its pictures (`pnb_palette_shot*.png`) in Temp and hiddencols\bench.py its figures (`pnb_hc_bench_x.json`), both on purpose.
+
+## A run.ps1 that reads what a program prints (2026-12-29)
+
+PowerShell 5.1 reads what PHP, Python or Edge print (`$x = & $php ...`, `& $edge ... | Out-String`) in the code page of its console. That is 437 in a new console, and
+UTF-8 only while a PHP runs in the same one. With 437 every sign outside ASCII arrives as two or three others, and the suite stays green: both sides of a comparison are
+garbled alike, or nothing looks at the sign. The log does not show it, because PowerShell writes the text back in the same code page. So a run.ps1 that takes in what a
+program prints has this line right after its `param(...)`:
+
+```
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+```
+
+- All 46 scripts that need it have it since 2026-12-29 (the old file is beside each as `*.bak-20261229-conscp`). What a program prints does not pass through PowerShell when the
+  call stands alone (`& $php test.php`) or has `-RedirectStandardOutput <file>`: such a script needs nothing.
+- `wholebuild\run_suites.py` and `faults\run_faults.py` say it for every PowerShell suite and give each suite a console of its own. The line is for a suite that is started by hand.
+- `Get-Content` without `-Encoding UTF8` garbles such signs too, whatever the console: it reads a file without a BOM as Windows-1252. Use `[IO.File]::ReadAllText`.
+- What it had hidden: nothing in the app, all suites are green with the real text too. But tplparity had compared its cases about accents, curly quotes and no-break spaces with
+  garbled text in their place. Two of its planted faults went unnoticed (`php_trim`, `php_trim_op`), and two turned fewer cases red than they should (`byte_regex` 5 of 6, `ucp_word`
+  1 of 4). With the line all four are found. If a fault about such text turns nothing red, look at the code page before calling it dead.

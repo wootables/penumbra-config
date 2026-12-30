@@ -50,7 +50,7 @@ M = [
  ('root-stays', MJ, "if ($rootOf) $emptyRoot = journalOciRun(", "if (false) $emptyRoot = journalOciRun("),
  ('root-with-text', MJ, " AND NVL(DBMS_LOB.GETLENGTH(r.NOTE_TEXT), 0) = 0 AND NOT EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL c WHERE c.PARENT_ID = :er_id2", " AND NOT EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL c WHERE c.PARENT_ID = :er_id2"),
  ('root-with-files', MJ, " AND NOT EXISTS (SELECT 1 FROM PENUMBRA_JOURNAL c WHERE c.PARENT_ID = :er_id2 AND c.REPORT_ID = :er_rid2)\"", " AND (:er_id2 = 0 OR :er_rid2 <> 0)\""),
- ('root-any-mode', MJ, "                && !empty(journalReportStateFlags($report)['shared'])) ? (int)$note['PARENT_ID'] : 0;", "                ) ? (int)$note['PARENT_ID'] : 0;"),
+ ('root-any-mode', MJ, "                && journalNoteColShared($report, $note_col)) ? (int)$note['PARENT_ID'] : 0;", "                ) ? (int)$note['PARENT_ID'] : 0;"),
  ('root-not-told', MJ, "            + ($emptyRoot ? array('also_deleted' => array((int)$rootOf)) : array()));", "            );"),
  ('root-not-audited', MJ, "                . ($emptyRoot ? ', and the row\\'s shared note #' . $rootOf . ', which had nothing left on it' : ''));", "                );"),
  # a delete refused

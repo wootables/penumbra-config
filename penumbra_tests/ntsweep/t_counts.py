@@ -13,6 +13,7 @@ FNS = ['_pnbFsLib', '_pnbFsParseArgs', '_pnbFsState', '_pnbFsCompose', '_pnbFsCe
        'getGroupSummaryLabel', '_pnbGroupAggColLabel', 'penumbraGroupAggHeaderName', 'penumbraSummaryAccumulator', '_groupAggRegistryType', 'penumbraIsToggleColumn']
 NEW = ['_pnbFsParseCols', '_pnbFsJournalSig', '_pnbFsJournalChanged', '_pnbFsReadsJournal', '_pnbJournalBandOf', '_pnbJournalAggText']   # this round's; not in the build before it
 NEW += ['_pnbGroupSummaryTextTest', '_pnbGroupLevelName']   # the grouping worker's, where that patch is in too
+NEW += ['_pnbStepCondition']   # (2026-12-28, lastquote) the strip reads its conditions through it
 have = lambda n: ('function %s(' % n) in src
 # countMatchingRows is a method of the search API's object
 L = src.replace('\r', '').split('\n')
@@ -36,6 +37,8 @@ var _pnbFsMemo = null, _pnbFsJournalVer = 0, _pnbFsRangeMemo = { rows: null, inf
 function _pnbFsOffReason() { return ''; } function _pnbFsPivot() { return null; } function _pnbFsFragIsAgg() { return false; } function _pnbOwnRowCount() { return masterRowData.length; }
 function _pnbCopiesNumbered(r, i) { r.set('#', String(i + 1)); return r; } function _previewPivotAggMatch() { return null; }
 ''', 'env')
+# ...and it asks penumbraConditionQuotes, whose patterns chakra cannot read: a stand-in as in t_rev4.py, which gives these filters back as they are and stops at one that it would change
+if have('_pnbStepCondition'): rt.run(r'function penumbraConditionQuotes(s) { var r = s.replace(/(^|[^A-Za-z0-9\u0080-\uffff])(?:"[^"]*"|\x27[^\x27]*\x27(?![A-Za-z0-9\u0080-\uffff]))/g, "$1").replace(/[A-Za-z0-9\u0080-\uffff]\x27(?=[A-Za-z0-9\u0080-\uffff])/g, ""); if (/\\["\x27]|["\x27]/.test(r)) throw new Error("quote marks: " + s); return s; }', 'cq')
 rt.run(h.lift([n for n in FNS if have(n)] + [n for n in NEW if have(n)]) + '\n' + h.lift(['_GROUP_AGG_LABELS', 'PENUMBRA_SUMMARY_TYPES', 'PENUMBRA_GROUP_AGG_DATE_FORMATS'], kind='var').replace('const ', 'var ') + '\nvar API = { ' + body + ' };\n', 'counts')
 rt.run(r'''
 var rows = [], i; for (i = 1; i <= 24; i++) rows.push({ ID: 'R' + i, PI_NAME: ['Adams', 'Baker', 'Clark', 'Dunn'][i % 4], COLLEGE: i <= 14 ? 'Ag' : 'Eng', AMOUNT: String(i * 100) });

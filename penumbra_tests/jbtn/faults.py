@@ -38,7 +38,7 @@ FAULTS = {
     'cell-count': ('table', M, ':where(.theme-dark-blue) .journal-notes-btn.has-notes {', '.off .journal-notes-btn.has-notes {', 'cells', '', 'dark-blue', r'^rest .*journal-notes-btn'),
     'cell-empty': ('table', F, ':not(:focus-visible)::after { opacity: .8; }', ':not(:focus-visible)::after { }', 'cells', '', 'graphite-brass', r'^row .*journal-field-cell.*::after'),
     'box-save': ('table', F, 'body:is(.theme-dark-blue, .theme-wolfpack-dark) #pnbTextBox .pnb-textbox-save', 'body.off #pnbTextBox .pnb-textbox-save', 'textbox', '', 'dark-blue', r'^hover .*pnb-textbox-save'),
-    'locked': ('table', M, '#journalRowConfig .is-locked .jrc-cols :is(.jrc-row > :not(.jrc-acts), .jrc-acts > :not(.journal-field-def-more)) { opacity: 0.55; }', '#journalRowConfig .is-locked .jrc-cols { opacity: 0.55; }', 'panel-dup', '', 'default', r'^rest .*journal-field-def-more'),
+    'locked': ('table', M, '#journalRowConfig .is-locked .jrc-cols > :not(#journalNotesDefs) :is(.jrc-row > :not(.jrc-acts), .jrc-acts > :not(.journal-field-def-more)) { opacity: 0.55; }', '#journalRowConfig .is-locked .jrc-cols { opacity: 0.55; }', 'panel-dup', '', 'default', r'^rest .*journal-field-def-more'),
     'locked-read': ('table', M, '#journalRowConfig .is-locked .journal-field-def-body .jrc-box:disabled { opacity: 0.8; }', '', 'panel-read', '', 'light-sepia', r'^rest .*jrc-box'),
     'still-files': ('window', M, ':where(.is-dark) .journal-attach-chip:hover >', '.is-dark .journal-attach-chip:hover >', 'files&ed=1', 'mStill', 'terminal', r'^row .*journal-attach-size'),
     'still-card': ('window', C, '{ background: transparent; --text-muted: inherit; }', '{ background: transparent; }', 'recnotes', 'mStill', 'terminal', r'^row .*journal-rownote-when'),

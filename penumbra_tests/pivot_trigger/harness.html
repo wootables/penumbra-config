@@ -986,6 +986,20 @@
       $('#pivot-rank-scope').val() === '' && $('#pivot-rank-scope').prop('disabled') === true,
       String($('#pivot-rank-scope').val()) + '/' + String($('#pivot-rank-scope').prop('disabled')));
 
+    // (2026-12-29, faultfix5) A column's kind is read on the rows loaded now, not on earlier ones (_pivotColCacheSync, fault 'kindcache').
+    // The round trips below no longer show it: since pvsweep (2026-11-21) a pill keeps its bins whatever kind was read before.
+    if (window.__PT7 && window.__PT7.isNum && window.__PT2 && window.__PT2.setRows) {
+      var _kindOn = function (v) {
+        var m = new Map(); m.set('COLLEGE', 'Eng'); m.set('FY', '2024'); m.set('AMOUNT', v);
+        window.__PT2.setRows([m]); return window.__PT7.isNum('AMOUNT');
+      };
+      var _kinds = [_kindOn('to be set'), _kindOn('12000'), _kindOn('to be set')];
+      assert('kinds: a new result is read anew (AMOUNT as text, as a number, as text)',
+        _kinds[0] === false && _kinds[1] === true && _kinds[2] === false, JSON.stringify(_kinds));
+    } else {
+      assert('kinds: hooks available', false, window.__PT7_ERR || 'n/a');
+    }
+
     // Binning round-trip (2026-08-26): the parser seeds the pill (split +
     // width survive decorate, which needs AMOUNT to look numeric), and the
     // writer re-emits the token byte-for-byte.

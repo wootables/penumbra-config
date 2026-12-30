@@ -103,6 +103,7 @@ function noteIsPrivate(n) { return !!n && +n.IS_PRIVATE === 1; }
 function threadIsPrivate(ns, id) { return (ns || []).some(function (n) { return noteRootId(n) === String(id) && noteIsPrivate(n); }); }
 function meUid() { return 'me'; }
 function sharedOn() { return !!T.sharedOn; }
+function notesColBy() { return { key: '', shared: sharedOn() }; }   // (2026-12-28, ncols) the one Notes column these notes stand in
 '''
 page2 = ('<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="file:///' + os.path.abspath(os.path.join(ST, 'css/main.css')).replace('\\', '/') + '"></head><body class="theme-default">'
         '<div id="upHost"><span>status</span></div><div id="chips"></div><div id="room"></div><pre id="out">running</pre>'

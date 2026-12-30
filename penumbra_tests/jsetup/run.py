@@ -17,7 +17,7 @@
 # them, a page at a time in each: the keys go to the window in front). Writes to %TEMP% only.
 # Needs Python 3 + websocket-client.
 # =============================================================================
-import base64, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import websocket
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,14 +47,14 @@ THEMES = 'default dark-blue graphite-brass light-sepia wolfpack wolfpack-dark mi
 M, FJ, CSS, PAL = 'js/main.js', 'js/penumbra_fields.js', 'css/main.css', 'js/penumbra_palette.js'
 MUTANTS = {
     'k-change': (M, "_jKeyOpen = this.getAttribute('aria-expanded') !== 'true';", "_jKeyOpen = false;", ['key'], ['KL-open', 'KL-twice']),
-    'k-twice': (M, "            if (e.originalEvent && e.originalEvent.detail > 1) return;   // a double click's second: it closed what the first opened\n", "", ['key'], ['KL-twice']),
+    'k-twice': (M, "            if (e.originalEvent && e.originalEvent.detail > 1) return;   // a double click's second: it closed what the first opened\n            _jKeyOpen =", "            _jKeyOpen =", ['key'], ['KL-twice']),
     'k-auto': (M, "(!cols.length || (_jKeyOpen === null ? !(v && (v.ok || v.reason === 'nodata')) : _jKeyOpen))", "(_jKeyOpen === null ? false : _jKeyOpen)", ['key'], ['KL-none', 'KL-shared']),
     'k-norows': (M, "!(v && (v.ok || v.reason === 'nodata'))", "!(v && v.ok)", ['run'], ['RN-empty']),
     'r-follow': (M, "            setupFollowsRun();\n            var real = false;", "            var real = false;", ['run'], ['RN-double', 'RN-columns', 'RN-typing', 'RN-focus', 'RN-marks']),
     'r-typing': (M, "                if (at && $(at).closest('.jrc-cols').length) { _jPanelLate = true; return; }\n", "", ['run'], ['RN-typing', 'RN-focus']),
     'r-late': (M, "function () { if (_jPanelLate) setupFollowsRun(); });", "function () { });", ['run'], ['RN-typing', 'RN-focus']),
     'r-chips': (M, "if (cols.length && cols.join('\\n') !== had.join('\\n')) {", "if (false) {", ['run'], ['RN-columns']),
-    'k-lock': (M, "$('#journalRowCfgStep2').find('#journalAddColBtn, #journalAddToggleBtn,", "$('#journalRowCfgStep2').find('#journalAddToggleBtn,", ['key'], ['KL-untick', 'KL-none', 'KL-shared', 'KL-norows']),
+    'k-lock': (M, "$('#journalRowCfgStep2').find('#journalAddToggleBtn, .journal-toggle-def-label", "$('#journalRowCfgStep2').find('.journal-toggle-def-label", ['key'], ['KL-untick', 'KL-none', 'KL-shared', 'KL-norows']),
     'k-over': (CSS, "#journalRowConfig #journalKeyPick:not([hidden]) + .jrc-line { grid-column: 2 / -1; grid-row: 2; }", "#journalRowConfig #journalKeyPick:not([hidden]) { grid-row: 2; }", ['key'], ['KL-still']),
     'k-bold': (CSS, "#journalRowConfig .journal-keycol-chip.is-checked {   /* not bold: a wider one moves the rest */\n", "#journalRowConfig .journal-keycol-chip.is-checked {   /* not bold: a wider one moves the rest */\n    font-weight: 600;\n", ['key'], ['KL-still']),
     'r-ends': (M, "        try { window.Penumbra.journalSetupFollows(); } catch (eJs)", "        try { } catch (eJs)", ['run'], ['RN-slow', 'RN-failed']),
@@ -62,7 +62,7 @@ MUTANTS = {
     'm-asks': (M, "            if (fieldsMod() && fieldsMod().syncAdds) fieldsMod().syncAdds();", "", ['menu'], ['MN-asks']),
     'm-why': (M, "why: b.title,", "why: '',", ['menu'], ['MN-limits', 'MN-asks']),
     'm-off': (M, "if (!cm || typeof cm.openItems !== 'function') { $box.prop('hidden', !$box.prop('hidden')); return; }", "if (!cm || typeof cm.openItems !== 'function') return;", ['menu'], ['MN-off']),
-    'm-nofields': (M, "b.hidden = b.id !== 'journalAddToggleBtn' && !fieldsMod();", "b.hidden = false;", ['menu'], ['MN-nofields']),
+    'm-nofields': (M, "b.hidden = !fieldsMod() && !/^journalAdd(?:Toggle|Notes)/.test(b.id);", "b.hidden = false;", ['menu'], ['MN-nofields']),
     'm-focus': (M, "{ focusEl: btn, kbd: true, noClear: true }", "{ kbd: false, noClear: true }", ['menu'], ['MN-keys']),
     'a-open': (FJ, "            _open[f.key] = 1;   // (jopts) its options are the next thing to set\n", "", ['add'], ['AD-open']),
     'a-foot': (CSS, "#journalRowConfig .jrc-foot:has(.journal-rowcfg-status:not(:empty)) > .journal-rowcfg-foot { display: none; }", "", ['add'], ['AD-foot']),
@@ -82,17 +82,35 @@ MUTANTS = {
     'w-says': (M, "        vb = whoOut(vb); va = whoOut(va);\n", "", ['who'], ['WH-says']),
     'w-find': (M, "            if (d.k === 'wn') return whoText(notesWhoMeta(rk), d.kind);   // (2026-12-28, whowhen)\n", "", ['whonotes'], ['NW-find']),
     'w-sums': (M, "            if (d.k === 'wn') return whoText(pasted ? null : notesWhoMeta(rk), d.kind);   // (2026-12-28, whowhen)\n", "", ['whonotes'], ['NW-sums']),
-    'w-state': (M, "        if (m[2] === '__notes' && (kind === 'BY' || kind === 'ON')) return", "        if (false) return", ['whonotes'], ['NW-state']),
-    'w-taken': (FJ, "out.push('Notes', 'Last note by', 'Last note on');", "out.push('Notes');", ['whonotes'], ['NW-taken']),
+    'w-state': (M, "nw = /^__notes(?:__(\\w+))?$/i.exec((kind === 'BY' || kind === 'ON') ? m[2] : '');", "nw = null;", ['whonotes'], ['NW-state']),
+    'w-taken': (FJ, "out.push('Notes', 'Last note by', 'Last note on');", "out.push('Notes');", ['whonotes'], ['NW-taken-off']),
     'l-place': (CSS, "#journalRowConfig .jrc-row > .jrc-facts { grid-area: 1 / 3; }\n", "", ['lines'], ['LN-icon']),
     'l-marks': (FJ, "' name\"' + NOPM + '>'", "' name\">'", ['lines'], ['LN-keepout']),
     'l-shut': (FJ, ", def + '.journal-field-opt-add', def + '.journal-field-def-more');", ", def + '.journal-field-opt-add');", ['move'], ['MV-shut']),
     'l-under': (FJ, "            if (a && list.contains(a) && /^(?:INPUT|SELECT)$/.test(a.tagName)) { renderSoon(); return; }", "            ", ['move'], ['MV-typing']),
-    'n-hide': (CSS, "#journalRowConfig [hidden] { display: none !important; }", "", ['notes'], ['NT-off']),
+    # (2026-12-28, ncols) the Notes lines: taken off and kept, brought back, named, up to four, before the journal table can have a second one
+    'n-keep': (M, "if (ck && _jSavedNotes[ck] === undefined && !notesCountOf(ck)) {", "if (ck) {", ['notes3'], ['ND-kept', 'E-notes3']),
+    'n-drop': (M, "if (ck && _jSavedNotes[ck] === undefined && !notesCountOf(ck)) {", "if (false) {", ['notes3'], ['ND-dropped', 'ND-none']),
+    'n-undo': (M, "            if (u && u.def && !notesColBy(u.ck)) window._penumbraJournalNotesMore = more.slice(0, u.at)", "            if (false) window._penumbraJournalNotesMore = more.slice(0, u.at)", ['notes3'], ['ND-undo', 'E-notes3']),
+    'n-old': (M, "list = notesColBy(ck).old.concat(was === undefined ? [] : [was])", "list = notesColBy(ck).old", ['notes2'], ['NC-old', 'E-notes2']),
+    'n-last': (M, "if (last) { window._penumbraJournalRowNotes = false; window._penumbraJournalNotesFirstOff = false; }", "if (last) { window._penumbraJournalNotesFirstOff = false; }", ['notes', 'notes3'], ['NT-off', 'NT-undo', 'NT-back', 'NT-off2', 'ND-none', 'ND-one']),
+    'n-one': (M, "return (!m || m.off) ? m : $.extend({}, m, { off: true }); });\n                window._penumbraJournalNotesFirstOff = true;", "return m; });", ['notes3'], ['ND-one']),
+    'n-ready': (M, "if ((!c || c.key) && !_jColsReady) {", "if (false) {", ['noteready'], ['NR-ddl', 'NR-ask', 'NR-unsure', 'NR-since']),
+    'n-firstready': (M, "if ((!c || c.key) && !_jColsReady) {", "if (!_jColsReady) {", ['noteready'], ['NR-first']),
+    'n-four': (M, "var why = on >= PENUMBRA_NOTES_MAX ? ", "var why = false ? ", ['notes3'], ['ND-four']),
+    'n-key': (M, "(on && !(v && v.ok)) ? 'A second Notes column needs the row key first.' : null;", "null;", ['notes'], ['NT-nokey2']),
+    'n-held': (M, "if (!back || notesNameHeld(c.label, ck)) {", "if (!back) {", ['notes3'], ['ND-renamed', 'ND-none', 'E-notes3']),
+    'n-facts': (M, "                $d.find('.jrc-facts').html(notesFactsHtml(c, i, v));\n", "", ['notes', 'notes2'], ['NT-says', 'NT-keyed', 'NC-own']),
+    'n-open': (M, "            if (!back) _jNotesOpen[ck] = 1;   // what it is comes next to set\n", "", ['notes', 'notes2'], ['NT-new', 'NT-keyed', 'NC-add', 'E-notes2']),
+    'n-undofocus': (M, "            $('#journalToggleStatus .journal-notes-undo').trigger('focus');\n", "", ['notes'], ['NT-off', 'NT-undo', 'E-notes']),
+    'n-warn': (M, "if (tu !== 'NOTES' && noteNamed[tu]) msgs.push(", "if (false) msgs.push(", ['notes2'], ['NC-warned']),
+    'n-data': (M, "if (dataCols[c.label.toUpperCase()]) msgs.push(", "if (false) msgs.push(", ['notes2'], ['NC-warned']),
+    'n-live': (CSS, "#journalRowConfig .is-locked .jrc-cols > :not(#journalNotesDefs) :is(", "#journalRowConfig .is-locked .jrc-cols :is(", ['lines'], ['LN-notes']),
+    'q-notes': (PAL, ".closest('.journal-field-def:not(.is-open), .journal-notes-def:not(.is-open)')", ".closest('.journal-field-def:not(.is-open)')", ['palette'], ['PA-notes']),
     'p-note': (M, "            // ...and the row key's note drops a stale \"saved with the key\" at once.\n            try { if ($('#journalKeyUniqueNote').length && keyCols())", "            // ...and the row key's note drops a stale \"saved with the key\" at once.\n            try { if (document.getElementById('journalKeyUniqueNote') && keyCols())", ['pop'], ['PO-saved']),
     'p-typing': (FJ, "    function inEditor() {\n        var list = $('#journalFieldList')[0], a = list && list.ownerDocument.activeElement;", "    function inEditor() {\n        var a = document.activeElement, list = document.getElementById('journalFieldList');", ['pop'], ['PO-typing']),
     'q-moved': (PAL, " || f.closest('label') || target) : target);", " || target) : target);", ['palette'], ['PA-moved']),
-    'q-open': (PAL, "if (more) { click(more); }", "", ['palette'], ['PA-opens', 'PA-moved']),
+    'q-open': (PAL, "if (more) { click(more); }", "", ['palette'], ['PA-opens', 'PA-moved', 'PA-notes']),
     'q-words': (PAL, "'report journal', lab, cb,", "'journal row features', lab, cb,", ['palette'], ['PA-rows']),
     'v-line': (CSS, "grid-template-columns: 15px clamp(110px, 33%, 320px) minmax(0, 1fr) auto auto;", "grid-template-columns: 15px 560px minmax(0, 1fr) auto auto;", ['fit'], ['LK-lines', 'LK-fit']),
     'v-muted': (CSS, "#journalRowConfig .jrc-row:focus-within > .jrc-facts { color: color-mix(in srgb, var(--text-main, #333) 25%, var(--text-muted, #666)); }", "#journalRowConfig .jrc-row:focus-within > .jrc-facts { }", ['colours'], ['LK-contrast']),
@@ -162,7 +180,8 @@ CFGJS = r"""
   (function () { var c = new URLSearchParams(location.search).get('cfg'); if (!c) return; c = JSON.parse(decodeURIComponent(escape(atob(c))));
     for (var k in c.vo || {}) window.__STORED.viewOptions[k] = c.vo[k];
     if (c.rows != null) window.__queryResponse = { data: window.__rowsFixture.slice(0, c.rows) };
-    if (c.nofields) window.__NOFIELDS = true; })();
+    if (c.nofields) window.__NOFIELDS = true;
+    for (var g in c.set || {}) window[g] = c.set[g]; })();
 </script>
 <script src="jquery-3.7.1.min.js"></script>"""
 
@@ -192,6 +211,11 @@ class Lab:
         h = h.replace(two, link(CSS1) + th.split('<script>')[0] + link(CSS2)).replace('<html>', '<html lang="en" class="pnb-root">')
         h = h.replace('<script src="jquery-3.7.1.min.js"></script>', '<script>' + th.split('<script>', 1)[1] + '\n<script>' + CFGJS, 1)
         h = h.replace('<script src="driver.js"></script>', '<script src="penumbra_a11y.js"></script>' + LOOK)
+        # (2026-12-28, ncols) the journal table can keep the notes of several Notes columns (__COLSREADY false: not yet; 'gone': nothing said of it)
+        for old, new in (("if (action === 'row_notes') return { status: 'success',", "if (action === 'row_notes') return { status: 'success', cols_ready: window.__COLSREADY === undefined,"),
+                         ("known: true, can_install: true };", "known: true, can_install: window.__MAYINSTALL !== false, cols_ready: window.__COLSREADY === 'gone' ? undefined : window.__COLSREADY === undefined };")):
+            assert h.count(old) == 1, 'the fake server has changed: ' + old
+            h = h.replace(old, new)
         open(os.path.join(st, 'harness.html'), 'w', encoding='utf-8').write(h)
         for m in mutants:
             rel, old, new = MUTANTS[m][:3]; name = os.path.basename(rel); t = main if rel == M else open(f(rel), 'rb').read().decode('utf-8', 'surrogateescape')
@@ -338,8 +362,8 @@ class Run:
     """one scenario on one build (the candidate, or one planted break): its checks, and the pages it opened"""
     def __init__(self, lab, name, mutant=None): self.lab, self.name, self.mutant, self.out, self.pages = lab, name, mutant, [], []
     def rec(self, i, ok, det=''): self.out.append((i, bool(ok), det if isinstance(det, str) else json.dumps(det, ensure_ascii=False)))
-    def open(self, vo=None, cw=851, w=1100, h=1100, theme='default', nofields=False, mobile=False, forced=False, rows=None):
-        c = base64.b64encode(json.dumps({'vo': vo or ALL, 'nofields': nofields, 'rows': rows}).encode()).decode()
+    def open(self, vo=None, cw=851, w=1100, h=1100, theme='default', nofields=False, mobile=False, forced=False, rows=None, set=None):
+        c = base64.b64encode(json.dumps({'vo': vo or ALL, 'nofields': nofields, 'rows': rows, 'set': set or {}}).encode()).decode()
         p = self.lab.new(mobile, forced); self.pages.append(p); p.size(w, h, mobile)
         p.call('Page.navigate', {'url': 'http://127.0.0.1:%d/harness%s.html?id=jrfix&scn=lookup&cw=%d&cfg=%s' % (self.lab.hp, '_' + self.mutant if self.mutant else '', cw, urllib.parse.quote(c, safe=''))})
         if not p.until('window.__queryDone >= 1 && window.__JR_HIDES >= 1 && !window.__jPending && window.LOOKREADY', 60): raise RuntimeError('the page did not come up: ' + str(p.ev('JSON.stringify([window.__queryDone, window.__JR_HIDES, window.__errors, window.__JR_ERR])')))
@@ -360,7 +384,7 @@ class Run:
 # ---- the scenarios
 def s_key(r):
     p = r.open()
-    st = lambda: json.loads(p.ev('JSON.stringify({now: TXT("#journalKeyNow"), note: TXT("#journalKeyUniqueNote"), chips: SEEN("#journalKeyPick"), exp: Q("#journalKeyChangeBtn").getAttribute("aria-expanded"), change: SEEN("#journalKeyChangeBtn"), ticked: document.querySelectorAll("#journalKeyColumnsBox input:checked").length, lock: SEEN("#journalRowCfgLock") ? TXT("#journalRowCfgLock") : "", add: Q("#journalAddColBtn").disabled})'))
+    st = lambda: json.loads(p.ev('JSON.stringify({now: TXT("#journalKeyNow"), note: TXT("#journalKeyUniqueNote"), chips: SEEN("#journalKeyPick"), exp: Q("#journalKeyChangeBtn").getAttribute("aria-expanded"), change: SEEN("#journalKeyChangeBtn"), ticked: document.querySelectorAll("#journalKeyColumnsBox input:checked").length, lock: SEEN("#journalRowCfgLock") ? TXT("#journalRowCfgLock") : "", add: Q("#journalAddToggleBtn").disabled})'))
     a = st(); r.rec('KL-line', a['now'] == 'PROTOCOL NO. + PROTOCOL TYPE' and a['note'] == '\u2713 Unique across all 36 rows.' and not a['chips'] and a['exp'] == 'false' and a['change'] and not a['lock'] and not a['add'] and p.ev('Q("#journalKeyChangeBtn").getAttribute("aria-describedby")') == 'journalKeyNow', a)
     # its "?" leads to the part of the help that describes this panel, and that part is there
     h = json.loads(p.ev('(function () { var i = Q("#journalRowConfig .jrc-title .tab-help-icon"); return JSON.stringify(i ? [i.getAttribute("data-target"), i.getAttribute("data-jump-to")] : []); })()')); t = open(f('help/topics/journalHelpLightbox.php'), encoding='utf-8').read()
@@ -386,7 +410,7 @@ def s_key(r):
 
 def s_run(r):   # the report is run again while the panel is on screen: it speaks of the rows there are now
     p = r.open()
-    st = lambda: json.loads(p.ev('JSON.stringify({now: TXT("#journalKeyNow"), note: TXT("#journalKeyUniqueNote"), chips: SEEN("#journalKeyPick"), cols: [].map.call(document.querySelectorAll("#journalKeyColumnsBox input"), function (i) { return i.value; }), lock: SEEN("#journalRowCfgLock") ? TXT("#journalRowCfgLock") : "", add: Q("#journalAddColBtn").disabled})'))
+    st = lambda: json.loads(p.ev('JSON.stringify({now: TXT("#journalKeyNow"), note: TXT("#journalKeyUniqueNote"), chips: SEEN("#journalKeyPick"), cols: [].map.call(document.querySelectorAll("#journalKeyColumnsBox input"), function (i) { return i.value; }), lock: SEEN("#journalRowCfgLock") ? TXT("#journalRowCfgLock") : "", add: Q("#journalAddToggleBtn").disabled})'))
     def run(rows):
         n = p.ev('window.__queryDone'); p.ev('window.__queryResponse = { data: %s }; Q("#executeQuery").click(); 1' % rows); p.until('window.__queryDone > %d' % n, 12)
     seen = lambda w: p.until('TXT("#journalKeyUniqueNote").indexOf(%s) >= 0' % json.dumps(w), 3)
@@ -397,12 +421,12 @@ def s_run(r):   # the report is run again while the panel is on screen: it speak
     p.click('(LINE("Done").querySelector(".jrc-in"))', 3); p.type('Chec'); run('[]'); time.sleep(0.9); a = st(); b = json.loads(p.ev('JSON.stringify([AT().value, document.activeElement.disabled])')); p.type('ked'); p.key('Enter'); time.sleep(0.2); n = p.ev('NAMES()[0]'); p.ev('document.activeElement.blur(); 1'); ok = seen('No rows'); c = st()
     r.rec('RN-typing', '36 rows' in a['note'] and not a['add'] and b == ['Chec', False] and n == 'Checked' and ok and c['add'], [a['note'], b, n, c['note'], c['add']])
     # the focus on a line's button: it is still there after the run, and the panel follows once the focus moves on
-    run('window.__rowsFixture'); seen('all 36 rows'); p.until('!Q("#journalAddColBtn").disabled', 2); more = '(LINE("Status").querySelector(".journal-field-def-more"))'; p.ev(more + '.focus(); 1'); run('[]'); time.sleep(0.9)
-    a = st(); b = p.ev('document.activeElement === ' + more); p.key('Tab'); p.key('Tab'); p.ev('Q("#journalNotesModeShared").focus(); 1'); ok = seen('No rows'); r.rec('RN-focus', '36 rows' in a['note'] and b and ok and st()['add'], [a['note'], b, st()['note']])
+    run('window.__rowsFixture'); seen('all 36 rows'); p.until('!Q("#journalAddToggleBtn").disabled', 2); more = '(LINE("Status").querySelector(".journal-field-def-more"))'; p.ev(more + '.focus(); 1'); run('[]'); time.sleep(0.9)
+    a = st(); b = p.ev('document.activeElement === ' + more); p.key('Tab'); p.key('Tab'); p.ev('Q("#journalAddColBtn").focus(); 1'); ok = seen('No rows'); r.rec('RN-focus', '36 rows' in a['note'] and b and ok and st()['add'], [a['note'], b, st()['note']])
 
     # a real server takes its time. A run that comes back empty, or fails, finds the table emptied when it began: nothing on it changes then
     def fresh():   # all 36 rows, and the panel at rest: what it still had to do for them is no part of what follows
-        p.ev('window.__queryWait = 0; window.__queryFail = false; 1'); run('window.__rowsFixture'); time.sleep(0.8); seen('all 36 rows'); p.until('!Q("#journalAddColBtn").disabled', 2)
+        p.ev('window.__queryWait = 0; window.__queryFail = false; 1'); run('window.__rowsFixture'); time.sleep(0.8); seen('all 36 rows'); p.until('!Q("#journalAddToggleBtn").disabled', 2)
     fresh(); p.ev('window.__queryWait = 1600; 1'); run('[]'); ok = seen('No rows'); a = st(); r.rec('RN-slow', ok and a['add'] and a['lock'].startswith('These columns wait for a run with rows'), a)
     fresh(); p.ev('window.__queryWait = 1600; window.__queryFail = true; 1'); run('[]'); ok = seen('Run the report to check'); a = st(); r.rec('RN-failed', ok and a['add'] and a['lock'].startswith('Run the report first'), a)
     # the marks' answer draws the key's note by itself: the rest of the panel follows the run all the same
@@ -412,36 +436,36 @@ MENU = 'JSON.stringify([].map.call(document.querySelectorAll(".pnb-hm-item"), fu
 def s_menu(r):
     p = r.open()
     p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); a = json.loads(p.ev(MENU))
-    r.rec('MN-kinds', [x[0] for x in a] == ['Togglea checkbox', 'Pick listone of your options', 'Dateone day', 'Textone line of text', 'Lookupfound as you type'] and not any(x[1] for x in a) and not p.ev('SEEN("#journalAddBtns")'), a)
+    r.rec('MN-kinds', [x[0] for x in a] == ['Togglea checkbox', 'Pick listone of your options', 'Dateone day', 'Textone line of text', 'Lookupfound as you type', 'Notesa discussion or a shared note'] and not any(x[1] for x in a) and not p.ev('SEEN("#journalAddBtns")'), a)
     p.key('Escape'); gone = p.until('!Q(".pnb-hm-item")', 1.5); p.ev('document.getElementById("journalAddColBtn").focus(); 1')
     p.key('Enter'); p.until('Q(".pnb-hm-item")'); time.sleep(0.1); one = p.ev('AT().text'); p.key('ArrowDown'); two = p.ev('AT().text'); p.key('Escape'); time.sleep(0.12)
     r.rec('MN-keys', gone and (one or '').startswith('Toggle') and (two or '').startswith('Pick list') and not p.ev('!!Q(".pnb-hm-item")') and p.ev('AT().id') == 'journalAddColBtn', [gone, one, two, p.ev('AT()')])
     full = dict(ALL, journalToggles=[{'key': 't%d' % i, 'label': 'T%d' % i} for i in range(6)], journalFields=[dict(DUE, key='d%d' % i, label='Day %d' % i) for i in range(4)])
     p = r.open(full); p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); a = json.loads(p.ev(MENU))
-    r.rec('MN-limits', len(a) == 5 and [x[1] for x in a] == [True, False, True, False, False] and 'up to 6 toggle columns' in a[0][0] + a[0][2] and 'up to 4 date columns' in a[2][0] + a[2][2], a)
+    r.rec('MN-limits', len(a) == 6 and [x[1] for x in a] == [True, False, True, False, False, False] and 'up to 6 toggle columns' in a[0][0] + a[0][2] and 'up to 4 date columns' in a[2][0] + a[2][2], a)
     # an encrypted report takes no lookup; saved without its password since, it does: the menu asks as it opens
     p = r.open(); look = lambda: (p.click('#journalAddColBtn'), p.until('Q(".pnb-hm-item")'), [x for x in json.loads(p.ev(MENU)) if x[0].startswith('Lookup')][0], p.key('Escape'), p.until('!Q(".pnb-hm-item")'))[2]
     p.ev('window.Penumbra.journalHost.encrypted = function () { return true; }; 1'); a = look(); p.ev('window.Penumbra.journalHost.encrypted = function () { return false; }; 1'); b = look()
     r.rec('MN-asks', a[1] and len(a[0] + a[2]) > 40 and not b[1], [a, b])
-    # without the menu engine the five buttons show themselves, and work
+    # without the menu engine the buttons show themselves, and work
     p = r.open(); p.ev('window.Penumbra.colMenu = undefined; 1'); p.click('#journalAddColBtn'); s = p.ev('SEEN("#journalAddDateBtn") && SEEN("#journalAddToggleBtn")')
     if s: p.click('#journalAddDateBtn'); p.until('NAMES().indexOf("Due 2") >= 0')
     r.rec('MN-off', s and 'Due 2' in p.ev('NAMES()'), [s, p.ev('NAMES()')])
-    # without the fields module only a toggle is offered
+    # without the fields module only a toggle and notes are offered
     p = r.open(); p.ev('window.__F = window.Penumbra.fields; window.Penumbra.fields = undefined; 1'); p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); a = json.loads(p.ev(MENU)); p.key('Escape'); p.ev('window.Penumbra.fields = window.__F; 1')
-    r.rec('MN-nofields', [x[0] for x in a] == ['Togglea checkbox'], a)
+    r.rec('MN-nofields', [x[0] for x in a] == ['Togglea checkbox', 'Notesa discussion or a shared note'], a)
 
 def s_add(r):
     p = r.open(); opened, each, foot = [], [], []
     for i, (word, name, says) in enumerate([('Toggle', 'Toggle 2', 'Added a toggle column called Toggle 2.'), ('Pick list', 'Status 2', 'Added a pick list called Status 2 with three options.'), ('Date', 'Due 2', 'Added a date column called Due 2.'),
-                                            ('Text', 'Next step 2', 'Added a text column called Next step 2.'), ('Lookup', 'Reviewer 2', 'Added a lookup column called Reviewer 2')]):
+                                            ('Text', 'Next step 2', 'Added a text column called Next step 2.'), ('Lookup', 'Reviewer 2', 'Added a lookup column called Reviewer 2'), ('Notes', 'Notes 2', 'Added a Notes column called Notes 2.')]):
         p.click('#journalAddColBtn'); p.until('Q(".pnb-hm-item")'); p.click('(document.querySelectorAll(".pnb-hm-item")[%d])' % i); p.until('AT().value === %s' % json.dumps(name)); time.sleep(0.1)
         a = json.loads(p.ev('JSON.stringify(AT())')); each.append([word, a['value'], a['sel'] == '0-%d' % len(name)]); foot.append(p.ev('FOOT()')); opened.append(p.ev('(function () { var d = LINE(%s).parentNode; return d.classList.contains("is-open"); })()' % json.dumps(name)))
         if a['value'] != name or a['sel'] != '0-%d' % len(name) or len(foot[-1]) != 1 or not foot[-1][0].startswith(says): each[-1].append('BAD')
     r.rec('AD-each', all(len(x) == 3 and x[2] for x in each) or (all(x[1] and x[2] for x in each) and all(any(t.startswith('Added') for t in z) for z in foot)), [each, foot])
-    r.rec('AD-open', opened == [False, True, False, False, True], opened)
+    r.rec('AD-open', opened == [False, True, False, False, True, True], opened)
     r.rec('AD-foot', all(len(x) == 1 for x in foot), foot)
-    r.rec('AD-one', p.ev('document.querySelectorAll("#journalRowConfig .jrc-in").length') == 10, p.ev('NAMES()'))
+    r.rec('AD-one', p.ev('document.querySelectorAll("#journalRowConfig .jrc-in").length') == 12, p.ev('NAMES()'))
     p.shot('added')
 
 SQLP = "SELECT * FROM JR_FIXTURE WHERE PI = '[PROMPT;name=pi;label=PI Name;autofill=" + REV['source'] + "]'"
@@ -480,9 +504,13 @@ def s_lines(r):
         Q('#journalRowConfig').after(d); var c = function (e) { var s = getComputedStyle(e); return [s.fontSize, s.color]; }, o = [c(Q('#journalColsSome')), c(d.querySelector('.journal-rowcfg-desc')), c(d.querySelector('.journal-rowcfg-foot')), getComputedStyle(d.querySelector('.journal-rowcfg-status')).display, getComputedStyle(d.querySelector('.journal-rowcfg-desc')).marginTop]; d.remove(); return o; })()""")
     r.rec('LK-save', s[0] == s[1] == s[2] and s[3:] == ['none', '0px'], s)
     # no key that works: nothing can be changed, but what a list holds can still be looked at
-    p = r.open(dict(ALL, journalKeyColumns=['PROTOCOL NO.'])); d = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig .jrc-in, #journalRowConfig .jrc-x"), function (e) { return e.disabled; }))'))
+    p = r.open(dict(ALL, journalKeyColumns=['PROTOCOL NO.'])); d = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig :is(#journalToggleList, #journalFieldList) :is(.jrc-in, .jrc-x)"), function (e) { return e.disabled; }))'))
     if not p.ev(more('Status') + '.disabled'): p.click(more('Status'))
     r.rec('LN-locked', len(d) > 5 and all(d) and p.ev('SEEN(".journal-field-opt-label") && Q(".journal-field-opt-label").disabled'), [d, p.ev(more('Status') + '.disabled')])
+    # ...but the Notes line works (pivot rows need no key), and does not look as if it waited
+    p.ev(NB); a = json.loads(p.ev('JSON.stringify([[].filter.call(document.querySelectorAll("#journalNotesDefs input, #journalNotesDefs button"), function (e) { return e.disabled; }).length, ["Status", "Notes"].map(function (n) { return +getComputedStyle(LINE(n).querySelector(".jrc-in")).opacity; }), FACTS("Notes")])'))
+    p.click('(LINE("Notes").querySelector(".jrc-x"))'); time.sleep(0.3); b = json.loads(p.ev('JSON.stringify([NLINES(), FOOT().slice(-1)[0]])'))
+    r.rec('LN-notes', a[0] == 0 and a[1][0] < 0.7 and a[1][1] == 1 and a[2] == 'Discussionon pivot rows only: in the table it needs the row key' and b[0] == [] and b[1].startswith('Removed Notes'), [a, b])
 
 def s_move(r):   # a retired option's rows go to another one: the answer comes a little later, and the list is drawn again then
     p = r.open(); more, mv, held = '(LINE("Status").querySelector(".journal-field-def-more"))', '.journal-field-opt[data-id="o4"] .journal-field-opt-move', '(function () { var s = window._penumbraFieldState.status; return Object.keys(s).filter(function (k) { return s[k] && s[k].v === "o4"; }).length; })()'
@@ -506,17 +534,136 @@ def s_undo(r):
     r.rec('UN-toggle', a[0] == ['Removed Done (its 2 marks stay saved). Undo'] and a[1] == 'journal-toggle-undo' and 'Done' not in a[2] and b[1] == 'Done' and b[2][0] == 'Done' and b[0][0].startswith('Restored Done with its 2 marks.'), [a, b])
     p.click('(LINE("Status").querySelector(".jrc-x"))'); p.until('Q(".journal-field-undo")'); time.sleep(0.1); a = [p.ev('FOOT()'), p.ev('AT().cls'), p.ev('NAMES()')]
     p.key('Enter'); p.until('NAMES().indexOf("Status") >= 0'); time.sleep(0.15); b = [p.ev('FOOT()'), p.ev('AT().value'), p.ev('NAMES()')]
-    r.rec('UN-field', len(a[0]) == 1 and a[0][0].startswith('Removed Status') and a[1] == 'journal-field-undo' and 'Status' not in a[2] and b[1] == 'Status' and b[2] == ['Done', 'Status', 'Due', 'Next step', 'Reviewer'] and len(b[0]) == 1, [a, b])
+    r.rec('UN-field', len(a[0]) == 1 and a[0][0].startswith('Removed Status') and a[1] == 'journal-field-undo' and 'Status' not in a[2] and b[1] == 'Status' and b[2] == ['Done', 'Status', 'Due', 'Next step', 'Reviewer', 'Notes'] and len(b[0]) == 1, [a, b])
     # an Undo on offer is not taken away by the other side's words: both show until its own side says something else
     p.click('(LINE("Due").querySelector(".jrc-x"))'); p.until('Q(".journal-field-undo")'); p.click('(LINE("Done").querySelector(".jrc-in"))', 3); p.type('Checked'); p.key('Enter'); time.sleep(0.2)
     r.rec('UN-stays', p.ev('SEEN(".journal-field-undo")') and any('Checked' in x for x in p.ev('FOOT()')), p.ev('FOOT()'))
 
+# ---- (2026-12-28, ncols) the Notes lines: one kind under "+ Add column", up to four of them
+NB = r"""(function () {
+  window.MORE = function (name) { return LINE(name).querySelector('.journal-notes-def-more, .journal-field-def-more'); };
+  window.IN = function (name, sel) { return LINE(name).closest('.journal-notes-def').querySelector(sel); };
+  window.NLINES = function () { return [].map.call(document.querySelectorAll('#journalNotesDefs .journal-notes-def'), function (d) { return d.querySelector('.jrc-in').value; }); };
+  window.NHEADS = function () { return [].filter.call(document.querySelectorAll('#tableHeader th'), function (h) { return /^__JOURNAL_NOTES|____notes/.test(h.getAttribute('data-column') || ''); }).map(function (h) { var c = h.cloneNode(true); [].forEach.call(c.querySelectorAll('button, svg, .ui-resizable-handle, [aria-hidden="true"]'), function (x) { x.remove(); }); return c.textContent.replace(/\s+/g, ' ').trim(); }); };
+  window.NVO = function () { var v = (window.__JR.buildStateObject() || {}).viewOptions || {}, o = {}; Object.keys(v).forEach(function (k) { if (/^journal(?:RowNotes|Notes)/.test(k)) o[k] = v[k]; }); return o; };
+  window.ICONS = function () { return document.querySelectorAll('#resultsTable .journal-notes-btn').length; };
+  window.K0 = window.__MARKED[0];
+  return 1; })()"""
+class Box:
+    """a page with the Notes helpers, and what the notes scenarios ask of it"""
+    def __init__(self, r, vo=None, **k): self.p = r.open(vo, **k); self.p.ev(NB)
+    def g(self, js): return json.loads(self.p.ev('JSON.stringify(%s)' % js) or 'null')
+    def wait(self, s=0.35): time.sleep(s)
+    def menu(self): self.p.click('#journalAddColBtn'); self.p.until('Q(".pnb-hm-item")'); return json.loads(self.p.ev(MENU))
+    def pick(self, word):
+        a = self.menu(); i = next((i for i, x in enumerate(a) if x[0].startswith(word)), -1)
+        if i < 0: raise RuntimeError('not in the menu: ' + word + ' ' + str(a))
+        self.p.click('(document.querySelectorAll(".pnb-hm-item")[%d])' % i); self.wait(); return a
+    def esc(self): self.p.key('Escape'); self.p.until('!Q(".pnb-hm-item")', 1.5)
+    def name(self, was, now): self.p.click('(LINE(%s).querySelector(".jrc-in"))' % json.dumps(was), 3); self.p.type(now); self.p.key('Enter'); self.wait()
+    def x(self, name): self.p.click('(LINE(%s).querySelector(".jrc-x"))' % json.dumps(name)); self.wait()
+    def more(self, name):
+        if self.p.ev('MORE(%s).getAttribute("aria-expanded")' % json.dumps(name)) != 'true': self.p.click('(MORE(%s))' % json.dumps(name))
+    def tick(self, name, sel): self.p.click('(IN(%s, %s))' % (json.dumps(name), json.dumps(sel))); self.wait()
+    def foot(self): return self.p.ev('FOOT()')
+
 def s_notes(r):
-    p = r.open(dict(ALL, journalRowNotes=False)); st = lambda: [p.ev('SEEN("#journalNotesModeDiscussion")'), p.ev('SEEN("#journalNotesExportEnable")'), p.ev('TXT("#journalNotesSay")')]
-    a = st(); r.rec('NT-off', a == [False, False, 'Puts a note icon on every row, for comments, @mentions and files.'], a)
-    p.click('#journalRowNotesEnable'); time.sleep(0.2); b = st(); r.rec('NT-on', b == [True, True, 'A thread of notes on each row, each with its author and date.'], b)
-    p.click('#journalNotesModeShared'); time.sleep(0.2); c = st(); p.click('#journalNotesExportEnable'); time.sleep(0.2); d = st()
-    r.rec('NT-says', c[2] != b[2] and 'one' in c[2].lower() and d[2].startswith(c[2]) and "Anyone who gets the report's emails reads" in d[2].replace('\u2019', "'"), [c[2], d[2]])
+    b = Box(r); p = b.p; st = lambda: [p.ev('SEEN("#journalNotesModeDiscussion")'), p.ev('SEEN("#journalNotesExportEnable")'), p.ev('SEEN("#journalNotesSay") ? TXT("#journalNotesSay") : ""'), p.ev('FACTS("Notes")')]
+    a = st(); r.rec('NT-line', a == [False, False, '', 'Discussion'] and p.ev('NAMES().slice(-1)[0]') == 'Notes' and p.ev('SEEN("#journalNotesWhoEnable") && !Q("#journalNotesWhoEnable").checked') and not p.ev('!!Q("#journalRowCfgNotes, #journalRowNotesEnable")'), a)
+    b.more('Notes'); c = st(); r.rec('NT-open', c == [True, True, 'A thread of notes on each row, each with its author and date.', 'Discussion'] and p.ev('MORE("Notes").getAttribute("aria-controls")') == 'journalNotesOpts', c)
+    p.click('#journalNotesModeShared'); b.wait(0.2); d = st(); f1 = b.foot(); p.click('#journalNotesExportEnable'); b.wait(0.2); e = st(); f2 = b.foot()
+    r.rec('NT-says', d[2:] == ['One note on each row that everyone can edit.', 'Shared note'] and e[2] == d[2] + " Anyone who gets the report's emails reads the notes." and e[3] == 'Shared notein downloads and emails', [d, e])
+    r.rec('NT-told', f1[-1:] == ['Notes is a Shared note: one note on each row that everyone can edit. Save the report so others can edit notes they did not write.'] and f2[-1:] == ['Notes goes out with the report: copies, downloads, scheduled emails and the API carry it with every note on the row, one per line. Save the report to keep it.'], [f1, f2])
+    a = b.g('NVO()'); r.rec('NT-kept', a.get('journalRowNotes') is True and a.get('journalNotesMode') == 'shared' and a.get('journalNotesExport') is True and not any(k in a for k in ('journalNotesLabel', 'journalNotesOld', 'journalNotesFirstOff', 'journalNotesMore')), a)
+    p.shot('notes_open')
+    # x takes it off and keeps its notes; Undo brings it back as it was
+    a = b.g('[ICONS(), NHEADS()]'); b.x('Notes'); c = [b.foot(), p.ev('AT().cls'), b.g('[ICONS(), NHEADS(), NLINES(), NVO()]')]
+    r.rec('NT-off', a[0] == 36 and a[1] == ['Notes'] and c[0] == ['Removed Notes (its 2 notes stay saved). Undo'] and c[1] == 'journal-notes-undo' and c[2][:3] == [0, [], []] and not c[2][3].get('journalRowNotes'), [a, c])
+    p.key('Enter'); b.wait(0.6); c = [b.foot(), p.ev('AT().value'), b.g('[ICONS(), NHEADS(), NLINES(), NVO()]'), p.ev('FACTS("Notes")')]
+    r.rec('NT-undo', c[0] == ['Restored Notes with its 2 notes.'] and c[1] == 'Notes' and c[2][:3] == [36, ['Notes'], ['Notes']] and c[2][3].get('journalNotesMode') == 'shared' and c[3] == 'Shared notein downloads and emails', c)
+    # ...and so does "+ Add column", later on
+    b.x('Notes'); a = b.pick('Notes'); b.wait(0.4); c = [b.foot(), p.ev('AT().value'), b.g('[ICONS(), NHEADS(), NLINES()]')]
+    r.rec('NT-back', a[-1] == ['Notescomes back with its notes', False, ''] and c[0] == ['Notes is back, with any notes written in it. There is a note icon on every row, in the table and in grouped rows, and at the start of each row in a pivot. Save the report to keep it.'] and c[1] == 'Notes' and c[2] == [36, ['Notes'], ['Notes']], [a[-1], c])
+    # a report that never had any
+    b = Box(r, dict(ALL, journalRowNotes=False)); p = b.p; a0 = b.g('[ICONS(), NLINES()]'); a = b.pick('Notes'); b.wait(0.4); c = [b.foot(), b.g('AT()'), b.g('[ICONS(), NHEADS(), NVO()]'), p.ev('MORE("Notes").getAttribute("aria-expanded")')]
+    r.rec('NT-new', a0 == [0, []] and a[-1][0] == 'Notesa discussion or a shared note' and c[0] == ['Added a Notes column called Notes. There is a note icon on every row, in the table and in grouped rows, and at the start of each row in a pivot. Rename it if you like, then save the report to keep it.'] and c[1]['value'] == 'Notes' and c[1]['sel'] == '0-5' and c[2] == [36, ['Notes'], {'journalRowNotes': True}] and c[3] == 'true', [a0, a[-1], c])
+    b.x('Notes'); c = [b.foot(), b.g('NVO()')]; r.rec('NT-off2', c[0] == ['Removed Notes (its 2 notes stay saved). Undo'] and not any(c[1].values()), c)
+    # no row key: Notes can be had all the same (pivot rows), the others say what they wait for
+    b = Box(r, NEW); p = b.p; lock = p.ev('TXT("#journalRowCfgLock")'); a = b.menu(); b.esc(); b.pick('Notes'); c = [b.foot(), p.ev('FACTS("Notes")'), b.g('[ICONS(), NVO()]')]; d = b.menu()
+    r.rec('NT-nokey', lock == 'Choose the row key first. Then you can give every row a checkbox, a pick list, a date, a text, a lookup or notes. (Notes on pivot rows need no key.)' and [x[1] for x in a] == [True] * 5 + [False] and all(x[2] == lock or lock in x[0] for x in a[:5])
+          and c[0] == ['Added a Notes column called Notes. There is a note icon at the start of each row in a pivot. The table and grouped rows show it once there is a row key. Rename it if you like, then save the report to keep it.'] and c[1] == 'Discussionon pivot rows only: in the table it needs the row key' and c[2] == [0, {'journalRowNotes': True}], [lock, a, c])
+    r.rec('NT-nokey2', d[-1][0].startswith('Notes') and d[-1][1] and 'A second Notes column needs the row key first.' in d[-1][0] + d[-1][2], d[-1]); b.esc()
+    # the key is ticked: the line says so no more, and Options and the name stay as they are
+    p.ev('LINE("Notes").querySelector(".jrc-in").focus(); 1')
+    for v in KEY: p.click('(document.querySelector("#journalKeyColumnsBox input[value=\\"%s\\"]"))' % v)
+    b.wait(0.6); c = [p.ev('FACTS("Notes")'), b.g('[ICONS(), NHEADS()]'), p.ev('SEEN("#journalNotesModeDiscussion")')]; r.rec('NT-keyed', c == ['Discussion', [36, ['Notes']], True], c)
+
+def s_notes2(r):
+    b = Box(r); p = b.p
+    a = b.pick('Notes'); c = [b.foot(), b.g('AT()'), b.g('[NLINES(), NHEADS(), NVO()]'), p.ev('MORE("Notes 2").getAttribute("aria-expanded")')]; m = (c[2][2].get('journalNotesMore') or [{}])[0]
+    r.rec('NC-add', c[0] == ['Added a Notes column called Notes 2. There is a note icon on every row, in the table and in grouped rows. Rename it if you like, then save the report to keep it.'] and c[1]['value'] == 'Notes 2' and c[1]['sel'] == '0-7'
+          and c[2][:2] == [['Notes', 'Notes 2'], ['Notes', 'Notes 2']] and m == {'key': m.get('key'), 'label': 'Notes 2'} and re.fullmatch('n[a-z0-9]{6,12}', m['key'] or '') and c[3] == 'true', c)
+    # its name: one only typed never becomes an old name; the heading, its Who and When and the control names follow
+    b.name('Notes 2', 'PI notes'); a = [b.foot(), b.g('[NLINES(), NHEADS(), NVO().journalNotesMore]'), p.ev('IN("PI notes", ".journal-notes-def-remove").getAttribute("aria-label")'), p.ev('IN("PI notes", ".journal-notes-who-cb").getAttribute("aria-label")')]
+    r.rec('NC-name', a[0] == ['Named it PI notes. Save the report to keep it.'] and a[1] == [['Notes', 'PI notes'], ['Notes', 'PI notes'], [dict(m, label='PI notes')]] and a[2:] == ['Remove the Notes column PI notes', 'Who: a column PI notes last by'], a)
+    # each has settings of its own
+    b.tick('PI notes', '.journal-notes-type[value="shared"]'); b.tick('PI notes', '.journal-notes-export-cb'); b.tick('PI notes', '.journal-notes-who-cb[data-kind="on"]'); f = b.foot(); a = b.g('[NVO(), NHEADS(), [FACTS("Notes"), FACTS("PI notes")]]')
+    r.rec('NC-own', a[0] == {'journalRowNotes': True, 'journalNotesMore': [{'key': m['key'], 'label': 'PI notes', 'mode': 'shared', 'export': True, 'when': True}]} and a[1] == ['Notes', 'PI notes', 'PI notes last on'] and a[2] == ['Discussion', 'Shared notein downloads and emails'] and f == ['The table now has a column PI notes last on: the day of the newest note on each row. Private notes are left out.'], [a, f])
+    p.shot('notes_two')
+    # saved, then renamed: the old name is kept, once, and not the one it goes back to
+    p.ev('window.Penumbra.journalMarkLoadedNotes(__JR.buildStateObject().viewOptions); 1'); b.name('PI notes', 'Dean notes'); f = b.foot(); a = [b.g('NVO().journalNotesMore[0].oldLabels')]; b.name('Dean notes', 'Chair notes'); a.append(b.g('NVO().journalNotesMore[0].oldLabels')); b.name('Chair notes', 'PI notes'); a.append(b.g('NVO().journalNotesMore[0].oldLabels || null'))
+    b.name('Notes', 'Staff notes'); a.append(b.g('[NVO().journalNotesLabel, NVO().journalNotesOld, NHEADS()]'))
+    r.rec('NC-old', f == ['Named it Dean notes. Filters, snippets and scheduled tasks that say PI notes keep working. Save the report to keep it.'] and a == [['PI notes'], ['PI notes'], None, ['Staff notes', ['Notes'], ['Staff notes', 'PI notes', 'PI notes last on']]], [f, a])
+    # names it cannot have: the name before it stays, and the line says why
+    bad = []
+    for n in ('Staff notes', 'Status', 'TITLE', 'Notes', 'Staff notes last by', 'a, b', 'x|y', ''):
+        b.name('PI notes', n) if n else (p.click('(LINE("PI notes").querySelector(".jrc-in"))', 3), p.ev('document.activeElement.value = ""; 1'), p.key('Enter'), b.wait())
+        t = b.foot(); bad.append([n, b.g('NLINES()'), bool(t and t[-1].endswith('It is still PI notes.'))])
+    r.rec('NC-taken', all(x[1] == ['Staff notes', 'PI notes'] and x[2] for x in bad), bad)
+    # ...nor can another kind have a Notes column's
+    b.name('Due', 'PI notes last on'); a = [b.g('NAMES()'), b.foot()]; b.name('Due', 'staff NOTES'); a.append(b.g('NAMES()')); r.rec('NC-theirs', 'Due' in a[0] and 'Due' in a[2] and 'PI notes last on' not in a[0], a)
+
+    # saved so in earlier days (or put in by hand): a toggle and a Notes column of one name, a Notes column called what a data column is
+    b = Box(r, dict(ALL, journalToggles=[{'key': 'toggle1', 'label': 'internal'}], journalNotesMore=[{'key': 'n1a', 'label': 'Internal'}, {'key': 'n2b', 'label': 'Title'}])); t = b.p.ev('TXT("#journalToggleWarn")')
+    r.rec('NC-warned', '\u201CInternal\u201D is also the name of a Notes column - rename this toggle.' in t and 'A data column is already named \u201CTitle\u201D - rename this Notes column.' in t, t)
+
+def s_notes3(r):   # taken off, brought back, up to four
+    b = Box(r); p = b.p; b.pick('Notes'); k = b.g('NVO().journalNotesMore[0].key')
+    # never saved, nothing in it: gone for good but for Undo
+    b.x('Notes 2'); a = [b.foot(), b.g('[NLINES(), NHEADS(), NVO()]'), b.menu()]; b.esc(); r.rec('ND-dropped', a[0] == ['Removed Notes 2. Undo'] and a[1] == [['Notes'], ['Notes'], {'journalRowNotes': True}] and len(a[2]) == 6, a)
+    p.click('.journal-notes-undo'); b.wait(); a = [b.foot(), b.g('[NLINES(), NHEADS(), NVO().journalNotesMore]'), p.ev('AT().value')]; r.rec('ND-undo', a == [['Restored Notes 2.'], [['Notes', 'Notes 2'], ['Notes', 'Notes 2'], [{'key': k, 'label': 'Notes 2'}]], 'Notes 2'], a)
+    # saved, with notes in it: kept, and offered by name
+    p.ev('(function () { var J = window.__J, K = K0 + "\\u2405%s"; J.notes[K] = [{ ID: 921, REPORT_ID: 7, SCOPE: "row", ROW_KEY: K0, NOTE_COL: "%s", NOTE_TEXT: "for the PI", CREATED_BY: "kim", CREATED_AT: "2026-10-03 08:00:00", PARENT_ID: null }]; J.counts[K] = 1; window.Penumbra.journalMarkLoadedNotes(__JR.buildStateObject().viewOptions); window.Penumbra.loadJournalRowNotes(); return 1; })()' % (k, k)); b.wait()
+    n = lambda: b.g('[[].map.call(document.querySelectorAll("#resultsTable .journal-notes-btn.has-notes"), function (e) { return e.closest("td").getAttribute("data-column").replace("__JOURNAL_NOTES", "") + ":" + (/^\\d+/.exec(e.textContent.trim()) || [""])[0]; }), NHEADS()]'); a = [n()]
+    b.x('Notes 2'); a += [b.foot(), b.g('NVO().journalNotesMore'), n()]; c = b.menu(); b.esc()
+    r.rec('ND-kept', a[0] == [[':2', '__%s:1' % k], ['Notes', 'Notes 2']] and a[1] == ['Removed Notes 2 (its 1 note stays saved). Undo'] and a[2] == [{'key': k, 'label': 'Notes 2', 'off': True}] and a[3] == [[':2'], ['Notes']] and c[-1] == ['Notes: Notes 2removed, comes back with its note', False, ''], [a, c[-2:]])
+    b.pick('Notes: Notes 2'); b.wait(0.5); a = [b.foot(), b.g('NVO().journalNotesMore'), n()]; r.rec('ND-back', a[0][0].startswith('Notes 2 is back, with any notes written in it. There is a note icon on every row') and a[1] == [{'key': k, 'label': 'Notes 2'}] and a[2] == [[':2', '__%s:1' % k], ['Notes', 'Notes 2']], a)
+    # the first one off while another stays, and back in its place
+    b.name('Notes', 'Staff'); b.x('Staff'); a = [b.foot(), b.g('[NLINES(), NHEADS(), NVO()]')]; c = b.menu(); b.esc(); b.pick('Notes: Staff'); b.wait(0.5); d = b.g('[NLINES(), NHEADS(), NVO().journalNotesFirstOff || null]')
+    r.rec('ND-first', a[0] == ['Removed Staff (its 2 notes stay saved). Undo'] and a[1][:2] == [['Notes 2'], ['Notes 2']] and a[1][2].get('journalNotesFirstOff') is True and a[1][2].get('journalRowNotes') is True and [x[0] for x in c[-2:]] == ['Notesa discussion or a shared note', 'Notes: Staffremoved, comes back with its 2 notes'] and d == [['Staff', 'Notes 2'], ['Staff', 'Notes 2'], None], [a, c[-2:], d])
+    # its name went to another column meanwhile: another one for it, the old one kept
+    b.x('Notes 2'); p.ev('$(LINE("Due").querySelector(".jrc-in")).val("Notes 2").trigger("change"); 1'); b.wait(); a = [b.g('NAMES()'), b.foot()]; b.name('Status', 'Dean'); b.pick('Notes: Notes 2'); a.append(b.g('NLINES()'))
+    r.rec('ND-renamed', a[0].count('Notes 2') == 1 and a[2] == ['Staff', 'Notes 3'], a)
+    # four at the most
+    b.pick('Notes'); b.pick('Notes'); a = [b.g('NLINES()'), b.g('NHEADS()')]; c = b.menu()[-1]; b.esc(); r.rec('ND-four', a[0] == a[1] and len(a[0]) == 4 and len(set(a[0])) == 4 and c[1] and 'A report can have up to 4 Notes columns.' in c[0] + c[2], [a, c])
+    p.shot('notes_four')
+    # all off, one after the other: row notes are off, and each of them is still on offer
+    for x in list(a[0]): b.x(x)
+    a = [b.g('[NLINES(), NHEADS(), ICONS(), NVO()]'), [x[0] for x in b.menu()[5:]]]; b.esc()
+    r.rec('ND-none', a[0][:3] == [[], [], 0] and not a[0][3].get('journalRowNotes') and not a[0][3].get('journalNotesFirstOff') and a[1][0].startswith('Notesa discussion') and [x[:12] for x in a[1][1:]] == ['Notes: Staff', 'Notes: Notes'], a)
+    b.pick('Notes: Notes 3'); b.wait(0.5); a = b.g('[NLINES(), NHEADS(), NVO()]'); r.rec('ND-one', a[:2] == [['Notes 3'], ['Notes 3']] and a[2].get('journalNotesFirstOff') is True and a[2].get('journalRowNotes') is True, a)
+
+DDLN = 'ALTER TABLE NC_REPORTING.PENUMBRA_JOURNAL ADD (NOTE_COL VARCHAR2(40 CHAR));'
+def s_noteready(r):   # the journal table has not the new column yet
+    b = Box(r, set={'__COLSREADY': False}); p = b.p; p.ev('window.__CLIP = []; navigator.clipboard.writeText = function (t) { __CLIP.push(t); return Promise.resolve(); }; 1')
+    b.pick('Notes'); b.wait(); a = [b.foot(), b.g('NLINES()'), p.ev('TXT("#journalToggleStatus code")')]; p.ev('Q("#journalToggleStatus .journal-field-copyddl") && 1') and p.click('#journalToggleStatus .journal-field-copyddl'); b.wait(0.15); a += [b.g('__CLIP'), p.ev('TXT("#journalToggleStatus .journal-field-copyddl")')]
+    r.rec('NR-ddl', len(a[0]) == 1 and a[0][0].startswith('A second Notes column needs an update to the journal tables first') and a[1] == ['Notes'] and a[2] == DDLN and a[3] == [DDLN] and a[4] == 'Copied', a)
+    p.ev('window.__MAYINSTALL = false; 1'); b.pick('Notes'); b.wait(); a = b.foot(); r.rec('NR-ask', len(a) == 1 and a[0].endswith('Ask an administrator.') and 'ALTER' not in a[0], a)
+    p.ev('window.__COLSREADY = "gone"; 1'); b.pick('Notes'); b.wait(); a = b.foot(); r.rec('NR-unsure', a == ['The Notes column was not added: the journal tables could not be checked just now. Try again in a moment.'] and b.g('NLINES()') == ['Notes'], a)
+    # it is there since: the next try goes through
+    p.ev('window.__COLSREADY = undefined; 1'); b.pick('Notes'); b.wait(0.5); a = b.g('[NLINES(), NHEADS()]'); r.rec('NR-since', a == [['Notes', 'Notes 2']] * 2, a)
+    # the first one needs none of it
+    b = Box(r, dict(ALL, journalRowNotes=False), set={'__COLSREADY': False}); b.pick('Notes'); b.wait(0.4); a = b.g('[NLINES(), ICONS()]'); r.rec('NR-first', a == [['Notes'], 36], a)
 
 def s_pop(r):
     p = r.open(); me = 'w%d' % id(p); p.ev('document.getElementById("journalRowConfig").setAttribute("data-me", "%s"); __JR.popOutAdminWindow(); 1' % me); q = None; t0 = time.time()
@@ -528,7 +675,7 @@ def s_pop(r):
             if q: break
     if not q: r.rec('PO-menu', False, 'no window with the panel'); return
     q.t = dict(q.t, main=False); r.pages.insert(0, q); q.size(1100, 900); time.sleep(0.3)
-    q.click('#journalAddColBtn'); m = [q.ev('document.querySelectorAll(".pnb-hm-item").length'), p.ev('document.querySelectorAll(".pnb-hm-item").length')]; r.rec('PO-menu', m == [5, 0], m)
+    q.click('#journalAddColBtn'); m = [q.ev('document.querySelectorAll(".pnb-hm-item").length'), p.ev('document.querySelectorAll(".pnb-hm-item").length')]; r.rec('PO-menu', m == [6, 0], m)
     q.key('ArrowDown'); q.key('Enter'); q.until('document.activeElement.value === "Status 2"'); a = q.ev('[document.activeElement.value, !!document.activeElement.closest(".is-open")]'); r.rec('PO-add', a == ['Status 2', True], a)
     q.click('#journalKeyChangeBtn'); note = lambda: q.ev('document.getElementById("journalKeyUniqueNote").textContent.replace(/\\s+/g, " ").trim()')
     for v in ('TITLE', 'PROTOCOL TYPE'): q.click('(document.querySelector("#journalKeyColumnsBox input[value=\\"%s\\"]"))' % v); time.sleep(0.15)
@@ -548,14 +695,14 @@ def s_pop(r):
     p.ev('window.Penumbra.fields.onLoad({ field_ready: true, fields: { status: { zz: { v: "o4", by: "a", at: "" } } } }, 9999); 1'); time.sleep(0.4); a = q.ev('[document.activeElement.className, document.activeElement.value]'); q.key('Enter'); time.sleep(0.2); b = q.ev(row + '.querySelector(".pnb-pick-pill").textContent'); c = p.ev('Object.keys((window._penumbraFieldState || {}).status || {}).join()')
     r.rec('PO-typing', 'journal-field-opt-label' in a[0] and a[1] == 'Queued' and b == 'Queued' and c == 'zz', [a, b, c])
     q.ev('document.activeElement.blur(); 1'); p.ev('window.__queryWait = 500; window.__queryResponse = { data: [] }; $("#executeQuery").trigger("click"); 1'); q.until('/No rows/.test(document.getElementById("journalKeyUniqueNote").textContent)', 4)
-    time.sleep(0.1); r.rec('PO-run', note().startswith('No rows in this run to check it against.') and q.ev('document.getElementById("journalAddColBtn").disabled'), note())
+    time.sleep(0.1); r.rec('PO-run', note().startswith('No rows in this run to check it against.') and q.ev('document.getElementById("journalAddToggleBtn").disabled'), note())
 
 def s_palette(r):
     p = r.open(); p.ev('(function () { window.toggleConsole = window.toggleConsole || function () {}; var s = document.createElement("script"); s.src = window.__PAL || "penumbra_palette.js"; s.onload = function () { window.__palOn = 1; }; document.head.appendChild(s); })(); 1')
     if not p.until('window.__palOn && window.PenumbraPalette && window.PenumbraPalette.open', 8): r.rec('PA-rows', False, 'no palette: ' + str(p.ev('JSON.stringify([window.__palOn, typeof window.PenumbraPalette, window.__errors])'))[:300]); return
     p.ev('window.penumbra_vars.canEditReport = true; window.PenumbraPalette.open("report journal"); 1'); time.sleep(0.5)
     rows = lambda: json.loads(p.ev('JSON.stringify(window.PenumbraPalette.rows().map(function (x) { return x.text; }))'))
-    a = rows(); want = ['Who: a column Done by', 'Row notes', 'Include notes in downloads and emails', 'Only values from the list: Reviewer']
+    a = rows(); want = ['Who: a column Done by', 'Include notes in downloads and emails: Notes', 'Only values from the list: Reviewer']
     r.rec('PA-rows', all(any('View Options: ' + w in x for x in a) for w in want) and not any('PROTOCOL' in x or 'In a week' in x for x in a), a[:14])
     p.ev('window.PenumbraPalette.close(); window.PenumbraPalette.open("only values"); 1'); time.sleep(0.5); a = rows(); n = next((i for i, x in enumerate(a) if 'Only values from the list: Reviewer' in x), -1)
     closed = not p.ev('SEEN(".journal-lookup-strict-in")')
@@ -565,6 +712,10 @@ def s_palette(r):
     p.ev('(function () { var m = LINE("Reviewer").querySelector(".journal-field-def-more"); if (m.getAttribute("aria-expanded") === "true") m.click(); window.PenumbraPalette.open("only values"); })(); 1'); time.sleep(0.5); a = rows(); n = next((i for i, x in enumerate(a) if 'Only values from the list: Reviewer' in x), -1); p.ev('window.Penumbra.fields.render(); 1')
     if n >= 0: p.ev('window.PenumbraPalette.select(%d); 1' % n); time.sleep(0.1); p.key('Enter'); time.sleep(0.8)
     r.rec('PA-moved', n >= 0 and p.ev('SEEN(".journal-lookup-strict-in") && document.activeElement === Q(".journal-lookup-strict-in")'), [n, p.ev('AT()'), a[:4]])
+    # a Notes column's Include is under its Options: they open, and it is there to be ticked
+    p.ev('window.PenumbraPalette.open("include notes"); 1'); time.sleep(0.5); a = rows(); n = next((i for i, x in enumerate(a) if 'Include notes in downloads and emails: Notes' in x), -1); closed = not p.ev('SEEN("#journalNotesExportEnable")')
+    if n >= 0: p.ev('window.PenumbraPalette.select(%d); 1' % n); time.sleep(0.1); p.key('Enter'); time.sleep(0.8)
+    r.rec('PA-notes', n >= 0 and closed and p.ev('SEEN("#journalNotesExportEnable") && AT().id === "journalNotesExportEnable" && !Q("#journalNotesExportEnable").checked'), [n, closed, p.ev('AT()'), a[:4]])
 
 FIT = r"""(function (w) { document.getElementById("admWrapper").style.width = w + "px"; var o = [], b = document.getElementById("journalRowConfig"), r = b.getBoundingClientRect();
   [].forEach.call(b.querySelectorAll("*"), function (e) { var x = e.getBoundingClientRect(); if (x.width && (x.right > r.right - 1 || x.left < r.left + 1)) o.push("out: " + e.tagName + "." + e.className + " " + Math.round(x.right - r.right)); });
@@ -575,9 +726,9 @@ FIT = r"""(function (w) { document.getElementById("admWrapper").style.width = w 
 def s_fit(r):
     p = r.open(w=1700, h=1500)
     h = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig .jrc-row"), function (e) { return Math.round(e.getBoundingClientRect().height); }))')); tall = p.ev('Math.round(Q("#journalRowConfig").getBoundingClientRect().height)')
-    r.rec('LK-lines', len(h) == 5 and [h[0], h[2], h[3]] == [min(h)] * 3 and max(h) <= 50 and tall <= 460, [h, tall])   # (whowhen) Who and When took room: a pick list's options and a lookup's source may take a second line; time.sleep(0.1); p.shot('lines')
+    r.rec('LK-lines', len(h) == 6 and [h[0], h[2], h[3], h[5]] == [min(h)] * 4 and max(h) <= (65 if FOX else 50) and tall <= 460, [h, tall])   # (Firefox breaks the lookup's line once more)   # (whowhen) Who and When took room: a pick list's options and a lookup's source may take a second line; time.sleep(0.1); p.shot('lines')
     # with everything open, the key's chips and a warning under them too; terminal has the widest letters of the 22 themes
-    p.ev('document.querySelectorAll(".journal-field-def-more").forEach(function (b) { b.click(); }); Q("#journalKeyChangeBtn").click(); Q("#journalKeyColumnsBox input[value=TITLE]").click(); 1'); time.sleep(0.2)
+    p.ev('document.querySelectorAll(".journal-field-def-more, .journal-notes-def-more").forEach(function (b) { b.click(); }); Q("#journalKeyChangeBtn").click(); Q("#journalKeyColumnsBox input[value=TITLE]").click(); 1'); time.sleep(0.2)
     bad = {} if p.ev('SEEN("#journalKeyColumnsBox") && SEEN(".journal-rowcfg-keywarn")') else {'the key': 'its chips and the warning are not on screen'}
     for t in ('terminal', 'default', 'wolfpack'):
         p.ev('__JR.applyTheme("theme-%s")' % t)
@@ -587,7 +738,7 @@ def s_fit(r):
     r.rec('LK-fit', not bad, bad); p.shot('open')
 
 def s_colours(r):
-    p = r.open(h=1400); p.ev('document.querySelectorAll(".journal-field-def-more").forEach(function (b) { b.click(); }); 1'); p.hover('(LINE("Status").querySelector(".jrc-facts"))'); low = []
+    p = r.open(h=1400); p.ev('document.querySelectorAll(".journal-field-def-more, .journal-notes-def-more").forEach(function (b) { b.click(); }); 1'); p.hover('(LINE("Status").querySelector(".jrc-facts"))'); low = []
     for t in THEMES:
         p.ev('__JR.applyTheme("theme-%s")' % t)
         for wait in (0.03, 0.5):   # looked at again before it is called too weak: a colour can still be on its way
@@ -613,8 +764,8 @@ def s_forced(r):   # Windows contrast themes: a name box shows its frame
 def s_touch(r):
     p = r.open(cw=390, w=390, h=1500, theme='terminal', mobile=True); no = p.ev('matchMedia("(hover: none)").matches')
     x = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig .jrc-in"), function (e) { var c = getComputedStyle(e).borderTopColor; return c !== "rgba(0, 0, 0, 0)" && c !== "transparent"; }))'))
-    r.rec('LK-touch', no and len(x) == 5 and all(x), [no, x])
-    p.ev('document.querySelectorAll(".journal-field-def-more").forEach(function (b) { b.click(); }); 1'); time.sleep(0.15)
+    r.rec('LK-touch', no and len(x) == 6 and all(x), [no, x])
+    p.ev('document.querySelectorAll(".journal-field-def-more, .journal-notes-def-more").forEach(function (b) { b.click(); }); 1'); time.sleep(0.15)
     s = json.loads(p.ev('JSON.stringify([].filter.call(document.querySelectorAll("#journalRowConfig button, #journalRowConfig input:not([type=checkbox]):not([type=radio]), #journalRowConfig select"), function (e) { var r = e.getBoundingClientRect(); return r.width && Math.min(r.width, r.height) < 24; }).map(function (e) { return e.className; }))'))
     r.rec('LK-taps', not s, s); p.shot('touch')
 
@@ -688,10 +839,12 @@ def s_whonotes(r):
     p.ev('''(function () { var J = window.__J, K = window.__MARKED[0]; J.notes[K].push({ ID: 950, REPORT_ID: 7, SCOPE: 'row', ROW_KEY: K, NOTE_TEXT: 'more', CREATED_BY: 'kim', CREATED_AT: '2026-10-09 08:00:00', PARENT_ID: 901, IS_PRIVATE: 0 }); J.counts[K]++; window.Penumbra.loadJournalRowNotes(); return 1; })()'''); wait()
     c = g('[CELL(__MARKED[0], "BY____notes"), CELL(__MARKED[0], "ON____notes")]'); r.rec('NW-follows', c == ['kim', '2026-10-09'], c)
     p.ev('window.Penumbra.fields && $("#journalToggleList .jrc-x").first().trigger("click"); 1'); wait(); r.rec('NW-kept', g('WHOS()') == ['BY____notes', 'ON____notes'], g('WHOS()'))
-    p.click('#journalRowNotesEnable'); wait(); a = [g('HEADS()'), p.ev('SEEN("#journalNotesWhoEnable")'), g('VO()')['notes']]; p.click('#journalRowNotesEnable'); wait(); a.append(g('WHOS()')); a.append(p.ev('Q("#journalNotesWhoEnable").checked'))
-    r.rec('NW-notes-off', not any('____' in h or h == 'NOTES' for h in a[0]) and a[1] is False and a[2] == '' and a[3] == ['BY____notes', 'ON____notes'] and a[4], a)
+    p.click('(LINE("Notes").querySelector(".jrc-x"))'); wait(); a = [g('HEADS()'), p.ev('SEEN("#journalNotesWhoEnable")')]; p.click('.journal-notes-undo'); wait(); a.append(g('WHOS()')); a.append(p.ev('Q("#journalNotesWhoEnable").checked'))
+    r.rec('NW-notes-off', not any('____' in h or h == 'NOTES' for h in a[0]) and a[1] is False and a[2] == ['BY____notes', 'ON____notes'] and a[3], a)
     # a name of ours on another column: refused for a new one, said for one that has it
     p.click('(LINE("Due").querySelector(".jrc-in"))', 3); p.type('Last note by'); p.key('Enter'); wait(); a = [p.ev('NAMES()'), p.ev('FOOT()')]; r.rec('NW-taken', 'Due' in a[0] and 'Last note by' not in a[0], a)
+    # ...and while there is no Notes column: the names are kept for one
+    q = r.open(dict(ALL, journalRowNotes=False)); q.click('(LINE("Due").querySelector(".jrc-in"))', 3); q.type('Last note by'); q.key('Enter'); wait(); a = [q.ev('NAMES()'), q.ev('FOOT()')]; r.rec('NW-taken-off', 'Due' in a[0] and 'Last note by' not in a[0], a)
     p.ev('$("#journalAddToggleBtn").trigger("click"); 1'); wait(); p.type('Last note by'); p.key('Enter'); wait(); a = p.ev('TXT("#journalToggleWarn")'); r.rec('NW-warned', a and 'Last note by' in a and 'another column has that name too' in a, a)
 
 def s_dateopts(r):   # (2026-12-28, dateopts) a date column's Options with a real mouse and keys: its limits, its quick picks
@@ -713,8 +866,8 @@ def s_dateopts(r):   # (2026-12-28, dateopts) a date column's Options with a rea
     r.rec('DO-locked', p2.ev('SEEN("[data-limit=min]") && [].every.call(%s.querySelectorAll(".journal-date-limit, .journal-date-pick"), function (e) { return e.disabled; })' % D), '')
     for t in ('dark', 'terminal'): p.ev('__JR.applyTheme("theme-%s")' % t); time.sleep(0.3); p.shot('dateopts-' + t)
 
-SCENARIOS = {'dateopts': s_dateopts, 'who': s_who, 'whonotes': s_whonotes, 'key': s_key, 'run': s_run, 'menu': s_menu, 'add': s_add, 'lines': s_lines, 'move': s_move, 'undo': s_undo, 'notes': s_notes, 'pop': s_pop, 'palette': s_palette, 'fit': s_fit, 'colours': s_colours, 'forced': s_forced, 'touch': s_touch}
-EXPECT = 98
+SCENARIOS = {'dateopts': s_dateopts, 'who': s_who, 'whonotes': s_whonotes, 'key': s_key, 'run': s_run, 'menu': s_menu, 'add': s_add, 'lines': s_lines, 'move': s_move, 'undo': s_undo, 'notes': s_notes, 'notes2': s_notes2, 'notes3': s_notes3, 'noteready': s_noteready, 'pop': s_pop, 'palette': s_palette, 'fit': s_fit, 'colours': s_colours, 'forced': s_forced, 'touch': s_touch}
+EXPECT = 132
 
 def main():
     names = SCN.split(',') if SCN else list(SCENARIOS); muts = ONE.split(',') if ONE else list(MUTANTS) if ALLM else []

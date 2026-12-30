@@ -31,6 +31,9 @@
 #   run.ps1 -Mutant noaltfallback  no "Chart" / "Chart: <title>" fallback (A untitled / titled red)
 #   run.ps1 -Mutant nolinkname     a linked picture's alt no longer names the link (A linked, fluid, L4 red)
 #   run.ps1 -Mutant noaltpage      the render page sends no description (render alt asserts, A real chart red)
+# The queue is cleaned up (2026-12-29), CLIENT mutants:
+#   run.ps1 -Mutant keepdom        the client leaves every <id>.dom (the cleaned up assert red)
+#   run.ps1 -Mutant keepjson       the client leaves every <id>.json (the cleaned up assert red)
 # Control: the pre-fix module (alt = the title only) fails section A and the render alt asserts.
 # Run the body as a scriptblock from the workstation (UNC .ps1 policy):
 #   $dir='\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\vischarts'
@@ -51,19 +54,21 @@ if (-not $Pdf)    { $Pdf = "$app\plugins\pdf_generator.php" }
 $php = "$phpDir\php.exe"
 # Everything under test runs LOCALLY: PHP's is_writable() refuses a UNC queue,
 # a UNC .ps1 is refused as unsigned, and Edge renders here.
-$work = Join-Path $env:LOCALAPPDATA 'Temp\penumbra_vischarts'
+$work = Join-Path $env:LOCALAPPDATA 'Temp\penumbra_vischarts'      # only TCPDF, fetched once
 $vc = 'pnb_vischarts_' + [guid]::NewGuid().ToString('N').Substring(0, 8)      # the queue, with the browser's profile, and the worker: a folder of their own in each run
 $run = Join-Path $env:TEMP $vc
 $q = Join-Path $run 'queue'
-$mod = Join-Path $work 'mod'
+$mod = Join-Path $run 'mod'      # the files under test
+$own = Join-Path $run 'suite'      # the test with its fixtures and all it writes; copied back beside this script at the end
+# (Until 2026-12-29 these were in one folder for all: two runs at the same time tested each other's copy and read each other's results.)
 $results = New-Object System.Collections.Generic.List[object]
 function Assert([string]$name, [bool]$cond, [string]$detail = '') { $results.Add(@{ name = $name; pass = $cond; detail = $detail }) | Out-Null; if ($cond) { Write-Host "  PASS  $name" -ForegroundColor Green } else { Write-Host "  FAIL  $name" -ForegroundColor Red; if ($detail) { Write-Host "        $detail" -ForegroundColor DarkYellow } } }
-function Del([string]$p) { try { if (Test-Path -LiteralPath $p) { [IO.File]::Delete($p) } } catch {} }
+function Remove-Quietly([string]$p) { try { if (Test-Path -LiteralPath $p) { [IO.File]::Delete($p) } } catch {} }
 function KillQueueEdge { Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$vc\queue*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
 function Wait-Until([scriptblock]$cond, [int]$ms) { $sw = [Diagnostics.Stopwatch]::StartNew(); while ($sw.ElapsedMilliseconds -lt $ms) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 150 }; return $false }
 
 Write-Host "[1/4] fixtures"
-foreach ($d in @($work, $q, $mod, (Join-Path $mod 'plugins'), (Join-Path $here 'out'))) { if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
+foreach ($d in @($work, $q, $mod, (Join-Path $mod 'plugins'), $own, (Join-Path $own 'out'), (Join-Path $here 'out'))) { if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
 & py -3 -I '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\_lib\pnbserve.py' for $run $PID      # what is left of its browsers goes with this script (_lib\README.md)
 # Stopped on the way, this script takes the worker and the PHP half with it (a Windows job that ends with this PowerShell): left alone, the PHP half makes
 # the run folder again and gives the worker its next page.
@@ -71,10 +76,11 @@ if (-not ('PnbJob' -as [type])) { Add-Type -TypeDefinition 'using System; using 
 $job = [PnbJob]::CreateJobObject([IntPtr]::Zero, $null); $lim = New-Object byte[] $(if ([IntPtr]::Size -eq 8) { 144 } else { 112 }); $lim[17] = 0x20      # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
 $tied = [PnbJob]::SetInformationJobObject($job, 9, $lim, $lim.Length)
 function Tie($p) { if (-not ($tied -and [PnbJob]::AssignProcessToJobObject($job, $p.Handle))) { Write-Host "      (process $($p.Id) goes on if this script is stopped)" } }
-Get-ChildItem $q -File -ErrorAction SilentlyContinue | ForEach-Object { Del $_.FullName }
+Get-ChildItem $q -File -ErrorAction SilentlyContinue | ForEach-Object { Remove-Quietly $_.FullName }
 if (Test-Path (Join-Path $q 'js')) { Remove-Item (Join-Path $q 'js') -Recurse -Force -ErrorAction SilentlyContinue }
-Get-ChildItem (Join-Path $here 'out') -File -ErrorAction SilentlyContinue | ForEach-Object { Del $_.FullName }
+Get-ChildItem (Join-Path $here 'out') -File -ErrorAction SilentlyContinue | ForEach-Object { Remove-Quietly $_.FullName }
 KillQueueEdge
+Copy-Item -Path (Join-Path $here 'test_vischarts.php'), (Join-Path $here 'fixture_*') -Destination $own -Force
 $src = [IO.File]::ReadAllText($Module)
 $mutants = @{
   'noquote' = @('if ($c === "''") { $inSQ = true; }', 'if (false) { $inSQ = true; }')
@@ -94,23 +100,37 @@ $mutants = @{
   'nolinkname'    = @('if ($linked) $a = rtrim($a, ''. '') . ''. Opens the chart in full view.'';', '')
   'noaltpage'     = @('rec.alt = chartAlt(cv, ch, rec.title);', 'rec.alt = "";')
 }
-if ($Mutant -and $Mutant -ne 'planweb') {
+$clientMutants = @{
+  'keepdom'  = @('''.dom'', ', '')
+  'keepjson' = @('''.html'', ''.json'', ', '''.html'', ')
+}
+if ($Mutant -and $Mutant -ne 'planweb' -and -not $clientMutants.ContainsKey($Mutant)) {
   if (-not $mutants.ContainsKey($Mutant)) { throw "unknown mutant '$Mutant'" }
   $n = ([regex]::Matches($src, [regex]::Escape($mutants[$Mutant][0]))).Count
   if ($n -ne 1) { throw "mutant anchor found $n times" }
   $src = $src.Replace($mutants[$Mutant][0], $mutants[$Mutant][1]); Write-Host "      + MUTANT $Mutant"
 }
 [IO.File]::WriteAllText((Join-Path $mod 'penumbra_render_charts.php'), $src)
-Copy-Item $Client (Join-Path $mod 'penumbra_render_client.php') -Force
+$csrc = [IO.File]::ReadAllText($Client)
+if ($clientMutants.ContainsKey($Mutant)) {
+  $n = ([regex]::Matches($csrc, [regex]::Escape($clientMutants[$Mutant][0]))).Count
+  if ($n -ne 1) { throw "client mutant anchor found $n times" }
+  $csrc = $csrc.Replace($clientMutants[$Mutant][0], $clientMutants[$Mutant][1]); Write-Host "      + CLIENT MUTANT $Mutant"
+}
+[IO.File]::WriteAllText((Join-Path $mod 'penumbra_render_client.php'), $csrc)
 # the client loads penumbra_home() from beside itself (2026-11-20); a pre-helper client has none to copy
 $homePhp = Join-Path (Split-Path $Client) 'penumbra_home.php'
 if (Test-Path $homePhp) { Copy-Item $homePhp (Join-Path $mod 'penumbra_home.php') -Force }
 Copy-Item $Pdf (Join-Path $mod 'plugins\pdf_generator.php') -Force
-# TCPDF rides beside the plugin copy (the plugin loads __DIR__/lib/tcpdf); one-time cache.
-if (-not (Test-Path (Join-Path $mod 'plugins\lib\tcpdf\tcpdf.php'))) {
-  Write-Host "      caching TCPDF beside the plugin copy (one time) ..."
-  Copy-Item (Join-Path $app 'plugins\lib') (Join-Path $mod 'plugins\lib') -Recurse -Force
+# TCPDF rides beside the plugin copy (the plugin loads __DIR__/lib/tcpdf). From the share it takes 17 seconds: fetched once, then copied from here.
+$lib = Join-Path $work 'mod\plugins\lib'
+if (-not (Test-Path (Join-Path $lib 'tcpdf\tcpdf.php'))) {
+  Write-Host "      fetching TCPDF (one time) ..."
+  $new = Join-Path $work $vc; Copy-Item (Join-Path $app 'plugins\lib') $new -Recurse -Force      # under a name of its own: another run may be looking for it
+  New-Item -ItemType Directory -Path (Split-Path $lib) -Force | Out-Null
+  try { [IO.Directory]::Move($new, $lib) } catch { Remove-Item $new -Recurse -Force -ErrorAction SilentlyContinue }      # (the other one was faster)
 }
+Copy-Item $lib (Join-Path $mod 'plugins\lib') -Recurse -Force
 $wut = Join-Path $run 'worker_under_test.ps1'
 Copy-Item $Worker $wut -Force
 # The runner's email header builder, lifted by the parity extractor (top-level
@@ -126,24 +146,25 @@ if ($Mutant -eq 'planweb') {
   $n2 = ([regex]::Matches($rsrc, [regex]::Escape($webLine))).Count
   if ($n1 -ne 1 -or $n2 -ne 1) { throw "runner mutant anchors: hook $n1, web line $n2" }
   $rsrc = $rsrc.Replace($hook, '').Replace($webLine, $webLine + $hook)
-  $Runner = Join-Path $work 'schedule_runner_mut.php'
+  $Runner = Join-Path $run 'schedule_runner_mut.php'
   [IO.File]::WriteAllText($Runner, $rsrc)
   Write-Host "      + RUNNER MUTANT planweb"
 }
-& $php -n "$homeDir\penumbra_tests\parity\extract_engine_c.php" $Runner "$here\runner_mirror.php" | Out-Host
+& $php -n "$homeDir\penumbra_tests\parity\extract_engine_c.php" $Runner "$own\runner_mirror.php" | Out-Host
 Write-Host "      module: $Module"; Write-Host "      client: $Client"; Write-Host "      worker: $Worker"; Write-Host "      pdf:    $Pdf"; Write-Host "      runner: $Runner"
 
 Write-Host "[2/4] worker up"
-$wOut = Join-Path $here 'worker.out'
+$wOut = Join-Path $own 'worker.out'
 $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $wut, '-Queue', $q, '-MaxHours', '1', '-PollMs', '200', '-RenderTimeoutSec', '120', '-StaleMinutes', '5', '-StaleEveryMinutes', '0')
 $w1 = Start-Process -FilePath 'powershell.exe' -ArgumentList $a -PassThru -WindowStyle Hidden -RedirectStandardOutput $wOut -RedirectStandardError ($wOut + '.err')
 Tie $w1
 $hb = Join-Path $q 'worker.heartbeat'
-Assert 'worker: heartbeat appears within 10s' (Wait-Until { Test-Path $hb } 10000) ''
+# (2026-12-29) While the CPU is full a new worker needs 4 to 12 s until it is up. With 10 s this went red by chance, and up to 43 checks after it. The wait ends as soon as it is up.
+Assert 'worker: heartbeat appears within 60s' (Wait-Until { Test-Path $hb } 60000) ''
 
 Write-Host "[3/4] php: units + a real render + the pdf"
-$phpOut = Join-Path $here 'php.out'
-$pa = @('-n', '-d', 'display_errors=stderr', '-d', 'memory_limit=1024M', '-d', 'error_reporting=32767', "$here\test_vischarts.php", $mod, $q, $app, (Join-Path $here 'out'))
+$phpOut = Join-Path $own 'php.out'
+$pa = @('-n', '-d', 'display_errors=stderr', '-d', 'memory_limit=1024M', '-d', 'error_reporting=32767', "$own\test_vischarts.php", $mod, $q, $app, (Join-Path $own 'out'))
 $pp = Start-Process -FilePath $php -ArgumentList $pa -PassThru -NoNewWindow -RedirectStandardOutput $phpOut -RedirectStandardError ($phpOut + '.err')
 Tie $pp
 $pp.WaitForExit(600000) | Out-Null; if (-not $pp.HasExited) { $pp.Kill() }
@@ -161,8 +182,9 @@ Write-Host "[4/4] stop"
 Stop-Process -Id $w1.Id -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
 KillQueueEdge
-Del (Join-Path $q 'worker.lock')
+Remove-Quietly (Join-Path $q 'worker.lock')
 
+foreach ($f in Get-ChildItem $own -Exclude 'test_vischarts.php', 'fixture_*') { try { Copy-Item $f.FullName $here -Recurse -Force -ErrorAction SilentlyContinue } catch {} }      # to look at; of two runs at the same time those of one stay
 try { Remove-Item -LiteralPath $run -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 $fail = ($results | Where-Object { -not $_.pass } | Measure-Object).Count
 $lines = $results | ForEach-Object { if ($_.pass) { "  PASS  $($_.name)" } else { "  FAIL  $($_.name)`r`n        $($_.detail)" } }

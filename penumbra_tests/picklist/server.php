@@ -350,6 +350,7 @@ function journalCallerCanReadJournal($r, $u, $a) { return true; }
 function penumbraIsReportOwner($owner, $uid) { return !empty($GLOBALS['EDITOR']); }
 function journalCallerHoldsGrant($r, $u) { return false; }
 function journalRowKeyIsFiledForm($k) { return false; }
+function journalHasNoteColColumn() { return false; }   // (2026-12-28, ncols) the journal table tells one Notes column only
 function journalEnsureFiledFor($r) { return 'ok'; }
 function journalWriteKeyRefusal($r, $d) { return null; }
 function journalFilingHold($r) { return null; }
@@ -735,7 +736,7 @@ $r1 = $run($bodies['field_status'], null, array('colcnt' => 1, 'admin' => true))
 $r2 = $run($bodies['field_status'], null, array('colcnt' => 0));
 $r3 = $run($bodies['field_status'], null, array('colerr' => true));
 $colSql = ''; foreach ($r1['q'] as $q) if (strpos($q[0], 'ALL_TAB_COLUMNS') !== false) $colSql = $q[0];
-A('S-status', $r1['j'] === array('status' => 'success', 'ready' => true, 'known' => true, 'can_install' => true)
+A('S-status', $r1['j'] === array('status' => 'success', 'ready' => true, 'known' => true, 'can_install' => true, 'cols_ready' => false)   // (2026-12-28, ncols) cols_ready: for a second Notes column
     && $r2['j']['ready'] === false && $r2['j']['can_install'] === false && $r3['j']['known'] === false && $r3['j']['ready'] === false
     && strpos($colSql, "OWNER = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')") !== false && strpos($colSql, "COLUMN_NAME = 'FIELD_VALUE'") !== false,
     json_encode(array($r1['j'], $r2['j'], $r3['j'], $colSql)));

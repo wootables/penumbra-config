@@ -160,7 +160,7 @@ M = {
     'edit-into-draft': ("else if ($any || other) { where = cardPutBeside(", "else if (other) { where = cardPutBeside(", 'fsagain', 'FS-again-edit-posted'),
     'post-into-draft': ("            if (!$p && cardBoxOpen(dk, kind, key, true)) return cardPutBeside(dk, back);\n", "", 'fsagain', 'FS-again-post-posted'),
     'beside-not-taken': ("            var l = _pvBeside[dk] || [], d = _pvDrafts[dk] || null, said = '';\n", "            var l = [], d = _pvDrafts[dk] || null, said = '';\n", 'fsagain', 'FS-again-post-editing'),
-    'how-back-unsaid': ("function cardHowBack(where) { return where.busy ?", "function cardHowBack(where) { return false ?", 'fsagain', 'FS-again-edit'),
+    'how-back-unsaid': ("return where.busy ? \"close the row's notes\"", "return false ? \"close the row's notes\"", 'fsagain', 'FS-again-edit'),
     'edit-gone-over-draft': ("key, { html: html, replyTo: null, file: null, priv: !!priv, holdPriv: !!priv }, $panel);\n",
      "key, null, $panel); inEl.innerHTML = html;\n", 'fsagain', 'FS-again-edit-gone'),
     'edit-gone-public': ("            var id = d.editId, html = d.editHtml || '', priv = d.editPriv || false, from = d.editFrom, note = null;\n",

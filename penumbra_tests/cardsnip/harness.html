@@ -176,7 +176,8 @@
     // the driver's D3 calls the lookup itself.
     "<span id=\"du\">data(Unit)</span>";
   // (csw2) ?big=1: format() in the snippet (with 1,001 rows a live edit pauses it): a view pick must still re-render it
-  if (/[?&]big=1/.test(location.search)) window.__SNIPPET_CARDS += "\n<span id=\"fz\">format(now, 'YYYY')</span>";
+  // (2026-12-29, faultfix5) and a chart: it is what a pause shows on the page, greyed (the notice is in the editor's strip since snipbar)
+  if (/[?&]big=1/.test(location.search)) window.__SNIPPET_CARDS += "\n<span id=\"fz\">format(now, 'YYYY')</span>\nvis('bar', 'DEPT')";
   window.__QUERY = 'SELECT ID, NAME, DEPT, TYPE, AMOUNT FROM MOTION_FIXTURE';
   window.penumbra_vars = {
     isAdmin: true, isGlobalAdmin: true, currentUserKey: 'harness', shibboleth: { ouc: '', dept: '' },
@@ -203,6 +204,12 @@
   // ?rows=N: a bigger table for the real-frame (CDP) demo, where a load has to
   // last long enough to be seen. The suite always runs the default 30.
   window.__queryResponse = { data: window.__rows(parseInt((/[?&]rows=(\d+)/.exec(location.search) || [])[1], 10) || 30) };
+  // (2026-12-29, faultfix5) a live edit is paused by its estimated COST since snipgate (2026-11-16): 7 us a table cell against 1,000 ms, so 1,001 rows of
+  // 6 columns (42 ms) never were. ?cols=N adds N filler columns, as in chainlive: 1,001 x (5 + 160 + '#') = 166,166 cells = ~1,160 ms.
+  (function () {
+    var nc = parseInt((/[?&]cols=(\d+)/.exec(location.search) || [])[1], 10) || 0;
+    if (nc) window.__queryResponse.data.forEach(function (r) { for (var k = 1; k <= nc; k++) r['F' + k] = 'f'; });
+  })();
   window.__queryFail = null;
   window.__queryDelay = 0;
   window.__queryDone = 0;

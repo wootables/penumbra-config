@@ -254,6 +254,7 @@
 # Results land in summary.txt. Exit code 1 when anything failed.
 # =============================================================================
 param([string]$Stage = '', [string]$Mutant = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; if (-not $here) { $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\dashsearch' }   # empty when run as a scriptblock: never fall back to the caller's cwd
 $app  = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -308,9 +309,9 @@ $txt = @{
 # Mutants: @(file key, old, new). The anchor must occur exactly once.
 $mutants = @{
   'routeoff'  = @('dash', "return { search: '', dsearch: JSON.stringify({ p: dash.prefix || '', f: f }), note: '' };", "return { search: URL_SEARCH, dsearch: '', note: '' };")
-  'staleok'   = @('dash', 'if (_tileRenderTok[tile.id] !== _tok) { return; }', '/* mutant: no stale guard */')
+  'staleok'   = @('dash', ('So does the next dashboard of a kiosk cycle.' + "`r`n" + '            if (_rGen !== _dashGen || _tileRenderTok[tile.id] !== _tok) { return; }'), 'So does the next dashboard of a kiosk cycle.')
   'reloadall' = @('dash', 'try { w = fr.contentWindow; api = w && w.Penumbra ? w.Penumbra.applyDashboardSearch : null; } catch (e) { api = null; }', 'api = null;')
-  'gatefirst' = @('main', 'if (_pnbDashSearch) return _pnbDashLoadText(cols);', 'if (_pnbDashSearch && !_penumbraTablelessEmbed()) return _pnbDashLoadText(cols);')
+  'gatefirst' = @('main', 'if (_pnbDashSearch) return _pnbLinkSearchDue() ? _pnbDashLoadText(cols) : '''';', 'if (_pnbDashSearch && !_penumbraTablelessEmbed()) return _pnbLinkSearchDue() ? _pnbDashLoadText(cols) : '''';')
   'jsroute'   = @('main', 'if (!col || have[col]) {', 'if (true) {')
   'phproute'  = @('search', 'if ($col === '''' || isset($have[$col])) {', 'if (true) {')
   'sbreach'   = @('sb', 'if (_sbMode.previewText) {', 'if (false) {')
@@ -353,15 +354,15 @@ $mutants = @{
   'ctltoggle'    = @('dash', 'var next = T.strip.has(text, cond) ? T.strip.remove(text, cond) : T.strip.add(text, cond);', 'var next = T.strip.has(text, cond) ? '''' : cond;')
   # ctlor retired 2026-10-30 (parens phase 3): an "or" filter no longer pauses the chips - the strip wraps it in parentheses
   'ctlreach'     = @('dash', 'if (tl.type === ''note'' || tl.type === ''controls'') { continue; }', 'if (tl.type === ''note'') { continue; }')
-  'ctlfill'      = @('dash', 'if (best[k] === 7 || _ctlFillAsked[k] || (had && had.score === 7)) { return; }', 'return;')
+  'ctlfill'      = @('dash', 'if (best[k] === 7 || _ctlFillAsked[k] || (had && had.score === 7 && !had.stale)) { return; }', 'return;')
   'ctlfillonce'  = @('dash', '_ctlFillAsked[k] = true;', '/* mutant: asked again every time */')
   'ctllabel'     = @('dcss', '.dash-field > label.dash-check { display: flex; font-size: 12.5px; font-weight: 400; color: inherit; text-transform: none; letter-spacing: 0; margin-bottom: 0; }', '/* mutant: no checkbox label rule */')
   'ctlfocus'     = @('dash', 'if (key) { ctlRefocus($tile, key); }   // the redraw replaced the focused node', '/* mutant: focus not restored */')
   'ctlsave'      = @('dash', 'next.strip = cr.strip;', '/* mutant: chips not saved */')
   'ctlfollow'    = @('dash', '        controlsFollowBox();', '        /* mutant: the chips do not follow the box */')
-  'ctlempty'     = @('tiles', "if (!grp.values.length && opts.emptyText) html += '<span class=`"pnb-fs-empty`">' + escapeHtml(opts.emptyText) + '</span>';", '/* mutant: no empty text */')
+  'ctlempty'     = @('tiles', "if (!grp.values.length && (grp.why || opts.emptyText)) html += '<span class=`"pnb-fs-empty' + (grp.why ? ' pnb-fs-why' : '') + '`">' + escapeHtml(grp.why || opts.emptyText) + '</span>';", '/* mutant: no empty text */')
   'leadsplit'    = @('tiles', 'if (bm) { f.lead = String(bm[1] || bm[2] || bm[3] || bm[4] || '''').trim().toUpperCase(); }', '/* mutant: no lead */')
-  'leadoff'      = @('dash', 'return (f.lead && colsUnion()[f.lead]) ? f.lead : '''';', 'return '''';')
+  'leadoff'      = @('dash', ('        if (f.lead && u[T.bucketBase(f.lead)]) { return f.lead; }' + "`r`n" + '        return n || ((f.lead && u[f.lead]) ? f.lead : '''');'), '        return f.lead ? '''' : n;')   # (2026-12-29, faultfix5) searchNames finds the leading column too since setaside
   'leadreroute'  = @('dash', '_leadTimer = setTimeout(rerouteLeads, 250);', '/* mutant: never sent again */')
   'colsidx'      = @('index', 'if (!empty($_dsCols)) { $response[''columns''] = $_dsCols; }', '/* mutant: no columns key */')
   'colsenv'      = @('dash', 'noteColsSeen(tile, res.columns);', '/* mutant: envelope columns ignored */')
@@ -379,7 +380,7 @@ $mutants = @{
   'xfpairs'      = @('dash', 'else if (d.pairs && d.pairs.length) { crossFilterPairs(d.pairs); } else { crossFilter(d.col, d.value); } }', 'else { crossFilter(d.col, d.value); } }')
   'defoff'       = @('dash', 'if (URL_SEARCH_SET) { return; }', 'return;')
   'defaddr'      = @('dash', 'else if (!URL_SEARCH && def) { parts.push(''search=''); }', '/* mutant: a cleared address bare */')
-  'defme'        = @('dash', 'text = resolveMeTokens(String(text == null ? '''' : text)).trim();', 'text = String(text == null ? '''' : text).trim();')
+  'defme'        = @('dash', 'text = resolveMeSearch(String(text == null ? '''' : text)).trim();', 'text = String(text == null ? '''' : text).trim();')
   'ctlblank'     = @('dash', 'if (f.blank && dv) { idx[''''] = { v: '''', n: null, on: false }; list.push(idx['''']); }', '/* mutant: no blank chip */')
   'ctlblankpin'  = @('dash', 'if (idx['''']) { list.splice(list.indexOf(idx['''']), 1); list.push(idx['''']); }   // the (blank) chip last, whatever the order', '/* mutant: the blank chip sorts first */')
   'ctlblankedit' = @('dash', 'if ($r.find(''.teCtlBlank'').is('':checked'')) { bits.push(''blank''); }', '/* mutant: blank not saved */')

@@ -31,6 +31,7 @@ param(
     [string]$RunnerSrc,
     [string]$App = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 )
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $src = $PSScriptRoot   # empty when run as a scriptblock
 if (-not $src) { $src = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\cfagg' }

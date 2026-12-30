@@ -39,7 +39,9 @@
 #                                penumbraSummaryAccumulator, which the counter shares with the bands
 #       groupset      2 failed   the 2 matching-group counts (__proto__ is lost)
 #       allgroupset   1 failed   the no-DOM group denominator
-#       seen          4 failed   the 4 @@JSON counts (all three per-row dedup maps)
+#       seen          3 failed   3 of the @@JSON counts (all three per-row dedup maps); it was 4 before 2026-10-26 (jsontot):
+#                                a matching row counts once now, whatever its nested values, so that count needs no map
+#                                (2026-12-29, faultfix5)
 #       hop          19 failed   the READERS back to map.hasOwnProperty(k), which throws on
 #                                a null-prototype map - the same 19 as the pre-fix control
 #                                but for the opposite reason, so read the details, not the
@@ -61,6 +63,7 @@
 param([string]$MainJs = '',
       [ValidateSet('', 'groups', 'shared', 'distinct', 'groupset', 'allgroupset', 'seen', 'hop')]
       [string]$Mutant = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; if (-not $here) { $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\groupmode' }   # empty when run as a scriptblock: never fall back to the caller's cwd
 $app  = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'

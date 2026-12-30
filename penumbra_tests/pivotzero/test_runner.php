@@ -40,8 +40,8 @@ $MUTANTS = array(
     'pctfmt'   => array("    if (\$aggType === 'formula' && \$aggIdx !== null && !empty(\$GLOBALS['__pnb_pivot_formula_pct'][\$aggIdx])) {",
                         "    if (false) {", 1),
     // the email body blanks every 0 again (Z HTML only)
-    'zerorows' => array("if (\$val === 0 && !pivot_zero_is_meaningful(\$aggType) && !\$_cellHasRows) {",
-                        "if (\$val === 0 && !pivot_zero_is_meaningful(\$aggType)) {", 1),
+    'zerorows' => array("if ((\$val === 0 || \$val === 0.0) && !pivot_zero_is_meaningful(\$aggType) && !\$_cellHasRows) {",
+                        "if ((\$val === 0 || \$val === 0.0) && !pivot_zero_is_meaningful(\$aggType)) {", 1),
     // the summary formula ignores the '%' (S only)
     'sumpct'   => array("        if (!empty(\$ast['pct'])) {\r\n            return array('kind' => 'num', 'value' => (float)\$v, 'decimals' => 1",
                         "        if (false) {\r\n            return array('kind' => 'num', 'value' => (float)\$v, 'decimals' => 1", 1),

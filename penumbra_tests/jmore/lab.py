@@ -4,7 +4,7 @@ import functools, html, os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = os.environ.get('PNB_TESTS') or os.path.dirname(HERE)
 for d in ('_lib', 'jfiles'): sys.path.append(os.path.join(TESTS, d))
-import pnbserve, pnblift, days_lift
+import pnbserve, pnblift, days_lift, notecols_lift
 EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 LIVE = r'\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 PHP = os.path.join(os.environ.get('PNB_PHP') or r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra', 'php.exe')
@@ -44,7 +44,7 @@ def page(app, tests, before='', themes=None, edits=None):
         + '<pre id="out" style="position:static;white-space:pre-wrap">running</pre>'
         + js(f('js/jquery-3.7.1.min.js'), f('js/moment.min.js'), f('js/jquery-ui.min.js'), zoom, before, base, days(app))
         + js('(function () {\nvar escapeHtml = window.escHtml, _pnbUiShown = function (el) { return !!(el && el.getClientRects().length); };\n'
-             'function jReportId() { return window.Penumbra.journalReportId; }\nfunction sharedOn() { return window._penumbraJournalNotesMode === "shared"; }\n'
+             'function jReportId() { return window.Penumbra.journalReportId; }\nfunction sharedOn() { return window._penumbraJournalNotesMode === "shared"; }\n' + notecols_lift.js(mj)
              + words + '\n' + chip + '\nwindow.Penumbra.journalNameCache = {};\n' + priv + '\n' + real + '\nwindow.Penumbra.linkifyNoteHtml = linkifyNoteHtml;\n})();')
         + js(f('js/penumbra_a11y.js'), f('js/penumbra_journal.js'), tests) + '</body></html>')
 def edge(src, size='1364,900', virtual=240000, wait=600):

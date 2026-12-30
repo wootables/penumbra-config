@@ -429,6 +429,12 @@ _snippet_rx_ascii_classes
 _snippet_rx_expand
 _snippet_rx_replace
 _snippet_string
+_snippet_show_number
+_snippet_no_marks
+_snippet_each_number
+_snippet_mark_number
+_snippet_worked_out
+_snippet_string_numbers
 _snippet_case
 _snippet_case_eval_truthy
 _snippet_case_literal_value
@@ -486,6 +492,7 @@ _custcond_same_code
 _custcond_meant
 _custcond_missed
 _custcond_words
+_custcond_quotes
 evaluate_custom_condition
 _custcond_compare_numbers
 _snippet_call_opens
@@ -530,6 +537,8 @@ _snippet_me
 _snippet_data
 _snippet_esc_html
 _snippet_in_engine_call
+_snippet_cell_answers
+_snippet_cell_args
 _snippet_nested_result
 _snippet_esc_reader_result
 _snippet_in_raw_element

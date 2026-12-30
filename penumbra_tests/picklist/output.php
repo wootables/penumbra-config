@@ -134,12 +134,12 @@ $MUTANTS = array(
                            array('PK-order')),   // the API's flat sort hands it decoded text
     'p-old'       => array('journal_export.php', "if (!isset(\$fOldMap[\$fu])) \$fOldMap[\$fu] = \$fo['label'];", "if (!isset(\$fOldMap[\$fu])) \$fOldMap[\$fu] = htmlspecialchars(\$fo['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
                            array('PK-enc')),   // the labels a typed value is matched against stay as typed
-    'n-enc'       => array('journal_export.php', "\$out[\$resolver['notesName']] = isset(\$resolver['notesMap'][\$rk]) ? htmlspecialchars((string)\$resolver['notesMap'][\$rk], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '';",
-                           "\$out[\$resolver['notesName']] = isset(\$resolver['notesMap'][\$rk]) ? (string)\$resolver['notesMap'][\$rk] : '';",
+    'n-enc'       => array('journal_export.php', "(isset(\$nn[1]['map'][\$rk]) ? htmlspecialchars((string)\$nn[1]['map'][\$rk], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '')",
+                           "(isset(\$nn[1]['map'][\$rk]) ? (string)\$nn[1]['map'][\$rk] : '')",
                            array('NT-enc', 'NT-shared')),
-    'n-search'    => array('journal_export.php', "\$notesMap[(string)\$rk] = journalNoteCellSafe(journalNotesFlatten(\$list));", "\$notesMap[(string)\$rk] = htmlspecialchars(journalNoteCellSafe(journalNotesFlatten(\$list)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+    'n-search'    => array('journal_export.php', ": journalNotesFlatten(\$list)); \$ncCount[", ": htmlspecialchars(journalNotesFlatten(\$list), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')); \$ncCount[",
                            array('NT-enc')),   // encoded where a search reads it: "Notes contains R&D" finds nothing
-    'n-shsearch'  => array('journal_export.php', "\$notesMap[(string)\$rk] = journalNoteCellSafe(journalSharedNoteText(\$list));", "\$notesMap[(string)\$rk] = htmlspecialchars(journalNoteCellSafe(journalSharedNoteText(\$list)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+    'n-shsearch'  => array('journal_export.php', "journalNoteCellSafe(\$nc['shared'] ? journalSharedNoteText(\$list) :", "journalNoteCellSafe(\$nc['shared'] ? htmlspecialchars(journalSharedNoteText(\$list), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') :",
                            array('NT-shared')),
     'sort-map'    => array('journal_export.php', "            foreach (\$resolver['whoMeta'] as \$wm) \$map[strtoupper((\$wm['kind'] === 'field' ? '__JOURNAL_FIELD__' : (\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__')) . \$wm['key'])] = (string)\$wm['name'];",
                            "            foreach (\$resolver['whoMeta'] as \$wm) \$map[strtoupper((\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__') . \$wm['key'])] = (string)\$wm['name'];",
@@ -156,7 +156,7 @@ $MUTANTS = array(
                            array('F-current-wins')),
     'opt-ops'     => array('penumbra_search.php', "        if (!in_array(\$op, array('=', '==', '!=', '<>', \"\\xE2\\x89\\xA0\"), true)) continue;\n        \$bare", "        \$bare",
                            array('F-contains')),
-    'filter-gate' => array('penumbra_search.php', "if (\$toggleResolver && (!empty(\$toggleResolver['colNames']) || !empty(\$toggleResolver['whoNames']))) {", "if (\$toggleResolver && !empty(\$toggleResolver['colNames'])) {",
+    'filter-gate' => array('penumbra_search.php', "if (\$toggleResolver && (!empty(\$toggleResolver['colNames']) || !empty(\$toggleResolver['whoNames']) || !empty(\$toggleResolver['notesCols']))) {", "if (\$toggleResolver && (!empty(\$toggleResolver['colNames']) || !empty(\$toggleResolver['notesCols']))) {",
                            array('F-alone', 'D-filter', 'D-bucket', 'TX-filter', 'LK-filter')),
     'sum-gate'    => array('schedule_runner.php', "if (!is_array(\$resolver) || (empty(\$resolver['colMeta']) && empty(\$resolver['whoMeta'])) || !is_array(\$state)) return \$state;", "if (!is_array(\$resolver) || empty(\$resolver['colMeta']) || !is_array(\$state)) return \$state;",
                            array('H-sum-alone')),
@@ -168,11 +168,11 @@ $MUTANTS = array(
                            array('H-order')),
     'places'      => array('schedule_runner.php', "\$page[(string)\$wm['name']] = (\$wm['kind'] === 'field' ? '__JOURNAL_FIELD__' : (\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__')) . \$wm['key'];", "\$page[(string)\$wm['name']] = (\$wm['kind'] === 'by' ? '__JOURNAL_BY__' : '__JOURNAL_ON__') . \$wm['key'];",
                            array('H-places', 'H-places-hidden')),
-    'snip-gate'   => array('schedule_runner.php', "if (!\$jt || (empty(\$jt['colNames']) && empty(\$jt['whoNames']))) return \$out;", "if (!\$jt || empty(\$jt['colNames'])) return \$out;",
+    'snip-gate'   => array('schedule_runner.php', "if (!\$jt || (empty(\$jt['colNames']) && empty(\$jt['whoNames']) && empty(\$jt['notesCols']))) return \$out;", "if (!\$jt || (empty(\$jt['colNames']) && empty(\$jt['notesCols']))) return \$out;",
                            array('H-snipcols')),
-    'tree-gate'   => array('schedule_runner.php', "if (!is_array(\$tree) || !\$jt || (empty(\$jt['colNames']) && empty(\$jt['whoNames']))) return \$tree;", "if (!is_array(\$tree) || !\$jt || empty(\$jt['colNames'])) return \$tree;",
+    'tree-gate'   => array('schedule_runner.php', "if (!is_array(\$tree) || !\$jt || (empty(\$jt['colNames']) && empty(\$jt['whoNames']) && empty(\$jt['notesCols']))) return \$tree;", "if (!is_array(\$tree) || !\$jt || (empty(\$jt['colNames']) && empty(\$jt['notesCols']))) return \$tree;",
                            array('H-sniptree')),
-    'gs-gate'     => array('schedule_runner.php', "if (\$jtRes && (!empty(\$jtRes['colNames']) || !empty(\$jtRes['whoNames']))) {", "if (\$jtRes && !empty(\$jtRes['colNames'])) {",
+    'gs-gate'     => array('schedule_runner.php', "if (\$jtRes && (!empty(\$jtRes['colNames']) || !empty(\$jtRes['whoNames']) || !empty(\$jtRes['notesCols']))) {", "if (\$jtRes && (!empty(\$jtRes['colNames']) || !empty(\$jtRes['notesCols']))) {",
                            array('H-wired')),
     'orders-wire' => array('schedule_runner.php', "            if (\$_jfOrders) \$state['customSortOrders'] = \$_jfOrders;\n", '',
                            array('H-wired')),
@@ -536,7 +536,7 @@ function plo_child($dir) {
     }
     $A('H-sniptree', is_array($tree) && $tree[0]['column'] === 'PROGRESS' && $tree[0]['value'] === 'Done', $tree);
     $w = array(
-        substr_count($runner, "if (\$jtRes && (!empty(\$jtRes['colNames']) || !empty(\$jtRes['whoNames']))) {"),
+        substr_count($runner, "if (\$jtRes && (!empty(\$jtRes['colNames']) || !empty(\$jtRes['whoNames']) || !empty(\$jtRes['notesCols']))) {"),   // (2026-12-28, ncols) + a renamed Notes column
         substr_count($runner, "_journal_field_option_conditions(\$rowParts, \$jtRes)"),
         substr_count($runner, "journalExportFieldSortOrders(isset(\$state['customSortOrders'])"),
         substr_count($runner, "if (\$_jfOrders) \$state['customSortOrders'] = \$_jfOrders;"));

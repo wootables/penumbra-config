@@ -108,24 +108,25 @@ $sb  = [IO.File]::ReadAllText($SbJs, $utf8)
 # read mutant throws on EVERY lookup (a null-prototype object has no inherited
 # hasOwnProperty), so it fails more asserts than the decl mutant and for the
 # opposite reason - compare the details, not the counts.
-# Entry: @(file 'main'|'sb', old, new, expected count)
+# Entry: @(file 'main'|'sb', old, new, expected count); 0 = every place, however many there are (2026-12-29, faultfix5): the app reads
+# these maps in more places with each feature (the column prefs in 48 now, 7 in September)
 $CALL = 'Object.prototype.hasOwnProperty.call'
 $NL = "`r`n"
 function PrefDecl($key, $count) { return ,@('main', "_spPrefMap($key)", "JSON.parse(localStorage.getItem($key) || '{}')", $count) }
 function Read($obj, $arg) { return ,@('main', "$CALL($obj, $arg)", "$obj.hasOwnProperty($arg)", 1) }
 $mutants = @{
-  'prefhelper'   = @(,@('main', "        return Object.assign(Object.create(null), JSON.parse(localStorage.getItem(lsKey) || '{}'));", "        return JSON.parse(localStorage.getItem(lsKey) || '{}');", 1))
-  'themedecl'    = @((PrefDecl "'penumbra_pref_theme'" 11), @('main', 'catch (e) { themePrefs = Object.create(null); }', 'catch (e) { themePrefs = {}; }', 1))
+  'prefhelper'   = @(,@('main', "        var m = Object.assign(Object.create(null), JSON.parse(localStorage.getItem(lsKey) || '{}'));", "        var m = JSON.parse(localStorage.getItem(lsKey) || '{}');", 1))
+  'themedecl'    = @((PrefDecl "'penumbra_pref_theme'" 0), @('main', 'catch (e) { themePrefs = Object.create(null); }', 'catch (e) { themePrefs = {}; }', 1))
   'themeread'    = @((Read '_tp' '_tpKey'), (Read 'themePrefs' '_spPrefKey()'), (Read 'tp' 'tpKey'), (Read '_saveThemePrefs' '_spk'),
                      (Read 'themePrefs' 'earlyKey'), (Read 'themePrefs' 'currentLoadedStateName'))
-  'densitydecl'  = @((PrefDecl "'penumbra_pref_density'" 7), @('main', 'catch (e) { densityPrefs = Object.create(null); }', 'catch (e) { densityPrefs = {}; }', 1))
+  'densitydecl'  = @((PrefDecl "'penumbra_pref_density'" 0), @('main', 'catch (e) { densityPrefs = Object.create(null); }', 'catch (e) { densityPrefs = {}; }', 1))
   'densityread'  = @((Read 'densityPrefs' '_spPrefKey()'), (Read '_saveDensityPrefs' '_spk'), (Read 'dPrefs' "'__landing__'"), (Read 'densityPrefs' 'currentLoadedStateName'))
-  'resolverdecl' = @(,(PrefDecl "'penumbra_resolver_prefs'" 3))
+  'resolverdecl' = @(,(PrefDecl "'penumbra_resolver_prefs'" 0))
   'resolverread' = @(,(Read 'prefs' '_spPrefKey()'))
-  'expanddecl'   = @((PrefDecl "'penumbra_pref_rowExpand'" 5), @('main', 'catch (e) { _rep = Object.create(null); }', 'catch (e) { _rep = {}; }', 1))
+  'expanddecl'   = @((PrefDecl "'penumbra_pref_rowExpand'" 0), @('main', 'catch (e) { _rep = Object.create(null); }', 'catch (e) { _rep = {}; }', 1))
   'expandread'   = @(,(Read 'rowExpandPrefs' 'currentLoadedStateName'))
-  'colprefsdecl' = @(,(PrefDecl "'penumbra_column_prefs'" 7))
-  'rowsdecl'     = @(,(PrefDecl 'REPORT_PREFS_KEY' 3))
+  'colprefsdecl' = @(,(PrefDecl "'penumbra_column_prefs'" 0))
+  'rowsdecl'     = @(,(PrefDecl 'REPORT_PREFS_KEY' 0))
   'errgate'      = @(,@('main', "($CALL(data[0], 'Error') || $CALL(data[0], 'ERROR'))", "(data[0].hasOwnProperty('Error') || data[0].hasOwnProperty('ERROR'))", 1))
   'errcheck'     = @(,@('main', "if ($CALL(firstRow, 'Error') || $CALL(firstRow, 'ERROR')) {", "if (firstRow.hasOwnProperty('Error') || firstRow.hasOwnProperty('ERROR')) {", 1))
   'cnidecl'      = @(,@('main', 'const columnNameToOriginalIndex = Object.create(null);', 'const columnNameToOriginalIndex = {};', 1))
@@ -141,7 +142,7 @@ if ($Mutant) {
     $file = $m[0]; $old = $m[1]; $new = $m[2]; $want = [int]$m[3]
     $text = if ($file -eq 'sb') { $sb } else { $src }
     $n = ([regex]::Matches($text, [regex]::Escape($old))).Count
-    if ($n -ne $want) { throw "mutant '$Mutant' anchor found $n times, expected $want (needs the FIXED build): $old" }
+    if ($n -lt 1 -or ($want -gt 0 -and $n -ne $want)) { throw "mutant '$Mutant' anchor found $n times, expected $want (needs the FIXED build): $old" }
     $text = $text.Replace($old, $new)
     if ($file -eq 'sb') { $sb = $text } else { $src = $text }
   }

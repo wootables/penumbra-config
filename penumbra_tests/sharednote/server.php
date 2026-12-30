@@ -231,6 +231,7 @@ function queryViaOci8($sql, $binds = array()) {
     if (strpos($sql, 'FROM PENUMBRA_JOURNAL') !== false && strpos($sql, "SCOPE = 'row'") !== false) return $GLOBALS['EXPORT_NOTES'];
     // (2026-12-18, attsweep #6) journalNoteVisibleTo reads the note's thread on every edit: the note alone (a public thread)
     if (strpos($sql, 'MENTIONS, IS_PRIVATE FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND (ID = :root') !== false) return $GLOBALS['NOTE'] ? array($GLOBALS['NOTE']) : array();
+    if (strpos($sql, "AND COLUMN_NAME = 'NOTE_COL'") !== false) return array(array('CNT' => '0'));   // (2026-12-28, ncols) one Notes column: the table has no NOTE_COL
     // (2026-12-23, fsweep) the table has the IS_PRIVATE column, and no note of the thread is private (journalNoteThreadPrivate)
     if (strpos($sql, "FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'PENUMBRA_JOURNAL' AND COLUMN_NAME = 'IS_PRIVATE'") !== false) return array(array('CNT' => '1'));
     if (strpos($sql, 'COUNT(*) AS N FROM PENUMBRA_JOURNAL WHERE REPORT_ID = :rid AND NVL(IS_PRIVATE, 0) <> 0 AND (ID = :root') !== false) return array(array('N' => '0'));
@@ -268,6 +269,7 @@ if (!defined('JOURNAL_MAX_MENTIONS')) define('JOURNAL_MAX_MENTIONS', 20);
 if (!defined('JOURNAL_ATTACH_MAX_BYTES')) define('JOURNAL_ATTACH_MAX_BYTES', 5242880);
 if (!defined('JOURNAL_MAX_NOTES_PER_REPORT')) define('JOURNAL_MAX_NOTES_PER_REPORT', 1000);   // (sharedfiles) the add path's cap
 foreach ($fns as $fn => $code) { if ($code !== '' && !function_exists($fn)) eval($code); }
+$GLOBALS['FNS_FLAGS'] = $fns['journalReportStateFlags'] !== '';
 // (2026-11-13, privnote) the lifted add / edit actions call journal_export.php's private-note helpers
 // (journalHasPrivateColumn, journalNoteIsPrivate...): the build's own, loaded before the actions run
 require_once $child . '/journal_export.php';
@@ -323,6 +325,8 @@ $run = function ($body, $data, $setup) use ($SHARED) {
     $GLOBALS['FLAGS_NOW'] = isset($setup['flags']) ? $setup['flags'] : $SHARED;
     $GLOBALS['STATE_RAW'] = state_raw(array('journalEnabled' => true, 'journalRowNotes' => true, 'journalKeyColumns' => array('ID'))
         + (!empty($GLOBALS['FLAGS_NOW']['shared']) ? array('journalNotesMode' => 'shared') : array()));
+    // (2026-12-28, ncols) a column's type is asked of journal_export.php's journalNoteColShared, which reads the flags by itself: this run's state
+    if ($GLOBALS['FNS_FLAGS']) journalReportStateFlags(array('ID' => 7), true);
     $code = 'return function ($_JSON_BODY, $conn, $currentUserKey, $user_ouc, $isAdmin) { ' . $body . ' };';
     $fn = eval($code);
     ob_start();

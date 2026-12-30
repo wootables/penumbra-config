@@ -664,7 +664,7 @@ MUTANTS = {
     'n-native': ([('menu', "        if (!th) { return null; }   // (round 20) the '#' heading is one too (data-colname '#'): buildItems' isNum items", "        if (!th || th.getAttribute('data-column') === '#') { return null; }")], ['L-mnum-numOpens'], ['mnum']),
     # (2026-10-27, notescroll) Add a note to this row... brings the row's Notes button into the table's box first
     'j-noscroll': ([('menu', "run: function () { intoView(nb); nb.click(); } });", "run: function () { nb.click(); } });")], ['L-mjournal-jrnAddNoteScrolled'], ['mjournal']),
-    'j-nonote': ([('menu', "        if (nb && !nb.disabled) {   // (a row whose key is empty cannot take notes: its button is disabled)\n            items.push({ act: 'addNote',", "        if (false) {\n            items.push({ act: 'addNote',")], ['L-mjournal-jrnAddNote'], ['mjournal']),
+    'j-nonote': ([('menu', "            if (nb.disabled) { return; }   // (a row whose key is empty cannot take notes: its button is disabled)", "            if (true) { return; }")], ['L-mjournal-jrnAddNote'], ['mjournal']),
     'f-fy': ([('main', "var fy = m >= PNB_FY_START_MONTH ? y + 1 : y;", "var fy = y;")], ['L-mbucket-dtUnits'], ['mbucket']),
     # --- (round 19) date Ranges, Fit all
     'k-nodate': ([('main', "        if (days.length >= 2 && days.length === nonEmpty) {", "        if (false) {")], ['L-mbucket-dtModes'], ['mbucket']),
@@ -1166,8 +1166,8 @@ MUTANTS.update({
     # ...round two: the menus' review
     'hm-value': ([('menu', "            if ((!sel || wc) && !isNum && !isJournal(col)) { var cvt", "            if (!sel && !isNum && !isJournal(col)) { var cvt")], ['L-mselone-moValue'], ['mselone']),
     'hm-notesown': ([('menu', " || (typeof P.journalNotesSkip === 'function' && P.journalNotesSkip(el))) { return null; }   // (hssweep) notes: as Distinct", ") { return null; }   // (hssweep) notes: as Distinct")], ['L-mselone-moNotesOwn'], ['mselone']),
-    'hm-notesgrey': ([('menu', "disabled: !wc.copies, why: NO_NOTES,", "why: NO_NOTES,")], ['L-mselone-moNotesSel'], ['mselone']),
-    'hm-notestip': ([('menu', "'a column' : 'columns') + (wc.notes ? '. ' + NO_NOTES : ''),", "'a column' : 'columns') + '. ' + NO_NOTES,")], ['L-mselone-moNoNotes'], ['mselone']),
+    'hm-notesgrey': ([('menu', "disabled: !wc.copies, why: wc.noNotes || NO_NOTES,", "why: wc.noNotes || NO_NOTES,")], ['L-mselone-moNotesSel'], ['mselone']),
+    'hm-notestip': ([('menu', "'a column' : 'columns') + (wc.notes ? '. ' + (wc.noNotes || NO_NOTES) : ''),", "'a column' : 'columns') + '. ' + (wc.noNotes || NO_NOTES),")], ['L-mselone-moNoNotes'], ['mselone']),
     'hm-nested': ([('menu', "            if (nwc && nwc.n > 1 && nwc.has(cell.td)) { cellCps.push(selColsItem(nwc, 'The selected columns')); }\n", "")], ['L-mselone-moNested'], ['mselone']),
     'hm-nestany': ([('menu', "if (nwc && nwc.n > 1 && nwc.has(cell.td)) { cellCps", "if (nwc || true) { nwc = nwc || { rows: 1, n: 1, copies: 1 }; cellCps")], ['L-mselone-moNested'], ['mselone']),
     'hm-na': ([('menu', "return c.visible && !no[c.colId] && ids", "return c.visible && ids")], ['L-mselna-naLeft', 'L-mselna-naAll', 'L-mselna-naDel', 'L-mselna-naGroup'], ['mselna']),

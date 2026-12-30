@@ -117,7 +117,7 @@ $mutants = @{
   'labelroom' = @("if (opts.type === 'combo' || opts.type === 'butterfly') {", 'if (false) {')
   'gapwidth'  = @('var gap = (f < 1) ? penumbraVizBaseGap(opts.baseEl) : 0;', 'var gap = 0;')
   'curbase'   = @('var src = (aggTypes && aggTypes[i] && _pivotInheritsBaseUnits(aggTypes[i])) ? penumbraPivotBaseAggIdx(aggTypes, i) : i;', 'var src = i;')
-  'previewtd' = @('if (at === ''pct_change_td'' && _pTdRows === 0) derivedMap[_dr][ck][ai] = null;', 'if (false) derivedMap[_dr][ck][ai] = null;')
+  'previewtd' = @('if (at === ''pct_change_td'' && tdRows === 0) {', 'if (false) {')   # (2026-12-29, faultfix5) the helper the preview and the executed search share since pvsweep3
   'autoslot'  = @('var key = fe ? ''f:'' + fe : ''i:'' + i;', 'var key = ''i:'' + i;')
   'autorender'= @('var sColor = (_autoSlots[si] >= 0) ? _penumbraPaletteHex(_autoSlots[si]) : (s.color || ''#336699'');', 'var sColor = s.color || ''#336699'';')
   'autosave'  = @('color: ($(this).attr(''data-color-auto'') === ''1'') ? ''auto'' : ($(this).find(''.viz-combo-color'').val() || ''#336699'')', 'color: ($(this).find(''.viz-combo-color'').val() || ''#336699'')')

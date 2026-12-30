@@ -17,6 +17,7 @@
 # Dependency control: $env:AF_SKIP_DEP = 'penumbra_search.php' leaves that include
 # un-lifted, and the PHP half MUST stop on a NAMED "dependency not lifted" FATAL (RED).
 # =============================================================================
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\auditfixes'
 $app  = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'

@@ -39,10 +39,11 @@ $mutantDefs = [ordered]@{
   'grppause'   = @{ edits = @(,@("renderReportSnippet(null, false);   // (chainlive) a grouping is no editor", "renderReportSnippet(null, true);   // (chainlive) a grouping is no editor")); red = @('G1') }
   # the over-fix: the editor's own debounced render no longer pauses (E1 guards the intended pause)
   # (2026-11-17) re-anchored on the cost gate (adb6299); the old anchors were the "rowCount > 1000" lines
-  'editlive'   = @{ edits = @(@("        if (isLiveEdit && hasComplexFunctions) {", "        if (false && isLiveEdit && hasComplexFunctions) {"),
-                              @("            if (isLiveEdit && !executionBlocked && (localConditionalRules.length > 0", "            if (false && isLiveEdit && !executionBlocked && (localConditionalRules.length > 0")); red = @('E1') }
+  # (2026-12-29, faultfix5) and again, on the two lines that pause: the gates around them open for the editor strip's estimate too
+  'editlive'   = @{ edits = @(@("`n            if (isLiveEdit && !_snipUserLive && _snipEstMs > _PNB_SNIP_LIVE_BUDGET_MS) executionBlocked = true;", "`n"),
+                              @("`n                if (isLiveEdit && !_snipUserLive && _snipEstMs > _PNB_SNIP_LIVE_BUDGET_MS) executionBlocked = true;", "`n")); red = @('E1') }
   # (2026-11-17) the old row line put back: a vis() alone on 1,500 rows pauses again (E0 guards the intended live case)
-  'rowline'    = @{ edits = @(,@("`n            if (_snipEstMs > _PNB_SNIP_LIVE_BUDGET_MS) executionBlocked = true;", "`n            if (_snipEstMs > _PNB_SNIP_LIVE_BUDGET_MS || rowCount > 1000) executionBlocked = true;")); red = @('E0') }
+  'rowline'    = @{ edits = @(,@("`n            if (isLiveEdit && !_snipUserLive && _snipEstMs > _PNB_SNIP_LIVE_BUDGET_MS) executionBlocked = true;", "`n            if (isLiveEdit && !_snipUserLive && (_snipEstMs > _PNB_SNIP_LIVE_BUDGET_MS || rowCount > 1000)) executionBlocked = true;")); red = @('E0') }
 }
 
 function Apply-Edits([string]$text, $edits, [string]$name) {

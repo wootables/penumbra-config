@@ -127,8 +127,9 @@
     key('Escape', { target: input() });
     await sleep(50);
     R.chk.escCloses = failed && !box();   // (a box that was there: never vacuous on the control)
-    // a second press: the line at once, no loading state to wait on
-    ctrlK(); await sleep(50);
+    // a second press tries once more (palsweep) and says so again when that fails too: a box that never loads for ever.
+    // The second try takes what it takes: 50 ms were too few on a busy computer (listlines, 2026-12-29)
+    ctrlK(); await until(function () { return bootState() === 'failed'; }, 6000);
     R.chk.noHang = !!box() && /could not be loaded/.test(box().textContent) && bootState() === 'failed';
     // (round 11) the shell's Esc chip is a button that closes it
     var chip = box() ? box().querySelector('button.pnb-pal-esc') : null; if (chip) { chip.click(); } await sleep(50);

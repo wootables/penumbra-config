@@ -5,6 +5,7 @@ error_reporting(E_ALL & ~E_DEPRECATED);
 $app = $argv[1]; $n = 0; $bad = 0;
 function A($id, $ok, $d = '') { global $n, $bad; $n++; if (!$ok) $bad++; echo ($ok ? '  PASS  ' : '  FAIL  '), str_pad($id, 18), ($ok ? '' : ' ' . (is_string($d) ? $d : json_encode($d, JSON_UNESCAPED_UNICODE))), "\n"; }
 $src = str_replace("\r\n", "\n", file_get_contents($app . '/restore_server_report.php'));
+require_once $app . '/journal_export.php';   // (2026-12-28, ncols) journalNotesColumns(): the report's Notes columns, as the page has them loaded
 $a = strpos($src, "                        \$pnbSql = isset(\$pnbNew['query'])");
 $z = strpos($src, "                    }\n                } catch (Throwable \$pnbWe) { }", (int)$a);
 A('RT-lifted', $a !== false && $z !== false, 'the block was not found');

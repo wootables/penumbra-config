@@ -345,8 +345,9 @@
       // 1) nothing picked yet: step 2's toggle columns say why they are locked, and
       // are. The Row notes switch is NOT locked since 2026-10-06 (pivot rows need no
       // key - suite pvnotes K-off-panel holds that), so it is no longer asserted here.
-      // (2026-12-24, jopts) the columns' part says what it waits for, by the row key's name; + Add column waits too
-      rec('K-cfg-locked', lockShown() && /row key first/i.test($('#journalRowCfgLock').text()) && $('#journalAddToggleBtn').prop('disabled') && $('#journalAddColBtn').prop('disabled') === true,
+      // (2026-12-24, jopts) the columns' part says what it waits for, by the row key's name; (2026-12-28, ncols) + Add column
+      // stays open: its menu has Notes, which pivot rows can take without a key, and says at the others what they wait for
+      rec('K-cfg-locked', lockShown() && /row key first/i.test($('#journalRowCfgLock').text()) && $('#journalAddToggleBtn').prop('disabled') && $('#journalAddColBtn').prop('disabled') === false,
           'lock "' + $('#journalRowCfgLock').text() + '" add disabled=' + $('#journalAddToggleBtn').prop('disabled') + '/' + $('#journalAddColBtn').prop('disabled'));
       // 2) a key that is not unique: still locked, and says so.
       tick('PROTOCOL NO.', true);
@@ -393,14 +394,13 @@
       rec('T-cfg-undo', back.key === keyBefore && back.label === 'Reviewed' && flatToggleHeaderText() === 'Reviewed' && /Restored/.test(statusText()),
           'restored ' + JSON.stringify(back) + ' (key before ' + keyBefore + ') header "' + flatToggleHeaderText() + '" status "' + statusText() + '"');
       // 8) notes on: confirmed.
-      var rn = document.getElementById('journalRowNotesEnable');
-      rn.checked = true; $(rn).trigger('change');
+      document.getElementById('journalAddNotesBtn').click();   // (2026-12-28, ncols) + Add column > Notes
       await sleep(700);
       rec('T-cfg-notes', /notes/i.test(statusText()) && !!document.querySelector('#tableHeader th[data-column="__JOURNAL_NOTES"]'),
           'status "' + statusText() + '" notes header ' + !!document.querySelector('#tableHeader th[data-column="__JOURNAL_NOTES"]'));
-      // 9) the panel's copy: its three parts by name (numbered steps until 2026-12-24, jopts), no em-dashes (the user's rule for UI text).
+      // 9) the panel's copy: its parts by name (numbered steps until 2026-12-24, jopts; Row notes was a third until 2026-12-28, ncols), no em-dashes (the user's rule for UI text).
       var txt = panelText(), parts = Array.prototype.map.call(document.querySelectorAll('#journalRowConfig .jrc-part > .jrc-name'), function (e) { return e.textContent.trim(); }).join('|');
-      rec('T-cfg-copy', txt.indexOf('—') === -1 && parts === 'Row key|Columns|Row notes' && !/\bstep \d/i.test(txt),
+      rec('T-cfg-copy', txt.indexOf('—') === -1 && parts === 'Row key|Columns' && !/\bstep \d/i.test(txt),
           'em-dashes ' + (txt.split('—').length - 1) + ', parts ' + parts + ', a step named ' + /\bstep \d/i.test(txt));
     },
     // Changing the key of a report that already has marks / notes warns that
@@ -559,8 +559,7 @@
     rec('G-cfggrp-add', defs.length === 2 && heads.length > 0 && heads.every(function (h) { return h === want; })
         && counts.length === FX.length && counts.every(function (c) { return c === 3; }),
         'want ' + want + ' | group heads ' + JSON.stringify(heads.slice(0, 3)) + ' | rows with 3 cells ' + counts.filter(function (c) { return c === 3; }).length + '/' + counts.length);
-    var rn = document.getElementById('journalRowNotesEnable');
-    rn.checked = false; $(rn).trigger('change');
+    document.querySelector('#journalNotesDefs .journal-notes-def-remove').click();   // (2026-12-28, ncols) the Notes column's line
     await sleep(900);
     heads = groupJournalHeads(); counts = groupRowsJournalCount();
     var flatNotes = document.querySelectorAll('#resultsTable [data-column="__JOURNAL_NOTES"]').length;

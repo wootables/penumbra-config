@@ -9,7 +9,7 @@
 #                                            penumbra_admin_chrome.php)
 #   powershell -File run.ps1 -Control        must report fail=1
 #   powershell -File run.ps1 -Mutant 1       early gate ignores scope: 4 RED
-#   powershell -File run.ps1 -Mutant 2       save forgets the live scope: 5 RED
+#   powershell -File run.ps1 -Mutant 2       save forgets the live scope: 2 RED (5 until 2026-12-11: see the test's header)
 #   powershell -File run.ps1 -Mutant 3       empty scoped half matches all: 2 RED
 #   powershell -File run.ps1 -Mutant 4       case-sensitive tag/conn match: 5 RED
 #   powershell -File run.ps1 -Mutant 5       posted scope reads every list: 1 RED

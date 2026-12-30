@@ -5,6 +5,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 H = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, H)
 import es5
+sys.path.insert(0, os.path.join(os.path.dirname(H), '_lib')); import notecols_lift
 APP = sys.argv[1].replace('\\', '/').rstrip('/')
 ONLY = sys.argv[2].split(',') if len(sys.argv) > 2 else None
 es5.R = APP
@@ -240,7 +241,10 @@ window.Penumbra = undefined; eq('D5-noJournal', asked('Reviewer'), 'takes REVIEW
 """)
 
 # ---- repo: the report details name the saved report's own columns
-run('repo', "function escapeHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }\n" + fn(REPO, 'colShown', 'colsShown', 'dViewModeFull', 'dSortOrder', '_repoMoreConfig', opt=('colShown', 'colsShown')) + r"""
+# (2026-12-28, ncols) its Notes columns as main.js reads them: colShown asks it for them
+NOTESCOLS = es5.es5(notecols_lift.js(src(MAIN))).replace('m.export', "m['export']")   # (a word cscript's engine keeps for itself)
+if NOTESCOLS: NOTESCOLS = "if (!Object.values) Object.values = function (o) { return Object.keys(o).map(function (k) { return o[k]; }); };\nif (!Array.from) Array.from = function (s) { return [].slice.call(typeof s === 'string' ? s.split('') : s); };\n" + NOTESCOLS + "window.Penumbra = { journalNotesColsOf: penumbraNotesColsOf, journalNotesWhoNames: penumbraNotesWhoNames };\n"
+run('repo', "function escapeHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }\n" + NOTESCOLS + fn(REPO, 'notesColsOf', 'colShown', 'colsShown', 'dViewModeFull', 'dSortOrder', '_repoMoreConfig', opt=('notesColsOf', 'colShown', 'colsShown')) + r"""
 var VO = { journalEnabled: true, journalKeyColumns: ['ID'], journalToggleWho: true,
            journalToggles: [{ key: 'toggle1', label: 'Reviewed' }, { key: 'done', label: 'Sent' }],
            journalFields: [{ key: 'status', type: 'pick', label: 'Stage' }, { key: 'due', type: 'date', label: 'Due <1>' }, { key: 'reviewer', type: 'lookup', label: 'Reviewer' }] };

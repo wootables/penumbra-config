@@ -57,6 +57,7 @@
 # Writes nothing to the webroot. Exit code 1 when any assertion fails.
 # =============================================================================
 param([string]$MainJs = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 # $PSScriptRoot is EMPTY when this file is run as a SCRIPTBLOCK - which is the
 # only way to start it from the UNC share, since GPO blocks -File there. Falling

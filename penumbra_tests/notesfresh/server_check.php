@@ -126,7 +126,7 @@ rec('S-one-kind', $one && strpos($one, "\$row_key === '' || !in_array(\$kind, ar
 rec('S-one-binds', $one && strpos($one, '" . journalRowNotesWhere() . " AND SCOPE = :sc AND ROW_KEY = :rk') !== false
     && strpos($one, "array(':rid' => (int)\$report['ID'], ':sc' => \$kind, ':rk' => \$row_key)") !== false,
     'the key and the scope are bound, never spliced');
-$sel = 'SELECT ID, SCOPE, ROW_KEY, NOTE_TEXT, MENTIONS, CREATED_BY, AUTHOR_NAME" . $attachSel . $parentSel . "';
+$sel = 'SELECT ID, SCOPE, ROW_KEY, NOTE_TEXT, MENTIONS, CREATED_BY, AUTHOR_NAME" . $attachSel . $parentSel . journalNoteColSel() . "';   // (2026-12-28, ncols) + its Notes column
 rec('S-one-order', $one && $rn && substr_count($one, 'ORDER BY CREATED_AT ASC, ID ASC') === 1 && substr_count($rn, 'ORDER BY CREATED_AT ASC, ID ASC') === 1
     // (2026-12-18, notefast) row_notes reads NOTE_TEXT through journalClobSel (inline up to 1,000 characters): the same column
     && strpos($one, $sel) !== false && (strpos($rn, $sel) !== false || strpos($rn, str_replace(' NOTE_TEXT,', ' " . journalClobSel(\'NOTE_TEXT\') . ",', $sel)) !== false),

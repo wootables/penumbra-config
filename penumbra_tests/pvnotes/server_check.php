@@ -62,6 +62,10 @@ if (!function_exists('journalFilesReady')) { function journalFilesReady() { retu
     if (!function_exists('journalCallerCanReadJournal')) { function journalCallerCanReadJournal() { return true; } }
     // (2026-12-18, attsweep #6) the delete reads the whole thread's privacy: this fixture's notes are all public.
     if (!function_exists('journalNoteVisibleTo')) { function journalNoteVisibleTo() { return true; } }
+    // (2026-12-28, ncols) ...and which Notes column it is in: this fixture's table has no NOTE_COL
+    if (!function_exists('journalNoteColSel')) { function journalNoteColSel() { return ''; } }
+    if (!function_exists('journalNoteColOf')) { function journalNoteColOf($n) { return ''; } }
+    if (!function_exists('journalNoteColShared')) { function journalNoteColShared() { return false; } }
     // (2026-12-23, fsweep) ...and whether any note of it is private: the build's own function (none in a build before it)
     if (!function_exists('journalNoteThreadPrivate') && ($tp6 = liftFn($src, 'journalNoteThreadPrivate')) !== null) eval($tp6);
     function journalGetReport($c, $id) { return array('ID' => $id, 'SHORT_ID' => 'fixture'); }
@@ -297,7 +301,8 @@ if ($mode === 'r3') {
         "            if (\$ref_snap === null && \$reply_root !== null) {",
         "SELECT ROW_SNAPSHOT FROM PENUMBRA_JOURNAL WHERE ID = :root AND REPORT_ID = :rid",
         // (Round P, 2026-10-09: a filed thread's row named by its key's value; the line only to a mention who may view)
-        "\$row_line = journalRowRefLine(\$scope, journalRowRefText(\$scope, \$refKey[0], \$ref_snap));",
+        // (2026-12-28, ncols) ...and the Notes column the note is in, by name
+        "\$row_line = journalRowRefLine(\$scope, journalRowRefText(\$scope, \$refKey[0], \$ref_snap), \$scope === 'row' ? journalNoteColSay(\$report, \$note_col) : '');",
         "                    \$authorized,\n                    \$authorized ? \$row_line : ''",
         // (2026-12-18, attsweep #11) the reply mail sends \$mail_text: the note's text with its "Attached:" line
         "journalSendReplyEmail(\$u, \$pName, \$currentUserKey, \$author_name, \$report, \$mail_text, \$row_line",

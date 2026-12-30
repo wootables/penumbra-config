@@ -17,6 +17,7 @@
 # ONE suite run per PowerShell call, output to a FILE. Prints RESULT: GREEN/RED. Stages into %TEMP%.
 # =============================================================================
 param([string]$App = '', [string]$Mutant = '', [switch]$Mutants, [switch]$Control, [switch]$Keep, [string]$Here = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = if ($Here) { $Here } elseif ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\cardsnip' }
 $live = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
@@ -46,7 +47,7 @@ $mutantDefs = [ordered]@{
   'norender'  = @{ file = 'main';  edits = @(,@("                if (_snippetReferencesData(['cards', 'cardsize'])) renderReportSnippet(null, false);", '')); red = @('C1','C5') }
   'bigpause'  = @{ file = 'main';  edits = @(,@("renderReportSnippet(null, false);   // (csw2)", "renderReportSnippet(null, true);   // (csw2)")); red = @('V1'); big = $true }   # (csw2) a view pick as a live edit
   'notell'    = @{ file = 'cards'; edits = @(,@("        paintGrpSize();   // (bdlay3) the grouping chip's Card size line, on a board (after m-pager's two lines)`n        tellView();   // (cardsnip)`n", "        paintGrpSize();   // (bdlay3) the grouping chip's Card size line, on a board (after m-pager's two lines)`n")); red = @('C5','C1') }
-  'nosizetell'= @{ file = 'cards'; edits = @(,@("        paintSize();`n        tellView();   // (cardsnip)`n", "        paintSize();`n")); red = @('C9') }
+  'nosizetell'= @{ file = 'cards'; edits = @(,@("left it showing the old one)`n        tellView();   // (cardsnip)`n", "left it showing the old one)`n")); red = @('C9') }
   # (dname) engine A loses the name as written: ?Unit= / [PROMPT name=Region] answer 'undefined' again
   'noraw'     = @{ file = 'main';  edits = @(,@("penumbraDataLookup(dataType, colParam, args[2], (args[0] || '').replace(/^['`"]|['`"]`$/g, ''));", 'penumbraDataLookup(dataType, colParam, args[2]);')); red = @('D1') }
   'promptlow' = @{ file = 'main';  edits = @(,@('                            if (parsed.name === nameKey) {', '                            if (parsed.name === dataType) {')); red = @('D3') }
@@ -76,6 +77,12 @@ function Invoke-Browser([string]$mainText, [string]$cardsText, [string]$tag, [st
             'foldcode.js','foldgutter.js','brace-fold.js','comment-fold.js','placeholder.js','penumbra_snippet_help.js',
             'purify.min.js','penumbra_template.js','penumbra_userseg.js','penumbra_people.js')
   foreach ($f in $libs) { $p = "$App\js\$f"; if (-not (Test-Path $p)) { $p = "$live\js\$f" }; Copy-Item $p "$run\$f" -Force }
+  if ($q -match 'big=1') {   # (2026-12-29, faultfix5) its chart loads the chart files by js/..., as in chainlive
+    New-Item -ItemType Directory -Force "$run\js" | Out-Null
+    foreach ($f in @('chart-4.5.1.min.js','chartjs-plugin-datalabels-2.0.0.min.js','chartjs-chart-treemap-3.1.0.min.js','chartjs-chart-sankey-0.19.1.min.js','penumbra_charts.js','penumbra_geo_us.js')) {
+      $p = "$App\js\$f"; if (-not (Test-Path $p)) { $p = "$live\js\$f" }; Copy-Item $p "$run\js\$f" -Force
+    }
+  }
   Copy-Item "$live\css\main.css" "$run\main.css" -Force
   Copy-Item "$here\driver.js" "$run\driver.js" -Force
   Copy-Item "$here\harness.html" "$run\harness.html" -Force
@@ -140,7 +147,7 @@ function Invoke-EngineC([string]$runText, [string]$tag) {
 function Invoke-All([string]$m, [string]$c, [string]$r, [string]$tag) {
   $res = @()
   $res += Invoke-Browser $m $c "$tag/browser"
-  $res += Invoke-Browser $m $c "$tag/big" '&rows=1001&big=1'   # (csw2) the big pass
+  $res += Invoke-Browser $m $c "$tag/big" '&rows=1001&cols=160&big=1'   # (csw2) the big pass
   $res += Invoke-EngineC $r "$tag/C"
   return ,$res
 }
@@ -153,7 +160,7 @@ if ($Mutants) {
     $m = $srcMain; $c = $srcCards; $r = $srcRun
     if ($def.file -eq 'main') { $m = Apply-Edits $m $def.edits $name } elseif ($def.file -eq 'cards') { $c = Apply-Edits $c $def.edits $name } else { $r = Apply-Edits $r $def.edits $name }
     $res = if ($def.file -eq 'runner') { Invoke-EngineC $r "$name/C" } else { Invoke-Browser $m $c "$name/browser" }
-    if ($def.big) { $res += Invoke-Browser $m $c "$name/big" '&rows=1001&big=1' }   # (csw2)
+    if ($def.big) { $res += Invoke-Browser $m $c "$name/big" '&rows=1001&cols=160&big=1' }   # (csw2)
     $red = @($res | Where-Object { -not $_.pass } | ForEach-Object { ($_.name -split ' ')[0] })
     $missing = @($def.red | Where-Object { $red -notcontains $_ })
     if ($missing.Count -eq 0) { $mOk++; Write-Host ("  PASS  mutant {0,-11} turns {1} red   [red: {2}]" -f $name, ($def.red -join ' '), ($red -join ' ')) }

@@ -101,6 +101,7 @@
 #                        click 77/9   reapply 83/3 (incl. section 9 backslash keys)   restoreexp 82/4
 #                        restorecol 81/5   colsort 84/2   sortrows 80/6
 #   Every count above is out of 95 asserts, all measured 2026-09-17 against the deployed build.
+#   (2026-12-29, faultfix5) out of 98 now: section 10 has a fourth table, one that starts expanded (for -KeyMutant colsort).
 #   (The pre-fix build for section 14 - live sha 17803533, which is every earlier line's "live js/main.js" -
 #    reads 91/4: the 4 section-14 asserts that need the fix. Its 5 fixture and non-vacuity asserts pass either way,
 #    which is what keeps the section from being vacuous.)
@@ -195,6 +196,11 @@ if ($Mutant6) {
   $new6 = '    function pivotLevelToggleNeedsClicks(table, numRowFields, toggles) { return false;'
   if (([regex]::Matches($src, [regex]::Escape($old6))).Count -ne 1) { throw 'mutant6 anchor not found exactly once (needs pivotLevelToggleNeedsClicks) - update run.ps1' }
   $src = $src.Replace($old6, $new6)
+  # (2026-12-29, faultfix5) and the sort takes a touched table for a flat one again: since pvsweep #1 (2026-11-21) it keeps every group's
+  # rows together, so this way out alone decided nothing any more.
+  $old6b = "const isNested = !!(_pvswBBody && _pvswBBody.querySelector('tr[data-pivot-group], tr.pivot-group-summary-row'))"
+  if (([regex]::Matches($src, [regex]::Escape($old6b))).Count -ne 1) { throw 'mutant6: the nested test of the pivot sort not found exactly once - update run.ps1' }
+  $src = $src.Replace($old6b, 'const isNested = false')
 }
 if ($Mutant7) {
   # The on-demand plan keyed by the key as WRITTEN again: an escaped group expands to nothing,

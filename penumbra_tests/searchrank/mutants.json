@@ -36,7 +36,7 @@
  },
  "m_tagrank": {
   "why": "tag:NAME (exact) gets ranked against its own text instead of newest first",
-  "edits": [["        $rankS = array('sql' => '', 'binds' => array());\n        if ($tagExact !== '' || $tagNone) {","        $rankS = penumbraReportSearchRankSql($isAdmin, 's', $matchTerm, $tagsJoin !== '');\n        if ($tagExact !== '' || $tagNone) {"]],
+  "edits": [["        $rankS = array('sql' => '', 'binds' => array());\n        if ($vfyWord !== '') {","        $rankS = penumbraReportSearchRankSql($isAdmin, 's', $matchTerm, $tagsJoin !== '');\n        if ($vfyWord !== '') {"]],
   "must": ["S-tag"]
  },
  "m_long": {

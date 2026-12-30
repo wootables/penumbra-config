@@ -2,7 +2,7 @@
  "skip": {
   "edits": [
    [
-    "        return !(window.Penumbra && window.Penumbra.journalNotesOut && window.Penumbra.journalNotesOut());\n    }",
+    "        return !(window.Penumbra && window.Penumbra.journalNotesOut && window.Penumbra.journalNotesOut(el));\n    }",
     "        return true;\n    }"
    ]
   ],
@@ -16,7 +16,7 @@
  "cellnull": {
   "edits": [
    [
-    "                if (!notesOut()) return null;\n                var nb = el.querySelector('.journal-notes-btn');",
+    "                if (!notesOut(el)) return null;\n                var nb = el.querySelector('.journal-notes-btn');",
     "                return null;\n                var nb = el.querySelector('.journal-notes-btn');"
    ]
   ],
@@ -81,8 +81,8 @@
  "sigpv": {
   "edits": [
    [
-    "            var sig = n + '|' + rowKey + (keyDirty() ? '|d' : '') + '|' + pvw;\n",
-    "            var sig = n + '|' + rowKey + (keyDirty() ? '|d' : '');\n"
+    "            var sig = n + '|' + rowKey + (keyDirty() ? '|d' : '') + '|' + pvw + notesSay(noteKeyCol(rowKey));",
+    "            var sig = n + '|' + rowKey + (keyDirty() ? '|d' : '') + notesSay(noteKeyCol(rowKey));"
    ]
   ],
   "must": [
@@ -99,12 +99,13 @@
  "save": {
   "edits": [
    [
-    "            if (window._penumbraJournalNotesExport) viewOptions.journalNotesExport = true;\n",
+    "        if (window._penumbraJournalNotesExport) viewOptions.journalNotesExport = true;\n",
     ""
    ]
   ],
   "must": [
    "T-on",
+   "T-rownotes-off",
    "T-rownotes-back"
   ],
   "scn": null
@@ -242,8 +243,8 @@
  "swdisable": {
   "edits": [
    [
-    "                .prop('disabled', !window._penumbraJournalRowNotes);",
-    "                .prop('disabled', false);"
+    "            if (last) { window._penumbraJournalRowNotes = false; window._penumbraJournalNotesFirstOff = false; }",
+    "            if (last) window._penumbraJournalNotesFirstOff = false;"
    ]
   ],
   "must": [
@@ -306,7 +307,7 @@
  "hoverpv": {
   "edits": [
    [
-    "                if (notePv && notePv.scrollWidth > notePv.clientWidth && !cell.closest('.pnb-notes-narrow')) hasOverflow = true;",
+    "                if (notePv && notePv.scrollWidth > notePv.clientWidth && window.getComputedStyle(notePv).visibility !== 'hidden') hasOverflow = true;",
     "                if (false) hasOverflow = true;"
    ]
   ],
@@ -334,7 +335,7 @@
  "globalnotes": {
   "edits": [
    [
-    "                if (_pNotes && testCondition(condition.op === '=' ? 'contains' : condition.op, condition.value, _pNotes)) return true;\n",
+    "                if (_pNotes && _pNotes.some(function (t) { return testCondition(condition.op === '=' ? 'contains' : condition.op, condition.value, t); })) return true;\n",
     ""
    ]
   ],
@@ -393,7 +394,7 @@
  "notneg": {
   "edits": [
    [
-    "                    if (_nNotes && testCondition(positiveOp === '=' ? 'contains' : positiveOp, condition.value, _nNotes)) return false;\n",
+    "                    if (_nNotes && _nNotes.some(function (t) { return testCondition(positiveOp === '=' ? 'contains' : positiveOp, condition.value, t); })) return false;\n",
     ""
    ]
   ],
@@ -482,8 +483,8 @@
  "narrowcss": {
   "edits": [
    [
-    "table.pnb-notes-narrow > tbody > tr > td.journal-notes-col .journal-notes-preview {",
-    "table.pnb-notes-narrow-x > tbody > tr > td.journal-notes-col .journal-notes-preview {",
+    "table.pnb-notes-narrow > tbody > tr > td.journal-notes-col[data-column=\"__JOURNAL_NOTES\"] .journal-notes-preview {",
+    "table.pnb-notes-narrow-x > tbody > tr > td.journal-notes-col[data-column=\"__JOURNAL_NOTES\"] .journal-notes-preview {",
     "css"
    ]
   ],
@@ -497,7 +498,7 @@
  "narrowmark": {
   "edits": [
    [
-    "if (want[i] !== null && tables[i].classList.contains(NOTES_NARROW) !== want[i]) tables[i].classList.toggle(NOTES_NARROW, want[i]);",
+    "if (w[2] !== null && w[0].classList.contains(w[1]) !== w[2]) w[0].classList.toggle(w[1], w[2]);",
     ""
    ]
   ],
@@ -511,8 +512,8 @@
  "narrowstick": {
   "edits": [
    [
-    "tables[i].classList.toggle(NOTES_NARROW, want[i]);",
-    "tables[i].classList.add(NOTES_NARROW);"
+    "w[0].classList.toggle(w[1], w[2]);",
+    "w[0].classList.add(w[1]);"
    ]
   ],
   "must": [

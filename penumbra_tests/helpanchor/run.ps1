@@ -16,6 +16,7 @@
 # Run from PowerShell (not Git Bash: UNC paths); the execution policy refuses .ps1 files on the share:
 #   & ([scriptblock]::Create([IO.File]::ReadAllText('\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\helpanchor\run.ps1'))) -MainJs <f> -DashJs <f>
 param([string]$MainJs = '', [string]$DashJs = '', [string]$OrigMainJs = '', [string]$OrigDashJs = '', [string]$Out = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $webroot = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'
 $here = if ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\helpanchor' }

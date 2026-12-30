@@ -79,7 +79,7 @@ MUTANTS = {
     's-map': ([('sr', "            $r['targetColumn'] = strtoupper($map[$t]);", "            $r['targetColumn'] = $t;"),
                ('sr', "        if (isset($prepared['targetColumn']) && is_string($prepared['targetColumn']) && isset($_jAliasFmt[strtoupper($prepared['targetColumn'])])) {\n", "        if (false) {\n")], ['P-E-map', 'P-E-who'], []),
     # the email: a rule reading the Notes drawn
-    's-notes': ([('sr', "        if ($notes !== '' && !empty($r['condition']) && penumbra_hl_reads_column($r['condition'], $notes, $rows)) continue;\n", "")], ['P-E-map', 'P-E-notesOff'], []),
+    's-notes': ([('sr', "        foreach (empty($r['condition']) ? array() : array_keys($notes) as $n) { if (penumbra_hl_reads_column($r['condition'], (string)$n, $rows)) continue 2; }\n", "")], ['P-E-map', 'P-E-notesOff'], []),
     # the editor: a wait still dropped when the view closes; or when another box takes over
     'e-flush': ([('mod', "        function hlClose() {\n            edFlush();", "        function hlClose() {\n            clearTimeout(edTimer); edPend = '';")], ['L-hjtog-quickDone'], ['hjtog']),
     'e-switch': ([('mod', "            if (edPend && edPend !== w) edFlush();\n", "")], ['L-hjtog-dataCond'], ['hjtog']),

@@ -34,6 +34,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File <a local copy of run.ps1> -Here <this dir>
 # =============================================================================
 param([string]$App = '', [string]$Mutant = '', [switch]$Mutants, [string]$Here = '')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = if ($Here) { $Here } elseif ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\schedkey' }
 $php = '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\php.exe'

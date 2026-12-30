@@ -52,6 +52,7 @@
 param([string]$App = '', [string]$IndexPhp = '', [string]$MainJs = '', [string]$JournalJs = '', [string]$PresetsJs = '',
       [string]$QueryPhp = '', [string]$DashPhp = '', [string]$HelpPhp = '', [string]$Here = '',
       [string]$Mutant = '', [switch]$Mutants, [switch]$CheckAnchors, [switch]$Keep, [string]$Summary = 'summary.txt')
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false   # (2026-12-29, conscp) read what PHP and Edge print as UTF-8: a new console has code page 437, and there each sign outside ASCII came garbled
 $ErrorActionPreference = 'Stop'
 $here = if ($Here) { $Here } elseif ($PSScriptRoot) { $PSScriptRoot } else { '\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests\ownerview' }
 $live = '\\oitras.oit.ncsu.edu\c$\inetpub\wwwroot\sponsor_migration\penumbra'

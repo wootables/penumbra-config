@@ -33,8 +33,9 @@ if (-not (Test-Path $browser)) { $browser = 'C:\Program Files (x86)\Microsoft\Ed
 $u8 = New-Object System.Text.UTF8Encoding($false)
 
 $mutants = @{
-  'engine'  = @('                            penumbraPivotSearchFormulaPass(_derivedMap, postFilterAggTypes,', '                            (function () {})(_derivedMap, postFilterAggTypes,')
-  'preview' = @('                penumbraPivotSearchFormulaPass(derivedMap, aggTypes,', '                (function () {})(derivedMap, aggTypes,')
+  # (2026-12-29, faultfix5) one helper computes both since pvsweep3 (_pvsw3PDerivedMap): each caller hands it no formulas
+  'engine'  = @('_derivedMap = _pvsw3PDerivedMap(pivotDataObj, postFilterAggTypes, settings, _pfDisplayLabels);', '_derivedMap = _pvsw3PDerivedMap(pivotDataObj, postFilterAggTypes, $.extend({}, settings, { aggFormulas: null }), _pfDisplayLabels);')
+  'preview' = @('var derivedMap = _pvsw3PDerivedMap(pivotObj, aggTypes, settings, buildAggDisplayLabels(aggTypes, settings.aggLabels || null));', 'var derivedMap = _pvsw3PDerivedMap(pivotObj, aggTypes, $.extend({}, settings, { aggFormulas: null }), buildAggDisplayLabels(aggTypes, settings.aggLabels || null));')
   'hollow'  = @('                if (finalDataToRender.length === 0) {', '                if (false) {')
   'names'   = @('        var _pnMask = penumbraParenNameMask(tokens, operatorKeys);', '        var _pnMask = null;')
 }
