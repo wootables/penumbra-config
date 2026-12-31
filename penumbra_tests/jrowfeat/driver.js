@@ -400,7 +400,7 @@
           'status "' + statusText() + '" notes header ' + !!document.querySelector('#tableHeader th[data-column="__JOURNAL_NOTES"]'));
       // 9) the panel's copy: its parts by name (numbered steps until 2026-12-24, jopts; Row notes was a third until 2026-12-28, ncols), no em-dashes (the user's rule for UI text).
       var txt = panelText(), parts = Array.prototype.map.call(document.querySelectorAll('#journalRowConfig .jrc-part > .jrc-name'), function (e) { return e.textContent.trim(); }).join('|');
-      rec('T-cfg-copy', txt.indexOf('—') === -1 && parts === 'Row key|Columns' && !/\bstep \d/i.test(txt),
+      rec('T-cfg-copy', txt.indexOf('—') === -1 && parts === 'Row key|Columns|Files' && !/\bstep \d/i.test(txt),
           'em-dashes ' + (txt.split('—').length - 1) + ', parts ' + parts + ', a step named ' + /\bstep \d/i.test(txt));
     },
     // Changing the key of a report that already has marks / notes warns that

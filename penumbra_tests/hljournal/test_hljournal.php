@@ -47,7 +47,10 @@ $jt = array('colNames' => array('DONE'), 'colMeta' => array(array('key' => 'k1',
             'keyUpper' => array('V_ID'), 'stateMap' => array(),
             'whoMeta' => array(array('key' => 'k1', 'kind' => 'by', 'name' => 'DONE BY'), array('key' => 'k1', 'kind' => 'on', 'name' => 'DONE ON')),
             'whoNames' => array('DONE BY', 'DONE ON'), 'whoMap' => array(), 'aliasMap' => array(),
-            'notesName' => 'NOTES', 'notesMap' => array(), 'notesSearch' => 'NOTES', 'notesCount' => array());
+            // (2026-12-30, faultfix6) the two notes in the resolver's own lists too: since notelook a mail's rule reads them there, not in the cell,
+            // so with empty lists a rule on the Notes that was let through drew nothing, and s-notes and s-wire no longer turned E-notesOff red
+            'notesName' => 'NOTES', 'notesMap' => array('ID-1002' => '2026-10-14 harness: budget sent to the PI', 'ID-1003' => '2026-10-14 harness: budget sent to the PI'), 'notesSearch' => 'NOTES',
+            'notesCount' => array('ID-1002' => 1, 'ID-1003' => 1));
 $rows = array();
 for ($i = 1; $i <= 9; $i++) {
     $done = ($i % 3 === 0);

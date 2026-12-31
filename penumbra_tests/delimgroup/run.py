@@ -230,7 +230,7 @@ MUTANTS = {
     'xother': ('runner', [('                        if (isset($seenRid[$rid])) continue;' + NL, '')]),
     'xtotal': ('runner', [("    if (is_array($st) && $st['groups'] === count($grouped) && $st['members'] === $members) return $st['rows'];" + NL, '')]),
     'xstrip': ('runner', [('                    unset($_rows[$_ri][PENUMBRA_GROUP_ROWID]);' + NL, '')]),
-    'xtag': ('runner', [('            if ($_gbRowIds) {' + NL + '                foreach ($data as $_ri => $_rr)', '            if (false) {' + NL + '                foreach ($data as $_ri => $_rr)')]),
+    'xtag': ('runner', [('            if ($_gbRowIds || $_nRead) {' + NL + '                foreach ($data as $_ri => $_rr)', '            if (false) {' + NL + '                foreach ($data as $_ri => $_rr)')]),
     'xjtag': ('runner', [('                $_gbRowIds = true;' + NL + '                foreach ($data as $_ri => $_rr) { if (is_array($_rr)) $data[$_ri][PENUMBRA_GROUP_ROWID] = $_ri; }' + NL + '                $grouped = array();',
                           '                $grouped = array();')]),
     # (grpbucket round) delimfix: the list rule; grpbucket: the dialog's second dropdown; xlsxfoot: the outline sheet

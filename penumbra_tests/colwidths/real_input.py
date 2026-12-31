@@ -15,16 +15,24 @@ sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests
 
 RUN = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else sys.exit(__doc__)
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-PORT = 9336
 prof = pnbserve.watch(tempfile.mkdtemp(prefix='pnbedge_cwr_'))
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files',
                          '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
-                         '--user-data-dir=' + prof, '--window-size=1400,1000', '--remote-debugging-port=%d' % PORT,
+                         '--user-data-dir=' + prof, '--window-size=1400,1000', '--remote-debugging-port=0',
                          '--remote-allow-origins=*', 'about:blank'])
+
+
+def edge_port():
+    """The port this browser has taken. (2026-12-30) Edge picks a free one (--remote-debugging-port=0) and writes it into its own profile folder. It was
+    always 9336: of two runs at once on one PC, the second got the first one's browser and page."""
+    with open(os.path.join(prof, 'DevToolsActivePort')) as f:       # not there yet: OSError; half written: ValueError. Who calls tries again
+        return int(f.readline())
+
+
 ws_url = None
 for _ in range(60):
     try:
-        tl = json.load(urllib.request.urlopen('http://127.0.0.1:%d/json' % PORT, timeout=2))
+        tl = json.load(urllib.request.urlopen('http://127.0.0.1:%d/json' % edge_port(), timeout=2))
         pages = [t for t in tl if t.get('type') == 'page' and t.get('url', '').startswith('about:blank')]
         if pages:
             ws_url = pages[0]['webSocketDebuggerUrl']

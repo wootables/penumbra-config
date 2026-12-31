@@ -15,6 +15,7 @@ $config = array();
 if (!function_exists('penumbra_home')) { function penumbra_home() { return dirname(__DIR__) . '/home'; } }
 function queryViaOci8($sql, $binds = array(), $callTimeoutMs = 0, $memBudgetBytes = 0) {
     $GLOBALS['Q'][] = $sql;
+    if (!empty($GLOBALS['DB']['columns']) && stripos($sql, 'ALL_TAB_COLUMNS') !== false) return array(array('CNT' => 1));   // (2026-12-29, notelook) IS_PRIVATE, NOTE_COL are there
     if (stripos($sql, 'FROM PENUMBRA_REPORTS') !== false) return array(array('ID' => 7));
     if (strpos($sql, 'STATE = 2') !== false) return isset($GLOBALS['DB']['fields']) ? $GLOBALS['DB']['fields'] : array();
     if (strpos($sql, 'STATE = 1') !== false) return isset($GLOBALS['DB']['marks']) ? $GLOBALS['DB']['marks'] : array();

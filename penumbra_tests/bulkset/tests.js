@@ -91,8 +91,8 @@
         eq('S5 sort clear = []', s1.sortCriteria, []);
         eq('S6 untouched keys ride through unchanged', [s1.query, s1.columnWidths, s1.pivot, s1.viewOptions, s1.reportSubtitle], [s0.query, s0.columnWidths, s0.pivot, s0.viewOptions, s0.reportSubtitle]);
         ok('S7 the input state is not mutated', JSON.stringify(s0) === s0copy);
-        var s2 = C.applyState(s0, { view: { hideEmail: 'on', hideSearch: 'off', clickToFilter: 'off', bareHeader: 'on' }, headerLayout: 'split' });
-        eq('S8 view options: on deletes hide*, off sets it; flag off deletes, on sets', sortKeys(s2.viewOptions), { bareHeader: true, headerLayout: 'split', hideSearch: true });
+        var s2 = C.applyState(s0, { view: { hideEmail: 'on', hideSearch: 'off', bareHeader: 'on' }, headerLayout: 'split' });   // (2026-12-29, cfall) Click to filter is a column's option now: a report's own stays as it is
+        eq('S8 view options: on deletes hide*, off sets it; flag off deletes, on sets', sortKeys(s2.viewOptions), { bareHeader: true, clickToFilter: true, headerLayout: 'split', hideSearch: true });
         var s3 = C.applyState(s2, { headerLayout: 'default' });
         ok('S9 header layout default = key removed', !('headerLayout' in s3.viewOptions), s3.viewOptions);
         var s4 = C.applyState({ query: 'x' }, { view: { hideViz: 'off' } });
@@ -282,16 +282,18 @@
                 ['a new password', F.plain({ encrypted: true, state_data: encWrap }), { password: { mode: 'change', value: 'new-pw' } }, 'new-pw'],
                 ['a first password', F.plain(), { password: { mode: 'add', value: 'new-pw' } }, 'new-pw']
             ], sealBad = [];
-            // (2026-12-24, rowsave) save_scripts goes along only from a report that has some: the last one
+            // (2026-12-24, rowsave) save_scripts goes along only from a report that has some: the last one. (2026-12-30, nofiles) files only from one that takes none
             var scripted = JSON.parse(F.plain().state_data); scripted.viewOptions = Object.assign({}, scripted.viewOptions, { saveScripts: [{ id: 's1', use: 'add', label: 'New', script: 'x.php', who: 'view', columns: [] }] });
             seals.push(['with save scripts', F.plain({ state_data: JSON.stringify(scripted) }), { password: { mode: 'add', value: 'new-pw' } }, 'new-pw', true]);
+            var noFiles = JSON.parse(JSON.stringify(scripted)); noFiles.viewOptions.journalNoFiles = true;
+            seals.push(['with no files', F.plain({ state_data: JSON.stringify(noFiles) }), { password: { mode: 'add', value: 'new-pw' } }, 'new-pw', true, true]);
             for (var si = 0; si < seals.length; si++) {
                 p = await C.planReport(seals[si][1], ctx0(seals[si][2], { currentPassword: 'old-pw' }));
                 w = JSON.parse((await C.buildPayload(p, 'bsTEST')).state_data);
                 var keys = Object.keys(w).filter(function (k) { return k !== 'scope_tables'; }).sort();   // scope_tables: the server's own, kept
-                if (JSON.stringify(keys) !== JSON.stringify(W.envelope.filter(function (k) { return seals[si][4] || k !== 'save_scripts'; }).sort()) || !(await proves(w, seals[si][3]))) { sealBad.push([seals[si][0], keys]); }
+                if (JSON.stringify(keys) !== JSON.stringify(W.envelope.filter(function (k) { return (seals[si][4] || k !== 'save_scripts') && (seals[si][5] || k !== 'files'); }).sort()) || (seals[si][5] && w.files !== false) || !(await proves(w, seals[si][3]))) { sealBad.push([seals[si][0], keys]); }
             }
-            ok('P31 a sealed report carries what the Save dialog writes, with a check that answers to its password', W.envelope.length === 6 && !sealBad.length, [W.envelope, sealBad]);
+            ok('P31 a sealed report carries what the Save dialog writes, with a check that answers to its password', W.envelope.length === 7 && !sealBad.length, [W.envelope, sealBad]);
         }
 
         // ---------------- P4x: the access list (2026-12-07, bulksync)
@@ -338,8 +340,8 @@
         ok('P70 Row limit on: in words, and warned what it cuts', say(p)[0] === 'Row limit: off (every row) > on (200 rows)' && /200 rows at most/.test(p.warnings[0] || ''), [say(p), p.warnings]);
         p = await C.planReport(withState({}), ctx0({ rowLimit: 'off', footerBadges: 'off' }));
         eq('P71 Row limit off and Footer badges hidden: in words, no warning', [say(p), p.warnings], [['Footer badges: shown > hidden', 'Row limit: on (200 rows) > off (every row)'], []]);
-        p = await C.planReport(withState({}), ctx0({ view: { hideEmptyCols: 'na', hideWatermark: 'off', clickToFilter: 'off' } }));
-        eq('P72 the View Options in the tab\'s words: on / off', say(p), ['Click-to-Filter: on > off', 'Hide Empty Columns: off > on (N/A only)', 'Watermark: on > off']);
+        p = await C.planReport(withState({}), ctx0({ view: { hideEmptyCols: 'na', hideWatermark: 'off' } }));
+        eq('P72 the View Options in the tab\'s words: on / off', say(p), ['Hide Empty Columns: off > on (N/A only)', 'Watermark: on > off']);
         p = await C.planReport(withState({ viewOptions: { hidePagination: true } }), ctx0({ rowsPerPage: { mode: 'set', value: 'none' } }));
         ok('P73 Rows / page under Pagination Controls off: said to have no effect for readers', say(p)[0] === 'Rows / page: 100 > None (table hidden)' && /Pagination Controls are off/.test(p.warnings[0] || ''), [say(p), p.warnings]);
         p = await C.planReport(F.plain(), ctx0({ view: { presetSharing: 'on' }, password: { mode: 'add', value: 'x' } }));

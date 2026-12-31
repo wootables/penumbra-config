@@ -23,7 +23,7 @@ _i = _a.index('--dir'); STAGE = _a[_i + 1]; del _a[_i:_i + 2]
 FILES = ['js/penumbra_fields.js', 'css/penumbra_fields.css', 'js/penumbra_colmenu.js', 'js/penumbra_cards.js', 'js/main.js']
 MJ, PF, PC = 'js/main.js', 'js/penumbra_fields.js', 'css/penumbra_fields.css'
 LC = ['LC-head', 'LC-cells', 'LC-safe', 'LC-readers', 'LC-resolver', 'LC-hist', 'LC-click', 'LC-search', 'LC-pick', 'LC-save', 'LC-same', 'LC-rowmenu', 'LC-headbulk']
-LB = ['LB-typed', 'LB-exact', 'LB-strict', 'LB-strict-pick', 'LB-many', 'LB-refused', 'LB-signin', 'LB-busy', 'LB-abort', 'LB-escape', 'LB-long', 'LB-conflict', 'LB-parts']
+LB = ['LB-typed', 'LB-exact', 'LB-strict', 'LB-strict-pick', 'LB-many', 'LB-refused', 'LB-signin', 'LB-busy', 'LB-abort', 'LB-escape', 'LB-long', 'LB-conflict', 'LB-parts', 'LB-short']
 LU = ['LU-box', 'LU-confirm', 'LU-post', 'LU-undo']
 LS = ['LS-render', 'LS-add', 'LS-from', 'LS-keep', 'LS-try', 'LS-custom', 'LS-custom-no', 'LS-named', 'LS-custom-keep', 'LS-strict', 'LS-rename', 'LS-save',
       'LS-saved', 'LS-saved-only', 'LS-caps', 'LS-kept', 'LS-enc', 'LS-remove', 'LS-cap-btn', 'LS-parse', 'LS-dateprompt']   # (2026-12-20, sweepfix) as run.py's
@@ -120,6 +120,10 @@ M = {
     'lsavebranch': (PF, "        if (_box.lk) { lookupSave(clear); return; }   // (2026-12-19, part B) a lookup column's\n", "", 'lookup', ['LC-save', 'LC-same']),
                     # the text path writes the label alone, the ID dropped, and an unchanged pick as a change
     'lvalid': (PF, "if (!id || id === label || utf8Len(id) > 200 || utf8Len(id) + 1 + utf8Len(label) > MAX_TEXT_BYTES) return label;", "if (!id) return label;", 'lookupbox', ['LB-parts']),
+    # (2026-12-30, lkbounds) an ID the server refuses, in a pick and in an Undo; a term of spaces
+    'lidrule': (PF, "        if (ID_BAD_RE.test(id)) return label;", "", 'lookupbox', ['LB-parts']),
+    'lidundo': (PF, " && !ID_BAD_RE.test(p.id);", ";", 'lookupbox', ['LB-parts']),
+    'lshort': (PF, "        if (term.length < LK_MIN || term.length > MAX_TEXT) {", "        if (term.length > MAX_TEXT) {", 'lookupbox', ['LB-short']),
     'lvalclean': (PF, "id = cleanText(id); label = cleanText(label);", "id = String(id == null ? '' : id); label = String(label == null ? '' : label);", 'lookupbox', ['LB-parts']),
     'lconflictq': (PF, "heldLbl = held ? quoted(def, sp[0], 80) : 'not set'", "heldLbl = held ? sp[0] : 'not set'", 'lookupbox', ['LB-conflict']),
     'lanyway': (PF, "runBtn(anywayId, value ? (isTyped(def) ? 'Use mine anyway'", "runBtn(anywayId, value ? (isText(def) ? 'Use mine anyway'", 'lookupbox', ['LB-conflict']),

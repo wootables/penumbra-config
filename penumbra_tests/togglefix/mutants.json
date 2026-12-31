@@ -3962,8 +3962,8 @@
   "edits": [
    [
     "schedule_runner.php",
-    "    $_pSeen = array();\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt, $jAlias);\n",
-    "    $_pSeen = array();\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt);\n"
+    "    $_pSeen = array();\n    if ($sn) $parsed = _snippet_notes_tree($parsed, $sn, $jAlias);\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt, $jAlias);\n",
+    "    $_pSeen = array();\n    if ($sn) $parsed = _snippet_notes_tree($parsed, $sn, $jAlias);\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt);\n"
    ]
   ],
   "must": [
@@ -3977,8 +3977,8 @@
   "edits": [
    [
     "schedule_runner.php",
-    "        return '';\n    }\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt, $jAlias);\n",
-    "        return '';\n    }\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt);\n"
+    "        return '';\n    }\n    if ($sn) $parsed = _snippet_notes_tree($parsed, $sn, $jAlias);\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt, $jAlias);\n",
+    "        return '';\n    }\n    if ($sn) $parsed = _snippet_notes_tree($parsed, $sn, $jAlias);\n    if ($jt) $parsed = _snippet_normalize_toggle_tree($parsed, $jt);\n"
    ]
   ],
   "must": [
@@ -6943,8 +6943,8 @@
   "edits": [
    [
     "schedule_runner.php",
-    "$evalRow = _snippet_rownum_row($jtRead ? _snippet_toggle_eval_row($row, $jt) : $row, $row);",
-    "$evalRow = _snippet_rownum_row($jt ? _snippet_toggle_eval_row($row, $jt) : $row, $row);"
+    "        // matching the browser engines (condition-aware, value side unsupported).\n        $evalRow = _snippet_rownum_row($jtRead ? _snippet_toggle_eval_row($row, $jt) : $row, $row);",
+    "        // matching the browser engines (condition-aware, value side unsupported).\n        $evalRow = _snippet_rownum_row($jt ? _snippet_toggle_eval_row($row, $jt) : $row, $row);"
    ]
   ],
   "must": [
@@ -6958,8 +6958,8 @@
   "edits": [
    [
     "schedule_runner.php",
-    "if (evaluate_format_condition(_snippet_rownum_row($jtRead ? _snippet_toggle_eval_row($row, $jt) : $row, $row), $parsed)) {   // (hashc) # too\n            // \\x02-guarded",
-    "if (evaluate_format_condition(_snippet_rownum_row($jt ? _snippet_toggle_eval_row($row, $jt) : $row, $row), $parsed)) {   // (hashc) # too\n            // \\x02-guarded"
+    "    foreach ($data as $row) {\n        $evalRow = _snippet_rownum_row($jtRead ? _snippet_toggle_eval_row($row, $jt) : $row, $row);",
+    "    foreach ($data as $row) {\n        $evalRow = _snippet_rownum_row($jt ? _snippet_toggle_eval_row($row, $jt) : $row, $row);"
    ]
   ],
   "must": [

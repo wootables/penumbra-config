@@ -135,6 +135,25 @@ SCN.extend(['hlhd', 'ghlhd', 'hlhdsnip', 'hlhdsnip0', 'hrhd', 'hlhdbad'])   # (2
 # report's Click-to-Filter; the grouped view
 CHK['fsplit'] = ['offered', 'notOnPlain', 'enables', 'stored', 'classOn', 'clickItem', 'rowsListing', 'reMark', 'sepInert', 'oneAnywhere', 'dupOne',
                  'enterOne', 'enterManyInert', 'hoverMarks', 'offWhole', 'badge', 'waitsForFilter', 'resetClears', 'resetOnForced', 'forcedSplit']
+# (2026-12-29, cfall) every column at once, the save, the viewer's off; a report saved with single columns
+CHK['cfall'] = ['offered', 'applies', 'plainLook', 'clickFilters', 'oneOff', 'offInert', 'offBadge', 'linkBack', 'saveLists', 'untickedKeeps', 'saved', 'ownGone', 'ownOverReport',
+                'offForAll', 'stateOff', 'resetAll', 'undo', 'savedOff']
+CHK['cfcol'] = ['fromReport', 'repBadge', 'viewerOff', 'backIsNone', 'allPlain', 'oneRow', 'fewReads', 'closed']
+SCN.extend(['cfall', 'cfcol'])
+# (2026-12-30, calcren / firstsave) a renamed calculated column keeps the report's settings; a new report's first save
+CHK['rnrep'] = ['words', 'ownRule', 'seed', 'renamed', 'again', 'leftOut', 'both', 'twice', 'oldOut']
+CHK['rnuse'] = ['ownSort', 'reused', 'reusedOn']
+CHK['rnuseoff'] = ['ownSort', 'reused', 'reusedOff', 'backOn']
+CHK['rnoth'] = ['seed', 'swap', 'renamed', 'leftOut', 'saved', 'chain']
+CHK['rnothsw'] = CHK['rnothkp'] = ['seed', 'swapped', 'part', 'all']
+for _s in ('rnothrm', 'rnothold', 'rnothzed', 'rnothkeep', 'rnothheld', 'rnothback', 'rnothgone', 'rnothmine', 'rnothdep', 'rnothuse', 'rnothtwo', 'rnothundo', 'rnothgave', 'rnothstay', 'rnothpair', 'rnothboth'): CHK[_s] = ['first', 'then']
+CHK['rnfx'] = ['seed', 'report', 'saved', 'own']
+CHK['rndrop'] = ['gone', 'held', 'later']
+CHK['rncopy'] = ['first', 'second']
+CHK['rnusehalf'] = ['ownSort', 'reused', 'halfSaved', 'halfKept', 'halfLater']
+CHK['rnusecopy'] = ['ownSort', 'reused', 'copyOrders']
+CHK['fnew'] = ['listed', 'reportsNow', 'editedRun', 'relist', 'leaves']
+SCN.extend(['rnrep', 'rnuse', 'rnuseoff', 'rnusehalf', 'rnusecopy', 'rndrop', 'rncopy', 'rnoth', 'rnothsw', 'rnothkp', 'rnothrm', 'rnothold', 'rnothzed', 'rnothkeep', 'rnothheld', 'rnothback', 'rnothgone', 'rnothmine', 'rnothdep', 'rnothuse', 'rnothtwo', 'rnothundo', 'rnothgave', 'rnothstay', 'rnothpair', 'rnothboth', 'rnfx', 'fnew'])
 CHK['gsplit'] = ['groupedClass', 'groupedClick']
 SCN.extend(['fsplit', 'gsplit'])
 # the PHP half's hl mode (the email): its checks, by name
@@ -233,7 +252,7 @@ MUTANTS = {
                   ['L-fsort-sortedByDate'], ['fsort']),
     # (re-anchored 2026-11-16: the click reads _pnbCellFltText since 2c82893, 2026-11-14 - the value first, as before)
     'm-filterraw': ([('main', "        const value = _pnbCellFltText(td).trim();", "        const value = (td.textContent || '').trim();")], ['L-ffilter-valueNotDisplay'], ['ffilter']),
-    'm-filterclass': ([('main', "        if (!document.body.classList.contains('pnb-click-filter') && !this.classList.contains('pnb-cflt'))" + N + "            return;",
+    'm-filterclass': ([('main', "        if (!_pnbCfltCell(this))" + N + "            return;",
                         "        if (!document.body.classList.contains('pnb-click-filter'))" + N + "            return;")],
                       ['L-ffilter-clickFilters', 'L-gfmt-groupClick'], ['ffilter', 'gfmt']),
     'm-enter': ([('main', "        e.preventDefault();" + N + "        _pnbCellFilter(colName, value);", "        e.preventDefault();")], ['L-ffilter-enterFilters'], ['ffilter']),
@@ -440,7 +459,7 @@ MUTANTS = {
     'j-filterrow': ([('mod', "data-sec=\"filter\"><div class=\"pnb-colopt-lbl\">Filter</div>", "data-sec=\"links\"><div class=\"pnb-colopt-lbl\">Links</div>")],
                     ['L-fform-filterOwnRow', 'L-fform-formRows'], ['fform']),
     'j-filtertext': ([('mod', "> Click a table cell to filter by that value</label>", "> Click a value to filter the table</label>")], ['L-fform-filterOwnRow'], ['fform']),
-    'm-badgewords': ([('main', "w: 'Click a table cell to filter by that value' }", "w: 'Click a value to filter' }")], ['L-fform-badgeWords'], ['fform']),
+    'm-badgewords': ([('main', "w: 'Click a table cell to filter by that value' + (cfo", "w: 'Click a value to filter' + (cfo")], ['L-fform-badgeWords'], ['fform']),
     'h-tipfilter': ([('help', "<li><strong>Filter</strong> - click a table cell to filter by that value.</li>", "<li><strong>Filter</strong> - click a value to filter.</li>")],
                     ['S-helpFilterRow'], []),
     # --- (2026-10-15, WCAG) the sort lanes' names + state; the hint links by keyboard
@@ -548,7 +567,7 @@ MUTANTS = {
                 ['L-hrsave-afterOwn', 'L-hrsave-afterBadges'], ['hrsave']),
     'm-rawkeep': ([('main', '            if (Object.keys(raw.highlights).length) state.columnHighlights = raw.highlights;' + N, '')], ['L-hrnomod-saveKeeps'], ['hrnomod']),
     'm-rawlink': ([('main', 'if (!_pnbColOptOn()) return _pnbColOptsRawCopy();', 'if (!_pnbColOptOn()) return { formats: fm, highlights: hm };')], ['L-hrnomod-linkKeeps'], ['hrnomod']),
-    'm-savedsame': ([('main', "if (String(savedId || '') === String(currentLoadedStateName || '')) {", 'if (true) {')], ['L-hrsave-copyKeepsOwn'], ['hrsave']),
+    'm-savedsame': ([('main', "        if (same) {" + N + "            _pnbColOptsCols()", "        if (true) {" + N + "            _pnbColOptsCols()")], ['L-hrsave-copyKeepsOwn'], ['hrsave']),
     # the module: Off for me, opening a report rule, unchanged = the report's (and changed back),
     # the report's format named, Reset's controls, the report's rows, a copy's tag and place
     # (hlx, 2026-11-16) re-anchored to the x's click: the old box's change listener is still in the module, but nothing fires it
@@ -636,11 +655,11 @@ MUTANTS = {
 # (2026-11-02, cfsplit) a list column's Split by ;: the value read, its cells, the click, the cut, Enter, the mark, the badge,
 # Reset, the report's Click-to-Filter; the popover's box, its greying, its pick; the help, the stylesheet
 MUTANTS.update({
-    'sp-get': ([('main', "        if (typeof o.split === 'string' && groupDelimDef(o.split)) out.split = o.split;   // (cfsplit) the list's separator id" + N, "")],
+    'sp-get': ([('main', "        if (typeof o.split === 'string' && (o.split === 'none' || groupDelimDef(o.split))) out.split = o.split;   // (cfsplit) the list's separator id" + N, "")],
                ['L-fsplit-classOn', 'L-fsplit-clickItem'], ['fsplit']),
-    'sp-store': ([('main', "        else if (key === 'split') _pnbColOptWrite(col, { split: value === true ? (_pnbColSplitId(col) || null) : null });", "        else if (key === 'split') return;")],
+    'sp-store': ([('main', "            _pnbColOptWrite(col, { split: _sp === _rs ? null : (_sp || 'none') });", "            return;")],
                  ['L-fsplit-stored', 'L-fsplit-classOn'], ['fsplit']),
-    'sp-render': ([('main', "filter: o.filter === true, split: o.split || '' };", "filter: o.filter === true, split: '' };")], ['L-fsplit-classOn', 'L-gsplit-groupedClass'], ['fsplit', 'gsplit']),
+    'sp-render': ([('main', "off: cf.off, split: cf.split };", "off: cf.off, split: '' };")], ['L-fsplit-classOn', 'L-gsplit-groupedClass'], ['fsplit', 'gsplit']),
     'sp-class': ([('main', "        if (ro && ro.split) td.classList.add('pnb-cflt-split');", "        if (false) td.classList.add('pnb-cflt-split');")], ['L-fsplit-classOn', 'L-gsplit-groupedClass'], ['fsplit', 'gsplit']),
     'sp-click': ([('main', "        const split = _pnbCfltSplitOf(td);", "        const split = null;")], ['L-fsplit-clickItem', 'L-fsplit-sepInert', 'L-gsplit-groupedClick'], ['fsplit', 'gsplit']),
     'sp-hit': ([('main', "                if (x >= bs[b].left - 1 && x <= bs[b].right + 1 && y >= bs[b].top - 1 && y <= bs[b].bottom + 1) return its[i].v;", "                if (true) return its[i].v;")],
@@ -656,24 +675,75 @@ MUTANTS.update({
                  ['L-fsplit-hoverMarks'], ['fsplit']),
     'sp-cond': ([('main', "        _applyLinkSearch(q);" + N + "        return true;", "        _applyLinkSearch(col + ' = //' + value + '//');" + N + "        return true;")],
                 ['L-fsplit-clickItem', 'L-fsplit-rowsListing'], ['fsplit']),
-    'sp-forced': ([('main', "        if (!document.body.classList.contains('pnb-click-filter') && !td.classList.contains('pnb-cflt')) return null;", "        if (!td.classList.contains('pnb-cflt')) return null;")],
+    'sp-forced': ([('main', "        if (!_pnbCfltCell(td)) return null;", "        if (!td.classList.contains('pnb-cflt')) return null;")],
                   ['L-fsplit-forcedSplit'], ['fsplit']),
-    'sp-gate': ([('main', "        if (!document.body.classList.contains('pnb-click-filter') && !td.classList.contains('pnb-cflt')) return null;" + N, "")], ['L-fsplit-waitsForFilter'], ['fsplit']),
-    'sp-badge': ([('main', "            if (o.split) bits.push({ t: 'SPLIT', own: true, w: 'Split by ' + groupDelimDef(o.split).sym + ': a click filters by the one value clicked' });" + N, "")],
+    'sp-gate': ([('main', "        if (!_pnbCfltCell(td)) return null;" + N, "")], ['L-fsplit-waitsForFilter'], ['fsplit']),
+    'cf-look': ([('main', "return { filter: on && !all, off: !on && all,", "return { filter: on, off: !on && all,")], ['L-cfall-plainLook', 'L-cfcol-allPlain'], ['cfall', 'cfcol']),
+    'cf-off': ([('main', "return { filter: on && !all, off: !on && all,", "return { filter: on && !all, off: false,")], ['L-cfall-oneOff', 'L-cfall-offInert'], ['cfall']),
+    'cf-save': ([('main', "        _pnbCfSaveInto(state, ticked);   // (cfall)" + N, "")], ['L-cfall-untickedKeeps'], ['cfall']),
+    'cf-own': ([('main', "            if (same) _pnbCfSavedOwn();" + N, "")], ['L-cfall-ownGone'], ['cfall']),
+    # (2026-12-30) calcren: the run / the click map / the sort order / the save / the settled name; firstsave: each half
+    'rn-run': ([('main', "_pnbSettingsState = _pnbCalcRenState(decodedState || _pnbRerunReportState() || _pnbEditedReportState());", "_pnbSettingsState = (decodedState || _pnbRerunReportState() || _pnbEditedReportState());")], ['L-rnrep-renamed'], ['rnrep']),
+    'rn-rule': ([('main', "_pnbRenRules(from[ok], _pnbRenFor(x, '', _pnbRenNames())) :", 'from[ok] :')], ['L-rnrep-renamed'], ['rnrep']),
+    'rn-old': ([('main', "        _pnbCalcRenOld.forEach(old);" + N, "")], ['L-rnrep-twice'], ['rnrep']),
+    'rn-taken': ([('main', "if (nk !== undefined && !taken) return;", "if (nk !== undefined) return;")], ['L-rnuse-reused', 'L-rnuse-reusedOn'], ['rnuse']),
+    'rn-kept': ([('main', "            if (kept) _PNB_REN_KEYS", "            if (false) _PNB_REN_KEYS")], ['L-rnuseoff-reusedOff'], ['rnuseoff']),
+    'fs-again': ([('main', "if (!currentLoadedStateName && _pnbSaveBase && new URLSearchParams(", "if (false && new URLSearchParams(")], ['L-fnew-leaves'], ['fnew']),
+    'fs-opened': ([('main', "if (!currentLoadedStateName || !(_pnbScBaseNow && _pnbScBaseNow.id && _pnbScBaseNow.id !== String(response.new_id || shortId))) { try { _csSavedToReport(", "if (!(_pnbScBaseNow && _pnbScBaseNow.id && _pnbScBaseNow.id !== String(response.new_id || shortId))) { try { _csSavedToReport(")], ['L-fnew-reportsNow'], ['fnew']),
+    'rn-half': ([('main', "{ x.was = x.hold || x.was; x.mine = 'PNBRENOWN'; return true; }", 'return true;')], ['L-rnusehalf-halfKept', 'L-rnusehalf-halfLater'], ['rnusehalf']),
+    'ro-take': ([('main', '_pnbCalcRenTake(gone[0]);', '')], ['L-rnothback-first', 'L-rnothgone-first'], ['rnothback', 'rnothgone']),
+    'ro-put': ([('main', '_pnbCalcRenPut(v.gone[0]);', '')], ['L-rnothback-then'], ['rnothback']),
+    'ro-deps': ([('main', '_pnbCalcRenTake(gone[0]);', 'gone.forEach(_pnbCalcRenTake);')], ['L-rnothdep-first', 'L-rnothdep-then'], ['rnothdep']),
+    'ro-went': ([('main', '} else if (was) w = ', '} else w = !was ? _pnbRenText(w, p.o, p.n) : ')], ['L-rnothuse-first'], ['rnothuse']),
+    'ro-gave': ([('main', '_pnbCalcRen.concat(_pnbCalcRenOff).some(function (y) { return y.o === x.n; })', '_pnbCalcRen.some(function (y) { return y.o === x.n; })')], ['L-rnothgave-first', 'L-rnothgave-then'], ['rnothgave']),
+    'ro-stay': ([('main', 'if (p.n === C || (p.x.kept && !own)) return w;', 'if (p.n === C) return w;')], ['L-rnothstay-first'], ['rnothstay']),
+    # (fxkeep) the rewriting as it was: the report's formula, the viewer's own
+    'rf-report': ([('main', "_pnbRenRules(from[ok], _pnbRenFor(x, '', _pnbRenNames())) : from[ok];", "_pnbRenRules(from[ok], _pnbRenFor(x, '', _pnbRenNames())) : k === 'columnSummaryFormulas' ? String(from[ok]).replace(new RegExp('\\\\b' + x.o + '\\\\b', 'gi'), x.n) : from[ok];")], ['L-rnfx-report', 'L-rnfx-saved'], ['rnfx']),
+    'rf-own': ([('main', "mv(userColumnWidths); mv(userColumnSummaries); mv(userColumnSummaryFormulas);", "mv(userColumnWidths); mv(userColumnSummaries); mv(userColumnSummaryFormulas); if (userColumnSummaryFormulas[NU]) userColumnSummaryFormulas[NU] = userColumnSummaryFormulas[NU].replace(new RegExp(O, 'gi'), NU);")], ['L-rnfx-own'], ['rnfx']),
+    'ro-both': ([('main', "return own && own.b === w && p.n === p.x.o ? own.a : _pnbRenText(w, p.n, 'PNBREN0X') !== w ? w : ", 'return ')], ['L-rnothboth-first'], ['rnothboth']),
+    'ro-pair': ([('main', "w = w === (on ? was.a : was.b) ? (on ? was.b : was.a) : _pnbRenText(w, p.n, 'PNBREN0X') !== w ? w : _pnbRenText(w, p.o, p.n);", 'w = _pnbRenText(w, p.o, p.n);')], ['L-rnothpair-then'], ['rnothpair']),
+    'ro-last': ([('main', '        _pnbCalcRenOff = _pnbCalcRenOff.filter(function (x) { return x.n !== C; });   // an', '        // an')], ['L-rnothtwo-then'], ['rnothtwo']),
+    'ro-off': ([('main', 'return y.n === x.o && !y.kept && _pnbRenHas(state || {}, y.n); }); });', 'return y.n === x.o; }); });')], ['L-rnothundo-then'], ['rnothundo']),
+    'ro-mine': ([('main', 'if (x.kept && _pnbRenHas(state || {}, x.n)) _pnbRenOwnRules(', 'if (false) _pnbRenOwnRules(')], ['L-rnothmine-then'], ['rnothmine']),
+    'rn-copy': ([('main', "            _csReportRaw = orders;" + N, ""), ('main', "        if (orders) _csReportFrom({ customSortOrders: orders });" + N, "")], ['L-rnusecopy-copyOrders', 'L-rncopy-second'], ['rnusecopy', 'rncopy']),
+    'rn-none': ([('main', "(m && typeof m === 'object' && !Array.isArray(m)) ? m : {} }).customSortOrders);", "(m && typeof m === 'object' && !Array.isArray(m)) ? m : null }).customSortOrders);"), ('main', "if (!m && _pnbCalcRen.some(", "if (false && _pnbCalcRen.some(")], ['L-rndrop-held', 'L-rndrop-later'], ['rndrop']),
+    'rn-own': ([('main', '            _pnbRenOwnRules([{ o: O, n: NU, x: ', '            if (false) _pnbRenOwnRules([{ o: O, n: NU, x: ')], ['L-rnrep-ownRule'], ['rnrep']),
+    'ro-other': ([('main', 'l.some(function (p) { return p.o === c.toUpperCase(); })) return;', '!/^DUO$/.test(c)) return;')], ['L-rnoth-renamed'], ['rnoth']),
+    'ro-state': ([('main', "if (k === 'columnHighlights' && names.length) {", "if (false) {")], ['L-rnoth-renamed', 'L-rnothsw-swapped'], ['rnoth', 'rnothsw']),
+    'ro-back': ([('main', '        if (names.length && state.columnHighlights) Object', '        if (false) Object')], ['L-rnoth-leftOut', 'L-rnothkp-part'], ['rnoth', 'rnothkp']),
+    'ro-letters': ([('main', 'return Object.assign({}, r, { w: says[i].w });', 'break;')], ['L-rnoth-leftOut', 'L-rnothrm-first'], ['rnoth', 'rnothrm']),
+    'ro-apart': ([('main', '&& !x.apart) { x.apart = true; x.as = x.n; }', '&& !x.apart) { }')], ['L-rnothsw-part'], ['rnothsw']),
+    'ro-wrong': ([('main', 'return left.indexOf(p.x) === -1 || _pnbCalcRen.some(function (y) { return y.n === p.o && left.indexOf(y) === -1; }); };', 'return left.indexOf(p.x) === -1; };')], ['L-rnothsw-part'], ['rnothsw']),
+    'ro-kept': ([('main', 'if (x && x.kept) { state.col', 'if (false) { state.col'), ('main', 'if (p.n === C || (p.x.kept && !own)) return w;', 'if (p.n === C) return w;')], ['L-rnothrm-first'], ['rnothrm']),   # two guards for one case: both off
+    'ro-taken': ([('main', 'y.n === x.o && !y.kept && _pnbRenHas(state || {}, y.n); }) && !x.apart', 'y.n === x.o && _pnbRenHas(state || {}, y.n); }) && !x.apart')], ['L-rnothkeep-then'], ['rnothkeep']),
+    'ro-as': ([('main', 'o: x.apart ? x.as : x.o, n: x.n, x: x', 'o: x.apart ? x.n : x.o, n: x.n, x: x')], ['L-rnothzed-then'], ['rnothzed']),
+    'ro-hold': ([('main', '            if (x.hold.columnHighlights) x.hold', '            if (false) x.hold')], ['L-rnothheld-then'], ['rnothheld']),
+    'ro-oldown': ([('main', '        if (!x) return names.filter(function (p) { return p.o !== C; });', '        if (!x) return names;')], ['L-rnothold-first'], ['rnothold']),
+    'ro-once': ([('main', "        if (l.length < 2) return l.length ? _pnbRenText(s, l[0].o, l[0].n) : s;", "        if (l.length) { l.forEach(function (x) { s = _pnbRenText(s, x.o, x.n); }); return s; }")], ['L-rnoth-swap'], ['rnoth']),
+    'rn-chain': ([('main', 'from = x; return false; });   // A to B to C', 'return false; });   // A to B to C')], ['L-rnrep-again'], ['rnrep']),
+    'rn-sort': ([('main', "            _csReportFrom({ customSortOrders: _csReportRaw });", "")], ['L-rnrep-renamed'], ['rnrep']),
+    'rn-save': ([('main', "        _pnbCalcRenForSave(stateObject);   // (calcren)" + N, "")], ['L-rnrep-leftOut'], ['rnrep']),
+    'rn-move': ([('main', "                c = c || Object.assign({}, m);" + N, "                c = c || Object.assign({}, m); delete c[ok];" + N)], ['L-rnrep-both'], ['rnrep']),
+    'fs-own': ([('main', "var same = !currentLoadedStateName || String(", "var same = String(")], ['L-fnew-reportsNow', 'L-fnew-relist'], ['fnew']),
+    'fs-edit': ([('main', "if (!currentLoadedStateName && !_pnbSaveBase) return null;", "if (!currentLoadedStateName) return null;")], ['L-fnew-editedRun'], ['fnew']),
+    'fs-sort': ([('main', "if (!_pnbColOptOn() || (currentLoadedStateName && String(savedId || '') !== String(currentLoadedStateName))) {", "if (!_pnbColOptOn() || String(savedId || '') !== String(_spPrefKey())) {")], ['L-fnew-reportsNow'], ['fnew']),
+    'cf-link': ([('main', "out.cfall = v.ca; }", "}")], ['L-cfall-linkBack'], ['cfall']),
+    'cf-report': ([('main', "        _pnbCfReportFrom(st);   // (cfall)" + N, "")], ['L-cfcol-fromReport', 'L-cfall-ownGone'], ['cfcol', 'cfall']),
+    'sp-badge': ([('main', "            else if (cfl.split) bits.push({ t: 'SPLIT', own: !!o.split, w: 'Split by ' + groupDelimDef(cfl.split).sym + ': a click filters by the one value clicked' + (o.split ? '' : ' (the report\\'s)') });" + N, "")],
                  ['L-fsplit-badge'], ['fsplit']),
     'sp-reset': ([('main',
                    '_pnbColOptWrite(col, { fmt: null, filter: null, split: null, deep: null, hl: null, hlOff: null, so: null });',
                    '_pnbColOptWrite(col, { fmt: null, filter: null, deep: null, hl: null, hlOff: null, so: null });')],
                  ['L-fsplit-resetClears', 'L-fsplit-forcedSplit'], ['fsplit']),
-    'sp-pop': ([('main', "forced: allFilter, split: _pnbColSplitPop(col, o) } : null,", "forced: allFilter, split: null } : null,")], ['L-fsplit-offered'], ['fsplit']),
+    'sp-pop': ([('main', "forced: _pnbDashHosted(), split: _pnbColSplitPop(col, o) } : null,", "forced: _pnbDashHosted(), split: null } : null,")], ['L-fsplit-offered'], ['fsplit']),
     # the module: no box, never greyed, its greying not following Click to filter, no pick, Reset leaving it ticked, not
     # counted as the viewer's own (Reset greyed)
     'sp-box': ([('mod', "(cfg.filter.split ? '<label class=\"pnb-colopt-check pnb-colopt-indent\">", "(false ? '<label class=\"pnb-colopt-check pnb-colopt-indent\">")], ['L-fsplit-offered'], ['fsplit']),
     'sp-grey': ([('mod', " + (cfg.filter.value || cfg.filter.forced ? '' : ' disabled') + ", " + ")], ['L-fsplit-offered'], ['fsplit']),
     'sp-sync': ([('mod', "            else if (k === 'filter') { changed('filter', !!t.checked); syncSplitUi(); }", "            else if (k === 'filter') { changed('filter', !!t.checked); }")], ['L-fsplit-enables'], ['fsplit']),
     'sp-change': ([('mod', "            else if (k === 'split') changed('split', !!t.checked);\n", "")], ['L-fsplit-stored'], ['fsplit']),
-    'sp-resetui': ([('mod', "            var sp = q('[data-co=\"split\"]'); if (sp) sp.checked = false;\n", "")], ['L-fsplit-resetClears'], ['fsplit']),
-    'sp-own': ([('mod', "            if (sp && sp.checked) any = true;\n", "")], ['L-fsplit-resetOnForced'], ['fsplit']),
+    'sp-resetui': ([('mod', "            var sp = q('[data-co=\"split\"]'); if (sp) sp.checked = !!cfg.filter.split.dflt;\n", "")], ['L-fsplit-resetClears'], ['fsplit']),
+    'sp-own': ([('mod', "            if (sp && sp.checked !== !!cfg.filter.split.dflt) any = true;\n", "")], ['L-fsplit-resetOnForced'], ['fsplit']),
     # the help, the stylesheet
     'sp-help': ([('topic', '(list columns)</td>', '(lists)</td>')], ['S-helpSplit'], []),
     'sp-css': ([('css', '::highlight(pnb-cflt-item) {', '::highlight(pnb-cflt-none) {')], ['S-cssSplit'], []),
@@ -850,11 +920,13 @@ def hook(src):
              # (2026-10-24, hlhead) the snippet rendered again (an emptied editor: format(header)'s headers back)
              'rsn': 'renderReportSnippet',
              # (2026-12-04, optsplit) View Options > Column Options: the gate, its reads and its writers (flock)
-             'optsLk': '_pnbColOptsLocked', 'coStored': '_pnbColOptStored', 'shSaved': '_pnbShadeSaved', 'coWrite': '_pnbColOptWrite',
+             'optsLk': '_pnbColOptsLocked', 'coStored': '_pnbColOptStored', 'shSaved': '_pnbShadeSaved', 'coWrite': '_pnbColOptWrite', 'coGet': '_pnbColOptGet',
              'coApply': '_pnbColOptApply', 'persistSums': 'persistColumnSummaries', 'persistBadges': 'persistSummaryBadgePref',
-             'badgesOn': 'penumbraSummaryBadgesOn'}
+             'badgesOn': 'penumbraSummaryBadgesOn', 'vlCo': '_pnbViewLinkColOpts', 'scRows': '_pnbScRows', 'dirtyState': '_pnbDirtyState', 'saveBase': '_pnbSaveBaseNow',
+             # (2026-12-30, calcren / firstsave)
+             'sumOf': 'penumbraResolveSummaryPersisted', 'csRep': '_csReportEntry', 'renText': '_pnbRenText', 'renAll': '_pnbRenAll', 'sumWrite': '_pnbSumWrite', 'sumRef': '_pnbSumRefresh', 'csMine': '_csMine', 'csSet': '_csSetMine', 'explore': 'performClearAllAction'}
     h = '\r\n;try { window.__HC = {' + ', '.join("%s: (typeof %s === 'function' ? %s : null)" % (k, v, v) for k, v in names.items()) + \
-        '}; } catch (e) { window.__HC_ERR = String(e); }\r\n'
+        ', sql: function (s) { editor.setValue(s); }}; } catch (e) { window.__HC_ERR = String(e); }\r\n'
     out = src[:i] + ';(function () {' + h + src[i + len(anchor):]
     j = out.rfind('});')
     out = out[:j] + '})();' + out[j + 3:]

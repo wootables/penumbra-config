@@ -199,7 +199,7 @@ class Lab:
         g = builder(); self.stage = pnbserve.watch(tempfile.mkdtemp(prefix='pnb_js_')); st = self.stage
         jobs = [('js/' + x, x) for x in g['LIBS'] + ['penumbra_fields.js', 'penumbra_a11y.js', 'penumbra_cards.js', 'penumbra_palette.js']] + [('css/' + x, x) for x in CSS1 + CSS2]
         with ThreadPoolExecutor(12) as ex: list(ex.map(lambda j: shutil.copyfile(f(j[0]), os.path.join(st, j[1])), jobs))
-        g_hook = lambda s: g['hook'](s).replace('"penumbraKeptJournalFields"', '"penumbraKeptJournalFields","_pnbStateColName","_pnbScRows","applyTheme","popOutAdminWindow"', 1)
+        g_hook = lambda s: g['hook'](s).replace('"penumbraKeptJournalFields"', '"penumbraKeptJournalFields","_pnbStateColName","_pnbScRows","applyTheme","popOutAdminWindow"', 1).replace("var _pnbReportDirty = false;", "var _pnbReportDirty = false; window.__dirtyT = function () { return _pnbReportDirty; };", 1)
         main = g['read_b'](f(M)); open(os.path.join(st, 'main_jr.js'), 'wb').write(g_hook(main).encode('utf-8', 'surrogateescape'))
         ix = g['read_b'](f('index.php'))
         th = subprocess.run([PHP, '-n', '-r', 'require $argv[1]; penumbra_emit_theme_css(); echo "<script>"; penumbra_emit_themes_js(); echo "</script>";', f('themes_config.php')], capture_output=True, text=True, encoding='utf-8').stdout
@@ -702,7 +702,7 @@ def s_palette(r):
     if not p.until('window.__palOn && window.PenumbraPalette && window.PenumbraPalette.open', 8): r.rec('PA-rows', False, 'no palette: ' + str(p.ev('JSON.stringify([window.__palOn, typeof window.PenumbraPalette, window.__errors])'))[:300]); return
     p.ev('window.penumbra_vars.canEditReport = true; window.PenumbraPalette.open("report journal"); 1'); time.sleep(0.5)
     rows = lambda: json.loads(p.ev('JSON.stringify(window.PenumbraPalette.rows().map(function (x) { return x.text; }))'))
-    a = rows(); want = ['Who: a column Done by', 'Include notes in downloads and emails: Notes', 'Only values from the list: Reviewer']
+    a = rows(); want = ['Who: a column Done by', 'Include notes in downloads and emails: Notes', 'Only values from the list: Reviewer', 'Allow file attachments']
     r.rec('PA-rows', all(any('View Options: ' + w in x for x in a) for w in want) and not any('PROTOCOL' in x or 'In a week' in x for x in a), a[:14])
     p.ev('window.PenumbraPalette.close(); window.PenumbraPalette.open("only values"); 1'); time.sleep(0.5); a = rows(); n = next((i for i, x in enumerate(a) if 'Only values from the list: Reviewer' in x), -1)
     closed = not p.ev('SEEN(".journal-lookup-strict-in")')
@@ -726,7 +726,7 @@ FIT = r"""(function (w) { document.getElementById("admWrapper").style.width = w 
 def s_fit(r):
     p = r.open(w=1700, h=1500)
     h = json.loads(p.ev('JSON.stringify([].map.call(document.querySelectorAll("#journalRowConfig .jrc-row"), function (e) { return Math.round(e.getBoundingClientRect().height); }))')); tall = p.ev('Math.round(Q("#journalRowConfig").getBoundingClientRect().height)')
-    r.rec('LK-lines', len(h) == 6 and [h[0], h[2], h[3], h[5]] == [min(h)] * 4 and max(h) <= (65 if FOX else 50) and tall <= 460, [h, tall])   # (Firefox breaks the lookup's line once more)   # (whowhen) Who and When took room: a pick list's options and a lookup's source may take a second line; time.sleep(0.1); p.shot('lines')
+    r.rec('LK-lines', len(h) == 6 and [h[0], h[2], h[3], h[5]] == [min(h)] * 4 and max(h) <= (65 if FOX else 50) and tall <= 505, [h, tall])   # (Firefox breaks the lookup's line once more)   # (nofiles) 460 and the Files part; (whowhen) Who and When took room: a pick list's options and a lookup's source may take a second line; time.sleep(0.1); p.shot('lines')
     # with everything open, the key's chips and a warning under them too; terminal has the widest letters of the 22 themes
     p.ev('document.querySelectorAll(".journal-field-def-more, .journal-notes-def-more").forEach(function (b) { b.click(); }); Q("#journalKeyChangeBtn").click(); Q("#journalKeyColumnsBox input[value=TITLE]").click(); 1'); time.sleep(0.2)
     bad = {} if p.ev('SEEN("#journalKeyColumnsBox") && SEEN(".journal-rowcfg-keywarn")') else {'the key': 'its chips and the warning are not on screen'}
@@ -866,8 +866,46 @@ def s_dateopts(r):   # (2026-12-28, dateopts) a date column's Options with a rea
     r.rec('DO-locked', p2.ev('SEEN("[data-limit=min]") && [].every.call(%s.querySelectorAll(".journal-date-limit, .journal-date-pick"), function (e) { return e.disabled; })' % D), '')
     for t in ('dark', 'terminal'): p.ev('__JR.applyTheme("theme-%s")' % t); time.sleep(0.3); p.shot('dateopts-' + t)
 
-SCENARIOS = {'dateopts': s_dateopts, 'who': s_who, 'whonotes': s_whonotes, 'key': s_key, 'run': s_run, 'menu': s_menu, 'add': s_add, 'lines': s_lines, 'move': s_move, 'undo': s_undo, 'notes': s_notes, 'notes2': s_notes2, 'notes3': s_notes3, 'noteready': s_noteready, 'pop': s_pop, 'palette': s_palette, 'fit': s_fit, 'colours': s_colours, 'forced': s_forced, 'touch': s_touch}
-EXPECT = 132
+def s_files(r):   # (2026-12-30, nofiles) Files: one box for the whole report
+    p = r.open(); on = 'Q("#journalFilesAllow").checked'; no = 'window._penumbraJournalNoFiles'
+    st = lambda: p.ev('[%s, %s, SEEN("#journalFilesSay"), document.body.classList.contains("pnb-no-files"), TXT("#journalToggleStatus")]' % (on, no))
+    says = lambda: p.ev('window.Penumbra.journalAttachRefusal(new File(["x"], "a.txt", { type: "text/plain" }))')
+    a = st(); r.rec('FL-on', a == [True, False, False, False, ''] and says() == '', [a, says()]); p.shot('files-on')
+    p.click('#journalFilesAllow'); a = st(); r.rec('FL-off', a[:4] == [False, True, True, True] and 'Save the report' in a[4] and says().startswith('cannot be added'), [a, says()]); p.shot('files-off')
+    p.click('#journalRowCfgFiles label'); a = st(); r.rec('FL-label', a[:4] == [True, False, False, False] and says() == '', a)
+    p.key('Tab') if False else p.ev('Q("#journalFilesAllow").focus(); 1'); r.rec('FL-named', p.ev('Q("#journalFilesAllow").labels[0].textContent.trim() === "Allow file attachments" && !!document.getElementById(Q("#journalFilesAllow").getAttribute("aria-describedby"))'))
+    # a report saved with it off, with no key and with nothing in the journal but itself; the box says so, and what is said of a save
+    p = r.open(vo=dict(ALL, journalNoFiles=True)); a = st(); r.rec('FL-saved', a == [False, True, True, True, ''] and says() != '', a)
+    p = r.open(vo=dict(NEW, journalNoFiles=True)); a = st(); p.click('#journalFilesAllow'); b = st(); r.rec('FL-nokey', a[:4] == [False, True, True, True] and b[:4] == [True, False, False, False], [a, b])
+    rows = lambda x, y: p.ev('JSON.stringify(__JR._pnbScRows({ state: { viewOptions: %s } }, { viewOptions: %s }).filter(function (x) { return /journalNoFiles/.test(x.key); }).map(function (x) { return x.k + ": " + x.v; }))' % (json.dumps(x), json.dumps(y)))
+    a, b = rows({'journalEnabled': True}, {'journalEnabled': True, 'journalNoFiles': True}), rows({'journalNoFiles': True}, {}); r.rec('FL-says', [json.loads(a), json.loads(b)] == [['View Options: Journal file attachments: on ' + chr(8594) + ' off'], ['View Options: Journal file attachments: off ' + chr(8594) + ' on']], [a, b])
+    # the note card: no Attach, a file dropped on it is refused in words, the words of the box do not ask for files
+    for cw, w in ((1400, 1700), (851, 1100), (560, 800)):
+        q = r.open(cw=cw, w=w); fit = q.ev('(function () { var b = Q("#journalRowConfig"), f = Q("#journalRowCfgFiles").getBoundingClientRect(), k = Q("#journalRowCfgStep1").getBoundingClientRect(), c = Q("#journalRowCfgStep2").getBoundingClientRect(); return [b.scrollWidth <= b.clientWidth + 1, f.top >= k.bottom - 1, f.top >= c.bottom - 1 || f.right <= c.left, Math.round(f.top - k.top), Math.round(f.height)]; })()')
+        r.rec('FL-fit-%d' % cw, fit[0] and fit[1] and fit[2] and (cw < 1180 or fit[3] <= 110), fit); q.click('#journalFilesAllow'); q.shot('files-%d' % cw)
+
+def s_files2(r):   # (2026-12-30, nofiles, the sweep) what the box does to the chip, to a save, in the console's own window
+    p = r.open(); vo = lambda: p.ev('(__JR.buildStateObject().viewOptions || {}).journalNoFiles'); chip = lambda: p.ev('SEEN("#pnbDirtyBadge")'); dirty = lambda: p.ev('window.__dirtyT()')
+    a = [vo(), dirty()]; p.click('#journalFilesAllow'); time.sleep(0.7); b = [vo(), dirty()]; p.click('#journalFilesAllow'); time.sleep(0.7); c = [vo(), dirty()]
+    r.rec('FX-save', [a[0], b[0], c[0]] == [None, True, None], [a, b, c]); r.rec('FX-unsaved', not a[1] and b[1], [a, b, c])
+    p.click('#viewOptionJournal') if p.ev('SEEN("#viewOptionJournal")') else p.ev('Q("#viewOptionJournal").click(); 1'); time.sleep(0.3); h = p.ev('SEEN("#journalRowConfig")'); p.ev('Q("#viewOptionJournal").click(); 1'); time.sleep(0.4)
+    r.rec('FX-journal-off-on', not h and p.ev('SEEN("#journalFilesAllow") && Q("#journalFilesAllow").checked'), h)
+    p = r.open(vo=dict(ALL, journalNoFiles=True)); p.ev('Q("#viewOptionJournal").click(); 1'); time.sleep(0.3); k = p.ev('(__JR.buildStateObject().viewOptions || {}).journalNoFiles'); p.ev('Q("#viewOptionJournal").click(); 1'); time.sleep(0.4)
+    r.rec('FX-kept-while-off', k is True and p.ev('!Q("#journalFilesAllow").checked && SEEN("#journalFilesSay")'), k)
+    p = r.open(); me = 'f%d' % id(p); p.ev('document.getElementById("journalRowConfig").setAttribute("data-me", "%s"); __JR.popOutAdminWindow(); 1' % me); q = None; t0 = time.time()
+    while not q and time.time() - t0 < 8:
+        time.sleep(0.3)
+        for x in r.lab.others(p, r.pages):
+            try: q = x if x.ev('(document.getElementById("journalRowConfig") || { getAttribute: function () { return ""; } }).getAttribute("data-me")') == me else None
+            except RuntimeError: pass
+            if q: break
+    if not q: r.rec('FX-window', False, 'no window with the panel'); return
+    q.t = dict(q.t, main=False); r.pages.insert(0, q); q.size(1100, 900); time.sleep(0.3); q.click('#journalFilesAllow'); time.sleep(0.4)
+    a = [q.ev('document.getElementById("journalFilesAllow").checked'), q.ev('document.getElementById("journalFilesSay").hidden'), p.ev('window._penumbraJournalNoFiles'), p.ev('document.body.classList.contains("pnb-no-files")'), p.ev('(__JR.buildStateObject().viewOptions || {}).journalNoFiles'), q.ev('document.getElementById("journalToggleStatus").textContent')]
+    r.rec('FX-window', a[:5] == [False, False, True, True, True] and 'Save the report' in a[5], a)
+
+SCENARIOS = {'files2': s_files2, 'files': s_files, 'dateopts': s_dateopts, 'who': s_who, 'whonotes': s_whonotes, 'key': s_key, 'run': s_run, 'menu': s_menu, 'add': s_add, 'lines': s_lines, 'move': s_move, 'undo': s_undo, 'notes': s_notes, 'notes2': s_notes2, 'notes3': s_notes3, 'noteready': s_noteready, 'pop': s_pop, 'palette': s_palette, 'fit': s_fit, 'colours': s_colours, 'forced': s_forced, 'touch': s_touch}
+EXPECT = 147   # (nofiles) fifteen more
 
 def main():
     names = SCN.split(',') if SCN else list(SCENARIOS); muts = ONE.split(',') if ONE else list(MUTANTS) if ALLM else []

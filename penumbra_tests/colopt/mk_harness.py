@@ -139,6 +139,18 @@ def build(index_src=None):
         '    if (S === "hlhdsnip0") st.reportSnippet = "format(header, V_AMOUNT, background-color: rgb(1, 2, 3); color: rgb(7, 8, 9))\\nformat(header, V_NAME, background-color: rgb(10, 11, 12))";\n'
         # (the second review) a fill with a typed !important, one with a typo, a text color under the viewer's header rule
         '    if (S === "hlhdbad") st.reportSnippet = "format(header, V_STATUS, \'background-color: #fde68a !important\')\\nformat(header, V_DATE, \'background-color: lightyelow\')\\nformat(header, V_NAME, \'color: rgb(5, 5, 5)\')";\n'
+        # (2026-12-29, cfall) a report saved with Click to filter on two columns, one splitting its list
+        '    if (S === "cfcol") st.columnClickFilter = { V_STATUS: { on: true }, V_NAME: { on: true, split: "dspace" } };\n'
+        # (2026-12-30, calcren) a report saved with a calculated column and a setting of each kind for it
+        '    if (/^rn/.test(S)) { st.calcColumns = [{ name: "TWICE", formula: "{H_NUM} * 2", format: "number" }]; st.columnFormats = { TWICE: "currency:0" };\n'
+        '      st.columnHighlights = { TWICE: [{ id: "c1", w: "TWICE > 1000", css: "background-color: rgb(251, 232, 166)", row: false }] }; st.columnClickFilter = { TWICE: { on: true } };\n'
+        '      st.columnSummaries = { TWICE: "avg" }; st.columnWidths = { TWICE: 222 }; st.customSortOrders = { TWICE: { values: ["10", "4"], preset: null } };\n'
+        '      if (/^rnoth/.test(S)) st.columnHighlights.V_AMOUNT = [{ id: "a1", w: S === "rnoth" ? "Twice > 100" : "TWICE > 100 and HALF < 1000", css: "background-color: rgb(1, 200, 3)", row: false }];\n'
+        '      if (S === "rnothold" || S === "rnothheld") st.columnHighlights.TWICE[0].w = "TWICE > 1000 and HALF < 1000";\n'
+        '      if (/^rnuse|^rnoth./.test(S)) { st.calcColumns.push({ name: "HALF", formula: "{H_NUM} / 2", format: "number" }); st.columnFormats.HALF = "number:3"; }\n'
+        '      if (S === "rnfx") { st.calcColumns[0].name = "COUNT"; st.columnFormats = {}; st.columnHighlights = {}; st.columnClickFilter = {}; st.columnWidths = {}; st.customSortOrders = {};\n'
+        '        st.columnSummaries = { COUNT: "formula" }; st.columnSummaryFormulas = { COUNT: "{sum}/{count}" }; }\n'
+        '    }\n'
         # (2026-10-20 b) hr*: a report saved with a column format and two highlight rules
         # (a cell rule, a row rule) - what the Save dialog's Last Stop Changes saves
         '    if (/^hr/.test(S)) {\n'
@@ -148,6 +160,8 @@ def build(index_src=None):
         # r3: typed in Advanced in a form Basic writes another way (V_NAME contains Alpha)
         '        V_NAME: [{ id: "r3", w: "V_NAME = /Alpha/", css: "font-style: italic", row: false }] };\n'
         '    }\n')
+    # (2026-12-30, calcren / firstsave) rnrep saves over the report it opened
+    rep("      reportVersion: (S === 'nover') ? null : {", "      reportVersion: (S === 'nover') ? null : /^rn/.test(S) ? { id: 'lrfix', at: '2026-10-09 10:00:00.000000' } : {")
     # (2026-10-20 b) hrview*: a viewer, who may not save the report - a line of its own: the
     # 'canEditReport: true,' text stays as it was (rowfunnel's harness, built on colmenu's on
     # this one, rewrites it)

@@ -555,7 +555,7 @@
     document.body.classList.add('pnb-click-filter');
     var sel = [], look = function (rules) { Array.prototype.forEach.call(rules || [], function (r) {
       if (r.cssRules && !r.selectorText) return look(r.cssRules);
-      if (r.selectorText && r.selectorText.indexOf('pnb-click-filter') >= 0 && r.selectorText.indexOf('.nested-json') < 0 && r.selectorText.indexOf('.pnb-cflt') < 0 && (r.style.cursor === 'pointer' || /outline: *2px/.test(r.style.cssText))) sel.push(r.selectorText.replace(/:hover/g, '').replace(/#groupedResultsContainer/g, '#resultsTable'));
+      if (r.selectorText && r.selectorText.indexOf('pnb-click-filter') >= 0 && r.selectorText.indexOf('.nested-json') < 0 && r.selectorText.indexOf('td.pnb-cflt') < 0 && (r.style.cursor === 'pointer' || /outline: *2px/.test(r.style.cssText))) sel.push(r.selectorText.replace(/:hover/g, '').replace(/#groupedResultsContainer/g, '#resultsTable'));
     }); };
     Array.prototype.forEach.call(document.styleSheets, function (s) { try { look(s.cssRules); } catch (e) { } });
     function hit(c) { return sel.map(function (s) { return c.matches(s) ? 1 : 0; }).join(''); }

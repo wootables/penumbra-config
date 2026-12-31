@@ -42,7 +42,7 @@ MUTANTS = {
     # the header menu's Column options... is never marked
     'm-nomark': ([('menu', "        arrange.forEach(function (o) { optsMark(o, col); });   // (cind)\n", "")], ['L-mcind-dotOn', 'L-mcind-dotFilter']),
     # Click to filter does not count as a setting
-    'm-noset': ([('main', "        if (o.filter === true) out.push({ key: 'filter', label: 'Click to filter', own: true });", "")], ['L-mcind-dotFilter']),
+    'm-noset': ([('main', "        if (cfOwn !== null) out.push(", "        if (false) out.push("), ('main', "        else if (cfL.filter || cfL.off) out.push(", "        else if (false) out.push(")], ['L-mcind-dotFilter']),
     # the chip leaves the column options out
     'm-chipopts': ([('main', "var optsDiff = _ccColOptsDiff(),", "var optsDiff = null,")], ['L-mcind-chipOpts']),
     # a sort never differs from the report's

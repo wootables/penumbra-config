@@ -417,37 +417,37 @@
     {
         "id":  "now_default",
         "snippet":  "now()",
-        "out":  "12/26/2026"
+        "out":  "12/30/2026"
     },
     {
         "id":  "now_iso",
         "snippet":  "now(\u0027YYYY-MM-DD\u0027)",
-        "out":  "2026-12-26"
+        "out":  "2026-12-30"
     },
     {
         "id":  "now_offset_1",
         "snippet":  "now(\u0027YYYY-MM-DD\u0027, \u0027-1 year\u0027)",
-        "out":  "2025-12-26"
+        "out":  "2025-12-30"
     },
     {
         "id":  "now_offset_chain",
         "snippet":  "now(\u0027YYYY-MM-DD\u0027, \u0027-1 year\u0027, \u0027+6 days\u0027)",
-        "out":  "2026-01-01"
+        "out":  "2026-01-05"
     },
     {
         "id":  "now_long",
         "snippet":  "now(\u0027MMMM D, YYYY\u0027)",
-        "out":  "DECEMBER 26, 2026"
+        "out":  "DECEMBER 30, 2026"
     },
     {
         "id":  "now_unquoted",
         "snippet":  "now(MM/DD/YYYY)",
-        "out":  "12/26/2026"
+        "out":  "12/30/2026"
     },
     {
         "id":  "now_bracket_lit",
         "snippet":  "now(\u0027[Run on] MMM D\u0027)",
-        "out":  "RUN ON DEC 26"
+        "out":  "RUN ON DEC 30"
     },
     {
         "id":  "rank_top",
@@ -1273,5 +1273,80 @@
         "id":  "apos_attr_in_text",
         "snippet":  "case(1 = 1, \"case(2 = 3, \u0027\u003cb title=\u0027red\u0027\u003e1) x\u003c/b\u003e\u0027, \u0027none\u0027)\", 0) of count()",
         "out":  "none of 6"
+    },
+    {
+        "id":  "odd_args_subtitle",
+        "snippet":  "case(1 = 1, Awards (FY \u002724), no) end",
+        "out":  "Awards (FY \u002724) end"
+    },
+    {
+        "id":  "odd_args_inch",
+        "snippet":  "case(1 = 1, Pipes (6\" wide), no) of count()",
+        "out":  "Pipes (6\" wide) of 6"
+    },
+    {
+        "id":  "odd_args_nested",
+        "snippet":  "case(1 = 1, case(1 = 1, Awards (FY \u002724), 0), no) end",
+        "out":  "Awards (FY \u002724) end"
+    },
+    {
+        "id":  "odd_args_with_text",
+        "snippet":  "case((NAME = \u0027a, b\u0027) and (FY \u002724), yes, no) end",
+        "out":  "no end"
+    },
+    {
+        "id":  "odd_args_two_kinds",
+        "snippet":  "case(1 = 1, Awards (FY \u002724), no) and case(1 = 1, Pipes (6\" wide), no)",
+        "out":  "Awards (FY \u002724) and Pipes (6\" wide)"
+    },
+    {
+        "id":  "odd_args_string",
+        "snippet":  "string(uppercase, (fy \u002724)) of count()",
+        "out":  "(FY \u002724) of 6"
+    },
+    {
+        "id":  "odd_args_length",
+        "snippet":  "string(length, (FY \u002724)) of count()",
+        "out":  "8 of 6"
+    },
+    {
+        "id":  "odd_prose_and_args",
+        "snippet":  "(FY \u002724) case(1 = 1, Awards (FY \u002725), no) end",
+        "out":  "(FY \u002724) Awards (FY \u002725) end"
+    },
+    {
+        "id":  "lone_paren_first",
+        "snippet":  "1) first count()",
+        "out":  "1) first 6"
+    },
+    {
+        "id":  "lone_paren_smile",
+        "snippet":  "a smile :) count()",
+        "out":  "a smile :) 6"
+    },
+    {
+        "id":  "comment_behind_odd",
+        "snippet":  "Don\u0027t worry\n// it\u0027s a note\ncount()",
+        "out":  "Don\u0027t worry\n6"
+    },
+    {
+        "id":  "comment_behind_odd_args",
+        "snippet":  "case(1 = 1, Awards (FY \u002724), no)\n// it\u0027s a note\ncount()",
+        "out":  "Awards (FY \u002724)\n6"
+    },
+    {
+        "id":  "comment_in_quoted_prose",
+        "snippet":  "He said \"a // b\" of count()",
+        "out":  "He said \"a // b\" of 6"
+    },
+    {
+        "id":  "comment_web_address",
+        "snippet":  "Don\u0027t go to https://x.y/z, it\u0027s count()",
+        "out":  "Don\u0027t go to https://x.y/z, it\u0027s 6"
+    },
+    {
+        "id":  "comment_in_escaped_text",
+        "snippet":  "case(1 = 1, \u0027it\\\u0027s // many\u0027, no) end",
+        "out":  "it\u0027s // many end"
     }
 ]

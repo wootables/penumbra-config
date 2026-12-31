@@ -1732,12 +1732,34 @@
     // the page's own helpers: the two parts, and an answer as the box's items
     var big = new Array(201).join('i'), v1 = I.lkValue ? [I.lkValue('001234', JANE), I.lkValue('', 'X'), I.lkValue('X', 'X'), I.lkValue(big + 'i', 'X'), I.lkValue(big, new Array(800).join('a')),
       I.lkValue(big, new Array(801).join('a')), I.lkValue(' 0012\u0007 ', ' Smith,\tJane ')] : null;
+    // (2026-12-30, lkbounds) an ID the server would refuse (server.php LK-id: the same two lists) is left out and the label saved alone
+    var idOk = ['001234', 'jsmith', 'JD-00012/B', 'A&B', "O'Brien, Pat", 'j.smith+x@ncsu.edu', 'NCSU\\jsmith', '00 12', 'Jos\u00e9 Ruiz', 'e\u03017', '\u674e\u660e', '#1 (50%) = {a|b}~^*!?;:$_[2]', '-', '0'],
+      idBad = ['x<b>', '<', 'a>b', 'a"b', 'a`b', '0012\u200b34', '0012\ufeff34', '\u200b001234', '001234\u00ad', '0012\u00a034', '0012\u300034', '0012\u200934', '00\u206012',
+        '00\u200d12', '00\u316412', '00\u280012', '00\ufe0f12', '00\udb40\udc4112', '00\u200f12'], idw = [];
+    if (I.lkValue) {
+      idOk.forEach(function (x) { if (I.lkValue(x, JANE) !== x + US + JANE || !I.undoable({ type: 'lookup' }, x + US + JANE)) idw.push('left out ' + x); });
+      idBad.forEach(function (x) { if (I.lkValue(x, JANE) !== JANE || I.undoable({ type: 'lookup' }, x + US + JANE)) idw.push('kept ' + JSON.stringify(x)); });
+      if (I.lkValue('001234', 'x<b> "y"') !== '001234' + US + 'x<b> "y"' || !I.undoable({ type: 'lookup' }, '001234' + US + 'x<b> "y"')) idw.push('the label');
+    }
     var it = I.lookupItems ? I.lookupItems([{ label: ' Smith, Jane ', value: '001234' }, 'Doe, Pat', { label: JOHN, value: '004321' }, { label: JOHN, value: '004321' }, { label: JOHN, value: '009999' },
       { label: 'X', value: 'X' }, { label: '', value: '9' }, null, { label: 'Line\nbreak', value: 7 }]) : null;
     rec('LB-parts', !!v1 && v1[0] === '001234' + US + JANE && v1[1] === 'X' && v1[2] === 'X' && v1[3] === 'X' && v1[4] === big + US + new Array(800).join('a') && v1[5] === new Array(801).join('a')
         && v1[6] === '0012' + US + 'Smith, Jane' && JSON.stringify(I.lkParts('a' + US + 'b')) === '{"id":"a","label":"b"}' && JSON.stringify(I.lkParts('b')) === '{"id":"","label":"b"}'
         && !!it && JSON.stringify(it.map(function (o) { return [o.label, o.pnbId, !!o.pnbDup]; })) === JSON.stringify([[JANE, '001234', false], ['Doe, Pat', '', false], [JOHN, '004321', true], [JOHN, '009999', true],
-           ['X', '', false], ['Line break', '7', false]]), JSON.stringify([v1 && v1.map(function (s) { return s.length > 40 ? s.length + ' chars' : s; }), it]));
+           ['X', '', false], ['Line break', '7', false]]) && !idw.length, idw.join('; ') + ' ' + JSON.stringify([v1 && v1.map(function (s) { return s.length > 40 ? s.length + ' chars' : s; }), it]));
+    // (2026-12-30, lkbounds) spaces are no characters: "a  " is three to jQuery UI and one to a search, and is not sent; "a b" is
+    await lCloseBox();
+    await lOpen(K[5]);
+    var m0 = lAsks().length;
+    xType('a  '); await sleep(700);
+    var sh1 = { asks: lAsks().length - m0, says: xSays(), busy: xBox().classList.contains('is-busy'), list: xList() };
+    xType('  \u00a0sm'); await sleep(700);
+    var sh2 = { asks: lAsks().length - m0, says: xSays() };
+    await lSearch('Nobody here');
+    var sh3 = { asks: lAsks().length - m0, says: xSays() };
+    rec('LB-short', sh1.asks === 0 && sh1.says === LK3 && !sh1.busy && !sh1.list && sh2.asks === 0 && sh2.says === LK3 && sh3.asks === 1 && sh3.says === 'Not in the list: Save keeps it as typed.',
+      JSON.stringify([sh1, sh2, sh3]));
+    await lCloseBox();
   };
 
   // The heading's "Set Reviewer for N shown rows >": Set... (the box, a pick asked first by its label), every row's key

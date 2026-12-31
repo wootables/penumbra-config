@@ -1522,8 +1522,8 @@
       && lkr.some(function (r) { return r.text === 'View Options: Only values from the list: Approver' && /^off; /.test(r.sub); });
     jbx.remove(); if (jrc) { jrc.style.display = jsh; }
     await open('view options'); await sleep(200);
-    var cb = document.getElementById('viewOptionClickFilter'), before = cb ? cb.checked : null;
-    var picked = await pickRow('View Options: Click-to-Filter'); if (picked) { await enter(); } await sleep(800);
+    var cb = document.getElementById('viewOptionHideEmptyCols'), before = cb ? cb.checked : null;
+    var picked = await pickRow('View Options: Hide Empty Columns'); if (picked) { await enter(); } await sleep(800);
     var active = -1; try { active = $('#editorTabs').tabs('option', 'active'); } catch (e) { }
     var voIdx = $('#editorTabs li > a[href="#view-options-tab"]').parent().index();   // (round 22) the strip inside its wrapper, as index.php nests it
     R.info.sel = [picked, document.body.classList.contains('admin-view'), active, voIdx, cb ? cb.checked : null, before, document.activeElement ? document.activeElement.id : null, $('#view-options-tab').is(':visible')];

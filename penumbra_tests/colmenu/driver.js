@@ -3741,9 +3741,9 @@
       var l4 = list('V_NAME');
       R.chk.goneWithFilter = l4.acts.indexOf('clickSplit') < 0 && !!colopt().V_NAME && colopt().V_NAME.split === 'dspace';
       // the report's Click-to-Filter (every column): offered, ticked as the pick stands
-      document.body.classList.add('pnb-click-filter');
+      window.Penumbra.setColOpt('V_NAME', 'filterAll', true); await sleep(100);   // (2026-12-29, cfall)
       var l5 = null;
-      try { l5 = list('V_NAME'); } finally { document.body.classList.remove('pnb-click-filter'); }
+      try { l5 = list('V_NAME'); } finally { window.Penumbra.setColOpt('V_NAME', 'filterAll', false); }
       R.chk.forced = !!l5 && !!l5.split && l5.split.checked === 'true' && !l5.split.dis;
       window.Penumbra.setColOpt('V_NAME', 'split', false);
       R.info = { l0: l0, l1: l1, lp: lp, l2: l2, l3: l3, l4: l4, l5: l5, t1: t1, t2: t2, c1: c1, c2: c2 };
@@ -4008,11 +4008,17 @@
       R.info.click = { off0: off0, on1: on1, off2: off2, cls: [cl0, cl1, cl2], toast: t1 };
       R.chk.fmClick = !!off0 && off0.checked === 'false' && !cl0 && !!on1 && on1.checked === 'true' && cl1 && /Click to filter is on for/.test(t1)
         && !!off2 && off2.checked === 'false' && !cl2 && /Column options/.test(off0.title);
-      // the report's View Options Click to filter (every column): ticked and greyed
-      document.body.classList.add('pnb-click-filter');
+      // the report's View Options Click to filter (every column): ticked, and no longer greyed (2026-12-29, cfall): one column can be turned off
+      window.Penumbra.setColOpt('V_NAME', 'filterAll', true); await sleep(100);
       var forced = null;
-      try { forced = cfItem(); } finally { document.body.classList.remove('pnb-click-filter'); }
-      R.chk.fmForced = !!forced && forced.checked === 'true' && forced.dis;
+      try { forced = cfItem(); } finally { window.Penumbra.setColOpt('V_NAME', 'filterAll', false); }
+      R.chk.fmForced = !!forced && forced.checked === 'true' && !forced.dis;
+      // inside a dashboard's frame: always on, ticked and greyed (2026-12-30, cfall)
+      var via0 = window._penumbraUrlOverrides.via, par0 = window.parent, dash = null;
+      window._penumbraUrlOverrides.via = 'dashboard test'; window.parent = {};
+      try { dash = cfItem(); } finally { window.parent = par0; window._penumbraUrlOverrides.via = via0; }
+      R.info.dash = dash;
+      R.chk.fmDash = !!dash && dash.checked === 'true' && dash.dis;
       // Copy: the value, the column's name (named by itself), This entire row, Distinct column values
       closeMenu(); rclick(c0); sub('copyMenu'); await sleep(100);
       var l6 = subActs(), n6 = subLabels(); closeMenu();

@@ -25,11 +25,15 @@ M = {
  'gone-keys': (X, "        if (empty($keyCols) && function_exists('journalGoneCols')) journalGoneCols(", "        if (false) journalGoneCols(", 'gone', 'GN-no-key-saved-said'),
  'pr-name': (G, "if (preg_match('/\\{[a-zA-Z0-9_-]+\\}/', $condition, $pnbTok)) {", "if (false) {", 'prompt', 'PC-token'),
  'pr-date': (G, "        if (!$isMssql) $condition = preg_replace(\"/\\bDATE\\s*'(\\d{4}-\\d{2}-\\d{2})'/i\", \"TO_DATE('$1','YYYY-MM-DD')\", $condition);\n", "", 'prompt', 'PC-date'),
- 'pr-words': (G, "if (preg_match('/\\b(UNION|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXEC|EXECUTE|TRUNCATE|GRANT|REVOKE|INTO)\\b/i', $pnbCondBare)) {", "if (preg_match('/\\b(UNION|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|EXEC|EXECUTE|TRUNCATE|GRANT|REVOKE|INTO)\\b/i', $condition)) {", 'prompt', 'PC-text-grant PC-text-words'),
+ 'pr-words': (G, "GRANT|REVOKE|INTO)\\b/i', $pnbCondBare)) {", "GRANT|REVOKE|INTO)\\b/i', $condition)) {", 'prompt', 'PC-text-grant PC-text-words PC-text-select PC-words-in-names'),   # (2026-12-30, condwords) SELECT too
+ 'pr-second': (G, "'/\\b(SELECT|INTERSECT|MINUS|EXCEPT|UNION|", "'/\\b(UNION|", 'prompt', 'PC-refused-intersect PC-refused-minus PC-refused-except'),
+ 'rg-second': (L, "'/\\b(SELECT|INTERSECT|MINUS|EXCEPT|UNION|", "'/\\b(UNION|", 'prompt', 'PR-range-refused-intersect PR-range-refused-minus PR-range-refused-except'),
+ 'pr-stacked': (G, "if ($isMssql && (!function_exists('penumbraSqlStackedStatement')", "if (false && (!function_exists('penumbraSqlStackedStatement')", 'prompt', 'PC-refused-mssql-print PC-refused-mssql-set'),
+ 'rg-stacked': (L, "if ($isMssql && (!function_exists('penumbraSqlStackedStatement')", "if (false && (!function_exists('penumbraSqlStackedStatement')", 'prompt', 'PR-range-refused-mssql-print PR-range-refused-mssql-set'),
  'pr-dash': (G, "if (preg_match('/--|\\/\\*/', $pnbCondBare)) {", "if (preg_match('/--|\\/\\*/', $condition)) {", 'prompt', 'PC-text-dashes'),
  'rg-name': (L, "        if (preg_match('/\\{[a-zA-Z0-9_-]+\\}/', $condition)) return null;\n", "", 'prompt', 'PR-range-token'),
  'rg-date': (L, "        if (!$isMssql) $condition = preg_replace(\"/\\bDATE\\s*'(\\d{4}-\\d{2}-\\d{2})'/i\", \"TO_DATE('$1','YYYY-MM-DD')\", $condition);\n", "", 'prompt', 'PR-range'),
- 'rg-words': (L, "GRANT|REVOKE|INTO)\\b/i', $condBare)) return null;", "GRANT|REVOKE|INTO)\\b/i', $condition)) return null;", 'prompt', 'PR-range'),
+ 'rg-words': (L, "GRANT|REVOKE|INTO)\\b/i', $condBare)) return null;", "GRANT|REVOKE|INTO)\\b/i', $condition)) return null;", 'prompt', 'PR-range-words-in-names PR-range'),
  'rt-pick': (R, "$d['type'] === 'pick' ? '' : ' set'", "' set'", 'restoretasks', 'RT-who-when'),
  # what is read again once a note's file is stored (add): its thread deleted, also one of the whole report's; the thread's key; a Shared note there
  'n8-root': (J, "if (empty($rkNow)) {", "if (false) {", 'srvnotes', 'N8-thread-deleted N8-thread-deleted-late N8-report-thread 0-php'),
@@ -108,8 +112,8 @@ M = {
  'pc-eval': (S, "        } else if (isset($part['bucket'])) {\n", "        } else if (false) {\n", 'ints', ''),
  'pc-rules': (S, "$prepared['_parsed'] = _cf_bucket_ready($prepared['_parsed'], $aggRows);", ";", 'ints', 'OP OP OP PC PC PC PC'),
  'pc-rewrite': (S, "$prepared['_parsed'] = _cf_bucket_ready($prepared['_parsed'], $allRows);", ";", 'ints', 'PC'),
- 'pc-snip': (S, "$parsed = _cf_bucket_ready($parsed, $data, $jtRead ? $jt : null);\n    $filtered = array();", "$filtered = array();\n    $filtered = array();", 'ints', '{SK SC AP PC OP}'),
- 'pc-lookup': (S, "$parsed = _cf_bucket_ready($parsed, $data, $jtRead ? $jt : null);\n\n    foreach ($data as $row) {", "$x = 0;\n\n    foreach ($data as $row) {", 'ints', 'PC'),
+ 'pc-snip': (S, "$parsed = _cf_bucket_ready($parsed, $data, $jtRead ? $jt : null, $nRead);\n    $filtered = array();", "$filtered = array();\n    $filtered = array();", 'ints', '{SK SC AP PC OP}'),
+ 'pc-lookup': (S, "$parsed = _cf_bucket_ready($parsed, $data, $jtRead ? $jt : null, $nRead);\n\n    foreach ($data as $row) {", "$x = 0;\n\n    foreach ($data as $row) {", 'ints', 'PC'),
  'pc-pivot': (S, "                $_pvParsed = _cf_bucket_ready($_pvParsed, $flatRows, ", "                $x = array($_pvParsed, $flatRows, ", 'ints', 'PC'),
  'pc-journal': (S, "    if ($jt) foreach ($rows as $i => $row) $rows[$i] = _snippet_toggle_eval_row($row, $jt);\n", "", 'ints', 'OP OP OP'),
  'pc-width': (S, "    $parsed = _search_bucket_auto_widths($parsed, $rows, 'flat');\n", "", 'ints', 'PC'),
@@ -249,9 +253,9 @@ def test(kind, d):
     if kind == 'dashjs': return run([sys.executable, os.path.join(HERE, 't_dashjs.py'), d.replace('\\', '/')], HERE)
     if kind == 'quote': return run([sys.executable, os.path.join(HERE, 't_quote.py'), d.replace('\\', '/')], HERE)
     if kind == 'skiprand': return run([sys.executable, os.path.join(HERE, 't_skiprand.py'), d.replace('\\', '/')], HERE)
-    if kind == 'mailsum':
+    if kind.split(':')[0] == 'mailsum':   # mailsum:notes: that part alone
         run([sys.executable, 'mkmir.py', d.replace('\\', '/'), app.replace('\\', '/')], HERE)
-        return run(PHP + ['-d', 'extension=zip', os.path.join(HERE, 't_mailsum.php'), app.replace('\\', '/'), d.replace('\\', '/')], HERE)
+        return run(PHP + ['-d', 'extension=zip', os.path.join(HERE, 't_mailsum.php'), app.replace('\\', '/'), d.replace('\\', '/')] + kind.split(':')[1:], HERE)
     if kind == 'opts': return run([sys.executable, os.path.join(HERE, 't_opts.py'), d.replace('\\', '/')], HERE)
     if kind == 'rowkeep': return run([sys.executable, os.path.join(HERE, 't_rowkeep.py'), d.replace('\\', '/')], HERE)
     if kind == 'rev4': return run([sys.executable, os.path.join(HERE, 't_rev4.py'), d.replace('\\', '/')], HERE)

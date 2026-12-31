@@ -30,7 +30,7 @@ page = lambda name: ('<!DOCTYPE html><html><head><meta charset="utf-8"><meta nam
         + '<script>window._pnbSingleKeyTip = function (el, t) { return t; }; window.tipsOn = function () {\n' + esc(tip) + '\n};\n' + esc(zoom) + '</script><script>' + esc(tests('client_panel_base.js')) + '</script><script>' + esc(days_lift.script(ST)) + '</script>'
         + '<script>\n(function () {\nvar escapeHtml = window.escHtml, _pnbUiShown = function (el) { return !!(el && el.getClientRects().length); };\n' + esc(words) + '\n' + esc(chip) + '\n})();\n</script>'
         + '<script>' + esc(rd(ST + '/js/penumbra_a11y.js')) + '</script><script>' + esc(rd(ST + '/js/penumbra_journal.js')) + '</script><script>' + esc(tests(name)) + '</script></body></html>')
-WHICH = [os.path.basename(sys.argv[sys.argv.index('--tests') + 1])] if '--tests' in sys.argv else ['client_panel_tests.js', 'client_rows_tests.js', 'client_days_tests.js', 'client_tidy_tests.js']
+WHICH = [os.path.basename(sys.argv[sys.argv.index('--tests') + 1])] if '--tests' in sys.argv else ['client_panel_tests.js', 'client_rows_tests.js', 'client_days_tests.js', 'client_tidy_tests.js', 'client_nofiles_tests.js']
 if '--page' in sys.argv:   # only write the page (mutants_fsweep_filestab.py runs several in one browser)
     open(sys.argv[sys.argv.index('--page') + 1], 'w', encoding='utf-8').write(page(WHICH[0])); sys.exit(0)
 def run(name):

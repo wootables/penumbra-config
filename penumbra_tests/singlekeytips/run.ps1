@@ -356,7 +356,9 @@ if ($Mutants) {
     $res = if ($def.real) { Invoke-Real $mt $name } else { Invoke-Pages $mt $which $name }
     $red = @($res | Where-Object { -not $_.pass } | ForEach-Object { ($_.name -split ' ')[0] })
     $missing = @($def.red | Where-Object { $red -notcontains $_ })
-    if ($missing.Count -eq 0) { $mOk++; Write-Host ("  PASS  mutant {0,-12} turns {1} red   [red: {2}]" -f $name, ($def.red -join ' '), ($red -join ' ')) -ForegroundColor Green }
+    # (2026-12-30) No lines at all: the checks have not run (no browser, a script error), so this says nothing about the fault.
+    if (@($res).Count -eq 0) { $mBad++; Write-Host ("  ERROR mutant {0,-12} not tried: the checks gave no lines at all" -f $name) -ForegroundColor Red }
+    elseif ($missing.Count -eq 0) { $mOk++; Write-Host ("  PASS  mutant {0,-12} turns {1} red   [red: {2}]" -f $name, ($def.red -join ' '), ($red -join ' ')) -ForegroundColor Green }
     else { $mBad++; Write-Host ("  FAIL  mutant {0,-12} stayed green on {1}   [red: {2}]" -f $name, ($missing -join ' '), ($red -join ' ')) -ForegroundColor Red }
   }
   Write-Host ("SUMMARY mutants ok={0} bad={1}" -f $mOk, $mBad)

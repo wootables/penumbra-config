@@ -1,9 +1,10 @@
 <?php
 // What a mail says of its rows (2026-12-25, setaside): a group's summary of a column the layout hides, a total of a column that has "$" in some of its values, a report
-// saved sorted by "#", a call's result in another call, and what a snippet takes for a quote. php t_mailsum.php MIRROR BUILD [part]    parts: bands money sort amounts quotes rewrite names order
+// saved sorted by "#", a call's result in another call, and what a snippet takes for a quote. php t_mailsum.php MIRROR BUILD [part]    parts: bands money sort amounts quotes rewrite notes whole names order
 $PART = isset($argv[3]) ? $argv[3] : '';
 define('PENUMBRA_VIS_MAX_ROWS_HARD', 50);   // (2026-12-26, quotefix) so that 51 rows are too many for the page that draws a mail's charts
 require __DIR__ . '/boot_sched.php';
+$GLOBALS['DB']['columns'] = 1;   // (2026-12-29, notelook) the journal's table has IS_PRIVATE, as live's: asked once, by whichever part comes first
 $on = function ($p) use ($PART) { return $PART === '' || $PART === $p; };
 $J = function ($x) { return json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR); };
 $bands = function ($h) { preg_match_all('~(?:Sum|Average|Min|Max|Count|Distinct|Blank|Mode|Antimode|Median) of [^:<]+: [^<]*~', $h, $m); return array_map(function ($x) { return trim(html_entity_decode($x, ENT_QUOTES, 'UTF-8')); }, $m[0]); };
@@ -230,6 +231,132 @@ if ($on('quotes')) {
         $g = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(execute_email_snippet($x[0], $LQ['rows'], array_keys($LQ['rows'][0]), 'flat', $LQ['answers'] ?? array())), ENT_QUOTES, 'UTF-8'))); $cn++; chk('MQ answer, ' . $head . ': ' . $x[0], $g === $w, $g . ($g === $w ? '' : ' wanted ' . $w));
     }
     chk('MQ answer, all', $cn > 105, $cn . ' prints');
+    // (2026-12-29, strcode) ...and string() on the text that a person sees of a cell (p_aside.js SOC, textstrings). SOA: in a tag's attribute, where the tag must have that one attribute whatever the cell holds
+    preg_match('~var SOC = (\{.*?\n?\});\r?\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m); $SOC = json_decode($m[1] ?? '', true) ?: array('rows' => array(array()), 'texts' => array()); $head = ''; $cn = 0;
+    foreach (array_merge($SOC['texts'], $SOC['asked'] ?? array()) as $x) {
+        if (count($x) === 1) { $head = $x[0]; continue; }
+        $w = is_string($x[1]) ? $x[1] : null; if ($w === null) foreach ($x[1] as $k => $v) if (strpos($k, 'c') !== false) $w = $v;
+        if ($w === null) continue;
+        $g = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(execute_email_snippet($x[0], $SOC['rows'], array_keys($SOC['rows'][0]), 'flat', $SOC['answers'] ?? array())), ENT_QUOTES, 'UTF-8'))); $cn++; chk('MQ string, ' . $head . ': ' . $x[0], $g === $w, $g . ($g === $w ? '' : ' wanted ' . $w));
+    }
+    preg_match('~var SOA = (\[.*?\]);\r?\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m);
+    foreach (json_decode($m[1] ?? '', true) ?: array() as $x) {
+        $h = execute_email_snippet($x[0], $SOC['rows'], array_keys($SOC['rows'][0]), 'flat', $SOC['answers'] ?? array()); $ok = preg_match('~<i title=(["\'])((?:(?!\1).)*)\1>z</i>~s', $h, $m2) && !preg_match('/\x02|\xEF\xB7[\x90-\xAF]/', $h); $cn++;
+        chk('MQ string, in an attribute: ' . $x[0], $ok && (count($x) === 1 || html_entity_decode($m2[2], ENT_QUOTES | ENT_HTML5, 'UTF-8') === $x[1]), $h);
+    }
+    // SOR: ...the print itself, sign for sign
+    preg_match('~var SOR = (\{.*?\n?\});\r?\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m); $SOR = json_decode($m[1] ?? '', true) ?: array('more' => array(), 'texts' => array()); $head = '';
+    $more = $SOC['rows']; foreach ($SOR['more'] as $r) $more[] = array_merge(array_fill_keys(array_keys($SOC['rows'][0]), ''), array('N' => $r[0], 'T' => $r[1], 'PI' => 'x' . $r[0], 'ST' => 'q'));
+    foreach ($SOR['texts'] as $x) {
+        if (count($x) === 1) { $head = $x[0]; continue; }
+        $w = is_string($x[1]) ? $x[1] : null; if ($w === null) foreach ($x[1] as $k => $v) if (strpos($k, 'c') !== false) $w = $v;
+        if ($w === null) continue;
+        $g = preg_replace('~^<div style="font-size: 12px; color: inherit; line-height: 1\.6; font-weight: bold;">(.*)</div>$~s', '$1', execute_email_snippet($x[0], $more, array_keys($more[0]), 'flat', array())); $cn++; chk('MQ string, ' . $head . ': ' . $x[0], $g === $w, $g . ($g === $w ? '' : ' wanted ' . $w));
+    }
+    // (2026-12-30) ...and what stands beside such an answer in a condition is read as it is without it: [part, what it is on the first row], in four places. Then [text, print]
+    $rows = array(array('N' => '0', 'PI' => 'O&#039;Brien', 'T' => 'R&amp;D and Ops', 'WAY' => 'Open Award', 'ST' => 'Open', 'AMT' => '$1,500.00', 'EMP' => '', 'D' => '05-JAN-2026', 'CODE' => '07030', 'ROOM' => '1e3', 'STATE' => 'OR', 'CH' => 'O&#039;Brien  ', 'CW' => 'Open Award  ', 'WORD' => 'empty', 'SIGN' => '#', 'CALL' => 'see max(AMT) now', 'END' => 'Trustees&#039;', 'Award Status' => 'Open', 'Terms and Conditions' => 'Yes', 'PI or Co-PI' => 'Smith', 'OE' => 'Ä Ö', 'BIG' => 'Or', 'A > B' => 'Yes', 'QTY' => '2500', 'OR HOURS' => '12', 'OR STATUS' => 'Booked', 'And' => 'Y', 'Either Or' => 'Both', 'TERM' => 'Smith or Lee', 'AWARD NO' => '504321', 'TS' => '05-JAN-26 10.30.00.000000 AM', 'MON' => 'Jan 2026', 'ROOM NE WING' => '7', 'FILE CONTAINS PHI' => 'Yes', 'Dean\'s Office' => 'CALS', 'A/R' => '1200', 'F&A (%)' => '52', '> 90 Days' => '300', 'Salary and Fringe' => '13', 'Salary and Fringe and Travel' => '17', 'YR' => '2026'), array('N' => '1', 'PI' => 'Smith', 'T' => 'Plain', 'WAY' => 'Closed', 'ST' => 'Closed', 'AMT' => '$20.00', 'EMP' => 'x', 'D' => '10-DEC-2025', 'CODE' => '5', 'ROOM' => '12', 'STATE' => 'CA', 'CH' => 'Lee', 'CW' => 'x', 'WORD' => 'x', 'SIGN' => 'x', 'CALL' => 'x', 'END' => 'x', 'Award Status' => 'Closed', 'Terms and Conditions' => 'No', 'PI or Co-PI' => 'Lee', 'OE' => 'x', 'BIG' => 'x', 'A > B' => 'No', 'QTY' => '7', 'OR HOURS' => '3', 'OR STATUS' => 'x', 'And' => 'x', 'Either Or' => 'x', 'TERM' => 'x', 'AWARD NO' => '2', 'TS' => '05-JAN-26 02.15.00.000000 PM', 'MON' => '01/2026', 'ROOM NE WING' => '8', 'FILE CONTAINS PHI' => 'No', 'Dean\'s Office' => 'COE', 'A/R' => '5', 'F&A (%)' => '10', '> 90 Days' => '1', 'Salary and Fringe' => '1', 'Salary and Fringe and Travel' => '2', 'YR' => '2025'));
+    $parts = array(
+        array('ST = \'Open\'', 1), array('ST = Closed', 0), array('{Award Status} = \'Open\'', 1),
+        array('Award  Status = \'Open\'', 1), array('{\'Award Status\'} = \'Open\'', 1), array('\'Award Status\' = \'Open\'', 1),
+        array('{Terms and Conditions} = \'Yes\'', 1), array('Terms and Conditions = \'Yes\'', 1), array('Terms and Conditions = \'No\'', 0),
+        array('Terms  and Conditions = \'Yes\'', 1), array('PI or  Co-PI = \'Smith\'', 1), array('{PI or Co-PI} = \'Smith\'', 1),
+        array('PI or Co-PI = Lee', 0), array('{A > B} = \'No\'', 0), array('Pine < ST', 0),
+        array('# = 1', 1), array('EMP = empty', 1), array('D > \'10-DEC-2025\'', 1),
+        array('D:fy = FY26', 1), array('D:fy = FY25', 0), array('{D:ym} = \'Jan 2026\'', 1),
+        array('AMT > 1000', 1), array('CODE = 7030', 1), array('T contains \'R&D and Ops\'', 1),
+        array('T contains \'x or y\'', 0), array('T eq \'R&D and Ops\'', 1), array('T contains "D and O"', 1),
+        array('WAY contains \'<b>\'', 0), array('WAY contains \'(\'', 0), array('WAY contains \'=\'', 0),
+        array('Lee contains x!=b', 0), array('T contains x=y', 0), array('WAY contains Open Aw', 1),
+        array('T contains lookup(T, N = 0)', 1), array('PI ne lookup(PI, N = 0)', 0), array('PI eq lookup(PI, N = 0)', 1),
+        array('EMP empty', 1), array('ST empty', 0), array('ST Open', 1),
+        array('{Award Status} Open', 1), array('ST /pe/', 1), array('WAY /n A/', 1),
+        array('> 1000', 1), array('= Open', 1), array('Open', 1),
+        array('\'Open Award\'', 1), array('Nope', 0), array('count(ST = \'Nope\')', 0),
+        array('lookup(EMP, N = 0)', 0), array('lookup(NOPE, N = 0)', 0), array('string(trim, lookup(EMP, N = 0))', 0),
+        array('\'\'', 0), array('(AMT > 100 and < 200)', 0), array('(AMT > 100 and < 2000)', 1),
+        array('(ST = \'Open\' or ST = \'x\')', 1), array('(EMP empty and ST Open)', 1), array('T = /^R&D/', 1),
+        array('T != /and/', 0), array('lookup(CW, N = 0) = \'Open Award\'', 1), array('lookup(CH, N = 0) = "O\'Brien"', 1),
+        array('lookup(ROOM, N = 0) = 1000', 0), array('lookup(ROOM, N = 0) > 5', 0), array('lookup(CODE, N = 0) = 7030', 1),
+        array('lookup(CODE, N = 0) != 7030', 0), array('lookup(CODE, N = 0) = 07030', 1), array('lookup(EMP, N = 0) = \'\'', 1),
+        array('lookup(WAY, N = 0) != \'Open Award\'', 0), array('lookup(T, N = 0) = /^R&D/', 1), array('lookup(WAY, N = 0) = /^Open/', 1),
+        array('lookup(WAY, N = 0) != /^Open/', 0), array('string(trim, lookup(D, N = 0)) > \'10-DEC-2025\'', 1), array('string(trim, lookup(D, N = 0)) = \'2026-01-05\'', 1),
+        array('string(trim, lookup(D, N = 0)) < \'10-DEC-2025\'', 0), array('string(trim, lookup(D, N = 0)) > TODAY-36500', 1), array('string(trim, lookup(D, N = 1)) < string(trim, lookup(D, N = 0))', 1),
+        array('string(trim, lookup(D, N = 0)) > \'zz\'', 0), array('string(trim, lookup(D, N = 0)) < \'zz\'', 1), array('\'x\' > string(trim, lookup(D, N = 0))', 1),
+        array('\'a\' < \'b\'', 1), array('\'x\' != \'x\'', 0), array('string(trim, lookup(STATE, N = 0)) = \'OR\'', 1),
+        array('string(trim, lookup(STATE, N = 0)) != \'OR\'', 0), array('\'OR\' = string(trim, lookup(STATE, N = 0))', 1), array('string(lowercase, lookup(STATE, N = 0)) = or', 1),
+        array('string(trim, lookup(WORD, N = 0)) = \'empty\'', 1), array('string(trim, lookup(WORD, N = 0)) = empty', 0), array('string(trim, lookup(SIGN, N = 0)) != \'#\'', 0),
+        array('string(trim, lookup(EMP, N = 0)) = \'\'', 1), array('string(trim, lookup(EMP, N = 0))=string(trim, lookup(STATE, N = 1))', 0), array('string(trim, string(trim, lookup(EMP, N = 0))) = \'1500\'', 0),
+        array('string(trim, lookup(ST, N = 0)) eq \'Open\'', 1), array('string(trim, lookup(ST, N = 0)) == \'Open\'', 1), array('string(trim, lookup(PI, N = 0)) == "O\'Brien"', 1),
+        array('string(trim, lookup(PI, N = 0)) <> "O\'Brien"', 0), array('string(trim, lookup(BIG, N = 0)) = \'or\'', 1), array('string(trim, lookup(EMP, N = 0)) != \'x\'', 1),
+        array('T contains string(trim, lookup(T, N = 0))', 1), array('T ne string(trim, lookup(T, N = 0))', 0), array('WAY eq string(trim, lookup(WAY, N = 0))', 1),
+        array('string(trim, lookup(WAY, N = 0)) contains \'award\'', 1), array('string(trim, lookup(WAY, N = 0)) CONTAINS award', 1), array('string(trim, lookup(WAY, N = 0)) contains \'x\'', 0),
+        array('"O\'Brien and Co" contains string(trim, lookup(PI, N = 0))', 1), array('string(trim, lookup(PI, N = 0)) ne "O\'Brien"', 0), array('string(trim, lookup(PI, N = 0)) contains /^O/', 1),
+        array('string(trim, lookup(PI, N = 0)) contains /^S/', 0), array('string(trim, lookup(WAY, N = 0)) eq /^O/', 1), array('string(trim, lookup(WAY, N = 0)) eq /^S/', 0),
+        array('string(trim, lookup(WAY, N = 0)) ne /^O/', 0), array('string(trim, lookup(WAY, N = 0)) ne /^S/', 1), array('string(trim, lookup(WORD, N = 0)) contains empty', 1),
+        array('string(trim, lookup(PI, N = 0)) contains empty', 0), array('string(trim, lookup(WORD, N = 0)) eq empty', 0), array('T \'x or y\'', 0),
+        array('T \'D and O\'', 1), array('Award Status \'Op or y\'', 0), array('{Award Status} \'x or Open\'', 0),
+        array('T /x or y/', 0), array('T /D and/', 1), array('{T} /D and O/', 1),
+        array('Terms and Conditions \'No or y\'', 0), array('Terms and Conditions \'x and Yes\'', 0), array('ST Open or Terms and Conditions \'x and y\'', 1),
+        array('string(trim, lookup(T, N = 0)) contains \'x or y\'', 0), array('string(trim, lookup(T, N = 0)) contains \'D and O\'', 1), array('lookup(QTY, N = 0) = 1000-3000', 1),
+        array('lookup(QTY, N = 0) != 1000-3000', 0), array('lookup(QTY, N = 0) = \'1-9, 2500\'', 1), array('lookup(QTY, N = 0) != \'1-9, 25\'', 1),
+        array('lookup(AMT, N = 0) = 1000-3000', 1), array('lookup(OE, N = 0) = \'A O\'', 1), array('lookup(OE, N = 0) = A O', 0),
+        array('lookup(OE, N = 0) != \'A O\'', 1), array('lookup(WAY, N = 0) = \'Open-Award\'', 1), array('lookup(WAY, N = 0) != \'Open-Award\'', 1),
+        array('lookup(PI, N = 0) = OBrien', 0), array('lookup(T, N = 0) = \'RD and Ops\'', 0), array('lookup(CODE, N = 0) != 7031', 1),
+        array('Lee != lee', 0), array('Lée = Lee', 1), array('Lée != Lee', 0),
+        array('\'Lee\' != \'lee\'', 0), array('\'07\' = 7', 0), array('07 = 7', 1),
+        array('07 != 7', 0), array('\'1500\' = 1-2000', 0), array('1500 = 1-2000', 1),
+        array('\'Open-Award\' = lookup(WAY, N = 0)', 1), array('Open Awärd = \'Open Award\'', 0), array('lookup(EMP, N = 0) = \'{ST}\'', 0),
+        array('lookup(D, N = 0) = 01/05/2026', 0), array('lookup(D, N = 0) != \'05-JAN-2026\'', 0), array('lookup(WAY, N = 0) = \'/Open/\'', 0),
+        array('lookup(WORD, N = 0) = \'empty\'', 1), array('string(trim, lookup(WAY, N = 0)) = \'Open-Award\'', 0), array('string(trim, lookup(OE, N = 0)) = \'A O\'', 0),
+        array('OR HOURS > 50', 0), array('OR HOURS > 5', 1), array('OR STATUS = \'Booked\'', 1),
+        array('OR STATUS \'Book or x\'', 0), array('(OR HOURS > 50 or ST = \'x\')', 0), array('(ST = \'x\' or OR HOURS > 5)', 1),
+        array('And = \'Y\'', 1), array('And = \'N\'', 0), array('Either Or = \'Both\'', 1),
+        array('Either Or != \'Both\'', 0), array('Either Or = \'Open\'', 0), array('STATE = OR', 1),
+        array('TERM = //Smith or Lee//', 1), array('TERM = //Smith or//', 0), array('TERM //Lee or Kim//', 0),
+        array('ST = //x or/y//', 0), array('EMP != lookup(EMP, N = 0)', 0), array('EMP = lookup(EMP, N = 0)', 1),
+        array('EMP != string(trim, lookup(EMP, N = 0))', 0), array('ST != lookup(EMP, N = 0)', 1), array('ST = lookup(EMP, N = 0)', 0),
+        array('EMP != case(1 = 2, x)', 0), array('EMP = case(1 = 2, x)', 1), array('ST != case(1 = 2, x)', 1),
+        array('lookup(EMP, N = 0) = \' \'', 1), array('lookup(ST, N = 0) = \'Open \'', 1), array('count() = \'1-10\'', 1),
+        array('string(trim, lookup(PI, N = 0)) gt \'A\'', 1), array('string(trim, lookup(PI, N = 0)) lt \'A\'', 0), array('string(trim, lookup(PI, N = 0)) eq "O\'Brien"', 1),
+        array('string(trim, lookup(PI, N = 0)) ne \'x\'', 1), array('string(trim, lookup(PI, N = 0)) lt \'Z\'', 1), array('\'Award Status\' = string(replace, lookup(WAY, N = 0), \'Open Award\', \'Award Status\')', 1),
+        array('string(trim, lookup(WAY, N = 0)) = \'Award Status\'', 0), array('\'WAY\' = string(trim, lookup(WAY, N = 0))', 0), array('\'WAY\' contains string(trim, lookup(WAY, N = 0))', 1),
+        array('"PI" eq string(trim, lookup(PI, N = 0))', 1), array('\'Award Status\' contains string(trim, lookup(WAY, N = 0))', 0), array('lookup(TS, N = 0) = lookup(TS, N = 1)', 0),
+        array('lookup(TS, N = 0) != lookup(TS, N = 1)', 1), array('lookup(TS, N = 0) = lookup(TS, N = 0)', 1), array('lookup(TS, N = 0) >= lookup(TS, N = 1)', 0),
+        array('lookup(D, N = 0) = 2026', 0), array('lookup(D, N = 0) = \'2026\'', 0), array('lookup(D, N = 0) != 2026', 1),
+        array('lookup(D, N = 0) = lookup(MON, N = 0)', 0), array('max(D) = 2026', 0), array('now(\'DD-MMM-YYYY\') != \'2026\'', 1),
+        array('lookup(D, N = 0) > \'10-DEC-2025\'', 1), array('lookup(D, N = 0) < \'10-DEC-2025\'', 0), array('lookup(D, N = 0) >= \'2026-01-05\'', 1),
+        array('lookup(D, N = 0) > \'2026-01-05\'', 0), array('lookup(D, N = 0) < TODAY', 1), array('\'05-JAN-2026\' = 2026', 0),
+        array('05-JAN-2026 = 2026', 1), array('now(\'YYYY-MM-DD\') > \'2026-01-01\'', 1), array('lookup(D, N = 0) = \'05 JAN 2026\'', 1),
+        array('lookup(D, N = 0) = 05 JAN 2026', 1), array('lookup(D, N = 0) = \'05-JAN-2026 \'', 1), array('lookup(D, N = 0) = \'06 JAN 2026\'', 0),
+        array('lookup(TS, N = 0) >= lookup(TS, N = 0)', 1), array('lookup(TS, N = 0) <= lookup(TS, N = 0)', 1), array('lookup(TS, N = 0) > lookup(TS, N = 0)', 0),
+        array('lookup(D, N = 0) < lookup(D, N = 0)', 0), array('lookup(YR, N = 0) = \'01-JAN-2026\'', 1), array('lookup(YR, N = 0) != \'01-JAN-2026\'', 0),
+        array('lookup(YR, N = 0) = \'05-JAN-2026\'', 0), array('\'2026\' = \'01-JAN-2026\'', 0), array('\'2026\' != \'01-JAN-2026\'', 1),
+        array('lookup(YR, N = 0) <= \'05-JAN-2026\'', 1), array('Salary and Fringe and Travel = 17', 1), array('Salary and Fringe and Travel > 14', 1),
+        array('Salary and Fringe and Travel = 13', 0), array('Salary and Fringe = 13', 1), array('Salary and Fringe = 17', 0),
+        array('string(trim, lookup(PI, N = 1)) = \'/Smi/\'', 1), array('string(trim, lookup(PI, N = 1)) != \'/Smi/\'', 0), array('string(trim, lookup(PI, N = 1)) = \'//Smith//\'', 1),
+        array('string(trim, lookup(PI, N = 1)) = "/^S.+h$/"', 1), array('string(trim, lookup(PI, N = 1)) = \'/Bri/\'', 0), array('lookup(PI, N = 1) = \'/Smi/\'', 1),
+        array('lookup(PI, N = 1) = \'/Bri/\'', 0), array('ROOM NE WING = string(trim, lookup(WAY, N = 0))', 0), array('ROOM NE WING != string(trim, lookup(WAY, N = 0))', 1),
+        array('ROOM NE WING = 7', 1), array('ROOM NE WING != 7', 0), array('FILE CONTAINS PHI = string(trim, lookup(WAY, N = 0))', 0),
+        array('FILE CONTAINS PHI != string(trim, lookup(WAY, N = 0))', 1), array('FILE CONTAINS PHI = \'Yes\'', 1), array('FILE CONTAINS PHI = \'No\'', 0),
+        array('Dean\'s Office \'CALS\'', 1), array('Dean\'s Office \'q or r\'', 0), array('Dean\'s Office = \'q or r\'', 0),
+        array('Dean\'s Office != \'q or r\'', 1), array('A/R \'x or y\'', 0), array('F&A (%) \'x or y\'', 0),
+        array('> 90 Days \'x or y\'', 0), array('"TERM" \'Smith or Lee\'', 1), array('"TERM" \'Smith or Kim\'', 0),
+        array('"TERM" /Smith or Lee/', 1), array('\'TERM\' /Smith or Kim/', 0), array('"TERM" //Smith or Lee//', 1));
+    $texts = array(
+        array('case(AMT > 100 and < 200 and string(trim, lookup(PI, N = 0)) != \'x\', yes, no)', 'no'), array('case(string(trim, lookup(PI, N = 0)) != \'x\' and AMT > 100 and < 2000, yes, no)', 'yes'), array('case(string(trim, lookup(PI, N = 0)) != \'x\' and ST != \'x\' and != \'Open\', yes, no)', 'no'),
+        array('case(string(trim, lookup(PI, N = 0)) = \'x\' or ST = \'x\' or \'Open\', yes, no)', 'yes'), array('case(ST = \'\' and T != /x/ and string(trim, lookup(PI, N = 0)) = "O\'Brien", yes, no)', 'no'), array('case(\'q or r\' and T \'Ops\' and string(trim, lookup(PI, N = 0)) != \'x\', yes, no)', 'no'),
+        array('case(lookup(NOPE, N = 0) or string(trim, lookup(PI, N = 0)) = "O\'Brien", yes, no)', 'yes'), array('case("O\'Brien" = string(trim, lookup(PI, N = 0)) or lookup(NOPE, N = 0), yes, no)', 'yes'), array('case("O\'Brien" = string(trim, lookup(PI, N = 0)) and lookup(NOPE, N = 0), yes, no)', 'no'),
+        array('case(string(trim, lookup(PI, N = 0)) = lookup(NOPE, N = 0) or string(trim, lookup(WAY, N = 0)) = \'Open Award\', yes, no)', 'yes'), array('case(T contains string(trim, lookup(T, N = 0)), yes, no)', 'yes'), array('case(string(trim, lookup(WAY, N = 0)) contains \'x\', yes, no)', 'no'),
+        array('case(string(trim, lookup(STATE, N = 0)) = \'OR\', yes, no)', 'yes'), array('case(string(trim, lookup(WORD, N = 0)) != \'empty\', yes, no)', 'no'), array('case(string(trim, lookup(OE, N = 0)) != \'Ä Ö\' and count() > 1, yes, no)', 'no'),
+        array('case(string(trim, lookup(BIG, N = 0)) != \'x\' and count() > 1, yes, no)', 'yes'), array('case(count() > 1, Award #string(concat, max(AWARD NO), \' (\', lookup(ST, N = 0), \')\'), none)', 'Award #504321 (Open)'), array('case(count() > 1, Awards/string(concat, max(AWARD NO), \', \', lookup(ST, N = 1)), none)', 'Awards/504321, Closed'),
+        array('case(count() > 1, calc(count() * 1000)string(concat, \'K (\', lookup(ST, N = 0), \')\'), none)', '2000K (Open)'), array('case(1 = 1, string(concat, \' By \', lookup(ST, N = 0), \', Ann\'), no)', 'By Open, Ann'), array('case(1 = 1,string(concat, lookup(QTY, N = 0), \', x\')', 'case(1 = 1,2500, x'),
+        array('lookup(CODE, N = 0) calc(5000 + 1) rows, string(trim, lookup(END, N = 0))lookup(CODE, N = 0)', '07030 5,001 rows, Trustees&#039;07030'), array('fixed(5, 2)% of calc(5000 + 1) in string(concat, \'all\', \'&nbsp;\')fixed(1234.5, 2)', '5.00% of 5,001 in all&nbsp;1,234.50'), array('case(1 = 1, fixed(1, 2) calc(5000 + 1) string(concat, \'x\', \'&nbsp;\')fixed(5, 2), no)', '1.00 5,001 x&nbsp;5.00'),
+        array('case(1 = 2, lookup(CALL, N = 0), string(concat, lookup(PI, N = 0), \', Ann\'))', 'O&#039;Brien, Ann'), array('case(lookup(CALL, N = 0) != \'x\', max(AMT, ST = lookup(ST, N = 0)), no)', '$1,500.00'));
+    foreach ($parts as $p) foreach (array('string(trim, lookup(PI, N = 0)) != \'x\' and %s', '%s and string(trim, lookup(PI, N = 0)) != \'x\'', 'string(trim, lookup(WAY, N = 0)) = \'x\' or %s', '%s or string(trim, lookup(PI, N = 0)) = \'x\'') as $f) $texts[] = array('case(' . str_replace('%s', $p[0], $f) . ', yes, no)', $p[1] ? 'yes' : 'no');
+    foreach ($texts as $x) {
+        $g = preg_replace('~^<div style="font-size: 12px; color: inherit; line-height: 1\.6; font-weight: bold;">(.*)</div>$~s', '$1', execute_email_snippet($x[0], $rows, array_keys($rows[0]), 'flat', array())); $cn++; chk('MQ string, beside: ' . $x[0], trim($g) === $x[1], $g . ' wanted ' . $x[1]);
+    }
+    chk('MQ string, all', $cn > 700, $cn . ' prints');
     $t0 = microtime(true); $cn = 0; foreach (array("'O\\'Brien' and ", "\\'", "'a\\' ", "O'B", '"\\"', "/x' ", '{a ', "//a' ", '//=', "'=", " 'a'or ") as $x) $cn += strlen(_snippet_condition_text("PI = 'O\\'Brien' " . str_repeat($x, (int)ceil(100000 / strlen($x))))) > 80000 ? 1 : 0;
     foreach (array(str_repeat("\\'a", 27), str_repeat(" 'a", 1200), str_repeat('\\"a b" ', 800)) as $x) $cn += strlen(_snippet_condition_text("A = '" . $x)) > 0 ? 1 : 0;
     $cn += strlen(_snippet_condition_text("PI = 'O\\'Brien' and A = 'C:\\' and" . str_repeat(' ', 100000))) > 100000 ? 0 : 1; $ms = (microtime(true) - $t0) * 1000; chk('MQ cond, long texts at once', $cn === 14 && $ms < 3000, $cn . ' texts, ' . round($ms) . ' ms');   // 0.2 s; 8 s without the limits in its pattern
@@ -305,6 +432,385 @@ if ($on('rewrite')) {
     $pv = function ($t) use ($pr) { $h = generate_pivot_html($pr, array('rows' => array('PROTOCOL NO.', 'AWARD TYPE'), 'cols' => array(), 'vals' => 'AMT', 'agg' => array('sum'), 'aggFilters' => array(''), 'totalColAggs' => null, 'totalRowAggs' => null), 'theme-default', true, array(), parse_rewrite_rules('rewrite(AWARD TYPE, ' . $t . ')'));
         preg_match_all('~<t[hd][^>]*>(.*?)</t[hd]>~s', $h, $m); $o = array(); foreach ($m[1] as $x) if (strpos($x, 'zz') !== false) $o[] = trim(html_entity_decode(strip_tags($x), ENT_QUOTES, 'UTF-8')); return $o; };
     foreach (array("'zz {val} {PROTOCOL NO.}'" => array('zz Grant 25001', 'zz Gift 25002'), "'zz {AWARD TYPE}/{STATUS}/{R&D}/{a: b}'" => array('zz Grant///{a: b}', 'zz Gift///{a: b}')) as $t => $w) { $g = $pv($t); sort($g); sort($w); chk('RW pivot ' . $t, $g === $w, $J($g)); }
+}
+
+// ================================================================================ a condition on the journal's Notes (2026-12-29, notelook): lookup(ID, Notes = budget) was N/A, format(row, Notes > 0, ..) marked no row and Notes != budget all
+if ($on('notes')) {
+    // the page is held to the same list (p_aside.js: notecall.., noterule..): a report with three Notes columns, one with the one column Notes, that with a data column NOTES, and that with a table inside a cell which has one
+    preg_match('~window\.__NQ = (\{.*?\n      \});\r?\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m); $Q = json_decode($m[1] ?? '', true) ?: array('rows' => array(array('AMT' => '')), 'toggles' => array(), 'marks' => array(), 'fields' => array(), 'stage' => array(), 'more' => array(), 'notes' => array(), 'texts' => array(), 'rules' => array(), 'one' => array(), 'own' => array(), 'nest' => array());
+    $Q += array('old' => array(), 'column' => array(), 'tables' => array()); $Qs = array('' => $Q, '-one' => array_merge($Q, $Q['one']), '-own' => array_merge($Q, $Q['one'], $Q['own']), '-nest' => array_merge($Q, $Q['one'], $Q['nest'])); foreach ($Qs as $k => $q) foreach ($q['column'] as $i => $v) $Qs[$k]['rows'][$i]['NOTES'] = $v;
+    $put = function ($notes) { $o = array(); foreach ($notes as $i => $x) $o[] = array('ID' => $i + 1, 'ROW_KEY' => $x[0], 'NOTE_TEXT' => $x[1], 'CREATED_BY' => $x[3], 'AUTHOR_NAME' => $x[3], 'CREATED_AT' => $x[4], 'PARENT_ID' => $x[6] ?? null, 'ATTACH_NAME' => null, 'NOTE_COL' => $x[2] === '' ? null : $x[2], 'IS_PRIVATE' => ($x[5] ?? 0) === 1 ? '1' : null); $GLOBALS['DB']['notes'] = $o; };
+    $GLOBALS['DB']['marks'] = array_map(function ($k) { return array('TOGGLE_KEY' => 'chk', 'ROW_KEY' => $k, 'UPDATED_BY' => 'lee', 'UPDATED_ON' => '2026-12-20'); }, $Q['marks']); t_store(array('stage' => $Q['stage']));
+    // a scheduled run of the report $q up to its rows. $out: the Notes columns are ticked for exports, and in the mail
+    $run = function ($q, $out, $top = array(), $vo = array(), $rows = null) {
+        $more = $q['more']; if (!$out) foreach ($more as $i => $c) unset($more[$i]['export']);
+        $r = t_run($rows ?: $q['rows'], t_state($q['fields'], $vo + array('journalRowNotes' => true, 'journalNotesExport' => $out, 'journalNotesMore' => $more, 'journalNotesOld' => $q['old'], 'journalToggles' => $q['toggles']), $top));
+        penumbra_sched_notes_col(empty($r['journalToggleResolver']) ? '' : journalResolverNotesNames($r['journalToggleResolver'])); return $r;
+    };
+    $lay = function ($q, $hide, $more = array(), $n = 0) { $all = array_keys(array_keys($q['rows'][0])); if ($n) $all = range(0, $n - 1); return $more + array('columnOrder' => $all, 'visibleColumns' => array_values(array_diff($all, (array)$hide))); };
+    foreach ($Qs as $of => $q) {
+        $put($q['notes']); $cols = array_keys($q['rows'][0]); $n = $want = 0;
+        foreach (array('' => true, ', the notes not in the mail' => false) as $how => $out) {
+            $run($q, $out); $head = '';
+            foreach ($q['texts'] as $x) {
+                if (count($x) === 1) { $head = $x[0]; continue; }
+                $g = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(execute_email_snippet($x[0], $q['rows'], $cols, 'standard')), ENT_QUOTES, 'UTF-8'))); $n++; chk("NQ$of $head$how: $x[0]", $g === $x[1], $J($g) . ' wanted ' . $J($x[1]));
+            }
+        }
+        // ...the rows a pivot's value filter counts
+        foreach ($q['rules'] as $x) {
+            if (strpos($x[0], 'NOTES_2') !== false) continue;   // (NQ-sent)
+            $p = array('rows' => array('ID'), 'cols' => array(), 'vals' => 'AMT', 'agg' => array('sum'), 'aggFilters' => array($x[0]), 'totalColAggs' => null, 'totalRowAggs' => null); $run($q, true, $lay($q, array(), array('pivot' => $p))); $a = array();
+            preg_match_all('~<tr[^>]*>(.*?)</tr>~s', generate_pivot_html($q['rows'], $p, 'theme-default', true), $m); foreach ($m[1] as $h) if (preg_match('~^\W*[AB]-\d .*?(?<![\w-])\$?(\d)00(?:\.00)?$~', trim(preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', $h)))), $d)) $a[] = $d[1];
+            chk("NP$of $x[0]", implode(',', $a) === $x[1], implode(',', $a) . ' wanted ' . $x[1]);
+        }
+        chk("NQ-all$of", $n === 2 * count(array_filter($q['texts'], function ($x) { return count($x) > 1; })) && $n > 11, "$n prints");
+    }
+    // a skip condition with such a lookup() was not answered; one that finds nothing still is not
+    $put($Q['notes']); $run($Q, false); $cols = array_keys($Q['rows'][0]);
+    foreach (array('lookup(ID, Notes = budget) = A-1' => true, 'lookup(ID, Notes = budget) = A-4' => false, 'lookup(AMT, Notes = plan) > 100' => true, "lookup(PI, {Dean's notes} contains x) = Smith" => true, 'count(PI = lookup(PI, Notes = budget)) = 2' => true, 'lookup(ID, Notes = secret) = A-2' => null) as $t => $w) {
+        $g = evaluate_custom_condition($t, $Q['rows'], $cols, 'standard'); chk("NQ-skip $t", $g === $w, $J($g));
+    }
+    // format() and rewrite(): the rows a condition takes, told by AMT, in each layout a mail's table has. A layout that hides the key (ID) takes away what a row's notes are found by
+    $html = function ($r, $s) { return generate_report_html($r['data'], $r['viewMode'], 'theme-default', 'T', false, '', true, null, '', '', '', null, array(), $r['groupAgg'] ?? null, parse_format_rules($s), parse_rewrite_rules($s)); };
+    $rule = function ($c) { return "format(cell, PI, $c, color: rgb(1, 2, 3)) format(row, $c, background-color: rgb(4, 5, 6)) rewrite(PI, $c, 'N {val}')"; }; $only = function ($s) { return preg_replace('/ rewrite\(.*$/', '', $s); };
+    $mark = function ($h, $cards = false) {
+        $g = array(array(), array(), array()); $n = 0;
+        foreach (preg_split($cards ? '~(?=<td valign="top" width="33%")~' : '~(?=<tr[ >])~', $h) as $x) {
+            if (!preg_match('~>\s*(\d)00\s*<~', $x, $m)) continue;
+            $n++; $y = str_replace(' ', '', $x); foreach (array(strpos($y, 'color:rgb(1,2,3)') !== false, strpos($y, 'color:rgb(4,5,6)') !== false, preg_match('~>\s*N \S~', $x)) as $i => $is) if ($is) $g[$i][] = $m[1];
+        }
+        return array($n, array_map(function ($a) { sort($a); return implode(',', $a); }, $g));
+    };
+    $tables = 0; $cards = array('cards' => array('open' => true, 'sent' => array('title' => 'PI', 'big' => 'AMT', 'fields' => array('AMT', 'PI', 'DEPT'))));
+    foreach ($Qs as $of => $q) {
+        $put($q['notes']); $none = array_map(function ($r) { return array_slice($r, 0, 2, true) + array('NOTHING' => '') + $r; }, $q['rows']); $c = count($none[0]); $by = array('groupBy' => 'DEPT'); $all = range(0, $c - 1);
+        foreach (array('a table' => array(true, $lay($q, array())), 'the notes not in the mail' => array(false, $lay($q, array())), 'the key hidden' => array(false, $lay($q, 0)), 'the key hidden, the notes in the mail' => array(true, $lay($q, 0)), 'groups' => array(false, $lay($q, array(), $by)),
+            'groups, the key hidden' => array(false, $lay($q, 0, $by)), 'groups that a row can be in twice, the key hidden' => array(false, $lay($q, 0, array('groupBy' => 'DEPT:dsemi'))), 'no layout' => array(false, array()), 'empty columns left out, the key hidden' => array(false, $lay($q, 0, array(), $c), array('hideEmptyCols' => 'blank'), $none), 'cards, the key hidden' => array(false, $lay($q, 0), $cards),
+            'a mark and a pick list hidden too, empty columns left out' => array(false, array('columnOrder' => array_merge($all, array('__JOURNAL_TOGGLE__chk', '__JOURNAL_FIELD__stage')), 'visibleColumns' => array_slice($all, 1)), array('hideEmptyCols' => 'blank'), $none)) as $k => $l) {
+            foreach (array_merge($q['rules'], $q['tables']) as $x) {
+                $s = $rule($x[0]); if (count($x) > 2) $s = $only($s); $g = $mark($html($run($q, $l[0], $l[1] + array('reportSnippet' => $s), $l[2] ?? array(), $l[3] ?? null), $s), isset($l[2]['cards']));
+                $tables++; chk("NR$of $k: $x[0]", $g === array(6, array($x[1], $x[1], $x[2] ?? $x[1])), $J($g) . ' wanted ' . $x[1]);
+            }
+        }
+    }
+    chk('NR-all', $tables > 400, "$tables tables"); $put($Q['notes']);
+    // Custom Code with the one or the other alone, the key hidden
+    foreach (array('format' => array($only($rule('Notes = plan')), array('4', '4', '')), 'rewrite' => array(preg_replace('/^.* rewrite\(/', 'rewrite(', $rule('Notes = plan')), array('', '', '4'))) as $k => $x) { $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $x[0]))), $x[0])); chk("NR-only $k()", $g === array(6, $x[1]), $J($g)); }
+    foreach (array('= 1' => 1, '= 2' => 0) as $c => $w) { $s = "format(header, PI, count(Notes = plan) $c, color: rgb(1, 2, 3))"; $g = preg_match_all('~<th[^>]*rgb\(1, ?2, ?3\)~', $html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s))), $s)); chk("NR-only a heading: count(Notes = plan) $c", $g === $w, $J($g)); }
+    $f = 'penumbra_rules_notes'; $r = $run($Q, true, $lay($Q, array())); $c = array_keys($r['data'][0]); $p = prepare_format_rules(parse_format_rules('format(row, AMT > 300, color: red) format(row, Reviewed = checked, color: red)'), $c, $r['data'], 'theme-default');
+    chk('NR-others: a rule that reads no notes stays as it was read', count($p['row']) === 2 && function_exists($f) && $f($p['row'], $c, $r['data']) === $p['row'], $J($p['row']));
+    // the page's own name for the Notes, by itself: rewrite() knows it with :copies alone, format() either way
+    $q = $Qs['-one']; $put($q['notes']); foreach (array('__JOURNAL_NOTES = same' => array('2,3', ''), '{__JOURNAL_NOTES} = same' => array('2,3', '2,3'), '__JOURNAL_NOTES:copies > 1' => array('2,3', '2,3')) as $c => $w) foreach (array('' => array(), ', the key hidden' => 0) as $k => $hide) { $s = $rule($c); $g = $mark($html($run($q, false, $lay($q, $hide, array('reportSnippet' => $s))), $s)); chk("NR-page-name$k: $c", $g === array(6, array($w[0], $w[0], $w[1])), $J($g)); } $put($Q['notes']);
+    // the notes of rows without a key are kept only where a rule asks for them
+    foreach (array('AMT > 300' => false, 'AMT > 300 and PI = Lee' => false, 'Notes > 0' => true, 'budget' => true, 'PI = {Notes}' => true, 'count(Notes > 0) > 2' => true) as $c => $w) { $run($Q, false, $lay($Q, 0, array('reportSnippet' => $only($rule($c))))); chk("NR-asked: $c", !empty($GLOBALS['penumbra_notes_kept']['tables']) === $w); }
+    // ...with the hidden columns such a rule names and no others, and a table of groups tells of itself what it did
+    $r = $run($Q, false, $lay($Q, array(0, 3, 4), array('groupBy' => 'PI', 'reportSnippet' => $only($rule('Notes != {DEPT}'))))); $g = $GLOBALS['penumbra_notes_kept']['tables'][0]['hid'] ?? null; chk('NR-asked-columns', $g && array_values($g) === array('DEPT'), $J($g));
+    chk('NR-groups-told: no more than without such a rule', empty($GLOBALS['penumbra_group_distinct_rows']) && empty($r['_groupRowIds']) && strpos(serialize($r['data']), "\0") === false, $J(array_keys($r)));
+    // a layout that hides a column a rule compares the notes with, and not the key: a row of another table, with its key and without that column, is read by its key
+    $run($Q, false, $lay($Q, 3, array('reportSnippet' => $only($rule('Notes != {DEPT}'))))); $g = journalExportNotesSearchValues(_snippet_journal_toggles(), array('ID' => 'A-4', 'PI' => 'nobody')); chk('NR-key-there: a row with its key is read by it', strpos((string)$g['NOTES'], 'old plan') !== false, $J($g));
+    $c = array('ID', 'PI'); $p = prepare_format_rules(parse_format_rules('format(row, Notes = old, color: red)'), $c, array(), 'theme-default'); $p = function_exists($f) ? $f($p['row'], $c) : array(); $g = array();
+    foreach (array('A-4', 'A-2') as $x) $g[] = !empty($p[0]['_notes']) && evaluate_format_condition(penumbra_noted_row(array('ID' => $x, 'PI' => 'nobody')), $p[0]['_parsed']); chk('NR-key-there: by a rule too', $g === array(true, false), $J($g));
+    // ...and its own rows get that column's text back, R&D as it was typed
+    $dep = array(array('ID' => 'B-1', 'PI' => 'Lee', 'AMT' => '100', 'DEPT' => 'R&amp;D'), array('ID' => 'B-2', 'PI' => 'Kim', 'AMT' => '200', 'DEPT' => 'Math')); $day = '2026-12-20 09:00:00'; $put(array(array('B-1', 'for R&D only', '', 'bo', $day), array('B-2', 'for R&D only', '', 'bo', $day)));
+    foreach (array('Notes = {DEPT}' => '1', 'Notes != {DEPT}' => '2', 'DEPT = Math and Notes > 0' => '2') as $c => $w) { $s = $rule($c); $g = $mark($html($run($Q, false, $lay($Q, 3, array('reportSnippet' => $s), 4), array(), $dep), $s)); chk("NR-hidden-column: $c", $g === array(2, array($w, $w, $w)), $J($g)); }
+    // two rows that look alike once the key is hidden, one with a note: each is taken by its own notes, whether the mail has them or not, and counted by them
+    $two = array(array('ID' => 'B-1', 'PI' => 'Lee', 'AMT' => '100'), array('ID' => 'B-2', 'PI' => 'Lee', 'AMT' => '100'), array('ID' => 'B-3', 'PI' => 'Kim', 'AMT' => '200')); $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-3', 'a plan', '', 'bo', $day)));
+    foreach (array('Notes = plan' => '1,2', 'Notes = empty' => '1', 'Notes != zz' => '1,1,2', 'count(Notes = plan) = 2' => '1,1,2', 'count(Notes = plan) > 2' => '') as $c => $w) foreach (array('' => false, ', the notes in the mail' => true) as $how => $out) foreach (array('' => array(), ', in cards' => $cards) as $as => $vo) {
+        $s = $rule($c); if ($c[0] === 'c') $s = $only($s); $g = $mark($html($run($Q, $out, $lay($Q, 0, array('reportSnippet' => $s), 3), $vo, $two), $s), (bool)$vo); chk("NR-alike: two rows alike but for their notes$how$as: $c", $g === array(3, array($w, $w, $c[0] === 'c' ? '' : $w)), $J($g));
+    }
+    // ...rewrite() alone, by how often a text is there
+    $s = "rewrite(PI, Notes:copies > 1, 'N {val}')"; $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 3), array(), $two), $s)); chk('NR-copies-text: rewrite() alone', $g === array(3, array('', '', '1,2')), $J($g));
+    // ...a table that is not known again, its rows in another order or one of them another: they are read by their key, so by nothing where that is hidden
+    $put(array(array('B-1', 'a plan', '', 'bo', $day))); $s = $rule('Notes = plan');
+    foreach (array('turned round' => function ($a) { return array_reverse($a); }, 'a cell of it changed' => function ($a) { $a[1]['PI'] = 'Poe'; return $a; }) as $how => $turn) foreach (array('' => array(array(), '1'), ', the key hidden' => array(0, '')) as $k => $x) {
+        $r = $run($Q, false, $lay($Q, $x[0], array('reportSnippet' => $s), 3), array(), $two); $r['data'] = $turn($r['data']); $g = $mark($html($r, $s)); chk("NR-unknown: a table $how on the way$k", $g === array(3, array($x[1], $x[1], $x[1])), $J($g));
+    }
+    // ...and one that is drawn once more after others of the same run, as a mail that has to be cut is: four are kept
+    $r = $run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 3), array(), $two); $g = array(); foreach (array('ID = B-1', 'ID = B-2', 'ID = B-3', 'AMT > 100') as $x) { $o = apply_search_filter_via_raw($r, $x, null); $g[] = array($mark($html($o, $s))[1][1], $mark($html($r, $s))[1][1]); }
+    chk('NR-again: a table drawn again after others', $g === array(array('1', '1'), array('', '1'), array('', '1'), array('', '')), $J($g));
+    // ...a quarter of a million rows is no mail: what a rule would read of each is not kept (1 KB a row)
+    $g = array(); foreach (array(3, 250001) as $n) { $x = array_fill(0, $n, array('ID' => 'B-0') + $two[0]); $g[] = function_exists('penumbra_sched_notes_read') && penumbra_sched_notes_read($x, $x, array(), array('reportSnippet' => $s)) !== null; } $x = null;
+    chk('NR-limit: rows by the hundred thousand', $g === array(true, false), $J($g));
+    // ...and what is no list of rows goes through as it came
+    $g = array(); foreach (array('no rows', null, false, array()) as $x) { try { $x = apply_state_logic($x, array('reportSnippet' => $s)); $g[] = is_array($x) && array_key_exists('data', $x) ? $x['data'] : $x; } catch (Throwable $e) { $g[] = get_class($e); } }
+    chk('NR-no-rows: a text, null, false, an empty list', count($g) === 4 && $g[0] === 'no rows' && $g[3] === array() && !in_array('TypeError', $g, true), $J($g));
+    $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-2', 'the old plan', '', 'bo', $day))); $s = $rule('= plan and Notes > 0'); $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 3), array(), $two), $s)); chk('NR-alike-both: = plan and Notes > 0', $g === array(3, array('1,1', '1,1', '1,1')), $J($g));
+    // ...each rule asked for itself
+    $s = "format(cell, PI, Notes = plan, color: rgb(1, 2, 3)) format(row, Notes = zz, background-color: rgb(4, 5, 6)) rewrite(PI, Notes = empty, 'N {val}')"; $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 3), array(), $two), $s)); chk('NR-alike-rules: three rules, each with its own condition', $g === array(3, array('1,1', '', '2')), $J($g));
+    // ...alike only once the empty column is left out of the mail, NULL there and '' here
+    $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-3', 'a plan', '', 'bo', $day)));
+    $nul = array(array('ID' => 'B-1', 'PI' => 'Lee', 'X' => null, 'AMT' => '100'), array('ID' => 'B-2', 'PI' => 'Lee', 'X' => '', 'AMT' => '100'), array('ID' => 'B-3', 'PI' => 'Kim', 'X' => '', 'AMT' => '200'));
+    foreach (array('Notes = plan' => '1,2', 'Notes = empty' => '1') as $c => $w) { $s = $rule($c); $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 4), array('hideEmptyCols' => 'blank'), $nul), $s)); chk("NR-alike-trimmed: $c", $g === array(3, array($w, $w, $w)), $J($g)); }
+    // a key of two columns, one of them hidden: B-1 and nothing is a row of its own, and not what is left of the others, which look alike
+    $key = array(array('ID' => 'B-1', 'SEQ' => 'a', 'PI' => 'Lee', 'AMT' => '100'), array('ID' => 'B-1', 'SEQ' => 'b', 'PI' => 'Lee', 'AMT' => '100'), array('ID' => 'B-1', 'SEQ' => '', 'PI' => 'Kim', 'AMT' => '200')); $put(array(array("B-1\u{241F}a", 'a plan', '', 'bo', $day), array("B-1\u{241F}", 'the budget', '', 'bo', $day)));
+    foreach (array('Notes = budget' => '2', 'Notes = plan' => '1', 'Notes = empty' => '1', 'count(Notes = budget) > 1' => '') as $c => $w) { $s = $rule($c); if ($c[0] === 'c') $s = $only($s); $g = $mark($html($run($Q, false, $lay($Q, 1, array('reportSnippet' => $s), 4), array('journalKeyColumns' => array('ID', 'SEQ')), $key), $s)); chk("NR-half-key: $c", $g === array(3, array($w, $w, $w)), $J($g)); }
+    // a column of the key that is empty in the whole table, or in one of its groups, is left out there: the rows keep their notes
+    $sfx = array(); foreach (array(array('B-1', '', 'Lee'), array('B-2', '', 'Lee'), array('B-3', 'x', 'Kim'), array('B-4', '', 'Kim')) as $i => $x) $sfx[] = array('ID' => $x[0], 'SFX' => $x[1], 'PI' => $x[2], 'AMT' => ($i + 1) . '00'); $put(array(array("B-1\u{241F}", 'the budget', '', 'bo', $day), array("B-3\u{241F}x", 'a plan', '', 'bo', $day), array("B-4\u{241F}", 'the budget', '', 'bo', $day)));
+    foreach (array('budget' => '1,4', '!= budget' => '2,3', 'Notes > 0' => '1,3,4', 'Notes = empty' => '2', 'Notes != budget' => '2,3', 'Notes > 0 or AMT > 150' => '1,2,3,4') as $c => $w) foreach (array('' => array(array(), array_diff_key($sfx, array(2 => 1)), str_replace('3', '', $w)), ', in groups' => array(array('groupBy' => 'PI'), $sfx, $w)) as $how => $x) {
+        $s = $rule($c); $x[2] = trim(preg_replace('/,,+/', ',', $x[2]), ','); $g = $mark($html($run($Q, false, $lay($Q, array(), $x[0] + array('reportSnippet' => $s), 4), array('journalKeyColumns' => array('ID', 'SFX'), 'hideEmptyCols' => 'blank'), array_values($x[1])), $s)); chk("NR-empty-key$how: $c", $g === array(count($x[1]), array($x[2], $x[2], $x[2])), $J($g) . ' wanted ' . $x[2]);
+    }
+    // a number by itself is looked for in the cells and the row's #, not in the number a row's notes go by, which starts at 0
+    $one = $has = array(); foreach (array('a', 'b', 'c', 'd', 'e') as $i => $x) { $one[] = array('ID' => "B$x", 'PI' => 'Lee', 'AMT' => ($i + 4) . '00'); $has[] = array("B$x", 'a plan', '', 'bo', $day); } $put($has);
+    foreach (array('3 and Notes > 0' => '6', '!= 3 and Notes > 0' => '4,5,7,8', '7 and Notes > 0' => '7') as $c => $w) { $s = $rule($c); $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 3), array(), $one), $s)); chk("NR-place: $c", $g === array(5, array($w, $w, $w)), $J($g)); }
+    // a hidden column that the rule names beside the notes: how often its value is there, and no word by itself is found in it, but by rewrite(), as on the page (2026-12-30, hidrow)
+    $cop = array(); foreach (array(array('B-1', 'Lee', 'plan', '100'), array('B-2', 'Kim', 'X', '200'), array('B-3', 'Kim', 'X', '200'), array('B-4', 'Poe', 'Z', '400')) as $x) $cop[] = array('ID' => $x[0], 'PI' => $x[1], 'DEPT' => $x[2], 'AMT' => $x[3]); $put(array(array('B-1', 'the budget', '', 'bo', $day), array('B-3', 'a plan', '', 'bo', $day), array('B-4', 'a plan for Z', '', 'bo', $day)));
+    foreach (array('DEPT:copies > 1 and Notes > 0' => '2', 'DEPT:copies = 1 and Notes > 0' => '1,4', 'DEPT:copies > 1 or Notes = budget' => '1,2,2', 'DEPT != X and Notes > 0 and plan' => array('4', '1,4'), 'DEPT != X and Notes > 0 and != plan' => array('1', ''), 'count(Notes = {DEPT}) = 1' => '1,2,2,4', 'count(Notes != {DEPT}) = 4' => '', 'DEPT = X and Notes > 0' => '2', 'Notes = {DEPT}' => '4') as $c => $w) foreach (array('' => array(), ', in groups by it' => array('groupBy' => 'DEPT')) as $how => $grp) {
+        $s = $rule($c); if ($c[0] === 'c') $s = $only($s); $g = $mark($html($run($Q, false, $lay($Q, array(0, 2), $grp + array('reportSnippet' => $s), 4), array(), $cop), $s)); $w = (array)$w; chk("NR-hidden-named$how: $c", $g === array(4, array($w[0], $w[0], $c[0] === 'c' ? '' : end($w))), $J($g));
+    }
+    // a count over the table reads its rows by names in capitals: the report's are not
+    $low = array(array('id' => 'B-1', 'pi' => 'Lee', 'amt' => '100'), array('id' => 'B-2', 'pi' => 'Kim', 'amt' => '200'), array('id' => 'B-3', 'pi' => 'Zed', 'amt' => '300')); $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-3', 'a plan', '', 'bo', $day)));
+    foreach (array('count(Notes > 0) > 1' => '1,2,3', 'count(Notes > 0) > 2' => '') as $c => $w) { $s = str_replace('PI', 'pi', $only($rule($c))); $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 3), array('journalKeyColumns' => array('id')), $low), $s)); chk("NR-small-letters: $c", $g === array(3, array($w, $w, '')), $J($g)); }
+    // ...and there its key is, a column the rule names hidden
+    foreach ($low as $i => $x) $low[$i]['dept'] = $i ? 'math' : 'plan';
+    foreach (array('Notes = {dept}' => '1', 'Notes != {dept}' => '2,3') as $c => $w) { $s = str_replace('PI', 'pi', $rule($c)); $g = $mark($html($run($Q, false, $lay($Q, 3, array('reportSnippet' => $s), 4), array('journalKeyColumns' => array('id')), $low), $s)); chk("NR-small-letters: $c", $g === array(3, array($w, $w, $w)), $J($g)); }
+    $g = journalExportNotesSearchValues(_snippet_journal_toggles(), array('id' => 'B-1', 'pi' => 'nobody')); chk('NR-small-letters: a row with its key is read by it', strpos((string)$g['NOTES'], 'a plan') !== false, $J($g));
+    // ...no word by itself is found in it, and in a mail of changes a row that is gone has its names in capitals
+    $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-3', 'a plan', '', 'bo', $day), array('B-9', 'gone now', '', 'bo', $day)));
+    foreach (array('dept != zz and Notes > 0 and math' => array('', '', '3'), 'Notes = {dept}' => array('1', '1,4'), 'Notes != {dept}' => array('2,3', '2,3'), 'dept = gone and Notes > 0' => array('', '4')) as $c => $w) {
+        $s = str_replace('PI', 'pi', $rule($c)); $r = $run($Q, false, $lay($Q, array(0, 3), array('reportSnippet' => $s), 4), array('journalKeyColumns' => array('id')), $low); $g = $mark($html($r, $s)); chk("NR-small-letters, both hidden: $c", $g === array(3, array($w[0], $w[0], $w[2] ?? $w[0])), $J($g));
+        $was = array(array('ID' => 'B-9', 'PI' => 'Poe', 'AMT' => '400', 'DEPT' => 'gone')); foreach ($r['rawData'] as $x) $was[] = array_change_key_case($x, CASE_UPPER);
+        $r['data'] = penumbra_build_diff_groups(penumbra_compute_snapshot_diff($r['rawData'], $was, null), array_keys($r['data'][0]), true); $r['viewMode'] = 'grouped'; unset($r['groupAgg']); $g = $mark($html($r, $s)); chk("NR-small-letters, changes: $c", $g === array(4, array($w[1], $w[1], $w[2] ?? $w[1])), $J($g));
+    }
+    // ...a changed cell says "[was:] .. [now:] ..": a rule that asks for the notes is asked about the row as it is now. No word by itself is found in a changed cell that is hidden
+    $put(array(array('B-1', 'Kim called', '', 'bo', $day), array('B-2', 'Kim called', '', 'bo', $day), array('B-3', 'Lee called', '', 'bo', $day)));
+    foreach (array('Notes = {PI}' => '1,2', 'Notes != {PI}' => '3', 'DEPT = Open and Notes > 0' => '1,2', 'DEPT != Open and Notes > 0' => '3', 'Open and Notes > 0' => '1,2', 'Shut and Notes > 0' => '', 'DEPT:copies > 1 and Notes > 0' => '1,2', 'count(DEPT = Open and Notes = Kim) = 2' => '1,2,3') as $c => $w) foreach (array('' => 0, ', in small letters' => 0, ', DEPT hidden' => array(0, 3)) as $how => $hide) {
+        $x = array(); foreach (array('Kim,Open', 'Kim,Open', 'Kim,Void') as $i => $y) { $y = explode(',', $y); $x[] = array('ID' => 'B-' . ($i + 1), 'PI' => $y[0], 'AMT' => ($i + 1) . '00', 'DEPT' => $y[1]); } $was = $x; $was[0]['PI'] = $was[2]['PI'] = 'Lee'; $was[0]['DEPT'] = 'Shut'; $s = $rule($c); $k = 'ID';
+        if ($how === ', in small letters') { $x = array_map('array_change_key_case', $x); $s = str_replace('PI', 'pi', $s); $k = 'id'; } $t = $w; if (is_array($hide) && $c === 'Open and Notes > 0') $w = '';
+        $r = $run($Q, false, $lay($Q, $hide, array('reportSnippet' => $s), 4), array('journalKeyColumns' => array($k)), $x); $r['data'] = penumbra_build_diff_groups(penumbra_compute_snapshot_diff($r['rawData'], $was, array('ID')), array_keys($r['data'][0]), true); $r['viewMode'] = 'grouped'; unset($r['groupAgg']);
+        $g = $mark($html($r, $s)); chk("NR-changed-cell$how: $c", $g === array(3, array($w, $w, strpos($c, 'count(') === 0 ? '' : $t)) && substr_count(json_encode($r['data']), '[was:]') === (is_array($hide) ? 2 : 3), $J($g) . ' wanted ' . $w);
+    }
+    // a hidden column whose name ends in "notes" is that column and not the journal's Notes: a rule on it does what it does on a report without notes, beside a rule that asks for them too
+    $x = array(); foreach (array('Copies,', 'Physics,late', 'Shipping,late') as $i => $y) { $y = explode(',', $y); $x[] = array('ID' => 'B-' . ($i + 1), 'DEPT' => $y[0], 'AMT' => ($i + 1) . '00', 'PI NOTES' => $y[1]); } $put(array(array('B-1', 'the report is late', '', 'bo', $day), array('B-3', 'x', '', 'bo', $day)));
+    foreach (array('PI NOTES = late', 'PI NOTES > 0', 'PI NOTES = empty', 'PI NOTES != late', 'count(PI NOTES = late) = 1', 'count(PI NOTES > 0) = 2', '"PI NOTES" = late', '{PI NOTES} = late') as $c) foreach (array('' => array(), ', hidden' => 3, ', the key too' => array(0, 3)) as $how => $hide) foreach (array('', ', beside another') as $k => $but) {
+        $s = str_replace(array('cell, PI,', 'rewrite(PI'), array('cell, DEPT,', 'rewrite(DEPT'), $rule($c)) . ($k ? ' format(cell, AMT, Notes = zz, font-weight: bold)' : ''); $g = array(); foreach (array(true, false) as $z) $g[] = $mark($html($run($Q, false, $lay($Q, $hide, array('reportSnippet' => $s), 4), array('journalRowNotes' => $z), $x), $s)); chk("NR-notes-name$how$but: $c", $g[0] === $g[1] && $g[0][0] === 3 && ($hide || $c !== 'PI NOTES = late' || $g[0][1] === array('2,3', '2,3', '2,3')), $J($g));
+    }
+    // a word by itself is looked for in the notes too: beside a hidden column such a rule is asked about the whole row
+    $x = array(array('ID' => 'B-1', 'PI' => 'Lee', 'AMT' => '100', 'DEPT' => 'Math'), array('ID' => 'B-2', 'PI' => 'Kim', 'AMT' => '200', 'DEPT' => 'Law')); $put(array(array('B-1', 'budget', '', 'bo', $day), array('B-2', 'budget', '', 'bo', $day)));
+    foreach (array('budget and PI = Lee' => '1', 'budget and PI != Lee' => '2', '(budget or zz) and PI != Lee' => '2', 'zz and PI != Lee' => '', 'count(budget and PI != Lee) = 1' => '1,2') as $c => $w) foreach (array('' => 1, ', the key too' => array(0, 1)) as $how => $hide) {
+        $s = str_replace(array('cell, PI,', 'rewrite(PI'), array('cell, DEPT,', 'rewrite(DEPT'), $rule($c)); $g = $mark($html($run($Q, false, $lay($Q, $hide, array('reportSnippet' => $s), 4), array(), $x), $s)); chk("NR-word-hidden$how: $c", $g === array(2, array($w, $w, strpos($c, 'count(') === 0 ? '' : $w)), $J($g) . ' wanted ' . $w);
+    }
+    // ...but the pieces of a call that a rule cannot work out are no such word: these print as without the notes, and the hidden column beside it is read (2026-12-30, hidrow)
+    foreach (array('w' => 'count(AMT > 50) > 1 or PI = Lee', 'w ' => 'count(AMT > 50) > 1 or PI:copies = 1', 'r' => 'lookup(AMT, PI = Lee) = 1 or PI = Lee', 'c' => 'PI != Lee or lookup(AMT, PI = Lee) = 1') as $k => $c) foreach (array('' => 1, ', the key too' => array(0, 1)) as $how => $hide) {
+        $s = trim($k) === 'w' ? "rewrite(DEPT, $c, 'N {val}')" : ($k === 'r' ? "format(row, $c, background-color: rgb(4, 5, 6))" : "format(cell, DEPT, $c, color: rgb(1, 2, 3))"); $g = array(); foreach (array(true, false) as $z) $g[] = $mark($html($run($Q, false, $lay($Q, $hide, array('reportSnippet' => $s), 4), array('journalRowNotes' => $z), $x), $s)); chk("NR-word-call$how: $c", $g[0] === $g[1] && $g[0] === array(2, array($k === 'c' ? '2' : '', $k === 'r' ? '1' : '', $k === 'w' ? '1' : ($k === 'w ' ? '1,2' : ''))), $J($g));
+    }
+    // ...a heading's highlight as well
+    $put(array(array('B-1', 'budget', '', 'bo', $day)));
+    foreach (array('budget and PI = Lee' => 1, 'budget and PI != Lee' => 0, 'budget' => 1) as $c => $w) foreach (array('' => array(), ', hidden' => 1, ', the key too' => array(0, 1)) as $how => $hide) { $r = $run($Q, false, $lay($Q, $hide, array('columnHighlights' => array('DEPT' => array(array('id' => 'h', 'w' => $c, 'css' => 'color: rgb(1, 2, 3)', 'hd' => true)))), 4), array(), $x); $g = preg_match_all('~<th[^>]*rgb\(1, ?2, ?3\)~', $html($r, '')); chk("NR-word-heading$how: $c", $g === $w, $J($g)); }
+    // the journal's own columns beside the notes, by an old name too, a column called 2025, and a total: as the rows have them, in a mail of the changes too, whose table has no list, text, date, who or when, and in it a changed cell says "[was:] .. [now:] .."
+    $qj = array('toggles' => array(array('key' => 'chk', 'label' => 'Reviewed', 'oldLabels' => array('Seen'))), 'fields' => array_merge($Q['fields'], array(array('key' => 'who', 'type' => 'text', 'label' => 'Reader'), array('key' => 'due', 'type' => 'date', 'label' => 'Due')))) + $Q; $marks = $GLOBALS['DB']['marks']; $store = $GLOBALS['DB']['fields'];
+    $GLOBALS['DB']['marks'] = array(array('TOGGLE_KEY' => 'chk', 'ROW_KEY' => 'B-1', 'UPDATED_BY' => 'lee', 'UPDATED_ON' => '2026-12-20')); t_store(array('stage' => array('B-1' => 'o1', 'B-2' => 'o2'), 'who' => array('B-1' => 'Lee', 'B-2' => 'Kim'), 'due' => array('B-1' => '2026-12-20'))); $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-2', 'a plan', '', 'bo', $day)));
+    $x = array(); foreach (array('40,200', '40,200', '5,300') as $i => $y) { $y = explode(',', $y); $x[] = array('ID' => 'B-' . ($i + 1), 'PI' => 'Lee', 'AMT' => ($i + 1) . '00', 'QTY' => $y[0], '2025' => $y[1]); } $was = $x; $was[0]['QTY'] = '10'; $was[0]['2025'] = '100'; $was[2]['PI'] = 'Old'; $jn = array('__JOURNAL_TOGGLE__chk', '__JOURNAL_FIELD__stage', '__JOURNAL_FIELD__who', '__JOURNAL_FIELD__due');
+    foreach (array('{2025} = 200 and Notes > 0' => '1,2', '{2025} != 200 and Notes > 0' => '', 'count({2025} = 200 and Notes > 0) = 2' => '1,2,3', 'Stage = Open and Notes > 0' => '1', 'Stage != Open and Notes > 0' => '2', 'Progress = Open and Notes > 0' => '1', 'Reader != Lee and Notes = plan' => '2', 'Due = empty and Notes > 0' => '2', '{Stage by} = jdoe and Notes > 0' => '1,2', 'Seen = checked and Notes > 0' => '1', 'Reviewed != checked and Notes > 0' => '2', 'count(plan and Seen = checked) = 1' => '1,2,3', 'sum(QTY, Notes > 0) = 80' => '1,2,3', 'max(QTY, Notes = plan) = 40' => '1,2,3', 'distinct(QTY, Notes > 0) = 1' => '1,2,3') as $c => $w) foreach (array('all shown' => null, 'hidden' => array(1, 2)) as $k => $vis) foreach (array('', ', changes') as $how) {
+        $s = $rule($c); $r = $run($qj, false, array('reportSnippet' => $s) + ($vis ? array('columnOrder' => array_merge($jn, array(0, 1, 2, 3, 4)), 'visibleColumns' => $vis) : array()), array('journalToggleWho' => true), $x);
+        if ($how) { $old = journalDecorateRowsWithToggles($was, $r); $sig = journalStripWhoCols($r['data'], $r); $r['data'] = penumbra_build_diff_groups(penumbra_compute_snapshot_diff(journalDecorateRowsWithToggles($r['rawData'], $r), $old, array('ID')), array_values(array_diff(array_map('strval', array_keys($sig[0])), array('#'))), true); $r['viewMode'] = 'grouped'; unset($r['groupAgg']); }
+        $g = $mark($html($r, $s)); chk("NR-journal-cell $k$how: $c", $g === array(3, array($w, $w, preg_match('/^[a-z]+\(/', $c) ? '' : $w)), $J($g) . ' wanted ' . $w);
+    }
+    // ...of rows that look alike as well
+    foreach (array('Seen = checked and Notes > 0' => '100', 'plan and Seen = checked' => '100', 'plan and Stage != Open' => '010', 'count(plan and Seen = checked) = 1' => '111', 'count(plan and Reviewed = checked) = 1' => '111', 'count(Progress = Open and Notes = plan) = 1' => '111', 'sum(QTY, plan and Seen = checked) = 40' => '111') as $c => $w) {
+        $s = $only($rule($c)); $r = $run($qj, false, array('reportSnippet' => $s, 'columnOrder' => array_merge($jn, array(0, 1, 2, 3, 4)), 'visibleColumns' => array(1)), array(), $x); $g = '';
+        preg_match_all('~<tr[^>]*>(?:(?!</tr>).)*Lee(?:(?!</tr>).)*</tr>~s', $html($r, $s), $m); foreach ($m[0] as $h) $g .= preg_match('~rgb\(4, ?5, ?6\)~', $h) ? 1 : 0; chk("NR-journal-alike: $c", $g === $w, "$g wanted $w");
+    }
+    $GLOBALS['DB']['marks'] = $marks; $GLOBALS['DB']['fields'] = $store;
+    // a mail of the changes since the last one: a changed row says what each cell was, and has the notes it had
+    $put(array(array('A-1', 'the budget', '', 'bo', $day), array('A-3', 'a plan', '', 'bo', $day)));
+    foreach (array('' => array(), ', the key hidden' => 0) as $how => $hide) foreach (array('Notes > 0' => '1,3', 'Notes = empty' => '2,4', 'Notes = budget' => '1') as $c => $w) {
+        $s = $rule($c); $r = $run($Q, false, $lay($Q, $hide, array('reportSnippet' => $s)), array(), array_slice($Q['rows'], 0, 4)); $was = array(); foreach ($r['rawData'] as $i => $x) $was[] = array_change_key_case($i < 2 ? array('DEPT' => 'Arts') + $x : $x, CASE_UPPER);
+        $r['data'] = penumbra_build_diff_groups(penumbra_compute_snapshot_diff($r['rawData'], $was, array('ID')), array_keys($r['data'][0]), true); $r['viewMode'] = 'grouped'; unset($r['groupAgg']); $h = $html($r, $s); $g = $mark($h); chk("NR-changes$how: $c", $g === array(4, array($w, $w, $w)) && strpos($h, 'Arts') !== false, $J($g));
+    }
+    // ---- a rule that names another hidden column as well: the calls, the task's filter and a skip condition go on reading each row by its key
+    $marks = $GLOBALS['DB']['marks']; $GLOBALS['DB']['marks'] = array(array('TOGGLE_KEY' => 'chk', 'ROW_KEY' => 'B-1', 'UPDATED_BY' => 'lee', 'UPDATED_ON' => '2026-12-20')); $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-3', 'a plan', '', 'bo', $day)));
+    $lay2 = function ($see, $s = '') { return array('columnOrder' => array(0, 1, 2, '__JOURNAL_TOGGLE__chk'), 'visibleColumns' => $see, 'reportSnippet' => $s); };
+    foreach (array('Notes > 0 and Reviewed = checked', 'Notes != {ID} or Reviewed = 0', 'Notes > 0') as $c) {
+        $r = $run($Q, false, $lay2(array(1, 2), $only($rule($c))), array(), $two); $cols = array_keys($two[0]); $g = array();
+        foreach (array('count(Notes > 0)', 'count(Notes = empty)', 'lookup(ID, Notes = plan)', 'sum(AMT, Notes > 0)') as $t) $g[] = trim(strip_tags(execute_email_snippet($t, $r['rawData'], $cols, 'standard')));
+        $g[] = evaluate_custom_condition('count(Notes > 0) = 2', $r['rawData'], $cols, 'standard'); foreach (array('Notes > 0', 'Notes = empty') as $t) $g[] = count(apply_search_filter_via_raw($r, $t, null)['data']);
+        chk("NR-calls: beside a rule on $c", $g === array('2', '1', 'B-1', '300', true, 2, 1), $J($g));
+    }
+    // two rows alike but for a check mark the table shows
+    foreach (array('Notes = plan' => '1,2', 'Notes = empty' => '1', 'Notes != {ID}' => '1,1,2') as $c => $w) { $s = $rule($c); $g = $mark($html($run($Q, false, $lay2(array(1, 2, '__JOURNAL_TOGGLE__chk'), $s), array(), $two), $s)); chk("NR-alike-mark: $c", $g === array(3, array($w, $w, $w)), $J($g)); }
+    // a mail filtered for each of its people has some of the rows; the whole table after them has them all again
+    $GLOBALS['DB']['marks'] = array(); $ppl = array(); foreach (array(array('B-1', 'Lee', '100', 'ann'), array('B-2', 'Lee', '100', 'bob'), array('B-3', 'Kim', '200', 'bob')) as $x) $ppl[] = array('ID' => $x[0], 'PI' => $x[1], 'AMT' => $x[2], 'OWNER' => $x[3]);
+    foreach (array('Notes = plan' => array('1', '2', '1,2'), 'Notes = empty' => array('', '1', '1')) as $c => $w) {
+        $s = $rule($c); $r = $run($Q, false, $lay($Q, array(0, 3), array('reportSnippet' => $s), 4), array(), $ppl); $all = $html($r, $s); $g = array();
+        foreach (array('ann', 'bob') as $u) $g[] = $mark($html(apply_search_filter_via_raw($r, 'OWNER = {USERNAME}', array('username' => $u)), $s)); $g[] = $mark($html($r, $s));
+        foreach (array('ann', 'bob', 'everybody, last') as $i => $u) chk("NR-people: $c, $u", $g[$i] === array($i + 1, array($w[$i], $w[$i], $w[$i])), $J($g[$i])); chk("NR-people: $c, everybody, first", $mark($all) === $g[2], $J($mark($all)));
+    }
+    // ...a row that is not in the mail and looks like one that is: another filter, the first group alone, groups by their sum, a row that is gone
+    $of = function ($a) { $o = array(); foreach ($a as $x) $o[] = array_combine(array('ID', 'TEAM', 'DEPT', 'PI', 'AMT'), array($x[0], $x[1], $x[2], 'Lee', $x[3])); return $o; }; $semi = $of(array(array('B-1', 'red; blue', 'X', '100'), array('B-2', 'red; blue', 'Y', '100'), array('B-3', 'green', 'X', '300'))); $top = $of(array(array('B-1', 'red', 'X', '100'), array('B-2', 'red', 'X', '200'), array('B-3', 'blue', 'X', '100')));
+    $by = array('groupBy' => 'TEAM', 'groupAgg' => array('column' => 'AMT', 'type' => 'sum'));
+    foreach (array('one filter, a row in two groups' => array($semi, 'B-2', array('groupBy' => 'TEAM:dsemi'), 'DEPT = X', 3, array('', '1,1,3')), 'one filter' => array($semi, 'B-2', array('groupBy' => 'TEAM'), 'DEPT = X', 2, array('', '1,3')), 'the first group' => array($top, 'B-1', $by + array('groupLimit' => array('n' => 1, 'dir' => 'top', 'other' => false)), null, 1, array('', '1')),
+        'the group with the sum' => array($top, 'B-1', $by, 'sum of AMT > 250', 2, array('1', '2')), 'the group without it' => array($top, 'B-1', $by, 'sum of AMT < 250', 1, array('', '1'))) as $how => $x) {
+        $put(array(array($x[1], 'a plan', '', 'bo', $day))); foreach (array('Notes = plan', 'Notes = empty') as $i => $c) { $s = $rule($c); $r = $run($Q, false, $lay($Q, array(0, 1, 2), $x[2] + array('reportSnippet' => $s), 5), array(), $x[0]); if ($x[3]) $r = apply_search_filter_via_raw($r, $x[3], null); $w = $x[5][$i]; $g = $mark($html($r, $s)); chk("NR-part, $how: $c", $g === array($x[4], array($w, $w, $w)), $J($g)); }
+    }
+    $gone = array($top[2], $top[1]); $gone[0]['ID'] = 'B-9'; $put(array(array('B-9', 'a plan', '', 'bo', $day))); foreach (array('' => array(array('1', '1,2')), ', the rows that are gone left out' => array(array('', '1,2'), "__SNAP_TYPE != 'Removed Rows'")) as $how => $x) foreach (array('Notes = plan', 'Notes = empty') as $i => $c) {
+        $s = $rule($c); $r = $run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 5), array(), array_slice($top, 1)); $r['data'] = penumbra_build_diff_groups(penumbra_compute_snapshot_diff($r['rawData'], $gone, null), array_keys($r['data'][0]), true); if (isset($x[1])) $r['data'] = penumbra_filter_diff_groups($r['data'], penumbra_extract_snap_type_clauses($x[1]));
+        $r['viewMode'] = 'grouped'; unset($r['groupAgg']); $w = $x[0][$i]; $g = $mark($html($r, $s)); chk("NR-part, changes$how: $c", $g === array(isset($x[1]) ? 2 : 3, array($w, $w, $w)), $J($g));
+    }
+    // a mail of changes: a key column that changed says what it was and what it is, and its row is still found; a row that is gone has the notes of its own key and not those of one that looks like it
+    $now = $old = array(); foreach (array(array('B-1', 'b', 'Lee', '100'), array('B-2', 'a', 'Kim', '200')) as $x) $now[] = array_combine(array('ID', 'SEQ', 'PI', 'AMT'), $x);
+    foreach (array(array('B-1', 'a', 'Lee', '100'), array('B-2', 'a', 'Kim', '200'), array('B-9', 'b', 'Lee', '100'), array('B-8', 'a', 'Poe', '300')) as $x) $old[] = array_combine(array('ID', 'SEQ', 'PI', 'AMT'), $x);
+    $put(array(array("B-1\u{241F}b", 'a plan', '', 'bo', $day), array("B-8\u{241F}a", 'a plan', '', 'bo', $day)));
+    foreach (array('' => array(), ', the key hidden' => array(0), ', all of the key hidden' => array(0, 1), ', no layout' => null) as $how => $hide) foreach (array('Notes = plan' => '1,3', 'Notes = empty' => '1,2') as $c => $w) {
+        $s = $rule($c); $r = $run($Q, false, $hide === null ? array('reportSnippet' => $s) : $lay($Q, $hide, array('reportSnippet' => $s), 4), array('journalKeyColumns' => array('ID', 'SEQ')), $now);
+        $r['data'] = penumbra_build_diff_groups(penumbra_compute_snapshot_diff($r['rawData'], $old, array('ID')), array_keys($r['data'][0]), true); $r['viewMode'] = 'grouped'; unset($r['groupAgg']); $g = $mark($html($r, $s)); chk("NR-changes-key$how: $c", $g === array(4, array($w, $w, $w)), $J($g));
+        $g = trim(strip_tags(execute_email_snippet('count(Notes = plan) lookup(PI, Notes = plan)', $now, array_keys($now[0]), 'standard'))); chk("NR-changes-calls$how: beside $c", $g === '1 Lee', $J($g));
+    }
+    // a count over the table asks the parts of a nested one, which have their row's notes
+    $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-3', 'a plan', '', 'bo', $day))); $nest = array(); foreach (array('[{"KIND":"x","N":"5"},{"KIND":"y","N":"7"}]', '[{"KIND":"x","N":"1"}]', '[{"KIND":"z","N":"2"}]') as $i => $x) $nest[] = array('ID' => 'B-' . ($i + 1), 'PI' => 'P', 'AMT' => ($i + 1) . '00', 'SUB' => "@@JSON$x");
+    foreach (array('count(Notes > 0 and KIND = x) = 1' => '1,2,3', 'count(Notes > 0 and KIND = x) > 1' => '', 'sum(N, Notes > 0) = 14' => '1,2,3', 'count(Notes = empty and KIND = x) = 1' => '1,2,3') as $c => $w) {
+        foreach (array('' => array(), ', the key hidden' => 0) as $how => $hide) { $s = $only($rule($c)); $g = $mark($html($run($Q, false, $lay($Q, $hide, array('reportSnippet' => $s), 4), array(), $nest), $s)); chk("NR-nested$how: $c", $g === array(3, array($w, $w, '')), $J($g)); }
+    }
+    // ...and does not hang on what another rule names: rows that differ in a hidden column of that rule alone have the same notes to it
+    $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-2', 'a plan', '', 'bo', $day))); $hid = array(); foreach (array('Lee', 'Lee', 'Kim') as $i => $x) $hid[] = array('ID' => 'B-' . ($i + 1), 'PI' => $x, 'AMT' => $i < 2 ? '100' : '200', 'DEPT' => array('Law', 'Math', 'Law')[$i]);
+    foreach (array('' => '', ', beside a rule on a hidden column' => ' format(row, Notes > 0 and DEPT = Law, font-weight: bold)') as $how => $x) foreach (array('count(Notes = plan) = 2' => '1,1,2', 'count(Notes = empty) > 1' => '') as $c => $w) {
+        $s = $only($rule($c)) . $x; $g = $mark($html($run($Q, false, $lay($Q, array(0, 3), array('reportSnippet' => $s), 4), array(), $hid), $s)); chk("NR-beside$how: $c", $g === array(3, array($w, $w, '')), $J($g));
+    }
+    // a rule on the row's number, rows that look alike and have other notes
+    $put(array(array('B-1', 'a plan', '', 'bo', $day), array('B-2', 'the old plan', '', 'bo', $day)));
+    foreach (array('# = 2 and Notes != zz' => '1', '# > 1 and Notes != zz' => '1,2') as $c => $w) { $s = $rule($c); $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s), 3), array(), $two), $s)); chk("NR-alike-number: $c", $g === array(3, array($w, $w, $w)), $J($g)); }
+    // thousands of rows that look alike, and a # in the condition: no row is asked about with every other
+    $many = $nt = array(); for ($i = 0; $i < 1500; $i++) { $many[] = array('ID' => "B-$i", 'PI' => "Person $i", 'AMT' => (string)$i, 'DEPT' => 'Dept ' . ($i % 3)); if ($i % 10 === 0) $nt[] = array("B-$i", "note $i", '', 'bo', $day); } $put($nt); $ms = array(); $s = $rule('Notes != "PO #12" and AMT >= 0');
+    foreach (array('shown' => array(), 'hidden' => array(0, 1, 2)) as $k => $hide) { $t0 = microtime(true); $h = $html($run($Q, false, $lay($Q, $hide, array('reportSnippet' => $s), 4), array(), $many), $s); $ms[$k] = microtime(true) - $t0; $ms["$k, marked"] = substr_count(str_replace(' ', '', $h), 'rgb(4,5,6)') > 1499; }
+    chk('NR-many: 1,500 rows of three kinds, the key hidden', $ms['shown, marked'] && $ms['hidden, marked'] && $ms['hidden'] < 6 * $ms['shown'] + 0.5, $J($ms));
+    $GLOBALS['DB']['marks'] = $marks;
+    // ---- NOTES_2, what a mail calls the journal's Notes beside a data column NOTES: count() and a skip condition read it as ever; the page has no such name, so lookup(), format() and rewrite() have none
+    $q = $Qs['-own']; $put($q['notes']); $r = $run($q, false); $cols = array_keys($q['rows'][0]);
+    foreach (array('count(NOTES_2 > 0)' => '5', 'count({NOTES_2} = empty)' => '1', 'count({NOTES_2} = same)' => '2', 'sum(AMT, NOTES_2 = same)' => '500', 'lookup(ID, NOTES_2 > 0)' => 'N/A') as $t => $w) { $g = trim(strip_tags(execute_email_snippet($t, $q['rows'], $cols, 'standard'))); chk("NQ-sent $t", $g === $w, $J($g)); }
+    foreach (array('count(NOTES_2 > 0) = 5' => true, 'count({NOTES_2} = same) = 3' => false, 'count({NOTES_2} = empty) = 1' => true, 'lookup(ID, NOTES_2 = same) = B-2' => null) as $t => $w) { $g = evaluate_custom_condition($t, $q['rows'], $cols, 'standard'); chk("NQ-sent-skip $t", $g === $w, $J($g)); }
+    // ---- a walk by chance: reports of a few rows, many of them alike once the key is hidden, by every way a mail's table comes about. What a row is, count(the condition) says of that row alone; a rule takes it where that is so
+    mt_srand(1229); $any = function ($a) { return $a[mt_rand(0, count($a) - 1)]; }; $bad = array(); $seen = array(); $said = array(); $plain = function ($x) { return trim(strip_tags(preg_replace('~^.*\[now:\]</b>\s*~s', '', $x))); };
+    $of = array('Notes > 0', 'Notes = 0', 'Notes = budget', 'Notes != budget', 'Notes = empty', 'Notes >= 2', "{Dean's notes} = empty", "{Dean's notes} contains plan", 'Notes != {ID}', 'Notes contains {GRP}', '{__JOURNAL_NOTES} > 0', 'Notes = {DEPT}', 'Notes != {PART}', 'Notes contains {DEPT}'); $by = array('AMT > 100', 'DEPT = Math', 'GRP = g1', 'Reviewed = checked', 'ID != B-3', 'budget');
+    for ($i = 0; $i < 260; $i++) {
+        $rows = $old = $notes = $marks2 = array(); $keys = $any(array(array('ID'), array('ID', 'PART'))); $key = function ($r) use ($keys) { return implode("\u{241F}", array_map(function ($k) use ($r) { return $r[$k]; }, $keys)); };
+        foreach (range(1, mt_rand(3, 9)) as $k) $rows[] = array('ID' => "B-$k", 'PI' => $any(array('Lee', 'Lee', 'Kim', 'Lee; Kim')), 'AMT' => $any(array('100', '200')), 'OWNER' => $any(array('ann', 'bob')), 'PART' => $any(array('a', 'b')), 'DEPT' => $any(array('Math', 'Law')), 'GRP' => $any(array('g1', '')), 'NIX' => '');
+        foreach ($rows as $r) { foreach (range(0, $any(array(0, 0, 1, 1, 2))) as $k) if ($k) $notes[] = array($key($r), $any(array('the budget', 'a plan', 'g1', "O'Brien wrote", 'a <b> & c', 'Math, then Law', 'Law')), $any(array('', '', $Q['more'][0]['key'])), 'bo', $day); if (!mt_rand(0, 2)) $marks2[] = array('TOGGLE_KEY' => 'chk', 'ROW_KEY' => $key($r), 'UPDATED_BY' => 'lee', 'UPDATED_ON' => '2026-12-20'); }
+        foreach ($rows as $r) { $k = mt_rand(0, 5); if ($k === 0) continue; if ($k === 1) $r['AMT'] = '150'; if ($k === 2) $r['PART'] = $r['PART'] === 'a' ? 'b' : 'a'; if ($k === 3) $r['DEPT'] = $r['DEPT'] === 'Math' ? 'Law' : 'Math'; if ($k === 4) $r['GRP'] = 'g3'; $old[] = $r; } if (mt_rand(0, 1)) { $r = $any($rows); $r['ID'] = 'B-99'; $old[] = $r; if (mt_rand(0, 1)) $notes[] = array($key($r), 'the budget', '', 'bo', $day); }
+        $put($notes); $GLOBALS['DB']['marks'] = $marks2; $way = $any(array('all', 'cards', 'no layout', 'a filter', 'people', 'changes', 'changes of people')); $c = $any($of); if (mt_rand(0, 1)) $c .= $any(array(' and ', ' or ')) . $any(mt_rand(0, 1) ? $of : (strpos($way, 'changes') === 0 ? array_values(array_diff($by, array('Reviewed = checked'))) : $by));
+        $s = "format(row, $c, background-color: rgb(4, 5, 6))" . $any(array('', ' format(cell, PI, ' . $any($by) . ' and Notes != zz, font-weight: bold)')); $hide = array(0); foreach (array(2, 3, 4, 5, 6) as $k) if (mt_rand(0, 1)) $hide[] = $k; $vo = array('journalKeyColumns' => $keys) + (mt_rand(0, 2) ? array() : array('hideEmptyCols' => 'blank'));
+        $out = strpos($way, 'changes') !== 0 && !mt_rand(0, 2); $grp = $way === 'cards' || mt_rand(0, 1) ? array() : array('groupBy' => $any(array('DEPT', 'PI', 'PI:dsemi'))) + (mt_rand(0, 3) ? array() : array('groupLimit' => array('n' => 1, 'dir' => 'top', 'other' => (bool)mt_rand(0, 1)))); $T = array(); if ($way === 'cards') { $vo += array('cards' => array('open' => true, 'sent' => array('title' => 'PI', 'big' => 'AMT', 'fields' => array('PI', 'AMT')))); $hide = array_values(array_diff($hide, array(2))); }
+        foreach (array(array(), $hide) as $side => $hid) {   // each table with nothing hidden, for what its rows are, and as the layout has it
+            $r = $run($Q, $out, $way === 'no layout' ? $grp + array('reportSnippet' => $s) : $lay($Q, $hid, $grp + array('reportSnippet' => $s), 8), $side ? $vo : array_diff_key($vo, array('cards' => 1)), $rows); $tab = array();
+            foreach ($way === 'a filter' ? array('') : (strpos($way, 'people') !== false ? array(null, 'ann', 'bob', null) : array(null)) as $who) {   // one after another, as they are sent
+                $x = $who === null ? $r : apply_search_filter_via_raw($r, $who === '' ? 'DEPT = Math' : 'OWNER = {USERNAME}', $who === '' ? null : array('username' => $who)); if (!$x['data']) continue;
+                if (strpos($way, 'changes') === 0) { $flat = $x['viewMode'] === 'grouped' ? array_merge(...array_values($x['data'])) : $x['data']; $x['data'] = penumbra_build_diff_groups(penumbra_compute_snapshot_diff($x['rawData'], $old, array('ID')), array_keys($flat[0]), true); $x['viewMode'] = 'grouped'; }
+                unset($x['groupAgg']); $tab[] = array($x['viewMode'] === 'grouped' ? array_merge(...array_values($x['data'])) : $x['data'], $html($x, $s));
+            }
+            $T[] = $tab;
+        }
+        foreach ($T[1] as $t => $x) {
+            $m = $true = array(); if ($way === 'cards') { foreach (preg_split('~(?=<td valign="top" width="33%")~', $x[1]) as $h) if (preg_match('~>\s*[12]00\s*<~', $h)) $m[] = strpos(str_replace(' ', '', $h), 'color:rgb(4,5,6)') !== false; }
+            preg_match_all('~<tbody>(.*?)</tbody>~s', $x[1], $h); preg_match_all('~<tr[^>]*>.*?</tr>~s', implode('', $h[1]), $h); foreach ($way === 'cards' ? array() : $h[0] as $h) if (strpos($h, '<td') && !strpos($h, 'colspan')) $m[] = strpos(str_replace(' ', '', $h), 'color:rgb(4,5,6)') !== false;
+            foreach ($T[0][$t][0] as $k => $y) {   // the row as it is, or was, where it is gone from this table
+                $r = null; foreach (array_merge($rows, $old) as $z) if ($z['ID'] === $plain($y['ID']) && $z['AMT'] === $plain($y['AMT']) && $z['PART'] === $plain($y['PART']) && $z['DEPT'] === $plain($y['DEPT']) && $z['GRP'] === $plain($y['GRP'] ?? '')) { $r = $z; break; }
+                $kept = $GLOBALS['penumbra_notes_kept'] ?? null; $GLOBALS['penumbra_notes_kept'] = null; $true[$k] = trim(strip_tags(execute_email_snippet("count($c)", array($r), array_keys($r), 'standard'))) === '1'; $GLOBALS['penumbra_notes_kept'] = $kept;
+            }
+            foreach ($true as $k => $w) { $seen[$way] = ($seen[$way] ?? 0) + 1; if ($w) $said[$way] = ($said[$way] ?? 0) + 1; if (count($m) !== count($true) || $m[$k] !== $w) $bad[$way][] = "round $i, table " . ($t + 1) . ', row ' . ($k + 1) . ": $s; hidden " . implode(',', $hide); }
+        }
+    }
+    foreach (array('all', 'cards', 'no layout', 'a filter', 'people', 'changes', 'changes of people') as $way) chk("NW $way: each row is taken as its own notes say", empty($bad[$way]) && ($seen[$way] ?? 0) > 60 && ($said[$way] ?? 0) > 15, count($bad[$way] ?? array()) . ' of ' . ($seen[$way] ?? 0) . ' rows are not, ' . ($said[$way] ?? 0) . ' to be taken; ' . ($bad[$way][0] ?? ''));
+    $GLOBALS['DB']['marks'] = $marks; $put($Q['notes']);
+    // the next task of the same run: its own notes
+    foreach (array(array('A-2', '2'), array('A-5', '5')) as $i => $x) { $put(array(array($x[0], 'budget', '', 'bo', $day))); $s = $rule('Notes = budget'); $g = $mark($html($run($Q, false, $lay($Q, 0, array('reportSnippet' => $s))), $s)); chk('NR-task ' . ($i + 1) . ': a task has its own notes', $g === array(6, array($x[1], $x[1], $x[1])), $J($g)); }
+    // private notes: the mail is the same to the letter as if there were none, and no word of theirs is in it
+    $open = array_filter($Q['notes'], function ($x) { return empty($x[5]); }); $hushed = array_column(array_diff_key($Q['notes'], $open), 1); $o = array(); $cols = array_keys($Q['rows'][0]);
+    foreach (array($Q['notes'], $open) as $i => $notes) { $put($notes); $o[$i] = array(); foreach (array(true, false) as $out) foreach (array('Notes > 0', 'Notes = empty', 'Notes = secret', 'Notes = quiet', 'unseen') as $c) { $s = $rule($c); $r = $run($Q, $out, $lay($Q, 0, array('reportSnippet' => $s))); $o[$i][] = preg_replace('~Data retrieved on: [^.]*~', '', $html($r, $s)) . execute_email_snippet("lookup(ID, $c) count($c)", $Q['rows'], $cols, 'standard'); } }
+    chk('NR-private: the mail is as if the private notes were not there', count($hushed) === 4 && count($o[0]) === 10 && $o[0] === $o[1], count(array_diff_assoc($o[0], $o[1])) . ' of ' . count($o[0]) . ' differ'); $put($Q['notes']);
+    chk('NR-private-words: ...and no word of theirs is in it', $hushed && !array_filter($o[0], function ($h) use ($hushed) { foreach ($hushed as $w) if (stripos($h, $w) !== false) return true; return false; }));
+    // the report's highlight rules: one that names the notes is the page's only, as ever; a bare word reads what people wrote, where the key is hidden too. A column's heading: while a row has it
+    foreach (array('plan' => 1, 'unseen' => 0, 'nowhere' => 0) as $c => $w) foreach (array('' => array(), ', the key hidden' => 0) as $k => $hide) { $r = $run($Q, false, $lay($Q, $hide, array('columnHighlights' => array('PI' => array(array('id' => 'h', 'w' => $c, 'css' => 'color: rgb(1, 2, 3)', 'hd' => true)))))); $g = preg_match_all('~<th[^>]*rgb\(1, ?2, ?3\)~', $html($r, '')); chk("NR-highlight-heading$k: $c", $g === $w, $J($g)); }
+    foreach (array('' => array(), ', the key hidden' => 0) as $k => $hide) foreach ($Q['highlights'] ?? array() as $x) {
+        $h = array('PI' => array(array('id' => 'h', 'w' => $x[0], 'css' => 'color: rgb(1, 2, 3)'), array('id' => 'i', 'w' => $x[0], 'css' => 'background-color: rgb(4, 5, 6)', 'row' => true)));
+        $g = $mark($html($run($Q, false, $lay($Q, $hide, array('columnHighlights' => $h))), '')); chk("NR-highlight$k: $x[0]", $g === array(6, array($x[2], $x[2], '')), $J($g) . ' wanted ' . $x[2]);
+    }
+}
+
+// ================================================================================ the whole row (2026-12-30, hidrow): format(row, STATUS = Open, ..) marked no row of a mail whose layout hides STATUS and STATUS != Open all of them, and in a mail of changes neither knew a cell that changed
+if ($on('whole')) {
+    // the page is held to the same list (p_aside.js: noterulecut..)
+    preg_match('~window\.__NQ = (\{.*?\n      \});\r?\n~s', (string)file_get_contents(__DIR__ . '/p_aside.js'), $m); $Q = json_decode($m[1] ?? '', true); $FD = $Q['fields'] ?? array(); t_store(array('stage' => $Q['stage'] ?? array())); $Q = $Q['cut'] ?? array('rows' => array(array('AMT' => '')), 'hide' => array(), 'rules' => array(), 'tables' => array(), 'highlights' => array());
+    $GLOBALS['DB']['notes'] = array(array('ID' => 1, 'ROW_KEY' => 'A-2', 'NOTE_TEXT' => 'phoned', 'CREATED_BY' => 'jdoe', 'AUTHOR_NAME' => 'jdoe', 'CREATED_AT' => '2026-12-21 09:00:00', 'PARENT_ID' => null, 'ATTACH_NAME' => null, 'NOTE_COL' => null, 'IS_PRIVATE' => null));
+    $cols = array_map('strval', array_keys($Q['rows'][0])); $rows = $Q['rows']; $kept = function () { return $GLOBALS['penumbra_notes_kept']['tables'][0]['hid'] ?? null; };
+    $run = function ($rows, $hide, $s, $top = array(), $vo = array()) use ($FD) { $c = array_map('strval', array_keys(reset($rows))); $all = array_keys($c); $see = array(); foreach ($all as $i) if (!in_array($c[$i], $hide, true)) $see[] = $i;
+        $r = t_run($rows, t_state($FD, $vo + array('journalRowNotes' => true), $top + array('columnOrder' => array_merge($all, array('__JOURNAL_FIELD__stage')), 'visibleColumns' => $see, 'reportSnippet' => $s))); penumbra_sched_notes_col(empty($r['journalToggleResolver']) ? '' : journalResolverNotesNames($r['journalToggleResolver'])); return $r; };
+    $html = function ($r, $s, $mail = true) { return generate_report_html($r['data'], $r['viewMode'], 'theme-default', 'T', false, '', $mail, null, '', '', '', null, array(), $r['groupAgg'] ?? null, parse_format_rules($s), parse_rewrite_rules($s)); };
+    $rule = function ($x) { return "format(cell, PI, $x[0], color: rgb(1, 2, 3)) format(row, $x[0], background-color: rgb(4, 5, 6))" . (count($x) === 3 ? '' : " rewrite(PI, $x[0], 'N {val}')"); };
+    $mark = function ($h, $cards = false) {   // the rows, told by AMT, that a rule took: cell, row, text
+        $g = array(array(), array(), array()); $n = 0;
+        foreach (preg_split($cards ? '~(?=<td valign="top" width="33%")~' : '~(?=<tr[ >])~', $h) as $x) {
+            if (!preg_match('~>\s*(\d)00\s*<~', $x, $m)) continue;
+            $n++; $y = str_replace(' ', '', $x); foreach (array(strpos($y, 'color:rgb(1,2,3)') !== false, strpos($y, 'color:rgb(4,5,6)') !== false, preg_match('~>\s*N \S~', $x)) as $i => $is) if ($is) $g[$i][] = $m[1];
+        }
+        return array($n, array_map(function ($a) { sort($a); return implode(',', $a); }, $g));
+    };
+    // a mail of the changes since the rows $was, as it is sent
+    $since = function ($r, $was) { $flat = $r['viewMode'] === 'grouped' ? array_merge(...array_values($r['data'])) : $r['data']; $r['data'] = penumbra_build_diff_groups(penumbra_compute_snapshot_diff($r['rawData'], array_map(function ($x) { return array_change_key_case($x, CASE_UPPER); }, $was), array('ID')), array_keys(reset($flat)), true); $r['viewMode'] = 'grouped'; unset($r['groupAgg']); return $r; };
+    $was = $rows; $was[0]['STATUS'] = 'Shut'; $was[1]['STATUS'] = 'Open'; $was[2]['2025'] = '4'; $was[3]['AWARD NOTES'] = 'call'; $was[4]['ITEMS'] = ''; $was[5]['STATUS'] = 'Open'; $n = 0;
+    $cards = array('cards' => array('open' => true, 'sent' => array('title' => 'PI', 'big' => 'AMT', 'fields' => array('AMT', 'PI', 'DEPT'))));
+    foreach (array('hidden' => array(), 'hidden, no journal' => array(array(), array('journalEnabled' => false, 'journalRowNotes' => false)), 'hidden, groups' => array(array('groupBy' => 'DEPT')), 'hidden, groups by it' => array(array('groupBy' => 'STATUS')), 'hidden, two levels, sorted' => array(array('groupBy' => 'DEPT,STATUS', 'sortCriteria' => array(array('colIndex' => '2', 'colIdentifier' => null, 'direction' => 'desc')))),
+        'hidden, cards' => array(array(), $cards), 'hidden, the attachment' => array(array(), array(), 'pdf'), 'hidden, changes' => array(array(), array(), 'since'), 'shown, changes' => array(array(), array(), 'since', array()), 'hidden, changes, no journal' => array(array(), array('journalEnabled' => false, 'journalRowNotes' => false), 'since'), 'hidden, changes of groups' => array(array('groupBy' => 'DEPT'), array(), 'since')) as $how => $l) {
+        foreach (array_merge($Q['rules'], $Q['tables']) as $x) {
+            if ($x[0] === 'Stage = Done' && strpos($how, 'no journal')) continue; $s = $rule($x); $r = $run($rows, $l[3] ?? $Q['hide'], $s, $l[0] ?? array(), $l[1] ?? array()); if (($l[2] ?? '') === 'since') $r = $since($r, $was);
+            $w = array($x[1], $x[1], $x[2] ?? $x[1]); if (isset($l[3]) && count($x) === 4 && strpos($x[0], '(') === false) $w = array($x[2], $x[2], $x[2]);   // a word is in a cell that shows
+            $g = $mark($html($r, $s, ($l[2] ?? '') !== 'pdf'), isset($l[1]['cards'])); $n++; chk("HR $how: $x[0]", $g === array(6, $w), $J($g) . ' wanted ' . $J($w));
+        }
+    }
+    chk('HR-all', $n > 200, "$n tables");
+    // the report's highlight rules: a cell, its row, the heading. A hidden column whose name ends in "notes" is not the journal's. (Without the pick list: a word finds a hidden journal column in a mail, as before)
+    foreach (array('' => false, ', changes' => true) as $how => $ch) foreach (array_merge($Q['highlights'], array(array('STATUS = nobody', '', ''))) as $x) {
+        $r = $run($rows, $Q['hide'], '', array('columnHighlights' => array('PI' => array(array('id' => 'h', 'w' => $x[0], 'css' => 'color: rgb(1, 2, 3)'), array('id' => 'i', 'w' => $x[0], 'css' => 'background-color: rgb(4, 5, 6)', 'row' => true), array('id' => 'k', 'w' => $x[0], 'css' => 'color: rgb(7, 8, 9)', 'hd' => true)))), array('journalFields' => array())); if ($ch) $r = $since($r, $was);
+        $h = $html($r, ''); $g = $mark($h); $hd = (bool)preg_match('~<th[^>]*rgb\(7, ?8, ?9\)~', $h); chk("HR-highlight$how: $x[0]", $g === array(6, array($x[2], $x[2], '')) && $hd === ($x[2] !== ''), $J(array($g, $hd)));
+    }
+    // a changed cell is as it is now, for a word too, and one that a row lost has what it had
+    $w3 = array(array('ID' => 'C-1', 'pi' => 'Lee', 'AMT' => '100', 'Status' => 'Shut'), array('ID' => 'C-2', 'pi' => 'Kim', 'AMT' => '200', 'Status' => 'Open'), array('ID' => 'C-4', 'pi' => 'Kim', 'AMT' => '400', 'Status' => 'Shut')); $o3 = $w3; $o3[0]['Status'] = 'Open'; $o3[1]['Status'] = 'Shut'; $o3[2]['pi'] = 'Open'; $o3[] = array('ID' => 'C-3', 'pi' => 'Poe', 'AMT' => '300', 'Status' => 'Open');
+    foreach (array('Status = Open' => '2,3', 'Status != Open' => '1,4', 'status = shut' => '1,4', 'Shut' => '1,4', '!= Shut' => '2,3', 'Status = Old' => '', 'Status:copies > 1' => '1,2,3,4', 'pi = Kim and Status = Shut' => '4', 'Shut and pi != Kim' => '1', 'count(Status = Open) = 2' => '1,2,3,4', 'count(Open) = 2' => '1,2,3,4', 'sum(AMT, Status = Shut) = 500' => '1,2,3,4') as $c => $w) foreach (array('' => array(), ', hidden' => array('Status')) as $how => $hide) {
+        if ($hide && preg_match('/^(!= |)Shut/', $c)) continue; $s = "format(cell, ID, $c, color: rgb(1, 2, 3)) format(row, $c, background-color: rgb(4, 5, 6))"; $h = $html($since($run($w3, $hide, $s), $o3), $s); $g = $mark($h); chk("HR-now$how: $c", $g === array(4, array($w, $w, '')) && substr_count($h, '[was:]') === ($hide ? 1 : 3), $J($g) . ' wanted ' . $w);
+    }
+    // ---- what rewrite() writes: a hidden column's text, a changed one's as it is now, but its own cell goes on saying what it was
+    $tds = function ($h, $what) { $o = array(); foreach (preg_split('~(?=<tr[ >])~', $h) as $x) if (preg_match('~(?:A|C)-\d~', strip_tags($x), $m) && preg_match($what, $x, $y)) $o[] = $m[0] . ' ' . $y[1]; sort($o); return $o; };
+    $s = "rewrite(PI, '<a href=\"x?s={STATUS}&amp;y={2025}\">{val}</a> {PI}')"; $a = $tds($html($run($rows, array(), $s), $s), '~(<a href.*?</td>)~s'); $b = $tds($html($run($rows, $Q['hide'], $s), $s), '~(<a href.*?</td>)~s');
+    chk('HR-text: as where they show', count($a) === 6 && $a === $b && strpos($b[0], 's=Open&amp;y=3') !== false, $J($b));
+    foreach (array('' => array(), ', hidden' => array('Status')) as $how => $hide) { $s = "rewrite(pi, '({val}) is {STATUS}, was {pi}') rewrite(AMT, '{AMT} {Status}')"; $h = $html($since($run($w3, $hide, $s), $o3), $s); $g = array_map(function ($x) { return trim(preg_replace('/\s+/', ' ', strip_tags($x))); }, $tds($h, '~(\([^()]*\) is .*?</td>)~s'));
+        chk("HR-text-now$how", $g === array('C-1 (Lee) is Shut, was Lee', 'C-2 (Kim) is Open, was Kim', 'C-3 (Poe) is Open, was Poe', 'C-4 ([was:] Open[now:] Kim) is Shut, was [was:] Open[now:] Kim') && preg_match('~>\s*200 Open\s*<~', $h), $J($g)); }
+    // ---- a color scale and bars in a cell: of hidden columns as where they show, of a changed cell as it is now
+    $m = array(); foreach (array(array(3, 9, 1), array(40, 2, 7), array(5, 5, 60), array(18, 0, 4)) as $i => $x) $m[] = array('ID' => 'A-' . ($i + 1), 'pi' => 'Lee', 'q1' => (string)$x[0], 'Q2' => (string)$x[1], 'Q3' => (string)$x[2], 'TAG' => 't'); $m0 = $m; $m0[1]['q1'] = '7'; $m0[2]['Q3'] = '1';
+    foreach (array('heatmap(row, Q1)' => 1, 'heatmap(row, Q2, scheme=red)' => 1, 'heatmap(cell, Q1)' => 0, 'heatmap(cell, Q1|Q3, scale=row)' => 0, 'heatmap(cell, Q1|Q3, scale=shared)' => 0, 'sparkline_cell(TAG, Q1|Q2|Q3)' => 1, 'sparkline_cell(TAG, Q1|Q2|Q3, scale=shared)' => 1) as $s => $hid) {
+        // a row's part of the mail, from its first cell on: the fill of its row or cells, or the bars' sizes
+        $sty = function ($r) use ($html, $s) { $o = array(); foreach (preg_split('~(?=<tr[^>]*>\s*<td[^>]*>\s*A-\d)~', $html($r, $s)) as $x) if (preg_match('~^<tr[^>]*>\s*<td[^>]*>\s*(A-\d)~', $x, $m)) { preg_match_all($s[0] === 'h' ? '~background-color: ?#?[^;"\']+~' : '~(?<![\w-])(?:height|width) ?[:=] ?["\']?[\d.]+~i', $s[0] === 'h' ? strstr($x, '>', true) : preg_replace('~</tbody>.*~s', '', $x), $y); $o[] = $m[1] . ' ' . implode(' ', $y[0]); } sort($o); return $o; };
+        $a = $sty($run($m, array(), $s)); if ($hid) { $b = $sty($run($m, array('q1', 'Q2', 'Q3'), $s)); chk("HR-colors, hidden: $s", count(array_unique(array_map(function ($x) { return substr($x, 4); }, $a))) > 2 && $a === $b, $J(array($a, $b))); }
+        $b = $sty($since($run($m, $hid ? array('q1', 'Q2', 'Q3') : array(), $s), $m0));
+        if (strpos($s, 'heatmap(cell') !== 0) chk("HR-colors, changes: $s", $a === $b, $J(array($a, $b))); else { $c1 = $html($since($run($m, array(), $s), $m0), $s); $c0 = $html($run($m, array(), $s), $s); $in = function ($h, $v) { return preg_match('~<td[^>]*background-color: ?([^;"\']+)[^>]*>(?:(?!</td>).)*(?<!\d)' . $v . '(?!\d)(?:(?!</td>).)*</td>~s', $h, $m) ? $m[1] : null; }; chk("HR-colors, changes: $s", $in($c0, 40) !== null && $in($c0, 40) === $in($c1, 40), $J(array($in($c0, 40), $in($c1, 40)))); }
+    }
+    // ---- what is kept of the rows: the hidden columns that a rule names, all of them for a word that is looked for in them, nothing where no rule asks
+    foreach (array('format(row, AMT > 300, color: red)' => null, 'format(row, Open or DEPT = Math, color: red)' => null, 'format(row, STATUS = Open, color: red)' => array('STATUS'), "rewrite(PI, STATUS = Open, '{2025}')" => array('2025', 'STATUS'), "rewrite(PI, 'the STATUS')" => null, "rewrite(PI, Open, 'x')" => $Q['hide'], 'format(row, count(Open) > 1, color: red)' => $Q['hide'], 'format(row, count(DEPT = Math) > 1, color: red)' => null, 'format(row, sum(2025, DEPT = Math) > 1, color: red)' => array('2025'), 'format(row, sum(AMT, Open) > 1, color: red)' => $Q['hide'],
+        'sparkline_cell(PI, 2025|AMT)' => array('2025'), 'heatmap(row, 2025)' => array('2025'), 'format(row, QTY > 3, color: red)' => array('ITEMS'), 'format(row, STATUSES = Open, color: red)' => null) as $s => $w) { $run($rows, $Q['hide'], $s, array(), array('journalEnabled' => false, 'journalRowNotes' => false)); $g = $kept(); if ($g !== null) { $g = array_values($g); sort($g, SORT_STRING); } if ($w) sort($w, SORT_STRING); chk("HR-kept: $s", $g === $w, $J($g)); }
+    $x = parse_rewrite_rules("rewrite(ID, Open, 'x')"); $x = array_merge($x, parse_format_rules('format(row, STATUS = Open, color: red)')); $n = array_merge($cols, range('a', 'z')); $g = array(); foreach (array(3, 100000) as $i) $g[] = function_exists('penumbra_rules_names') ? count(penumbra_rules_names($x, $n, array_fill(0, $i, $rows[0]), array())) : null;
+    chk('HR-limit: a word in millions of hidden cells is not looked for, a named column is read', $g === array(count($n), 1), $J($g));
+    // ---- a table inside a hidden cell: a column of it with a slash or an accent in its name, and one that the first 200 rows do not have
+    $x = array(); for ($i = 1; $i <= 208; $i++) $x[] = array('ID' => "D-$i", 'AMT' => $i > 200 && $i < 208 ? ($i - 200) . '00' : 'n', 'KIT' => $i < 204 ? '' : '@@JSON' . json_encode(array(array('Q1/Q2' => $i % 2 ? 'u' : 'w', 'Rôle' => $i % 2 ? 'v' : 'x'))));
+    foreach (array('{Q1/Q2} = u' => '5,7', 'Rôle = x' => '4,6', 'Rôle != x' => '1,2,3,5,7') as $c => $w) foreach (array('shown' => array(), 'hidden' => array('KIT')) as $how => $hide) { $s = "format(row, $c, background-color: rgb(4, 5, 6))"; $g = $mark($html($run($x, $hide, $s), $s)); chk("HR-inside, $how: $c", $g[1][1] === $w, $J($g)); }
+    // ...with a very long text in it; and one that only a row has which left the report, in a mail of changes
+    $kit = function ($v, $more = '') { return '@@JSON' . json_encode(array(array('MEMO' => $more, 'KW' => $v))); }; $s = 'format(row, KW = a, background-color: rgb(4, 5, 6))';
+    $x = array(array('ID' => 'L-1', 'AMT' => '100', 'KIT' => $kit('a', str_repeat('long text ', 12000))), array('ID' => 'L-2', 'AMT' => '200', 'KIT' => $kit('b', str_repeat('long text ', 12000))));
+    foreach (array('shown' => array(), 'hidden' => array('KIT')) as $how => $hide) { $g = $mark($html($run($x, $hide, $s), $s)); chk("HR-inside, a long text, $how", $g[1][1] === '1', $J($g)); }
+    $x = array(array('ID' => 'L-1', 'AMT' => '100', 'Kit' => ''), array('ID' => 'L-2', 'AMT' => '200', 'Kit' => '')); $y = $x; $y[] = array('ID' => 'L-3', 'AMT' => '300', 'Kit' => $kit('a'));
+    foreach (array('shown' => array(), 'hidden' => array('Kit')) as $how => $hide) { $g = $mark($html($since($run($x, $hide, $s), $y), $s)); chk("HR-inside, a removed row's, $how", $g[1][1] === '3', $J($g)); }
+    // ---- one person's rows look like another's, and only hers have a table in the hidden cell: he does not get her marks
+    $x = array(array('ID' => 'M-1', 'OWNER' => 'ann', 'AMT' => '100', 'KIT' => $kit('a')), array('ID' => 'M-2', 'OWNER' => 'bob', 'AMT' => '100', 'KIT' => ''));
+    foreach (array('KW = a' => array('1', '', '1'), 'KW != a' => array('', '1', '')) as $c => $w) { $s = "format(row, $c, background-color: rgb(4, 5, 6))"; $r = $run($x, array('ID', 'OWNER', 'KIT'), $s, array(), array('journalEnabled' => false, 'journalRowNotes' => false)); $g = array(); foreach (array('ann', 'bob', 'ann') as $u) $g[] = $mark($html(apply_search_filter_via_raw($r, "OWNER = $u", array('username' => $u)), $s))[1][1]; chk("HR-people: $c", $g === $w, $J($g)); }
+    // ---- Status beside STATUS: a name is the last one's, as on the page
+    $x = array(array('ID' => 'T-1', 'Status' => 'Open', 'STATUS' => 'Shut', 'AMT' => '100'), array('ID' => 'T-2', 'Status' => 'Shut', 'STATUS' => 'Open', 'AMT' => '200')); $s = 'format(row, STATUS = Open, background-color: rgb(4, 5, 6))';
+    foreach (array('none' => array(), 'the first' => array('Status'), 'the last' => array('STATUS')) as $how => $hide) { $g = $mark($html($run($x, $hide, $s), $s)); chk("HR-twins, hidden: $how", $g[1][1] === '2', $J($g)); }
+    // ---- big reports have to fit: rows that read alike share an entry, of big tables the last alone is kept, and the rows are copied only for a rule that reads all of them, up to 2,000,000 cells
+    $r = $run($rows, $Q['hide'], $rule(array('STATUS = Open', ''))); penumbra_sched_notes_of($r['data'], false); $copy = function ($rule, $rows) { try { $x = penumbra_noted_rows($rows, $rule[0] === 'r' || $rule[0] === 's' ? parse_rewrite_rules($rule) : parse_format_rules($rule)); } catch (Error $e) { return 'not there'; } return $x !== $rows; };
+    foreach (array('format(row, STATUS = Open, color: red)' => false, 'format(row, count(STATUS = Open) > 1, color: red)' => true, 'format(row, STATUS:copies > 1, color: red)' => true, 'heatmap(row, AMT)' => true, "rewrite(PI, STATUS = Open, 'x')" => false) as $s => $w) { $g = $copy($s, $r['data']); chk("HR-big, copied: $s", $g === $w, $J($g)); }
+    foreach (array('sparkline_cell(PI, 2025|AMT)' => false, 'sparkline_cell(PI, 2025|AMT, scale=shared)' => true) as $s => $w) { $g = $copy($s, $r['data']); chk("HR-big, copied: $s", $g === $w, $J($g)); }
+    $big = array_fill(0, 100000, array_fill_keys(range(1, 31), 'x')); $g = $copy('format(row, count(STATUS = Open) > 1, color: red)', $big); chk('HR-big, not copied: 3,100,000 cells', $g === false, $J($g));
+    $few = array(array('a' => '1')); $kn = array(array(array(), array())); $GLOBALS['penumbra_notes_kept']['tables'] = array(); $g = array(); foreach (array($few, $few, $few, $few, $few, $big, $few) as $x) { penumbra_sched_notes_add(array($x), array(count($x) === 1 ? $kn : array_fill(0, 100000, $kn[0])), array()); $g[] = count($GLOBALS['penumbra_notes_kept']['tables']); } chk('HR-big, kept: four small tables, of big ones the last', $g === array(1, 2, 3, 4, 4, 1, 1), $J($g)); $big = $x = null;
+    $m0 = memory_get_usage(); try { $x = penumbra_sched_notes_list(null, array_fill(0, 20000, $rows[0]), array('STATUS', '2025', 'ITEMS')); } catch (Error $e) { $x = array(); } $g = memory_get_usage() - $m0; chk('HR-big, shared: 20,000 rows that read alike', count($x) === 20000 && $g < 2000000 && $x[19999][1]['STATUS'] === 'Open', $g); $x = null;
+    // nothing of it is in a row that goes out, and a report after it has none of its columns
+    $r = $run($rows, $Q['hide'], $rule(array('STATUS = Open', ''))); $h = $html($r, $rule(array('STATUS = Open', ''))); chk('HR-clean: no hidden cell goes out', strpos(serialize($r['data']), 'Shut') === false && strpos(serialize($r['data']), "\0PNB") === false && strpos($h, 'Shut') === false && strpos($h, 'PNB') === false, substr(serialize($r['data']), 0, 300));
+    $x = array_map(function ($r) { return array('ID' => $r['ID'], 'PI' => $r['PI'], 'AMT' => $r['AMT']); }, $rows); $s = $rule(array('STATUS = Open', '')); $run($rows, $Q['hide'], $s); $g = $mark($html($run($x, array(), $s), $s)); chk('HR-next: the next report has no STATUS', $g === array(6, array('', '', '')), $J($g));
 }
 
 // ================================================================================ a group named by an HTML cell of several lines: as on the page's band and in ?json=1

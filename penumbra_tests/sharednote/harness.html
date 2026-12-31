@@ -359,7 +359,7 @@
     }
     if (J.shared && action === 'add' && body && body.parent_id) {   // (sharedfiles) a file added to the row's note: a file-only reply
       J.posts.push(body);
-      if (J.failFile && body.attachment && body.attachment.name === J.failFile) return { __status: 400, body: { status: 'error', message: 'The file is too large (max 5 MB).' } };
+      if (J.failFile && body.attachment && body.attachment.name === J.failFile) return { __status: 400, body: J.failWith || { status: 'error', message: 'The file is too large (max 5 MB).' } };
       var rk2 = null; Object.keys(J.notes).forEach(function (k) { J.notes[k].forEach(function (n) { if (String(n.ID) === String(body.parent_id)) rk2 = k; }); });
       if (!rk2) return { __status: 404, body: { status: 'error', code: 'parent_gone', message: 'The note you are replying to was deleted, so your reply was not posted. Your text is kept: cancel the reply to post it as a new note.' } };
       var fr = { ID: String(6000 + J.posts.length), REPORT_ID: 7, SCOPE: 'row', ROW_KEY: rk2, NOTE_TEXT: '', ATTACH_NAME: body.attachment ? body.attachment.name : null, ATTACH_MIME: body.attachment ? body.attachment.type : null, ATTACH_SIZE: body.attachment ? body.attachment.size : null, CREATED_BY: window.penumbra_vars.currentUserKey, AUTHOR_NAME: 'Kim Lo', CREATED_AT: '2026-11-01 12:01:00', PARENT_ID: String(body.parent_id) };
@@ -369,7 +369,7 @@
     if (J.shared && action === 'add' && body) {
       J.posts.push(body);
       var have = (J.notes[body.row_key] || []).filter(function (n) { return n.PARENT_ID == null; });
-      if (J.failFile && body.attachment && body.attachment.name === J.failFile) return { __status: 400, body: { status: 'error', message: 'The file is too large (max 5 MB).' } };
+      if (J.failFile && body.attachment && body.attachment.name === J.failFile) return { __status: 400, body: J.failWith || { status: 'error', message: 'The file is too large (max 5 MB).' } };
       if (have.length) return { __status: 409, body: { status: 'error', conflict: true, message: 'Someone wrote this row\'s note a moment ago.', current: JSON.parse(JSON.stringify(have[have.length - 1])) } };
       var nn = { ID: String(5000 + J.posts.length), REPORT_ID: 7, SCOPE: 'row', ROW_KEY: body.row_key, NOTE_TEXT: String(body.note_text).trim(), CREATED_BY: window.penumbra_vars.currentUserKey, AUTHOR_NAME: 'Kim Lo', CREATED_AT: '2026-11-01 12:00:00', PARENT_ID: null,
                  ATTACH_NAME: body.attachment ? body.attachment.name : null };   // (sharedfiles) a first file is the note

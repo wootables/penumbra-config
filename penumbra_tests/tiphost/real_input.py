@@ -27,17 +27,23 @@ sys.path.append(r'\\oitras.oit.ncsu.edu\d$\Utilities\PHP_penumbra\penumbra_tests
 RUN = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else sys.exit(__doc__)
 SHOTS = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2] else ''
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-PORT = 9341
 prof = pnbserve.watch(tempfile.mkdtemp(prefix='pnbedge_tthr_'))
 edge = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files',
                          '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-extensions',
-                         '--user-data-dir=' + prof, '--window-size=1800,1000', '--remote-debugging-port=%d' % PORT,
+                         '--user-data-dir=' + prof, '--window-size=1800,1000', '--remote-debugging-port=0',
                          '--remote-allow-origins=*', 'about:blank'])
+
+
+def edge_port():
+    """The port this browser has taken. (2026-12-30) Edge picks a free one (--remote-debugging-port=0) and writes it into its own profile folder. It was
+    always 9341: of two runs at once on one PC, the second got the first one's browser and page."""
+    with open(os.path.join(prof, 'DevToolsActivePort')) as f:       # not there yet: OSError; half written: ValueError. Who calls tries again
+        return int(f.readline())
 
 
 def targets():
     try:
-        return json.load(urllib.request.urlopen('http://127.0.0.1:%d/json' % PORT, timeout=2))
+        return json.load(urllib.request.urlopen('http://127.0.0.1:%d/json' % edge_port(), timeout=2))
     except Exception:
         return []
 

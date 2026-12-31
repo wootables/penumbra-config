@@ -211,7 +211,7 @@ M = [
     ('answer-error-goes-on', 'send', J, "|| 'The file could not be added.', true); return; }", "|| 'The file could not be added.'); return; }"),
     ('answer-cut-as-a-refusal', 'send', J, "if (up && up.cancelled()) { run.why = 'cut';", "if (false) { run.why = 'cut';"),
     ('answer-signed-out-as-a-refusal', 'send', J, "            if (signedOut(xhr)) { run.why = 'out'; run.stop = true; on('wait'); return; }\n            if (shared && tries < 3)", "            if (shared && tries < 3)"),
-    ('answer-limit-goes-on', 'send', J, "/^(?:cap|private_cap|busy)$/.test(code) || ", ""),
+    ('answer-limit-goes-on', 'send', J, "/^(?:cap|private_cap|busy|nofiles)$/.test(code) || ", ""),
     ('answer-no-access-goes-on', 'send', J, "s === 401 || s === 403 || ", ""),
     ('answer-server-errors-go-on', 'send', J, "(s >= 500 && ++run.bad500 > 1)", "false"),
     ('answer-first-server-error-stops', 'send', J, "(s >= 500 && ++run.bad500 > 1)", "s >= 500"),

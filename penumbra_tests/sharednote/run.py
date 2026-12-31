@@ -35,14 +35,14 @@ SCN = ['cell', 'card', 'cancel', 'blank', 'mention', 'files', 'filesonly', 'past
        'held', 'heldtext', 'unsent', 'heldfail', 'again', 'againclose', 'rounds', 'badshut', 'refpick', 'filesdraft', 'waitout', 'heldclose', 'againshut', 'stuck', 'stuckdraft', 'firstid', 'cleared', 'deleted', 'gonebetween', 'gonelookup', 'lookuperr', 'lost', 'lostgone', 'newer', 'twodrafts', 'twolost', 'laterin', 'laterbad', 'outback', 'nextlost', 'reopened', 'copied', 'copytyped', 'copykept', 'copylands', 'copycard', 'sameid', 'hidden', 'thread',   # (2026-12-23, ntsweep)
        'fsdraft', 'fspost', 'fsedit', 'fsx', 'fswipe', 'fssend', 'fslost', 'fsdel', 'fsdelx',   # (2026-12-23, fsweep) files in the card and in the Shared note
        'fsagain', 'fsagaintwo', 'fsagainpriv', 'fscaret', 'fsagainsh', 'fswords', 'fswordsed', 'fslock', 'fsnotice', 'fsedtyped', 'fsedtwo', 'dbkeys', 'ftsaid', 'ftsaidsh', 'ftsaidask',   # ...what failed comes back to a card opened again
-       'copyjoin', 'copyopen', 'idlands', 'blankabove', 'mailword', 'panelreads']   # (2026-12-24, ntsweep)
+       'nofiles', 'copyjoin', 'copyopen', 'idlands', 'blankabove', 'mailword', 'panelreads']   # (2026-12-24, ntsweep)
 SH = '&mode=shared'
 QS = {'cell': SH, 'card': SH + '&me=kim', 'cancel': SH + '&me=kim', 'blank': SH + '&me=kim', 'mention': SH + '&me=kim', 'files': SH + '&me=kim', 'filesonly': SH + '&me=kim', 'paste': SH + '&me=kim', 'layout': '&me=kim', 'smallcard': SH + '&me=kim', 'conflict': SH + '&me=kim', 'clear': SH + '&me=kim',
       'held': SH + '&me=kim', 'heldtext': SH + '&me=kim', 'unsent': SH + '&me=kim', 'heldfail': SH + '&me=kim', 'again': SH + '&me=kim', 'againclose': SH + '&me=kim', 'rounds': SH + '&me=kim', 'badshut': SH + '&me=kim', 'refpick': SH + '&me=kim', 'filesdraft': SH + '&me=kim', 'waitout': SH + '&me=kim', 'heldclose': SH + '&me=kim', 'againshut': SH + '&me=kim', 'stuck': SH + '&me=kim', 'stuckdraft': SH + '&me=kim', 'firstid': SH + '&me=kim', 'cleared': SH + '&me=kim', 'deleted': SH + '&me=kim', 'gonebetween': SH + '&me=kim', 'gonelookup': SH + '&me=kim', 'lookuperr': SH + '&me=kim', 'lost': SH + '&me=kim', 'lostgone': SH + '&me=kim', 'newer': SH + '&me=kim', 'twodrafts': SH + '&me=kim', 'twolost': SH + '&me=kim', 'laterin': SH + '&me=kim', 'laterbad': SH + '&me=kim', 'outback': SH + '&me=kim', 'nextlost': SH + '&me=kim', 'reopened': SH + '&me=kim', 'copied': SH + '&me=kim', 'copytyped': SH + '&me=kim', 'copykept': SH + '&me=kim', 'copylands': SH + '&me=kim', 'copycard': SH + '&me=kim', 'sameid': SH + '&me=kim', 'hidden': SH + '&me=kim', 'thread': SH + '&me=kim',
       'export': SH + '&nx=1', 'setup': '', 'restore': SH, 'inline': SH + '&me=kim', 'discussion': '',
       'fsdraft': '&me=kim', 'fspost': '&me=kim', 'fsedit': '&me=kim', 'fsx': '&me=kim&ed=0', 'fswipe': '&me=kim', 'fssend': SH + '&me=kim', 'fslost': SH + '&me=kim', 'fsdel': SH + '&me=kim', 'fsdelx': SH + '&me=kim&ed=0',
       'fsagain': '&me=kim', 'fsagaintwo': '&me=kim', 'fsagainpriv': '&me=kim', 'fscaret': '&me=kim', 'fsagainsh': SH + '&me=kim', 'fswords': SH + '&me=kim', 'fswordsed': '&me=kim', 'fslock': '&me=kim', 'dbkeys': '&me=kim', 'fsnotice': SH + '&me=kim', 'ftsaid': '&me=kim', 'ftsaidask': SH + '&me=kim', 'ftsaidsh': SH + '&me=kim', 'fsedtyped': '&me=kim', 'fsedtwo': '&me=kim'}
-QS.update({s: SH + '&me=kim' for s in ('copyjoin', 'copyopen', 'idlands', 'blankabove', 'mailword', 'panelreads')})
+QS.update({s: SH + '&me=kim' for s in ('nofiles', 'copyjoin', 'copyopen', 'idlands', 'blankabove', 'mailword', 'panelreads')})
 EXPECT = {
     'cell': ['L-preview', 'L-nocount', 'L-tip', 'L-empty'],
     'card': ['K-view', 'K-meta', 'K-editbtn', 'K-box', 'K-post', 'K-after', 'K-cell'],
@@ -50,6 +50,7 @@ EXPECT = {
     'blank': ['N-open', 'N-post', 'N-cell'],
     'mention': ['M-field', 'M-post', 'M-view', 'M-clock'],   # (sharedmention, 2026-11-01)
     'files': ['G-row', 'G-staged', 'G-unpick', 'G-post', 'G-set', 'G-cell', 'G-remove'],   # (sharedfiles, 2026-11-01)
+    'nofiles': ['NF-one', 'NF-words', 'NF-out', 'NF-off'],   # (2026-12-30)
     'filesonly': ['H-first', 'H-snap', 'H-set', 'H-cell'],
     'held': ['V-typed', 'V-word', 'V-above', 'V-next'],   # (2026-12-23, ntsweep) held .. thread
     'heldtext': ['V-text', 'V-text-next', 'V-same'],

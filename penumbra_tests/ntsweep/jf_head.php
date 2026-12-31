@@ -460,7 +460,7 @@ $FNS = array('journalFilesReady', 'journalLobRead', 'journalFileVerify', 'journa
     // (jfpanel) the Files list: a zip, a file's history
     'journalClobSel', 'journalFillLongClobs', 'journalFileIdSel', 'journalFilesLiveHolds', 'journalFileNotesVisible', 'journalFilePrivateThreads', 'journalNoteFileId',
     'journalZipEntryName', 'journalZipDosTime', 'journalZipLocal', 'journalZipCentral', 'journalZipEnd', 'journalCsvCell', 'journalZipIndexCsv', 'journalZipReadFile',
-    'journalFileHistoryEvents',
+    'journalFileHistoryEvents', 'journalFilesOffFor', 'journalFilesOffOut',   // (nofiles)
     // (jfdoc) document types, expiry dates, versions
     'journalYmd', 'journalAddMonths', 'journalFileSettingsClean', 'journalFileSettingsRead', 'journalDocTypesFor', 'journalDocTypeFind', 'journalFileDocInput',
     'journalFileHead', 'journalFileRoot', 'journalFileVersionsWhere', 'journalFileCanEdit', 'journalTargetHasPeek', 'journalFileMetaFor', 'journalOciClobRun',

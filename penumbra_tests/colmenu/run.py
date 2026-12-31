@@ -43,7 +43,7 @@ CHK = {
     # off, the report's for every column), no Highlight..., the Copy list's order and names, groups (date, number, none),
     # a nested table's lists and copy, '#', the keyboard
     'mfltm': ['fmCell', 'fmList', 'fmFilterRuns', 'fmNumList', 'fmAtLeast', 'fmKeepOther', 'fmDropOther', 'fmDate', 'fmHead', 'fmNoHighlight', 'fmNoHighlightCell',
-              'fmClick', 'fmForced', 'fmCopyOrder', 'fmCopyName', 'fmHeadName', 'fmGroupsList', 'fmGroupsCopy', 'fmGroupsNum', 'fmGroupsNone',
+              'fmClick', 'fmForced', 'fmDash', 'fmCopyOrder', 'fmCopyName', 'fmHeadName', 'fmGroupsList', 'fmGroupsCopy', 'fmGroupsNum', 'fmGroupsNone',
               'fmNestLists', 'fmNestCopy', 'fmNestPad', 'fmNumCell', 'fmKbd'],
     # (2026-10-26, cstat) Column stats in the grouped view with a search typed there (it marks the grouped rows alone): the rows it
     # keeps, each row once (grouped by SUB_NAME a row sits in several groups); csAll / csBefore: no search, a search before grouping
@@ -760,8 +760,8 @@ MUTANTS.update({
     'fm-nodate': ([('main', "        if (k.date) {\n            var d = lib.isoDate(s);", "        if (false) {\n            var d = lib.isoDate(s);")], ['L-mfltm-fmDate'], ['mfltm']),
     # Click to filter: always on; the report's switch ignored (menu, main.js); none at all
     'fm-cfon': ([('menu', "            A.setClickFilter(col, !st.on);", "            A.setClickFilter(col, true);")], ['L-mfltm-fmClick'], ['mfltm']),
-    'fm-cfforced': ([('menu', "        if (st.forced) { return { act: 'clickFilter'", "        if (false) { return { act: 'clickFilter'")], ['L-mfltm-fmForced'], ['mfltm']),
-    'fm-cfmain': ([('main', "forced: document.body.classList.contains('pnb-click-filter') };", "forced: false };")], ['L-mfltm-fmForced'], ['mfltm']),
+    'fm-cfforced': ([('menu', "        if (st.forced) { return { act: 'clickFilter'", "        if (false) { return { act: 'clickFilter'")], ['L-mfltm-fmDash'], ['mfltm']),
+    'fm-cfmain': ([('main', "return { on: _pnbCfOn(C), forced: _pnbDashHosted() };", "return { on: _pnbCfOn(C), forced: _pnbCfAll() };")], ['L-mfltm-fmForced'], ['mfltm']),
     'fm-nocf': ([('menu', "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = uhMark(clickFilterItem(col, name, isNum, optsLk), 'opts');", "            var fl = flt.concat(fltBy ? [fltBy] : [], fltCmp), cf = null;")],   # (2026-12-04, optsplit) optsLk
                 ['L-mfltm-fmList', 'L-mfltm-fmClick', 'L-mfltm-fmForced', 'L-mfltm-fmNestLists'], ['mfltm']),
     # Copy: the name after This entire row; named Column name; no This nested table; its text, not its rows

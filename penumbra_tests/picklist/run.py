@@ -97,7 +97,7 @@ EXPECT = {
     # editor (Look up from, Add lookup, Custom... by grant, {name}, strict, Try it, the save, the caps, encrypted, remove,
     # the parse the server's); "Reviewer set by / set on"; a card's pill
     'lookup': ['LC-head', 'LC-cells', 'LC-safe', 'LC-readers', 'LC-resolver', 'LC-hist', 'LC-click', 'LC-search', 'LC-pick', 'LC-save', 'LC-same', 'LC-rowmenu', 'LC-headbulk'],
-    'lookupbox': ['LB-typed', 'LB-exact', 'LB-strict', 'LB-strict-pick', 'LB-many', 'LB-refused', 'LB-signin', 'LB-busy', 'LB-abort', 'LB-escape', 'LB-long', 'LB-conflict', 'LB-parts'],
+    'lookupbox': ['LB-typed', 'LB-exact', 'LB-strict', 'LB-strict-pick', 'LB-many', 'LB-refused', 'LB-signin', 'LB-busy', 'LB-abort', 'LB-escape', 'LB-long', 'LB-conflict', 'LB-parts', 'LB-short'],
     'lookupbulk': ['LU-box', 'LU-confirm', 'LU-post', 'LU-undo'],
     'lookupfilter': ['LF-equals', 'LF-contains', 'LF-noid', 'LF-oldname', 'LF-empty', 'LF-values', 'LF-sort'],
     'lookupgroup': ['LG-bands', 'LG-moves'],

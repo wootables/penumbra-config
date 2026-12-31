@@ -2283,7 +2283,7 @@
       R.chk.listItems = items.map(function (x) { return x.k; }).join() === 'hl|V_NAME|o1,hl|V_AMOUNT|o2,hl|V_AMOUNT|r1,fmt|V_DATE,off|V_STATUS|r2'
         && items.every(function (x) { return x.on; }) && /\(your change to the report's rule\)$/.test(lbl('hl|V_AMOUNT|r1'))
         && /\(the report's rule, removed by you\)$/.test(lbl('off|V_STATUS|r2')) && /^V_DATE: format Date, /.test(lbl('fmt|V_DATE'))
-        && !!document.querySelector('#lastStopCardBody #pnbHlSaveRow, #pnbSaveChgLists #pnbHlSaveRow') && document.getElementById('pnbHlSaveLbl').textContent === 'Column formats and highlight rules'
+        && !!document.querySelector('#lastStopCardBody #pnbHlSaveRow, #pnbSaveChgLists #pnbHlSaveRow') && document.getElementById('pnbHlSaveLbl').textContent === 'Column formats, highlight rules and click to filter'
         && !!document.querySelector('#pnbHlSaveRow .pnb-hl-save-note');
       var hint = document.getElementById('pnbHlSaveHint');
       // (2026-11-16, savechg C) no collapsed hint in "What this save changes": counted only where Last Stop still is
@@ -2357,6 +2357,443 @@
         && co.V_NAME.hl.map(function (r) { return r.id; }).join() === 'o1';
       R.info = { seed: seed, after: after, d0: colCells('V_DATE', true).slice(0, 2).map(function (td) { return td.textContent; }), items: items, keys2: keys2, cf: cf, ch: ch, co: co, sd2: sd2 && sd2.columnHighlights, bD: bD, bA: bA, bN: bN, bS: bS,
         untick: { st: untick, keys: keysU, cf: sdU && sdU.columnFormats, ch: chU, co: coU }, notes: R.notes };
+    },
+    // (2026-12-29, cfall) Click to filter for every column from a column's options: the plain look, one column turned off, the
+    // save (the report's then), off for all over the report's, Reset all and its Undo, a view link's two ways
+    cfall: async function () {
+      var cop = function (c) { return (colopt() || {})[c] || {}; };
+      openPanel(); await sleep(400);
+      var body = document.body.classList, C = function () { return colCells('V_STATUS'); }, plain = function (td) { return !/underline/.test(getComputedStyle(td).textDecorationLine); };
+      var open = function () { cogOf('V_STATUS').click(); return popover(); }, saves = function () { return window.__saves.length; };
+      var link = function (p) { return p && p.querySelector('[data-co="filterall"]'); }, box = function (p) { return p && p.querySelector('[data-co="filter"]'); };
+      var p = open(), l = link(p);
+      R.chk.offered = !!l && l.textContent === 'Apply to all columns' && !box(p).checked && !box(p).disabled;
+      l.click(); await sleep(100);
+      R.chk.applies = body.contains('pnb-click-filter') && box(p).checked && link(p).textContent === 'Turn off for all columns' && (prefs() || {}).cfall === true && !colopt()
+        && p.querySelector('[data-co="reset"]').disabled;
+      R.chk.plainLook = C().length > 0 && C().every(function (td) { return !td.classList.contains('pnb-cflt') && plain(td); }) && getComputedStyle(C()[0]).cursor === 'pointer';
+      closeAll(); await sleep(50);
+      var v = C()[0].textContent.trim(); C()[0].click(); await sleep(400);
+      R.chk.clickFilters = searchVal() === 'V_STATUS = //' + v + '//';
+      setInput(document.getElementById('tableSearch'), ''); window.__HC.runSearch(); await sleep(400);
+      // one column turned off
+      p = open(); box(p).checked = false; fire(box(p), 'change'); await sleep(100);
+      R.chk.oneOff = cop('V_STATUS').filter === false && C().every(function (td) { return td.classList.contains('pnb-cflt-off'); }) && getComputedStyle(C()[0]).cursor !== 'pointer'
+        && colCells('V_NAME').every(function (td) { return !td.classList.contains('pnb-cflt-off'); }) && !p.querySelector('[data-co="reset"]').disabled;
+      closeAll(); await sleep(50);
+      C()[0].click(); await sleep(300);
+      R.chk.offInert = searchVal() === '';
+      R.chk.offBadge = badgesOf('V_STATUS').some(function (b) { return b.t === 'NO FILTER' && b.own; });
+      // a link carries both, and they come back as the visit's own
+      var ent = window.__HC.vlCo({}, { ca: true, co: { V_STATUS: { filter: false } } });
+      R.chk.linkBack = !!ent && ent.cfall === true && ent.colopt.V_STATUS.filter === false;
+      // the save: unticked first, then ticked
+      var dlg = async function (tick) {
+        document.getElementById('saveQuery').click(); await sleep(500);
+        var cbs = Array.prototype.slice.call(document.querySelectorAll('#pnbHlSaveRow input[data-hl-save]'));
+        var out = cbs.map(function (x) { return x.getAttribute('data-hl-save') + (x.checked ? '+' : '-') + x.parentNode.textContent.trim(); });
+        cbs.forEach(function (x) { x.checked = tick; });
+        $('#serverSaveIdInput').val('lrfix');
+        var n = saves(); $('#confirmServerSaveBtn').prop('disabled', false).trigger('click');
+        await until(function () { return saves() > n; }, 8000); await sleep(500);
+        return { l: out, st: JSON.parse(window.__saves[window.__saves.length - 1].state_data) };
+      };
+      var a = await dlg(false);
+      R.chk.saveLists = a.l.join('|') === 'cfall+Every column: click to filter on|cf|V_STATUS+V_STATUS: click to filter off';
+      R.chk.untickedKeeps = !(a.st.viewOptions && a.st.viewOptions.clickToFilter) && !a.st.columnClickFilter && (prefs() || {}).cfall === true && colopt().V_STATUS.filter === false;
+      var b = await dlg(true);
+      R.chk.saved = b.st.viewOptions.clickToFilter === true && JSON.stringify(b.st.columnClickFilter) === '{"V_STATUS":{"on":false}}';
+      R.chk.ownGone = !(prefs() && ('cfall' in prefs())) && !(colopt() && colopt().V_STATUS) && body.contains('pnb-click-filter') && C().every(function (td) { return td.classList.contains('pnb-cflt-off'); })
+        && badgesOf('V_STATUS').some(function (x) { return x.t === 'NO FILTER' && !x.own; });
+      // over the report's: on for the one column, then off for all
+      p = open(); box(p).checked = true; fire(box(p), 'change'); await sleep(80);
+      R.chk.ownOverReport = cop('V_STATUS').filter === true && C().every(function (td) { return !td.classList.contains('pnb-cflt-off'); });
+      link(p).click(); await sleep(100);
+      R.chk.offForAll = !body.contains('pnb-click-filter') && (prefs() || {}).cfall === false && !(colopt() && colopt().V_STATUS) && !box(p).checked && link(p).textContent === 'Apply to all columns';
+      closeAll(); await sleep(50);
+      var s = window.__HC.bso();
+      R.chk.stateOff = !(s.viewOptions && s.viewOptions.clickToFilter) && !s.columnClickFilter;
+      var undo = window.Penumbra.headerMenu.resetAll(); await sleep(150);
+      R.chk.resetAll = body.contains('pnb-click-filter') && !(prefs() && ('cfall' in prefs())) && C().every(function (td) { return td.classList.contains('pnb-cflt-off'); });
+      undo(); await sleep(150);
+      R.chk.undo = !body.contains('pnb-click-filter') && (prefs() || {}).cfall === false;
+      // off for all saved: the report has none
+      var c = await dlg(true);
+      R.chk.savedOff = !(c.st.viewOptions && c.st.viewOptions.clickToFilter) && !c.st.columnClickFilter && !(prefs() && ('cfall' in prefs()));
+      R.info = { a: a.l, b: b.l, c: c.l, bs: b.st.columnClickFilter, ent: ent, prefs: prefs() };
+    },
+    // (2026-12-30, calcren) A calculated column of the report renamed in its dialog: the new name has the report's settings on
+    // screen; the old one keeps its own in the report until its Remove is ticked; a new name left out of the save takes none in
+    rnrep: async function () {
+      window.alert = function (m) { R.notes.push('alert: ' + m); };
+      var KEYS = ['columnFormats', 'columnHighlights', 'columnClickFilter', 'columnSummaries', 'columnWidths', 'customSortOrders'];
+      var AMBER = 'rgb(251, 232, 166)', by = function (n) { return colCells(n); };
+      var look = function (n) {
+        var c = by(n), th = document.querySelector('#tableHeader th[data-colname="' + n + '"]');
+        return { fmt: c.length > 0 && c.every(function (td) { return /^\$[\d,]+$/.test(td.textContent.trim()); }),
+          rule: c.length > 0 && c.every(function (td) { return (cents(td.getAttribute('data-pnb-raw') || td.textContent) / 100 > 1000) === (getComputedStyle(td).backgroundColor === AMBER); }),
+          click: c.length > 0 && c.every(function (td) { return td.classList.contains('pnb-cflt'); }),
+          sum: window.__HC.sumOf(n) === 'avg', width: window.Penumbra.colWidthsHost.widthFor(n) === 222, sort: !!window.__HC.csRep(n), gone: !th };
+      };
+      var ok = function (l) { return !l.gone && l.fmt && l.rule && l.click && l.sum && l.width && l.sort; };
+      var ren = async function (a, b) {
+        var q = window.__HC_HIDES;
+        window.PenumbraCalc.openDialog(a); await sleep(200);
+        setInput(document.getElementById('pnbCalcName'), b); document.getElementById('pnbCalcGo').click();
+        await until(function () { return window.__HC_HIDES > q && hdrIndex(b) >= 0; }, 8000); await sleep(400);
+      };
+      var has = function (st, n) { return KEYS.filter(function (k) { return st[k] && st[k][n] !== undefined; }).length; };
+      var save = async function (set) {
+        document.getElementById('saveQuery').click(); await sleep(500);
+        if (set) set(); $('#serverSaveIdInput').val('lrfix');
+        var n = window.__saves.length; $('#confirmServerSaveBtn').prop('disabled', false).trigger('click');
+        await until(function () { return window.__saves.length > n; }, 8000); await sleep(500);
+        return JSON.parse(window.__saves[window.__saves.length - 1].state_data);
+      };
+      var names = function (s) { return (s.calcColumns || []).map(function (d) { return d.name; }).sort().join(); };
+      var box = function (k, n) { return document.querySelector('#pnbCalcSaveRow input[data-calc-' + k + '="' + n + '"]'); };
+      var rt = window.__HC.renText;
+R.chk.words = [['TWICE > 5 AND {twice} < 9 AND V = //TWICE// AND V = /TWICE/ AND TWICE_B = 1 AND V = "TWICE"', 'DUO > 5 AND {DUO} < 9 AND V = //TWICE// AND V = /TWICE/ AND TWICE_B = 1 AND V = "TWICE"'],
+        ['TWICE contains Twice', 'DUO contains Twice'], ['TWICE contains Big Twice and TWICE > 1', 'DUO contains Big Twice and DUO > 1'], ['TWICE = /N\\/A TWICE b/', 'DUO = /N\\/A TWICE b/'], ["TWICE = 'TWICE'", "DUO = 'TWICE'"],
+        ['!/TWICE/ and TWICE > 1', '!/TWICE/ and DUO > 1'], ['sum(TWICE) > 5', 'sum(DUO) > 5'], ['(TWICE = Twice) or (V = 1 and TWICE = 2)', '(DUO = Twice) or (V = 1 and DUO = 2)'], ['V_AMOUNT > {TWICE}', 'V_AMOUNT > {DUO}'], ["V = O'Brien and TWICE > 1", "V = O'Brien and DUO > 1"],
+        ['TWICE > avg(TWICE)', 'DUO > avg(DUO)'], ['V > avg(TWICE) * 2', 'V > avg(DUO) * 2'], ['sum(TWICE) / count(TWICE) > 4 / 2', 'sum(DUO) / count(DUO) > 4 / 2'], ['round(V, TWICE) > 1', 'round(V, DUO) > 1'], ['V > sum(V + TWICE)', 'V > sum(V + DUO)'],
+        ['{MY TWICE} > 5 and {TWICE DATE} > 1', '{MY TWICE} > 5 and {TWICE DATE} > 1'], ['{TWICE:fy} = FY26', '{DUO:fy} = FY26'], ['TWICE in (Twice, B)', 'DUO in (Twice, B)'], ['V /TWICE/ and TWICE /TWICE/', 'V /TWICE/ and DUO /TWICE/'],
+        ['TWICE_2 > 1 and MY_TWICE > 2', 'TWICE_2 > 1 and MY_TWICE > 2'], ['TWICE eq Twice', 'DUO eq Twice'], ['TWICE ne TWICE or TWICE gt 5', 'DUO ne TWICE or DUO gt 5'], ['TWICE > 5 TWICE < 9', 'DUO > 5 DUO < 9'], ['TWICE > 5 and < 9 TWICE != 7', 'DUO > 5 and < 9 DUO != 7'],
+        ['"TWICE" > 5', '"DUO" > 5'], ["'TWICE' contains x", "'DUO' contains x"], ['TWICE Twice', 'DUO Twice'], ['TWICE>1&&TWICE<5', 'DUO>1&&DUO<5'], ['TWICE = (Twice)', 'DUO = (Twice)'], ['TWICE * 2 > 5', 'DUO * 2 > 5'],
+        ['TWICE = Twice', 'DUO = Twice'], ['Twice', 'Twice'], ['TWICE = //a TWICE//b// and TWICE = 1', 'DUO = //a TWICE//b// and DUO = 1'], ['TWICE = /a/ and TWICE = /b TWICE/i', 'DUO = /a/ and DUO = /b TWICE/i']]
+        .every(function (x) { var g = rt(x[0], 'TWICE', 'DUO'); if (g !== x[1]) R.notes.push(x[0] + ' => ' + g); return g === x[1]; });
+      var l0 = look('TWICE'); R.chk.seed = ok(l0);
+      await ren('TWICE', 'DOUBLED'); var l1 = look('DOUBLED');
+      R.chk.renamed = ok(l1) && look('TWICE').gone && !colopt();
+      await ren('DOUBLED', 'PAIR'); var l2 = look('PAIR');
+      R.chk.again = ok(l2) && look('DOUBLED').gone;
+      // the new name unticked: the report is as it was, the page still shows the settings
+      var a = await save(function () { box('save', 'PAIR').checked = false; });
+      var l3 = look('PAIR');
+      R.chk.leftOut = names(a) === 'TWICE' && has(a, 'TWICE') === 6 && !has(a, 'PAIR') && !has(a, 'DOUBLED') && ok(look('PAIR'));
+      // ticked, the old one's Remove not: both, each with its settings
+      var b = await save();
+      var l4 = look('PAIR');
+      R.chk.both = names(b) === 'PAIR,TWICE' && has(b, 'TWICE') === 6 && has(b, 'PAIR') === 6 && !has(b, 'DOUBLED') && ok(look('PAIR'));
+      var b2 = await save();   // again, no run between
+      R.chk.twice = names(b2) === 'PAIR,TWICE' && has(b2, 'TWICE') === 6 && has(b2, 'PAIR') === 6;
+      // a run after the save reads the settings under the new name; renamed again, and the old ones taken out
+      await ren('PAIR', 'DUO');
+      var c = await save(function () { var x = box('drop', 'PAIR'), y = box('save', 'TWICE'); if (x) x.checked = true; if (y) y.checked = false; });
+      R.chk.oldOut = names(c) === 'DUO' && has(c, 'DUO') === 6 && !has(c, 'PAIR') && !has(c, 'TWICE') && ok(look('DUO'));
+      // a rule of the viewer's own reads the column by its name too
+      window.__HC.coWrite('DUO', { hl: [{ id: 'own1', w: 'DUO < 1000', css: 'font-style: italic', row: false }] }); await sleep(50);
+      await ren('DUO', 'SOLO');
+      R.chk.ownRule = ((colopt() || {}).SOLO || {}).hl[0].w === 'SOLO < 1000' && !colopt().DUO && by('SOLO').every(function (td) { return (cents(td.getAttribute('data-pnb-raw') || td.textContent) / 100 < 1000) === (getComputedStyle(td).fontStyle === 'italic'); });
+      R.info = { l0: l0, l1: l1, l2: l2, l3: l3, l4: l4, a: [names(a), has(a, 'TWICE'), has(a, 'PAIR')], b: [names(b), has(b, 'TWICE'), has(b, 'PAIR')], ck: [window.PenumbraCalc.isCalc('TWICE'), c.columnFormats, Object.keys(c.columnHighlights)], c: [names(c), has(c, 'DUO'), has(c, 'PAIR'), has(c, 'TWICE')], last: look('DUO'), notes: R.notes };
+    },
+    // (2026-12-30, calcren) the viewer's own sort order goes with their rename; a name given to another column has that column's settings
+    rnuse: async function () {
+      window.alert = function (m) { R.notes.push('alert: ' + m); };
+      var own = { values: ['4', '10', '6'], preset: null }, vals = function (n) { var e = (window.__HC.bso().customSortOrders || {})[n]; return e ? e.values.join() : ''; };
+      var ren = async function (a, b) {
+        var q = window.__HC_HIDES; window.PenumbraCalc.openDialog(a); await sleep(200);
+        setInput(document.getElementById('pnbCalcName'), b); document.getElementById('pnbCalcGo').click();
+        await until(function () { return window.__HC_HIDES > q && hdrIndex(b) >= 0; }, 8000); await sleep(400);
+      };
+      window.__HC.csSet('TWICE', own); await ren('TWICE', 'OLDT');
+      R.chk.ownSort = vals('OLDT') === '4,10,6' && vals('TWICE') === '10,4';
+      await ren('HALF', 'TWICE');
+      var c = colCells('TWICE'), o = colCells('OLDT');
+      R.chk.reused = c.length > 0 && c.every(function (td) { return /\.\d{3}$/.test(td.textContent.trim()) && getComputedStyle(td).backgroundColor !== 'rgb(251, 232, 166)'; }) && o.every(function (td) { return /^\$[\d,]+$/.test(td.textContent.trim()); });
+      var save = async function (off, id) {
+        document.getElementById('saveQuery').click(); await sleep(500);
+        if (off) document.querySelector('#pnbCalcSaveRow input[data-calc-save="' + off + '"]').checked = false;
+        $('#serverSaveIdInput').val(id || 'lrfix'); var n = window.__saves.length; $('#confirmServerSaveBtn').prop('disabled', false).trigger('click');
+        await until(function () { return window.__saves.length > n; }, 8000); await sleep(500);
+        return JSON.parse(window.__saves[window.__saves.length - 1].state_data);
+      };
+      if (SCN === 'rnuseoff') {   // the report keeps its own TWICE, settings and all, and the page is back on it
+        var a = await save('TWICE'), q = window.__queryDone;
+        document.getElementById('executeQuery').click(); await until(function () { return window.__queryDone > q; }, 8000); await sleep(700);
+        R.chk.backOn = colCells('TWICE').length > 0 && colCells('TWICE').every(function (td) { return /^\$[\d,]+$/.test(td.textContent.trim()); });
+      } else if (SCN === 'rnusehalf') {   // the new TWICE into the report, OLDT the viewer's still: with the settings it came with
+        var a = await save('OLDT'), q = window.__queryDone, cur = function () { var l = colCells('OLDT'); return l.length > 0 && l.every(function (td) { return /^\$[\d,]+$/.test(td.textContent.trim()); }); };
+        R.chk.halfSaved = a.columnFormats.TWICE === 'number:3' && !a.columnFormats.OLDT && !(a.customSortOrders || {}).OLDT;
+        var c1 = cur(); document.getElementById('executeQuery').click(); await until(function () { return window.__queryDone > q; }, 8000); await sleep(700);
+        R.chk.halfKept = c1 && cur();
+        await ren('OLDT', 'LAST');
+        var z = await save(); R.chk.halfLater = z.columnFormats.LAST === 'currency:0' && z.columnHighlights.LAST[0].w === 'LAST > 1000' && z.columnWidths.LAST === 222 && z.columnFormats.TWICE === 'number:3';
+        a = null;
+      } else if (SCN === 'rnusecopy') {   // saved under another ID with one rename left out, then a further rename
+        await ren('TWICE', 'EX');
+        var a = await save('EX', 'zzcopy'); await ren('EX', 'WHY');
+        var z = await save(null, 'zzcopy'), zo = z.customSortOrders || {};
+        R.chk.copyOrders = Object.keys(zo).join() === 'OLDT' && z.columnFormats.WHY === 'number:3'; R.notes.push(JSON.stringify([a.customSortOrders, zo, z.columnFormats]));
+        a = null;
+      } else var b = await save();
+      if (a) R.chk.reusedOff = a.columnFormats.TWICE === 'currency:0' && a.columnFormats.HALF === 'number:3' && a.columnFormats.OLDT === 'currency:0' && !!a.columnHighlights.TWICE && a.columnWidths.TWICE === 222;
+      if (b) R.chk.reusedOn = b.columnFormats.TWICE === 'number:3' && b.columnFormats.OLDT === 'currency:0' && !(b.columnHighlights || {}).TWICE && b.columnHighlights.OLDT[0].w === 'OLDT > 1000';
+      var z0 = a || b || z; R.info = { cols: z0.calcColumns, f: z0.columnFormats, t: c[0] && c[0].textContent, notes: R.notes };
+    },
+    rnuseoff: function () { return S.rnuse(); },
+    rnusehalf: function () { return S.rnuse(); },
+    rnusecopy: function () { return S.rnuse(); },
+    // the old column taken out and the new one not saved yet: the page has the settings still; a copy gets no order of a column it has not
+    rndrop: async function () {
+      window.alert = function (m) { R.notes.push('alert: ' + m); };
+      var q = window.__HC_HIDES; window.PenumbraCalc.openDialog('TWICE'); await sleep(200);
+      setInput(document.getElementById('pnbCalcName'), 'DUO'); document.getElementById('pnbCalcGo').click();
+      await until(function () { return window.__HC_HIDES > q && hdrIndex('DUO') >= 0; }, 8000); await sleep(400);
+      var id = SCN === 'rncopy' ? 'zzcopy' : 'lrfix';
+      var save = async function (gone) {
+        document.getElementById('saveQuery').click(); await sleep(500); $('#serverSaveIdInput').val(id);
+        if (gone) { var d = document.querySelector('#pnbCalcSaveRow input[data-calc-drop="TWICE"]'); R.notes.push('drop box ' + !!d); if (d) d.checked = true; document.querySelector('#pnbCalcSaveRow input[data-calc-save="DUO"]').checked = false; }
+        var n = window.__saves.length; $('#confirmServerSaveBtn').prop('disabled', false).trigger('click');
+        await until(function () { return window.__saves.length > n; }, 8000); await sleep(500);
+        return JSON.parse(window.__saves[window.__saves.length - 1].state_data);
+      };
+      var keys = function (o) { return Object.keys(o || {}).sort().join(); }, cols = function (st) { return (st.calcColumns || []).map(function (d) { return d.name; }).sort().join(); };
+      var a = await save(SCN === 'rndrop'), eff = window.__HC.bso().customSortOrders || {}, b = await save();
+      R.info = { a: [cols(a), a.customSortOrders], b: [cols(b), b.customSortOrders], notes: R.notes };
+      if (SCN === 'rndrop') {
+        R.chk.gone = cols(a) === '' && !keys(a.customSortOrders);
+        R.chk.held = !!eff.DUO && eff.DUO.values.join() === '10,4';
+        R.chk.later = cols(b) === 'DUO' && keys(b.customSortOrders) === 'DUO' && b.columnFormats.DUO === 'currency:0' && b.columnWidths.DUO === 222;
+      } else {
+        R.chk.first = keys(a.customSortOrders) === cols(a) && cols(a).indexOf('DUO') !== -1;
+        R.chk.second = keys(b.customSortOrders) === cols(b) && cols(b) === cols(a);
+      }
+    },
+    rncopy: function () { return S.rndrop(); },
+    // (2026-12-30, renother) a rule on another column that reads the renamed one: the report's (V_AMOUNT), the viewer's own (V_NAME)
+    rnoth: async function () {
+      window.alert = function (m) { R.notes.push('alert: ' + m); };
+      var num = function (td) { return parseFloat(td.textContent.replace(/[$,]/g, '')); };
+      var ren = async function (a, b) {
+        var q = window.__HC_HIDES; window.PenumbraCalc.openDialog(a); await sleep(200);
+        setInput(document.getElementById('pnbCalcName'), b); document.getElementById('pnbCalcGo').click();
+        await until(function () { return window.__HC_HIDES > q && hdrIndex(b) >= 0; }, 8000); await sleep(400);
+      };
+      var again = async function () { var q = window.__queryDone; document.getElementById('executeQuery').click(); await until(function () { return window.__queryDone > q; }, 8000); await sleep(700); };
+      var save = async function (off) {
+        document.getElementById('saveQuery').click(); await sleep(500); $('#serverSaveIdInput').val('lrfix');
+        [].concat(off || []).forEach(function (o) { var b = document.querySelector('#pnbCalcSaveRow input[data-calc-' + (o[0] === '-' ? 'drop' : 'save') + '="' + o.replace('-', '') + '"]'); if (b) b.checked = o[0] === '-'; else R.notes.push('no box ' + o); });
+        var n = window.__saves.length; $('#confirmServerSaveBtn').prop('disabled', false).trigger('click');
+        await until(function () { return window.__saves.length > n; }, 8000); await sleep(500);
+        return JSON.parse(window.__saves[window.__saves.length - 1].state_data);
+      };
+      var w = function (st, c) { var l = (st.columnHighlights || {})[c]; return l ? l.map(function (r) { return r.w; }).join('|') : ''; };
+      // rows lit are the ones over 100, by the values before the rename
+      var want = colCells('TWICE').map(function (td) { return num(td) > 100; }), some = want.indexOf(true) !== -1 && want.indexOf(false) !== -1;
+      var lit = function (own) {
+        var a = colCells('V_AMOUNT'), n = colCells('V_NAME');
+        return a.length === want.length && a.every(function (td, i) { return (getComputedStyle(td).backgroundColor === 'rgb(1, 200, 3)') === want[i]; }) &&
+          (!own || n.every(function (td, i) { return (getComputedStyle(td).fontStyle === 'italic') === want[i]; }));
+      };
+      var rem = async function (c) { var q = window.__HC_HIDES; window.PenumbraCalc.remove(c); await until(function () { return window.__HC_HIDES > q; }, 8000); await sleep(500); };
+      var undo = async function () { var q = window.__HC_HIDES, u = Array.from(document.querySelectorAll('button, a')).filter(function (e) { return /^undo$/i.test(e.textContent.trim()) && e.offsetParent; }).pop(); R.notes.push('undo ' + !!u); if (u) u.click(); await until(function () { return window.__HC_HIDES > q; }, 8000); await sleep(500); };
+      // (review) more than one column renamed or taken out: what each save says, and whether the page still lights the same rows
+      var more = { rnothrm: async function () {
+        var q = window.__HC_HIDES; window.PenumbraCalc.remove('TWICE'); await until(function () { return window.__HC_HIDES > q && hdrIndex('TWICE') < 0; }, 8000); await sleep(400);
+        await ren('HALF', 'TWICE'); var a = await save('TWICE'); R.info = { a: a.columnHighlights, c: a.calcColumns };
+        R.chk.first = w(a, 'V_AMOUNT') === 'TWICE > 100 and HALF < 1000' && w(a, 'TWICE') === 'TWICE > 1000'; R.chk.then = true;
+      }, rnothold: async function () {
+        await ren('TWICE', 'DUO'); await ren('HALF', 'EX'); var a = await save('EX'), l = lit(), b = await save(); R.info = { a: a.columnHighlights, b: b.columnHighlights, l: l };
+        R.chk.first = l && w(a, 'V_AMOUNT') === 'DUO > 100 and HALF < 1000' && w(a, 'TWICE') === 'TWICE > 1000 and HALF < 1000' && w(a, 'DUO') === 'DUO > 1000 and HALF < 1000';
+        R.chk.then = lit() && w(b, 'V_AMOUNT') === 'DUO > 100 and EX < 1000' && w(b, 'DUO') === 'DUO > 1000 and EX < 1000';
+      }, rnothzed: async function () {
+        await ren('TWICE', 'OLDT'); await ren('HALF', 'TWICE'); var a = await save('OLDT'); await again(); await ren('OLDT', 'ZED'); var l = lit(), b = await save(['ZED']), l2 = lit(), c = await save(); R.info = { a: w(a, 'V_AMOUNT'), b: w(b, 'V_AMOUNT'), c: c.columnHighlights, l: [l, l2] };
+        R.chk.first = l && l2 && w(b, 'V_AMOUNT') === 'OLDT > 100 and TWICE < 1000'; R.chk.then = lit() && w(c, 'V_AMOUNT') === 'ZED > 100 and TWICE < 1000' && w(c, 'ZED') === 'ZED > 1000';
+      }, rnothkeep: async function () {
+        await ren('TWICE', 'OLDT'); await ren('HALF', 'TWICE'); var a = await save(['OLDT', 'TWICE']); await again(); var l = lit(), b = await save('TWICE'); R.info = { a: a.columnHighlights, b: b.columnHighlights, c: b.calcColumns, l: l };
+        R.chk.first = l && w(a, 'V_AMOUNT') === 'TWICE > 100 and HALF < 1000'; R.chk.then = w(b, 'V_AMOUNT') === 'OLDT > 100 and HALF < 1000';
+      }, rnothheld: async function () {
+        var on = function () { var d = colCells('DUO'); return d.length > 0 && d.some(function (td) { return num(td) > 1000; }) && d.every(function (td) { return (getComputedStyle(td).backgroundColor === 'rgb(251, 232, 166)') === (num(td) > 1000); }); };
+        await ren('TWICE', 'DUO'); await ren('HALF', 'EX'); var a = await save(['DUO', '-HALF']), o1 = on(); await again(); var o2 = on() && lit(), b = await save(); R.info = { a: a.columnHighlights, b: b.columnHighlights, ca: a.calcColumns, on: [o1, o2] };
+        R.chk.first = o1 && o2 && w(a, 'V_AMOUNT') === 'TWICE > 100 and EX < 1000'; R.chk.then = w(b, 'DUO') === 'DUO > 1000 and EX < 1000' && w(b, 'V_AMOUNT') === 'DUO > 100 and EX < 1000';
+      }, rnothback: async function () {   // renamed, then removed: the old column again, with its rules and the viewer's own
+        var rem = async function (c) { var q = window.__HC_HIDES; window.PenumbraCalc.remove(c); await until(function () { return window.__HC_HIDES > q && hdrIndex(c) < 0; }, 8000); await sleep(500); };
+        window.__HC.coWrite('V_NAME', { hl: [{ id: 'n1', w: 'TWICE > 100', css: 'font-style: italic', row: false }] }); await again();
+        await ren('TWICE', 'DUO'); await rem('DUO'); var off = hdrIndex('TWICE') < 0, l1 = off || lit(true);   // (the old column is on the table again from the run after the save)
+        R.notes.push('TWICE off ' + off);
+        var a = await save(), l2 = off || lit(true); await again(); var l3 = hdrIndex('TWICE') >= 0 && lit(true); R.info = { a: a.columnHighlights, l: [l1, l2, l3] };
+        R.chk.first = l1 && l2 && l3 && w(a, 'V_AMOUNT') === 'TWICE > 100 and HALF < 1000' && w(a, 'V_NAME') === 'TWICE > 100' && w(a, 'TWICE') === 'TWICE > 1000';
+        await ren('TWICE', 'DUO'); await rem('DUO'); var q = window.__HC_HIDES, u = Array.from(document.querySelectorAll('button, a')).filter(function (e) { return /^undo$/i.test(e.textContent.trim()) && e.offsetParent; }).pop();
+        R.notes.push('undo ' + !!u); if (u) u.click(); await until(function () { return window.__HC_HIDES > q && hdrIndex('DUO') >= 0; }, 8000); await sleep(500);
+        var l4 = hdrIndex('DUO') >= 0 && lit(true), b = await save(); R.info.b = b.columnHighlights; R.info.l.push(l4);
+        R.chk.then = l4 && w(b, 'V_AMOUNT') === 'DUO > 100 and HALF < 1000' && w(b, 'V_NAME') === 'DUO > 100' && w(b, 'DUO') === 'DUO > 1000';
+      }, rnothgone: async function () {   // a name taken over, then that column removed: the report's own of that name is no renamed one
+        await ren('TWICE', 'OLDT'); await ren('HALF', 'TWICE'); var q = window.__HC_HIDES; window.PenumbraCalc.remove('TWICE'); await until(function () { return window.__HC_HIDES > q; }, 8000); await sleep(600);
+        var l = lit(), a = await save(); R.info = { a: a.columnHighlights, c: a.calcColumns, l: l };
+        R.chk.first = w(a, 'V_AMOUNT') === 'OLDT > 100 and HALF < 1000' && w(a, 'TWICE') === 'TWICE > 1000'; await again(); R.chk.then = lit();
+      }, rnothdep: async function () {   // a renamed column off the table with one it reads, then edited so that it reads it no longer
+        var form = async function (n, f, nn) { var q = window.__HC_HIDES; window.PenumbraCalc.openDialog(n); await sleep(250); if (nn) setInput(document.getElementById('pnbCalcName'), nn); setInput(document.getElementById('pnbCalcFormula'), f); document.getElementById('pnbCalcGo').click(); await until(function () { return window.__HC_HIDES > q && hdrIndex(nn || n) >= 0; }, 8000); await sleep(400); };
+        await form('TWICE', '{H_NUM} * 2 + {HALF} * 0', 'DUO'); await rem('HALF'); var off = hdrIndex('DUO') < 0; await form('DUO', '{H_NUM} * 2');
+        R.chk.first = off && colCells('DUO').some(function (td) { return getComputedStyle(td).backgroundColor === 'rgb(251, 232, 166)'; }) && /^\$/.test(colCells('DUO')[0].textContent.trim());
+        var a = await save(); R.info = { a: a.columnHighlights, f: a.columnFormats };
+        R.chk.then = a.columnFormats.DUO === 'currency:0' && w(a, 'DUO') === 'DUO > 1000' && w(a, 'V_AMOUNT') === 'DUO > 100 and HALF < 1000';
+      }, rnothuse: async function () {   // the viewer's rule on HALF never followed TWICE, which had that name for a while
+        window.__HC.coWrite('V_NAME', { hl: [{ id: 'n1', w: 'HALF > 10', css: 'font-style: italic', row: false }] });
+        await rem('HALF'); await ren('TWICE', 'HALF'); await rem('HALF');
+        var own = function () { return ((window.__HC.coGet('V_NAME').hl || [])[0] || {}).w; };
+        R.chk.first = own() === 'HALF > 10'; await ren('HALF', 'EX').catch(function () { }); R.chk.then = own() === (hdrIndex('EX') >= 0 ? 'EX > 10' : 'HALF > 10'); R.info = { w: own() };
+      }, rnothtwo: async function () {   // two that had the same name: an Undo is for the last
+        await ren('TWICE', 'DUO'); await rem('DUO'); await ren('HALF', 'DUO'); var a = await save(); await rem('DUO'); await undo(); var b = await save(); R.info = { a: a.columnHighlights, b: b.columnHighlights };
+        R.chk.first = w(a, 'V_AMOUNT') === 'TWICE > 100 and DUO < 1000'; R.chk.then = w(b, 'V_AMOUNT') === 'TWICE > 100 and DUO < 1000' && w(b, 'DUO') === '';
+      }, rnothundo: async function () {   // its old name another's, but not in the report: the Undo brings the settings back
+        await ren('TWICE', 'EX'); await ren('HALF', 'TWICE'); await rem('EX'); var a = await save('TWICE'); await undo(); var b = await save(); R.info = { a: a.columnHighlights, b: b.columnHighlights, f: b.columnFormats };
+        R.chk.first = w(a, 'V_AMOUNT') === 'TWICE > 100 and HALF < 1000'; R.chk.then = b.columnFormats.EX === 'currency:0' && w(b, 'EX') === 'EX > 1000';
+      }, rnothgave: async function () {   // a name given away, its first owner removed: the one that has it now keeps its own settings
+        await ren('TWICE', 'OLDT'); await ren('HALF', 'TWICE'); await rem('OLDT');
+        R.chk.first = /\.\d{3}$/.test(colCells('TWICE')[0].textContent.trim()); var a = await save(); R.info = { a: a.columnHighlights, f: a.columnFormats };
+        R.chk.then = a.columnFormats.TWICE === 'number:3' && w(a, 'TWICE') === '';
+      }, rnothstay: async function () {   // the viewer's rule on the report's TWICE, not on the renamed one of that name left out of the save
+        window.__HC.coWrite('V_NAME', { hl: [{ id: 'n1', w: 'TWICE > 100', css: 'font-style: italic', row: false }] });
+        await rem('TWICE'); await ren('HALF', 'TWICE'); var a = await save('TWICE'); R.info = { a: a.columnHighlights };
+        R.chk.first = w(a, 'V_NAME') === 'TWICE > 100'; R.chk.then = w(a, 'V_AMOUNT') === 'TWICE > 100 and HALF < 1000';
+      }, rnothboth: async function () {   // ...and one that reads both
+        window.__HC.coWrite('V_NAME', { hl: [{ id: 'n1', w: 'TWICE > 100 and HALF < 1000', css: 'font-style: italic', row: false }] });
+        await rem('TWICE'); await ren('HALF', 'TWICE'); var a = await save('TWICE'); R.info = { a: a.columnHighlights };
+        R.chk.first = w(a, 'V_NAME') === 'TWICE > 100 and HALF < 1000'; R.chk.then = w(a, 'V_AMOUNT') === 'TWICE > 100 and HALF < 1000';
+      }, rnothpair: async function () {   // one that reads both, both renamed and both removed: as it was
+        window.__HC.coWrite('V_NAME', { hl: [{ id: 'n1', w: 'Twice > 100 and HALF < 1000', css: 'font-style: italic', row: false }] });
+        var own = function () { return ((window.__HC.coGet('V_NAME').hl || [])[0] || {}).w; };
+        await ren('TWICE', 'OLDT'); await ren('HALF', 'TWICE'); R.chk.first = own() === 'OLDT > 100 and TWICE < 1000' && lit(true);
+        await rem('OLDT'); await rem('TWICE'); R.chk.then = own() === 'Twice > 100 and HALF < 1000'; R.info = { w: own() };
+      }, rnothmine: async function () {   // the viewer's own rule when the page goes back to the report's column of that name
+        window.__HC.coWrite('V_NAME', { hl: [{ id: 'n1', w: 'TWICE > 100', css: 'font-style: italic', row: false }] }); await again();
+        await ren('HALF', 'OLDH'); await ren('TWICE', 'HALF'); R.chk.first = lit(true);
+        document.getElementById('saveQuery').click(); await sleep(400); var f = document.querySelector('input[data-hl-save="hl|V_NAME|n1"]'); R.notes.push('own box ' + !!f);
+        var old = save; var a = await (async function () { $('#serverSaveIdInput').val('lrfix'); if (f) f.checked = false; document.querySelector('#pnbCalcSaveRow input[data-calc-save="HALF"]').checked = false; var n = window.__saves.length; $('#confirmServerSaveBtn').prop('disabled', false).trigger('click'); await until(function () { return window.__saves.length > n; }, 8000); await sleep(500); return JSON.parse(window.__saves[window.__saves.length - 1].state_data); })();
+        await again(); R.info = { a: a.columnHighlights, c: a.calcColumns }; R.chk.then = lit(true) && !w(a, 'V_NAME');
+      } }[SCN];
+      if (more) { await more(); R.info.notes = R.notes; return; }
+      if (SCN !== 'rnoth') {   // two renames, the second takes the first one's old name
+        R.chk.seed = some && lit();
+        await ren('TWICE', 'OLDT'); await ren('HALF', 'TWICE'); R.chk.swapped = lit();
+        var half = SCN === 'rnothsw', a = await save(half ? 'OLDT' : 'TWICE'), l1 = lit(); await again(); var l2 = lit();
+        R.chk.part = w(a, 'V_AMOUNT') === (half ? 'OLDT > 100 and TWICE < 1000' : 'OLDT > 100 and HALF < 1000') && (l1 || !half) && l2;   // (the report's own TWICE and HALF are on the page from the next run on)
+        var b = half ? await save() : a; R.chk.all = !half || (w(b, 'V_AMOUNT') === 'OLDT > 100 and TWICE < 1000' && lit());
+        R.info = { a: w(a, 'V_AMOUNT'), b: w(b, 'V_AMOUNT'), l: [l1, l2], cols: [a.calcColumns, b.calcColumns], notes: R.notes };
+        return;
+      }
+      window.__HC.coWrite('V_NAME', { hl: [{ id: 'n1', w: 'TWICE > 100', css: 'font-style: italic', row: false }] }); await again();
+      R.chk.seed = some && lit(true);
+      R.chk.swap = window.__HC.renAll('AA > 1 and BB > avg(AA) and {CC} = AA', [{ o: 'BB', n: 'AA' }, { o: 'AA', n: 'BB' }]) === 'BB > 1 and AA > avg(BB) and {CC} = AA';
+      await ren('TWICE', 'DUO'); R.chk.renamed = lit(true);
+      var a = await save('DUO'), l1 = lit(true); await again(); var l2 = lit(true);
+      R.chk.leftOut = w(a, 'V_AMOUNT') === 'Twice > 100' && w(a, 'V_NAME') === 'TWICE > 100' && w(a, 'TWICE') === 'TWICE > 1000' && l1 && l2;
+      var b = await save(), l3 = lit(true); await again(); var l4 = lit(true);
+      R.chk.saved = w(b, 'V_AMOUNT') === 'DUO > 100' && w(b, 'V_NAME') === 'DUO > 100' && w(b, 'DUO') === 'DUO > 1000' && (w(b, 'TWICE') === '' || w(b, 'TWICE') === 'TWICE > 1000') && l3 && l4;
+      await ren('DUO', 'TRIO'); var c = await save();
+      R.chk.chain = w(c, 'V_AMOUNT') === 'TRIO > 100' && w(c, 'V_NAME') === 'TRIO > 100' && lit(true);
+      R.info = { a: a.columnHighlights, b: b.columnHighlights, c: c.columnHighlights, l: [l1, l2, l3, l4], notes: R.notes };
+    },
+    rnothsw: function () { return S.rnoth(); },
+    rnothkp: function () { return S.rnoth(); },
+    // (2026-12-30, fxkeep) a calculated column called like a formula's value: {count} is no column, a rename leaves it alone
+    rnfx: async function () {
+      window.alert = function (m) { R.notes.push('alert: ' + m); };
+      var ren = async function (a, b) {
+        var q = window.__HC_HIDES; window.PenumbraCalc.openDialog(a); await sleep(200);
+        setInput(document.getElementById('pnbCalcName'), b); document.getElementById('pnbCalcGo').click();
+        await until(function () { return window.__HC_HIDES > q && hdrIndex(b) >= 0; }, 8000); await sleep(400);
+      };
+      var foot = function (c) { var f = footCell(c), s = f && f.querySelector('strong'); return s && f.getAttribute('data-sum-type') === 'formula' ? s.textContent.trim() : ''; };
+      var save = async function (drop) {
+        document.getElementById('saveQuery').click(); await sleep(500); $('#serverSaveIdInput').val('lrfix');
+        var b = document.querySelector('#pnbCalcSaveRow input[data-calc-drop="' + drop + '"]'); if (b) b.checked = true; else R.notes.push('no box ' + drop);
+        var n = window.__saves.length; $('#confirmServerSaveBtn').prop('disabled', false).trigger('click');
+        await until(function () { return window.__saves.length > n; }, 8000); await sleep(500);
+        return JSON.parse(window.__saves[window.__saves.length - 1].state_data);
+      };
+      var f0 = foot('COUNT'); R.chk.seed = /\d/.test(f0);
+      await ren('COUNT', 'QTY'); var f1 = foot('QTY');
+      R.chk.report = f1 === f0;
+      var a = await save('COUNT'), fx = a.columnSummaryFormulas || {};
+      R.chk.saved = fx.QTY === '{sum}/{count}' && fx.COUNT === undefined;
+      // the viewer's own
+      await ren('QTY', 'SUM'); window.__HC.sumWrite('SUM', 'formula', '{sum}/{count}*2'); window.__HC.sumRef(); await sleep(300);
+      var f2 = foot('SUM'); await ren('SUM', 'PAIR'); var f3 = foot('PAIR'), p = (prefs() || {}).summaryFormulas || {};
+      R.chk.own = /\d/.test(f2) && f2 !== f0 && f3 === f2 && p.PAIR === '{sum}/{count}*2';
+      R.info = { f: [f0, f1, f2, f3], saved: a.columnSummaryFormulas, own: p, notes: R.notes };
+    },
+    rnothboth: function () { return S.rnoth(); },
+    rnothgave: function () { return S.rnoth(); },
+    rnothstay: function () { return S.rnoth(); },
+    rnothpair: function () { return S.rnoth(); },
+    rnothdep: function () { return S.rnoth(); },
+    rnothuse: function () { return S.rnoth(); },
+    rnothtwo: function () { return S.rnoth(); },
+    rnothundo: function () { return S.rnoth(); },
+    rnothback: function () { return S.rnoth(); },
+    rnothgone: function () { return S.rnoth(); },
+    rnothmine: function () { return S.rnoth(); },
+    rnothrm: function () { return S.rnoth(); },
+    rnothold: function () { return S.rnoth(); },
+    rnothzed: function () { return S.rnoth(); },
+    rnothkeep: function () { return S.rnoth(); },
+    rnothheld: function () { return S.rnoth(); },
+    // (2026-12-30, firstsave) A new report's first save: what it wrote is the report's, not the page's own over it - the next save
+    // lists none of it, what was unticked stays theirs, and the settings hold when the SQL is edited and run
+    fnew: async function () {
+      window.alert = function (m) { R.notes.push('alert: ' + m); };
+      var run = async function (f) { var q = window.__queryDone; f(); await until(function () { return window.__queryDone > q; }, 8000); await sleep(700); };
+      await run(function () { window.__HC.explore('LR_FIXTURE'); });
+      openPanel(); await sleep(400);
+      var P = window.Penumbra, dol = function () { var c = colCells('V_AMOUNT'); return c.length > 0 && c.every(function (td) { return /^\$[\d,]+$/.test(td.textContent.trim()); }); };
+      var num = function () { var c = colCells('V_DATE'); return c.length > 0 && c.every(function (td) { return /^\d{4}-\d\d-\d\d$/.test(td.textContent.trim()); }); };
+      P.setColOpt('V_AMOUNT', 'format', 'currency:0'); P.setColOpt('V_DATE', 'format', 'date:YYYY-MM-DD'); P.setColOpt('V_STATUS', 'filter', true);
+      window.__HC.coWrite('V_NAME', { hl: [{ id: 'n1', w: 'V_NAME = /Alpha/', css: 'font-style: italic', row: false }] });
+      window.__HC.csSet('V_STATUS', { values: ['Pending', 'Open', 'Closed'], preset: null }); await sleep(150);
+      var dlg = async function (tick, id) {
+        document.getElementById('saveQuery').click(); await sleep(500);
+        var cbs = Array.prototype.slice.call(document.querySelectorAll('#pnbHlSaveRow input[data-hl-save]')), keys = cbs.map(function (x) { return x.getAttribute('data-hl-save'); }).sort().join();
+        if (tick) cbs.forEach(function (x) { x.checked = tick(x.getAttribute('data-hl-save')); });
+        $('#serverSaveIdInput').val(id); $('#serverSaveTitleInput').val('New one');
+        var n = window.__saves.length; $('#confirmServerSaveBtn').prop('disabled', false).trigger('click');
+        await until(function () { return window.__saves.length > n; }, 8000); await sleep(500);
+        return { keys: keys, st: JSON.parse(window.__saves[window.__saves.length - 1].state_data) };
+      };
+      var a = await dlg(function (k) { return k !== 'fmt|V_DATE'; }, 'zznew');
+      R.chk.listed = a.keys === 'cf|V_STATUS,fmt|V_AMOUNT,fmt|V_DATE,hl|V_NAME|n1' && JSON.stringify(a.st.columnFormats) === '{"V_AMOUNT":"currency:0"}' && !!(a.st.customSortOrders || {}).V_STATUS;
+      R.chk.reportsNow = dol() && num() && badgesOf('V_AMOUNT').some(function (b) { return !b.own; }) && !badgesOf('V_AMOUNT').some(function (b) { return b.own; }) && badgesOf('V_DATE').some(function (b) { return b.own; })
+        && badgesOf('V_STATUS').some(function (b) { return b.t === 'FILTER' && !b.own; }) && !window.__HC.csMine(true).V_STATUS;
+      // the SQL edited and run: still the report's
+      window.__HC.sql('SELECT * FROM LR_FIXTURE WHERE 1 = 1'); await run(function () { document.getElementById('executeQuery').click(); });
+      R.chk.editedRun = dol() && num() && colCells('V_STATUS').every(function (td) { return td.classList.contains('pnb-cflt'); });
+      window.__HC.sql('SELECT * FROM LR_FIXTURE'); await run(function () { document.getElementById('executeQuery').click(); });
+      var b = await dlg(null, 'zznew');
+      R.chk.relist = b.keys === 'fmt|V_DATE' && b.st.columnHighlights.V_NAME.length === 1 && b.st.columnFormats.V_AMOUNT === 'currency:0' && b.st.columnFormats.V_DATE === 'date:YYYY-MM-DD' && !!b.st.columnClickFilter.V_STATUS;
+      // another table: nothing of the report's
+      await run(function () { window.__HC.explore('LR_FIXTURE'); });
+      R.chk.leaves = !dol() && !num() && !colCells('V_STATUS').some(function (td) { return td.classList.contains('pnb-cflt'); }) && !window.__HC.csRep('V_STATUS');
+      R.info = { a: a.keys, af: a.st.columnFormats, b: b.keys, bf: b.st.columnFormats, amt: badgesOf('V_AMOUNT'), num: badgesOf('V_DATE'), url: location.search, notes: R.notes };
+    },
+    // a report saved with it on one column (and a list's Split by): a viewer gets both looks, and can turn them off
+    cfcol: async function () {
+      var cop = function (c) { return (colopt() || {})[c] || {}; };
+      openPanel(); await sleep(400);
+      var C = colCells('V_STATUS'), nm = colCells('V_NAME');
+      R.chk.fromReport = !document.body.classList.contains('pnb-click-filter') && C.length > 0 && C.every(function (td) { return td.classList.contains('pnb-cflt'); }) && /underline/.test(getComputedStyle(C[0]).textDecorationLine)
+        && nm.every(function (td) { return td.classList.contains('pnb-cflt-split') && td.classList.contains('pnb-cflt'); }) && !prefs();
+      R.chk.repBadge = badgesOf('V_STATUS').some(function (b) { return b.t === 'FILTER' && !b.own; }) && badgesOf('V_NAME').some(function (b) { return b.t === 'SPLIT' && !b.own; });
+      window.Penumbra.setColOpt('V_STATUS', 'filter', false); window.Penumbra.setColOpt('V_NAME', 'split', false); await sleep(80);
+      R.chk.viewerOff = cop('V_STATUS').filter === false && colopt().V_NAME.split === 'none' && colCells('V_STATUS').every(function (td) { return !td.classList.contains('pnb-cflt'); }) && nm.every(function (td) { return !td.classList.contains('pnb-cflt-split'); });
+      window.Penumbra.setColOpt('V_STATUS', 'filter', true); window.Penumbra.setColOpt('V_NAME', 'split', true); await sleep(80);
+      R.chk.backIsNone = !colopt();
+      // the state on screen is the report's again; the options closed to this viewer: the report's alone
+      window.Penumbra.setColOpt('V_STATUS', 'filterAll', true); await sleep(80);
+      R.chk.allPlain = colCells('V_STATUS').every(function (td) { return !td.classList.contains('pnb-cflt'); }) && document.body.classList.contains('pnb-click-filter');
+      // (the sweep) one press is one line of the changes, marked as theirs; the viewer's picks are read once a tick, not at each look
+      var bs = window.__HC.saveBase(), rw = window.__HC.scRows(bs, window.__HC.dirtyState(), bs.authorized, bs.tags, bs.enc).filter(function (r) { return /click to filter/i.test(r.k); });
+      R.chk.oneRow = rw.length === 1 && rw[0].k === 'Click to filter, every column' && rw[0].v === 'on';
+      var gi = Storage.prototype.getItem, reads = 0;
+      Storage.prototype.getItem = function () { reads++; return gi.apply(this, arguments); };
+      await sleep(20); reads = 0;
+      for (var q = 0; q < 300; q++) window.Penumbra.colRenderOpts('V_AMOUNT');
+      Storage.prototype.getItem = gi;
+      R.chk.fewReads = reads <= 5;
+      window.penumbra_vars.isAdmin = false; window._penumbraHideColOptions = true;
+      var s = window.__HC.bso();
+      R.chk.closed = !(s.viewOptions && s.viewOptions.clickToFilter) && JSON.stringify(s.columnClickFilter) === '{"V_STATUS":{"on":true},"V_NAME":{"on":true,"split":"dspace"}}';
+      R.info = { s: s.columnClickFilter, prefs: prefs(), rw: rw, reads: reads };
     },
     fspa11y: async function () {
       openPanel();
@@ -2749,11 +3186,11 @@
       closeAll(); await sleep(60);
       // the report's Click-to-Filter (every column): Split by ; is the viewer's to tick there (Reset then offered),
       // and works with no Click to filter of the column's own
-      document.body.classList.add('pnb-click-filter');
+      window.Penumbra.setColOpt('V_NAME', 'filterAll', true);   // (2026-12-29, cfall) no longer greyed: the column's own off is a pick too
       cogOf('V_NAME').click();
       pop = popover();
       fb = pop && pop.querySelector('[data-co="filter"]'); sb = pop && pop.querySelector('[data-co="split"]');
-      var forcedUi = !!fb && fb.checked && fb.disabled && !!sb && !sb.disabled && !sb.checked;
+      var forcedUi = !!fb && fb.checked && !fb.disabled && !!sb && !sb.disabled && !sb.checked;
       if (sb) { sb.checked = true; fire(sb, 'change'); }
       rb = pop && pop.querySelector('[data-co="reset"]');
       R.chk.resetOnForced = !!rb && !rb.disabled;
@@ -2762,7 +3199,7 @@
       if (fp) K.click(fc, fp);
       await sleep(400);
       R.chk.forcedSplit = forcedUi && !!fp && searchVal() === K.cond(fv);
-      document.body.classList.remove('pnb-click-filter');
+      window.Penumbra.setColOpt('V_NAME', 'filterAll', false);
       await K.clear();
     },
     // (cfsplit) the grouped view's copies of the cells (grouped by H_GROUP, every level open)

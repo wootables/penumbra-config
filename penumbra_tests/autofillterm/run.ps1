@@ -3,7 +3,8 @@
 # WHERE clauses (2026-09-24): every word, split on spaces and commas, must appear in the
 # display text in any order ("Rusty Earl" finds "Earl,Rusty - ..."), capped at 10 words,
 # placeholders :term_N_ safe for the MS-SQL positional swap, never fewer matches than the
-# old single contiguous LIKE.
+# old single contiguous LIKE. (2026-12-30, lkbounds) % _ and SQL Server's [ are matched as typed, and
+# no word past the tenth is dropped: the tenth clause holds the rest, in order.
 #
 #   & $sb                     # against live
 #   & $sb -App <dir>          # against a stage (needs get_autofill_values.php)
@@ -12,7 +13,7 @@
 # PHP only: penumbraAutofillTermWhere() is lifted with the tokenizer - the endpoint itself is
 # never included (it opens a database connection and exits).
 #
-# EXPECTED TAIL: "PASS: 34   FAIL: 0" then "RESULT: GREEN"  (count as of 2026-09-24)
+# EXPECTED TAIL: "PASS: 47   FAIL: 0" then "RESULT: GREEN"  (count as of 2026-12-30; before lkbounds: 38 / 9)
 # Before the change (live 2026-09-24 17:25) the lift fails: "PASS: 0   FAIL: 1".
 #
 # UNC .ps1 files are GPO-blocked here - run the body as a scriptblock:
@@ -43,8 +44,9 @@ if (-not $Mutant) {
     $r = Invoke-Term ''
     $r.out
 } else {
-    # Exact red counts, measured 2026-09-24. A mutant that stays green is a finding.
-    $want = [ordered]@{ contiguous = 14; nocomma = 3; nocap = 1; nofallback = 2; noupper = 18; nounder = 3 }
+    # Exact red counts, measured 2026-12-30. A mutant that stays green is a finding.
+    $want = [ordered]@{ contiguous = 20; nocomma = 3; nocap = 4; nofallback = 2; noupper = 30; nounder = 10
+                        droptail = 3; noescape = 7; noescmark = 2; nobracket = 2; bracketora = 1 }
     $bad = 0
     $base = Invoke-Term ''
     "control (no mutant): PASS $($base.pass) FAIL $($base.fail)"

@@ -48,7 +48,12 @@ if ($fn === null) finish();
 $muts = array(
     'contiguous' => array("preg_split('/[\\s,]+/'", "preg_split('/(?!)/'"),        // no word split at all
     'nocomma'    => array("'/[\\s,]+/'", "'/\\s+/'"),                               // commas stay inside words
-    'nocap'      => array('array_slice($words, 0, 10)', '$words'),                  // unbounded clause count
+    'nocap'      => array('array_slice($words, 0, 9)', '$words'),                   // unbounded clause count
+    'droptail'   => array('$sets[] = array_slice($words, 9);', '$sets[] = array($words[9]);'),   // (2026-12-30, lkbounds) words past the tenth are dropped again
+    'noescape'   => array('$esc = preg_match(', '$esc = false && preg_match('),     // (lkbounds) a % is any text again
+    'noescmark'  => array("'/[!%_]/', '!$0'", "'/[%_]/', '!$0'"),                    // (lkbounds) a ! beside a % is read as the escape
+    'nobracket'  => array("\$isMssql ? '/[%_\\[]/'", "\$isMssql ? '/[%_]/'"),          // (lkbounds) SQL Server's [ is a set again
+    'bracketora' => array("\$isMssql ? '/[!%_\\[]/' : '/[!%_]/'", "'/[!%_\\[]/'"),   // (lkbounds) Oracle refuses an escaped [ (ORA-01424)
     'nofallback' => array('$words = array((string)$term);', '$words = array();'),    // separators-only term matches nothing
     'noupper'    => array("strtoupper(\$w)", "\$w"),                                // lower-case typed text vs UPPER(label)
     'nounder'    => array("':term_' . \$i . '_'", "':term_' . \$i"),                // placeholders lose the trailing _
@@ -63,15 +68,31 @@ if ($mutant !== '') {
 eval($fn);
 
 // ---- helpers ---------------------------------------------------------------------------
-// What the database does with the clauses: every param '%W%' must be inside UPPER(label).
-function matches($label, $term) {
-    list($clauses, $params) = penumbraAutofillTermWhere('LABEL', $term);
+// What the database does with the clauses. (2026-12-30, lkbounds) As LIKE reads them: % any text, _ one character, on SQL Server
+// [..] a set, and the clause's ESCAPE '!' takes the next character as it stands. null = the database refuses the statement.
+function matches($label, $term, $isMssql = false) {
+    list($clauses, $params) = penumbraAutofillTermWhere('LABEL', $term, $isMssql);
     if (count($clauses) !== count($params)) return null;
     $u = strtoupper($label);
-    foreach ($params as $p) {
-        $w = substr($p, 1, -1);
-        if ($w === '' ) continue;
-        if (strpos($u, $w) === false) return false;
+    foreach ($clauses as $c) {
+        if (!preg_match("/^UPPER\\(LABEL\\) LIKE (:term_\\d+_?)( ESCAPE '!')?$/D", $c, $m) || !isset($params[$m[1]])) return null;
+        $p = $params[$m[1]]; $re = '';
+        for ($i = 0, $n = strlen($p); $i < $n; $i++) {
+            $ch = $p[$i];
+            if ($ch === '!' && isset($m[2])) {
+                if (++$i >= $n || strpos($isMssql ? '!%_[' : '!%_', $p[$i]) === false) return null;   // ORA-01424
+                $re .= preg_quote($p[$i], '/');
+            }
+            elseif ($ch === '%') $re .= '.*';
+            elseif ($ch === '_') $re .= '.';
+            elseif ($ch === '[' && $isMssql) {
+                $e = strpos($p, ']', $i);
+                if ($e === false) return false;
+                $re .= '[' . preg_quote(substr($p, $i + 1, $e - $i - 1), '/') . ']'; $i = $e;
+            }
+            else $re .= preg_quote($ch, '/');
+        }
+        if (!preg_match('/^' . $re . '$/sD', $u)) return false;
     }
     return true;
 }
@@ -139,5 +160,36 @@ ok(!$lost, 'every old match is still a match (' . count($labels) * count($terms)
 echo "E. case\n";
 list($c, $p) = penumbraAutofillTermWhere('L', 'jos' . "\xC3\xA9" . ' ruiz');
 ok(array_values($p) === array('%JOS' . "\xC3\xA9" . '%', '%RUIZ%'), 'ASCII upper-cased, other bytes passed through as before', $p);
+
+// (2026-12-30, lkbounds: the lookup security review's #5) What is typed is text: % _ and SQL Server's [ are themselves, and
+// a term of more than ten words is searched whole (words past the tenth were dropped, so the list was wider than asked).
+echo "F. typed as text, and no word dropped\n";
+list($c, $p) = penumbraAutofillTermWhere('L', '100% f_a');
+ok($p === array(':term_0_' => '%100!%%', ':term_1_' => '%F!_A%') && $c === array("UPPER(L) LIKE :term_0_ ESCAPE '!'", "UPPER(L) LIKE :term_1_ ESCAPE '!'"), 'a % and a _ are escaped, and the clause says so', array($c, $p));
+list($c, $p) = penumbraAutofillTermWhere('L', 'wow! 50%! x');
+ok(array_values($p) === array('%WOW!%', '%50!%!!%', '%X%') && $c === array('UPPER(L) LIKE :term_0_', "UPPER(L) LIKE :term_1_ ESCAPE '!'", 'UPPER(L) LIKE :term_2_'), 'only a word with a wildcard changes its clause; a ! beside one is doubled', array($c, $p));
+list($c, $p) = penumbraAutofillTermWhere('L', 'a[1]');
+ok($c === array('UPPER(L) LIKE :term_0_') && array_values($p) === array('%A[1]%'), 'Oracle: [ is no wildcard and stays as it is', array($c, $p));
+list($c, $p) = penumbraAutofillTermWhere('L', 'a[1] b_[', true);
+ok($c === array("UPPER(L) LIKE :term_0_ ESCAPE '!'", "UPPER(L) LIKE :term_1_ ESCAPE '!'") && array_values($p) === array('%A![1]%', '%B!_![%'), 'SQL Server: [ is escaped', array($c, $p));
+list($c, $p) = penumbraAutofillTermWhere('L', 'b_[');
+ok(array_values($p) === array('%B!_[%'), 'Oracle: a [ beside a _ is not escaped (ORA-01424)', $p);
+$pairs = array(array('%%%', 'Smith, Jane', false), array('___', 'Smith, Jane', false), array('100%', 'Phase 100 of 3', false), array('100%', 'Paid at 100% today', true),
+    array('f_a', 'FXA', false), array('f_a', 'the f_a code', true), array('50%!', 'only 50%! now', true), array('50%!', '50% now', false), array('wow!', 'wow! yes', true));
+$w = array(); foreach ($pairs as $x) foreach (array(false, true) as $ms) if (matches($x[1], $x[0], $ms) !== $x[2]) $w[] = ($ms ? 'SQL Server ' : 'Oracle ') . $x[0] . ' / ' . $x[1];
+ok(!$w, count($pairs) . ' terms against a label, on both databases', $w);
+ok(matches('grade A or 1', 'a[1]', true) === false && matches('item A[1] here', 'a[1]', true) === true && matches('item A[1] here', 'a[1]') === true && matches('A1', 'a[1]', true) === false, 'a[1] finds a[1], on both');
+list($c, $p) = penumbraAutofillTermWhere('L', 'a b c d e f g h i j k l');
+ok(count($c) === 10 && $p[':term_8_'] === '%I%' && $p[':term_9_'] === '%J%K%L%', 'the tenth clause holds the tenth word and all after it, in order', $p);
+list($c, $p) = penumbraAutofillTermWhere('L', 'a b c d e f g h i j');
+ok(count($c) === 10 && $p[':term_9_'] === '%J%', 'ten words: one clause each', $p);
+list($c, $p) = penumbraAutofillTermWhere('L', 'a b c d e f g h i j k_ l');
+ok($p[':term_9_'] === '%J%K!_%L%' && $c[9] === "UPPER(L) LIKE :term_9_ ESCAPE '!'" && $c[8] === 'UPPER(L) LIKE :term_8_', 'a wildcard among the last words is escaped, the % between them is not', $p);
+$long = 'one two three four five six seven eight nine ten eleven twelve, thirteen';
+ok(matches($long, $long) === true && matches('x ' . $long . ' y', $long) === true, 'a long label pasted whole finds itself');
+ok(matches('one two three four five six seven eight nine ten eleven', $long) === false && matches(str_replace('twelve', 'twenty', $long), $long) === false, 'a label without its later words is not listed');
+$lost = array(); $ws = preg_split('/ /', $long);
+for ($a = 0; $a < count($ws); $a++) for ($b = $a + 1; $b <= count($ws); $b++) { $t = implode(' ', array_slice($ws, $a, $b - $a)); if (oldMatch($long, $t) && matches($long, $t) !== true) $lost[] = $t; }
+ok(!$lost, 'every run of a 13-word label still finds it', $lost);
 
 finish();

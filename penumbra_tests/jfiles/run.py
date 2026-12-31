@@ -49,4 +49,6 @@ h = subprocess.call([sys.executable, os.path.join(HERE, 'client_fh.py'), '--app'
 w = subprocess.call([sys.executable, os.path.join(HERE, 'client_panel.py'), '--app', APP, '--tests', 'client_walk_tests.js'])   # (frows) the random reader
 f = subprocess.call([sys.executable, os.path.join(HERE, 'client_forms.py'), '--app', APP])   # (fsweep) the files in every form a note is written in
 a = subprocess.call([sys.executable, os.path.join(HERE, 'client_add.py'), '--app', APP])   # (addfiles) files put on the report or a row, straight from the tab
-sys.exit(s or c or d or t or k or q or b or h or w or f or a)
+n = subprocess.call([P + '/php.exe', '-n', os.path.join(HERE, 'test_nofiles_flags.php'), APP])   # (2026-12-30, nofiles) "Allow file attachments" as saved and read; the rest: section NF of test_jfiles.php, client_nofiles_tests.js
+o = subprocess.call([sys.executable, os.path.join(HERE, 'client_add.py'), '--app', APP, '--tests', 'client_addoff_tests.js'])   # (nofiles) a report that takes no files, or stopped while the page was open
+sys.exit(n or s or c or d or t or k or q or b or h or w or f or a or o)

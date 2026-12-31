@@ -168,8 +168,8 @@ M = [
     ('said-any-400-goes', 'forms', MJ, "(!c && (s === 400 || s === 413));", "s === 400 || s === 413;"),
     ('said-too-large-stays', 'forms', MJ, "(!c && (s === 400 || s === 413));", "(!c && s === 400);"),
     ('said-send-again-stays', 'forms', MJ, "return c === 'file' || c === 'upload' || c === 'doc_type' ||", "return c === 'file' || c === 'doc_type' ||"),
-    ('said-full-by-its-size', 'sending', MJ, "((x && x.responseJSON) || {}).code === 'cap' ? 'cap' : '');", "'');"),
-    ('said-any-code-of-the-server', 'sending', MJ, "((x && x.responseJSON) || {}).code === 'cap' ? 'cap' : '');", "((x && x.responseJSON) || {}).code);"),
+    ('said-full-by-its-size', 'sending', MJ, "/^(?:cap|nofiles)$/.test(((x && x.responseJSON) || {}).code) ? x.responseJSON.code : '');", "'');"),
+    ('said-any-code-of-the-server', 'sending', MJ, "/^(?:cap|nofiles)$/.test(((x && x.responseJSON) || {}).code) ? x.responseJSON.code : '');", "((x && x.responseJSON) || {}).code);"),
     # ---- the document types form: no lines round the cells of its table
     ('types-lines', 'tidy', PC, ".jf-types th, .jf-types td { border: 0; }", ""),
     # ---- the words

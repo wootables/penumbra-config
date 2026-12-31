@@ -1288,6 +1288,81 @@ window.__CORPUS = {
             "id": "apos_attr_in_text",
             "snippet": "case(1 = 1, \"case(2 = 3, '<b title='red'>1) x</b>', 'none')\", 0) of count()",
             "expect": "none of 6"
+        },
+        {
+            "id": "odd_args_subtitle",
+            "snippet": "case(1 = 1, Awards (FY '24), no) end",
+            "expect": "Awards (FY '24) end"
+        },
+        {
+            "id": "odd_args_inch",
+            "snippet": "case(1 = 1, Pipes (6\" wide), no) of count()",
+            "expect": "Pipes (6\" wide) of 6"
+        },
+        {
+            "id": "odd_args_nested",
+            "snippet": "case(1 = 1, case(1 = 1, Awards (FY '24), 0), no) end",
+            "expect": "Awards (FY '24) end"
+        },
+        {
+            "id": "odd_args_with_text",
+            "snippet": "case((NAME = 'a, b') and (FY '24), yes, no) end",
+            "expect": "no end"
+        },
+        {
+            "id": "odd_args_two_kinds",
+            "snippet": "case(1 = 1, Awards (FY '24), no) and case(1 = 1, Pipes (6\" wide), no)",
+            "expect": "Awards (FY '24) and Pipes (6\" wide)"
+        },
+        {
+            "id": "odd_args_string",
+            "snippet": "string(uppercase, (fy '24)) of count()",
+            "expect": "(FY '24) of 6"
+        },
+        {
+            "id": "odd_args_length",
+            "snippet": "string(length, (FY '24)) of count()",
+            "expect": "8 of 6"
+        },
+        {
+            "id": "odd_prose_and_args",
+            "snippet": "(FY '24) case(1 = 1, Awards (FY '25), no) end",
+            "expect": "(FY '24) Awards (FY '25) end"
+        },
+        {
+            "id": "lone_paren_first",
+            "snippet": "1) first count()",
+            "expect": "1) first 6"
+        },
+        {
+            "id": "lone_paren_smile",
+            "snippet": "a smile :) count()",
+            "expect": "a smile :) 6"
+        },
+        {
+            "id": "comment_behind_odd",
+            "snippet": "Don't worry\n// it's a note\ncount()",
+            "expect": "Don't worry 6"
+        },
+        {
+            "id": "comment_behind_odd_args",
+            "snippet": "case(1 = 1, Awards (FY '24), no)\n// it's a note\ncount()",
+            "expect": "Awards (FY '24) 6"
+        },
+        {
+            "id": "comment_in_quoted_prose",
+            "snippet": "He said \"a // b\" of count()",
+            "expect": "He said \"a // b\" of 6"
+        },
+        {
+            "id": "comment_web_address",
+            "snippet": "Don't go to https://x.y/z, it's count()",
+            "expect": "Don't go to https://x.y/z, it's 6"
+        },
+        {
+            "id": "comment_in_escaped_text",
+            "snippet": "case(1 = 1, 'it\\'s // many', no) end",
+            "expect": "it's // many end"
         }
     ],
     "promptValues": [

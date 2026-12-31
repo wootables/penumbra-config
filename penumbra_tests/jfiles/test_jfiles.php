@@ -450,7 +450,7 @@ $FNS = array('journalFilesReady', 'journalLobRead', 'journalFileVerify', 'journa
     // (jfpanel) the Files list: a zip, a file's history
     'journalClobSel', 'journalFillLongClobs', 'journalFileIdSel', 'journalFilesLiveHolds', 'journalFileNotesVisible', 'journalFilePrivateThreads', 'journalNoteFileId',
     'journalZipEntryName', 'journalZipDosTime', 'journalZipLocal', 'journalZipCentral', 'journalZipEnd', 'journalCsvCell', 'journalZipIndexCsv', 'journalZipReadFile',
-    'journalFileHistoryEvents',
+    'journalFileHistoryEvents', 'journalFilesOffFor', 'journalFilesOffOut',   // (nofiles)
     // (jfdoc) document types, expiry dates, versions
     'journalYmd', 'journalAddMonths', 'journalFileSettingsClean', 'journalFileSettingsRead', 'journalDocTypesFor', 'journalDocTypeFind', 'journalFileDocInput',
     'journalFileHead', 'journalFileRoot', 'journalFileVersionsWhere', 'journalFileCanEdit', 'journalTargetHasPeek', 'journalFileMetaFor', 'journalOciClobRun',
@@ -6869,6 +6869,24 @@ A('FS-restore-after-clear-says', $r['code'] === 409 && $r['j']['code'] === 'no_r
 $x = call_user_func($seKept(false)); $r = sa_race('COUNT(*) AS CNT FROM PENUMBRA_JOURNAL', function () use ($x) { jf_rs($x[1], 'kim'); $GLOBALS['DB']->x("UPDATE PENUMBRA_JOURNAL SET NOTE_TEXT = 'edited since' WHERE ID = ?", array($x[0])); return jf_del($x[0], 'kim'); },
     function () use ($x) { return jf_rs($x[1], 'kim'); }, 1, 'PENUMBRA_REPORTS'); $n = jf_row('PENUMBRA_JOURNAL', $x[0]);
 A('FS-restore-newest-copy', sa_ok($r) && sa_ok($GLOBALS['SA_OTHER']) && $n && $n['NOTE_TEXT'] === 'edited since', sa_msg($r) . json_encode($n ? $n['NOTE_TEXT'] : null));   // restored, edited and deleted again in that moment
+
+// ============================================================================================ NF: a report that takes no files (2026-12-30, nofiles)
+$nfN = function () { return array(jf_n('SELECT COUNT(*) FROM PENUMBRA_JOURNAL'), jf_n('SELECT COUNT(*) FROM PENUMBRA_FILES')); };
+$nfSay = function ($r) { return $r['code'] === 400 && isset($r['j']['code']) && $r['j']['code'] === 'nofiles' && strpos($r['j']['message'], 'This report does not take files') === 0; };
+foreach (array('JF_NOVIEW', 'JF_JOFF', 'JF_SNIFF', 'JF_ACAP', 'JF_PCAP', 'JF_CAP', 'JF_SHARED', 'JF_KEYCOLS', 'JF_FLAGS', 'JF_STATE') as $k) unset($GLOBALS[$k]);
+$r = jf_run('add', 'kim', jf_upload($SMALL, 'before.pdf')); $nfNote = jf_n("SELECT MAX(ID) FROM PENUMBRA_JOURNAL"); $nfFile = jf_row('PENUMBRA_JOURNAL', $nfNote)['ATTACH_FILE_ID'];
+A('NF-on', $r['code'] === 200 && $r['j']['status'] === 'success' && $nfFile > 0, jf_brief($r));
+$GLOBALS['journalFilesOff'][100] = true; $was = $nfN();
+foreach (array('kim' => array(), 'owner' => array(), 'adm' => array('admin' => true)) as $who => $x) { $r = jf_run('add', $who, $x + jf_upload($SMALL, 'after.pdf')); A('NF-add-' . $who, $nfSay($r) && $nfN() === $was, jf_brief($r)); }
+$r = jf_run('add', 'kim', array('post' => array('report_id' => 'jj', 'note_text' => 'big one', 'attach_upload' => str_repeat('a', 32)))); A('NF-add-pieces', $nfSay($r) && $nfN() === $was, jf_brief($r));
+$r = jf_run('upload_start', 'kim', array('body' => array('report_id' => 'jj', 'name' => 'big.pdf', 'size' => 30000000))); A('NF-start', $nfSay($r) && !isset($r['j']['token']), jf_brief($r));
+$r = jf_run('file_version', 'adm', array('admin' => true) + jf_upload($OTHER, 'before.pdf', array('note_id' => (string)$nfNote))); A('NF-version', $nfSay($r) && $nfN() === $was, jf_brief($r));
+// what is no new file goes on: a note of words, the file's details, its delete, its restore
+$r = jf_run('add', 'kim', array('body' => array('report_id' => 'jj', 'note_text' => 'only words'))); A('NF-words', $r['code'] === 200 && $r['j']['status'] === 'success', jf_brief($r));
+$r = jf_run('file_details', 'kim', array('body' => array('report_id' => 'jj', 'note_id' => $nfNote, 'doc_date' => '2026-12-01'))); A('NF-details', $r['code'] === 200 && $r['j']['status'] === 'success', jf_brief($r));
+$r = jf_run('delete', 'kim', array('body' => array('report_id' => 'jj', 'note_id' => $nfNote))); $r2 = jf_run('file_restore', 'kim', array('body' => array('report_id' => 'jj', 'file_id' => $nfFile)));
+A('NF-restore', $r['j']['status'] === 'success' && $r2['code'] === 200 && $r2['j']['status'] === 'success', jf_brief($r) . jf_brief($r2));
+$GLOBALS['journalFilesOff'][100] = false; $r = jf_run('add', 'kim', jf_upload($SMALL, 'again.pdf')); A('NF-on-again', $r['code'] === 200 && $r['j']['status'] === 'success', jf_brief($r));
 
 // ---- what PHP said along the way (not counted: read it)
 foreach ($WARN as $w) $ALLWARN[$w] = true;

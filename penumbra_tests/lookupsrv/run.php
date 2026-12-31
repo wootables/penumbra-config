@@ -12,6 +12,8 @@
 //        ntsweep: E-db-fail-exec, a statement the database refuses, through db_connection.php's own readClobViaOci8() over
 //        faked oci_* calls, and E-db-fail-confirm, the confirmation's own read; E-cond-or, a source's condition is one
 //        condition beside the typed text; E-cond-chars, any character inside its quotes, as every literal is bound)
+//        (E-cond-second-*, E-cond-words, E-expr-*, 2026-12-30, condwords: the lookup security review's #2 and #3) a condition is one
+//        condition, never a second query; every function name of an expression is judged, whole
 //   N-*  get_autofill_values.php without jfield: a prompt's own type-ahead answers as before
 //   F-*  save_server_state.php and restore_server_report.php ask the rule where the SQL rule is asked (source pins;
 //        suite restore runs the restore paths)
@@ -81,12 +83,26 @@ $MUTANTS = array(
     'jf-metaopen'      => array('report_auth.php', "if (in_array(\$normTable, \$metadataOpen, true) && !(is_array(\$lookup) && isset(\$lookup['jfield']))) return true;",
                                 "if (in_array(\$normTable, \$metadataOpen, true)) return true;", array('C-meta', 'E-meta-stranger', 'E-meta-name-stranger')),
     // get_autofill_values.php: the jfield path
+    // (2026-12-30, lkbounds) the search text's limits
+    'lt-min'           => array('get_autofill_values.php', "if (\$pnbJfLen < 3 || \$pnbJfLen > 500) {", "if (\$pnbJfLen > 500) {",
+                                array('E-term-empty', 'E-term-missing', 'E-term-array', 'E-term-two', 'E-term-spaces', 'E-term-notutf8')),
+    'lt-max'           => array('get_autofill_values.php', "if (\$pnbJfLen < 3 || \$pnbJfLen > 500) {", "if (\$pnbJfLen < 3) {", array('E-term-501')),
+    'lt-trim'          => array('get_autofill_values.php', "preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+\$/u', '', \$term)", "\$term", array('E-term-spaces', 'E-term-500', 'E-term-notutf8')),
+    'lt-units'         => array('get_autofill_values.php', " + preg_match_all('/[\\xF0-\\xF4]/', \$pnbJfTerm)", "", array('E-term-emoji')),
+    'lt-bytes'         => array('get_autofill_values.php', "preg_match_all('/[^\\x80-\\xBF]/', \$pnbJfTerm)", "strlen(\$pnbJfTerm)", array('E-term-500')),
+    'lt-array'         => array('get_autofill_values.php', "(isset(\$_GET['term']) && is_string(\$_GET['term'])) ? \$_GET['term'] : ''", "isset(\$_GET['term']) ? \$_GET['term'] : ''",
+                                array('E-term-array', 'N-term-array')),
+    'lt-all'           => array('get_autofill_values.php', "if (\$pnbJfield !== null) {   // (2026-12-30, lkbounds", "if (true) {   // (2026-12-30, lkbounds", array('N-term-empty', 'N-term-two', 'N-term-array')),
+    'lt-escape'        => array('get_autofill_values.php', "\$esc = preg_match(", "\$esc = false && preg_match(", array('E-term-wild')),
     'ep-early'         => array('get_autofill_values.php', "    if (is_array(\$pnbJf) && !penumbraValueLookupTableAllowed(\$pnbJf['table'], \$isAdmin, \$userGrants, \$currentUserKey, \$user_ouc,",
                                 "    if (false && !penumbraValueLookupTableAllowed(\$pnbJf['table'], \$isAdmin, \$userGrants, \$currentUserKey, \$user_ouc,",
-                                array('E-stranger', 'E-stranger-hostile', 'E-meta-stranger', 'E-meta-name-stranger', 'E-locked', 'E-reads', 'E-db-fail-confirm')),   // and one read fewer
+                                array('E-stranger', 'E-stranger-hostile', 'E-meta-stranger', 'E-meta-name-stranger', 'E-locked', 'E-reads', 'E-db-fail-confirm', 'E-term-short-gone')),   // and one read fewer
     'ep-table'         => array('get_autofill_values.php', "    \$_GET['table'] = \$pnbJf['table'];\n", "",   // the request's own table: none (a 400) or a hostile one (the 404)
                                 array('E-admin', 'E-cond-bound', 'E-fourth', 'E-granted', 'E-hostile-cond', 'E-meta', 'E-meta-name', 'E-ok', 'E-owner', 'E-params',
-                                      'E-strings', 'E-system', 'E-viewer-hostile', 'E-cond-or', 'E-cond-chars')),
+                                      'E-strings', 'E-system', 'E-viewer-hostile', 'E-cond-or', 'E-cond-chars', 'E-cond-second-intersect', 'E-cond-second-minus',
+                                      'E-cond-second-except', 'E-cond-words', 'E-expr-digit', 'E-expr-dotted', 'E-expr-dotted-space', 'E-expr-noparen', 'E-expr-ok',
+                                      'E-term-empty', 'E-term-missing', 'E-term-array', 'E-term-two', 'E-term-spaces', 'E-term-notutf8', 'E-term-501',   // (lkbounds)
+                                      'E-term-500', 'E-term-emoji', 'E-term-wild')),
     'ep-mode'          => array('get_autofill_values.php', "    unset(\$_GET['mode']);\n", "", array('E-params')),
     // (2026-12-20, sweepfix) SL4: a failed read answers 500; SL1: the parse trims as the page's String.trim
     'ep-dbfail'        => array('get_autofill_values.php', "        error_log('Lookup column read failed: ' . \$e->getMessage());\n        http_response_code(500);\n        echo json_encode(['error' => 'A database error occurred.']);\n        exit;\n",
@@ -96,8 +112,17 @@ $MUTANTS = array(
     'db-loud-exec'     => array('db_connection.php', "    if (!\$ran && \$failLoud) {\n", "    if (false) {\n", array('E-db-fail-exec')),
     'db-loud-read'     => array('db_connection.php', "    if (\$failLoud && \$data === false) throw", "    if (false) throw", array('E-db-fail-read')),
     'cond-parens'      => array('get_autofill_values.php', array("\$whereClauses[] = '(' . preg_replace_callback(", "            }, \$condition) . ')';"),
-                                array("\$whereClauses[] = preg_replace_callback(", "            }, \$condition);"), array('E-cond-bound', 'E-cond-or', 'E-cond-chars')),
-    'cond-bare'        => array('get_autofill_values.php', "\$pnbCondBare = preg_replace(\"/'((?:''|[^'])*)'/\", \"''\", \$condition);", "\$pnbCondBare = \$condition;", array('E-cond-chars')),
+                                array("\$whereClauses[] = preg_replace_callback(", "            }, \$condition);"), array('E-cond-bound', 'E-cond-or', 'E-cond-chars', 'E-cond-words')),
+    'cond-bare'        => array('get_autofill_values.php', "\$pnbCondBare = preg_replace(\"/'((?:''|[^'])*)'/\", \"''\", \$condition);", "\$pnbCondBare = \$condition;", array('E-cond-chars', 'E-cond-words')),
+    // (2026-12-30, condwords) one condition, never a second query; whole function names
+    'cond-second'      => array('get_autofill_values.php', "'/\\b(SELECT|INTERSECT|MINUS|EXCEPT|UNION|INSERT|", "'/\\b(UNION|INSERT|",
+                                array('E-cond-second-intersect', 'E-cond-second-minus', 'E-cond-second-except', 'N-cond-second')),
+    'cond-from'        => array('get_autofill_values.php', "'/\\b(SELECT|INTERSECT|MINUS|EXCEPT|UNION|INSERT|", "'/\\b(FROM|SELECT|INTERSECT|MINUS|EXCEPT|UNION|INSERT|", array('E-cond-words')),
+    'cond-inquotes'    => array('get_autofill_values.php', "TRUNCATE|GRANT|REVOKE|INTO)\\b/i', \$pnbCondBare)", "TRUNCATE|GRANT|REVOKE|INTO)\\b/i', \$condition)", array('E-cond-words')),
+    'expr-names'       => array('get_autofill_values.php', "([0-9]*[a-zA-Z_][a-zA-Z0-9_]*)\\s*\\(/', \$column", "([a-zA-Z_]+)\\s*\\(/', \$column", array('E-expr-digit')),
+    'expr-dot'         => array('get_autofill_values.php', "(\$funcMatch[1] !== '' ? '.' : '') . ", "", array('E-expr-dotted', 'E-expr-dotted-space')),
+    'expr-types'       => array('get_autofill_values.php', "['VARCHAR2', 'NVARCHAR2']", "[]", array('E-expr-ok')),
+    'expr-deny'        => array('get_autofill_values.php', "penumbraSqlForbiddenFunction(\$column) !== null", "false", array('E-expr-noparen')),
     'cond-nbsp'        => array('get_autofill_values.php', "        \$condition = str_replace(\"\\u{00A0}\", ' ', \$condition);\n", "", array('E-cond-chars')),
     'cond-nolist'      => array('get_autofill_values.php', "        if (is_string(\$pnbCondBare) && preg_match(", "        if (true || preg_match(", array('E-cond-outside')),
     'af-trim'          => array('report_auth.php', "            \$r = preg_replace('/^[\\s\\x{FEFF}]+|[\\s\\x{FEFF}]+\$/u', '', \$s);\n", "            \$r = \$s;\n",
@@ -105,11 +130,13 @@ $MUTANTS = array(
     'ep-404'           => array('get_autofill_values.php', "    if (!is_array(\$pnbJf)) {\n        http_response_code(404);", "    if (!is_array(\$pnbJf)) {\n        http_response_code(403);",
                                 array('E-unknown', 'E-notlookup', 'E-stranger', 'E-stranger-hostile', 'E-meta-stranger', 'E-meta-name-stranger', 'E-encrypted',
                                       'E-journal-off', 'E-name-token', 'E-fifth', 'E-toggle-key', 'E-no-sid', 'E-no-report', 'E-key-shape', 'E-jfield-array',
-                                      'E-jfield-empty', 'E-locked')),
+                                      'E-jfield-empty', 'E-locked', 'E-term-short-gone')),
     'ep-gate'          => array('get_autofill_values.php', "if (\$pnbJfield === null && !penumbraValueLookupTableAllowed(", "if (!penumbraValueLookupTableAllowed(",
                                 // the plain check on a saved lookup: a source that is no prompt of the report is the caller's own grant's
                                 // to allow, so a viewer, the owner, a report grant are refused; an admin's and the refusals are as before
-                                array('E-cond-bound', 'E-fourth', 'E-granted', 'E-hostile-cond', 'E-ok', 'E-owner', 'E-params', 'E-reads', 'E-strings', 'E-system', 'E-cond-or', 'E-cond-chars', 'E-cond-outside')),
+                                array('E-cond-bound', 'E-fourth', 'E-granted', 'E-hostile-cond', 'E-ok', 'E-owner', 'E-params', 'E-reads', 'E-strings', 'E-system', 'E-cond-or', 'E-cond-chars', 'E-cond-outside',
+                                      'E-cond-second-intersect', 'E-cond-second-minus', 'E-cond-second-except', 'E-cond-words', 'E-expr-ok',
+                                      'E-term-500', 'E-term-emoji', 'E-term-wild')),   // (lkbounds)
     // db_connection.php: the save rule
     'ss-unchanged'     => array('db_connection.php', "if (\$src === '' || strlen(\$src) > 1000 || isset(\$had[\$src])) continue;", "if (\$src === '' || strlen(\$src) > 1000) continue;",
                                 array('D-unchanged', 'D-trim', 'D-moved-key')),
@@ -364,6 +391,16 @@ function endpoint_scenarios() {
         'cond-or'           => $one("PEOPLE.NAME:UNITY_ID|STATUS = 'A' OR STATUS = 'B'"),   // (2026-12-23, ntsweep)
         'cond-chars'        => $one("PEOPLE.NAME:UNITY_ID|GRP = 'Arts & Sciences / Caf\u{00E9}'\u{00A0}AND STATUS = 'A;B'"),
         'cond-outside'      => $one("PEOPLE.NAME:UNITY_ID|GRP & 1 = 'x'"),
+        // (2026-12-30, condwords) a second query behind the condition, and what only looks like one
+        'cond-second-intersect' => $one("PEOPLE.NAME|STATUS = 'A') INTERSECT SELECT NAME FROM AWARD WHERE (1 = 1"),
+        'cond-second-minus'     => $one("PEOPLE.NAME|STATUS = 'A') minus select NAME FROM AWARD WHERE (1 = 1"),
+        'cond-second-except'    => $one("PEOPLE.NAME|STATUS = 'A') EXCEPT SELECT NAME FROM AWARD WHERE (1 = 1"),
+        'cond-words'        => $one("PEOPLE.NAME:UNITY_ID|KIND = 'Minus select' AND SELECTED = 'Y' AND EXCEPT_FLAG = 'N' AND EXTRACT(YEAR FROM START_DATE) = 2026"),
+        'expr-digit'        => $one('PEOPLE.CONCAT(LNAME, X1(FNAME)):UNITY_ID'),
+        'expr-dotted'       => $one('PEOPLE.CONCAT(LNAME, PKG.UPPER(FNAME)):UNITY_ID'),
+        'expr-dotted-space' => $one('PEOPLE.CONCAT(LNAME, PKG . UPPER (FNAME)):UNITY_ID'),
+        'expr-noparen'      => $one('PEOPLE.CONCAT(LNAME, UTL_DEMO.NAME_OF):UNITY_ID'),
+        'expr-ok'           => $one("PEOPLE.CONCAT(NVL2(PEOPLE.LNAME, LNAME, 'no. 2'), CAST(UNITY_ID AS VARCHAR2(20)), CAST(FNAME AS nvarchar2 (20))):UNITY_ID"),
         'key-shape'         => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'Reviewer', 'term' => 'smi'))),
         'jfield-array'      => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => array('reviewer'), 'term' => 'smi'))),
         'jfield-empty'      => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => '', 'term' => 'smi'))),
@@ -371,12 +408,29 @@ function endpoint_scenarios() {
         'db-fail-exec'      => array_merge($base, array('oci' => 'refused')),   // (2026-12-23, ntsweep) ...without an exception of its own
         'db-fail-read'      => array_merge($base, array('oci' => 'unread')),
         'db-fail-confirm'   => array_merge($base, array('dualFail' => true)),
+        // (2026-12-30, lkbounds: the review's #5) a lookup column's search has the page's own limits here too: 3 to 500 characters
+        'term-empty'        => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => ''))),
+        'term-missing'      => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer'))),
+        'term-array'        => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => array('smith')))),
+        'term-two'          => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => 'sm'))),
+        'term-spaces'       => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => " \u{a0}sm \u{3000} "))),
+        'term-notutf8'      => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => "smith\xE9"))),
+        'term-501'          => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => str_repeat('a', 501)))),
+        'term-short-gone'   => array_merge($base, array('user' => 'stranger', 'get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => 's'))),
+        'term-500'          => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => ' ' . str_repeat("\u{e9}", 500) . ' '))),
+        'term-emoji'        => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => "a\u{1f44d}"))),   // three to the page
+        'term-wild'         => array_merge($base, array('get' => array('short_id' => 'lkrep', 'jfield' => 'reviewer', 'term' => '%%% s_i'))),
         // without jfield: a prompt's own type-ahead, as before
+        'n-term-empty'      => array_merge($base, array('grants' => $GP, 'get' => array('table' => 'PEOPLE', 'column' => 'NAME', 'term' => ''))),   // a select's whole list
+        'n-term-two'        => array_merge($base, array('grants' => $GP, 'get' => array('table' => 'PEOPLE', 'column' => 'NAME', 'term' => 'sm'))),
+        'n-term-array'      => array_merge($base, array('grants' => $GP, 'get' => array('table' => 'PEOPLE', 'column' => 'NAME', 'term' => array('smith')))),
         'n-prompt'          => array_merge($base, array('get' => array('short_id' => 'lkrep', 'table' => 'FACULTY', 'column' => "CONCAT(LNAME, ', ', FNAME)",
                                    'valueColumn' => 'UNITY_ID', 'isExpression' => '1', 'term' => 'smi'))),
         'n-lookup-table'    => array_merge($base, array('get' => array('short_id' => 'lkrep', 'table' => 'PEOPLE', 'column' => 'NAME', 'term' => 'smi'))),
         'n-own-grant'       => array_merge($base, array('grants' => $GP, 'get' => array('table' => 'PEOPLE', 'column' => 'NAME', 'term' => 'smi'),
                                    'rows' => array(array('Smith, Jane')))),
+        'n-cond-second'     => array_merge($base, array('grants' => $GP, 'get' => array('table' => 'PEOPLE', 'column' => 'NAME', 'term' => 'smi',   // (condwords)
+                                   'condition' => "STATUS = 'A') INTERSECT SELECT NAME FROM AWARD WHERE (1 = 1"))),
     );
 }
 
@@ -734,6 +788,23 @@ A('E-cond-chars', $r['code'] === 200 && count($af($r)) === 1 && preg_match('/ AN
     && in_array(array(':cnd_1_', "Arts & Sciences / Caf\u{00E9}"), $r['binds'], true) && in_array(array(':cnd_2_', 'A;B'), $r['binds'], true), $say($r) . ' binds ' . json_encode($r['binds']));
 $r = $runs['cond-outside'];
 A('E-cond-outside', $r['code'] === 400 && !$af($r), 'the list still holds outside the quotes: ' . $say($r));
+// (2026-12-30, condwords) the condition is one condition: only UNION was refused, and the second query's table was never judged
+foreach (array('cond-second-intersect' => 'E', 'cond-second-minus' => 'E', 'cond-second-except' => 'E', 'n-cond-second' => 'N') as $sn => $pre) {
+    $r = $runs[$sn];
+    A($pre . '-' . preg_replace('/^n-/', '', $sn), $r['code'] === 400 && json_decode($r['body'], true) === array('error' => 'Disallowed SQL keywords in condition.') && !$af($r), $say($r));
+}
+$r = $runs['cond-words'];
+A('E-cond-words', $r['code'] === 200 && count($af($r)) === 1
+    && preg_match('/ AND \(KIND = :cnd_1_ AND SELECTED = :cnd_2_ AND EXCEPT_FLAG = :cnd_3_ AND EXTRACT\(YEAR FROM START_DATE\) = 2026\) ORDER BY 1/', $af($r)[0])
+    && in_array(array(':cnd_1_', 'Minus select'), $r['binds'], true), 'quoted words, longer names and EXTRACT(.. FROM ..) stay: ' . $say($r));
+// ...and every function name of an expression is judged, whole: one with a digit was not seen, of a dotted one only the last part
+foreach (array('expr-digit' => ': X1', 'expr-dotted' => ': .UPPER', 'expr-dotted-space' => ': .UPPER', 'expr-noparen' => '.') as $sn => $nm) {
+    $r = $runs[$sn];
+    A('E-' . $sn, $r['code'] === 400 && json_decode($r['body'], true) === array('error' => 'Disallowed function in expression' . $nm) && !$af($r), $say($r));
+}
+$r = $runs['expr-ok'];
+A('E-expr-ok', $r['code'] === 200 && count($af($r)) === 1 && strpos($af($r)[0], "SELECT DISTINCT CONCAT(NVL2(PEOPLE.LNAME, LNAME, 'no. 2'), CAST(UNITY_ID AS VARCHAR2(20)), CAST(FNAME AS nvarchar2 (20))) AS label, UNITY_ID AS value FROM PEOPLE WHERE ") === 0,
+    'NVL2, a dotted column and the VARCHAR2 types stay: ' . $say($r));
 $r = $runs['n-prompt'];
 A('N-prompt', $r['code'] === 200 && count($af($r)) === 1 && strpos($af($r)[0], "SELECT DISTINCT CONCAT(LNAME, ', ', FNAME) AS label, UNITY_ID AS value FROM FACULTY WHERE ") === 0, $say($r));
 $r = $runs['n-lookup-table'];
@@ -743,6 +814,23 @@ $r = $runs['n-own-grant'];
 A('N-own-grant', $r['code'] === 200 && count($af($r)) === 1 && strpos($af($r)[0], 'SELECT DISTINCT NAME FROM PEOPLE WHERE ') === 0, $say($r));
 A('E-reads', count(array_filter($runs['ok']['clob'], function ($c) { return $c === 'PENUMBRA_REPORTS.STATE_DATA:lkrep'; })) === 2,
     'the state is read twice (the source, the confirmation), not three times: ' . json_encode($runs['ok']['clob']));
+
+// (2026-12-30, lkbounds) the search text's own limits, asked once the column is confirmed for this caller
+$short = array('error' => 'Type at least 3 characters to search.');
+foreach (array('term-empty', 'term-missing', 'term-array', 'term-two', 'term-spaces', 'term-notutf8') as $sn) {
+    $r = $runs[$sn]; A('E-' . $sn, $r['code'] === 400 && json_decode($r['body'], true) === $short && !$af($r), $say($r));
+}
+$r = $runs['term-501']; A('E-term-501', $r['code'] === 400 && json_decode($r['body'], true) === array('error' => 'A search holds at most 500 characters.') && !$af($r), $say($r));
+$gone('term-short-gone');
+foreach (array('term-500' => '%' . str_repeat('E', 500) . '%', 'term-emoji' => "%A\u{1f44d}%") as $sn => $want) {
+    $r = $runs[$sn]; A('E-' . $sn, $r['code'] === 200 && count($af($r)) === 1 && in_array(array(':term_0_', $want), $r['binds'], true), $say($r));
+}
+$r = $runs['term-wild'];
+A('E-term-wild', $r['code'] === 200 && in_array(array(':term_0_', '%!%!%!%%'), $r['binds'], true) && in_array(array(':term_1_', '%S!_I%'), $r['binds'], true)
+    && substr_count($af($r)[0], " LIKE :term_0_ ESCAPE '!' AND ") === 1 && substr_count($af($r)[0], " LIKE :term_1_ ESCAPE '!'") === 1, json_encode($r['binds']) . ' ' . $say($r));
+$r = $runs['n-term-empty']; A('N-term-empty', $r['code'] === 200 && count(json_decode($r['body'], true)) === 3 && count($af($r)) === 1 && strpos($af($r)[0], 'LIKE') === false, $say($r));
+$r = $runs['n-term-two']; A('N-term-two', $r['code'] === 200 && in_array(array(':term_0_', '%SM%'), $r['binds'], true), $say($r));
+$r = $runs['n-term-array']; A('N-term-array', $r['code'] === 200 && is_array(json_decode($r['body'], true)) && strpos($r['body'], 'Array') === false && strpos(implode(' ', $af($r)), 'LIKE') === false, $say($r));
 
 // F: the callers (source pins: where the rule is asked)
 $ss = str_replace("\r\n", "\n", (string)file_get_contents($app . '/save_server_state.php'));

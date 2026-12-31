@@ -211,6 +211,26 @@
     rec('G-fail', !!ta() && JSON.stringify(staged()) === '["dropped2.csv"]' && !!st && /dropped2\.csv/.test(st.textContent) && st.getAttribute('data-kind') === 'error',
         'a file refused stays picked with its reason; the others are in: ' + JSON.stringify(staged()) + ' / ' + (st && st.textContent));
   };
+  // (2026-12-30, nofiles) "Allow file attachments" saved off while the card was open: one file is refused for all of them; then the page's own switch
+  S.nofiles = async function () {
+    await openCard(K3);
+    clickEl(box().querySelector('.pnb-sharednote-editbtn')); await sleep(120);
+    pick(box().querySelector('.pnb-sharednote-files'), [mkFile('a.pdf'), mkFile('b.pdf'), mkFile('c.pdf')]); await sleep(80);
+    setVal(ta(), 'words that stay');
+    J.failFile = 'a.pdf'; J.failWith = { status: 'error', code: 'nofiles', message: 'This report does not take files, so the note was not saved.' };
+    var n0 = J.posts.length; await save(); await sleep(600);
+    var st = box().querySelector('.pnb-sharednote-status'), w = st ? st.textContent : '', ps = J.posts.slice(n0).map(function (x) { return x.action + (x.attachment ? ' ' + x.attachment.name : ''); });
+    rec('NF-one', ps.join() === 'edit,add a.pdf' && staged().length === 3, ps.join() + ' ' + staged().join());
+    rec('NF-words', /^Your text is saved\./.test(w) && /does not take files/.test(w) && /Take them out of the note first\.$/.test(w) && !/retry/.test(w), w);
+    while (box().querySelector('.pnb-sharednote-unpick')) { clickEl(box().querySelector('.pnb-sharednote-unpick')); await sleep(40); }
+    J.failFile = null; await save(); await sleep(300); rec('NF-out', !ta() && setNames().length === 0, String(!!ta()) + ' ' + setNames().join());
+    window._penumbraJournalNoFiles = true; document.body.classList.add('pnb-no-files');
+    clickEl(box().querySelector('.pnb-sharednote-editbtn')); await sleep(120);
+    var at = box().querySelector('.pnb-sharednote-attach'), dt = new DataTransfer(), rc = ta().getBoundingClientRect(); dt.items.add(mkFile('d.pdf'));
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, clientX: rc.left + 20, clientY: rc.top + 10, bubbles: true, cancelable: true })); await sleep(120);
+    st = box().querySelector('.pnb-sharednote-status');
+    rec('NF-off', !at.getClientRects().length && !/drop or paste/.test(ta().getAttribute('data-placeholder')) && staged().length === 0 && /d\.pdf.*does not take files/.test(st.textContent), st.textContent + ' | ' + ta().getAttribute('data-placeholder'));
+  };
   S.layout = async function () {
     await openCard(K3);
     var c = card(), inp = c.querySelector('.journal-rownote-input'), at = c.querySelector('.journal-rownote-compose .journal-attach-btn'), po = c.querySelector('.journal-rownote-post');

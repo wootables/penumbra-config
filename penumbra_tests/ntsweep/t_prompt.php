@@ -32,7 +32,7 @@ file_put_contents("$dir/db_connection.php", <<<'P'
 <?php
 error_reporting(E_ALL); ini_set('display_errors', '1');
 require_once __DIR__ . '/lift.php';
-eval(ep_lift(getenv('EP_APP') . '/db_connection.php', array('penumbraSqlForbiddenFunction', 'penumbraSqlScrub')));
+eval(ep_lift(getenv('EP_APP') . '/db_connection.php', array('penumbraSqlForbiddenFunction', 'penumbraSqlScrub', 'penumbraSqlStackedStatement')));
 $GLOBALS['EP'] = array();
 class EpStmt { public $s; public $b = array(); function __construct($s) { $this->s = $s; }
     function bindValue($k, $v, $t = 0) { $this->b[$k] = $v; return true; }
@@ -78,6 +78,10 @@ foreach (array('grant' => 'Grant', 'amp' => 'Arts & Sciences', 'accent' => "Caf\
 }
 $r = ask("NAME = 'O''Brien'"); A('PC-quote', good($r) && b($r) === array("O'Brien"), $r);
 $r = ask("STATUS\u{A0}=\u{A0}'A'"); A('PC-nbsp', good($r) && strpos($r['sql'], '(STATUS = :cnd_') !== false, $r);
+// (2026-12-30, condwords) names that only hold such a word, and FROM where it belongs to a function
+$cw = "SELECTED = 'Y' AND MINUS_AMT > 0 AND EXTRACT(YEAR FROM LOG_DATE) = 2026 AND KIND = 'minus'";
+$r = ask($cw); A('PC-words-in-names', good($r) && strpos($r['sql'], 'EXTRACT(YEAR FROM LOG_DATE) = 2026') !== false && b($r) === array('Y', 'minus'), $r);
+$r = ask($cw, array('mode' => 'range', 'column' => 'LOG_DATE', 'term' => '')); A('PR-range-words-in-names', good($r) && b($r) === array('Y', 'minus'), $r);
 // ---- another prompt's answer: only a date prompt's condition gets one filled in
 $msg = 'The condition reads another prompt\'s answer, {dept}. Only a date prompt\'s condition can.';
 $r1 = ask("DEPT = '{dept}'"); $r2 = ask('DEPT = {dept}'); $r3 = ask("DEPT = '{dept}'", array('term' => ''));
@@ -89,7 +93,9 @@ $r = ask("LOG_DATE >= TO_DATE('2026-01-31','YYYY-MM-DD')"); A('PC-to-date', good
 $r = ask("LOG_DATE >= '2026-01-31'", array('table' => 'T_PINS')); A('PC-mssql', good($r) && in_array('2026-01-31', $r['binds'], true) && strpos($r['sql'], ':cnd') === false && substr_count($r['sql'], '?') === count($r['binds']), $r);
 // ---- what must still be refused
 foreach (array('stacked' => "A = 1; DROP TABLE X", 'union' => "A = 'x' UNION ALL B", 'sub' => "A IN (SELECT B FROM C)", 'comment' => "A = 'x' --", 'block' => "A = 'x' /* y */", 'word' => "A = 'x' OR DELETE = 1", 'amp' => 'A = B & C',
-    'function' => "DBMS_XMLGEN.GETXML('select 1 from dual') = 'x'", 'openquote' => "A = 'x' OR B = 'y") as $id => $c) {
+    'function' => "DBMS_XMLGEN.GETXML('select 1 from dual') = 'x'", 'openquote' => "A = 'x' OR B = 'y",
+    // (2026-12-30, condwords) a second query behind the condition: only UNION was refused
+    'intersect' => "A = 'x') INTERSECT SELECT B FROM C WHERE (1 = 1", 'minus' => "A = 'x') minus select B FROM C WHERE (1 = 1", 'except' => "A = 'x') EXCEPT SELECT B FROM C WHERE (1 = 1") as $id => $c) {
     $r = ask($c); A("PC-refused-$id", $r['code'] === 400 && $r['sql'] === '' && $r['err'] !== '', $r);
 }
 // ---- the date prompt's range: the same reading, no answer when it cannot be read
@@ -97,6 +103,16 @@ $rg = array('mode' => 'range', 'column' => 'LOG_DATE', 'term' => '');
 $r = ask("AWARD_TYPE = 'Grant' AND LOG_DATE >= DATE '2026-01-31'", $rg);
 A('PR-range', $r['code'] === 200 && strpos($r['sql'], 'MIN(LOG_DATE)') !== false && preg_match('/LOG_DATE >= TO_DATE\(:cnd_/', $r['sql']) === 1 && b($r) === array('Grant', '2026-01-31', 'YYYY-MM-DD'), $r);
 $r = ask("DEPT = '{dept}'", $rg); A('PR-range-token', $r['code'] === 200 && $r['sql'] === '' && $r['j'] === array('min' => null, 'max' => null), $r);
-foreach (array('sub' => 'A IN (SELECT B FROM C)', 'word' => "A = 'x' OR DROP = 1", 'comment' => "A = 'x' -- y", 'function' => "UTL_HTTP.REQUEST('x') = 'x'") as $id => $c) { $r = ask($c, $rg); A("PR-range-refused-$id", $r['code'] === 200 && $r['sql'] === '' && $r['j'] === array('min' => null, 'max' => null), $r); }
+foreach (array('sub' => 'A IN (SELECT B FROM C)', 'word' => "A = 'x' OR DROP = 1", 'comment' => "A = 'x' -- y", 'function' => "UTL_HTTP.REQUEST('x') = 'x'",
+    'intersect' => "A = 'x') INTERSECT SELECT B FROM C WHERE (1 = 1", 'minus' => "A = 'x') minus select B FROM C WHERE (1 = 1", 'except' => "A = 'x') EXCEPT SELECT B FROM C WHERE (1 = 1") as $id => $c) { $r = ask($c, $rg); A("PR-range-refused-$id", $r['code'] === 200 && $r['sql'] === '' && $r['j'] === array('min' => null, 'max' => null), $r); }
+// ---- (2026-12-30, condwords) SQL Server runs a second statement that no ; announces: refused as query.php refuses it. Quoted words and longer names stay
+$ms = array('table' => 'T_PINS'); $mr = $rg + $ms;
+foreach (array('print' => 'A = 1 PRINT 1', 'set' => "A = 'x' set NOCOUNT ON") as $id => $c) {
+    $r = ask($c, $ms); A("PC-refused-mssql-$id", $r['code'] === 400 && $r['sql'] === '' && $r['err'] === 'Disallowed SQL keywords in condition.', $r);
+    $r = ask($c, $mr); A("PR-range-refused-mssql-$id", $r['code'] === 200 && $r['sql'] === '' && $r['j'] === array('min' => null, 'max' => null), $r);
+}
+$cw = "STATUS = 'Open' AND SET_NO = 1 AND KIND = 'print it'";
+$r = ask($cw, $ms); A('PC-mssql-words', good($r) && in_array('Open', $r['binds'], true) && in_array('print it', $r['binds'], true) && strpos($r['sql'], 'SET_NO = 1') !== false, $r);
+$r = ask($cw, $mr); A('PR-range-mssql-words', good($r) && array_values($r['binds']) === array('Open', 'print it'), $r);
 foreach (glob("$dir/*") as $f) unlink($f); rmdir($dir);
 echo "TOTAL pass=$PASS fail=$FAIL\n"; exit($FAIL ? 1 : 0);
